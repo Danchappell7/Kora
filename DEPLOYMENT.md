@@ -1142,6 +1142,88 @@ steps; nothing breaks while you wait.
 If 0025, 0041, 0042, 0043, 0046, 0047 or 0048 is ever run again, nothing more
 is needed: each puts project access back itself (0052 to 0056 too).
 
+### Step 21: Email in Kanbo (database update 0060)
+
+People get a private Kanbo email address: forward or BCC an email there and it
+becomes a task. Kanbo's emails about a task can be answered by email, and the
+reply becomes a comment. Once a business's owner allows it, people can email
+others from a team task, and replies come back onto the task. **Nothing changes
+for anyone until step 8's test email arrives, and emailing people outside Kanbo
+stays off in every business until its owner switches it on.** Doing Steps 17–19
+first is best, but this works either way. Everything is in
+[docs/integrations/email.md](docs/integrations/email.md).
+
+1. **Make a separate Resend team for replies.** Open <https://resend.com> and sign
+   in. Click your team's name at the top left › **Create team** › name it
+   `Kanbo replies` › create. Check the top left now says **Kanbo replies**: steps
+   2–5 all happen inside this team. (Its own team means its key can never read or
+   send Kanbo's sign-in emails.)
+2. **Add the reply domain.** In the Kanbo replies team: **Domains › Add domain** ›
+   type `reply.kanbo.co.uk` (the same region as your main team's `kanbo.co.uk`) ›
+   **Add**. On its page turn **Receiving** on. Resend lists about four DNS records:
+   a TXT (DKIM), an MX and a TXT for `send.reply`, and an MX for `reply`.
+3. **Add those records at GoDaddy.** Open kanbo.co.uk's DNS page
+   (<https://dcc.godaddy.com/control/portfolio/kanbo.co.uk/settings?tab=dns>) and
+   choose **Add New Record** for each one. Copy Type, Name, Value and Priority
+   exactly. In **Name**, GoDaddy wants only the part before `.kanbo.co.uk` (for
+   example `resend._domainkey.reply`, `send.reply`, `reply`). **Don't change or
+   delete any record that's already there.** Back in Resend press **Verify DNS
+   records** and wait until sending and receiving both say **Verified** (minutes,
+   sometimes a few hours).
+4. **Make the webhook.** Still in Kanbo replies: **Webhooks › Add webhook**.
+   Endpoint `https://htnchiljplrnjkwimgla.supabase.co/functions/v1/email-inbound`.
+   Events: **email.received**, **email.bounced**, **email.complained** › **Add**.
+   Open it and copy the **Signing secret** (starts `whsec_`).
+5. **Make the API key.** Still in Kanbo replies: **API Keys › Create API key**.
+   Name `Kanbo replies`, permission **Full access** › **Add**. Copy it (starts
+   `re_`; it's shown once).
+6. **One Terminal paste.** It asks for your Supabase token, the signing secret and
+   the key (nothing shows as you paste). It checks the key belongs to the Kanbo
+   replies team, saves the two secrets and deploys four functions. Safe to run
+   again. If it stops with a message, nothing has changed.
+
+   ```zsh
+   cd ~/Downloads/kora-app && { [ -f supabase/migrations/0060_email.sql ] && [ -f supabase/functions/email-inbound/index.ts ] || { echo "The new code isn't in this folder yet (run: git checkout main && git pull). Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && read -s "WH?Paste the Kanbo replies signing secret (whsec_…), then press Enter: " && echo && read -s "RK?Paste the Kanbo replies API key (re_…), then press Enter: " && echo && case "$WH" in whsec_*) ;; *) echo "That isn't a signing secret (it starts with whsec_). Nothing has changed."; false;; esac && case "$RK" in re_*) ;; *) echo "That isn't a Resend API key (it starts with re_). Nothing has changed."; false;; esac && D=$(curl -s -K <(printf 'header = "Authorization: Bearer %s"\n' "$RK") https://api.resend.com/domains) && if printf %s "$D" | grep -q '"name": *"kanbo\.co\.uk"'; then echo "That key is from your main Resend team. Make it inside the Kanbo replies team (step 5). Nothing has changed."; false; elif printf %s "$D" | grep -q '"name": *"reply\.kanbo\.co\.uk"'; then :; else echo "That key can't see reply.kanbo.co.uk. Check steps 1, 2 and 5. Nothing has changed."; false; fi && R=htnchiljplrnjkwimgla && supabase secrets set --env-file <(printf 'RESEND_WEBHOOK_SECRET=%s\nRESEND_REPLY_KEY=%s\n' "$WH" "$RK") --project-ref $R && supabase functions deploy email-inbound --no-verify-jwt --project-ref $R --use-api && supabase functions deploy email-send --project-ref $R --use-api && supabase functions deploy notify --project-ref $R --use-api && supabase functions deploy daily-reminders --no-verify-jwt --project-ref $R --use-api && echo "Two secrets saved and four functions deployed. Now do step 7."; unset SUPABASE_ACCESS_TOKEN WH RK D
+   ```
+7. **Run database update 0060.** Copy the file:
+
+   ```bash
+   pbcopy < ~/Downloads/kora-app/supabase/migrations/0060_email.sql
+   ```
+
+   Open the SQL editor (<https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>),
+   paste, and press **Run** (if Supabase warns about "destructive operations",
+   choose **Run this query**: the drops are the file replacing its own policies).
+   Then copy its check, paste it into a new query and **Run**:
+
+   ```bash
+   sed -n '/^-- select$/,/;$/p' ~/Downloads/kora-app/supabase/migrations/0060_email.sql | sed 's/^-- \{0,1\}//' | pbcopy
+   ```
+
+   The answer is one row and all ten columns say `true` (`recorded`, `config_row`,
+   `rls_on`, `threads_readable_only`, `held_reply_private`, `private_tables`,
+   `rpcs_signed_in_only`, `service_only`, `realtime`, `notice_trigger`). It's safe
+   to run again.
+8. **Switch it on with a test email.** From your Gmail account, send any email to
+   `hello@reply.kanbo.co.uk`. After a minute, reload Kanbo: **Settings › Email**
+   shows your own Kanbo address. (Only mail to hello@ switches it on. In the SQL
+   editor, `select ready_at from public.email_config;` shows when it arrived.)
+9. **Try it.** From Gmail, forward an email to your Kanbo address: a task appears
+   in your chosen place. Reply to a Kanbo notification email: the reply appears as
+   your comment. In **Settings › Email**, switch on "Let people in {your business}
+   email people outside Kanbo"; then in a team task, **Email › Email someone** to
+   another address of yours, and reply to it: the reply appears on the task.
+10. **To switch off** (SQL editor):
+    - everything: `update public.email_config set enabled = false;` (`true` to switch back on)
+    - only emailing outsiders: `update public.email_config set outbound_enabled = false;`
+    - one business: `insert into public.email_workspace_settings (workspace_id, blocked) values ('<business id>', true) on conflict (workspace_id) do update set blocked = true, outbound_on = false;`
+    - more mail a day once the Kanbo replies team is on a paid Resend plan: `update public.email_config set daily_send_cap = 1000;`
+    - full removal: `pbcopy < ~/Downloads/kora-app/supabase/rollback/0060_email_undo.sql` (paste, **Run**).
+
+    Mail that arrived while everything was off is listed by
+    `select created_at, address, from_address from public.email_inbound_log where reason = 'off' order by created_at desc;`
+    (ask the sender to send it again).
+
 ---
 
 ## Reference
@@ -1153,7 +1235,7 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 
 | Function | Gateway JWT check | Who calls it |
 |---|---|---|
-| `ai-assist`, `approve-access`, `create-checkout`, `customer-portal`, `delete-account`, `invite-member`, `notify`, `slack-post` | yes | the signed-in app (`notify` `{kind:"drain"}` also takes the service-role key or `x-cron-secret`) |
+| `ai-assist`, `approve-access`, `create-checkout`, `customer-portal`, `delete-account`, `email-send`, `invite-member`, `notify`, `slack-post` | yes | the signed-in app (`notify` `{kind:"drain"}` also takes the service-role key or `x-cron-secret`; `email-send` needs 0060) |
 | `notion` | yes | the signed-in app; pg_cron every 10 minutes with the anon key (Vault `kanbo_anon_key`) and `x-cron-secret` |
 | `health` | no | GitHub Actions uptime (every 10 min) and /admin › System status; answers ok/timings only, no data (needs 0047) |
 | `api` | no | scripts and tools with a Kanbo API key (`kanbo_sk_…` / `kanbo_pk_…`), checked against its SHA-256; every query runs as the key's user under RLS |
@@ -1166,6 +1248,7 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 | `stripe-webhook` | no | Stripe, checked by signature |
 | `metrics` | no | an external dashboard with `METRICS_TOKEN` |
 | `slack-app` | no | Slack (the Kanbo Slack app), checked by the app's signing secret; acts only for linked people, as them, under RLS (needs 0049) |
+| `email-inbound` | no | Resend (the "Kanbo replies" team's webhook), checked by its Svix signature (`RESEND_WEBHOOK_SECRET`); acts only for the person an address belongs to, as them, under RLS (needs 0060) |
 
 ### Vercel (the app)
 
