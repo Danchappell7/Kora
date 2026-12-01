@@ -33,6 +33,7 @@ import { driverDb } from "./driver.ts";
 import { applyFile, asPerson, freshDatabase, makeUser, migrationFiles, type Pg } from "./harness.ts";
 import { projectAccessSuite } from "./projectAccess.ts";
 import { emailSuite } from "./email.ts";
+import { emailFunctionsSuite } from "./emailFunctions.ts";
 
 const CHALLENGE_VERIFIER = "v".repeat(60);
 async function s256(v: string): Promise<string> {
@@ -4840,9 +4841,15 @@ export async function main(argv: string[]): Promise<number> {
     const t0 = Date.now();
     const pg = await freshDatabase(set50);
     await emailSuite(pg, set50, checks);
+    const functions = async (label: string) => {
+      const drv = await driverDb(pg);
+      try { await emailFunctionsSuite(pg, drv.db, checks, label); } finally { await drv.close(); }
+    };
+    await functions("0050+0060");
     const with60 = [...set50, "0060_email.sql"];
     await projectAccessSuite(pg, with60, checks);
     await emailSuite(pg, [...all.filter((f) => f.slice(0, 4) <= "0058"), "0060_email.sql"], checks);
+    await functions("0058+0060");
     console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     await pg.close();
   }
@@ -4879,7 +4886,10 @@ export async function main(argv: string[]): Promise<number> {
     await waveThreeRerunSuite(w, files);
     await projectAccessApiSuite(w);
     await projectAccessSuite(w.pg, files, checks);
-    if (files.includes("0060_email.sql")) await emailSuite(w.pg, files, checks);
+    if (files.includes("0060_email.sql")) {
+      await emailSuite(w.pg, files, checks);
+      await emailFunctionsSuite(w.pg, w.deps.db, checks, name === sets[0][0] ? "set47" : "all");
+    }
     console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     await w.closeDriver();
     await w.pg.close();

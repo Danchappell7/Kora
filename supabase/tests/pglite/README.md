@@ -18,6 +18,7 @@ node supabase/tests/pglite/run.mjs 0047    # 0001..0047 + 0050..0058 (no 0048, n
 node supabase/tests/pglite/run.mjs 0049    # every migration
 node supabase/tests/pglite/run.mjs 0058    # 0001..0050 + 0058, then 0051..0057 after it
 node supabase/tests/pglite/run.mjs 0050    # 0001..0050: the edge functions as they'll run before 0058
+node supabase/tests/pglite/run.mjs 0060    # 0001..0050 + 0060, then 0051..0058 after it (email in Kanbo)
 ```
 
 It takes a minute or two and exits non-zero if anything fails. Each full set applies 0050 twice.
@@ -123,3 +124,21 @@ rules' assignees, moves, a repeating task's next occurrence, the database's own 
 (`runDispatch`) sending a private project's event only to the endpoint whose viewer can see it. A last set,
 0001..0050 (`run.mjs 0050`), runs the legit and attack flows on the live database with those changes in, and
 shows every check answers today's rule there.
+
+0060 (email in Kanbo, `email.ts` and `emailFunctions.ts`): applied to the live database's shape
+(0001..0050) it changes no policy, trigger, grant or function body that was already there, its VERIFY
+is all true run twice, and the undo removes exactly it. Then the gate (off until the hello@ test marks
+the right domain ready; off with the switch and for a suspended person), one private address each
+(regenerating revokes; 10 a day; nobody reads a token), extra addresses (never another account's login
+or another person's verified address; one link a day per address across accounts; links expire), the
+place for forwarded mail, each business's outbound switch (owner only; too new; blocked), the server's
+answer to "what may I do here", Reply-To addresses (only for people who can comment), every outbound
+refusal and cap and the request id's idempotency, who reads a thread (the task's audience; a held
+emailed reply its author alone; nobody writes), held mail and held replies, deleting, bounces, the bin
+and housekeeping, and (with 0058) the email person checks equal the app's own with the switch off and
+on. The 0058 battery covers a thread on every task in its world. `emailFunctions.ts` runs the
+email-inbound and email-send handlers end to end (real Svix check, the API's own handlers as the
+person, the real driver; a fake Resend and file store) on 0001..0050 + 0060 and on 0001..0058 + 0060:
+forwarding, forged senders, strangers, suspended owners, replies to notices (a guest's too), held
+replies, reply-all threading, a conversation with each kind of sender, accepted files, delivering
+twice, switched off, and spam to addresses that don't exist.
