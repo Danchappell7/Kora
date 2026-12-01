@@ -114,6 +114,7 @@ import {
 import { ASK_FRESH_MS, askOwnerVerdict, askVerdict, POSTED_FRESH_MS, postedRecipients, postedVerdict, type AskRow, type PostedRow, type UpdateProjectRow } from "../_shared/updateNotices.ts";
 import { projectAccess } from "../_shared/projectAccess.ts";
 import { projectNoticeGate, taskNoticeGate } from "../_shared/notifyAccess.ts";
+import { noticeRequestBody, replyAddressFor } from "../_shared/emailReply.ts";
 
 const EVENT_KINDS = new Set(["assigned", "mention", "comment"]);
 
@@ -297,7 +298,7 @@ Deno.serve(async (req) => {
       const n: Notice = { ...base, userId: id, channel: "email", eventKey: `${ev}:${emailKey}`, payload: { v: 1, line, url: path, email: mail } };
       const r = await deliverNotice(n, {
         store, now, prefs: person.prefs, snoozedUntil,
-        send: () => sendMail(supa, env, id, mail.subject, mail.html),
+        send: () => sendMail(supa, env, id, mail.subject, mail.html, taskId),
       });
       tally[`email:${r.result}`] = (tally[`email:${r.result}`] ?? 0) + 1;
       if (r.result === "sent") sent++;
@@ -311,16 +312,19 @@ Deno.serve(async (req) => {
 // deno-lint-ignore no-explicit-any
 type Supa = any;
 
-/** Resend, for one person (their address from auth, never from the request). */
-async function sendMail(supa: Supa, env: Env, userId: string, subject: string, html: string): Promise<SendOutcome> {
+/** Resend, for one person (their address from auth, never from the request). With a task (assigned,
+ *  mention, comment, approval) it may carry a Reply-To so the person can answer by email (0060): only
+ *  when 0060 is in, switched on, and they can comment; otherwise the request is exactly as before. */
+async function sendMail(supa: Supa, env: Env, userId: string, subject: string, html: string, taskId?: string): Promise<SendOutcome> {
   if (!env.resendKey) return "nothing";
   const { data: u } = await supa.auth.admin.getUserById(userId);
   const email = u?.user?.email;
   if (!email) return "nothing";
+  const replyTo = taskId ? await replyAddressFor(supa, userId, taskId) : null;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.resendKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env.from, to: email, subject, html }),
+    body: noticeRequestBody(env.from, email, subject, html, replyTo),
   });
   if (res.ok) return "sent";
   console.error("resend", res.status, await res.text().catch(() => ""));
@@ -482,7 +486,7 @@ async function approvalNotice(supa: Supa, req: Request, body: Record<string, unk
     if (!env.resendKey) continue;
     const r = await deliverNotice({ ...base, userId: id, channel: "email", eventKey: `approval:${plan.eventKey}`, payload: { v: 1, line, url: path, email: mail } }, {
       store, now, prefs: person.prefs, snoozedUntil,
-      send: () => sendMail(supa, env, id, mail.subject, mail.html),
+      send: () => sendMail(supa, env, id, mail.subject, mail.html, t.id),
     });
     if (r.result === "sent") sent++;
   }

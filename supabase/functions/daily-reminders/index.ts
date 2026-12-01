@@ -68,6 +68,7 @@ import { digestUpdates, emptyRhythmReport, ownerPrefs, remindOwner, updateOwners
 import { deliverNotice, drainQueue, supabaseDrainDeps, supabaseQueueStore, type SendOutcome } from "../_shared/notifyQueue.ts";
 import { AccessLookupFailed, projectAccess } from "../_shared/projectAccess.ts";
 import { digestItemProjects, dueTasksTheySee, inArchivedProject, projectsTheySee, scopeKey, type ArchivedProject, type DigestScope } from "../_shared/notifyAccess.ts";
+import { emailHousekeepingDaily } from "../_shared/emailReply.ts";
 
 interface TaskRow {
   id: string; title: string | null; due_date: string; status: string; assignee_id: string | null;
@@ -110,6 +111,7 @@ Deno.serve(async (req) => {
     if (mode === "drain") return json({ mode, ...(await drainQueue(supabaseDrainDeps(supa, { ...env, limit: DRAIN_LIMIT }))) });
     if (mode === "digest") return json({ mode, ...(await digests(supa, env)), rhythm: await rhythm(supa, env) });
     if (mode !== "due") return json({ error: "bad mode" }, 400);
+    await emailHousekeepingDaily(supa);   // 0060 (email in Kanbo), once a day; nothing without it
     return await dueReminders(supa, env);
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500);

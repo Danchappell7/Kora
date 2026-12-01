@@ -1,0 +1,130 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { handleInbound, type InboundDeps } from "./emailInbound.ts";
+import { svixSignature } from "./emailIn/svix.ts";
+import type { ResendApi } from "./resendApi.ts";
+
+const SECRET = "whsec_" + Buffer.from("inbound-test-key-0123456789abcdef").toString("base64");
+const NOW = 1_760_000_000_000;
+const D = "reply.kanbo.co.uk";
+const TOK = "a".repeat(32);
+const U = "11111111-1111-4111-8111-111111111111";
+
+type Call = { sql: string; params: unknown[] };
+function world(o: { installed?: boolean; enabled?: boolean; ready?: boolean; resolved?: boolean; claim?: string; capOk?: boolean; resend?: Partial<ResendApi> } = {}) {
+  const st = { installed: true, enabled: true, ready: true, resolved: true, claim: "new", capOk: true, ...o };
+  const calls: Call[] = [];
+  const service = {
+    async query(sql: string, params: unknown[] = []) {
+      calls.push({ sql, params });
+      if (!st.installed) throw Object.assign(new Error("relation does not exist"), { code: "42P01" });
+      if (/from public\.email_config/.test(sql)) return [{ domain: D, enabled: st.enabled, ready: st.ready }];
+      if (/email_mark_ready/.test(sql)) { st.ready = true; return [{ r: { on: true } }]; }
+      if (/email_resolve/.test(sql)) return [{ r: st.resolved ? { kind: "task", userId: U, ownerCanAct: true, taskId: null, conversationId: null, workspaceId: null, revoked: false,
+        place: { workspaceId: null, projectId: "p-personal" }, placeOk: true, repliesOn: true, addresses: ["ann@example.com"], participants: [], autoParticipants: [], starterId: null } : null }];
+      if (/api_rate_hit/.test(sql)) return [{ allowed: params[0] === "kanbo:email:inbound" ? st.capOk : true }];
+      if (/email_claim_inbound/.test(sql)) return [{ c: st.claim }];
+      return [];
+    },
+  };
+  const resend: ResendApi = {
+    getReceived: async () => ({ ok: true, status: 200, data: { from: "Ann <ann@example.com>", subject: "Out of Office: away", text: "Away", headers: {} } }),
+    listReceivedAttachments: async () => ({ ok: true, status: 200, data: { data: [] } }),
+    send: async () => ({ ok: true, status: 200, data: { id: "x" } }),
+    download: async () => ({ ok: false, status: 0, error: "no" }),
+    ...o.resend,
+  };
+  const deps: InboundDeps = {
+    db: { service, withUser: async () => { throw new Error("not in these tests"); } },
+    resend, webhookSecret: SECRET, appUrl: "https://app", apiBase: "https://api/v1", files: null,
+    now: () => NOW, waitUntil: () => undefined, log: () => undefined, newId: () => "id",
+  };
+  const finished = () => calls.filter((c) => /email_finish_inbound/.test(c.sql)).map((c) => `${c.params[1]}:${c.params[2]}:${c.params[3]}`);
+  return { deps, calls, finished, st };
+}
+
+async function signed(body: unknown, opts: { secret?: string; ts?: number } = {}): Promise<Request> {
+  const raw = typeof body === "string" ? body : JSON.stringify(body);
+  const ts = String(Math.floor((opts.ts ?? NOW) / 1000));
+  const sig = await svixSignature(opts.secret ?? SECRET, "msg_1", ts, raw);
+  return new Request("https://fn/email-inbound", { method: "POST", body: raw, headers: { "svix-id": "msg_1", "svix-timestamp": ts, "svix-signature": `v1,${sig}` } });
+}
+const received = (to: string[], extra: Record<string, unknown> = {}) => ({ type: "email.received", data: { email_id: "e1", from: "Ann <ann@example.com>", to, ...extra } });
+
+describe("email-inbound: the door", () => {
+  it("POST only; no secret → 503; a bad signature → 401 and nothing read; too big → 413; bad JSON → 400", async () => {
+    const w = world();
+    expect((await handleInbound(new Request("https://fn", { method: "GET" }), w.deps)).status).toBe(405);
+    expect((await handleInbound(await signed(received([])), { ...w.deps, webhookSecret: "" })).status).toBe(503);
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`]), { secret: "whsec_" + Buffer.from("other").toString("base64") }), w.deps)).status).toBe(401);
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`]), { ts: NOW - 600_000 }), w.deps)).status).toBe(401);
+    expect(w.calls).toEqual([]);
+    expect((await handleInbound(await signed("x".repeat(300 * 1024)), w.deps)).status).toBe(413);
+    expect((await handleInbound(await signed("{not json"), w.deps)).status).toBe(400);
+  });
+  it("0060 not in: 200 'not installed', nothing written", async () => {
+    const w = world({ installed: false });
+    const r = await handleInbound(await signed(received([`task-${TOK}@${D}`])), w.deps);
+    expect([r.status, (await r.json()).note]).toEqual([200, "not installed"]);
+    expect(w.calls.every((c) => !/finish|record|claim/.test(c.sql))).toBe(true);
+  });
+  it("switched off: each of our addresses logged dropped/off, nothing else [C17]", async () => {
+    const w = world({ enabled: false });
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`, "x@other.com"])), w.deps)).status).toBe(200);
+    expect(w.finished()).toEqual([`task-${TOK}@${D}:dropped:off`]);
+    expect(w.calls.some((c) => /email_resolve/.test(c.sql))).toBe(false);
+  });
+  it("hello@ switches it on the first time; other mail before that is dropped/not_ready [C16]", async () => {
+    const w = world({ ready: false });
+    await handleInbound(await signed(received([`task-${TOK}@${D}`])), w.deps);
+    expect(w.finished()).toEqual([`task-${TOK}@${D}:dropped:not_ready`]);
+    expect(w.calls.some((c) => /email_mark_ready/.test(c.sql))).toBe(false);
+    await handleInbound(await signed(received([`hello@${D}`])), w.deps);
+    expect(w.calls.filter((c) => /email_mark_ready/.test(c.sql)).length).toBe(1);
+    expect(w.st.ready).toBe(true);
+  });
+  it("unknown addresses are dropped without a log row; the global cap answers 503 so Resend retries [C12]", async () => {
+    const w = world({ resolved: false });
+    expect((await handleInbound(await signed(received([`task-${"b".repeat(32)}@${D}`, `nobody@${D}`])), w.deps)).status).toBe(200);
+    expect(w.finished()).toEqual([]);
+    expect(w.calls.some((c) => /email_claim_inbound/.test(c.sql))).toBe(false);
+    const capped = world({ capOk: false });
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), capped.deps)).status).toBe(503);
+    expect(capped.calls.some((c) => /email_claim_inbound/.test(c.sql))).toBe(false);
+  });
+  it("busy → 503; done → nothing more", async () => {
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), world({ claim: "busy" }).deps)).status).toBe(503);
+    const done = world({ claim: "done" });
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), done.deps)).status).toBe(200);
+    expect(done.finished()).toEqual([]);
+  });
+  it("Resend down → claims released as failed, 500; gone → dropped; a From that isn't one mailbox → dropped", async () => {
+    const down = world({ resend: { getReceived: async () => ({ ok: false, status: 502, error: "x" }) } });
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), down.deps)).status).toBe(500);
+    expect(down.finished()).toEqual([`task-${TOK}@${D}:failed:resend 502`]);
+    const gone = world({ resend: { getReceived: async () => ({ ok: false, status: 404, error: "x" }) } });
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), gone.deps)).status).toBe(200);
+    expect(gone.finished()).toEqual([`task-${TOK}@${D}:dropped:not_found`]);
+    const two = world({ resend: { getReceived: async () => ({ ok: true, status: 200, data: { from: "a@x.com, b@y.com", text: "x" } }) } });
+    await handleInbound(await signed(received([`task-${TOK}@${D}`], { from: "a@x.com, b@y.com" })), two.deps);
+    expect(two.finished()).toEqual([`task-${TOK}@${D}:dropped:bad_from`]);
+  });
+  it("an auto-reply to a real address is dropped silently, before any API call", async () => {
+    const w = world();
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), w.deps)).status).toBe(200);
+    expect(w.finished()).toEqual([`task-${TOK}@${D}:dropped:auto_reply`]);
+    expect(w.calls.some((c) => /email_note_dropped/.test(c.sql))).toBe(false);
+  });
+  it("bounces and complaints go to email_mark_bounced; other events are ignored", async () => {
+    const w = world();
+    await handleInbound(await signed({ type: "email.bounced", data: { email_id: "rs_1", to: ["Bo@x.com"], bounce: { type: "Permanent", message: "no such user" } } }), w.deps);
+    const b = w.calls.find((c) => /email_mark_bounced/.test(c.sql))!;
+    expect(b.params).toEqual(["rs_1", "bounced", "no such user", true, JSON.stringify(["bo@x.com"])]);
+    await handleInbound(await signed({ type: "email.bounced", data: { email_id: "rs_2", bounce: { type: "Transient" } } }), w.deps);
+    expect(w.calls.filter((c) => /email_mark_bounced/.test(c.sql))[1].params[3]).toBe(false);
+    await handleInbound(await signed({ type: "email.complained", data: { email_id: "rs_3" } }), w.deps);
+    expect(w.calls.filter((c) => /email_mark_bounced/.test(c.sql))[2].params[1]).toBe("complained");
+    const r = await handleInbound(await signed({ type: "email.opened", data: {} }), w.deps);
+    expect((await r.json()).ignored).toBe("email.opened");
+  });
+});

@@ -42,6 +42,7 @@ import {
 import { ABOUT_MAX_PROJECTS, composeBundle, dueEmail, type Composed, type NoticePayload, type UpdateAbout } from "./notifyCompose.ts";
 import { dueDigestPush, pushToUser, type PushMessage, type VapidKeys } from "./webpush.ts";
 import { sendEmail } from "./email.ts";
+import { REPLY_HEADERS, REPLYABLE_KINDS, replyAddressFor, withReplyNote } from "./emailReply.ts";
 import { AccessLookupFailed, projectAccess } from "./projectAccess.ts";
 
 /** What the database's notify_queue accepts as kind. */
@@ -222,8 +223,20 @@ export interface DrainReport {
   batches: number;
 }
 
+/** A composed notice; `taskId` only when it may carry a Reply-To (0060): every row about the same task,
+ *  every kind assigned/mention/comment/approval, and none about a comment made by email [C11]. */
+export type ComposedNotice = Composed & { taskId?: string };
+
 /** What one group of held notices says: a lone one as it was rendered, several as one bundle. */
-export function composeGroup(rows: readonly QueueRow[], appUrl: string): Composed {
+export function composeGroup(rows: readonly QueueRow[], appUrl: string): ComposedNotice {
+  const out = composeGroupBody(rows, appUrl);
+  const task = rows[0]?.task_id ?? null;
+  const replyable = !!task && rows.length > 0 && rows.every((r) => r.task_id === task && REPLYABLE_KINDS.has(r.kind)
+    && !((r.payload ?? {}) as { viaEmail?: unknown }).viaEmail && !((r.payload ?? {}) as { due?: unknown }).due);
+  return replyable ? { ...out, taskId: task! } : out;
+}
+
+function composeGroupBody(rows: readonly QueueRow[], appUrl: string): Composed {
   if (rows.length === 1) {
     const p = (rows[0].payload ?? {}) as Partial<NoticePayload>;
     if (p.due) {
@@ -535,8 +548,8 @@ export async function rescheduleHeld(db: ServiceDb, userId: string, prefs: Resol
 
 export interface SenderEnv { resendKey?: string | null; from?: string | null; vapid: VapidKeys | null }
 
-/** Send one composed message to one person on one channel. */
-export async function sendComposed(db: ServiceDb, userId: string, channel: NotifyChannel, msg: Composed, env: SenderEnv): Promise<SendOutcome> {
+/** Send one composed message to one person on one channel (with a Reply-To when it may have one: see composeGroup). */
+export async function sendComposed(db: ServiceDb, userId: string, channel: NotifyChannel, msg: ComposedNotice, env: SenderEnv): Promise<SendOutcome> {
   if (channel === "push") {
     if (!env.vapid || !msg.push) return "nothing";
     const r = await pushToUser(db, userId, msg.push, env.vapid, { ttl: 12 * 3600 });
@@ -546,7 +559,10 @@ export async function sendComposed(db: ServiceDb, userId: string, channel: Notif
   const { data: u } = await db.auth.admin.getUserById(userId);
   const email = u?.user?.email;
   if (!email) return "nothing";
-  const r = await sendEmail({ resendKey: env.resendKey, from: env.from }, { to: email, subject: msg.email.subject, html: msg.email.html, text: msg.email.text });
+  const replyTo = msg.taskId ? await replyAddressFor(db, userId, msg.taskId) : null;
+  const r = replyTo
+    ? await sendEmail({ resendKey: env.resendKey, from: env.from }, { to: email, subject: msg.email.subject, ...withReplyNote({ html: msg.email.html, text: msg.email.text }), replyTo, headers: { ...REPLY_HEADERS } })
+    : await sendEmail({ resendKey: env.resendKey, from: env.from }, { to: email, subject: msg.email.subject, html: msg.email.html, text: msg.email.text });
   return r.ok ? "sent" : "failed";
 }
 

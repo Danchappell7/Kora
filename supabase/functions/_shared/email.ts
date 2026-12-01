@@ -92,7 +92,7 @@ function htmlToText(h: string): string {
 }
 
 export interface MailConfig { resendKey?: string | null; from?: string | null }
-export interface Mail { to: string | string[]; subject: string; html: string; text?: string; replyTo?: string }
+export interface Mail { to: string | string[]; subject: string; html: string; text?: string; replyTo?: string; headers?: Record<string, string> }
 export interface SendResult { ok: boolean; status: number; error?: string }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -107,6 +107,7 @@ export async function sendEmail(cfg: MailConfig, m: Mail, fetchImpl: typeof fetc
     html: m.html,
     ...(m.text ? { text: m.text } : {}),
     ...(m.replyTo ? { reply_to: m.replyTo } : {}),
+    ...(m.headers && Object.keys(m.headers).length ? { headers: m.headers } : {}),
   });
   let last: SendResult = { ok: false, status: 0 };
   for (let attempt = 0; attempt < 2; attempt++) {

@@ -120,3 +120,13 @@ verify_jwt = false
 # session token, which the function asks Supabase Auth about
 [functions.mcp]
 verify_jwt = false
+
+# 0060: email in Kanbo. Resend calls email-inbound with the "Kanbo replies"
+# team's webhook, signed with Svix (RESEND_WEBHOOK_SECRET), checked before
+# anything is read; there is no Supabase JWT to verify
+[functions.email-inbound]
+verify_jwt = false
+
+# 0060: the signed-in app sends email from a task with this (RESEND_REPLY_KEY)
+[functions.email-send]
+verify_jwt = true
