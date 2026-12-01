@@ -36,9 +36,12 @@ There's no sign-in to Gmail or Outlook: Kanbo never reads anyone's mailbox.
 
 ## Is the sender who they say they are?
 
-Email's From line can be forged. Kanbo trusts it only when Resend says **DKIM
-passed for the sender's domain, or DMARC passed** (Gmail, Outlook and most providers
-do this). Otherwise:
+Email's From line can be forged. Kanbo trusts it only when Resend says **DMARC
+passed, or DKIM passed for the sender's own domain** (Gmail, Outlook and most providers
+do this). A bare "DKIM passed" only says some valid signature was found, from any
+domain (a forger signs with their own), so it counts only when every DKIM signature
+on the message is the From domain's. Mail whose DMARC fails is never trusted, whatever
+DKIM says. Otherwise:
 
 - to your `task-` address: the task goes to **Personal**, without its files;
 - a reply to a notice: it **waits in your Inbox** until you press **Post**;
@@ -47,7 +50,12 @@ do this). Otherwise:
 Mail that fails DMARC outright is dropped (to your addresses) or held (in a
 conversation). Strangers writing to a conversation are held for 14 days; anyone
 who can comment on the task can accept or delete it (their files arrive only once
-it's accepted). Out-of-office replies, bounces and mailing lists never post anything.
+it's accepted); held mail from a Kanbo account's address isn't shown as that person.
+Out-of-office replies, bounces and mailing lists never post anything.
+
+Someone's own `task-` and `re-` addresses are private: they're left out of the To
+and Cc kept on a task, and shown as "[a Kanbo address]" in the text of a forwarded
+email, so nobody else who can see the task (a guest included) can read them.
 
 ## Limits
 
@@ -61,7 +69,15 @@ it's accepted). Out-of-office replies, bounces and mailing lists never post anyt
   email, 10 MB each, 25 MB per email, 50 MB a day per conversation; programs,
   scripts, web pages and archives are refused, double extensions included.
 - An address that bounces for good, or someone who marks Kanbo's email as spam, is
-  never emailed again.
+  never emailed again. A bounce suppresses only the address Resend names (or the
+  email's only recipient), never every recipient of an email. Retrying a failed email
+  checks its people again: someone who left, lost the task or complained since stops it.
+- Mail in: 50 an hour to any one address count at all (more is dropped without a log
+  row), then 2 000 an hour across Kanbo (past that Resend is asked to retry), so one
+  leaked conversation address can't hold up everyone's mail.
+- A business can switch emailing outsiders on 7 days after it was made. Kanbo notes
+  that day itself (`email_workspace_settings.first_seen_at`); the business's own
+  created date doesn't count, because its owner can change it.
 
 ## Owner steps
 
@@ -102,6 +118,10 @@ select created_at, address, from_address from public.email_inbound_log where rea
 - **A forwarded email made no task:** `select status, reason from public.email_inbound_log order by created_at desc limit 20;`
   `not_your_address`: it came from an address that isn't yours (add it in
   Settings › Email); `unconfirmed`: its DMARC failed; `too_many`: the day's limit.
+  If genuine mail from someone's own provider keeps landing unconfirmed (in
+  Personal, or waiting to be posted), look at `auth` on its row in
+  `public.task_emails`: their domain may have no DMARC record, and Resend may not be
+  giving the headers as a list (see `emailIn/trust.ts`).
   The person also gets an Inbox note.
 - **Notices have no Reply-To:** the person switched replies off, can't comment on
   the task, or email is off. A notify function started before 0060 was run keeps
