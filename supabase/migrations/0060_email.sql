@@ -12,9 +12,13 @@
 --      conv-<token>@…), and replies come back onto the task.
 --
 -- What this file adds (it changes no existing table, column, policy or
--- function; everything below is new, and the one trigger is on its own table):
+-- function; everything below is new; one trigger is on its own table, and one,
+-- trg_email_workspace_since, notes when each new business was made, in
+-- email_workspace_settings, because workspaces.created_at is the owner's to
+-- write):
 --   1. tables: email_config (the switches), email_workspace_settings (each
---      business's outbound switch), email_prefs, email_tokens, email_senders,
+--      business's outbound switch and since when it has existed), email_prefs,
+--      email_tokens, email_senders,
 --      email_conversations and task_emails (the two a signed-in person reads:
 --      rows of tasks they can see, through can_see_task, so they follow 0058
 --      whichever of the two runs first), email_inbound_log and
@@ -32,7 +36,7 @@
 --
 -- Live safety: nothing shows and nothing is sent until email_config.enabled
 -- AND email_config.ready_at is set, and ready_at is set only by a correctly
--- signed email to hello@<inbound_domain> (DEPLOYMENT.md Step 21.7). Emailing
+-- signed email to hello@<inbound_domain> (DEPLOYMENT.md Step 21.8). Emailing
 -- people outside Kanbo then stays off in every business until its owner
 -- switches it on. Switch everything off again with
 --   update public.email_config set enabled = false;
@@ -82,12 +86,35 @@ insert into public.email_config (id) values (true) on conflict (id) do nothing;
 
 -- 1b. each business's "email people outside Kanbo" switch (no row = off)
 create table if not exists public.email_workspace_settings (
-  workspace_id uuid primary key references public.workspaces (id) on delete cascade,
-  outbound_on  boolean not null default false,
-  blocked      boolean not null default false,
-  set_by       uuid references auth.users (id) on delete set null,
-  set_at       timestamptz
+  workspace_id  uuid primary key references public.workspaces (id) on delete cascade,
+  outbound_on   boolean not null default false,
+  blocked       boolean not null default false,
+  set_by        uuid references auth.users (id) on delete set null,
+  set_at        timestamptz,
+  first_seen_at timestamptz
 );
+-- since when the business has existed, for the 7-day rule [O1]: noted by the server (the trigger
+-- below, or now for a business that was already there), never workspaces.created_at, which its
+-- owner can write
+alter table public.email_workspace_settings add column if not exists first_seen_at timestamptz;
+insert into public.email_workspace_settings (workspace_id, first_seen_at)
+select w.id, least(w.created_at, now()) from public.workspaces w
+on conflict (workspace_id) do update set first_seen_at = coalesce(public.email_workspace_settings.first_seen_at, excluded.first_seen_at);
+
+create or replace function public.email_trg_workspace_since() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  begin
+    insert into public.email_workspace_settings (workspace_id, first_seen_at) values (new.id, now())
+    on conflict (workspace_id) do nothing;
+  exception when others then
+    null;   -- never stands in the way of making a business (no row: it counts as new when switched on)
+  end;
+  return null;
+end $$;
+drop trigger if exists trg_email_workspace_since on public.workspaces;
+create trigger trg_email_workspace_since after insert on public.workspaces
+  for each row execute function public.email_trg_workspace_since();
 
 -- 1c. a person's place for forwarded mail (null workspace = Personal) and replies switch
 create table if not exists public.email_prefs (
@@ -274,14 +301,22 @@ language sql immutable set search_path = public as $$
   select p is not null and p ~ '^<[!-;=?-~]{1,250}>$';
 $$;
 
--- a name that can stand in a From header: no controls, bidi or zero-width characters, no
--- addresses, links or "via", at most 40 characters
+-- a name that can stand in a From header: NFKC first (full-width and other compatibility forms of
+-- @, :// and brackets become the plain ones), then no controls, invisible format characters
+-- (bidi, zero-width, soft hyphen, tags…) or look-alikes of @ : / < > ", no addresses, links or
+-- "via", at most 40 characters. emailIn/addresses.ts safeName() is the same, character for character.
 create or replace function public.email_safe_name(p_text text, p_fallback text) returns text
 language plpgsql immutable set search_path = public as $$
 declare s text := coalesce(p_text, '');
 begin
-  s := regexp_replace(s, '[[:cntrl:]]', ' ', 'g');
-  s := regexp_replace(s, '[​-‏‪-‮⁠⁦-⁩﻿]', '', 'g');
+  begin
+    s := normalize(s, nfkc);
+  exception when others then
+    null;
+  end;
+  s := regexp_replace(s, '[[:cntrl:]' || U&'\0001-\001F\007F-\009F' || ']', ' ', 'g');
+  s := regexp_replace(s, '[' || U&'\00AD\034F\061C\115F\1160\17B4\17B5\180B-\180F\200B-\200F\202A-\202E\2060-\206F\3164\FE00-\FE0F\FEFF\FFA0\FFF9-\FFFB\+01D173-\+01D17A\+0E0000-\+0E03FF' || ']', '', 'g');
+  s := regexp_replace(s, '[' || U&'\02C2\02C3\2039\203A\2044\2215\2236\2329\232A\27E8\27E9\29F8\3008\3009\201C\201D\201E\201F\02D0\A789' || ']', ' ', 'g');
   s := regexp_replace(s, '://', ' ', 'g');
   s := regexp_replace(s, 'www\.', ' ', 'gi');
   s := regexp_replace(s, '\mvia\M', ' ', 'gi');
@@ -518,6 +553,12 @@ begin
 end $$;
 
 -- ---------- 5. a business's outbound switch ----------
+-- since when the business has existed (server-noted; a business with no note counts as new)
+create or replace function public.email_business_since(p_workspace uuid) returns timestamptz
+language sql security definer stable set search_path = public as $$
+  select coalesce((select s.first_seen_at from public.email_workspace_settings s where s.workspace_id = p_workspace), now());
+$$;
+
 create or replace function public.email_business_json(p_workspace uuid) returns jsonb
 language sql security definer stable set search_path = public as $$
   select jsonb_build_object(
@@ -525,7 +566,7 @@ language sql security definer stable set search_path = public as $$
     'outboundOn', coalesce(s.outbound_on, false) and not coalesce(s.blocked, false),
     'blocked', coalesce(s.blocked, false),
     'canChange', public.ws_role(w.id) = 'owner',
-    'oldEnough', w.created_at <= now() - interval '7 days',
+    'oldEnough', public.email_business_since(w.id) <= now() - interval '7 days',
     'sentToday', (select count(*)::int from public.task_emails e join public.email_conversations c on c.id = e.conversation_id
                    where c.workspace_id = w.id and e.kind = 'outbound' and e.status in ('sending', 'sent', 'bounced')
                      and e.created_at > now() - interval '1 day'),
@@ -538,7 +579,9 @@ create or replace function public.email_business_settings(p_workspace uuid) retu
 language plpgsql security definer set search_path = public as $$
 begin
   perform public.email_guard();
-  if p_workspace is null or public.ws_role(p_workspace) = 'none' then raise exception 'not authorized'; end if;
+  -- the people who could send from it (guests never can): not a guest, not an outsider
+  if p_workspace is null or public.ws_role(p_workspace) not in ('owner', 'admin', 'member') then raise exception 'not authorized'; end if;
+  insert into public.email_workspace_settings (workspace_id, first_seen_at) values (p_workspace, now()) on conflict (workspace_id) do nothing;
   return public.email_business_json(p_workspace);
 end $$;
 
@@ -551,10 +594,10 @@ begin
   select * into s from public.email_workspace_settings where workspace_id = p_workspace;
   if coalesce(p_on, false) then
     if coalesce(s.blocked, false) then raise exception 'blocked'; end if;
-    if (select w.created_at from public.workspaces w where w.id = p_workspace) > now() - interval '7 days' then raise exception 'too new'; end if;
+    if public.email_business_since(p_workspace) > now() - interval '7 days' then raise exception 'too new'; end if;
   end if;
-  insert into public.email_workspace_settings (workspace_id, outbound_on, set_by, set_at)
-  values (p_workspace, coalesce(p_on, false), auth.uid(), now())
+  insert into public.email_workspace_settings (workspace_id, outbound_on, set_by, set_at, first_seen_at)
+  values (p_workspace, coalesce(p_on, false), auth.uid(), now(), now())
   on conflict (workspace_id) do update set outbound_on = excluded.outbound_on, set_by = excluded.set_by, set_at = excluded.set_at;
   return public.email_business_json(p_workspace);
 end $$;
@@ -771,9 +814,13 @@ declare
   v_status text := coalesce(p ->> 'status', 'shown');
   v_conv uuid := public.kanbo_uuid(p ->> 'conversationId');
   v_task uuid := public.kanbo_uuid(p ->> 'taskId');
-  tos text[] := array(select lower(x) from jsonb_array_elements_text(coalesce(p -> 'to', '[]')) x);
-  ccs text[] := array(select lower(x) from jsonb_array_elements_text(coalesce(p -> 'cc', '[]')) x);
   dom text := public.email_domain();
+  -- To and Cc as the email had them, without our own addresses: a task- or re- address is one
+  -- person's private address, and everyone who can see the task (guests too) reads these columns
+  tos text[] := array(select lower(btrim(x)) from jsonb_array_elements_text(coalesce(p -> 'to', '[]')) x
+                       where split_part(lower(btrim(x)), '@', 2) <> dom and split_part(lower(btrim(x)), '@', 2) not like '%.' || dom);
+  ccs text[] := array(select lower(btrim(x)) from jsonb_array_elements_text(coalesce(p -> 'cc', '[]')) x
+                       where split_part(lower(btrim(x)), '@', 2) <> dom and split_part(lower(btrim(x)), '@', 2) not like '%.' || dom);
   c public.email_conversations;
   extra text[];
 begin
@@ -913,6 +960,17 @@ begin
     if e.task_id <> p_task then raise exception 'email: not_found'; end if;
     if e.status in ('sent', 'bounced') then return public.email_send_answer(e, true); end if;
     if e.status = 'sending' and coalesce(e.attempt_at, e.created_at) > now() - interval '2 minutes' then raise exception 'email: busy'; end if;
+    -- trying again sends what was stored, so its people are checked again as for a new message: since it
+    -- failed, someone may have left, lost the task (a Private project) or reported an email as spam
+    foreach a in array (e.to_addresses || e.cc_addresses) loop
+      k := public.email_kanbo_user(a);
+      if k is not null and not public.email_user_can_see_task(k, p_task) then
+        fields := fields || jsonb_build_object(case when a = any (e.to_addresses) then 'to' else 'cc' end, a || ' has a Kanbo account that can''t see this task');
+      end if;
+    end loop;
+    if fields <> '{}'::jsonb then raise exception 'email: invalid' using detail = fields::text; end if;
+    select s.address into a from public.email_suppressions s where s.address = any (e.to_addresses || e.cc_addresses) limit 1;
+    if a is not null then raise exception 'email: suppressed' using detail = a; end if;
     update public.task_emails set status = 'sending', error = null, attempt_at = now() where id = e.id returning * into e;
     return public.email_send_answer(e, false);
   end if;
@@ -1021,7 +1079,9 @@ begin
   if complained then
     sup := e.to_addresses || e.cc_addresses;
   elsif coalesce(p_permanent, true) then
-    sup := case when cardinality(coalesce(p_addresses, '{}')) > 0 then array(select lower(x) from unnest(p_addresses) x)
+    -- only addresses the email went to (a bounce names its own recipients, never anyone else)
+    sup := case when cardinality(coalesce(p_addresses, '{}')) > 0
+                then array(select lower(btrim(x)) from unnest(p_addresses) x where lower(btrim(x)) = any (e.to_addresses || e.cc_addresses))
                 when cardinality(e.to_addresses || e.cc_addresses) = 1 then e.to_addresses || e.cc_addresses
                 else '{}' end;
   end if;
@@ -1222,7 +1282,8 @@ begin
       'public.email_on()', 'public.email_domain()', 'public.email_new_token()', 'public.email_person_name(uuid)',
       'public.email_gone_for_good(uuid)', 'public.email_guard()', 'public.email_cap(text,integer,integer)',
       'public.email_task_token(uuid)', 'public.email_business_json(uuid)', 'public.email_send_answer(public.task_emails,boolean)',
-      'public.email_failed_note(public.task_emails,text)', 'public.email_trg_notice()'] loop
+      'public.email_failed_note(public.task_emails,text)', 'public.email_trg_notice()',
+      'public.email_trg_workspace_since()', 'public.email_business_since(uuid)'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
   -- pure text checks: harmless, but nobody outside needs them
@@ -1261,8 +1322,11 @@ insert into public.schema_migrations (version) values ('0060') on conflict (vers
 --     and not has_function_privilege('authenticated', 'public.email_resolve(text)', 'execute')        as service_only,
 --   (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'
 --      and tablename in ('task_emails', 'email_conversations')) = 2                                  as realtime,
---   exists (select 1 from pg_trigger where tgname = 'trg_task_emails_notice' and not tgisinternal)   as notice_trigger;
+--   exists (select 1 from pg_trigger where tgname = 'trg_task_emails_notice' and not tgisinternal)   as notice_trigger,
+--   exists (select 1 from pg_trigger where tgname = 'trg_email_workspace_since' and not tgisinternal)
+--     and not exists (select 1 from public.workspaces w left join public.email_workspace_settings s on s.workspace_id = w.id
+--                      where s.first_seen_at is null)                                              as business_since;
 --
 -- Email stays switched off until the test email to hello@reply.kanbo.co.uk arrives
--- (DEPLOYMENT.md Step 21.7). select ready_at from public.email_config; shows when it did.
+-- (DEPLOYMENT.md Step 21.8). select ready_at from public.email_config; shows when it did.
 -- ============================================================

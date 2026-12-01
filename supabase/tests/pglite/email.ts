@@ -43,6 +43,9 @@ export async function emailWorld(pg: Pg, tag: string): Promise<EmailWorld> {
   const ws = (name: string, owner: string, days: number) =>
     one(`insert into public.workspaces (name, owner_id, created_at) values ($1, $2::uuid, now() - make_interval(days => $3)) returning id::text as id`, [name, owner, days]);
   const W = await ws(`Mailers ${tag}`, O, 10), W2 = await ws(`Yonder ${tag}`, X, 10), W3 = await ws(`Fresh ${tag}`, O, 1);
+  // (as if each business had been made that many days ago: 0060 notes the day itself, not created_at)
+  await pg.query(`update public.email_workspace_settings s set first_seen_at = w.created_at from public.workspaces w
+                   where w.id = s.workspace_id and w.id in ($1::uuid, $2::uuid, $3::uuid)`, [W, W2, W3]);
   const member = (w: string, u: string, role: string) => pg.query(
     `insert into public.workspace_members (workspace_id, user_id, email, name, role, status) values ($1::uuid, $2::uuid, $3, 'x', $4, 'active')`,
     [w, u, `${u.slice(0, 8)}@example.org`, role]);
@@ -87,8 +90,9 @@ export async function emailSuite(pg: Pg, files: string[], t: Checks): Promise<vo
     const col = async (sql: string) => (await q<{ k: string }>(sql)).map((r) => r.k);
     return {
       policies: await col(`select concat_ws(' | ', tablename, policyname, cmd, roles::text, qual, with_check) as k from pg_policies where schemaname = 'public' and tablename ${notOurs} order by 1`),
+      // (0060's one trigger on a table it didn't make, trg_email_workspace_since, is checked on its own)
       triggers: await col(`select concat_ws(' | ', c.relname, t.tgname, pg_get_triggerdef(t.oid)) as k from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
-                            where not t.tgisinternal and n.nspname in ('public', 'auth') and c.relname ${notOurs} order by 1`),
+                            where not t.tgisinternal and n.nspname in ('public', 'auth') and c.relname ${notOurs} and t.tgname <> 'trg_email_workspace_since' order by 1`),
       grants: await col(`select concat_ws(' | ', table_name, grantee, privilege_type) as k from information_schema.role_table_grants where table_schema = 'public' and table_name ${notOurs} order by 1`),
       functions: await col(`select p.proname || '(' || oidvectortypes(p.proargtypes) || ') ' || md5(p.prosrc) || ' ' || coalesce(p.proacl::text, '') as k
                              from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname not like 'email\\_%' order by 1`),
@@ -111,6 +115,11 @@ export async function emailSuite(pg: Pg, files: string[], t: Checks): Promise<vo
     try { await applyFile(pg, "0060_email.sql"); } catch (e) { throw new Error(`0060 didn't apply: ${(e as Error).message}`); }
     await test("0060: installs on a database without it, and changes nothing that was already there", async () => {
       await sameAs(before!, "after 0060");
+      const extra = await q<{ k: string }>(`select c.relname || ' ' || t.tgname as k from pg_trigger t join pg_class c on c.oid = t.tgrelid
+                                             where not t.tgisinternal and t.tgname like '%email%' and c.relname not like 'email\\_%' and c.relname <> 'task_emails'`);
+      eq(extra.map((r) => r.k), ["workspaces trg_email_workspace_since"], "its one trigger on another table: after a business is made");
+      eq((await one<{ n: number }>(`select count(*)::int as n from public.workspaces w left join public.email_workspace_settings s on s.workspace_id = w.id where s.first_seen_at is null`))!.n, 0,
+        "every business already there has its day noted");
     });
   }
   const verify = verifySql("0060_email.sql");
@@ -216,10 +225,19 @@ export async function emailSuite(pg: Pg, files: string[], t: Checks): Promise<vo
     const blk = async (u: string, task: string) => (await one<{ b: string | null }>(`select public.email_send_block($1::uuid, $2::uuid) as b`, [u, task]))!.b;
     eq(await blk(w.M, w.TW), "business_off", "no row = off");
     eq(await blk(w.O, w.TP), "personal", "a Personal task");
-    eq((await rpc(w.G, `public.email_business_settings($1::uuid)`, [w.W])).outboundOn, false, "a guest reads it");
+    eq((await rpc(w.M, `public.email_business_settings($1::uuid)`, [w.W])).outboundOn, false, "a member reads it");
+    eq(await err(as(w.G, `select public.email_business_settings($1::uuid)`, [w.W])), "not authorized", "a guest doesn't (guests never send)");
     eq(await err(as(w.X, `select public.email_business_settings($1::uuid)`, [w.W])), "not authorized", "an outsider doesn't");
     for (const who of [w.A, w.M, w.G, w.X]) eq(await err(as(who, `select public.email_set_outbound($1::uuid, true)`, [w.W])), "not authorized", "not the owner");
     eq(await err(as(w.O, `select public.email_set_outbound($1::uuid, true)`, [w.W3])), "too new", "a new business");
+    // created_at is the owner's to write: backdating it, or making a business "9 days old", changes nothing
+    await as(w.O, `update public.workspaces set created_at = now() - interval '30 days' where id = $1::uuid`, [w.W3]);
+    eq((await one<{ c: boolean }>(`select created_at < now() - interval '29 days' as c from public.workspaces where id = $1::uuid`, [w.W3]))!.c, true, "(the owner could backdate it)");
+    eq(await err(as(w.O, `select public.email_set_outbound($1::uuid, true)`, [w.W3])), "too new", "a backdated business is still new");
+    eq((await rpc(w.O, `public.email_business_settings($1::uuid)`, [w.W3])).oldEnough, false, "and says so");
+    const W4 = (await as<{ id: string }>(w.O, `insert into public.workspaces (name, owner_id, created_at) values ('Old-looking', $1::uuid, now() - interval '9 days') returning id::text as id`, [w.O]))[0].id;
+    eq(await err(as(w.O, `select public.email_set_outbound($1::uuid, true)`, [W4])), "too new", "a business made just now, dated 9 days ago");
+    await q(`delete from public.workspaces where id = $1::uuid`, [W4]);
     const on = await rpc(w.O, `public.email_set_outbound($1::uuid, true)`, [w.W]);
     eq([on.outboundOn, on.canChange, on.oldEnough], [true, true, true], "on");
     eq(await blk(w.M, w.TW), null, "a member may now");
@@ -341,6 +359,10 @@ export async function emailSuite(pg: Pg, files: string[], t: Checks): Promise<vo
     await record({ ...base, resendId: "rx2", to: [`conv-x@${DOMAIN}`], cc: ["friend@example.com", "boss@example.com"], verified: true, messageId: "<ok.1@mail.example.com>" });
     c = await one<{ a: string[] }>(`select auto_participants as a from public.email_conversations where id = $1::uuid`, [conv]);
     eq(c!.a, ["friend@example.com"], "confirmed: a new outsider on cc joins (not our address, not one already there)");
+    // our own addresses are never kept in To and Cc: a task- or re- address is one person's private address
+    const p = await record({ ...base, kind: "original", conversationId: null, resendId: "rx3", verified: true,
+      to: [`Task-${"a".repeat(32)}@${DOMAIN}`, "ann@example.com"], cc: [`re-${"b".repeat(32)}@${DOMAIN}`, `x@sub.${DOMAIN}`, "cc@example.com"] });
+    eq(await one(`select to_addresses as t, cc_addresses as c from public.task_emails where id = $1::uuid`, [p]), { t: ["ann@example.com"], c: ["cc@example.com"] }, "only outside addresses kept");
   });
 
   let held = "", heldReply = "";
@@ -410,6 +432,40 @@ export async function emailSuite(pg: Pg, files: string[], t: Checks): Promise<vo
     eq((await rpc(w.O, `public.email_delete_message($1::uuid)`, [orig])).ok, true, "a Personal task's owner");
   });
 
+  await test("0060 retrying a failed send checks its people again: someone who left, or an address that complained since, is refused", async () => {
+    await clearRates();
+    const send = (u: string, to: string[], body: string, req: string) =>
+      one<{ r: Row }>(`select public.email_prepare_send($1::uuid, $2::uuid, $3::uuid, $4::text[], '{}', null, $5, $6::uuid) as r`, [u, w.TW, conv, to, body, req]);
+    const k = await makeUser(pg, `k${Date.now().toString(36)}@example.org`, "Kit");
+    await q(`update public.profiles set approved = true where id = $1::uuid`, [k]);
+    await q(`update auth.users set email_confirmed_at = now() where id = $1::uuid`, [k]);
+    const kLogin = (await one<{ e: string }>(`select email as e from auth.users where id = $1::uuid`, [k]))!.e.toLowerCase();
+    await q(`insert into public.workspace_members (workspace_id, user_id, email, name, role, status) values ($1::uuid, $2::uuid, $3, 'Kit', 'member', 'active')`, [w.W, k, kLogin]);
+    const r1 = crypto.randomUUID();
+    const a = (await send(w.M, ["retry.client@example.com", kLogin], "Secret plan", r1))!.r;
+    await q(`select public.email_finish_send($1::uuid, null, false, 'resend 500')`, [a.messageId]);
+    await q(`delete from public.workspace_members where workspace_id = $1::uuid and user_id = $2::uuid`, [w.W, k]);
+    let why = "";
+    try { await send(w.M, [], "", r1); } catch (e) { why = `${(e as Error).message} ${String((e as { detail?: string }).detail ?? "")}`; }
+    ok(/^email: invalid .*can't see this task/.test(why), `a teammate who left isn't sent the stored email (${why})`);
+    eq((await one<{ s: string }>(`select status as s from public.task_emails where id = $1::uuid`, [a.messageId]))!.s, "failed", "it stays failed");
+    // and an address that was reported as spam after the failure
+    const r2 = crypto.randomUUID();
+    const b = (await send(w.M, ["later.complains@example.com"], "Hello", r2))!.r;
+    await q(`select public.email_finish_send($1::uuid, null, false, 'resend 500')`, [b.messageId]);
+    await q(`insert into public.email_suppressions (address, reason) values ('later.complains@example.com', 'complained') on conflict do nothing`);
+    eq(await err(send(w.M, [], "", r2)), "email: suppressed", "not to an address that complained since");
+    // a stuck send (sending for over 2 minutes) is the same
+    await q(`delete from public.email_suppressions where address = 'later.complains@example.com'`);
+    await q(`update public.task_emails set status = 'sending', attempt_at = now() - interval '5 minutes' where id = $1::uuid`, [b.messageId]);
+    await q(`insert into public.email_suppressions (address, reason) values ('later.complains@example.com', 'complained') on conflict do nothing`);
+    eq(await err(send(w.M, [], "", r2)), "email: suppressed", "nor when a stuck send is tried again");
+    await q(`delete from public.email_suppressions where address = 'later.complains@example.com'`);
+    eq(((await send(w.M, [], "", r2))!.r).to, ["later.complains@example.com"], "once nothing stands in the way, the stored email goes");
+    await q(`update public.task_emails set status = 'sent' where id in ($1::uuid, $2::uuid)`, [a.messageId, b.messageId]);
+    await clearRates();
+  });
+
   await test("0060 inbound bookkeeping: claim new, busy, done; a failed one is claimed again; bounces suppress", async () => {
     const claim = async () => (await one<{ c: string }>(`select public.email_claim_inbound('rb1', 'Task-x@reply.kanbo.co.uk') as c`))!.c;
     eq(await claim(), "new", "new");
@@ -429,6 +485,16 @@ export async function emailSuite(pg: Pg, files: string[], t: Checks): Promise<vo
     await q(`select public.email_mark_bounced('rs_b', 'bounced', 'no such user', true, null)`);
     eq((await one<{ n: number }>(`select count(*)::int as n from public.email_suppressions where address = 'solo@example.com'`))!.n, 1, "a hard bounce suppresses its one recipient");
     eq((await one<{ s: string }>(`select status as s from public.task_emails where id = $1::uuid`, [r.messageId]))!.s, "bounced", "marked");
+    // an email to two people: a bounce that names nobody suppresses nobody; one that names people suppresses
+    // only those the email went to
+    const two = (await one<{ r: Row }>(`select public.email_prepare_send($1::uuid, $2::uuid, $3::uuid, array['good.client@example.com', 'typo@nonexistent.example'], '{}', null, 'b2', gen_random_uuid()) as r`, [w.M, w.TW, conv]))!.r;
+    await q(`select public.email_finish_send($1::uuid, 'rs_b2', true, null)`, [two.messageId]);
+    const sup = async () => (await q<{ a: string }>(`select address as a from public.email_suppressions where address in ('good.client@example.com', 'typo@nonexistent.example', 'bystander@example.com') order by 1`)).map((x) => x.a);
+    await q(`select public.email_mark_bounced('rs_b2', 'bounced', '550 typo@nonexistent.example: no such user', true, null)`);
+    eq(await sup(), [], "two recipients and no list: nobody");
+    await q(`select public.email_mark_bounced('rs_b2', 'bounced', 'x', true, array['TYPO@nonexistent.example', 'bystander@example.com'])`);
+    eq(await sup(), ["typo@nonexistent.example"], "only the named recipient of this email");
+    await q(`delete from public.email_suppressions where address in ('typo@nonexistent.example', 'solo@example.com')`);
     await clearRates();
   });
 

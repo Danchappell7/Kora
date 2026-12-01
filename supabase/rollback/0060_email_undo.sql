@@ -4,7 +4,8 @@
 -- Only if 0060 itself is broken: the everyday switch-off is
 --   update public.email_config set enabled = false;
 -- This drops 0060's tables (and with them every routing address, every
--- email kept on a task and the inbound log), its functions and its trigger,
+-- email kept on a task and the inbound log), its functions and its two
+-- triggers (one on task_emails, one on workspaces),
 -- takes its two tables out of the realtime publication, and forgets 0060 in
 -- schema_migrations. It touches nothing else: comments and tasks made from
 -- email stay (they're ordinary comments and tasks), and so do Inbox rows and
@@ -24,6 +25,7 @@ begin
 end $pub$;
 
 drop trigger if exists trg_task_emails_notice on public.task_emails;
+drop trigger if exists trg_email_workspace_since on public.workspaces;
 
 -- the functions first (two of them take a task_emails row)
 drop function if exists public.email_status();
@@ -63,6 +65,8 @@ drop function if exists public.email_send_block(uuid, uuid);
 drop function if exists public.email_user_can_add_to(uuid, uuid, text);
 drop function if exists public.email_settings_json(uuid);
 drop function if exists public.email_business_json(uuid);
+drop function if exists public.email_business_since(uuid);
+drop function if exists public.email_trg_workspace_since();
 drop function if exists public.email_task_token(uuid);
 drop function if exists public.email_guard();
 drop function if exists public.email_cap(text, integer, integer);
@@ -103,5 +107,6 @@ delete from public.schema_migrations where version = '0060';
 --   to_regclass('public.task_emails') is null and to_regclass('public.email_tokens') is null
 --     and to_regclass('public.email_config') is null                                                as tables_gone,
 --   not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
---                where n.nspname = 'public' and p.proname like 'email\_%')                           as functions_gone;
+--                where n.nspname = 'public' and p.proname like 'email\_%')                           as functions_gone,
+--   not exists (select 1 from pg_trigger where tgname in ('trg_email_workspace_since', 'trg_task_emails_notice')) as triggers_gone;
 -- ============================================================
