@@ -58,7 +58,10 @@ Deno.serve(async (req) => {
     // 0042 too). An earlier APPROVED request is 0042's call, not ours: its
     // before-insert trigger drops a repeat from someone already let in, but
     // queues it if that account's access was revoked since.
-    const { data: existing, error: findErr } = await whereEmail(admin.from("access_requests").select("id").eq("status", "pending"), "email", email).limit(1);
+    // (typed loosely: supabase-js 2.119+'s builder types are too deep for whereEmail's generic, TS2589)
+    // deno-lint-ignore no-explicit-any
+    const pending: any = admin.from("access_requests").select("id").eq("status", "pending");
+    const { data: existing, error: findErr } = await whereEmail(pending, "email", email).limit(1);
     if (findErr) console.warn("request-access lookup", findErr.message);
     if ((existing ?? []).length) return json({ ok: true });
     const { data: inserted, error } = await admin.from("access_requests").insert({ name, email, note: note || null }).select("id");
