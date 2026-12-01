@@ -269,10 +269,25 @@ export async function projectAccessSuite(pg: Pg, files: string[], t: Checks): Pr
     return world;
   }
 
-  /** Rows on the tables of 0048, 0052..0055 (where they're in; after 0051..0057 in the run without them). */
+  /** Rows on the tables of 0048, 0052..0055 and 0060 (where they're in; after 0051..0057 in the run without them). */
   async function extend(x: World) {
     const put = (t: string, s: Spot, v: string, k = "id") => { x.key[t] = k; ((x.rows[t] ??= {})[s] ??= []).push(v); };
     const fresh = (t: string) => !x.rows[t];
+    if ((await has("task_emails")) && fresh("task_emails")) {
+      // 0060: a conversation and a message on every task (no notices: its trigger is off for these inserts)
+      await pg.exec(`set session_replication_role = replica`);
+      try {
+        for (const s of SPOTS) {
+          const conv = (await one<{ id: string }>(`insert into public.email_conversations (task_id, workspace_id, subject, created_by) values ($1::uuid, $2::uuid, 'Zebra mail', $3::uuid) returning id::text as id`,
+            [x.task[s], x.ws, x.id.O])).id;
+          put("email_conversations", s, conv);
+          put("task_emails", s, (await one<{ id: string }>(`insert into public.task_emails (task_id, conversation_id, kind, status, from_address, body_text) values ($1::uuid, $2::uuid, 'inbound', 'shown', 'zebra@example.org', 'zebra mail') returning id::text as id`,
+            [x.task[s], conv])).id);
+        }
+      } finally {
+        await pg.exec(`set session_replication_role = default`);
+      }
+    }
     if ((await has("kudos")) && fresh("kudos")) {
       for (const p of PROJ) {
         const to = p === "PW" ? x.id.A : x.id.ME;

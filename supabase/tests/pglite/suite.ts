@@ -32,6 +32,7 @@ import { isAllowedRedirectUri } from "../../functions/_shared/mcp/oauthCore.ts";
 import { driverDb } from "./driver.ts";
 import { applyFile, asPerson, freshDatabase, makeUser, migrationFiles, type Pg } from "./harness.ts";
 import { projectAccessSuite } from "./projectAccess.ts";
+import { emailSuite } from "./email.ts";
 
 const CHALLENGE_VERIFIER = "v".repeat(60);
 async function s256(v: string): Promise<string> {
@@ -3538,7 +3539,7 @@ async function waveThreeRerunSuite(w: World, files: string[]) {
   const wave = ["0055_shared_availability.sql", "0056_meetings.sql", "0057_adoption_health.sql"].filter((f) => files.includes(f));
   await test("wave 3: 0055, 0056 and 0057 are all in, and 0055..0058 are numbered with no gap", async () => {
     eq(wave.length, 3, "wave 3's files in this set");
-    eq(files.map((f) => f.slice(0, 4)).filter((v) => v >= "0055"), ["0055", "0056", "0057", "0058"], "0055..0058, nothing after");
+    eq(files.map((f) => f.slice(0, 4)).filter((v) => v >= "0055" && v <= "0058"), ["0055", "0056", "0057", "0058"], "0055..0058 numbered with no gap");
     const v = (await w.pg.query<{ v: string }>(`select version as v from public.schema_migrations where version in ('0055', '0056', '0057', '0058') order by version`)).rows.map((r) => r.v);
     eq(v, ["0055", "0056", "0057", "0058"], "recorded");
   });
@@ -4802,7 +4803,8 @@ export async function main(argv: string[]): Promise<number> {
   const all = migrationFiles();
   // 0051..0056 need only 0041/0042/0046/0047 (0052 also 0051), and 0057 0016/0032/0038/0041/0042: they run in the set without 0048/0049 too
   // (0058 needs only 0041..0047: it runs in the set without 0048/0049 too)
-  const set47 = all.filter((f) => f.slice(0, 4) <= "0047" || (f.slice(0, 4) >= "0050" && f.slice(0, 4) <= "0058"));
+  // (0060 needs neither 0048's other objects nor 0049: it runs in this set too)
+  const set47 = all.filter((f) => f.slice(0, 4) <= "0047" || (f.slice(0, 4) >= "0050" && f.slice(0, 4) <= "0058") || f.slice(0, 4) === "0060");
   const setAll = all;
   // the live database (0001..0050) plus wave 4 alone: projectAccessSuite applies 0058, then 0051..0057 after it
   const set50 = all.filter((f) => f.slice(0, 4) <= "0050");
@@ -4831,8 +4833,21 @@ export async function main(argv: string[]): Promise<number> {
     console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     await pg.close();
   }
+  if ((!only || only === "0060") && all.includes("0060_email.sql")) {
+    // the live database (0001..0050) plus email alone: emailSuite applies 0060 (and checks it changes nothing
+    // that was there), then projectAccessSuite applies 0058 and 0051..0057 after it, then email again
+    current = "0001..0050 + 0060, then 0051..0058";
+    const t0 = Date.now();
+    const pg = await freshDatabase(set50);
+    await emailSuite(pg, set50, checks);
+    const with60 = [...set50, "0060_email.sql"];
+    await projectAccessSuite(pg, with60, checks);
+    await emailSuite(pg, [...all.filter((f) => f.slice(0, 4) <= "0058"), "0060_email.sql"], checks);
+    console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    await pg.close();
+  }
   for (const [name, files] of sets) {
-    if (only === "0058" || only === "0050") continue;
+    if (only === "0058" || only === "0050" || only === "0060") continue;
     if (only === "0047" && name !== sets[0][0]) continue;
     if (only === "0049" && name !== sets[1][0]) continue;
     current = name;
@@ -4864,6 +4879,7 @@ export async function main(argv: string[]): Promise<number> {
     await waveThreeRerunSuite(w, files);
     await projectAccessApiSuite(w);
     await projectAccessSuite(w.pg, files, checks);
+    if (files.includes("0060_email.sql")) await emailSuite(w.pg, files, checks);
     console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     await w.closeDriver();
     await w.pg.close();
