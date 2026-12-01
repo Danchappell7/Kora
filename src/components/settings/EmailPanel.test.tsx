@@ -38,7 +38,7 @@ describe("EmailPanel", () => {
     setEmailClientForTests(f.client as never);
     await loadEmailStatus();
     const { unmount } = render(<EmailPanel isAdmin />);
-    expect(screen.getByText(/waiting for its first test email \(DEPLOYMENT\.md Step 21\.7\)/)).toBeInTheDocument();
+    expect(screen.getByText(/waiting for its first test email \(DEPLOYMENT\.md Step 21\.8\)/)).toBeInTheDocument();
     unmount();
     const { container } = render(<EmailPanel />);
     expect(container).toBeEmptyDOMElement();

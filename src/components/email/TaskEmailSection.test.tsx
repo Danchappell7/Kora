@@ -143,6 +143,14 @@ describe("TaskEmailSection", () => {
     expect(f.client.functions.invoke.mock.calls[0][1].body).toMatchObject({ requestId: "r-77", to: ["ana@client.com"], cc: ["cy@client.com"], body: "Here's the quote", conversationId: "c1" });
   });
 
+  it("Retry that the server refuses because someone can't see the task any more asks for a new email", async () => {
+    const failed = { ...OUT, status: "failed" as const, request_id: "r-78" };
+    await on(RIGHTS, [failed], {}, () => ({ error: { name: "FunctionsHttpError", context: { status: 422, json: () => Promise.resolve({ error: "invalid", fields: { to: "kim@team.com has a Kanbo account that can't see this task" } }) } } }));
+    render(<TaskEmailSection taskId="t1" currentUserId="u1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("kim@team.com has a Kanbo account that can't see this task. Write the email again without them.")).toBeInTheDocument();
+  });
+
   it("Retry only on your own failed email; delete: your own sent email, or anything for canDeleteAny", async () => {
     const theirs = { ...OUT, id: "s9", status: "failed" as const, sender_user_id: "u2" };
     await on(RIGHTS, [OUT, theirs, IN]);

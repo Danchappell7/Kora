@@ -47,7 +47,7 @@ export function EmailPanel({ isAdmin, places = [], ownedBusinesses = [] }: Email
         <div className="kem" data-state="waiting">
           <SetGroup title="Email in Kanbo">
             <SetRow icon={<Icon name="hourglass" size={16} sw={1.75} />} label="Waiting for the first test email"
-              desc="Email in Kanbo is installed and waiting for its first test email (DEPLOYMENT.md Step 21.7). Nobody else sees anything yet." />
+              desc="Email in Kanbo is installed and waiting for its first test email (DEPLOYMENT.md Step 21.8). Nobody else sees anything yet." />
           </SetGroup>
         </div>
       );

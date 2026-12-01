@@ -147,7 +147,13 @@ export function TaskEmailSection({ taskId, currentUserId, files = [], onViaEmail
           subject: m.subject ?? convSubject, body: m.body_text ?? "", requestId: m.request_id! });
         patch(m.id, { status: "sent" });
         say("Email sent");
-      } catch (e) { patch(m.id, { status: "failed" }); throw e; }
+      } catch (e) {
+        patch(m.id, { status: "failed" });
+        // the server checks the stored people again: someone may have left, lost the task or complained since
+        const why = e instanceof EmailError && e.code === "invalid" ? e.fields.to ?? e.fields.cc : undefined;
+        if (why) throw new EmailError("invalid", `${why.replace(/[.]$/, "")}. Write the email again without them.`, e instanceof EmailError ? e.fields : {});
+        throw e;
+      }
       finally { void reload(true); }
     }),
   });
