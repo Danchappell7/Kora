@@ -303,10 +303,11 @@ Deno.serve(async (req) => {
 
     try {
       if (action === "threads") {
-        const { q, includeSpamTrash } = gmailQuery(String(param("view") ?? "all"), String(param("q") ?? ""));
+        const { q, includeSpamTrash, labelIds } = gmailQuery(String(param("view") ?? "all"), String(param("q") ?? ""));
         const page = param("page");
         const list = await gmail(acc, "/threads", { query: {
           maxResults: String(PAGE), q: q || undefined, includeSpamTrash: includeSpamTrash ? "true" : undefined,
+          labelIds: labelIds.length ? labelIds : undefined,
           pageToken: isPageToken(page) ? page : undefined,
         } });
         const ids = ((list.threads ?? []) as { id?: string }[]).map((t) => t.id).filter(isGmailId);

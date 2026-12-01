@@ -59,6 +59,13 @@ function staysAfter(op: MailOp, view: string): boolean {
   return true;
 }
 
+/** A soft colour per sender, the same every time (hue from their address). */
+function avatarStyle(email?: string): React.CSSProperties {
+  let h = 0;
+  for (const ch of (email ?? "").toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return { "--kmail-av-h": String(h) } as React.CSSProperties;
+}
+
 const typing = (t: EventTarget | null) => {
   const el = t instanceof HTMLElement ? t : null;
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -86,6 +93,8 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   const [compose, setCompose] = useState<MailDraft | null>(null);
   const [reply, setReply] = useState<MailDraft | null>(null);
   const [newSplit, setNewSplit] = useState<{ name: string; query: string } | null>(null);
+  /** J/K moved the cursor: show it (a mouse click hides it again) */
+  const [kbdNav, setKbdNav] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const listReq = useRef(0), threadReq = useRef(0);
@@ -218,8 +227,8 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
     const list = threads ?? [];
     const take = () => { e.preventDefault(); e.stopPropagation(); };
     switch (e.key) {
-      case "j": case "ArrowDown": take(); { const i = Math.min(list.length - 1, cursor + 1); setCursor(i); if (openId && list[i]) open(list[i].id); } return;
-      case "k": case "ArrowUp": take(); { const i = Math.max(0, cursor - 1); setCursor(i); if (openId && list[i]) open(list[i].id); } return;
+      case "j": case "ArrowDown": take(); setKbdNav(true); { const i = Math.min(list.length - 1, cursor + 1); setCursor(i); if (openId && list[i]) open(list[i].id); } return;
+      case "k": case "ArrowUp": take(); setKbdNav(true); { const i = Math.max(0, cursor - 1); setCursor(i); if (openId && list[i]) open(list[i].id); } return;
       case "Enter": if (list[cursor] && !openId) { take(); open(list[cursor].id); } return;
       case "Escape": if (openId) { take(); setOpenId(null); setMessages(null); } return;
       case "e": take(); act(view === "all" || view === "important" || view === "news" || view === "notifications" ? "archive" : "inbox"); return;
@@ -293,16 +302,20 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
       {/* ---------- views ---------- */}
       {(!narrow || (!openId)) && (
         <nav className="kmail-rail" aria-label="Mail views">
-          {accounts.length > 1 ? (
-            <label className="kmail-acct">
-              <span className="sr-only">Mailbox</span>
-              <select value={account.id} onChange={(e) => { setAccountId(e.target.value); pickView("important"); }}>
+          <label className="kmail-acct" data-multi={accounts.length > 1 || undefined} title={me}>
+            <span className="kmail-acct-av" aria-hidden="true" style={avatarStyle(me)}>{me[0]?.toUpperCase()}</span>
+            <span className="kmail-acct-mail">{me}</span>
+            {accounts.length > 1 && <Icon name="chevronDown" size={14} className="kmail-acct-chev" />}
+            {accounts.length > 1 && (
+              <select aria-label="Mailbox" value={account.id} onChange={(e) => { setAccountId(e.target.value); pickView("important"); }}>
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.accountEmail}</option>)}
               </select>
-            </label>
-          ) : <div className="kmail-acct-one" title={me}>{me}</div>}
+            )}
+          </label>
           <div className={narrow ? "kmail-views kmail-views-row" : "kmail-views"}>
-            {[...BUILT_IN, ...splits.map((s) => ({ id: `split:${s.id}`, label: s.name, icon: "layers" as const, split: s })), ...MORE].map((v) => (
+            {[...BUILT_IN, ...splits.map((s) => ({ id: `split:${s.id}`, label: s.name, icon: "layers" as const, split: s })), { id: "sep", label: "", icon: "layers" as const }, ...MORE].map((v) => v.id === "sep" ? (
+              narrow ? null : <div key="sep" className="kmail-views-sep" role="separator" />
+            ) : (
               <div key={v.id} className="kmail-view-wrap">
                 <button type="button" className="kmail-view" data-active={view === v.id || undefined} aria-current={view === v.id ? "page" : undefined} onClick={() => pickView(v.id)}>
                   <span className="kmail-view-label">{v.label}</span>
@@ -356,8 +369,8 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
                 <div className="kmail-day">{g.label}</div>
                 {g.rows.map(({ t, i }) => (
                   <button key={t.id} type="button" role="listitem" className="kmail-row" data-unread={t.unread || undefined}
-                    data-open={t.id === openId || undefined} data-cursor={i === cursor || undefined} onClick={() => open(t.id)}>
-                    <span className="kmail-av" aria-hidden="true">{initial(t.participants[0])}</span>
+                    data-open={t.id === openId || undefined} data-cursor={(kbdNav && i === cursor) || undefined} onClick={() => { setKbdNav(false); open(t.id); }}>
+                    <span className="kmail-av" aria-hidden="true" style={avatarStyle(t.participants[0]?.email)}>{initial(t.participants[0])}</span>
                     <span className="kmail-row-main">
                       <span className="kmail-row-top">
                         <span className="kmail-who">{t.participants.map(shortName).join(", ") || "(no one)"}{t.count > 1 && <span className="kmail-n">{t.count}</span>}</span>
@@ -398,8 +411,8 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
                   {view === "bin" ? <Button size="sm" variant="ghost" icon="undo" onClick={() => act("untrash")}>Restore</Button>
                     : view === "spam" ? <Button size="sm" variant="ghost" icon="inbox" onClick={() => act("notspam")}>Not spam</Button>
                     : ["important", "news", "notifications", "all"].includes(view) || openRow?.inInbox
-                      ? <Button size="sm" variant="ghost" icon="archive" onClick={() => act("archive")} title="Archive (E)">Archive</Button>
-                      : <Button size="sm" variant="ghost" icon="inbox" onClick={() => act("inbox")}>Move to Inbox</Button>}
+                      ? <Button size="sm" variant="ghost" icon="archive" aria-label="Archive" onClick={() => act("archive")} title="Archive (E)" />
+                      : <Button size="sm" variant="ghost" icon="inbox" aria-label="Move to Inbox" title="Move to Inbox" onClick={() => act("inbox")} />}
                   {view !== "bin" && <Button size="sm" variant="ghost" icon="trash" aria-label="Delete" title="Delete (#)" onClick={() => act("trash")} />}
                   {view !== "spam" && view !== "bin" && <Button size="sm" variant="ghost" icon="alert" aria-label="Spam" title="Spam (!)" onClick={() => act("spam")} />}
                   <Button size="sm" variant="ghost" icon="star" aria-label={openRow?.starred ? "Unstar" : "Star"} aria-pressed={!!openRow?.starred} title="Star (S)" onClick={() => act(openRow?.starred ? "unstar" : "star")} />
@@ -435,7 +448,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
         </section>
       )}
 
-      <button type="button" className="kmail-fab" aria-label="Compose (C)" title="Compose (C)" onClick={() => setCompose({ ...EMPTY_DRAFT })}><Icon name="plus" size={20} /></button>
+      <button type="button" className="kmail-fab" aria-label="Compose (C)" title="Compose (C)" onClick={() => setCompose({ ...EMPTY_DRAFT })}><Icon name="pen" size={20} /></button>
       {compose && (
         <div className="kmail-compose" role="dialog" aria-label="New email">
           <div className="kmail-compose-head"><span>New email</span><span className="kmail-from">from {me}</span>
@@ -474,9 +487,9 @@ function MessageCard({ m, accountId, startOpen, dark }: { m: MailMessage; accoun
   return (
     <article className="kmail-msg" data-open={openState || undefined}>
       <button type="button" className="kmail-msg-head" aria-expanded={openState} onClick={() => setOpen(!openState)}>
-        <span className="kmail-av" aria-hidden="true">{initial(m.from)}</span>
+        <span className="kmail-av" aria-hidden="true" style={avatarStyle(m.from?.email)}>{initial(m.from)}</span>
         <span className="kmail-msg-who">
-          <b>{fullName(m.from) || "(unknown sender)"}</b>
+          <span className="kmail-msg-name"><b>{fullName(m.from) || "(unknown sender)"}</b>{m.from?.name && <span className="kmail-msg-addr">{m.from.email}</span>}</span>
           <span className="kmail-msg-to">{openState ? `to ${m.to.map((a) => a.name || a.email).join(", ")}${m.cc.length ? `, cc ${m.cc.map((a) => a.name || a.email).join(", ")}` : ""}` : m.snippet}</span>
         </span>
         <time className="kmail-msg-time">{new Date(m.date).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>

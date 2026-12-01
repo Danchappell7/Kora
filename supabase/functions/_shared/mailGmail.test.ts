@@ -9,8 +9,10 @@ const b64u = (s: string) => toBase64Url(s);
 
 describe("gmailQuery", () => {
   it("maps views to Gmail searches", () => {
-    expect(gmailQuery("important", "")).toEqual({ q: "in:inbox category:primary", includeSpamTrash: false });
-    expect(gmailQuery("bin", "")).toEqual({ q: "in:trash", includeSpamTrash: true });
+    // Important is the Primary tab, read by label (category:primary finds nothing in some mailboxes)
+    expect(gmailQuery("important", "")).toEqual({ q: "", includeSpamTrash: false, labelIds: ["INBOX", "CATEGORY_PERSONAL"] });
+    expect(gmailQuery("important", "deck")).toEqual({ q: "deck", includeSpamTrash: false, labelIds: ["INBOX", "CATEGORY_PERSONAL"] });
+    expect(gmailQuery("bin", "")).toEqual({ q: "in:trash", includeSpamTrash: true, labelIds: [] });
     expect(gmailQuery("spam", "x").includeSpamTrash).toBe(true);
     expect(gmailQuery("nonsense", "").q).toBe("in:inbox");
   });

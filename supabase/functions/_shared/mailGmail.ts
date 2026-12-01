@@ -10,7 +10,8 @@ export const MAIL_VIEWS = ["important", "news", "notifications", "all", "starred
 export type MailView = typeof MAIL_VIEWS[number];
 
 const VIEW_QUERY: Record<MailView, string> = {
-  important: "in:inbox category:primary",
+  important: "", // by label (VIEW_LABELS): Gmail's category:primary search finds nothing in some mailboxes
+
   news: "in:inbox category:promotions",
   notifications: "in:inbox (category:updates OR category:forums OR category:social)",
   all: "in:inbox",
@@ -26,18 +27,28 @@ const MAX_QUERY = 500;
 export const cleanLine = (v: unknown, max = 998): string =>
   (typeof v === "string" ? v : "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max);
 
-/** The Gmail search for a view (or a custom split), plus a person's search.
- *  A search with no view looks through all mail, like Gmail's own box.
+/** Views read by Gmail's own labels rather than a search (labels must all match).
+ *  Important is the Primary tab: Inbox + CATEGORY_PERSONAL, the label its count comes from. */
+const VIEW_LABELS: Partial<Record<MailView, string[]>> = {
+  important: ["INBOX", "CATEGORY_PERSONAL"],
+};
+
+/** The Gmail search (and labels) for a view or a custom split, plus a person's search.
+ *  A search from All looks through all mail, like Gmail's own box.
  *  `includeSpamTrash` is needed for Spam and Bin. */
-export function gmailQuery(view: string, search: string): { q: string; includeSpamTrash: boolean } {
+export function gmailQuery(view: string, search: string): { q: string; includeSpamTrash: boolean; labelIds: string[] } {
   const s = cleanLine(search, MAX_QUERY);
   if (view.startsWith("q:")) {
     const custom = cleanLine(view.slice(2), MAX_QUERY);
-    return { q: [custom, s].filter(Boolean).join(" ").slice(0, MAX_QUERY), includeSpamTrash: false };
+    return { q: [custom, s].filter(Boolean).join(" ").slice(0, MAX_QUERY), includeSpamTrash: false, labelIds: [] };
   }
   const v = (MAIL_VIEWS as readonly string[]).includes(view) ? view as MailView : "all";
-  if (s && v === "all") return { q: s, includeSpamTrash: false }; // "Search all mail"
-  return { q: [VIEW_QUERY[v], s].filter(Boolean).join(" ").slice(0, MAX_QUERY), includeSpamTrash: v === "spam" || v === "bin" };
+  if (s && v === "all") return { q: s, includeSpamTrash: false, labelIds: [] }; // "Search all mail"
+  return {
+    q: [VIEW_QUERY[v], s].filter(Boolean).join(" ").slice(0, MAX_QUERY),
+    includeSpamTrash: v === "spam" || v === "bin",
+    labelIds: VIEW_LABELS[v] ?? [],
+  };
 }
 
 /** Gmail ids are hex; attachment ids are long base64url. */

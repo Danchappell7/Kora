@@ -623,7 +623,7 @@ export type IconName =
   | "trendingUp" | "check" | "message" | "folder" | "dot" | "settings" | "circle"
   | "grid" | "arrowRight" | "arrowLeft" | "refresh" | "calendarPlus" | "layers" | "trash" | "menu" | "archive"
   | "pulse" | "radar" | "kanbo" | "undo" | "keyboard" | "copy" | "send" | "sliders" | "hourglass" | "sunset" | "notes"
-  | "palette" | "eye" | "alert" | "coffee" | "mail" | "star" | "paperclip" | "reply";
+  | "palette" | "eye" | "alert" | "coffee" | "mail" | "star" | "paperclip" | "reply" | "pen";
 
 /* ============================================================
    0043 — integrations, push, public request forms, plans that follow you.
