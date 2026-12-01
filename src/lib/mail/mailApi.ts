@@ -30,8 +30,28 @@ export class MailError extends Error {
 
 const MAIL_FN = (import.meta.env.VITE_SUPABASE_URL || "") + "/functions/v1/mail";
 
+/** Is the mail function installed? Asked once a session with a plain GET (no sign-in, so no
+ *  preflight): before it's deployed the platform's 404 is readable, where a signed-in request
+ *  would be blocked as cross-origin and log an error. */
+let installed: Promise<boolean> | null = null;
+export function mailInstalled(): Promise<boolean> {
+  return installed ??= fetch(`${MAIL_FN}?action=ping`).then(
+    async (r) => {
+      if (r.ok) return true;
+      const b = await r.json().catch(() => ({})) as { code?: string };
+      if (r.status === 404 && (b.code === "NOT_FOUND" || !b.code)) return false;
+      installed = null; // something else went wrong: ask again next time
+      return true;
+    },
+    () => { installed = null; return true; }, // offline: let the real call say so
+  );
+}
+/** tests: forget the answer */
+export const resetMailInstalled = () => { installed = null; };
+
 async function call(qs: Record<string, string>, body?: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!supabase) throw new MailError("Mail needs the live Kanbo.");
+  if (!(await mailInstalled())) throw new MailError("Mail isn't switched on in Kanbo yet.", 404, "not_deployed");
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new MailError("Not signed in.");

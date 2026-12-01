@@ -6,6 +6,7 @@
 // mail_accounts (service role only) and never reach the browser; the app only
 // ever sees an account's id, provider and address.
 //
+//   GET  /mail?action=ping                                     (open) -> { ok } (is Mail installed?)
 //   GET  /mail?action=connect&provider=google[&hint=<address>] (JWT) -> { url }
 //   GET  /mail/callback?code=..&state=..                       (open) -> 302 to app (?mail=finish…)
 //   POST /mail { action:"finish", state, code }                (JWT) -> { ok, provider, accountEmail, accountId }
@@ -212,6 +213,9 @@ Deno.serve(async (req) => {
   const body: Record<string, unknown> = req.method === "POST" ? await req.json().catch(() => ({})) ?? {} : {};
   const param = (k: string) => url.searchParams.get(k) ?? (body[k] === undefined ? null : body[k]);
   const action = String(param("action") ?? "");
+  // is Mail installed? (the app asks before anything signed in, so a Kanbo without this function
+  // answers a plain, readable 404 instead of a blocked cross-origin request)
+  if (action === "ping") return json({ ok: true });
   const user = await getUser(req);
   if (!user) return json({ error: "unauthorized" }, 401);
 

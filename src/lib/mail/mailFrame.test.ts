@@ -63,3 +63,24 @@ describe("what comes back from the server is reshaped", () => {
       .toMatchObject({ id: "m1", html: "<p>x</p>", attachments: [{ id: "att1", filename: "attachment", mimeType: "", size: 0 }] });
   });
 });
+
+describe("is Mail installed?", () => {
+  it("asks once with a plain GET; the platform's 404 means not yet, anything else lets the real call answer", async () => {
+    const { mailInstalled, resetMailInstalled } = await import("./mailApi");
+    const real = globalThis.fetch;
+    try {
+      const calls: [string, RequestInit | undefined][] = [];
+      const reply = (status: number, body: unknown) => (async (u: string, init?: RequestInit) => { calls.push([u, init]); return new Response(JSON.stringify(body), { status }); }) as typeof fetch;
+      resetMailInstalled(); globalThis.fetch = reply(404, { code: "NOT_FOUND", message: "Requested function was not found" });
+      expect(await mailInstalled()).toBe(false);
+      expect(await mailInstalled()).toBe(false);
+      expect(calls).toHaveLength(1);
+      expect(calls[0][0]).toMatch(/\/functions\/v1\/mail\?action=ping$/);
+      expect(calls[0][1]).toBeUndefined(); // no headers: no preflight
+      resetMailInstalled(); globalThis.fetch = reply(200, { ok: true });
+      expect(await mailInstalled()).toBe(true);
+      resetMailInstalled(); globalThis.fetch = (async () => { throw new TypeError("offline"); }) as typeof fetch;
+      expect(await mailInstalled()).toBe(true);
+    } finally { globalThis.fetch = real; resetMailInstalled(); }
+  });
+});
