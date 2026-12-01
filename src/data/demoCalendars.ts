@@ -6,7 +6,7 @@
    No imports from data.ts (data.ts colours its demo day from here), so
    the generator takes "today" and today's meetings as arguments.
    ============================================================ */
-import type { CalEvent, CalProvider, ExtCalendar, ExternalEvent } from "./types";
+import type { EventPerson, CalEvent, CalProvider, ExtCalendar, ExternalEvent } from "./types";
 
 export interface DemoCalendarAccount {
   id: string;
@@ -108,6 +108,15 @@ export function demoCalendarEvents(startISO: string, endISO: string, accounts: D
     }
   }
   const out: ExternalEvent[] = [];
+  // who's in each example meeting: some of the demo team (always the same ones for a title), and guests
+  const TEAM = ["daniel@kanbo.app", "maya@kanbo.app", "theo@kanbo.app", "sana@kanbo.app"];
+  const demoAttendees = (title: string): EventPerson[] => {
+    let h = 0; for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const n = 1 + (h % 4);
+    const team = TEAM.slice(0, n).map((email, i) => ({ email, name: "", ...(i === 0 ? { organizer: true as const } : {}) }));
+    const guests = Array.from({ length: h % 3 === 0 ? 3 : 0 }, (_, i) => ({ email: `guest${i + 1}@partner.io`, name: `Guest ${i + 1}` }));
+    return [...team, ...guests];
+  };
   const push = (key: DemoCalKey, title: string, s: Date, e: Date, allDay = false) => {
     const hit = shown.get(key);
     if (!hit) return;
@@ -115,6 +124,7 @@ export function demoCalendarEvents(startISO: string, endISO: string, accounts: D
       id: `demo-${key}-${ymd(s)}-${slug(title)}`, title, allDay,
       start: allDay ? ymd(s) : s.toISOString(), end: allDay ? ymd(e) : e.toISOString(),
       provider: hit.account.provider, connectionId: hit.account.id, calendarId: hit.cal.id, calendarName: hit.cal.name, color: hit.cal.color,
+      ...(allDay ? {} : { attendees: demoAttendees(title) }),
     });
   };
   const todayKey = ymd(today);

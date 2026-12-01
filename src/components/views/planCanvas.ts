@@ -69,6 +69,7 @@ export function todaysEvents(ext: ExternalEvent[], now: Date = new Date()): CalE
       id: e.id, title: e.title, start: startMin, end: endMin, kind: "meeting",
       // which of the connected calendars it's from (a thin edge in its colour on the canvas)
       ...(e.color ? { color: e.color } : {}), ...(e.calendarName ? { calendarName: e.calendarName } : {}),
+      ...(e.attendees?.length ? { attendees: e.attendees } : {}),
     });
   }
   return out.sort((a, b) => a.start - b.start);

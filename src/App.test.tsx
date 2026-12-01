@@ -734,15 +734,15 @@ describe("App (demo mode)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "My tasks" })).toBeInTheDocument();
   });
 
-  it("an old address is rewritten to its new one: /home is /today, /calendar is /today/month", async () => {
+  it("an old address is rewritten to its new one: /home is /today, /today/month is /calendar", async () => {
     at("/home");
     const first = renderApp();
     await waitFor(() => expect(address()).toBe("/today"));
     expect(screen.getByRole("heading", { level: 1, name: "Today" })).toBeInTheDocument();
     first.unmount();
-    at("/calendar?billing=cancelled");
+    at("/today/month?billing=cancelled");
     renderApp();
-    await waitFor(() => expect(window.location.pathname).toBe("/today/month"));
+    await waitFor(() => expect(window.location.pathname).toBe("/calendar"));
   });
 
   it("?task= opens that task's panel on its page, and closing the panel takes it off the address", async () => {
@@ -1045,7 +1045,7 @@ describe("App (demo mode)", () => {
 
   it("every page keeps its address through a refresh, and the old ones move to their new homes", async () => {
     const pages: [string, string][] = [
-      ["/today/week", "Today"], ["/today/month", "Today"], ["/inbox", "Inbox"], ["/tasks/waiting", "My tasks"], ["/projects", "Projects"],
+      ["/today/week", "Today"], ["/calendar", "Calendar"], ["/inbox", "Inbox"], ["/tasks/waiting", "My tasks"], ["/projects", "Projects"],
       ["/p/p-launch/board", "Q3 Product Launch"], ["/p/p-launch/updates", "Q3 Product Launch"], ["/team", "Team"],
       ["/team/insights/trends", "Team"], ["/search?q=deck", "Search"],
     ];

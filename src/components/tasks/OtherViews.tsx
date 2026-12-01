@@ -40,6 +40,7 @@ import { useOptionalToast } from "../rituals/shared";
 import "./taskViews.css";
 import "../board/board.css";
 import { TaskApprovalBadge } from "../approvals/ApprovalSummaries";
+import { EventFaces } from "../people/EventFaces";
 
 export type BoardGroup = "status" | "priority" | "project" | "assignee";
 
@@ -1683,6 +1684,7 @@ export function CalendarView({ tasks, onOpen, onPatch, connections = [], externa
               <div key={e.id} className="ktv-agenda-item" data-event="true" style={calInk(eventColour(e))} title={evTitle(e, fmtTime(e))}>
                 <Icon name="calendar" size={14} />
                 <span>{e.title}{evCal(e)}</span>
+                <EventFaces attendees={e.attendees} size={18} />
                 <span className="ktv-mono" style={{ color: "var(--ink-3)" }}>{fmtTime(e) || "All day"}</span>
               </div>
             ))}
@@ -1762,6 +1764,7 @@ export function CalendarView({ tasks, onOpen, onPatch, connections = [], externa
                     <span key={e.id} className="ktv-cal-event" title={evTitle(e, time)} style={calInk(eventColour(e))}>
                       {time && <time>{time}</time>}
                       <span>{e.title}{evCal(e)}</span>
+                      <EventFaces attendees={e.attendees} size={14} max={2} className="ktv-cal-faces" />
                     </span>
                   );
                 })}

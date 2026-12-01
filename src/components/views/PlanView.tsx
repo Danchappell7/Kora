@@ -50,6 +50,7 @@ import { CaptureTemplatePicker, CaptureTemplateStrip, prefetchCaptureTemplates }
 import type { Lane, SeenMap } from "./planCanvas";
 import { freeGaps as freeGapsOf, isTodaysScope, WORK_START, type GhostBlock } from "../../lib/brief";
 import { WorkspaceChip, WorkspaceMarkFor, useGuestRow } from "../businesses/Businesses";
+import { EventFaces } from "../people/EventFaces";
 
 const SNAP = 15;            // drags land on the quarter hour
 const RAIL_GRAB = 16;       // px: a row from the rail (or anywhere else) is held near its top edge
@@ -240,6 +241,13 @@ export const PLAN_CSS = `
 .kday-event[data-away]:hover { background: var(--fill-1); }
 .kday-event[data-away] .kday-event-title { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
 .kday-event[data-tall="true"] { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; padding-top: 6px; }
+/* who's in it: teammates' faces at the top right (EventFaces), the title stays clear of them */
+.kday-event .kday-event-faces { margin-left: auto; --kfaces-ring: var(--bg-deep); }
+.kday-event .kday-event-faces + .kday-event-act { margin-left: 6px; }
+/* tall: bottom right, clear of the Notes → tasks button in the top corner */
+.kday-event[data-tall="true"] .kday-event-faces { position: absolute; bottom: 6px; right: 8px; }
+.kday-event[data-tall="true"]:has(.kday-event-faces) .kday-event-meta { padding-right: 76px; }
+.kday-event[data-past="true"] .kday-event-faces { --kfaces-ring: var(--bg); opacity: .7; }
 /* the past recedes by its surface, never its words: the canvas's own colour (opaque, so hour
    rules don't run through it), a quiet edge, and text-safe inks */
 .kday-event[data-kind="meeting"][data-past="true"] { background: var(--bg); box-shadow: inset 2px 0 0 var(--hairline-strong), inset 0 0 0 1px var(--hairline); }
@@ -564,6 +572,7 @@ function EventBlock({ ev, lane, win, nowMin, onExtract, onOpen }: { ev: CalEvent
       style={{ ...inset(top, h), ...laneStyle(lane), ...(cal ? { "--kev": cal } as CSSProperties : {}) }}>
       <span className="kday-event-title">{ev.title}{ev.calendarName && <span className="sr-only">, {ev.calendarName} calendar</span>}</span>
       <span className="kday-event-meta">{fmtTimeRange(ev.start, ev.end)}{ev.with?.length ? ` · ${ev.with.join(", ")}` : ""}</span>
+      {meeting && <EventFaces attendees={ev.attendees} size={tall ? 20 : 16} className="kday-event-faces" />}
       {meeting && onExtract && (
         <Button variant="ghost" size="sm" icon="notes" className="kday-event-act kday-mini" aria-label={`Turn notes from “${ev.title}” into tasks`}
           onClick={() => onExtract(ev.title)}><span className="kday-mini-label">Notes → tasks</span></Button>

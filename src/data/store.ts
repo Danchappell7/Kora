@@ -27,7 +27,7 @@ import {
 import { demoCalendarAccounts, demoCalendarEvents, type DemoCalendarAccount } from "./demoCalendars";
 import { parseSections, sectionsAsText } from "../lib/updateSections";
 import { noteUpdateColumns } from "../lib/updateSchema";
-import type { Task, Member, Project, Workspace, WorkspaceMember, Subtask, TagDef, Comment, Activity, ActivityKind, Attachment, Subscription, Plan, SubStatus, Status, Priority, EnergyKind, Recurrence, Role, Profile, AccessRequest, CalProvider, CalendarConnection, ExternalEvent, ExtCalendar, CalendarWarning, CustomValue, CustomFieldDef, Section, SavedSearch, Goal, GoalStatus, GoalCheckin, GoalExtras, GoalLink, GoalLinkKind, GoalPatch, Portfolio, StatusUpdate, StatusKind, UpdateSections, AutomationRule, AutomationAction, FormDef, FormFieldKey, WorkspaceEvent, TaskUserState, TaskUserStatePatch, NotifyPrefs, BoardSettings, RolloutPlan, ProjectMember, ProjectRole, ProjectVisibility, ProjectAccessSettings, NotionBlocker } from "./types";
+import type { Task, Member, Project, Workspace, WorkspaceMember, Subtask, TagDef, Comment, Activity, ActivityKind, Attachment, Subscription, Plan, SubStatus, Status, Priority, EnergyKind, Recurrence, Role, Profile, AccessRequest, CalProvider, CalendarConnection, ExternalEvent, EventPerson, ExtCalendar, CalendarWarning, CustomValue, CustomFieldDef, Section, SavedSearch, Goal, GoalStatus, GoalCheckin, GoalExtras, GoalLink, GoalLinkKind, GoalPatch, Portfolio, StatusUpdate, StatusKind, UpdateSections, AutomationRule, AutomationAction, FormDef, FormFieldKey, WorkspaceEvent, TaskUserState, TaskUserStatePatch, NotifyPrefs, BoardSettings, RolloutPlan, ProjectMember, ProjectRole, ProjectVisibility, ProjectAccessSettings, NotionBlocker } from "./types";
 import type { AiOutcome, AskAction, AskContext, AskResult, ExtractedTask } from "../lib/askTypes";
 import type { TemplateApplyDeps } from "../lib/templates";
 import {
@@ -416,6 +416,17 @@ const asCalendarError = (e: unknown): Error =>
     : e instanceof Error ? e : new Error("Couldn't reach your calendar.");
 
 const CAL_HEX = /^#[0-9a-f]{6}$/i;
+/** A meeting's attendees from the server, made safe to show. */
+export function cleanAttendees(raw: unknown[]): EventPerson[] {
+  const out: EventPerson[] = [];
+  for (const r of raw.slice(0, 50)) {
+    const a = r as Record<string, unknown> | null;
+    const email = typeof a?.email === "string" ? a.email.trim().toLowerCase().slice(0, 254) : "";
+    if (!email.includes("@")) continue;
+    out.push({ email, name: typeof a!.name === "string" ? a!.name.slice(0, 120) : "", ...(a!.organizer === true ? { organizer: true as const } : {}), ...(a!.declined === true ? { declined: true as const } : {}) });
+  }
+  return out;
+}
 /** A calendar from the server, made safe to show (strings only, a plain hex colour). */
 function toExtCalendar(raw: unknown): ExtCalendar | null {
   const c = raw as Record<string, unknown> | null;
@@ -3757,6 +3768,14 @@ export const store = {
     } catch (e) { reportOnce("notify", e, { op: "notify", kind: payload.kind }); }
   },
 
+  /** Set only your photo's address (nothing else on your profile changes). */
+  async setAvatarUrl(userId: string, avatarUrl: string): Promise<void> {
+    if (!supabase) return;
+    const uid = await authUid(userId);
+    const { error } = await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", uid);
+    if (error) throw error;
+  },
+
   // Upload an avatar image to the public "avatars" bucket; returns its URL.
   async uploadAvatar(userId: string, file: File): Promise<string> {
     if (!supabase) return URL.createObjectURL(file);
@@ -3868,7 +3887,12 @@ export const store = {
     try {
       const b = await callCalendarFn(`?action=events&start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`);
       const events = (Array.isArray(b.events) ? b.events : []) as ExternalEvent[];
-      for (const e of events) if (e.color && !CAL_HEX.test(e.color)) delete e.color;
+      for (const e of events) {
+        if (e.color && !CAL_HEX.test(e.color)) delete e.color;
+        // who's in it: plain strings only, at most 50
+        if (Array.isArray(e.attendees)) e.attendees = cleanAttendees(e.attendees);
+        else delete e.attendees;
+      }
       return { events, warnings: (Array.isArray(b.warnings) ? b.warnings : []) as CalendarWarning[] };
     } catch { return { events: [], warnings: [] }; }
   },

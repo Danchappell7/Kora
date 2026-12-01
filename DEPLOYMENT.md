@@ -1286,6 +1286,45 @@ users you list connect Gmail. Everything is in
 9. **To switch off:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0061_mail_undo.sql`,
    paste, **Run**. Every mailbox is disconnected; nobody's mail is touched.
 
+### Step 23: Photos and faces on meetings (no database update)
+
+Everyone in Kanbo gets a face. Anyone signed in without a photo is asked for
+one: upload it, use the photo on the Google account they sign in with, or use
+their LinkedIn photo (they sign in to LinkedIn once). A new account (made in
+the last two days) can't put it off; anyone else can for a day. Calendar
+meetings with teammates in them show their faces (up to three, then "+N"),
+on Today, in Month and in the agenda. Kanbo never looks anyone up: only a
+person's own sign-ins, with their say-so. Upload works without any of this;
+the steps add the Google and LinkedIn buttons and the faces.
+
+1. **Faces on meetings and the Google photo button: deploy two functions.**
+   Paste into Terminal (it asks for a Supabase token: Kora › Danchappell7's
+   Project › Edge Functions read and write):
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && supabase functions deploy calendar --no-verify-jwt --project-ref htnchiljplrnjkwimgla --use-api && supabase functions deploy profile-photo --no-verify-jwt --project-ref htnchiljplrnjkwimgla --use-api && echo "Calendar and photos deployed."; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+2. **LinkedIn (optional, for the "Use my LinkedIn photo" button).**
+   1. Open <https://www.linkedin.com/developers/apps/new>. App name `Kanbo`,
+      LinkedIn Page: your company page (LinkedIn requires one), privacy policy
+      `https://www.kanbo.co.uk/privacy`, a logo, tick the terms, **Create app**.
+   2. **Products** tab › **Sign In with LinkedIn using OpenID Connect** ›
+      **Request access** (granted straight away).
+   3. **Auth** tab › **Authorized redirect URLs for your app** › add
+      `https://htnchiljplrnjkwimgla.supabase.co/functions/v1/profile-photo/callback` › **Update**.
+   4. Still on **Auth**, copy the **Client ID**, then reveal and copy the
+      **Primary Client Secret**. Paste this into Terminal; it asks for the
+      token, the ID and the secret (nothing shows while you paste):
+
+   ```bash
+   read -s "SUPABASE_ACCESS_TOKEN?Supabase token: " && echo && export SUPABASE_ACCESS_TOKEN && read -s "LI?LinkedIn Client ID: " && echo && read -s "LS?LinkedIn Primary Client Secret: " && echo && supabase secrets set --env-file <(printf 'LINKEDIN_CLIENT_ID=%s\nLINKEDIN_CLIENT_SECRET=%s\n' "$LI" "$LS") --project-ref htnchiljplrnjkwimgla && echo "LinkedIn is on."; unset SUPABASE_ACCESS_TOKEN LI LS
+   ```
+
+3. **Check:** reload Kanbo. Anyone without a photo sees **Add your photo**;
+   meetings with teammates show their faces once those teammates have photos
+   (initials until then).
+
 ---
 
 ## Reference

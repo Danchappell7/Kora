@@ -43,12 +43,13 @@ const COLORS: { value: string; name: string }[] = [
 ];
 
 /** the five places a new account starts with (Mail, 0061, is offered once Google has reviewed Kanbo) */
-const FIRST_PLACES = PLACES.filter((p) => p.id !== "mail");
+const FIRST_PLACES = PLACES.filter((p) => p.id !== "mail" && p.id !== "calendar");
 /** what each place is for (the names and icons come from nav.ts) */
 const PLACE_LINES: Record<PlaceId, string> = {
   today: "Your plan for the day, drawn for you.",
   inbox: "Mentions, assignments and requests.",
   mail: "Your email, read and answered here.",
+  calendar: "Your meetings, month by month.",
   tasks: "Everything on your plate, and what you're waiting on.",
   projects: "Your team's projects, goals and requests.",
   team: "Who's doing what, and what's at risk.",

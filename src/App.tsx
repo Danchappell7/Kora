@@ -31,7 +31,7 @@ import {
   ImportTasksModal, OnboardingModal, WelcomeModal, QuickCapture, ExtractTasksSheet, ShutdownSheet, WeeklyReview,
   FocusMode, PlannerHost, TrialBanner, UpgradeModal, Paywall, likelyNext, everyScreen, prefetchRoute,
   TourHost, SetupChecklist, HelpMenu, QuickAddSheet, prefetchQuickAdd, TemplateLibrary, SaveAsTemplate, TodayStreak, TodayWins,
-  SlackLinkPage, EmailConfirmCard, GroupView, GoalPanelHost, MeetingsHost,
+  SlackLinkPage, EmailConfirmCard, PhotoPrompt, GroupView, GoalPanelHost, MeetingsHost,
 } from "./lazyViews";
 // 0056 meetings: "Run meeting" and the Inbox's recaps ask the host (mounted the first time one's wanted)
 import { requestMeetingOpen, useMeetingRequest } from "./components/meetings/meetingBus";
@@ -124,6 +124,8 @@ import {
   unseenCreates, reloadProjects, reloadWorkspaces,
   cloneTaskTree, pickFields, topLevelProgress, pickStartWorkspace, lastWorkspaceKey, type Limiter,
 } from "./lib/taskOps";
+import { PeopleFacesProvider, type FacePerson } from "./components/people/EventFaces";
+import { isNewAccount as photoNewAccount, photoSnoozed, snoozePhoto } from "./lib/profilePhoto";
 
 // Settings › Workspace › History loads with that section: a chunk that can't be
 // fetched shows nothing there (the rest of Settings carries on)
@@ -1319,6 +1321,21 @@ export default function App() {
     toastSuccess("Profile saved");
   }, [auth.user?.email, toastSuccess]);
 
+  /* ---- your photo: everyone has a face (upload, or bring it from Google or LinkedIn) ---- */
+  const [photoLater, setPhotoLater] = useState(false);
+  /** show a new photo everywhere. `save`: write it to your profile too (Google and LinkedIn
+   *  photos are already saved by the server). Only the photo changes, never your name. */
+  const setPhoto = useCallback(async (avatarUrl: string, save: boolean) => {
+    if (save) await store.setAvatarUrl(userIdRef.current, avatarUrl);
+    setProfile((p) => (p ? { ...p, avatarUrl } : p));
+    setReferenceData({ members: MEMBERS.map((m) => (m.id === userIdRef.current ? { ...m, avatarUrl } : m)) });
+  }, []);
+  const uploadPhoto = useCallback(async (file: File) => {
+    const url = await store.uploadAvatar(userIdRef.current, file);
+    await setPhoto(url, true);
+    toastSuccess("Photo added");
+  }, [setPhoto, toastSuccess]);
+
   // The In-app / Email table and the push panel hand over the whole prefs object: only what changed is sent
   // (merge_notify_prefs, 0048; null removes a key), so a stale tab never overwrites another device's change.
   // Demo mode, and a database without 0048, save the whole object as before.
@@ -1540,6 +1557,27 @@ export default function App() {
       .then((a) => { if (live) setMailOn(a.length > 0); }, () => { if (live) setMailOn(false); });
     return () => { live = false; };
   }, [authUserId, profile?.isAdmin, profile?.suspended]);
+
+  // back from LinkedIn with your photo (?photo=finish): finish it as whoever is signed in
+  useEffect(() => {
+    if (!store.configured || !authUserId) return;
+    const params = new URLSearchParams(window.location.search);
+    const ph = params.get("photo");
+    if (!ph) return;
+    const state = params.get("photo_state"), code = params.get("photo_code");
+    ["photo", "photo_state", "photo_code"].forEach((k) => params.delete(k));
+    const qs = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (qs ? "?" + qs : ""));
+    if (ph !== "finish" || !state || !code) { toastError("Couldn't bring your LinkedIn photo across. Upload one instead."); return; }
+    import("./lib/profilePhoto").then(({ photoApi }) => photoApi.finishLinkedin(state, code)).then(async (url) => {
+      await setPhoto(url, false);
+      toastSuccess("Your LinkedIn photo is in");
+    }, (e) => {
+      reportError(e, { op: "finishLinkedinPhoto" });
+      toastError(e instanceof Error && e.message ? e.message : "Couldn't bring your LinkedIn photo across. Upload one instead.");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUserId]);
 
   // back from Google after connecting a mailbox (?mail=finish): finish it as whoever is signed in
   useEffect(() => {
@@ -4456,6 +4494,12 @@ export default function App() {
   const activeReadOnly = myRole === "guest";
   const isAdmin = myRole === "owner" || myRole === "admin";
   const personal = workspace === null;
+  // "Add your photo": anyone signed in without one, once nothing else is open; a new account can't put it off
+  const photoRequired = photoNewAccount(auth.user?.createdAt);
+  const photoOpen = store.configured && !!authUserId && !!profile && !profile.avatarUrl && !gated
+    && !welcomeOpen && !onboardOpen && !settingsOpen && !pairPrompt && !slackLinkToken && !emailConfirm && !detailId
+    && !tourWanted && !(shouldAutoStartTour(onboarding, { isNewAccount }) && !onboarding.tour?.done && !onboarding.tour?.skipped)
+    && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
   const navCtx: NavCtx = { personal, guest: activeReadOnly, admin: isAdmin, group: biz.group };
   guestKeysRef.current = activeReadOnly;
   const aiOn = appearance.ai !== false;
@@ -4503,6 +4547,19 @@ export default function App() {
     if (here.length) return here;
     const me = getMember(currentUserId);
     return [me ?? { id: currentUserId, name: "You", email: "", type: "self", color: SELF_COLOR }];
+  })();
+  // the people whose faces go on calendar meetings: you, and your teammates in every workspace
+  const facePeople: FacePerson[] = (() => {
+    const out = new Map<string, FacePerson>();
+    const add = (email: string | undefined, name: string, avatarUrl?: string | null) => {
+      const e = (email ?? "").trim().toLowerCase();
+      if (e && !out.has(e)) out.set(e, { email: e, name, avatarUrl: avatarUrl ?? null });
+    };
+    if (profile) add(profile.email, [profile.firstName, profile.lastName].filter(Boolean).join(" ") || "You", profile.avatarUrl);
+    wsMembers.forEach((m) => { if (m.status === "active") add(m.email, personName(m), m.userId ? getMember(m.userId)?.avatarUrl : null); });
+    // (the demo's people, who have no workspace rows)
+    if (!store.configured) MEMBERS.forEach((m) => add(m.email, m.name, m.avatarUrl));
+    return [...out.values()];
   })();
   // Search spans every workspace, so its people filter does too
   const everyone = (() => {
@@ -4661,7 +4718,7 @@ export default function App() {
             <Suspense fallback={null}><TodayStreak currentUserId={currentUserId} tasks={myTasksEverywhere} prefs={onboarding.momentum} onChangePrefs={saveMomentum} /></Suspense>
           ) : undefined),
           // (a task held over Day or Week while dragging opens it: lib/dnd spring-loading)
-          switcher: { items: tabsFor("today", navCtx).map((t) => ({ id: t.id, label: t.label, spring: t.id === "plan" || t.id === "myweek" })), value: route.view, onChange: (id) => setRoute({ view: id as Route["view"] }), label: "Show your day, week or month",
+          switcher: { items: tabsFor("today", navCtx).map((t) => ({ id: t.id, label: t.label, spring: t.id === "plan" || t.id === "myweek" })), value: route.view, onChange: (id) => setRoute({ view: id as Route["view"] }), label: "Show your day or week",
             onIntent: (id) => prefetchRoute({ view: id as Route["view"] }) },
           actions: both(!isMobile && route.view === "plan" ? allToggle : null, activeReadOnly ? undefined
             : route.view === "plan" && lateDay
@@ -4673,6 +4730,7 @@ export default function App() {
         };
       }
       case "mail": return { title: "Mail" };
+      case "calendar": return { title: "Calendar" };
       case "inbox": {
         return { title: "Inbox", meta: scoped$(inboxNew > 0 ? `${inboxNew} new` : "Nothing new"), leading: scopeLead, actions: allToggle ?? undefined };
       }
@@ -5143,9 +5201,12 @@ export default function App() {
             {/* 0047: every row and card reads its approval chip from here */}
             <ApprovalSummariesProvider summaries={approvalSummaries}>
               <BusinessChipsProvider on={biz.all && (route.view === "plan" || route.view === "inbox" || route.view === "tasks")} workspaces={workspaces} guestIn={biz.guestIn} viewOnly={viewOnlyProjects}>
-                <Suspense fallback={<PlaceSkeleton kind={skeletonFor(route, taskView)} label={pageTitle} />}>
-                  <RenderView render={renderMain} />
-                </Suspense>
+                {/* teammates' faces on calendar meetings: everyone Kanbo knows by address, with their photo */}
+                <PeopleFacesProvider people={facePeople} me={profile?.email ?? (store.configured ? "" : "daniel@kanbo.app")}>
+                  <Suspense fallback={<PlaceSkeleton kind={skeletonFor(route, taskView)} label={pageTitle} />}>
+                    <RenderView render={renderMain} />
+                  </Suspense>
+                </PeopleFacesProvider>
               </BusinessChipsProvider>
             </ApprovalSummariesProvider>
           </ErrorBoundary>
@@ -5377,6 +5438,10 @@ export default function App() {
         // a paste longer than Quick capture takes goes to Import tasks, with the text in
         onOpenImport={(text) => { setQuickCaptureOpen(false); openImport(text); }} /></Deferred>
       {/* 0048 phone: the phone bar's + (live NL highlighting, recent projects); the same create path as Quick capture */}
+      <Deferred when={photoOpen}><PhotoPrompt open={photoOpen} required={photoRequired} firstName={profile?.firstName ?? ""}
+        onUpload={uploadPhoto} onSet={async (url) => { await setPhoto(url, false); toastSuccess("Photo added"); }}
+        onSignOut={auth.configured ? () => { void auth.signOut(); } : undefined}
+        onLater={() => { snoozePhoto(currentUserId); setPhotoLater(true); }} /></Deferred>
       {/* 0061: adding a mailbox offers its calendar, adding a calendar offers its mail */}
       <Sheet open={!!pairPrompt} onClose={() => setPairPrompt(null)} width={420}
         label={pairPrompt?.kind === "calendar" ? "Add this calendar too?" : "Add this email too?"}

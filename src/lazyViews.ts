@@ -101,6 +101,8 @@ const meetings = screen(() => import("./components/meetings/MeetingsHost"));    
 const slackLink = chunk(() => import("./components/slack/SlackLinkPage"));
 // 0060: ?email_confirm= (the link Kanbo emails to an extra address). Rare: fetched only when it's opened
 const emailConfirm = chunk(() => import("./components/email/EmailConfirmCard"));
+// "Add your photo": only for someone without one
+const photoPrompt = chunk(() => import("./components/people/PhotoPrompt"));
 
 export const TaskDetail = lazyComponent(taskDetail, (m) => m.TaskDetail, "TaskDetail");
 export const CommandPalette = lazyComponent(palette, (m) => m.CommandPalette, "CommandPalette");
@@ -133,6 +135,7 @@ export const GoalPanelHost = lazyComponent(goalPanel, (m) => m.GoalPanelHost, "G
 export const MeetingsHost = lazyComponent(meetings, (m) => m.MeetingsHost, "MeetingsHost");
 export const SlackLinkPage = lazyComponent(slackLink, (m) => m.SlackLinkPage, "SlackLinkPage");
 export const EmailConfirmCard = lazyComponent(emailConfirm, (m) => m.EmailConfirmCard, "EmailConfirmCard");
+export const PhotoPrompt = lazyComponent(photoPrompt, (m) => m.PhotoPrompt, "PhotoPrompt");
 
 /** A finger landed on the phone bar's +: fetch the quick add sheet before the tap ends. */
 export function prefetchQuickAdd(): void {

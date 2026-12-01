@@ -526,6 +526,9 @@ export interface WorkspaceEvent {
   createdAt: string;
 }
 
+/** Someone in a calendar meeting (the calendar function's attendees): teammates show as faces. */
+export interface EventPerson { email: string; name: string; organizer?: true; declined?: true }
+
 export interface CalEvent {
   id: string;
   title: string;
@@ -533,6 +536,8 @@ export interface CalEvent {
   end: number;
   kind: "meeting" | "break";
   with?: string[];
+  /** who's in it, from the connected calendar (organiser first) */
+  attendees?: EventPerson[];
   /** the connected calendar it came from: its colour (a thin left edge) and name */
   color?: string;
   calendarName?: string;
@@ -583,6 +588,8 @@ export interface ExternalEvent {
   calendarId?: string;
   calendarName?: string;
   color?: string;
+  /** who's in it (organiser first; rooms left out). Absent from a calendar function before faces. */
+  attendees?: EventPerson[];
 }
 
 /** One account or calendar the last sync couldn't read (the rest still came through). */

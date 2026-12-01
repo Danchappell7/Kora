@@ -72,7 +72,7 @@ describe("addresses round-trip", () => {
   it("names the canonical paths from the brief", () => {
     expect(pathOf({ view: "plan" })).toBe("/today");
     expect(pathOf({ view: "myweek" })).toBe("/today/week");
-    expect(pathOf({ view: "calendar" })).toBe("/today/month");
+    expect(pathOf({ view: "calendar" })).toBe("/calendar");
     expect(pathOf({ view: "home" })).toBe("/today/overview");
     expect(pathOf({ view: "projects" })).toBe("/projects");
     expect(pathOf({ view: "portfolios" })).toBe("/projects/portfolios");
@@ -106,7 +106,7 @@ describe("addresses round-trip", () => {
 describe("aliases and odd addresses", () => {
   it("map the old addresses to their canonical ones", () => {
     const aliases: [string, string][] = [
-      ["/", "/today"], ["/home", "/today"], ["/plan", "/today"], ["/week", "/today/week"], ["/calendar", "/today/month"],
+      ["/", "/today"], ["/home", "/today"], ["/plan", "/today"], ["/week", "/today/week"], ["/today/month", "/calendar"],
       ["/analytics", "/team/insights"], ["/reports", "/team/insights/trends"], ["/goals", "/projects/goals"],
       ["/portfolios", "/projects/portfolios"], ["/automations", "/projects/rules"], ["/forms", "/projects/requests"],
       ["/workload", "/team/workload"], ["/people", "/team/people"], ["/tasks/open", "/tasks"],
@@ -130,7 +130,7 @@ describe("aliases and odd addresses", () => {
   it("keep every other query parameter, in order", () => {
     expect(canonicalPath("/home", "?task=t-1")).toBe("/today?task=t-1");
     expect(canonicalPath("/tasks", "?task=t-1&due=today")).toBe("/tasks?due=today&task=t-1");
-    expect(canonicalPath("/calendar", "?calendar=connected")).toBe("/today/month?calendar=connected");
+    expect(canonicalPath("/today/month", "?calendar=connected")).toBe("/calendar?calendar=connected");
     expect(canonicalPath("/today", "?billing=success&session_id=cs_1")).toBe("/today?billing=success&session_id=cs_1");
     expect(canonicalPath("/search", "?q=launch deck")).toBe("/search?q=launch+deck");
     expect(canonicalPath("/today", "?due=today")).toBe("/today");
@@ -151,13 +151,13 @@ describe("aliases and odd addresses", () => {
 });
 
 describe("places", () => {
-  it("are the six, in sidebar order", () => {
-    expect(PLACES.map((p) => p.id)).toEqual(["today", "inbox", "mail", "tasks", "projects", "team"]);
-    expect(navItems(TEAM).map((n) => n.label)).toEqual(["Today", "Inbox", "Mail", "My tasks", "Projects", "Team"]);
+  it("are the seven, in sidebar order", () => {
+    expect(PLACES.map((p) => p.id)).toEqual(["today", "inbox", "mail", "calendar", "tasks", "projects", "team"]);
+    expect(navItems(TEAM).map((n) => n.label)).toEqual(["Today", "Inbox", "Mail", "Calendar", "My tasks", "Projects", "Team"]);
   });
 
   it("Mail is left out where it isn't offered (sidebar and G M)", () => {
-    expect(navItems({ ...TEAM, mail: false }).map((n) => n.label)).toEqual(["Today", "Inbox", "My tasks", "Projects", "Team"]);
+    expect(navItems({ ...TEAM, mail: false }).map((n) => n.label)).toEqual(["Today", "Inbox", "Calendar", "My tasks", "Projects", "Team"]);
     expect(gKeyRoute("m", { guest: false, mail: false })).toBeUndefined();
     expect(gKeyRoute("m", { guest: false })).toEqual({ view: "mail" });
     expect(routeOf("/mail")).toEqual({ view: "mail" });
@@ -166,14 +166,14 @@ describe("places", () => {
 
   it("in Personal, Team is Insights", () => {
     const items = navItems(PERSONAL);
-    expect(items.map((n) => n.label)).toEqual(["Today", "Inbox", "Mail", "My tasks", "Projects", "Insights"]);
-    expect(pathOf(items[5].route)).toBe("/team/insights");
+    expect(items.map((n) => n.label)).toEqual(["Today", "Inbox", "Mail", "Calendar", "My tasks", "Projects", "Insights"]);
+    expect(pathOf(items[6].route)).toBe("/team/insights");
     expect(tabsFor("team", PERSONAL)).toEqual([]);
   });
 
   it("highlight the right place for every view", () => {
     expect(placeOf({ view: "home" })).toBe("today");
-    expect(placeOf({ view: "calendar" })).toBe("today");
+    expect(placeOf({ view: "calendar" })).toBe("calendar");
     expect(placeOf({ view: "search" })).toBe("tasks");
     expect(placeOf({ view: "project", projectId: "p" })).toBe("projects");
     expect(placeOf({ view: "forms" })).toBe("projects");
@@ -246,7 +246,7 @@ describe("places", () => {
   });
 
   it("have the tabs from the brief", () => {
-    expect(tabsFor("today", TEAM).map((t) => t.label)).toEqual(["Day", "Week", "Month"]);
+    expect(tabsFor("today", TEAM).map((t) => t.label)).toEqual(["Day", "Week"]);
     expect(tabsFor("tasks", TEAM).map((t) => t.label)).toEqual(["Open", "Waiting on", "Done"]);
     expect(tabsFor("team", TEAM).map((t) => t.label)).toEqual(["Pulse", "People", "Workload", "Insights"]);
     expect(tabsFor("inbox", TEAM)).toEqual([]);

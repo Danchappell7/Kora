@@ -67,6 +67,7 @@ import {
   selectionFrom, TimeoutError, unsavedPrimaryColours, validateSelection, withTimeout,
   type FetchTarget, type ProviderCalendar, type ProviderKey, type SelectedCalendar,
 } from "../_shared/calendars.ts";
+import { googleAttendees, microsoftAttendees, type Attendee } from "../_shared/attendees.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -224,6 +225,8 @@ async function listProviderCalendars(conn: Conn, token: string): Promise<Provide
 interface ExtEvent {
   id: string; title: string; start: string; end: string; allDay: boolean; provider: string;
   connectionId: string; calendarId: string; calendarName: string; color: string;
+  /** who's in it (the app shows teammates' faces), organiser first; never rooms */
+  attendees?: Attendee[];
   /** the iCal UID, for de-duplication (not sent to the app) */
   uid?: string | null;
 }
@@ -241,6 +244,7 @@ async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, 
       id: eventId("google", conn.id, cal.id, String(e.id)), title: e.summary || "(no title)",
       start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
       allDay: !e.start?.dateTime, provider: "google", uid: e.iCalUID ?? null, ...tag,
+      attendees: googleAttendees(e),
     })).filter((e) => e.start && e.end);
   }
   const u = new URL(cal.id === "primary"
@@ -254,6 +258,7 @@ async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, 
     start: e.start?.dateTime ? `${e.start.dateTime}Z`.replace("ZZ", "Z") : "",
     end: e.end?.dateTime ? `${e.end.dateTime}Z`.replace("ZZ", "Z") : "",
     allDay: !!e.isAllDay, provider: "microsoft", uid: e.iCalUId ?? null, ...tag,
+    attendees: microsoftAttendees(e),
   })).filter((e) => e.start && e.end);
 }
 

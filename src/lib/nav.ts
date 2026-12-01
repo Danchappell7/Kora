@@ -22,7 +22,7 @@
 import type { Route, ViewId, ProjectTab } from "../app-types";
 import type { IconName } from "../data/types";
 
-export type PlaceId = "today" | "inbox" | "mail" | "tasks" | "projects" | "team";
+export type PlaceId = "today" | "inbox" | "mail" | "calendar" | "tasks" | "projects" | "team";
 
 export interface NavCtx {
   /** the Personal workspace (no team: Team shows as Insights) */
@@ -67,12 +67,13 @@ export const PLACES: Place[] = [
     tabs: [
       { id: "plan", label: "Day", route: { view: "plan" } },
       { id: "myweek", label: "Week", route: { view: "myweek" } },
-      { id: "calendar", label: "Month", route: { view: "calendar" } },
     ],
   },
   { id: "inbox", label: "Inbox", icon: "inbox", group: "me", gKey: "i", route: { view: "inbox" }, tabs: [] },
   // your own mailboxes (0061): Gmail inside Kanbo
   { id: "mail", label: "Mail", icon: "mail", group: "me", gKey: "m", route: { view: "mail" }, tabs: [] },
+  // your calendars, a place of its own (it was Today › Month)
+  { id: "calendar", label: "Calendar", icon: "calendar", group: "me", gKey: "c", route: { view: "calendar" }, tabs: [] },
   {
     id: "tasks", label: "My tasks", icon: "tasks", group: "me", gKey: "t", route: { view: "tasks" },
     tabs: [
@@ -138,7 +139,7 @@ export function navItems(ctx: NavCtx): NavItem[] {
 }
 
 const PLACE_OF: Record<ViewId, PlaceId> = {
-  plan: "today", myweek: "today", calendar: "today", home: "today",
+  plan: "today", myweek: "today", calendar: "calendar", home: "today",
   inbox: "inbox", mail: "mail",
   tasks: "tasks", search: "tasks",
   projects: "projects", portfolios: "projects", goals: "projects", automations: "projects", forms: "projects", project: "projects", bin: "projects", group: "projects",
@@ -209,7 +210,7 @@ const PATHS: Record<string, Route> = {
 };
 
 const VIEW_PATH: Record<Exclude<ViewId, "tasks" | "search" | "project">, string> = {
-  plan: "/today", myweek: "/today/week", calendar: "/today/month", home: "/today/overview",
+  plan: "/today", myweek: "/today/week", calendar: "/calendar", home: "/today/overview",
   inbox: "/inbox",
   mail: "/mail",
   projects: "/projects", portfolios: "/projects/portfolios", goals: "/projects/goals", automations: "/projects/rules", forms: "/projects/requests", bin: "/projects/bin",
@@ -279,7 +280,7 @@ export function routeOf(pathname: string, search = ""): Route | null {
   if (seg[0] === "search") {
     return seg[1] === "list" && seg[2] ? { view: "search", list: decode(seg[2]) } : { view: "search" };
   }
-  const home: Record<string, Route> = { today: { view: "plan" }, inbox: { view: "inbox" }, mail: { view: "mail" }, tasks: { view: "tasks" }, projects: { view: "projects" }, team: { view: "pulse" } };
+  const home: Record<string, Route> = { today: { view: "plan" }, inbox: { view: "inbox" }, mail: { view: "mail" }, calendar: { view: "calendar" }, tasks: { view: "tasks" }, projects: { view: "projects" }, team: { view: "pulse" } };
   return home[seg[0]] ? { ...home[seg[0]] } : { view: "plan" };
 }
 
@@ -332,7 +333,7 @@ export interface GoTarget { id: string; label: string; keywords: string; icon: I
 export const GO_TARGETS: GoTarget[] = [
   { id: "today", label: "Today", keywords: "today day plan my day planner home dashboard", icon: "sun", route: { view: "plan" }, hint: "G D" },
   { id: "week", label: "Week", keywords: "my week this week weekly review big 3", icon: "calendarPlus", route: { view: "myweek" }, hint: "G W" },
-  { id: "month", label: "Month", keywords: "calendar month schedule", icon: "calendar", route: { view: "calendar" }, hint: "G C" },
+  { id: "month", label: "Calendar", keywords: "calendar month schedule meetings events", icon: "calendar", route: { view: "calendar" }, hint: "G C" },
   { id: "overview", label: "Overview (classic Home)", keywords: "home overview dashboard classic", icon: "home", route: { view: "home" }, hint: "G H" },
   { id: "inbox", label: "Inbox", keywords: "inbox notifications mentions assignments updates bell", icon: "inbox", route: { view: "inbox" }, hint: "G I" },
   { id: "mail", label: "Mail", keywords: "mail email gmail outlook messages compose", icon: "mail", route: { view: "mail" }, hint: "G M" },
@@ -376,7 +377,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "G D", label: "Today", group: "Navigate" },
   { keys: "G P", label: "Today (Plan my day)", group: "Navigate" },
   { keys: "G W", label: "Week", group: "Navigate" },
-  { keys: "G C", label: "Month", group: "Navigate" },
+  { keys: "G C", label: "Calendar", group: "Navigate" },
   { keys: "G H", label: "Overview", group: "Navigate" },
   { keys: "G I", label: "Inbox", group: "Navigate" },
   { keys: "G M", label: "Mail", group: "Navigate" },
@@ -439,6 +440,7 @@ export function titleOf(route: Route, ctx?: Pick<NavCtx, "personal">): string {
     case "today": return "Today";
     case "inbox": return "Inbox";
     case "mail": return "Mail";
+    case "calendar": return "Calendar";
     case "tasks": return route.view === "search" ? "Search" : "My tasks";
     case "projects": return "Projects";
     case "team":
