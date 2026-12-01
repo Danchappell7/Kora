@@ -9,6 +9,7 @@
 //   node supabase/tests/pglite/run.mjs 0058       only 0001..0050 + 0058 (then 0051..0057 after it)
 //   node supabase/tests/pglite/run.mjs 0050       only 0001..0050 (the edge functions before 0058)
 //   node supabase/tests/pglite/run.mjs 0060       only 0001..0050 + 0060 (then 0051..0058 after it): email in Kanbo
+//   node supabase/tests/pglite/run.mjs 0061       only 0001..0050 + 0061: Mail in Kanbo
 import { build } from "esbuild";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";

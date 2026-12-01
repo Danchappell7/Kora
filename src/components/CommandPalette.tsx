@@ -238,7 +238,7 @@ const PALETTE_CSS = `
 `;
 
 export function CommandPalette({
-  open, onClose, onAction, onNavigate, tasks = [], onOpenTask, projects, onOpenProject, workspaces, onSearchAll, canCreateProject = true, canSeeGroup = false,
+  open, onClose, onAction, onNavigate, tasks = [], onOpenTask, projects, onOpenProject, workspaces, onSearchAll, canCreateProject = true, canSeeGroup = false, mailOn,
   ai, askContext, onApplyAsk, canAct, onGo, recent, recentTaskIds, initialQuery, personal, askFirst = false,
   comments, docs, onOpenDoc, onOpenPerson, onOpenComment, serverSearch, demoCorpus, goals, onOpenGoal,
 }: {
@@ -261,6 +261,8 @@ export function CommandPalette({
   canCreateProject?: boolean;
   /** Projects › Group is offered (you run two or more businesses) */
   canSeeGroup?: boolean;
+  /** 0061: Mail is offered to this person (false: Go to leaves it out) */
+  mailOn?: boolean;
   /** Kanbo AI for Ask; undefined → on-device rules only (AI off, or no backend) */
   ai?: (q: string, tasks: Task[], ctx: AskContext) => Promise<AiOutcome<AskResult>>;
   /** today, me, the workspace's people and projects (defaults to the demo reference data) */
@@ -411,7 +413,7 @@ export function CommandPalette({
       return { kind: "task", id: t.id, label: t.title, status: t.status, where, due, overdue: !!t.dueDate && t.dueDate < today && t.status !== "done" };
     };
     const actions = ACTIONS.filter((a) => !((a.id === "new-project" || a.id === "plan-project") && !canCreateProject) && !(guest && WRITES.has(a.id)));
-    const targets = GO_TARGETS.filter((g) => !(guest && hiddenFromGuest(g.route.view)) && !(!canSeeGroup && g.route.view === "group"));
+    const targets = GO_TARGETS.filter((g) => !(guest && hiddenFromGuest(g.route.view)) && !(!canSeeGroup && g.route.view === "group") && !(mailOn === false && g.route.view === "mail"));
     const crumbOf = (g: GoTarget): string | undefined => { const place = titleOf(g.route); return place !== g.label ? place : undefined; };
 
     if (!query) {
@@ -432,7 +434,7 @@ export function CommandPalette({
       }
       const ids = [...(recentTaskIds ?? []), ...openedHere].filter((id, i, all) => all.indexOf(id) === i);
       const recentTasks = ids.map((id) => tasks.find((t) => t.id === id)).filter((t): t is Task => !!t && !t.archivedAt).slice(0, 5).map(taskItem);
-      const places: Item[] = navItems({ personal: !!personal, guest, admin: false }).map((n) => {
+      const places: Item[] = navItems({ personal: !!personal, guest, admin: false, mail: mailOn }).map((n) => {
         const key = n.id === "insights" ? "a" : PLACES.find((p) => p.id === n.id)?.gKey;
         return { kind: "go", target: { id: n.id, label: n.label, keywords: "", icon: n.icon, route: n.route, hint: key ? `G ${key.toUpperCase()}` : undefined } };
       });

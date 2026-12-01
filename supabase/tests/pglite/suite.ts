@@ -34,6 +34,7 @@ import { applyFile, asPerson, freshDatabase, makeUser, migrationFiles, type Pg }
 import { projectAccessSuite } from "./projectAccess.ts";
 import { emailSuite } from "./email.ts";
 import { emailFunctionsSuite } from "./emailFunctions.ts";
+import { mailSuite } from "./mail.ts";
 
 const CHALLENGE_VERIFIER = "v".repeat(60);
 async function s256(v: string): Promise<string> {
@@ -4853,8 +4854,17 @@ export async function main(argv: string[]): Promise<number> {
     console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     await pg.close();
   }
+  if ((!only || only === "0061") && all.includes("0061_mail.sql")) {
+    // the live database (0001..0050) plus Mail alone (0061 needs only 0011's oauth_states and 0042's schema_migrations)
+    current = "0001..0050 + 0061";
+    const t0 = Date.now();
+    const pg = await freshDatabase(set50);
+    await mailSuite(pg, checks);
+    console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    await pg.close();
+  }
   for (const [name, files] of sets) {
-    if (only === "0058" || only === "0050" || only === "0060") continue;
+    if (only === "0058" || only === "0050" || only === "0060" || only === "0061") continue;
     if (only === "0047" && name !== sets[0][0]) continue;
     if (only === "0049" && name !== sets[1][0]) continue;
     current = name;

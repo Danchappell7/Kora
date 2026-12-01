@@ -1,0 +1,537 @@
+/* ============================================================
+   KANBO — Mail (0061): your mailboxes inside Kanbo.
+   Left: the account and its views (Important, News, Notifications,
+   your own views like "Investor updates", All, Starred, Sent, Drafts,
+   Spam, Bin). Middle: threads, newest first, with search. Right: the
+   open thread, its attachments and a reply box. C composes.
+   Keys (never while typing, never after the app's G): J/K move,
+   Enter opens, E archive, # bin, ! spam, U unread, S star, R reply,
+   A reply all, C compose, / search, Esc closes the thread.
+   Nothing is stored by Kanbo: every list and thread is read live.
+   ============================================================ */
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Button, Icon } from "../primitives";
+import { useToast } from "../Toast";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { gmailLink, mailApi, MailError, type MailAccount, type MailAttachment, type MailDraft, type MailMessage, type MailOp, type MailThreadRow } from "../../lib/mail/mailApi";
+import {
+  dayGroup, emailSrcDoc, formatSize, fullName, hasRemoteContent, initial, listTime, loadSplits, replyTargets, saveSplits, shortName, type MailSplit,
+} from "../../lib/mail/mailFrame";
+import "./mail.css";
+
+export interface MailViewProps {
+  /** start connecting a mailbox (the app sends the browser to Google) */
+  onConnect: (hint?: string) => void;
+  /** addresses whose calendar is already in Kanbo */
+  calendarEmails?: string[];
+  /** add this address's calendar (Google, straight to that account) */
+  onAddCalendar?: (email: string) => void;
+  /** make a Kanbo task from a thread */
+  onMakeTask?: (title: string, notes: string) => void;
+  dark?: boolean;
+}
+
+const BUILT_IN: { id: string; label: string; icon: "inbox" | "bell" | "sparkles" | "star" | "send" | "notes" | "alert" | "trash" | "layers"; count?: boolean }[] = [
+  { id: "important", label: "Important", icon: "inbox", count: true },
+  { id: "news", label: "News", icon: "sparkles", count: true },
+  { id: "notifications", label: "Notifications", icon: "bell", count: true },
+];
+const MORE: typeof BUILT_IN = [
+  { id: "all", label: "All", icon: "layers", count: true },
+  { id: "starred", label: "Starred", icon: "star" },
+  { id: "sent", label: "Sent", icon: "send" },
+  { id: "drafts", label: "Drafts", icon: "notes", count: true },
+  { id: "spam", label: "Spam", icon: "alert" },
+  { id: "bin", label: "Bin", icon: "trash" },
+];
+const ACCOUNT_KEY = "kanbo-mail-account";
+const EMPTY_DRAFT: MailDraft = { to: "", cc: "", bcc: "", subject: "", text: "" };
+
+/** Does this thread still belong in the view after `op`? */
+function staysAfter(op: MailOp, view: string): boolean {
+  if (op === "read" || op === "unread" || op === "star") return true;
+  if (op === "unstar") return view !== "starred";
+  if (op === "trash") return false;
+  if (op === "untrash") return view !== "bin";
+  if (op === "spam") return false;
+  if (op === "notspam") return view !== "spam";
+  if (op === "archive") return !["important", "news", "notifications", "all"].includes(view);
+  return true;
+}
+
+const typing = (t: EventTarget | null) => {
+  const el = t instanceof HTMLElement ? t : null;
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+};
+
+export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMakeTask, dark = false }: MailViewProps) {
+  const toast = useToast();
+  const narrow = useMediaQuery("(max-width: 859px)");
+  const [accounts, setAccounts] = useState<MailAccount[] | null>(null);
+  const [accountsError, setAccountsError] = useState<MailError | null>(null);
+  const [accountId, setAccountId] = useState<string>(() => { try { return localStorage.getItem(ACCOUNT_KEY) || ""; } catch { return ""; } });
+  const [view, setView] = useState("important");
+  const [splits, setSplits] = useState<MailSplit[]>([]);
+  const [searchDraft, setSearchDraft] = useState("");
+  const [q, setQ] = useState("");
+  const [threads, setThreads] = useState<MailThreadRow[] | null>(null);
+  const [nextPage, setNextPage] = useState<string | null>(null);
+  const [listError, setListError] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [cursor, setCursor] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<MailMessage[] | null>(null);
+  const [threadError, setThreadError] = useState("");
+  const [compose, setCompose] = useState<MailDraft | null>(null);
+  const [reply, setReply] = useState<MailDraft | null>(null);
+  const [newSplit, setNewSplit] = useState<{ name: string; query: string } | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const replyRef = useRef<HTMLTextAreaElement>(null);
+  const listReq = useRef(0), threadReq = useRef(0);
+  const lastG = useRef(0);
+
+  const account = accounts?.find((a) => a.id === accountId) ?? accounts?.[0] ?? null;
+  const me = account?.accountEmail ?? "";
+  const apiView = view.startsWith("split:") ? `q:${splits.find((s) => `split:${s.id}` === view)?.query ?? ""}` : view;
+  const viewLabel = [...BUILT_IN, ...MORE].find((v) => v.id === view)?.label ?? splits.find((s) => `split:${s.id}` === view)?.name ?? "Mail";
+
+  /* ---------- accounts ---------- */
+  const loadAccounts = useCallback(() => {
+    setAccountsError(null);
+    mailApi.accounts().then(setAccounts, (e) => { setAccounts([]); setAccountsError(e instanceof MailError ? e : new MailError("Couldn't load your mailboxes.")); });
+  }, []);
+  useEffect(loadAccounts, [loadAccounts]);
+  useEffect(() => {
+    if (!account) return;
+    if (account.id !== accountId) setAccountId(account.id);
+    try { localStorage.setItem(ACCOUNT_KEY, account.id); } catch { /* fine */ }
+    setSplits(loadSplits(account.id));
+  }, [account?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- the list ---------- */
+  const loadList = useCallback(() => {
+    if (!account) return;
+    const req = ++listReq.current;
+    setListError("");
+    setThreads(null); setNextPage(null); setCursor(0);
+    mailApi.threads(account.id, apiView, q).then((r) => {
+      if (req !== listReq.current) return;
+      setThreads(r.threads); setNextPage(r.nextPage);
+    }, (e) => {
+      if (req !== listReq.current) return;
+      setThreads([]); setListError(e instanceof Error ? e.message : "Couldn't load your mail.");
+    });
+    mailApi.counts(account.id).then((c) => { if (req === listReq.current) setCounts(c); }, () => { /* counts are a nicety */ });
+  }, [account?.id, apiView, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(loadList, [loadList]);
+
+  const loadMore = () => {
+    if (!account || !nextPage || loadingMore) return;
+    const req = listReq.current;
+    setLoadingMore(true);
+    mailApi.threads(account.id, apiView, q, nextPage).then((r) => {
+      if (req !== listReq.current) return;
+      setThreads((prev) => [...(prev ?? []), ...r.threads.filter((t) => !(prev ?? []).some((p) => p.id === t.id))]);
+      setNextPage(r.nextPage);
+    }, (e) => toast.error(e instanceof Error ? e.message : "Couldn't load more.")).finally(() => setLoadingMore(false));
+  };
+
+  /* ---------- a thread ---------- */
+  const open = useCallback((id: string) => {
+    if (!account) return;
+    const req = ++threadReq.current;
+    setOpenId(id); setMessages(null); setThreadError(""); setReply(null);
+    const i = threads?.findIndex((t) => t.id === id) ?? -1;
+    if (i >= 0) setCursor(i);
+    mailApi.thread(account.id, id).then((m) => { if (req === threadReq.current) setMessages(m); },
+      (e) => { if (req === threadReq.current) setThreadError(e instanceof Error ? e.message : "Couldn't open that email."); });
+    const row = threads?.find((t) => t.id === id);
+    if (row?.unread) {
+      setThreads((prev) => prev?.map((t) => (t.id === id ? { ...t, unread: false } : t)) ?? prev);
+      // the counts beside the views follow straight away (Gmail's own catch up on the next load)
+      setCounts((c) => {
+        const next = { ...c };
+        for (const k of new Set([view, ...(row.inInbox && view !== "all" ? ["all"] : [])])) if (next[k] > 0) next[k] -= 1;
+        return next;
+      });
+      mailApi.modify(account.id, [id], "read").catch(() => { /* stays unread in Gmail; harmless */ });
+    }
+  }, [account?.id, threads]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- changing threads ---------- */
+  const DONE: Partial<Record<MailOp, string>> = { archive: "Archived", trash: "Moved to Bin", spam: "Marked as spam", unread: "Marked unread", notspam: "Not spam", untrash: "Restored", inbox: "Moved to Inbox" };
+  const UNDO: Partial<Record<MailOp, MailOp>> = { archive: "inbox", trash: "untrash", spam: "notspam" };
+  const act = useCallback((op: MailOp, id = openId ?? threads?.[cursor]?.id) => {
+    if (!account || !id || !threads) return;
+    const before = threads;
+    const stays = staysAfter(op, view);
+    const idx = threads.findIndex((t) => t.id === id);
+    setThreads(stays
+      ? threads.map((t) => (t.id !== id ? t : { ...t, unread: op === "unread" ? true : op === "read" ? false : t.unread, starred: op === "star" ? true : op === "unstar" ? false : t.starred }))
+      : threads.filter((t) => t.id !== id));
+    if (!stays && openId === id) {
+      // on to the next thread, like a mail app
+      const next = threads[idx + 1] ?? threads[idx - 1];
+      if (next && !narrow) open(next.id); else { setOpenId(null); setMessages(null); }
+    }
+    if (op === "unread" && openId === id) { setOpenId(null); setMessages(null); }
+    mailApi.modify(account.id, [id], op).then(() => {
+      const msg = DONE[op], undo = UNDO[op];
+      if (msg && undo) toast.action(msg, "Undo", () => { mailApi.modify(account.id, [id], undo).then(loadList, () => toast.error("Couldn't undo that.")); });
+      else if (msg) toast.success(msg);
+    }, (e) => {
+      setThreads(before);
+      toast.error(e instanceof Error ? e.message : "Couldn't change that email.");
+    });
+  }, [account?.id, threads, openId, cursor, view, narrow, open, loadList]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- writing ---------- */
+  const startReply = useCallback((all: boolean) => {
+    const last = messages?.[messages.length - 1];
+    if (!last || !openId) return;
+    const t = replyTargets(last, me, all);
+    setReply({ ...EMPTY_DRAFT, to: t.to, cc: t.cc, subject: "", text: "", threadId: openId });
+    window.setTimeout(() => replyRef.current?.focus(), 0);
+  }, [messages, openId, me]);
+
+  const send = async (d: MailDraft, done: () => void) => {
+    if (!account) return;
+    try {
+      await mailApi.send(account.id, d);
+      toast.success("Sent");
+      done();
+      if (d.threadId && openId === d.threadId) { mailApi.thread(account.id, d.threadId).then(setMessages, () => {}); }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't send that. Try again.");
+    }
+  };
+
+  /* ---------- keys ---------- */
+  const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keysRef.current = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (typing(e.target) || compose || newSplit) return;
+    if (document.querySelector('[aria-modal="true"], [data-kpop]')) return;
+    if (e.key === "g") { lastG.current = Date.now(); return; }
+    if (Date.now() - lastG.current < 900) { lastG.current = 0; return; } // the app's G then …
+    const list = threads ?? [];
+    const take = () => { e.preventDefault(); e.stopPropagation(); };
+    switch (e.key) {
+      case "j": case "ArrowDown": take(); { const i = Math.min(list.length - 1, cursor + 1); setCursor(i); if (openId && list[i]) open(list[i].id); } return;
+      case "k": case "ArrowUp": take(); { const i = Math.max(0, cursor - 1); setCursor(i); if (openId && list[i]) open(list[i].id); } return;
+      case "Enter": if (list[cursor] && !openId) { take(); open(list[cursor].id); } return;
+      case "Escape": if (openId) { take(); setOpenId(null); setMessages(null); } return;
+      case "e": take(); act(view === "all" || view === "important" || view === "news" || view === "notifications" ? "archive" : "inbox"); return;
+      case "#": take(); act(view === "bin" ? "untrash" : "trash"); return;
+      case "!": take(); act(view === "spam" ? "notspam" : "spam"); return;
+      case "u": take(); act("unread"); return;
+      case "s": take(); { const t = list.find((x) => x.id === (openId ?? list[cursor]?.id)); act(t?.starred ? "unstar" : "star"); } return;
+      case "r": if (openId) { take(); startReply(false); } return;
+      case "a": if (openId) { take(); startReply(true); } return;
+      case "c": take(); setCompose({ ...EMPTY_DRAFT }); return;
+      case "/": take(); searchRef.current?.focus(); return;
+    }
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keysRef.current(e);
+    window.addEventListener("keydown", h, true); // before the app's own C and /
+    return () => window.removeEventListener("keydown", h, true);
+  }, []);
+
+  /* ---------- views ---------- */
+  const pickView = (id: string) => { setView(id); setQ(""); setSearchDraft(""); setOpenId(null); setMessages(null); };
+  const addSplit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!account || !newSplit) return;
+    const name = newSplit.name.trim().slice(0, 40), query = newSplit.query.trim().slice(0, 400);
+    if (!name || !query) return;
+    const s = { id: Math.random().toString(36).slice(2, 10), name, query };
+    const next = [...splits, s];
+    setSplits(next); saveSplits(account.id, next); setNewSplit(null); pickView(`split:${s.id}`);
+  };
+  const removeSplit = (id: string) => {
+    if (!account) return;
+    const next = splits.filter((s) => s.id !== id);
+    setSplits(next); saveSplits(account.id, next);
+    if (view === `split:${id}`) pickView("important");
+  };
+
+  const groups = useMemo(() => {
+    const out: { label: string; rows: { t: MailThreadRow; i: number }[] }[] = [];
+    (threads ?? []).forEach((t, i) => {
+      const label = dayGroup(t.date);
+      const g = out[out.length - 1];
+      if (g && g.label === label) g.rows.push({ t, i }); else out.push({ label, rows: [{ t, i }] });
+    });
+    return out;
+  }, [threads]);
+
+  /* ---------- no mailbox yet ---------- */
+  if (accounts === null) return <div className="kmail kmail-loading" role="status"><span className="kspin" aria-hidden="true" />Loading your mail…</div>;
+  if (!account) {
+    const off = accountsError?.reason === "not_deployed";
+    return (
+      <div className="kmail-empty">
+        <span className="kmail-empty-ico"><Icon name="mail" size={28} sw={1.5} /></span>
+        <h2>Your email, inside Kanbo</h2>
+        <p>{off ? "Mail is almost ready: it switches on once Kanbo's mail update is installed." : "Connect Gmail to read, reply and turn emails into tasks without leaving Kanbo. You can add several accounts, and their calendars too."}</p>
+        {accountsError && !off && <p className="kmail-err">{accountsError.message}</p>}
+        {!off && <Button variant="primary" icon="mail" onClick={() => onConnect()}>Connect Gmail</Button>}
+        <p className="kmail-fine">Outlook is next. Kanbo reads your mail from Google when you open it and never keeps a copy.</p>
+      </div>
+    );
+  }
+
+  const openRow = threads?.find((t) => t.id === openId) ?? null;
+  const showList = !narrow || !openId;
+  const showPane = !narrow || !!openId;
+  const hasCalendar = calendarEmails.some((e) => e.toLowerCase() === me.toLowerCase());
+
+  return (
+    <div className="kmail">
+      {/* ---------- views ---------- */}
+      {(!narrow || (!openId)) && (
+        <nav className="kmail-rail" aria-label="Mail views">
+          {accounts.length > 1 ? (
+            <label className="kmail-acct">
+              <span className="sr-only">Mailbox</span>
+              <select value={account.id} onChange={(e) => { setAccountId(e.target.value); pickView("important"); }}>
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.accountEmail}</option>)}
+              </select>
+            </label>
+          ) : <div className="kmail-acct-one" title={me}>{me}</div>}
+          <div className={narrow ? "kmail-views kmail-views-row" : "kmail-views"}>
+            {[...BUILT_IN, ...splits.map((s) => ({ id: `split:${s.id}`, label: s.name, icon: "layers" as const, split: s })), ...MORE].map((v) => (
+              <div key={v.id} className="kmail-view-wrap">
+                <button type="button" className="kmail-view" data-active={view === v.id || undefined} aria-current={view === v.id ? "page" : undefined} onClick={() => pickView(v.id)}>
+                  <span className="kmail-view-label">{v.label}</span>
+                  {"count" in v && v.count && (counts[v.id] ?? 0) > 0 && <span className="kmail-view-count">{counts[v.id]}</span>}
+                </button>
+                {"split" in v && v.split && !narrow && (
+                  <button type="button" className="kmail-view-x" aria-label={`Remove the ${v.label} view`} onClick={() => removeSplit(v.split.id)}><Icon name="x" size={12} /></button>
+                )}
+              </div>
+            ))}
+          </div>
+          {!narrow && (newSplit ? (
+            <form className="kmail-split-form" onSubmit={addSplit}>
+              <input autoFocus aria-label="View name" placeholder="Name, e.g. Investor updates" value={newSplit.name} onChange={(e) => setNewSplit({ ...newSplit, name: e.target.value })} />
+              <input aria-label="Gmail search for this view" placeholder='Search, e.g. from:@fund.vc OR subject:"investor update"' value={newSplit.query} onChange={(e) => setNewSplit({ ...newSplit, query: e.target.value })} />
+              <div className="kmail-split-acts">
+                <Button size="sm" variant="ghost" type="button" onClick={() => setNewSplit(null)}>Cancel</Button>
+                <Button size="sm" variant="primary" type="submit" disabled={!newSplit.name.trim() || !newSplit.query.trim()}>Add view</Button>
+              </div>
+            </form>
+          ) : (
+            <button type="button" className="kmail-addview" onClick={() => setNewSplit({ name: "", query: "" })}><Icon name="plus" size={14} />New view</button>
+          ))}
+          {!narrow && (
+            <div className="kmail-rail-foot">
+              {!hasCalendar && onAddCalendar && (
+                <button type="button" className="kmail-addview" onClick={() => onAddCalendar(me)}><Icon name="calendarPlus" size={14} />Add this calendar</button>
+              )}
+              <button type="button" className="kmail-addview" onClick={() => onConnect()}><Icon name="plus" size={14} />Add a mailbox</button>
+            </div>
+          )}
+        </nav>
+      )}
+
+      {/* ---------- threads ---------- */}
+      {showList && (
+        <section className="kmail-list" aria-label={viewLabel}>
+          <form className="kmail-search" role="search" onSubmit={(e) => { e.preventDefault(); setQ(searchDraft.trim()); setOpenId(null); }}>
+            <Icon name="search" size={15} />
+            <input ref={searchRef} type="search" placeholder={view === "important" || view === "all" ? "Search all mail" : `Search ${viewLabel}`} aria-label="Search mail"
+              value={searchDraft} onChange={(e) => { setSearchDraft(e.target.value); if (!e.target.value) setQ(""); }}
+              onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.blur(); } }} />
+          </form>
+          {q && <div className="kmail-searching">Results for “{q}” <button type="button" onClick={() => { setQ(""); setSearchDraft(""); }}>Clear</button></div>}
+          <div className="kmail-rows" role="list">
+            {threads === null && Array.from({ length: 6 }, (_, i) => <div key={i} className="kmail-skel" aria-hidden="true" />)}
+            {threads !== null && listError && <p className="kmail-err kmail-pad">{listError} <button type="button" className="kmail-link" onClick={loadList}>Try again</button></p>}
+            {threads !== null && !listError && threads.length === 0 && <p className="kmail-none">{q ? "Nothing matches that search." : "Nothing here. Enjoy the quiet."}</p>}
+            {groups.map((g) => (
+              <div key={g.label} role="presentation">
+                <div className="kmail-day">{g.label}</div>
+                {g.rows.map(({ t, i }) => (
+                  <button key={t.id} type="button" role="listitem" className="kmail-row" data-unread={t.unread || undefined}
+                    data-open={t.id === openId || undefined} data-cursor={i === cursor || undefined} onClick={() => open(t.id)}>
+                    <span className="kmail-av" aria-hidden="true">{initial(t.participants[0])}</span>
+                    <span className="kmail-row-main">
+                      <span className="kmail-row-top">
+                        <span className="kmail-who">{t.participants.map(shortName).join(", ") || "(no one)"}{t.count > 1 && <span className="kmail-n">{t.count}</span>}</span>
+                        <span className="kmail-meta">
+                          {t.starred && <Icon name="star" size={12} aria-label="Starred" />}
+                          {t.attachment && <Icon name="paperclip" size={12} aria-label="Attachment" />}
+                          {t.unread && <span className="kmail-dot" aria-label="Unread" />}
+                          <time>{listTime(t.date)}</time>
+                        </span>
+                      </span>
+                      <span className="kmail-subj">{t.subject || "(no subject)"}</span>
+                      <span className="kmail-snip">{t.snippet}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ))}
+            {nextPage && <div className="kmail-more"><Button size="sm" variant="ghost" loading={loadingMore} onClick={loadMore}>Load more</Button></div>}
+          </div>
+        </section>
+      )}
+
+      {/* ---------- the open thread ---------- */}
+      {showPane && (
+        <section className="kmail-pane" aria-label={openRow?.subject || "Email"}>
+          {!openId ? (
+            <div className="kmail-pick">
+              <Icon name="inbox" size={22} sw={1.5} />
+              <p>Pick a thread to read it here.</p>
+              <p className="kmail-keys">J / K to move · E archive · R reply · C compose · / search</p>
+            </div>
+          ) : (
+            <>
+              <header className="kmail-head">
+                {narrow && <Button size="sm" variant="ghost" icon="arrowLeft" onClick={() => { setOpenId(null); setMessages(null); }}>Back</Button>}
+                <h2 className="kmail-title">{messages?.[0]?.subject || openRow?.subject || "(no subject)"}</h2>
+                <div className="kmail-acts">
+                  {view === "bin" ? <Button size="sm" variant="ghost" icon="undo" onClick={() => act("untrash")}>Restore</Button>
+                    : view === "spam" ? <Button size="sm" variant="ghost" icon="inbox" onClick={() => act("notspam")}>Not spam</Button>
+                    : ["important", "news", "notifications", "all"].includes(view) || openRow?.inInbox
+                      ? <Button size="sm" variant="ghost" icon="archive" onClick={() => act("archive")} title="Archive (E)">Archive</Button>
+                      : <Button size="sm" variant="ghost" icon="inbox" onClick={() => act("inbox")}>Move to Inbox</Button>}
+                  {view !== "bin" && <Button size="sm" variant="ghost" icon="trash" aria-label="Delete" title="Delete (#)" onClick={() => act("trash")} />}
+                  {view !== "spam" && view !== "bin" && <Button size="sm" variant="ghost" icon="alert" aria-label="Spam" title="Spam (!)" onClick={() => act("spam")} />}
+                  <Button size="sm" variant="ghost" icon="star" aria-label={openRow?.starred ? "Unstar" : "Star"} aria-pressed={!!openRow?.starred} title="Star (S)" onClick={() => act(openRow?.starred ? "unstar" : "star")} />
+                  <Button size="sm" variant="ghost" icon="mail" aria-label="Mark unread" title="Mark unread (U)" onClick={() => act("unread")} />
+                  {onMakeTask && messages?.length ? (
+                    <Button size="sm" variant="secondary" icon="tasks" onClick={() => {
+                      const first = messages[0], last = messages[messages.length - 1];
+                      onMakeTask(first.subject || "Email", `From ${fullName(last.from)}${last.from ? ` <${last.from.email}>` : ""}\n\n${(last.text || last.snippet).slice(0, 1500)}\n\nOpen in Gmail: ${gmailLink(me, openId)}`);
+                    }}>Make a task</Button>
+                  ) : null}
+                </div>
+              </header>
+              <div className="kmail-thread">
+                {threadError && <p className="kmail-err">{threadError}</p>}
+                {!messages && !threadError && <div className="kmail-skel kmail-skel-tall" aria-hidden="true" />}
+                {messages?.map((m, i) => (
+                  <MessageCard key={m.id} m={m} accountId={account.id} startOpen={i === messages.length - 1 || m.unread} dark={dark} />
+                ))}
+                {messages && (
+                  reply ? (
+                    <Composer draft={reply} onChange={setReply} onCancel={() => setReply(null)} onSend={(d) => send(d, () => setReply(null))} textRef={replyRef} inline me={me} />
+                  ) : (
+                    <div className="kmail-replybar">
+                      <Button size="sm" icon="reply" onClick={() => startReply(false)} title="Reply (R)">Reply</Button>
+                      {(messages[messages.length - 1]?.to.length ?? 0) + (messages[messages.length - 1]?.cc.length ?? 0) > 1 && <Button size="sm" variant="ghost" onClick={() => startReply(true)} title="Reply all (A)">Reply all</Button>}
+                      <a className="kmail-link" href={gmailLink(me, openId)} target="_blank" rel="noreferrer">Open in Gmail</a>
+                    </div>
+                  )
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      <button type="button" className="kmail-fab" aria-label="Compose (C)" title="Compose (C)" onClick={() => setCompose({ ...EMPTY_DRAFT })}><Icon name="plus" size={20} /></button>
+      {compose && (
+        <div className="kmail-compose" role="dialog" aria-label="New email">
+          <div className="kmail-compose-head"><span>New email</span><span className="kmail-from">from {me}</span>
+            <button type="button" className="kmail-x" aria-label="Close" onClick={() => setCompose(null)}><Icon name="x" size={14} /></button></div>
+          <Composer draft={compose} onChange={setCompose} onCancel={() => setCompose(null)} onSend={(d) => send(d, () => setCompose(null))} me={me} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- one message ---------- */
+function MessageCard({ m, accountId, startOpen, dark }: { m: MailMessage; accountId: string; startOpen: boolean; dark: boolean }) {
+  const [openState, setOpen] = useState(startOpen);
+  const [images, setImages] = useState(false);
+  const [height, setHeight] = useState(120);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const toast = useToast();
+  const remote = !!m.html && hasRemoteContent(m.html);
+  const srcDoc = useMemo(() => emailSrcDoc(m, { images, dark }), [m, images, dark]);
+  const fit = () => {
+    // same-origin srcdoc without scripts: Kanbo can measure it, the email can't run anything
+    const doc = frameRef.current?.contentDocument;
+    if (doc?.documentElement) setHeight(Math.min(20_000, Math.max(60, doc.documentElement.scrollHeight + 4)));
+  };
+  const save = async (a: MailAttachment) => {
+    try {
+      const blob = await mailApi.attachment(accountId, m.id, a);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = a.filename; link.rel = "noopener";
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't open that attachment."); }
+  };
+  return (
+    <article className="kmail-msg" data-open={openState || undefined}>
+      <button type="button" className="kmail-msg-head" aria-expanded={openState} onClick={() => setOpen(!openState)}>
+        <span className="kmail-av" aria-hidden="true">{initial(m.from)}</span>
+        <span className="kmail-msg-who">
+          <b>{fullName(m.from) || "(unknown sender)"}</b>
+          <span className="kmail-msg-to">{openState ? `to ${m.to.map((a) => a.name || a.email).join(", ")}${m.cc.length ? `, cc ${m.cc.map((a) => a.name || a.email).join(", ")}` : ""}` : m.snippet}</span>
+        </span>
+        <time className="kmail-msg-time">{new Date(m.date).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
+      </button>
+      {openState && (
+        <div className="kmail-msg-body">
+          {remote && !images && (
+            <div className="kmail-images">Images are hidden to stop senders tracking you. <button type="button" className="kmail-link" onClick={() => setImages(true)}>Show images</button></div>
+          )}
+          <iframe ref={frameRef} title={`Email from ${fullName(m.from)}`} className="kmail-frame" style={{ height }} srcDoc={srcDoc}
+            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" onLoad={() => { fit(); window.setTimeout(fit, 400); }} />
+          {m.attachments.length > 0 && (
+            <ul className="kmail-files">
+              {m.attachments.map((a) => (
+                <li key={a.id}><button type="button" className="kmail-file" onClick={() => save(a)}><Icon name="paperclip" size={13} />{a.filename}<span>{formatSize(a.size)}</span></button></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/* ---------- writing an email ---------- */
+function Composer({ draft, onChange, onSend, onCancel, inline, textRef, me }: {
+  draft: MailDraft; onChange: (d: MailDraft) => void; onSend: (d: MailDraft) => Promise<void>; onCancel: () => void;
+  inline?: boolean; textRef?: React.RefObject<HTMLTextAreaElement>; me: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [copies, setCopies] = useState(!!draft.cc || !!draft.bcc);
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (busy || !draft.to.trim() && !draft.cc.trim() && !draft.bcc.trim()) return;
+    setBusy(true);
+    try { await onSend(draft); } finally { setBusy(false); }
+  };
+  const set = (k: keyof MailDraft) => (e: { target: { value: string } }) => onChange({ ...draft, [k]: e.target.value });
+  return (
+    <form className={inline ? "kmail-composer kmail-composer-inline" : "kmail-composer"} onSubmit={submit}
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void submit(); }
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCancel(); }
+      }}>
+      <label className="kmail-field"><span>To</span><input value={draft.to} onChange={set("to")} autoFocus={!inline} autoComplete="email" multiple type="text" />
+        {!copies && <button type="button" className="kmail-link" onClick={() => setCopies(true)}>Cc / Bcc</button>}</label>
+      {copies && <label className="kmail-field"><span>Cc</span><input value={draft.cc} onChange={set("cc")} type="text" /></label>}
+      {copies && <label className="kmail-field"><span>Bcc</span><input value={draft.bcc} onChange={set("bcc")} type="text" /></label>}
+      {!inline && <label className="kmail-field"><span>Subject</span><input value={draft.subject} onChange={set("subject")} /></label>}
+      <textarea ref={textRef} className="kmail-text" aria-label="Message" value={draft.text} onChange={set("text")} rows={inline ? 6 : 12} placeholder={inline ? "Write your reply…" : ""} />
+      <div className="kmail-composer-foot">
+        <span className="kmail-fine">Sends from {me} · ⌘↵ to send</span>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Discard</Button>
+        <Button type="submit" size="sm" variant="primary" icon="send" loading={busy} disabled={!draft.to.trim() && !draft.cc.trim() && !draft.bcc.trim()}>Send</Button>
+      </div>
+    </form>
+  );
+}

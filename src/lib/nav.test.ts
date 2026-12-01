@@ -6,7 +6,7 @@ import {
 import type { Route, ViewId, ProjectTab } from "../app-types";
 
 const VIEWS: ViewId[] = [
-  "plan", "home", "inbox", "tasks", "calendar", "team", "analytics", "reports", "project", "search",
+  "plan", "home", "inbox", "mail", "tasks", "calendar", "team", "analytics", "reports", "project", "search",
   "goals", "portfolios", "workload", "automations", "forms", "myweek", "projects", "pulse", "bin", "group",
 ];
 const PROJECT_TABS: ProjectTab[] = ["list", "board", "timeline", "calendar", "files", "matrix", "updates", "requests", "rules", "about", "docs"];
@@ -151,15 +151,23 @@ describe("aliases and odd addresses", () => {
 });
 
 describe("places", () => {
-  it("are the five, in sidebar order", () => {
-    expect(PLACES.map((p) => p.id)).toEqual(["today", "inbox", "tasks", "projects", "team"]);
-    expect(navItems(TEAM).map((n) => n.label)).toEqual(["Today", "Inbox", "My tasks", "Projects", "Team"]);
+  it("are the six, in sidebar order", () => {
+    expect(PLACES.map((p) => p.id)).toEqual(["today", "inbox", "mail", "tasks", "projects", "team"]);
+    expect(navItems(TEAM).map((n) => n.label)).toEqual(["Today", "Inbox", "Mail", "My tasks", "Projects", "Team"]);
+  });
+
+  it("Mail is left out where it isn't offered (sidebar and G M)", () => {
+    expect(navItems({ ...TEAM, mail: false }).map((n) => n.label)).toEqual(["Today", "Inbox", "My tasks", "Projects", "Team"]);
+    expect(gKeyRoute("m", { guest: false, mail: false })).toBeUndefined();
+    expect(gKeyRoute("m", { guest: false })).toEqual({ view: "mail" });
+    expect(routeOf("/mail")).toEqual({ view: "mail" });
+    expect(pathOf({ view: "mail" })).toBe("/mail");
   });
 
   it("in Personal, Team is Insights", () => {
     const items = navItems(PERSONAL);
-    expect(items.map((n) => n.label)).toEqual(["Today", "Inbox", "My tasks", "Projects", "Insights"]);
-    expect(pathOf(items[4].route)).toBe("/team/insights");
+    expect(items.map((n) => n.label)).toEqual(["Today", "Inbox", "Mail", "My tasks", "Projects", "Insights"]);
+    expect(pathOf(items[5].route)).toBe("/team/insights");
     expect(tabsFor("team", PERSONAL)).toEqual([]);
   });
 
@@ -249,7 +257,7 @@ describe("places", () => {
 
 describe("keys, Go to and titles", () => {
   it("g-keys cover the brief's map and each place's own key", () => {
-    expect(Object.keys(G_KEYS).sort()).toEqual(["a", "c", "d", "e", "h", "i", "o", "p", "r", "s", "t", "w"]);
+    expect(Object.keys(G_KEYS).sort()).toEqual(["a", "c", "d", "e", "h", "i", "m", "o", "p", "r", "s", "t", "w"]);
     for (const p of PLACES) expect(G_KEYS[p.gKey]).toEqual(p.route);
     expect(G_KEYS.h).toEqual({ view: "home" });
     expect(G_KEYS.a).toEqual({ view: "analytics" });
@@ -273,6 +281,7 @@ describe("keys, Go to and titles", () => {
   it("titles each place", () => {
     expect(titleOf({ view: "myweek" })).toBe("Today");
     expect(titleOf({ view: "inbox" })).toBe("Inbox");
+    expect(titleOf({ view: "mail" })).toBe("Mail");
     expect(titleOf({ view: "tasks", tab: "done" })).toBe("My tasks");
     expect(titleOf({ view: "search" })).toBe("Search");
     expect(titleOf({ view: "goals" })).toBe("Projects");

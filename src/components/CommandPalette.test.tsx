@@ -232,16 +232,16 @@ describe("CommandPalette", () => {
     expect(onGo).toHaveBeenCalledWith({ view: "tasks", tab: "waiting" });
   });
 
-  it("goes to the five places when nothing is typed (Insights stands in for Team in Personal)", () => {
+  it("goes to the six places when nothing is typed (Insights stands in for Team in Personal)", () => {
     const { unmount } = open();
     const go = () => within(screen.getByRole("group", { name: "Go to" })).getAllByRole("option").map((o) => o.textContent);
     expect(go()).toEqual([
-      expect.stringContaining("Today"), expect.stringContaining("Inbox"), expect.stringContaining("My tasks"),
+      expect.stringContaining("Today"), expect.stringContaining("Inbox"), expect.stringContaining("Mail"), expect.stringContaining("My tasks"),
       expect.stringContaining("Projects"), expect.stringMatching(/^Team/),
     ]);
     unmount();
     open({ personal: true });
-    expect(go()[4]).toMatch(/^Insights/);
+    expect(go()[5]).toMatch(/^Insights/);
   });
 
   // Picking an action closes the palette in the same update that opens the

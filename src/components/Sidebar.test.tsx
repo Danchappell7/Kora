@@ -275,7 +275,7 @@ describe("Sidebar places", () => {
     renderSidebar();
     const nav = screen.getByRole("navigation", { name: "Main" });
     const names = within(nav).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(names).toEqual(["Today", "Inbox", "My tasks", "Projects", "Team"]);
+    expect(names).toEqual(["Today", "Inbox", "Mail", "My tasks", "Projects", "Team"]);
     expect(within(nav).getByRole("heading", { name: "Team" })).toBeInTheDocument();
     for (const gone of [/^Home$/, /^Analytics$/, /^Assigned to me/, /^Automations$/]) expect(screen.queryByRole("button", { name: gone })).not.toBeInTheDocument();
   });

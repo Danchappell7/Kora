@@ -1224,6 +1224,68 @@ first is best, but this works either way. Everything is in
     `select created_at, address, from_address from public.email_inbound_log where reason = 'off' order by created_at desc;`
     (ask the sender to send it again).
 
+### Step 22: Mail in Kanbo (database update 0061)
+
+Your Gmail inside Kanbo: a **Mail** place in the sidebar with your views
+(Important, News, Notifications, your own like "Investor updates", All, Sent,
+Drafts, Spam, Bin), threads, a reading pane, reply and compose. Add several
+mailboxes; adding one offers its calendar, and adding a calendar offers its
+mail. Kanbo never keeps a copy of your mail: it reads it from Google when you
+open it. **Until Google reviews Kanbo, Mail shows only for you (Kanbo's admin)
+and anyone who has connected a mailbox**, because Google lets only the test
+users you list connect Gmail. Everything is in
+[docs/integrations/mail.md](docs/integrations/mail.md).
+
+1. **Switch on the Gmail API** for the Kanbo project: open
+   <https://console.cloud.google.com/apis/library/gmail.googleapis.com>, check
+   the project picker at the top says **Kanbo**, press **Enable**.
+2. **Add the Gmail permission** to Kanbo's consent screen: open
+   <https://console.cloud.google.com/auth/scopes> › **Add or remove scopes** ›
+   type `gmail.modify` in the filter › tick
+   `https://www.googleapis.com/auth/gmail.modify` › **Update** › **Save**.
+3. **Make sure you're a test user**: open
+   <https://console.cloud.google.com/auth/audience> › **Test users**. If your
+   Gmail addresses aren't listed, **Add users**, add them, **Save**.
+4. **Add Mail's return address**: open
+   <https://console.cloud.google.com/auth/clients> › click Kanbo's web client ›
+   under **Authorised redirect URIs** › **Add URI** › paste
+   `https://htnchiljplrnjkwimgla.supabase.co/functions/v1/mail/callback` ›
+   **Save**. (Keep the calendar's one that's already there.)
+5. **Run the database update.** This copies it:
+
+   ```bash
+   pbcopy < ~/Downloads/kora-app/supabase/migrations/0061_mail.sql
+   ```
+
+   Paste it into <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>
+   and press **Run**. Then copy the check, paste it into a new query and
+   **Run**: one row, five columns, all `true`.
+
+   ```bash
+   sed -n '/^-- select$/,/;$/p' ~/Downloads/kora-app/supabase/migrations/0061_mail.sql | sed 's/^-- \{0,1\}//' | pbcopy
+   ```
+
+6. **Deploy the two functions.** Paste this into Terminal. It asks for your
+   Supabase token (nothing shows while you paste; never paste it into a chat):
+
+   ```bash
+   cd ~/Downloads/kora-app && [ -f supabase/functions/mail/index.ts ] || { echo "The new code isn't in this folder yet (run: git checkout main && git pull). Nothing has changed."; false; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && supabase functions deploy mail --no-verify-jwt --project-ref htnchiljplrnjkwimgla --use-api && supabase functions deploy calendar --no-verify-jwt --project-ref htnchiljplrnjkwimgla --use-api && echo "Mail and calendar deployed. Now do step 7."; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+7. **Connect Gmail.** Reload <https://www.kanbo.co.uk/mail> › **Connect Gmail** ›
+   pick your account. Google says it hasn't verified Kanbo: choose
+   **Continue** (it's your own app), tick the Gmail box, **Continue**. You land
+   on Mail with your inbox. If that account's calendar isn't in Kanbo yet,
+   Kanbo offers to add it. Add more mailboxes from Mail's **Add a mailbox** or
+   **Settings › Calendar & integrations › Mail accounts**.
+8. **Good to know while Kanbo is in Google's testing mode:** Google asks every
+   test user to sign in again every 7 days (Mail then says "Reconnect it"), and
+   only listed test users (up to 100) can connect. Opening Mail to every Kanbo
+   customer needs Google's review of the Gmail permission, which includes a
+   yearly third-party security assessment.
+9. **To switch off:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0061_mail_undo.sql`,
+   paste, **Run**. Every mailbox is disconnected; nobody's mail is touched.
+
 ---
 
 ## Reference

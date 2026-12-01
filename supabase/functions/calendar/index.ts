@@ -519,6 +519,14 @@ Deno.serve(async (req) => {
       auth.searchParams.set("scope", cfg.scope);
       auth.searchParams.set("state", state);
       for (const [k, v] of Object.entries(cfg.extraAuth)) auth.searchParams.set(k, v as string);
+      // hint: adding this address's calendar after its mail (0061). Go straight
+      // to that account instead of the chooser; Google still shows consent, so
+      // a refresh token comes back.
+      const hint = (url.searchParams.get("hint") || "").trim().toLowerCase();
+      if (hint.length <= 254 && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(hint)) {
+        auth.searchParams.set("login_hint", hint);
+        auth.searchParams.set("prompt", "consent");
+      }
       return json({ url: auth.toString() });
     }
 

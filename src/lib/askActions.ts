@@ -33,7 +33,7 @@ const STATUSES = Object.keys(STATUS_META) as Status[];
 const PRIORITIES = Object.keys(PRIORITY_META) as Priority[];
 // every ViewId, so an `open` route can be checked (the Record keeps it exhaustive)
 const VIEWS: Record<ViewId, true> = {
-  plan: true, home: true, inbox: true, tasks: true, calendar: true, team: true, analytics: true, reports: true, project: true,
+  plan: true, home: true, inbox: true, mail: true, tasks: true, calendar: true, team: true, analytics: true, reports: true, project: true,
   search: true, goals: true, portfolios: true, workload: true, automations: true, forms: true, myweek: true, projects: true, pulse: true,
   bin: true, group: true,
 };

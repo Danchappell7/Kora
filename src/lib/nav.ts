@@ -22,7 +22,7 @@
 import type { Route, ViewId, ProjectTab } from "../app-types";
 import type { IconName } from "../data/types";
 
-export type PlaceId = "today" | "inbox" | "tasks" | "projects" | "team";
+export type PlaceId = "today" | "inbox" | "mail" | "tasks" | "projects" | "team";
 
 export interface NavCtx {
   /** the Personal workspace (no team: Team shows as Insights) */
@@ -33,6 +33,9 @@ export interface NavCtx {
   admin: boolean;
   /** an owner or admin of two or more workspaces (Projects › Group) */
   group?: boolean;
+  /** Mail (0061) is offered to this person; false leaves it out of the sidebar, ⌘K and G M.
+   *  (Google lets only Kanbo's test users connect Gmail until it has reviewed the app.) */
+  mail?: boolean;
 }
 
 export interface PlaceTab {
@@ -68,6 +71,8 @@ export const PLACES: Place[] = [
     ],
   },
   { id: "inbox", label: "Inbox", icon: "inbox", group: "me", gKey: "i", route: { view: "inbox" }, tabs: [] },
+  // your own mailboxes (0061): Gmail inside Kanbo
+  { id: "mail", label: "Mail", icon: "mail", group: "me", gKey: "m", route: { view: "mail" }, tabs: [] },
   {
     id: "tasks", label: "My tasks", icon: "tasks", group: "me", gKey: "t", route: { view: "tasks" },
     tabs: [
@@ -127,14 +132,14 @@ export interface NavItem { id: PlaceId | "insights"; label: string; icon: IconNa
 /** The sidebar and drawer entries. In Personal, Team is Insights (there's no team to show);
  *  a guest's Team opens on People. */
 export function navItems(ctx: NavCtx): NavItem[] {
-  return PLACES.map((p): NavItem => (p.id === "team" && ctx.personal
+  return PLACES.filter((p) => !(p.id === "mail" && ctx.mail === false)).map((p): NavItem => (p.id === "team" && ctx.personal
     ? { id: "insights", label: "Insights", icon: "chart", group: "team", route: { view: "analytics" } }
     : { id: p.id, label: p.label, icon: p.icon, group: p.group, route: ctx.guest ? guestRoute(p.route) : p.route }));
 }
 
 const PLACE_OF: Record<ViewId, PlaceId> = {
   plan: "today", myweek: "today", calendar: "today", home: "today",
-  inbox: "inbox",
+  inbox: "inbox", mail: "mail",
   tasks: "tasks", search: "tasks",
   projects: "projects", portfolios: "projects", goals: "projects", automations: "projects", forms: "projects", project: "projects", bin: "projects", group: "projects",
   pulse: "team", team: "team", workload: "team", analytics: "team", reports: "team",
@@ -168,6 +173,7 @@ const PATHS: Record<string, Route> = {
   "/today/month": { view: "calendar" },
   "/today/overview": { view: "home" },
   "/inbox": { view: "inbox" },
+  "/mail": { view: "mail" },
   "/tasks": { view: "tasks" },
   "/tasks/open": { view: "tasks" },
   "/tasks/waiting": { view: "tasks", tab: "waiting" },
@@ -205,6 +211,7 @@ const PATHS: Record<string, Route> = {
 const VIEW_PATH: Record<Exclude<ViewId, "tasks" | "search" | "project">, string> = {
   plan: "/today", myweek: "/today/week", calendar: "/today/month", home: "/today/overview",
   inbox: "/inbox",
+  mail: "/mail",
   projects: "/projects", portfolios: "/projects/portfolios", goals: "/projects/goals", automations: "/projects/rules", forms: "/projects/requests", bin: "/projects/bin",
   group: "/projects/group",
   pulse: "/team", team: "/team/people", workload: "/team/workload", analytics: "/team/insights", reports: "/team/insights/trends",
@@ -272,7 +279,7 @@ export function routeOf(pathname: string, search = ""): Route | null {
   if (seg[0] === "search") {
     return seg[1] === "list" && seg[2] ? { view: "search", list: decode(seg[2]) } : { view: "search" };
   }
-  const home: Record<string, Route> = { today: { view: "plan" }, inbox: { view: "inbox" }, tasks: { view: "tasks" }, projects: { view: "projects" }, team: { view: "pulse" } };
+  const home: Record<string, Route> = { today: { view: "plan" }, inbox: { view: "inbox" }, mail: { view: "mail" }, tasks: { view: "tasks" }, projects: { view: "projects" }, team: { view: "pulse" } };
   return home[seg[0]] ? { ...home[seg[0]] } : { view: "plan" };
 }
 
@@ -298,6 +305,7 @@ export const G_KEYS: Record<string, Route> = {
   p: { view: "plan" },
   h: { view: "home" },
   i: { view: "inbox" },
+  m: { view: "mail" },
   t: { view: "tasks" },
   c: { view: "calendar" },
   s: { view: "search" },
@@ -311,8 +319,9 @@ export const G_KEYS: Record<string, Route> = {
 /** Where G then `key` goes for this person. A guest's keys to the team's reporting
  *  (G A Insights, G R Trends) do nothing rather than land somewhere else unasked;
  *  G E is the Team place, which for a guest is People. */
-export function gKeyRoute(key: string, ctx: Pick<NavCtx, "guest">): Route | undefined {
+export function gKeyRoute(key: string, ctx: Pick<NavCtx, "guest" | "mail">): Route | undefined {
   const to = G_KEYS[key.toLowerCase()];
+  if (to?.view === "mail" && ctx.mail === false) return undefined;
   if (!to || !ctx.guest || !hiddenFromGuest(to.view)) return to;
   return to.view === "pulse" ? guestRoute(to) : undefined;
 }
@@ -326,6 +335,7 @@ export const GO_TARGETS: GoTarget[] = [
   { id: "month", label: "Month", keywords: "calendar month schedule", icon: "calendar", route: { view: "calendar" }, hint: "G C" },
   { id: "overview", label: "Overview (classic Home)", keywords: "home overview dashboard classic", icon: "home", route: { view: "home" }, hint: "G H" },
   { id: "inbox", label: "Inbox", keywords: "inbox notifications mentions assignments updates bell", icon: "inbox", route: { view: "inbox" }, hint: "G I" },
+  { id: "mail", label: "Mail", keywords: "mail email gmail outlook messages compose", icon: "mail", route: { view: "mail" }, hint: "G M" },
   { id: "tasks", label: "My tasks", keywords: "my tasks my work open to do todo assigned to me", icon: "tasks", route: { view: "tasks" }, hint: "G T" },
   { id: "waiting", label: "Waiting on", keywords: "waiting on delegated follow up others", icon: "hourglass", route: { view: "tasks", tab: "waiting" } },
   { id: "done", label: "Done", keywords: "done completed finished logbook", icon: "check", route: { view: "tasks", tab: "done" } },
@@ -351,7 +361,7 @@ export const GO_TARGETS: GoTarget[] = [
 /** One row of Settings › Shortcuts. `keys`: keys pressed in turn are separated
  *  by a space ("G D"); a chord is one token ("⌘K", "⇧J"); alternatives are
  *  joined with " / " ("J / K"). ⌘ reads as Ctrl on Windows and Linux. */
-export interface Shortcut { keys: string; label: string; group: "Navigate" | "Create" | "Lists" | "Today" | "Inbox" | "Docs" | "General" }
+export interface Shortcut { keys: string; label: string; group: "Navigate" | "Create" | "Lists" | "Today" | "Inbox" | "Mail" | "Docs" | "General" }
 
 export const SHORTCUTS: Shortcut[] = [
   { keys: "⌘K", label: "Search or ask Kanbo", group: "General" },
@@ -369,6 +379,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "G C", label: "Month", group: "Navigate" },
   { keys: "G H", label: "Overview", group: "Navigate" },
   { keys: "G I", label: "Inbox", group: "Navigate" },
+  { keys: "G M", label: "Mail", group: "Navigate" },
   { keys: "G T", label: "My tasks", group: "Navigate" },
   { keys: "G S", label: "Search", group: "Navigate" },
   { keys: "G O", label: "Projects", group: "Navigate" },
@@ -411,6 +422,12 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "⌘⇧↑ / ⌘⇧↓", label: "Move a block up / down", group: "Docs" },
   { keys: "⌘D", label: "Duplicate a block", group: "Docs" },
   { keys: "⌘↵", label: "Tick a to-do, or open its task", group: "Docs" },
+  { keys: "J / K", label: "Next / previous email", group: "Mail" },
+  { keys: "E", label: "Archive", group: "Mail" },
+  { keys: "#", label: "Delete", group: "Mail" },
+  { keys: "R / A", label: "Reply / reply all", group: "Mail" },
+  { keys: "C", label: "Write an email", group: "Mail" },
+  { keys: "/", label: "Search mail", group: "Mail" },
 ];
 
 /** The page's name, for the header and the tab title. A project's page is
@@ -421,6 +438,7 @@ export function titleOf(route: Route, ctx?: Pick<NavCtx, "personal">): string {
   switch (placeOf(route)) {
     case "today": return "Today";
     case "inbox": return "Inbox";
+    case "mail": return "Mail";
     case "tasks": return route.view === "search" ? "Search" : "My tasks";
     case "projects": return "Projects";
     case "team":

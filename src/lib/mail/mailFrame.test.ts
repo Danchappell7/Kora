@@ -1,0 +1,65 @@
+import { describe, it, expect } from "vitest";
+import { dayGroup, emailSrcDoc, hasRemoteContent, listTime, replyTargets, stripActive, textToHtml } from "./mailFrame";
+import { toAccount, toMessage, toThreadRow } from "./mailApi";
+
+describe("showing an email", () => {
+  it("leads with a CSP that blocks scripts and, until asked, remote images", () => {
+    const doc = emailSrcDoc({ html: "<p>Hi</p>", text: "" }, { images: false, dark: false });
+    expect(doc.indexOf("Content-Security-Policy")).toBeLessThan(doc.indexOf("<p>Hi</p>"));
+    expect(doc).toContain("default-src 'none'");
+    expect(doc).toMatch(/img-src data: cid:;/);
+    expect(emailSrcDoc({ html: "<p>Hi</p>", text: "" }, { images: true, dark: false })).toMatch(/img-src data: cid: https: http:;/);
+    expect(doc).toContain('<meta name="referrer" content="no-referrer">');
+  });
+  it("strips scripts, frames, forms, bases and refreshes", () => {
+    const out = stripActive('<script>alert(1)</script><p>ok</p><iframe src="x"></iframe><form action="x"><input></form><base href="https://evil"><meta http-equiv="refresh" content="0;url=https://evil"><SCRIPT src=x>');
+    expect(out).toBe("<p>ok</p>");
+  });
+  it("no link may load a page into the reading pane", () => {
+    expect(stripActive(`<a href="https://x.com" target="_self">a</a><a target='_top' href="y">b</a><area target=_parent href="z">`))
+      .toBe(`<a href="https://x.com">a</a><a href="y">b</a><area href="z">`);
+  });
+  it("escapes plain text and links its URLs", () => {
+    expect(textToHtml('a <b> & "c" https://x.com/a?b=1.')).toContain('a &lt;b&gt; &amp; &quot;c&quot; <a href="https://x.com/a?b=1">https://x.com/a?b=1</a>.');
+  });
+  it("knows when an email loads things from the internet", () => {
+    expect(hasRemoteContent('<img src="https://t.co/p.gif">')).toBe(true);
+    expect(hasRemoteContent('<div style="background:url(//t.co/p.gif)">')).toBe(true);
+    expect(hasRemoteContent('<img src="data:image/png;base64,AA">')).toBe(false);
+  });
+});
+
+describe("replying", () => {
+  const ann = { name: "Ann", email: "ann@y.com" }, bo = { name: "Bo", email: "bo@z.com" }, me = { name: "Me", email: "me@x.com" };
+  it("reply goes to the sender; reply all adds everyone else but me", () => {
+    expect(replyTargets({ from: ann, to: [me, bo], cc: [] }, "ME@x.com", false)).toEqual({ to: "ann@y.com", cc: "" });
+    expect(replyTargets({ from: ann, to: [me, bo], cc: [{ name: "", email: "cy@q.com" }] }, "me@x.com", true)).toEqual({ to: "ann@y.com", cc: "bo@z.com, cy@q.com" });
+  });
+  it("on my own message, replies go to whom I wrote to", () => {
+    expect(replyTargets({ from: me, to: [ann], cc: [] }, "me@x.com", false)).toEqual({ to: "ann@y.com", cc: "" });
+  });
+});
+
+describe("dates", () => {
+  const now = new Date(2026, 11, 1, 18, 0).getTime();
+  it("groups and labels by day", () => {
+    expect(dayGroup(new Date(2026, 11, 1, 9).getTime(), now)).toBe("Today");
+    expect(dayGroup(new Date(2026, 10, 30, 9).getTime(), now)).toBe("Yesterday");
+    expect(dayGroup(new Date(2026, 10, 27).getTime(), now)).toBe("This week");
+    expect(dayGroup(new Date(2026, 9, 1).getTime(), now)).toBe("Earlier");
+    expect(listTime(new Date(2026, 11, 1, 16, 37).getTime(), now)).toBe("16:37");
+    expect(listTime(new Date(2026, 10, 30, 9).getTime(), now)).toBe("Yesterday");
+  });
+});
+
+describe("what comes back from the server is reshaped", () => {
+  it("drops malformed rows and keeps only strings, numbers and flags", () => {
+    expect(toAccount({ id: "a", provider: "google", accountEmail: "x@y.com", access_token: "secret" })).toEqual({ id: "a", provider: "google", accountEmail: "x@y.com" });
+    expect(toAccount({ id: "a", provider: "yahoo", accountEmail: "x@y.com" })).toBeNull();
+    expect(toThreadRow({ subject: "no id" })).toBeNull();
+    expect(toThreadRow({ id: "t1", subject: 5, unread: "yes", participants: [{ email: "a@b.c", name: 1 }, { name: "no address" }] }))
+      .toMatchObject({ id: "t1", subject: "", unread: false, participants: [{ email: "a@b.c", name: "" }], count: 1 });
+    expect(toMessage({ id: "m1", html: "<p>x</p>", attachments: [{ id: "att1", filename: "" }, { nope: 1 }] }))
+      .toMatchObject({ id: "m1", html: "<p>x</p>", attachments: [{ id: "att1", filename: "attachment", mimeType: "", size: 0 }] });
+  });
+});

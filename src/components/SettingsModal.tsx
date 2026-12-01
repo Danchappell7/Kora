@@ -58,6 +58,8 @@ const NotionPanel = lazy(() => import("./settings/NotionPanel").then((m) => ({ d
 const SlackAppPanel = lazy(() => import("./slack/SlackAppPanel").then((m) => ({ default: m.SlackAppPanel }), () => notLoaded));
 // 0060: Email in Kanbo (its tab shows only while the gate is on: lib/emailInKanbo)
 const EmailPanel = lazy(() => import("./settings/EmailPanel").then((m) => ({ default: m.EmailPanel }), () => notLoaded));
+// 0061: your mailboxes (Mail in Kanbo)
+const MailAccountsPanel = lazy(() => import("./mail/MailAccountsPanel").then((m) => ({ default: m.MailAccountsPanel }), () => notLoaded));
 
 const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them", "she/they", "he/they", "ze/zir"];
 
@@ -83,6 +85,10 @@ type CalendarSettings = {
   loadCalendars?: (connectionId: string) => Promise<ExtCalendar[]>;
   /** show these calendars from an account */
   onSelect?: (connectionId: string, calendarIds: string[]) => Promise<void>;
+  /** 0061: add a Gmail mailbox (hint: straight to that address); shows Settings › Mail accounts */
+  onConnectMail?: (hint?: string) => void;
+  /** add this address's Google calendar (from a mailbox row) */
+  onAddCalendarFor?: (email: string) => void;
 };
 
 export type ThemeChoice = "light" | "dark" | "system";
@@ -134,7 +140,7 @@ const M_KEYS = SECTIONS.findIndex((s) => s.id === "shortcuts");
 /** where an uncontrolled sheet opens: the preferences people reach for most
  *  (the avatar in the sidebar can ask for "profile" instead) */
 const DEFAULT_SECTION: SettingsSection = "appearance";
-const SHORTCUT_GROUPS: Shortcut["group"][] = ["General", "Create", "Navigate", "Lists", "Today", "Inbox", "Docs"];
+const SHORTCUT_GROUPS: Shortcut["group"][] = ["General", "Create", "Navigate", "Lists", "Today", "Inbox", "Mail", "Docs"];
 
 const DELETE_WORD = "DELETE";
 // Set in user_metadata once a Google-only account adds a password: Supabase
@@ -865,8 +871,16 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   ) : null;
 
   const calendarGroup = (calendar: CalendarSettings) => (
-    <CalendarAccountsPanel connections={calendar.connections} syncing={calendar.syncing} warnings={calendar.warnings}
-      onConnect={calendar.onConnect} onDisconnect={calendar.onDisconnect} loadCalendars={calendar.loadCalendars} onSelect={calendar.onSelect} />
+    <>
+      <CalendarAccountsPanel connections={calendar.connections} syncing={calendar.syncing} warnings={calendar.warnings}
+        onConnect={calendar.onConnect} onDisconnect={calendar.onDisconnect} loadCalendars={calendar.loadCalendars} onSelect={calendar.onSelect} />
+      {calendar.onConnectMail && (
+        <Suspense fallback={sectionLoading("Mail accounts")}>
+          <MailAccountsPanel onConnect={calendar.onConnectMail} onAddCalendar={calendar.onAddCalendarFor}
+            calendarEmails={calendar.connections.filter((c) => c.provider === "google").map((c) => c.accountEmail)} />
+        </Suspense>
+      )}
+    </>
   );
 
   const workspaceSection = () => (

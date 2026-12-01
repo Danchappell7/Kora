@@ -448,7 +448,9 @@ function FocusPill({ focus, onOpen, taskTitle }: { focus: FocusTimer; onOpen: ()
 const PLACE_ICON: Partial<Record<NavItem["id"], IconName>> = { projects: "kanbo" };
 
 export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, focus, openFocus, tasks, projects, inboxCount, currentUserId, currentUser, onSignOut, onOpenSettings, onNewProject, onDeleteProject, onArchiveProject, onRestoreProject, onNewWorkspace, subscription, onUpgrade, onManageBilling, savedSearches = [], savedSearchCounts, onDeleteSavedSearch, myRole, guardRoute = true, theme, onToggleTheme, teamBadge, onOpenSearch, onOpenShortcuts,
-  views, viewCounts, onOpenView, onEditView, onReorderViews, onDropTasksOnProject, onDropTasksOnToday, help, wsSignals, viewOnlyProjects }: {
+  views, viewCounts, onOpenView, onEditView, onReorderViews, onDropTasksOnProject, onDropTasksOnToday, help, wsSignals, viewOnlyProjects, mailOn }: {
+  /** 0061: Mail is offered to this person (false: left out of the places) */
+  mailOn?: boolean;
   route: Route;
   setRoute: (r: Route) => void;
   workspace: string | null;
@@ -539,7 +541,7 @@ export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, 
   const activeWs: Workspace = workspaces.find((w) => w.id === workspace) || workspaces[0] || { id: null, name: "Personal", kind: "personal" };
   const guest = myRole === "guest";
   const todayDrop = useTodayNavDropTarget({ readOnly: guest || !onDropTasksOnToday, onDrop: (ids) => onDropTasksOnToday?.(ids) });
-  const ctx = { personal: activeWs.kind === "personal", guest, admin: myRole === "owner" || myRole === "admin" };
+  const ctx = { personal: activeWs.kind === "personal", guest, admin: myRole === "owner" || myRole === "admin", mail: mailOn };
   const place = placeOf(route);
   const activeProjectId = route.view === "project" ? route.projectId : undefined;
 

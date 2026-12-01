@@ -42,10 +42,13 @@ const COLORS: { value: string; name: string }[] = [
   { value: "oklch(0.78 0.1 45)", name: "Peach" },
 ];
 
-/** what each of the five places is for (the names and icons come from nav.ts) */
+/** the five places a new account starts with (Mail, 0061, is offered once Google has reviewed Kanbo) */
+const FIRST_PLACES = PLACES.filter((p) => p.id !== "mail");
+/** what each place is for (the names and icons come from nav.ts) */
 const PLACE_LINES: Record<PlaceId, string> = {
   today: "Your plan for the day, drawn for you.",
   inbox: "Mentions, assignments and requests.",
+  mail: "Your email, read and answered here.",
   tasks: "Everything on your plate, and what you're waiting on.",
   projects: "Your team's projects, goals and requests.",
   team: "Who's doing what, and what's at risk.",
@@ -308,7 +311,7 @@ export function OnboardingModal({ open, profile, workspaceId, onSaveProfile, onC
                 <h2 className="konb-title">Your five places</h2>
                 <p className="konb-lede">You're all set{greetName ? `, ${greetName}` : ""}. Everything in Kanbo lives in one of these.</p>
               </div>
-              <PlaceList rows={PLACES.map((p, i) => ({ id: p.id, icon: p.icon, name: p.label, line: PLACE_LINES[p.id], keys: ["G", p.gKey.toUpperCase()], sep: i > 0 && p.group !== PLACES[i - 1].group }))} />
+              <PlaceList rows={FIRST_PLACES.map((p, i) => ({ id: p.id, icon: p.icon, name: p.label, line: PLACE_LINES[p.id], keys: ["G", p.gKey.toUpperCase()], sep: i > 0 && p.group !== FIRST_PLACES[i - 1].group }))} />
               <div className="konb-acts" data-stack="">
                 {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
                 <Button autoFocus data-autofocus variant="hero" size="lg" full iconRight="arrowRight" onClick={finishToToday}>Take me to Today</Button>

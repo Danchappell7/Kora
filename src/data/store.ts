@@ -3837,10 +3837,12 @@ export const store = {
    *  Opt-in on purpose: without that handler the connection never completes.
    *  Switch it on in the same change that adds the handler, and only then
    *  treat the app as ready for CALENDAR_APP_FINISH_ONLY (DEPLOYMENT.md). */
-  async getCalendarAuthUrl(provider: CalProvider, opts: { finishInApp?: boolean } = {}): Promise<string> {
+  async getCalendarAuthUrl(provider: CalProvider, opts: { finishInApp?: boolean; hint?: string } = {}): Promise<string> {
     if (!supabase) throw new CalendarError("The demo shows example calendars. Sign in to Kanbo to connect your own.");
     const qs = new URLSearchParams({ action: "connect", provider });
     if (opts.finishInApp) qs.set("finish", "app");
+    // 0061: straight to this account (adding its calendar after its mail)
+    if (opts.hint) qs.set("hint", opts.hint);
     const b = await callCalendarFn(`?${qs}`);
     if (!b.url) throw new Error((b.error as string) || "Couldn't start the connection.");
     return b.url as string;

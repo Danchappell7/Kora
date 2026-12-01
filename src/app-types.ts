@@ -1,5 +1,5 @@
 export type ViewId =
-  | "plan" | "home" | "inbox" | "tasks" | "calendar" | "team" | "analytics" | "reports" | "project" | "search"
+  | "plan" | "home" | "inbox" | "mail" | "tasks" | "calendar" | "team" | "analytics" | "reports" | "project" | "search"
   | "goals" | "portfolios" | "workload" | "automations" | "forms" | "myweek"
   | "projects" | "pulse"
   /** 0047: Projects › Recycle bin (/projects/bin) */

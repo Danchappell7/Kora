@@ -4,7 +4,7 @@
    between every view and the store.
    ============================================================ */
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, lazy, Suspense } from "react";
-import { Icon, GlobalTipStyles, AppBg, Button, IconButton, EmptyState, ProjectLock, type TabItem } from "./components/primitives";
+import { Icon, GlobalTipStyles, AppBg, Button, IconButton, EmptyState, ProjectLock, Sheet, type TabItem } from "./components/primitives";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FullLoader } from "./components/FullLoader";
 import { PlaceSkeleton, PanelSkeleton, skeletonFor } from "./components/PlaceSkeleton";
@@ -24,7 +24,7 @@ import { PublicSite, UpdatePasswordScreen, PendingApproval } from "./entryChunks
 // chunk: fetched on first use (behind a skeleton), on hover/focus of a link to
 // it, or while the browser is idle (lazyViews.ts)
 import {
-  MyWeekView, CalendarView, HomeView, InboxView, TasksPage, ProjectTitleAddon, ProjectActions, ProjectPanels, ProjectNotice,
+  MyWeekView, CalendarView, HomeView, InboxView, MailView, TasksPage, ProjectTitleAddon, ProjectActions, ProjectPanels, ProjectNotice,
   SearchView, ProjectsView, GoalsView, PortfoliosView, PortfolioPage, AutomationsView, FormsView, RecycleBin, TeamPulse, TeamView,
   WorkspaceSettingsPanel, WorkloadView, AnalyticsView, ReportsView, DocsTab,
   TaskDetail, CommandPalette, SettingsModal, NewTaskModal, NewProjectModal, NewWorkspaceModal, DeleteProjectModal,
@@ -762,6 +762,7 @@ export default function App() {
   const openFocusRef = useRef<(start?: boolean) => void>(() => {});
   const goRef = useRef<(r: Route) => void>(() => {});
   const guestKeysRef = useRef(false);   // a guest here: their g-keys skip the team's reporting
+  const mailKeysRef = useRef(true);     // 0061: G M only where Mail is offered
   useEffect(() => {
     const isEditable = (el: EventTarget | null) => {
       const h = el as HTMLElement | null;
@@ -816,7 +817,7 @@ export default function App() {
       if (modal()) { gPrefixRef.current = false; return; }
       if (gPrefixRef.current) {
         gPrefixRef.current = false;
-        const to = gKeyRoute(e.key, { guest: guestKeysRef.current });
+        const to = gKeyRoute(e.key, { guest: guestKeysRef.current, mail: mailKeysRef.current });
         if (to) { e.preventDefault(); goRef.current(to); }
         return;
       }
@@ -1403,6 +1404,30 @@ export default function App() {
     }
   }, [toastError]);
 
+  /* ---- Mail (0061): your mailboxes; adding one offers its calendar, and the other way round ---- */
+  const [pairPrompt, setPairPrompt] = useState<{ kind: "calendar" | "mail"; email: string } | null>(null);
+  // Mail is offered in the demo, to Kanbo's admin (who sets it up), and to anyone who has connected a
+  // mailbox. Google lets only Kanbo's test users connect Gmail until it has reviewed the app, so
+  // everyone else doesn't see a door they can't open yet.
+  const [mailOn, setMailOn] = useState(!store.configured);
+  mailKeysRef.current = mailOn;
+  const [mailKey, setMailKey] = useState(0);
+  const connectMail = useCallback(async (hint?: string) => {
+    try {
+      const { mailApi } = await import("./lib/mail/mailApi");
+      window.location.href = await mailApi.connectUrl("google", hint);
+    } catch (e) {
+      reportError(e, { op: "connectMail" });
+      toastError(e instanceof Error && e.message ? e.message : "Couldn't start connecting Gmail.");
+    }
+  }, [toastError]);
+  /** This address's Google calendar, straight to that account (after adding its mail). */
+  const connectCalendarFor = useCallback(async (email: string) => {
+    try { window.location.href = await store.getCalendarAuthUrl("google", { finishInApp: true, hint: email }); }
+    catch (e) { reportError(e); toastError(e instanceof Error ? e.message : "Couldn't start the connection."); }
+  }, [toastError]);
+  const sameAddress = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase() && a.trim() !== "";
+
   /** Disconnect one account (by its id); its calendars leave Today and Month. */
   const disconnectCalendar = useCallback(async (connectionId: string) => {
     const who = calConnectionsRef.current.find((c) => c.id === connectionId)?.accountEmail;
@@ -1490,6 +1515,12 @@ export default function App() {
         if (replaced) toastInfoRef.current(`It replaced your other ${kind} account. Several accounts of one kind arrive with Kanbo's next calendar update.`);
         setRoute({ view: "calendar" }, { replace: true });
         refreshCalendar();
+        // the same Google account's mail, if it isn't in Kanbo yet (quietly skipped before 0061)
+        if (provider !== "microsoft" && accountEmail) {
+          import("./lib/mail/mailApi").then(({ mailApi }) => mailApi.accounts()).then((accts) => {
+            if (!accts.some((a) => sameAddress(a.accountEmail, accountEmail))) setPairPrompt({ kind: "mail", email: accountEmail });
+          }, () => { /* mail isn't switched on yet */ });
+        }
       }, (e) => {
         reportError(e, { op: "finishCalendarConnect" });
         toastError(e instanceof Error && e.message ? e.message : "Couldn't connect that calendar. Please try again.");
@@ -1498,6 +1529,43 @@ export default function App() {
     // the older hand-off, which the server still uses for legacy connections
     if (cal === "connected") { toastSuccess("Calendar connected"); setRoute({ view: "calendar" }, { replace: true }); }
     if (cal === "error") { toastError("Couldn't connect that calendar. Please try again."); setRoute({ view: "calendar" }, { replace: true }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUserId]);
+
+  useEffect(() => {
+    if (!store.configured || !authUserId) return;
+    if (profile?.isAdmin && profile.suspended !== true) { setMailOn(true); return; }
+    let live = true;
+    import("./lib/mail/mailApi").then(({ mailApi }) => mailApi.accounts())
+      .then((a) => { if (live) setMailOn(a.length > 0); }, () => { if (live) setMailOn(false); });
+    return () => { live = false; };
+  }, [authUserId, profile?.isAdmin, profile?.suspended]);
+
+  // back from Google after connecting a mailbox (?mail=finish): finish it as whoever is signed in
+  useEffect(() => {
+    if (!store.configured || !authUserId) return;
+    const params = new URLSearchParams(window.location.search);
+    const m = params.get("mail");
+    if (!m) return;
+    const state = params.get("mail_state"), code = params.get("mail_code");
+    // clean the URL first, so a reload never replays the one-time code
+    ["mail", "mail_state", "mail_code"].forEach((k) => params.delete(k));
+    const qs = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (qs ? "?" + qs : ""));
+    setRoute({ view: "mail" }, { replace: true });
+    if (m !== "finish" || !state || !code) { toastError("Couldn't connect that mailbox. Please try again."); return; }
+    import("./lib/mail/mailApi").then(({ mailApi }) => mailApi.finish(state, code)).then(async ({ accountEmail }) => {
+      toastSuccess(`Gmail connected${accountEmail ? ` (${accountEmail})` : ""}`);
+      setMailKey((k) => k + 1);
+      setMailOn(true);
+      if (!accountEmail) return;
+      // its calendar too? (read the accounts now: the list on screen may still be loading)
+      const cals = await store.listCalendarConnections().catch(() => calConnectionsRef.current);
+      if (!cals.some((c) => c.provider === "google" && sameAddress(c.accountEmail, accountEmail))) setPairPrompt({ kind: "calendar", email: accountEmail });
+    }, (e) => {
+      reportError(e, { op: "finishMailConnect" });
+      toastError(e instanceof Error && e.message ? e.message : "Couldn't connect that mailbox. Please try again.");
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUserId]);
 
@@ -4604,6 +4672,7 @@ export default function App() {
           momentum: route.view === "plan" && dayTotal > 0 ? doneToday / dayTotal : null,
         };
       }
+      case "mail": return { title: "Mail" };
       case "inbox": {
         return { title: "Inbox", meta: scoped$(inboxNew > 0 ? `${inboxNew} new` : "Nothing new"), leading: scopeLead, actions: allToggle ?? undefined };
       }
@@ -4805,6 +4874,10 @@ export default function App() {
       // (your own plan on each task: "Add to Today" knows what's already on your day)
       // (All businesses, switched on: every workspace's items together, each with its business's chip; every
       // action still goes through the task's own workspace, and a reply only mentions people who can see the task)
+      case "mail": return <MailView key={mailKey} onConnect={connectMail} dark={resolvedTheme === "dark"}
+        calendarEmails={calConnections.filter((c) => c.provider === "google").map((c) => c.accountEmail)}
+        onAddCalendar={store.configured ? connectCalendarFor : undefined}
+        onMakeTask={activeReadOnly ? undefined : (title, description) => { quickAddTask({ title, description }); toastSuccess("Task made from the email"); }} />;
       case "inbox": return <InboxView key={biz.all ? "all" : "one"} activity={biz.all ? biz.inbox : scopedActivity} tasks={biz.all ? biz.liveSeen : allSeen} onOpen={setDetailId} onArchive={archiveActivity} onClearAll={clearInbox} onNewCount={setInboxLiveNew}
         currentUserId={currentUserId} members={biz.all ? biz.people : assignees} readOnly={biz.all ? false : activeReadOnly}
         archived={biz.all ? [...archivedHereRef.current.values()].map((p) => p.item).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : inboxArchived} onUnarchive={unarchiveInbox}
@@ -4978,7 +5051,7 @@ export default function App() {
 
   // App keeps the open project valid (its route guard), so the Sidebar's own guard stays off
   const sidebar = (
-    <Sidebar route={route} setRoute={setRoute} workspace={workspace} setWorkspace={switchWorkspace} workspaces={workspaces} onNewWorkspace={() => setNewWorkspaceOpen(true)} focus={focus} openFocus={openFocus} tasks={biz.all ? biz.liveRows : allTasks} projects={projects} inboxCount={inboxNew} wsSignals={biz.signals}
+    <Sidebar mailOn={mailOn} route={route} setRoute={setRoute} workspace={workspace} setWorkspace={switchWorkspace} workspaces={workspaces} onNewWorkspace={() => setNewWorkspaceOpen(true)} focus={focus} openFocus={openFocus} tasks={biz.all ? biz.liveRows : allTasks} projects={projects} inboxCount={inboxNew} wsSignals={biz.signals}
       currentUserId={currentUserId} currentUser={currentUser} onSignOut={auth.configured ? auth.signOut : undefined} onOpenSettings={() => openSettings()} onNewProject={() => setNewProjectOpen(true)} onDeleteProject={(id) => setDeleteProjectId(id)} onArchiveProject={(id) => setProjectArchived(id, true)} onRestoreProject={(id) => setProjectArchived(id, false)}
       subscription={subscription} onUpgrade={() => setUpgradeOpen(true)} onManageBilling={manageBilling}
       // 0048: the Views group (pinned saved views, live counts); tasks dropped on a project row move there, on Today plan it
@@ -5096,7 +5169,7 @@ export default function App() {
         onImport={(rows) => { if (!importTasks(rows)) return false; rollout.noteImport(rows.length); }} /></Deferred>
 
       {/* tasks and projects from every workspace (like Search); opening a project elsewhere switches to its workspace */}
-      <Deferred when={cmdOpen}><CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} tasks={seen} onOpenTask={setDetailId}
+      <Deferred when={cmdOpen}><CommandPalette mailOn={mailOn} open={cmdOpen} onClose={() => setCmdOpen(false)} tasks={seen} onOpenTask={setDetailId}
         goals={goalFlow.goals} onOpenGoal={openGoal}
         projects={projects} workspaces={workspaces} canCreateProject={!activeReadOnly} canSeeGroup={biz.group}
         onOpenProject={(id) => {
@@ -5271,6 +5344,8 @@ export default function App() {
           onDisconnect: (connectionId) => { void disconnectCalendar(connectionId); },
           loadCalendars: (connectionId) => store.listAccountCalendars(connectionId),
           onSelect: selectCalendars,
+          onConnectMail: (hint) => { void connectMail(hint); },
+          onAddCalendarFor: store.configured ? (email) => { void connectCalendarFor(email); } : undefined,
         }}
         // Slack for the active team workspace: owners/admins manage it, everyone sees if it's connected
         slack={{ workspaceId: workspace, workspaceName: activeWsName, role: myRole ?? null }}
@@ -5302,6 +5377,21 @@ export default function App() {
         // a paste longer than Quick capture takes goes to Import tasks, with the text in
         onOpenImport={(text) => { setQuickCaptureOpen(false); openImport(text); }} /></Deferred>
       {/* 0048 phone: the phone bar's + (live NL highlighting, recent projects); the same create path as Quick capture */}
+      {/* 0061: adding a mailbox offers its calendar, adding a calendar offers its mail */}
+      <Sheet open={!!pairPrompt} onClose={() => setPairPrompt(null)} width={420}
+        label={pairPrompt?.kind === "calendar" ? "Add this calendar too?" : "Add this email too?"}
+        title={pairPrompt?.kind === "calendar" ? "Add this calendar too?" : "Add this email too?"}
+        footer={<>
+          <Button variant="ghost" onClick={() => setPairPrompt(null)}>Not now</Button>
+          <Button variant="primary" icon={pairPrompt?.kind === "calendar" ? "calendarPlus" : "mail"} onClick={() => {
+            const p = pairPrompt; setPairPrompt(null);
+            if (p?.kind === "calendar") void connectCalendarFor(p.email); else if (p) void connectMail(p.email);
+          }}>{pairPrompt?.kind === "calendar" ? "Add calendar" : "Add email"}</Button>
+        </>}>
+        <p className="kpair-text">{pairPrompt?.kind === "calendar"
+          ? <>Show the meetings from <b>{pairPrompt?.email}</b> on Today and Month, next to your tasks.</>
+          : <>Read and answer the email for <b>{pairPrompt?.email}</b> in Kanbo, and turn emails into tasks.</>}</p>
+      </Sheet>
       <Deferred when={quickAddOpen}><QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} projects={wsEditable} members={assignees} currentUserId={currentUserId}
         defaultProjectId={captureDefault}
         recentProjectIds={quickRecent}
