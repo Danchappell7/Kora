@@ -15,7 +15,7 @@ import { useToast } from "../Toast";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { gmailLink, mailApi, MailError, type MailAccount, type MailAttachment, type MailDraft, type MailMessage, type MailOp, type MailThreadRow } from "../../lib/mail/mailApi";
 import {
-  dayGroup, emailSrcDoc, formatSize, fullName, hasRemoteContent, initial, listTime, loadSplits, replyTargets, saveSplits, shortName, type MailSplit,
+  dayGroup, emailSrcDoc, foldsQuotes, formatSize, fullName, hasRemoteContent, initial, listTime, loadSplits, replyTargets, saveSplits, shortName, type MailSplit,
 } from "../../lib/mail/mailFrame";
 import "./mail.css";
 
@@ -96,6 +96,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   /** J/K moved the cursor: show it (a mouse click hides it again) */
   const [kbdNav, setKbdNav] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const listReq = useRef(0), threadReq = useRef(0);
   const lastG = useRef(0);
@@ -167,6 +168,21 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
       mailApi.modify(account.id, [id], "read").catch(() => { /* stays unread in Gmail; harmless */ });
     }
   }, [account?.id, threads]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a thread opens on its newest message (the earlier ones fold above it); again once
+  // the newest message's frame has measured itself, in case anything above it grew
+  useEffect(() => {
+    const box = threadRef.current;
+    if (!box || !messages) return;
+    const toNewest = () => {
+      const cards = box.querySelectorAll<HTMLElement>(".kmail-msg");
+      const last = cards[cards.length - 1];
+      box.scrollTop = cards.length > 1 && last ? Math.max(0, last.offsetTop - 12) : 0;
+    };
+    toNewest();
+    const t = window.setTimeout(toNewest, 450);
+    return () => window.clearTimeout(t);
+  }, [messages]);
 
   /* ---------- changing threads ---------- */
   const DONE: Partial<Record<MailOp, string>> = { archive: "Archived", trash: "Moved to Bin", spam: "Marked as spam", unread: "Marked unread", notspam: "Not spam", untrash: "Restored", inbox: "Moved to Inbox" };
@@ -425,11 +441,11 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
                   ) : null}
                 </div>
               </header>
-              <div className="kmail-thread">
+              <div className="kmail-thread" ref={threadRef}>
                 {threadError && <p className="kmail-err">{threadError}</p>}
                 {!messages && !threadError && <div className="kmail-skel kmail-skel-tall" aria-hidden="true" />}
                 {messages?.map((m, i) => (
-                  <MessageCard key={m.id} m={m} accountId={account.id} startOpen={i === messages.length - 1 || m.unread} dark={dark} />
+                  <MessageCard key={m.id} m={m} index={i} accountId={account.id} startOpen={i === messages.length - 1 || m.unread} dark={dark} />
                 ))}
                 {messages && (
                   reply ? (
@@ -461,14 +477,16 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
 }
 
 /* ---------- one message ---------- */
-function MessageCard({ m, accountId, startOpen, dark }: { m: MailMessage; accountId: string; startOpen: boolean; dark: boolean }) {
+function MessageCard({ m, index, accountId, startOpen, dark }: { m: MailMessage; index: number; accountId: string; startOpen: boolean; dark: boolean }) {
   const [openState, setOpen] = useState(startOpen);
   const [images, setImages] = useState(false);
+  const folds = useMemo(() => foldsQuotes(m, index), [m, index]);
+  const [quotes, setQuotes] = useState(false);
   const [height, setHeight] = useState(120);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const toast = useToast();
   const remote = !!m.html && hasRemoteContent(m.html);
-  const srcDoc = useMemo(() => emailSrcDoc(m, { images, dark }), [m, images, dark]);
+  const srcDoc = useMemo(() => emailSrcDoc(m, { images, dark, hideQuotes: folds && !quotes }), [m, images, dark, folds, quotes]);
   const fit = () => {
     // same-origin srcdoc without scripts: Kanbo can measure it, the email can't run anything
     const doc = frameRef.current?.contentDocument;
@@ -501,6 +519,11 @@ function MessageCard({ m, accountId, startOpen, dark }: { m: MailMessage; accoun
           )}
           <iframe ref={frameRef} title={`Email from ${fullName(m.from)}`} className="kmail-frame" style={{ height }} srcDoc={srcDoc}
             sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" onLoad={() => { fit(); window.setTimeout(fit, 400); }} />
+          {folds && (
+            <button type="button" className="kmail-quotes" aria-expanded={quotes} onClick={() => setQuotes(!quotes)}>
+              <Icon name="more" size={14} />{quotes ? "Hide quoted text" : "Show quoted text"}
+            </button>
+          )}
           {m.attachments.length > 0 && (
             <ul className="kmail-files">
               {m.attachments.map((a) => (

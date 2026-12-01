@@ -117,7 +117,9 @@
 .kmail-title { flex: 1 1 280px; min-width: 0; margin: 0; padding-top: 3px; font: 600 19px/26px var(--font-display, inherit); letter-spacing: -.01em; color: var(--ink); text-wrap: balance; }
 .kmail-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .kmail-acts > .kbtn:last-child:not([aria-label]) { margin-left: 8px; }
-.kmail-thread { flex: 1; overflow: auto; padding: 18px 24px 32px; display: grid; align-content: start; gap: 12px; scrollbar-width: thin; }
+/* a column, not a grid: a grid in this fixed-height scroller shrank every message to fit */
+.kmail-thread { position: relative; flex: 1; overflow: auto; padding: 18px 24px 88px; /* room to scroll past the compose button */ display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
+.kmail-thread > * { flex-shrink: 0; }
 .kmail-msg { border: 1px solid var(--hairline); border-radius: 16px; overflow: hidden; background: var(--surface, transparent); }
 .kmail-msg:not([data-open]) { background: var(--fill-1); border-color: transparent; }
 .kmail-msg-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink-2); }
@@ -142,6 +144,11 @@
 .kmail-file span { color: var(--ink-3); font-weight: 400; }
 .kmail-file:hover { background: var(--fill-1); }
 .kmail-replybar { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
+.kmail-quotes {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px; border: 1px solid var(--hairline); border-radius: 999px;
+  background: none; color: var(--ink-3); font: 500 12px/16px inherit; cursor: pointer;
+}
+.kmail-quotes:hover { background: var(--fill-1); color: var(--ink-2); }
 .kmail-link { margin-left: auto; border: 0; background: none; padding: 0; color: var(--accent-text, var(--accent)); font: 500 12.5px/16px inherit; cursor: pointer; text-decoration: none; }
 .kmail-link:hover { text-decoration: underline; }
 .kmail-err { color: var(--signal, var(--prio-urgent)); font-size: 13px; }
@@ -188,7 +195,7 @@
   .kmail-acct { margin-bottom: 8px; }
   .kmail-list, .kmail-pane { border-radius: 16px; }
   .kmail-head { padding: 14px 16px 12px; }
-  .kmail-thread { padding: 14px 12px 24px; }
+  .kmail-thread { padding: 14px 12px 88px; }
   .kmail-fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .kmail-compose { right: 8px; left: 8px; bottom: 8px; width: auto; }
 }

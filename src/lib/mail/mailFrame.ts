@@ -33,11 +33,41 @@ export function textToHtml(text: string): string {
   return `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${linked}</div>`;
 }
 
-/** The iframe's srcdoc. `images`: let remote images load. */
-export function emailSrcDoc(body: { html: string; text: string }, opts: { images: boolean; dark: boolean }): string {
+/* ---------- quoted history ----------
+   Every reply repeats the emails before it underneath. In a thread those are
+   already shown above, so a reply's quoted part folds away behind "Show quoted
+   text", as in Gmail. Not in a thread's first message, and never in a forward
+   (Gmail wraps a forwarded email in the same quote block). */
+const QUOTE_SEL = '.gmail_quote,.gmail_quote_container,blockquote[type="cite"],.yahoo_quoted,.moz-cite-prefix,.moz-cite-prefix~blockquote,#divRplyFwdMsg,#divRplyFwdMsg~*,#appendonsend~*';
+const FORWARD = /-{3,}\s*Forwarded message|Begin forwarded message/i;
+export const hasQuotedHtml = (html: string): boolean =>
+  /class\s*=\s*["'][^"']*\b(gmail_quote|yahoo_quoted|moz-cite-prefix)\b/i.test(html) || /<blockquote\b[^>]*type\s*=\s*["']?cite/i.test(html) || /id\s*=\s*["']?(divRplyFwdMsg|appendonsend)\b/i.test(html);
+
+/** Plain text split at its quoted history: "On … wrote:", the first "> " line, or
+ *  Outlook's "-----Original Message-----". The whole text when nothing new is above it. */
+export function splitQuotedText(text: string): { fresh: string; quoted: boolean } {
+  const lines = text.split(/\r?\n/);
+  let cut = -1;
+  for (let i = 1; i < lines.length && cut < 0; i++) {
+    const l = lines[i].trim();
+    if (/^On\b.{4,300}\bwrote:$/.test(l) || (/^On\b/.test(l) && /\bwrote:$/.test((lines[i + 1] ?? "").trim()))) cut = i;
+    else if (/^>/.test(l) || /^-{2,}\s*Original Message\s*-{2,}$/i.test(l)) cut = i;
+  }
+  const fresh = cut > 0 ? lines.slice(0, cut).join("\n").trimEnd() : text;
+  // something new must sit above the quote (a message that is all quote stays whole)
+  const hasNew = fresh.split("\n").some((l) => l.trim() && !/^>/.test(l.trim()));
+  return cut > 0 && hasNew ? { fresh, quoted: true } : { fresh: text, quoted: false };
+}
+
+/** Can this message's quoted part fold away? (a reply inside a thread, not a forward) */
+export const foldsQuotes = (m: { html: string; text: string }, indexInThread: number): boolean =>
+  indexInThread > 0 && !FORWARD.test(m.html || m.text) && (m.html ? hasQuotedHtml(m.html) : splitQuotedText(m.text).quoted);
+
+/** The iframe's srcdoc. `images`: let remote images load. `hideQuotes`: fold the quoted history. */
+export function emailSrcDoc(body: { html: string; text: string }, opts: { images: boolean; dark: boolean; hideQuotes?: boolean }): string {
   const img = opts.images ? "data: cid: https: http:" : "data: cid:";
   const csp = `default-src 'none'; img-src ${img}; style-src 'unsafe-inline'; font-src data:; media-src 'none'; form-action 'none'`;
-  const content = body.html ? stripActive(body.html) : textToHtml(body.text || "");
+  const content = body.html ? stripActive(body.html) : textToHtml(opts.hideQuotes ? splitQuotedText(body.text || "").fresh : body.text || "");
   // HTML mail is designed for white paper: keep it on white even in dark mode;
   // plain text follows the theme
   const plain = !body.html;
@@ -47,7 +77,8 @@ export function emailSrcDoc(body: { html: string; text: string }, opts: { images
     + `<meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank">`
     + `<style>html,body{margin:0;padding:0}body{padding:${plain ? "0" : "12px"};background:${bg};color:${fg};`
     + `font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}`
-    + `img{max-width:100%;height:auto}table{max-width:100%}a{color:${plain && opts.dark ? "#9db4ff" : "#2f5bd3"}}</style>`
+    + `img{max-width:100%;height:auto}table{max-width:100%}a{color:${plain && opts.dark ? "#9db4ff" : "#2f5bd3"}}`
+    + (opts.hideQuotes && body.html ? `${QUOTE_SEL}{display:none!important}` : "") + `</style>`
     + `</head><body>${content}</body></html>`;
 }
 

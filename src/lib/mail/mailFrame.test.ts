@@ -84,3 +84,27 @@ describe("is Mail installed?", () => {
     } finally { globalThis.fetch = real; resetMailInstalled(); }
   });
 });
+
+describe("quoted history", () => {
+  it("folds a reply's quoted part inside a thread, never the first message or a forward", async () => {
+    const { foldsQuotes, splitQuotedText, hasQuotedHtml } = await import("./mailFrame");
+    const reply = { html: '<div>Sounds good.</div><div class="gmail_quote"><div>On Mon, Ann wrote:</div><blockquote>old</blockquote></div>', text: "" };
+    expect(hasQuotedHtml(reply.html)).toBe(true);
+    expect(foldsQuotes(reply, 1)).toBe(true);
+    expect(foldsQuotes(reply, 0)).toBe(false);
+    const fwd = { html: '<div class="gmail_quote">---------- Forwarded message ---------<br>From: Bo</div>', text: "" };
+    expect(foldsQuotes(fwd, 2)).toBe(false);
+    expect(foldsQuotes({ html: "<p>no quote</p>", text: "" }, 3)).toBe(false);
+    expect(splitQuotedText("Yes, Friday.\n\nOn Mon, 1 Dec 2026 at 15:53, Nicola\n<nic@x.co> wrote:\n> old")).toEqual({ fresh: "Yes, Friday.", quoted: true });
+    expect(splitQuotedText("Thanks!\n> earlier")).toEqual({ fresh: "Thanks!", quoted: true });
+    expect(splitQuotedText("> all quote\n> more").quoted).toBe(false);
+    expect(splitQuotedText("Just text").quoted).toBe(false);
+  });
+  it("hides the quote block in the frame only when asked", async () => {
+    const { emailSrcDoc } = await import("./mailFrame");
+    const html = '<p>New</p><div class="gmail_quote">old</div>';
+    expect(emailSrcDoc({ html, text: "" }, { images: false, dark: false, hideQuotes: true })).toMatch(/\.gmail_quote,[^{]*\{display:none!important\}/);
+    expect(emailSrcDoc({ html, text: "" }, { images: false, dark: false })).not.toMatch(/display:none!important/);
+    expect(emailSrcDoc({ html: "", text: "Hi\n> old" }, { images: false, dark: false, hideQuotes: true })).not.toContain("old");
+  });
+});
