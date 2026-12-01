@@ -94,11 +94,14 @@ create table if not exists public.email_workspace_settings (
   first_seen_at timestamptz
 );
 -- since when the business has existed, for the 7-day rule [O1]: noted by the server (the trigger
--- below, or now for a business that was already there), never workspaces.created_at, which its
--- owner can write
+-- below), never workspaces.created_at alone, which its owner can write. A business that was already
+-- there counts from its created date, but never from before its owner's account was made (a date
+-- only the server writes) nor after now: backdating it can't skip the 7 days. Only a missing day is
+-- filled, so running this again changes nothing.
 alter table public.email_workspace_settings add column if not exists first_seen_at timestamptz;
 insert into public.email_workspace_settings (workspace_id, first_seen_at)
-select w.id, least(w.created_at, now()) from public.workspaces w
+select w.id, least(greatest(w.created_at, coalesce(u.created_at, now())), now())
+  from public.workspaces w left join auth.users u on u.id = w.owner_id
 on conflict (workspace_id) do update set first_seen_at = coalesce(public.email_workspace_settings.first_seen_at, excluded.first_seen_at);
 
 create or replace function public.email_trg_workspace_since() returns trigger
@@ -143,6 +146,7 @@ create index if not exists email_conversations_task_idx on public.email_conversa
 -- 1e. every routing token (never readable by a client)
 create table if not exists public.email_tokens (
   token           text primary key check (token ~ '^[0-9a-f]{32}$'),
+  id              uuid not null default gen_random_uuid(),   -- names the row without its secret (rate limits)
   kind            text not null check (kind in ('task', 'reply', 'conv')),
   user_id         uuid references auth.users (id) on delete cascade,
   task_id         uuid,
@@ -155,6 +159,8 @@ create table if not exists public.email_tokens (
     or (kind = 'reply' and user_id is not null and task_id is not null and conversation_id is null)
     or (kind = 'conv' and conversation_id is not null))
 );
+alter table public.email_tokens add column if not exists id uuid not null default gen_random_uuid();
+create unique index if not exists email_tokens_id_idx on public.email_tokens (id);
 create unique index if not exists email_tokens_task_live_idx on public.email_tokens (user_id) where kind = 'task' and revoked_at is null;
 create unique index if not exists email_tokens_reply_idx on public.email_tokens (task_id, user_id) where kind = 'reply';
 create unique index if not exists email_tokens_conv_idx on public.email_tokens (conversation_id) where kind = 'conv';
@@ -727,6 +733,7 @@ begin
   if uid is not null then select * into p from public.email_prefs where user_id = uid; end if;
   return jsonb_build_object(
     'kind', k.kind,
+    'tokenId', k.id,
     'userId', uid,
     'ownerCanAct', uid is not null and public.user_can_act(uid),
     'taskId', tid,
@@ -1076,10 +1083,9 @@ begin
     update public.task_emails set status = 'bounced', error = left(coalesce(nullif(p_detail, ''), p_event), 500) where id = e.id returning * into e;
     perform public.email_failed_note(e, case when complained then 'complained' else 'bounced' end);
   end if;
-  if complained then
-    sup := e.to_addresses || e.cc_addresses;
-  elsif coalesce(p_permanent, true) then
-    -- only addresses the email went to (a bounce names its own recipients, never anyone else)
+  if complained or coalesce(p_permanent, true) then
+    -- only addresses the email went to (a bounce or a complaint names its own recipients, never
+    -- anyone else); naming nobody, only an email's one recipient
     sup := case when cardinality(coalesce(p_addresses, '{}')) > 0
                 then array(select lower(btrim(x)) from unnest(p_addresses) x where lower(btrim(x)) = any (e.to_addresses || e.cc_addresses))
                 when cardinality(e.to_addresses || e.cc_addresses) = 1 then e.to_addresses || e.cc_addresses

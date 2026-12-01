@@ -7,9 +7,14 @@ more than once. The undo is `supabase/rollback/0060_email_undo.sql`. What it's f
 and the owner's steps, are in [email.md](email.md) and DEPLOYMENT.md Step 21.
 
 **Running it changes nothing anyone can see.** It adds nine tables, its own
-functions and one trigger on its own table. It changes no existing table, column,
-policy, trigger or function; the PGlite suite snapshots every one of them before
-and after and checks they're identical. Everything stays hidden until
+functions, one trigger on its own table (`trg_task_emails_notice` on
+`task_emails`) and one on `public.workspaces` (`trg_email_workspace_since`, which
+notes in `email_workspace_settings` when each new business was made). It changes
+no existing table, column, policy, trigger or function; the PGlite suite snapshots
+every one of them before and after and checks they're identical (the workspaces
+trigger is checked on its own). Businesses already there get their day noted
+once: their created date, but never before their owner's account was made nor
+after now. Everything stays hidden until
 `email_config.enabled` and `email_config.ready_at` are both set, and `ready_at`
 is set only by a correctly signed email to `hello@reply.kanbo.co.uk`.
 
@@ -75,6 +80,7 @@ The service functions refuse with `email: <code>` (`off`, `business_off`,
 
 ## VERIFY
 
-The select at the end of the file; every column `true`:
+The select at the end of the file; all eleven columns `true`:
 `recorded, config_row, rls_on, threads_readable_only, held_reply_private,
-private_tables, rpcs_signed_in_only, service_only, realtime, notice_trigger`.
+private_tables, rpcs_signed_in_only, service_only, realtime, notice_trigger,
+business_since`.

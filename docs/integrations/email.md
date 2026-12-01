@@ -38,10 +38,12 @@ There's no sign-in to Gmail or Outlook: Kanbo never reads anyone's mailbox.
 
 Email's From line can be forged. Kanbo trusts it only when Resend says **DMARC
 passed, or DKIM passed for the sender's own domain** (Gmail, Outlook and most providers
-do this). A bare "DKIM passed" only says some valid signature was found, from any
-domain (a forger signs with their own), so it counts only when every DKIM signature
-on the message is the From domain's. Mail whose DMARC fails is never trusted, whatever
-DKIM says. Otherwise:
+do this). A DMARC verdict that names a domain counts only for that From domain. A bare
+"DKIM passed" only says some valid signature was found, from any domain (a forger
+signs with their own), so it counts only when the message has one DKIM signature, the
+From domain's (or several, every one the From domain's, with a verdict for each); a
+signature with no `d=` domain, or two, is nobody's. A message with two From headers is
+never trusted. Mail whose DMARC fails is never trusted, whatever DKIM says. Otherwise:
 
 - to your `task-` address: the task goes to **Personal**, without its files;
 - a reply to a notice: it **waits in your Inbox** until you press **Post**;
@@ -69,15 +71,25 @@ email, so nobody else who can see the task (a guest included) can read them.
   email, 10 MB each, 25 MB per email, 50 MB a day per conversation; programs,
   scripts, web pages and archives are refused, double extensions included.
 - An address that bounces for good, or someone who marks Kanbo's email as spam, is
-  never emailed again. A bounce suppresses only the address Resend names (or the
-  email's only recipient), never every recipient of an email. Retrying a failed email
+  never emailed again. A bounce or a spam complaint suppresses only the addresses
+  Resend names as bounced or complaining, and only if the email went to them (when it
+  names nobody, the email's only recipient, if it had just one), never every
+  recipient of an email. Retrying a failed email
   checks its people again: someone who left, lost the task or complained since stops it.
-- Mail in: 50 an hour to any one address count at all (more is dropped without a log
-  row), then 2 000 an hour across Kanbo (past that Resend is asked to retry), so one
-  leaked conversation address can't hold up everyone's mail.
+- Mail in, per hour, smallest first: 50 to any one address; 200 across all of one
+  person's `task-` and `re-` addresses; 400 across all of one business's conversation
+  addresses; then 2 000 across Kanbo (past that Resend is asked to retry). Mail past
+  one of the first three is dropped without counting toward the next: its person gets
+  an Inbox note ("too_many", at most 3 a day), or for a conversation address a log
+  row (at most 20 an hour). Mail to an address that doesn't exist, or to an old
+  `task-` address someone replaced, counts toward none of them (an old address leaves
+  its person an Inbox note, at most 3 a day). So one leaked address, or one account's
+  many, can't hold up everyone's mail.
 - A business can switch emailing outsiders on 7 days after it was made. Kanbo notes
   that day itself (`email_workspace_settings.first_seen_at`); the business's own
-  created date doesn't count, because its owner can change it.
+  created date doesn't count on its own, because its owner can change it. A business
+  that was there before 0060 counts from its created date, but never from before its
+  owner's account was made.
 
 ## Owner steps
 
@@ -117,7 +129,9 @@ select created_at, address, from_address from public.email_inbound_log where rea
   reached (Resend retries).
 - **A forwarded email made no task:** `select status, reason from public.email_inbound_log order by created_at desc limit 20;`
   `not_your_address`: it came from an address that isn't yours (add it in
-  Settings › Email); `unconfirmed`: its DMARC failed; `too_many`: the day's limit.
+  Settings › Email); `unconfirmed`: its DMARC failed; `too_many`: a limit (a
+  forwarded email that never reached the log was past an hourly one: the person's
+  Inbox note says so).
   If genuine mail from someone's own provider keeps landing unconfirmed (in
   Personal, or waiting to be posted), look at `auth` on its row in
   `public.task_emails`: their domain may have no DMARC record, and Resend may not be

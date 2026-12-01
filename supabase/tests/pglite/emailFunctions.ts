@@ -293,15 +293,44 @@ export async function emailFunctionsSuite(pg: Pg, db: ApiDb, t: Checks, label: s
     await q(`delete from public.email_suppressions where address = 'typo@nonexistent.example'`);
   });
 
+  const tokenRow = async (address: string) => (await one<{ id: string }>(`select id::text as id from public.email_tokens where token = $1`, [address.slice(address.indexOf("-") + 1, address.indexOf("@"))]))!.id;
+  const fill = (key: string, n: number) => q(`insert into public.rate_limits (key, last_at, count) values ($1, now(), $2) on conflict (key) do update set count = $2, last_at = now()`, [key, n]);
   await test(`${P}email-inbound: mail past one address's hourly limit is dropped without counting toward everyone's hour`, async () => {
     await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
     const ca = (await one<{ a: string }>(`select from_address as a from public.task_emails where conversation_id = $1::uuid and kind = 'outbound' limit 1`, [conv]))!.a;
-    await q(`insert into public.rate_limits (key, last_at, count) values ($1, now(), 50) on conflict (key) do update set count = 50, last_at = now()`, [`kanbo:email:addr:conv:${conv}`]);
+    await fill(`kanbo:email:addr:${await tokenRow(ca)}`, 50);
     const junk = await deliver({ from: "stranger@example.org", to: [ca], text: "junk" });
-    eq([junk.status, await log(junk.id)], [200, []], "dropped, nothing logged or claimed");
+    eq([junk.status, await log(junk.id)], [200, ["dropped:too_many"]], "dropped and logged, not claimed");
     eq((await q(`select 1 from public.rate_limits where key = 'kanbo:email:inbound'`)).length, 0, "the platform's hour untouched");
     const mine = await deliver({ from: M.email, to: [(await replyAddr(M.id, w.TW))!], text: `Still works ${label}` });
     eq(await log(mine.id), ["done:comment"], "everyone else's mail still goes");
+    await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
+  });
+
+  await test(`${P}email-inbound: an old address counts against nothing; one person's addresses and one business's conversations share an hour`, async () => {
+    await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
+    const old = await taskAddr(G.id);
+    await asPerson(pg, G.id, `select public.email_regenerate_address()`);
+    const now = await taskAddr(G.id);
+    ok(old !== now && (await tokenRow(old)) !== (await tokenRow(now)), "a new address, its own row");
+    await fill(`kanbo:email:addr:${await tokenRow(old)}`, 5000);
+    const junk = await deliver({ from: "leaked@example.org", to: [old], text: "junk" });
+    eq([junk.status, await log(junk.id)], [200, []], "the old address: dropped, nothing logged");
+    eq((await q(`select key from public.rate_limits where key = $1 or key = $2`, [`kanbo:email:person:${G.id}`, `kanbo:email:addr:${await tokenRow(now)}`])).length, 0, "and nothing counted for its person");
+    eq((await lastNote(G.id))?.d, "old_address", "who hears of it in the Inbox");
+    const mine = await deliver({ from: G.email, to: [now], subject: `New address ${label}`, text: "x" });
+    eq(await log(mine.id), ["done:task"], "the new address works");
+    // the person's hour, across all their addresses
+    await fill(`kanbo:email:person:${G.id}`, 200);
+    const over = await deliver({ from: G.email, to: [now], subject: `Over ${label}`, text: "x" });
+    eq([over.status, await log(over.id)], [200, []], "past the person's hour: dropped before the platform's");
+    eq((await lastNote(G.id))?.d, "too_many", "with a note");
+    eq((await q(`select 1 from public.rate_limits where key = 'kanbo:email:inbound' and count > 1`)).length, 0, "the platform's hour counted only the one that went");
+    // the business's hour, across all its conversations
+    const ca = (await one<{ a: string }>(`select from_address as a from public.task_emails where conversation_id = $1::uuid and kind = 'outbound' limit 1`, [conv]))!.a;
+    await fill(`kanbo:email:business:${w.W}`, 400);
+    const busy = await deliver({ from: "client@example.com", to: [ca], text: "x" });
+    eq([busy.status, await log(busy.id)], [200, ["dropped:too_many"]], "past the business's hour: dropped, logged");
     await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
   });
 

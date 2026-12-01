@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { bouncedAddresses, handleInbound, MAX_WEBHOOK_BYTES, readCapped, type InboundDeps } from "./emailInbound.ts";
+import { bouncedAddresses, complainedAddresses, handleInbound, limitKeys, MAX_WEBHOOK_BYTES, PER_BUSINESS_HOURLY, PER_PERSON_HOURLY, GLOBAL_HOURLY,
+  readCapped, type InboundDeps } from "./emailInbound.ts";
 import { svixSignature } from "./emailIn/svix.ts";
 import type { ResendApi } from "./resendApi.ts";
 
@@ -11,7 +12,9 @@ const TOK = "a".repeat(32);
 const U = "11111111-1111-4111-8111-111111111111";
 
 type Call = { sql: string; params: unknown[] };
-function world(o: { installed?: boolean; enabled?: boolean; ready?: boolean; resolved?: boolean; claim?: string; capOk?: boolean; resend?: Partial<ResendApi> } = {}) {
+const TID = "22222222-2222-4222-8222-222222222222";
+function world(o: { installed?: boolean; enabled?: boolean; ready?: boolean; resolved?: boolean; claim?: string; capOk?: boolean; resend?: Partial<ResendApi>;
+  res?: Record<string, unknown>; full?: (key: string) => boolean } = {}) {
   const st = { installed: true, enabled: true, ready: true, resolved: true, claim: "new", capOk: true, ...o };
   const calls: Call[] = [];
   const service = {
@@ -20,9 +23,9 @@ function world(o: { installed?: boolean; enabled?: boolean; ready?: boolean; res
       if (!st.installed) throw Object.assign(new Error("relation does not exist"), { code: "42P01" });
       if (/from public\.email_config/.test(sql)) return [{ domain: D, enabled: st.enabled, ready: st.ready }];
       if (/email_mark_ready/.test(sql)) { st.ready = true; return [{ r: { on: true } }]; }
-      if (/email_resolve/.test(sql)) return [{ r: st.resolved ? { kind: "task", userId: U, ownerCanAct: true, taskId: null, conversationId: null, workspaceId: null, revoked: false,
-        place: { workspaceId: null, projectId: "p-personal" }, placeOk: true, repliesOn: true, addresses: ["ann@example.com"], participants: [], autoParticipants: [], starterId: null } : null }];
-      if (/api_rate_hit/.test(sql)) return [{ allowed: params[0] === "kanbo:email:inbound" ? st.capOk : true }];
+      if (/email_resolve/.test(sql)) return [{ r: st.resolved ? { kind: "task", tokenId: TID, userId: U, ownerCanAct: true, taskId: null, conversationId: null, workspaceId: null, revoked: false,
+        place: { workspaceId: null, projectId: "p-personal" }, placeOk: true, repliesOn: true, addresses: ["ann@example.com"], participants: [], autoParticipants: [], starterId: null, ...o.res } : null }];
+      if (/api_rate_hit/.test(sql)) return [{ allowed: params[0] === "kanbo:email:inbound" ? st.capOk : !o.full?.(String(params[0])) }];
       if (/email_claim_inbound/.test(sql)) return [{ c: st.claim }];
       return [];
     },
@@ -151,15 +154,52 @@ describe("email-inbound: the door", () => {
     expect(res.status).toBe(413);
     expect(w.calls).toEqual([]);
   });
-  it("one address past its hourly limit: dropped without a log row, and never counted toward the platform's hour [C12]", async () => {
-    const w = world();
-    const svc = w.deps.db.service as { query: (sql: string, p?: unknown[]) => Promise<unknown[]> };
-    const inner = svc.query.bind(svc);
-    svc.query = async (sql: string, p: unknown[] = []) => (/api_rate_hit/.test(sql) && String(p[0]).startsWith("kanbo:email:addr:") ? (w.calls.push({ sql, params: p }), [{ allowed: false }]) : inner(sql, p));
+  it("one address past its hourly limit: dropped with a note for its person, and never counted toward the platform's hour [C12]", async () => {
+    const w = world({ full: (k) => k.startsWith("kanbo:email:addr:") });
     expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), w.deps)).status).toBe(200);
     const keys = w.calls.filter((c) => /api_rate_hit/.test(c.sql)).map((c) => c.params[0]);
-    expect(keys).toEqual([`kanbo:email:addr:task:${U}`]);
+    expect(keys).toEqual([`kanbo:email:addr:${TID}`]);
     expect(w.calls.some((c) => /email_claim_inbound|email_finish_inbound/.test(c.sql))).toBe(false);
+    expect(w.calls.filter((c) => /email_note_dropped/.test(c.sql)).map((c) => c.params)).toEqual([[U, "too_many", null, null]]);
     expect(keys.join()).not.toContain(TOK);
+  });
+  it("a revoked address is dropped before any limit counts it: its person's new address keeps its own hour", async () => {
+    const w = world({ res: { revoked: true }, full: () => true });
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), w.deps)).status).toBe(200);
+    const keys = w.calls.filter((c) => /api_rate_hit/.test(c.sql)).map((c) => c.params[0]);
+    expect(keys).toEqual(["kanbo:email:unresolved"]);
+    expect(w.calls.some((c) => /email_claim_inbound|email_finish_inbound/.test(c.sql))).toBe(false);
+    expect(w.calls.filter((c) => /email_note_dropped/.test(c.sql)).map((c) => c.params[1])).toEqual(["old_address"]);
+    // keyed by the token's row, so the old and the new address never share a bucket
+    expect(limitKeys({ kind: "task", tokenId: "old-row", userId: U } as never)[0]).not.toBe(limitKeys({ kind: "task", tokenId: "new-row", userId: U } as never)[0]);
+  });
+  it("one person's many addresses share an hour, and so do one business's conversations, both well under the platform's", async () => {
+    expect(PER_PERSON_HOURLY * 5).toBeLessThanOrEqual(GLOBAL_HOURLY);
+    expect(PER_BUSINESS_HOURLY * 5).toBeLessThanOrEqual(GLOBAL_HOURLY);
+    const person = world({ res: { kind: "reply", taskId: "33333333-3333-4333-8333-333333333333" }, full: (k) => k === `kanbo:email:person:${U}` });
+    expect((await handleInbound(await signed(received([`re-${TOK}@${D}`])), person.deps)).status).toBe(200);
+    expect(person.calls.filter((c) => /api_rate_hit/.test(c.sql)).map((c) => c.params)).toEqual([
+      [`kanbo:email:addr:${TID}`, 3600, 50], [`kanbo:email:person:${U}`, 3600, PER_PERSON_HOURLY]]);
+    expect(person.calls.some((c) => /email_claim_inbound/.test(c.sql))).toBe(false);
+    expect(person.calls.filter((c) => /email_note_dropped/.test(c.sql)).map((c) => c.params[1])).toEqual(["too_many"]);
+    const W = "44444444-4444-4444-8444-444444444444", C = "55555555-5555-4555-8555-555555555555";
+    const biz = world({ res: { kind: "conv", userId: null, workspaceId: W, conversationId: C, taskId: "33333333-3333-4333-8333-333333333333" },
+      full: (k) => k === `kanbo:email:business:${W}` });
+    expect((await handleInbound(await signed(received([`conv-${TOK}@${D}`])), biz.deps)).status).toBe(200);
+    expect(biz.calls.filter((c) => /api_rate_hit/.test(c.sql)).map((c) => c.params[0])).toEqual([
+      `kanbo:email:addr:${TID}`, `kanbo:email:business:${W}`, `kanbo:email:limited:${C}`]);
+    expect(biz.finished()).toEqual([`conv-${TOK}@${D}:dropped:too_many`]);
+    const ok = world({ res: { kind: "conv", userId: null, workspaceId: W, conversationId: C, taskId: "33333333-3333-4333-8333-333333333333" } });
+    await handleInbound(await signed(received([`conv-${TOK}@${D}`])), ok.deps);
+    expect(ok.calls.filter((c) => /api_rate_hit/.test(c.sql)).map((c) => c.params[0]).slice(0, 3)).toEqual([
+      `kanbo:email:addr:${TID}`, `kanbo:email:business:${W}`, "kanbo:email:inbound"]);
+  });
+  it("a complaint names only the recipients its event lists, as a bounce does", async () => {
+    expect(complainedAddresses({ to: ["a@x.com", "b@y.com"], complaint: { complaintFeedbackType: "abuse" } })).toEqual([]);
+    expect(complainedAddresses({ complaint: { complainedRecipients: [{ emailAddress: "B@y.com" }] } })).toEqual(["b@y.com"]);
+    expect(complainedAddresses({ complained_recipients: ["c@z.com"] })).toEqual(["c@z.com"]);
+    const w = world();
+    await handleInbound(await signed({ type: "email.complained", data: { email_id: "rs_c", to: ["a@x.com", "b@y.com"], complaint: { complainedRecipients: [{ emailAddress: "b@y.com" }] } } }), w.deps);
+    expect(w.calls.find((c) => /email_mark_bounced/.test(c.sql))!.params.slice(1)).toEqual(["complained", "", true, JSON.stringify(["b@y.com"])]);
   });
 });

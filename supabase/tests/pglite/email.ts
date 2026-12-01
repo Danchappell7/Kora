@@ -137,6 +137,27 @@ export async function emailSuite(pg: Pg, files: string[], t: Checks): Promise<vo
     await allTrue(verify, "VERIFY again");
     eq((await one<{ n: number }>(`select count(*)::int as n from public.schema_migrations where version = '0060'`))!.n, 1, "recorded once");
   });
+  await test("0060: a business that was already there counts from its created date, never before its owner's account was made", async () => {
+    const tag = Date.now().toString(36);
+    const fresh = await makeUser(pg, `fresh.${tag}@example.org`, "Fay");
+    const old = await makeUser(pg, `old.${tag}@example.org`, "Oli");
+    await q(`update auth.users set created_at = now() - interval '60 days' where id = $1::uuid`, [old]);
+    const ws = async (owner: string, days: number) => (await one<{ id: string }>(
+      `insert into public.workspaces (name, owner_id, created_at) values ('Before ${tag}', $1::uuid, now() - make_interval(days => $2)) returning id::text as id`, [owner, days]))!.id;
+    const backdated = await ws(fresh, 400), real = await ws(old, 20), future = await ws(old, -30);
+    // as if they were made before 0060 went in
+    await q(`delete from public.email_workspace_settings where workspace_id in ($1::uuid, $2::uuid, $3::uuid)`, [backdated, real, future]);
+    await applyFile(pg, "0060_email.sql");
+    const age = async (id: string) => (await one<{ d: number }>(`select round(extract(epoch from now() - first_seen_at) / 86400)::int as d from public.email_workspace_settings where workspace_id = $1::uuid`, [id]))!.d;
+    eq(await age(backdated), 0, "backdated by its new owner: from the owner's account, so still new");
+    eq(await age(real), 20, "an older owner's business: its own created date");
+    eq(await age(future), 0, "never after now");
+    eq((await one<{ b: Row }>(`select public.email_business_json($1::uuid) as b`, [backdated]))!.b.oldEnough, false, "the 7-day rule still holds");
+    await q(`update public.email_workspace_settings set first_seen_at = now() - interval '3 days' where workspace_id = $1::uuid`, [backdated]);
+    await applyFile(pg, "0060_email.sql");
+    eq(await age(backdated), 3, "running it again keeps a day already noted");
+    await q(`delete from public.workspaces where id in ($1::uuid, $2::uuid, $3::uuid)`, [backdated, real, future]);
+  });
   // a clean start (the suite may run more than once on one database)
   await pg.query(`update public.email_config set enabled = true, outbound_enabled = true, ready_at = null, daily_send_cap = 90`);
   await clearRates();
@@ -495,6 +516,20 @@ export async function emailSuite(pg: Pg, files: string[], t: Checks): Promise<vo
     await q(`select public.email_mark_bounced('rs_b2', 'bounced', 'x', true, array['TYPO@nonexistent.example', 'bystander@example.com'])`);
     eq(await sup(), ["typo@nonexistent.example"], "only the named recipient of this email");
     await q(`delete from public.email_suppressions where address in ('typo@nonexistent.example', 'solo@example.com')`);
+    // a spam complaint follows the same rule: never every To and Cc of the email
+    const three = (await one<{ r: Row }>(`select public.email_prepare_send($1::uuid, $2::uuid, $3::uuid, array['keen.client@example.com', 'grumpy@example.com'], array['cc.client@example.com'], null, 'c3', gen_random_uuid()) as r`, [w.M, w.TW, conv]))!.r;
+    await q(`select public.email_finish_send($1::uuid, 'rs_c3', true, null)`, [three.messageId]);
+    const csup = async () => (await q<{ a: string }>(`select address as a from public.email_suppressions where address in ('keen.client@example.com', 'grumpy@example.com', 'cc.client@example.com', 'bystander@example.com') order by 1`)).map((x) => x.a);
+    await q(`select public.email_mark_bounced('rs_c3', 'complained', 'abuse', true, null)`);
+    eq(await csup(), [], "a complaint that names nobody, on an email to three: nobody");
+    eq((await one<{ s: string }>(`select status as s from public.task_emails where id = $1::uuid`, [three.messageId]))!.s, "bounced", "still marked");
+    await q(`select public.email_mark_bounced('rs_c3', 'complained', 'abuse', true, array['Grumpy@example.com', 'bystander@example.com'])`);
+    eq(await csup(), ["grumpy@example.com"], "only the named complainer who was sent it");
+    const solo = (await one<{ r: Row }>(`select public.email_prepare_send($1::uuid, $2::uuid, $3::uuid, array['solo.complainer@example.com'], '{}', null, 'c1', gen_random_uuid()) as r`, [w.M, w.TW, conv]))!.r;
+    await q(`select public.email_finish_send($1::uuid, 'rs_c1', true, null)`, [solo.messageId]);
+    await q(`select public.email_mark_bounced('rs_c1', 'complained', '', true, null)`);
+    eq((await one<{ a: string }>(`select reason as a from public.email_suppressions where address = 'solo.complainer@example.com'`))?.a, "complained", "an email's only recipient");
+    await q(`delete from public.email_suppressions where address in ('grumpy@example.com', 'solo.complainer@example.com')`);
     await clearRates();
   });
 

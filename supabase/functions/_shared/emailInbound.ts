@@ -8,10 +8,15 @@
 // 2. email_config: switched off → each of our addresses logged dropped/off.
 //    Mail to hello@<domain> switches it on (ready_at) the first time [C16].
 //    Not ready yet → logged dropped/not_ready.
-// 3. Each of our addresses (at most 3): parse, resolve the token (unknown ones
-//    are dropped without a log row), that one address's hourly limit (past it:
-//    dropped without a log row, and not counted below), the global hourly cap
-//    (refused → 503 so Resend retries [C12]), then claim (Resend id, address) once.
+// 3. Each of our addresses (at most 3): parse, resolve the token (unknown and
+//    revoked ones are dropped without a log row, before any limit counts them;
+//    an old task- address leaves its person an Inbox note), then the hourly
+//    limits, smallest first: that one address (its token row), then all of
+//    its person's task- and re- addresses, or all of its business's conv-
+//    addresses; past one, the mail is dropped (an Inbox note for the person,
+//    or a log row for a conversation, both capped) and not counted below.
+//    Then the global hourly cap (refused → 503 so Resend retries [C12]), then
+//    claim (Resend id, address) once.
 // 4. The email is fetched once from Resend with the reply team's key.
 // 5. decide() (emailIn/decide.ts) and act AS THE PERSON through the API's own
 //    handlers (createTaskWith / createCommentWith under RLS), or record a
@@ -152,12 +157,20 @@ export async function readCapped(req: Request, max: number): Promise<string | nu
  * Who a bounce names. Only a list the event itself gives per recipient (bounce.recipients, or
  * SES-style bouncedRecipients): data.to is every To of the email, and one bad address among
  * them must not suppress the others. With no list, 0060 suppresses an email's address only when
- * it had exactly one recipient.
+ * it had exactly one recipient (and only addresses the email went to, either way).
  */
 export function bouncedAddresses(data: Row): string[] {
   const b = (data.bounce ?? {}) as Row;
-  const list = Array.isArray(b.recipients) ? b.recipients : Array.isArray(b.bouncedRecipients) ? b.bouncedRecipients
-    : Array.isArray(data.bounced_recipients) ? data.bounced_recipients : [];
+  return addressList(Array.isArray(b.recipients) ? b.recipients : Array.isArray(b.bouncedRecipients) ? b.bouncedRecipients
+    : Array.isArray(data.bounced_recipients) ? data.bounced_recipients : []);
+}
+/** Who a spam complaint names: the same rule as a bounce (complaint.complainedRecipients and the like). */
+export function complainedAddresses(data: Row): string[] {
+  const c = (data.complaint ?? {}) as Row;
+  return addressList(Array.isArray(c.complainedRecipients) ? c.complainedRecipients : Array.isArray(c.recipients) ? c.recipients
+    : Array.isArray(data.complained_recipients) ? data.complained_recipients : []);
+}
+function addressList(list: unknown[]): string[] {
   const out: string[] = [];
   for (const x of list) {
     const o = x && typeof x === "object" ? x as Row : null;
@@ -173,24 +186,34 @@ async function bounced(d: InboundDeps, type: string, data: Row): Promise<Respons
   const b = (data.bounce ?? {}) as Row;
   const kind = String(b.type ?? b.bounceType ?? data.bounce_type ?? "").toLowerCase();
   const permanent = !/transient|soft|temporary/.test(kind);
-  const addresses = bouncedAddresses(data);
+  const complained = type === "email.complained";
+  const addresses = complained ? complainedAddresses(data) : permanent ? bouncedAddresses(data) : [];
+  const c = (data.complaint ?? {}) as Row;
+  const detail = complained ? c.complaintFeedbackType ?? c.type ?? "" : b.message ?? b.subType ?? kind ?? "";
   await svc(d, `select public.email_mark_bounced($1, $2, $3, $4, ${arr(5)})`,
-    [id, type === "email.complained" ? "complained" : "bounced", String(b.message ?? b.subType ?? kind ?? "").slice(0, 300), permanent,
-     JSON.stringify(type === "email.bounced" && addresses.length && permanent ? addresses : [])]);
+    [id, complained ? "complained" : "bounced", String(detail).slice(0, 300), permanent, JSON.stringify(addresses)]);
   return json({ ok: true });
 }
 
 interface Item { address: string; kind: "task" | "re" | "conv"; res: Resolved; claim: string }
-/** Mail an hour to one of our addresses that counts at all (the per-person and per-conversation limits are lower still). */
+/**
+ * Mail in an hour that counts at all, smallest first (the per-person and per-conversation limits on
+ * what it makes are lower still): one address; all of one person's task- and re- addresses; all of
+ * one business's conversation addresses; the whole of Kanbo (past that Resend retries).
+ */
 export const PER_ADDRESS_HOURLY = 50;
-/** A rate-limit key for an address that never holds its secret token: the conversation, or the person (and task). */
-function addressKey(r: Resolved): string {
-  if (r.kind === "conv") return `conv:${r.conversationId}`;
-  if (r.kind === "reply") return `re:${r.userId}:${r.taskId}`;
-  return `task:${r.userId}`;
+export const PER_PERSON_HOURLY = 200;
+export const PER_BUSINESS_HOURLY = 400;
+export const GLOBAL_HOURLY = 2000;
+/** Rate-limit keys that never hold an address's secret token: its token row, then its person or business. */
+export function limitKeys(r: Resolved): string[] {
+  const address = r.tokenId ? `kanbo:email:addr:${r.tokenId}`
+    : `kanbo:email:addr:${r.kind === "conv" ? `conv:${r.conversationId}` : `${r.kind}:${r.userId}:${r.taskId ?? ""}`}`;
+  if (r.kind === "conv") return r.workspaceId ? [address, `kanbo:email:business:${r.workspaceId}`] : [address];
+  return r.userId ? [address, `kanbo:email:person:${r.userId}`] : [address];
 }
 interface Resolved {
-  kind: "task" | "reply" | "conv"; userId: string | null; ownerCanAct: boolean; taskId: string | null; conversationId: string | null;
+  kind: "task" | "reply" | "conv"; tokenId?: string | null; userId: string | null; ownerCanAct: boolean; taskId: string | null; conversationId: string | null;
   workspaceId: string | null; revoked: boolean; place: { workspaceId: string | null; projectId: string }; placeOk: boolean; repliesOn: boolean;
   addresses: string[]; participants: string[]; autoParticipants: string[]; starterId: string | null;
 }
@@ -230,14 +253,16 @@ async function received(d: InboundDeps, data: Row): Promise<Response> {
     const res = p && p.kind !== "hello"
       ? (await one<{ r: Resolved | null }>(d, `select public.email_resolve($1) as r`, [p.token]))?.r ?? null : null;
     const want = p && p.kind !== "hello" ? ({ task: "task", re: "reply", conv: "conv" } as const)[p.kind] : null;
-    if (!p || p.kind === "hello" || !res || res.kind !== want) {
+    if (!p || p.kind === "hello" || !res || res.kind !== want || res.revoked) {
       await rate(d, "kanbo:email:unresolved", 3600, 5000);   // counted for the log; limits nothing [C12]
+      // an old task- address: its person hears of it (at most 3 a day), and it uses up none of their limits
+      if (res?.revoked && res.kind === "task" && res.ownerCanAct) await note(d, res.userId, "old_address", null, null);
       continue;
     }
-    // one address (and one conversation, one person) first: mail past it is dropped without a log row,
-    // and never counts toward the platform's hour, so one leaked address can't stop everyone's mail
-    if (!(await rate(d, `kanbo:email:addr:${addressKey(res)}`, 3600, PER_ADDRESS_HOURLY))) continue;
-    if (!(await rate(d, "kanbo:email:inbound", 3600, 2000))) { later = true; continue; }
+    // one address, then its person or business, first: mail past them is dropped and never counts toward
+    // the platform's hour, so one leaked address (or one account's many) can't stop everyone's mail
+    if (!(await withinLimits(d, res))) { await overLimit(d, resendId, a, res, fromGuess); continue; }
+    if (!(await rate(d, "kanbo:email:inbound", 3600, GLOBAL_HOURLY))) { later = true; continue; }
     const claim = (await one<{ c: string }>(d, `select public.email_claim_inbound($1, $2) as c`, [resendId, a]))!.c;
     if (claim === "busy") { later = true; continue; }
     if (claim === "done") continue;
@@ -285,6 +310,20 @@ async function received(d: InboundDeps, data: Row): Promise<Response> {
   })());
   if (failed) return json({ error: "failed" }, 500);
   return later ? json({ error: "try again" }, 503) : json({ ok: true });
+}
+
+async function withinLimits(d: InboundDeps, r: Resolved): Promise<boolean> {
+  const [address, wider] = limitKeys(r);
+  if (!(await rate(d, address, 3600, PER_ADDRESS_HOURLY))) return false;
+  return !wider || await rate(d, wider, 3600, r.kind === "conv" ? PER_BUSINESS_HOURLY : PER_PERSON_HOURLY);
+}
+/** Mail past a limit: its person gets an Inbox note (at most 3 a day); a conversation's, a log row (at most 20 an hour). */
+async function overLimit(d: InboundDeps, resendId: string, address: string, r: Resolved, from: string | null) {
+  if (r.kind !== "conv") {
+    if (r.ownerCanAct) await note(d, r.userId, "too_many", r.kind === "reply" ? r.taskId : null, null);
+    return;
+  }
+  if (await rate(d, `kanbo:email:limited:${r.conversationId}`, 3600, 20)) await finish(d, resendId, address, "dropped", "too_many", null, r.taskId, from);
 }
 
 // ------------------------------------------------------------ reading the email

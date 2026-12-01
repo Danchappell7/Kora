@@ -116,7 +116,7 @@ describe("sender trust [O3]", () => {
     expect(senderTrust({ dkim: { result: "PASS" } }, "gmail.com")).toBe("unconfirmed");
     expect(senderTrust({ dkim: "pass" })).toBe("unconfirmed");
   });
-  it("a bare DKIM pass confirms when every DKIM-Signature is the From domain's, and the headers came as a full list", () => {
+  it("a bare DKIM pass confirms when the one DKIM-Signature is the From domain's, and the headers came as a full list", () => {
     expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [SIG("gmail.com"), { name: "Subject", value: "x" }])).toBe("confirmed");
     expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", { "DKIM-Signature": [SIG("gmail.com").value] })).toBe("confirmed");
     expect(senderTrust({ dkim: "pass" }, "mail.bank.com", [SIG("bank.com")])).toBe("confirmed");
@@ -139,6 +139,29 @@ describe("sender trust [O3]", () => {
     expect(senderTrust({ dkim: [{ result: "pass", domain: "com" }] }, "bank.com")).toBe("unconfirmed");
     expect(senderTrust({ dkim: [{ result: "pass", domain: "evilbank.com" }] }, "bank.com")).toBe("unconfirmed");
     expect(senderTrust({ dkim: [{ result: "pass", domain: "" }] }, "bank.com")).toBe("unconfirmed");
+  });
+  it("every d= tag counts: a signature with none or two is nobody's; several signatures need one verdict each", () => {
+    const two = { name: "DKIM-Signature", value: "v=1; a=rsa-sha256; d=gmail.com; s=x; d=evil.example; bh=x; b=y" };
+    expect(dkimSigners([two])).toEqual([""]);
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [two])).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [{ name: "DKIM-Signature", value: "v=1;\r\n\td=gmail.com;d=gmail.com; b=y" }])).toBe("unconfirmed");
+    // two signatures for the From domain and one bare verdict: which one passed isn't known for sure
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [SIG("gmail.com"), SIG("gmail.com")])).toBe("unconfirmed");
+    expect(senderTrust({ dkim: ["pass", "pass"], dmarc: "gray" }, "gmail.com", [SIG("gmail.com"), SIG("mail.gmail.com")])).toBe("confirmed");
+    // a list with an entry we can't read may be hiding a signature
+    expect(senderTrust({ dkim: "pass" }, "gmail.com", [SIG("gmail.com"), "DKIM-Signature: v=1; d=evil.example"])).toBe("unconfirmed");
+  });
+  it("a DMARC verdict that names a domain confirms only that From domain; two From headers never confirm", () => {
+    expect(senderTrust({ dmarc: [{ result: "pass", domain: "evil.example" }] }, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust({ dmarc: [{ result: "pass", domain: "mail.gmail.com" }] }, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust({ dmarc: [{ result: "pass", domain: "evil.example" }] }, null)).toBe("unconfirmed");
+    expect(senderTrust({ dmarc: [{ result: "PASS", domain: "Gmail.COM" }] }, "gmail.com")).toBe("confirmed");
+    expect(senderTrust({ dmarc: [{ result: "pass", domain: "gmail.com" }, { result: "pass", domain: "evil.example" }] }, "gmail.com")).toBe("unconfirmed");
+    const froms = [{ name: "From", value: "Ann <ann@gmail.com>" }, { name: "from", value: "boss@bank.com" }];
+    expect(senderTrust({ dkim: "pass", dmarc: "pass" }, "gmail.com", froms)).toBe("unconfirmed");
+    expect(senderTrust({ dkim: [{ result: "pass", domain: "gmail.com" }] }, "gmail.com", { From: ["ann@gmail.com", "boss@bank.com"] })).toBe("unconfirmed");
+    expect(senderTrust({ dmarc: "fail" }, "gmail.com", froms)).toBe("failed");
+    expect(senderTrust({ dmarc: "pass" }, "gmail.com", [froms[0]])).toBe("confirmed");
   });
 });
 
