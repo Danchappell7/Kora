@@ -24,6 +24,8 @@ describe("mail to outsiders [C1f][C10]", () => {
     expect(fromHeader("Ann Smith", "conv-x@reply.kanbo.co.uk")).toBe('"Ann Smith via Kanbo" <conv-x@reply.kanbo.co.uk>');
     expect(fromHeader('Evil"\r\nBcc: x <y>', "c@r.k")).toBe('"Evil Bcc: x y via Kanbo" <c@r.k>');
     expect(fromHeader("", "c@r.k")).toBe('"A Kanbo user via Kanbo" <c@r.k>');
+    expect(fromHeader("Ｍｅｇ＠ｅｖｉｌ．ｃｏｍ\u00ad", "c@r.k")).toBe('"Meg evil.com via Kanbo" <c@r.k>');
+    expect(fromHeader("https：／／bad.example‹x›", "c@r.k")).toBe('"https bad.example x via Kanbo" <c@r.k>');
   });
   it("thread headers keep only valid Message-IDs, at most 10", () => {
     const ids = Array.from({ length: 12 }, (_, i) => `<id${i}@x.com>`);

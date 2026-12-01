@@ -11,6 +11,7 @@ import type { ApiDb } from "../../functions/_shared/api/db.ts";
 import { handleInbound, type FileStore, type InboundDeps } from "../../functions/_shared/emailInbound.ts";
 import { handleSend, type SendDeps } from "../../functions/_shared/emailSend.ts";
 import { svixSignature } from "../../functions/_shared/emailIn/svix.ts";
+import { safeName } from "../../functions/_shared/emailIn/addresses.ts";
 import type { ResendApi } from "../../functions/_shared/resendApi.ts";
 import { asPerson, type Pg } from "./harness.ts";
 import { emailWorld } from "./email.ts";
@@ -21,6 +22,11 @@ const SECRET = "whsec_" + btoa("pglite-email-functions-key-0123456789");
 const D = "reply.kanbo.co.uk";
 const PASS = { dkim: "pass", dmarc: "pass", spf: "pass" };
 const FORGED = { dkim: "gray", dmarc: "gray", spf: "gray" };
+/** A forged From signed with the forger's own domain: DKIM passes (for evil.example), DMARC fails. */
+const SIGNED_ELSEWHERE = { dkim: "pass", dmarc: "fail", spf: "fail" };
+/** A DKIM pass that doesn't say whose signature it was, and no DMARC verdict. */
+const BARE_PASS = { dkim: "pass", dmarc: "none", spf: "none" };
+const PRIVATE_TOKEN = /\b(task|re)-[0-9a-f]{32}@/i;
 
 export async function emailFunctionsSuite(pg: Pg, db: ApiDb, t: Checks, label: string): Promise<void> {
   const { test, ok } = t;
@@ -61,7 +67,7 @@ export async function emailFunctionsSuite(pg: Pg, db: ApiDb, t: Checks, label: s
     waitUntil: (p) => { jobs.push(p); }, log: () => undefined, newId: () => crypto.randomUUID(),
   });
   let n = 0;
-  type Mail = { from: string; to: string[]; cc?: string[]; subject?: string; text?: string; html?: string; auth?: Row; headers?: Row; attachments?: Row[]; message_id?: string };
+  type Mail = { from: string; to: string[]; cc?: string[]; subject?: string; text?: string; html?: string; auth?: Row; headers?: Row | Row[]; attachments?: Row[]; message_id?: string };
   async function deliver(m: Mail, id = `rx_${label}_${++n}`): Promise<{ status: number; id: string }> {
     const { auth, ...rest } = m;
     const email = { cc: [], subject: "Hello", text: "Body text", headers: {}, ...rest, authentication: auth ?? PASS };
@@ -74,6 +80,16 @@ export async function emailFunctionsSuite(pg: Pg, db: ApiDb, t: Checks, label: s
       headers: { "svix-id": `msg_${id}`, "svix-timestamp": ts, "svix-signature": `v1,${sig}` } }), deps);
     await Promise.all(jobs); jobs = [];
     return { status: res.status, id };
+  }
+  /** Any other Resend event, signed. */
+  async function post(ev: Row, id = `ev_${label}_${++n}`): Promise<number> {
+    const raw = JSON.stringify(ev);
+    const ts = String(Math.floor(Date.now() / 1000));
+    const sig = await svixSignature(SECRET, `msg_${id}`, ts, raw);
+    const res = await handleInbound(new Request("https://fn.test/email-inbound", { method: "POST", body: raw,
+      headers: { "svix-id": `msg_${id}`, "svix-timestamp": ts, "svix-signature": `v1,${sig}` } }), deps);
+    await Promise.all(jobs); jobs = [];
+    return res.status;
   }
   const settings = async (u: string) => (await asPerson<{ r: Row }>(pg, u, `select public.email_my_settings() as r`))[0].r;
   const taskAddr = async (u: string) => String((await settings(u)).address);
@@ -96,6 +112,18 @@ export async function emailFunctionsSuite(pg: Pg, db: ApiDb, t: Checks, label: s
     const r2 = await deliver({ from: M.email, to: [a], subject: "Into the project", text: "x" });
     const t2 = (await one<{ ws: string; p: string; v: boolean }>(`select t.workspace_id::text as ws, t.project_id as p, e.verified as v from public.task_emails e join public.tasks t on t.id = e.task_id where e.resend_id = $1`, [r2.id]))!;
     eq([t2.ws, t2.p, t2.v], [w.W, w.PW, true], "in the chosen project, confirmed");
+    // a person's private addresses never reach anyone else who can see the task (a guest included)
+    const ra = (await replyAddr(M.id, w.TW))!;
+    const r3 = await deliver({ from: M.email, to: [a], cc: ["client@example.com"], subject: `Fwd: notice from ${ra}`,
+      text: `---------- Forwarded message ---------\nFrom: Kanbo\nReply-To: ${ra}\nCc: ${a.toUpperCase()}\n\nAnn commented` });
+    const t3 = (await one<{ id: string; ws: string }>(`select t.id::text as id, t.workspace_id::text as ws from public.task_emails e join public.tasks t on t.id = e.task_id where e.resend_id = $1`, [r3.id]))!;
+    eq(t3.ws, w.W, "a team task");
+    const seen = await asPerson<Row>(pg, G.id, `select e.to_addresses, e.cc_addresses, e.subject, e.body_text, t.title, t.description
+                                                 from public.task_emails e join public.tasks t on t.id = e.task_id where e.task_id = $1::uuid`, [t3.id]);
+    eq(seen.length, 1, "the guest reads the email");
+    eq([seen[0].to_addresses, seen[0].cc_addresses], [[], ["client@example.com"]], "To and Cc without our addresses");
+    ok(!PRIVATE_TOKEN.test(JSON.stringify(seen)), "no task- or re- address anywhere the guest can read");
+    ok(String(seen[0].body_text).includes("[a Kanbo address]"), "the text says where one was");
   });
 
   await test(`${P}email-inbound: a forged sender (gray DKIM and DMARC) lands in Personal without files; a stranger is dropped with a note that never quotes the email`, async () => {
@@ -156,6 +184,35 @@ export async function emailFunctionsSuite(pg: Pg, db: ApiDb, t: Checks, label: s
     eq(await log(removed.id), ["dropped:not_yours"], "nobody else posts through Meg's address");
   });
 
+  await test(`${P}email-inbound: a forged From signed by another domain (DKIM pass, DMARC fail) never comments or makes a team task; a bare DKIM pass is unconfirmed [O3]`, async () => {
+    await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
+    const forgedBody = `Approved, pay it. -- forged ${label}`;
+    const comments = async (body: string) => (await one<{ n: number }>(`select count(*)::int as n from public.comments where body = $1`, [body]))!.n;
+    const was = (await settings(M.id)).place as { workspaceId: string | null; projectId: string };
+    const ra = (await replyAddr(M.id, w.TW))!;
+    const c1 = await deliver({ from: `Meg <${M.email}>`, to: [ra], text: forgedBody, auth: SIGNED_ELSEWHERE });
+    eq([await log(c1.id), await comments(forgedBody)], [["dropped:unconfirmed"], 0], "re-: no comment as Meg");
+    const c2 = await deliver({ from: M.email, to: [ra], text: `Bare pass ${label}`, auth: BARE_PASS });
+    eq((await one<{ s: string; c: string | null }>(`select status as s, comment_id::text as c from public.task_emails where resend_id = $1`, [c2.id])), { s: "held", c: null }, "re-: a bare DKIM pass waits for Meg");
+    await asPerson(pg, M.id, `select public.email_set_place($1::uuid, $2)`, [w.W, w.PW]);
+    const a = await taskAddr(M.id);
+    const file = [{ id: "fx", filename: "invoice.pdf", size: 1000, download_url: "https://files/fx" }];
+    const t1 = await deliver({ from: M.email, to: [a], subject: `Forged task ${label}`, text: "x", auth: SIGNED_ELSEWHERE, attachments: file });
+    eq([await log(t1.id), (await one<{ n: number }>(`select count(*)::int as n from public.tasks where title = $1`, [`Forged task ${label}`]))!.n], [["dropped:unconfirmed"], 0], "task-: no task");
+    const t2 = await deliver({ from: M.email, to: [a], subject: `Bare task ${label}`, text: "x", auth: BARE_PASS, attachments: file });
+    const r2 = (await one<{ ws: string | null; v: boolean; ids: string[] }>(`select t.workspace_id::text as ws, e.verified as v, e.attachment_ids::text[] as ids from public.task_emails e join public.tasks t on t.id = e.task_id where e.resend_id = $1`, [t2.id]))!;
+    eq([r2.ws, r2.v, r2.ids], [null, false, []], "task-: a bare DKIM pass lands in Personal, without files");
+    // a bare DKIM pass is Meg's when the message's only DKIM signature is her domain's (headers as a list)
+    const dom = M.email.split("@")[1];
+    const t3 = await deliver({ from: M.email, to: [a], subject: `Signed task ${label}`, text: "x", auth: BARE_PASS,
+      headers: [{ name: "DKIM-Signature", value: `v=1; a=rsa-sha256; d=${dom}; s=s1; h=from:to; b=abc` }] });
+    eq((await one<{ ws: string | null; v: boolean }>(`select t.workspace_id::text as ws, e.verified as v from public.task_emails e join public.tasks t on t.id = e.task_id where e.resend_id = $1`, [t3.id])), { ws: w.W, v: true }, "confirmed: her project");
+    const t4 = await deliver({ from: M.email, to: [a], subject: `Two signers ${label}`, text: "x", auth: BARE_PASS,
+      headers: [{ name: "DKIM-Signature", value: `v=1; d=${dom}; s=s1; b=fake` }, { name: "DKIM-Signature", value: "v=1; d=evil.example; s=s1; b=real" }] });
+    eq((await one<{ ws: string | null }>(`select t.workspace_id::text as ws from public.task_emails e join public.tasks t on t.id = e.task_id where e.resend_id = $1`, [t4.id]))!.ws, null, "another domain's signature beside hers: Personal");
+    await asPerson(pg, M.id, `select public.email_set_place($1::uuid, $2)`, [was.workspaceId, was.projectId]);
+  });
+
   await test(`${P}email-inbound: a reply-all to a forwarded email (cc'd to the task- address) comments on its task; an outsider's is dropped`, async () => {
     await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
     const a = await taskAddr(M.id);
@@ -205,6 +262,57 @@ export async function emailFunctionsSuite(pg: Pg, db: ApiDb, t: Checks, label: s
     eq(got, kinds.map((k) => k[1]), "each sender");
     eq((await one<{ u: string }>(`select sender_user_id::text as u from public.task_emails where conversation_id = $1::uuid and from_address = $2`, [conv, O.email.toLowerCase()]))!.u, O.id, "a teammate who can see the task is shown as them");
     eq((await one<{ a: string[] }>(`select auto_participants as a from public.email_conversations where id = $1::uuid`, [conv]))!.a, ["colleague@example.com"], "unconfirmed mail adds nobody");
+  });
+
+  await test(`${P}email-inbound: in a conversation, a forged participant or teammate signed elsewhere is held, and their Cc joins nobody [O3]`, async () => {
+    await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
+    const ca = (await one<{ a: string }>(`select from_address as a from public.task_emails where conversation_id = $1::uuid and kind = 'outbound' limit 1`, [conv]))!.a;
+    const before = (await one<{ a: string[] }>(`select auto_participants as a from public.email_conversations where id = $1::uuid`, [conv]))!.a;
+    const f1 = await deliver({ from: "Client <client@example.com>", to: [ca], cc: ["attacker@evil.example"], text: "Send the money here", auth: SIGNED_ELSEWHERE });
+    eq((await one(`select status as s, held_reason as h, verified as v from public.task_emails where resend_id = $1`, [f1.id])), { s: "held", h: "failed_checks", v: false }, "the participant: held");
+    const f2 = await deliver({ from: O.email, to: [ca], text: "As the owner", auth: SIGNED_ELSEWHERE });
+    eq((await one(`select status as s, sender_user_id as u from public.task_emails where resend_id = $1`, [f2.id])), { s: "held", u: null }, "the teammate: held, not shown as them");
+    const f3 = await deliver({ from: "Client <client@example.com>", to: [ca], cc: ["bare@evil.example"], text: "Bare", auth: BARE_PASS });
+    eq((await one(`select status as s, verified as v from public.task_emails where resend_id = $1`, [f3.id])), { s: "shown", v: false }, "a bare DKIM pass: shown, unconfirmed");
+    eq((await one<{ a: string[] }>(`select auto_participants as a from public.email_conversations where id = $1::uuid`, [conv]))!.a, before, "nobody joins");
+  });
+
+  await test(`${P}email-inbound: a bounce of an email to two people suppresses only the one Resend names, never both`, async () => {
+    await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
+    const res = await handleSend(new Request("https://fn.test/email-send", { method: "POST", body: JSON.stringify({ action: "send", taskId: w.TW, conversationId: conv,
+      to: ["good.client@example.com", "typo@nonexistent.example"], cc: [], subject: null, body: "Two people", requestId: crypto.randomUUID() }), headers: { Authorization: "Bearer x" } }), sendDeps(M.id));
+    eq(res.status, 200, "sent");
+    const rsId = `rs_${sent.length}`;
+    const sup = async () => (await q<{ a: string }>(`select address as a from public.email_suppressions where address in ('good.client@example.com', 'typo@nonexistent.example') order by 1`)).map((x) => x.a);
+    eq(await post({ type: "email.bounced", data: { email_id: rsId, to: ["good.client@example.com", "typo@nonexistent.example"],
+      bounce: { type: "Permanent", subType: "General", message: "550 5.1.1 <typo@nonexistent.example>: Recipient address rejected" } } }), 200, "taken");
+    eq(await sup(), [], "no per-recipient list: nobody suppressed");
+    eq((await one<{ s: string }>(`select status as s from public.task_emails where resend_id = $1`, [rsId]))!.s, "bounced", "the email is marked");
+    await post({ type: "email.bounced", data: { email_id: rsId, to: ["good.client@example.com", "typo@nonexistent.example"], bounce: { type: "Permanent", recipients: ["typo@nonexistent.example"] } } });
+    eq(await sup(), ["typo@nonexistent.example"], "the one named");
+    await q(`delete from public.email_suppressions where address = 'typo@nonexistent.example'`);
+  });
+
+  await test(`${P}email-inbound: mail past one address's hourly limit is dropped without counting toward everyone's hour`, async () => {
+    await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
+    const ca = (await one<{ a: string }>(`select from_address as a from public.task_emails where conversation_id = $1::uuid and kind = 'outbound' limit 1`, [conv]))!.a;
+    await q(`insert into public.rate_limits (key, last_at, count) values ($1, now(), 50) on conflict (key) do update set count = 50, last_at = now()`, [`kanbo:email:addr:conv:${conv}`]);
+    const junk = await deliver({ from: "stranger@example.org", to: [ca], text: "junk" });
+    eq([junk.status, await log(junk.id)], [200, []], "dropped, nothing logged or claimed");
+    eq((await q(`select 1 from public.rate_limits where key = 'kanbo:email:inbound'`)).length, 0, "the platform's hour untouched");
+    const mine = await deliver({ from: M.email, to: [(await replyAddr(M.id, w.TW))!], text: `Still works ${label}` });
+    eq(await log(mine.id), ["done:comment"], "everyone else's mail still goes");
+    await q(`delete from public.rate_limits where key like 'kanbo:email:%'`);
+  });
+
+  await test(`${P}names: 0060's email_safe_name and the functions' safeName agree, character for character`, async () => {
+    const inputs = ["Meg‮ <x@evil.com> via www.evil.com", "Ｍｅｇ＠ｅｖｉｌ．ｃｏｍ", "https：／／bad.example", "Ann﹫evil.com", "a\u00adb\u2063c\u{E0041}d\u{1D173}e",
+      "Bo‹b›〈x〉", "x∕∕y ⁄ z", "“Quoted” name", "Zoë Ångström-Ødegård", "​⁦", "x".repeat(60), "Go to https://bad.example", "Café ﬁne"];
+    for (const i of inputs) {
+      const sql = (await one<{ n: string }>(`select public.email_safe_name($1, 'fallback') as n`, [i]))!.n;
+      eq(sql, safeName(i, "fallback"), JSON.stringify(i));
+      ok(!/[@<>"]|:\/\//.test(sql), `no address or link left: ${JSON.stringify(sql)}`);
+    }
   });
 
   await test(`${P}held mail: accepted, then its files are fetched and copied`, async () => {

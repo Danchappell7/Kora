@@ -2,14 +2,16 @@
 // KANBO — email-inbound's handler (EMAIL-PLAN §3.2). Resend's webhook:
 // email.received, email.bounced, email.complained.
 //
-// 1. POST only; raw body ≤ 256 KB; the Svix signature (else 401, nothing read).
+// 1. POST only; raw body ≤ 256 KB (by Content-Length, then while reading); the Svix
+//    signature (else 401, nothing read).
 //    No secret: 503. 0060 not in: 200 "not installed", no writes.
 // 2. email_config: switched off → each of our addresses logged dropped/off.
 //    Mail to hello@<domain> switches it on (ready_at) the first time [C16].
 //    Not ready yet → logged dropped/not_ready.
 // 3. Each of our addresses (at most 3): parse, resolve the token (unknown ones
-//    are dropped without a log row), the global hourly cap (refused → 503 so
-//    Resend retries [C12]), then claim (Resend id, address) once.
+//    are dropped without a log row), that one address's hourly limit (past it:
+//    dropped without a log row, and not counted below), the global hourly cap
+//    (refused → 503 so Resend retries [C12]), then claim (Resend id, address) once.
 // 4. The email is fetched once from Resend with the reply team's key.
 // 5. decide() (emailIn/decide.ts) and act AS THE PERSON through the API's own
 //    handlers (createTaskWith / createCommentWith under RLS), or record a
@@ -23,7 +25,7 @@ import { ApiFail, pgFailure } from "./api/core.ts";
 import { createCommentWith, createTaskWith } from "./api/handlers.ts";
 import type { RouteContext } from "./api/router.ts";
 import type { ApiPrincipal, Tx, UserDb } from "./api/types.ts";
-import { ourAddresses, parseFrom, parseLocal, validMessageId } from "./emailIn/addresses.ts";
+import { bareAddress, hidePrivateAddresses, ourAddresses, parseFrom, parseLocal, validMessageId } from "./emailIn/addresses.ts";
 import { pickAttachments, MAX_FILE_BYTES, MAX_EMAIL_BYTES, CONVERSATION_DAILY_BYTES, type InAttachment, type SkipReason, type Skipped } from "./emailIn/attachments.ts";
 import { capText, cleanSubject, htmlToText, stripQuotedHtml, stripReply } from "./emailIn/clean.ts";
 import { decide, type Decision } from "./emailIn/decide.ts";
@@ -103,8 +105,8 @@ function ctxFor(d: InboundDeps, userId: string, ws: string | null, path: string,
 export async function handleInbound(req: Request, d: InboundDeps): Promise<Response> {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   if (!d.webhookSecret) return json({ error: "not configured" }, 503);
-  const raw = await req.text();
-  if (new TextEncoder().encode(raw).length > MAX_WEBHOOK_BYTES) return json({ error: "too large" }, 413);
+  const raw = await readCapped(req, MAX_WEBHOOK_BYTES);
+  if (raw === null) return json({ error: "too large" }, 413);
   const v = await verifySvix(raw, req.headers, d.webhookSecret, d.now());
   if (!v.ok) return json({ error: "unauthorized" }, 401);
   let ev: { type?: unknown; data?: Row };
@@ -121,14 +123,57 @@ export async function handleInbound(req: Request, d: InboundDeps): Promise<Respo
   }
 }
 
+/**
+ * The body as text, or null past `max` bytes: a declared Content-Length over the limit is refused
+ * before anything is read, and the stream is read with a running count, so an unsigned caller can't
+ * make us hold more than `max` (+ one chunk) in memory before the signature is checked.
+ */
+export async function readCapped(req: Request, max: number): Promise<string | null> {
+  const declared = Number(req.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > max) return null;
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { await reader.cancel().catch(() => undefined); return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.byteLength; }
+  return new TextDecoder().decode(all);
+}
+
+/**
+ * Who a bounce names. Only a list the event itself gives per recipient (bounce.recipients, or
+ * SES-style bouncedRecipients): data.to is every To of the email, and one bad address among
+ * them must not suppress the others. With no list, 0060 suppresses an email's address only when
+ * it had exactly one recipient.
+ */
+export function bouncedAddresses(data: Row): string[] {
+  const b = (data.bounce ?? {}) as Row;
+  const list = Array.isArray(b.recipients) ? b.recipients : Array.isArray(b.bouncedRecipients) ? b.bouncedRecipients
+    : Array.isArray(data.bounced_recipients) ? data.bounced_recipients : [];
+  const out: string[] = [];
+  for (const x of list) {
+    const o = x && typeof x === "object" ? x as Row : null;
+    const a = bareAddress(o ? (o.emailAddress ?? o.email ?? o.address) : x);
+    if (a && !out.includes(a)) out.push(a);
+  }
+  return out.slice(0, 10);
+}
+
 async function bounced(d: InboundDeps, type: string, data: Row): Promise<Response> {
   const id = String(data.email_id ?? data.id ?? "");
   if (!id) return json({ ok: true });
   const b = (data.bounce ?? {}) as Row;
   const kind = String(b.type ?? b.bounceType ?? data.bounce_type ?? "").toLowerCase();
   const permanent = !/transient|soft|temporary/.test(kind);
-  const to = Array.isArray(b.recipients) ? b.recipients : Array.isArray(data.to) ? data.to : [];
-  const addresses = to.map((x) => String(x ?? "").toLowerCase()).filter(Boolean).slice(0, 10);
+  const addresses = bouncedAddresses(data);
   await svc(d, `select public.email_mark_bounced($1, $2, $3, $4, ${arr(5)})`,
     [id, type === "email.complained" ? "complained" : "bounced", String(b.message ?? b.subType ?? kind ?? "").slice(0, 300), permanent,
      JSON.stringify(type === "email.bounced" && addresses.length && permanent ? addresses : [])]);
@@ -136,6 +181,14 @@ async function bounced(d: InboundDeps, type: string, data: Row): Promise<Respons
 }
 
 interface Item { address: string; kind: "task" | "re" | "conv"; res: Resolved; claim: string }
+/** Mail an hour to one of our addresses that counts at all (the per-person and per-conversation limits are lower still). */
+export const PER_ADDRESS_HOURLY = 50;
+/** A rate-limit key for an address that never holds its secret token: the conversation, or the person (and task). */
+function addressKey(r: Resolved): string {
+  if (r.kind === "conv") return `conv:${r.conversationId}`;
+  if (r.kind === "reply") return `re:${r.userId}:${r.taskId}`;
+  return `task:${r.userId}`;
+}
 interface Resolved {
   kind: "task" | "reply" | "conv"; userId: string | null; ownerCanAct: boolean; taskId: string | null; conversationId: string | null;
   workspaceId: string | null; revoked: boolean; place: { workspaceId: string | null; projectId: string }; placeOk: boolean; repliesOn: boolean;
@@ -181,6 +234,9 @@ async function received(d: InboundDeps, data: Row): Promise<Response> {
       await rate(d, "kanbo:email:unresolved", 3600, 5000);   // counted for the log; limits nothing [C12]
       continue;
     }
+    // one address (and one conversation, one person) first: mail past it is dropped without a log row,
+    // and never counts toward the platform's hour, so one leaked address can't stop everyone's mail
+    if (!(await rate(d, `kanbo:email:addr:${addressKey(res)}`, 3600, PER_ADDRESS_HOURLY))) continue;
     if (!(await rate(d, "kanbo:email:inbound", 3600, 2000))) { later = true; continue; }
     const claim = (await one<{ c: string }>(d, `select public.email_claim_inbound($1, $2) as c`, [resendId, a]))!.c;
     if (claim === "busy") { later = true; continue; }
@@ -255,11 +311,11 @@ function addrList(v: unknown): string[] {
 
 export function readEmail(email: Row, meta: Row, from: { address: string; name: string | null }, domain: string, ourSenders: string[]): Mail {
   const headers = headerMap(email.headers ?? meta.headers);
-  const subject = String(email.subject ?? meta.subject ?? "");
+  const subject = hidePrivateAddresses(String(email.subject ?? meta.subject ?? ""), domain);
   const html = typeof email.html === "string" ? email.html : "";
   const plain = typeof email.text === "string" ? email.text : "";
-  const text = plain.trim() ? plain.replace(/\r\n?/g, "\n").trim() : htmlToText(html);
-  const reply = plain.trim() ? stripReply(plain) : stripReply(htmlToText(stripQuotedHtml(html)));
+  const text = hidePrivateAddresses(plain.trim() ? plain.replace(/\r\n?/g, "\n").trim() : htmlToText(html), domain);
+  const reply = hidePrivateAddresses(plain.trim() ? stripReply(plain) : stripReply(htmlToText(stripQuotedHtml(html))), domain);
   const fromDomain = from.address.split("@")[1] ?? "";
   const auth = (email.authentication ?? meta.authentication ?? null) as Row | null;
   const mid = String(email.message_id ?? meta.message_id ?? headers["message-id"] ?? "").trim();
@@ -270,7 +326,7 @@ export function readEmail(email: Row, meta: Row, from: { address: string; name: 
     to: addrList(email.to ?? meta.to), cc: addrList(email.cc ?? meta.cc),
     messageId: validMessageId(mid) ? mid : null,
     threadIds: [...new Set(ids.filter(validMessageId))].slice(-20),
-    auth, trust: senderTrust(auth, fromDomain),
+    auth, trust: senderTrust(auth, fromDomain, email.headers ?? meta.headers),
     automated: automatedKind(headers, from.address, subject, domain, { bodyEmpty: !text.trim(), ourSenders }),
     hasAttachments: Array.isArray(atts) && atts.length > 0,
   };
@@ -353,7 +409,7 @@ async function actOn(d: InboundDeps, it: Item, m: Mail, resendId: string, backgr
       if (dec.action === "hold" && !(await rate(d, `kanbo:email:conv:held:${conv}`, 86400, 20))) return dropped("too_many_held", task);
       const shown = dec.action !== "hold";
       const msg = await record(d, { ...base, kind: "inbound", status: shown ? "shown" : "held", heldReason: shown ? null : dec.reason,
-        taskId: task, conversationId: conv, senderUserId: kanboUser?.canSee ? kanboUser.id : null,
+        taskId: task, conversationId: conv, senderUserId: shown && kanboUser?.canSee ? kanboUser.id : null,   // held: not theirs until confirmed
         bodyText: capText(m.reply || m.text, 50_000), bodyTruncated: (m.reply || m.text).length > 50_000,
         attachmentsPending: m.hasAttachments && (!shown || m.trust === "confirmed"),
         heldUntil: shown ? null : new Date(d.now() + 14 * 86400_000).toISOString() });

@@ -6,16 +6,17 @@
 // where to report abuse.
 // ============================================================
 import { esc } from "./email.ts";
-import { validMessageId } from "./emailIn/addresses.ts";
+import { safeName, validMessageId } from "./emailIn/addresses.ts";
 
 export const DEFAULT_SUPPORT_EMAIL = "hello@kanbo.co.uk";
 export const QUOTE_MAX = 2000;
 
 export interface Quote { name: string | null; date: string | null; text: string | null }
 
-/** `"<name> via Kanbo" <addr>`: the name is cleaned already (email_safe_name); quotes, brackets and line breaks go again. */
+/** `"<name> via Kanbo" <addr>`: the name is cleaned already (email_safe_name), and cleaned the same way again here
+ *  (look-alikes, invisible characters, addresses, links), then quotes, brackets and line breaks go. */
 export function fromHeader(name: string, addr: string): string {
-  const n = String(name ?? "").replace(/["<>\r\n\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "A Kanbo user";
+  const n = safeName(name, "").replace(/["<>\r\n\\]/g, " ").replace(/\s+/g, " ").trim() || "A Kanbo user";
   return `"${n} via Kanbo" <${addr}>`;
 }
 

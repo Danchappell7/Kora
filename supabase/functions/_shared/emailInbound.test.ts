@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { handleInbound, type InboundDeps } from "./emailInbound.ts";
+import { bouncedAddresses, handleInbound, MAX_WEBHOOK_BYTES, readCapped, type InboundDeps } from "./emailInbound.ts";
 import { svixSignature } from "./emailIn/svix.ts";
 import type { ResendApi } from "./resendApi.ts";
 
@@ -49,6 +49,7 @@ async function signed(body: unknown, opts: { secret?: string; ts?: number } = {}
   const sig = await svixSignature(opts.secret ?? SECRET, "msg_1", ts, raw);
   return new Request("https://fn/email-inbound", { method: "POST", body: raw, headers: { "svix-id": "msg_1", "svix-timestamp": ts, "svix-signature": `v1,${sig}` } });
 }
+function endless2() { return new ReadableStream<Uint8Array>({ pull(c) { c.enqueue(new Uint8Array(64 * 1024)); } }); }
 const received = (to: string[], extra: Record<string, unknown> = {}) => ({ type: "email.received", data: { email_id: "e1", from: "Ann <ann@example.com>", to, ...extra } });
 
 describe("email-inbound: the door", () => {
@@ -119,12 +120,46 @@ describe("email-inbound: the door", () => {
     const w = world();
     await handleInbound(await signed({ type: "email.bounced", data: { email_id: "rs_1", to: ["Bo@x.com"], bounce: { type: "Permanent", message: "no such user" } } }), w.deps);
     const b = w.calls.find((c) => /email_mark_bounced/.test(c.sql))!;
-    expect(b.params).toEqual(["rs_1", "bounced", "no such user", true, JSON.stringify(["bo@x.com"])]);
+    // no per-recipient list: no addresses (0060 suppresses an email's only recipient itself)
+    expect(b.params).toEqual(["rs_1", "bounced", "no such user", true, JSON.stringify([])]);
     await handleInbound(await signed({ type: "email.bounced", data: { email_id: "rs_2", bounce: { type: "Transient" } } }), w.deps);
     expect(w.calls.filter((c) => /email_mark_bounced/.test(c.sql))[1].params[3]).toBe(false);
     await handleInbound(await signed({ type: "email.complained", data: { email_id: "rs_3" } }), w.deps);
     expect(w.calls.filter((c) => /email_mark_bounced/.test(c.sql))[2].params[1]).toBe("complained");
     const r = await handleInbound(await signed({ type: "email.opened", data: {} }), w.deps);
     expect((await r.json()).ignored).toBe("email.opened");
+  });
+  it("a bounce names only the recipients its event lists, never every To of the email", async () => {
+    expect(bouncedAddresses({ to: ["good@x.com", "typo@y.com"], bounce: { type: "Permanent", message: "550 typo@y.com unknown" } })).toEqual([]);
+    expect(bouncedAddresses({ to: ["good@x.com", "typo@y.com"], bounce: { recipients: ["Typo <TYPO@y.com>"] } })).toEqual(["typo@y.com"]);
+    expect(bouncedAddresses({ bounce: { bouncedRecipients: [{ emailAddress: "a@b.com" }, { emailAddress: "a@b.com" }, { emailAddress: "not an address" }] } })).toEqual(["a@b.com"]);
+    const w = world();
+    await handleInbound(await signed({ type: "email.bounced", data: { email_id: "rs_9", to: ["good@x.com", "typo@y.com"], bounce: { type: "Permanent" } } }), w.deps);
+    expect(w.calls.find((c) => /email_mark_bounced/.test(c.sql))!.params[4]).toBe("[]");
+  });
+  it("a body over the limit is refused by its Content-Length, or while it's read, before the signature is checked", async () => {
+    const big = new Request("https://fn/email-inbound", { method: "POST", body: "x", headers: { "content-length": String(MAX_WEBHOOK_BYTES + 1) } });
+    expect(await readCapped(big, MAX_WEBHOOK_BYTES)).toBeNull();
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull(c) { pulled++; c.enqueue(new Uint8Array(64 * 1024)); } });
+    const streamed = new Request("https://fn/email-inbound", { method: "POST", body: endless, duplex: "half" } as RequestInit);
+    expect(await readCapped(streamed, MAX_WEBHOOK_BYTES)).toBeNull();
+    expect(pulled).toBeLessThan(10);
+    expect(await readCapped(new Request("https://fn", { method: "POST", body: "héllo" }), 10)).toBe("héllo");
+    const w = world();
+    const res = await handleInbound(new Request("https://fn/email-inbound", { method: "POST", body: endless2(), duplex: "half" } as RequestInit), w.deps);
+    expect(res.status).toBe(413);
+    expect(w.calls).toEqual([]);
+  });
+  it("one address past its hourly limit: dropped without a log row, and never counted toward the platform's hour [C12]", async () => {
+    const w = world();
+    const svc = w.deps.db.service as { query: (sql: string, p?: unknown[]) => Promise<unknown[]> };
+    const inner = svc.query.bind(svc);
+    svc.query = async (sql: string, p: unknown[] = []) => (/api_rate_hit/.test(sql) && String(p[0]).startsWith("kanbo:email:addr:") ? (w.calls.push({ sql, params: p }), [{ allowed: false }]) : inner(sql, p));
+    expect((await handleInbound(await signed(received([`task-${TOK}@${D}`])), w.deps)).status).toBe(200);
+    const keys = w.calls.filter((c) => /api_rate_hit/.test(c.sql)).map((c) => c.params[0]);
+    expect(keys).toEqual([`kanbo:email:addr:task:${U}`]);
+    expect(w.calls.some((c) => /email_claim_inbound|email_finish_inbound/.test(c.sql))).toBe(false);
+    expect(keys.join()).not.toContain(TOK);
   });
 });

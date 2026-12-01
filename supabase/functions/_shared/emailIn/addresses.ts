@@ -15,11 +15,21 @@ export function validMessageId(s: unknown): boolean {
   return typeof s === "string" && MSGID_RE.test(s);
 }
 
-/** 0060's email_safe_name(): no controls, bidi or zero-width characters, addresses, links or "via"; ≤ 40. */
+/** Format characters that draw nothing (0060's email_safe_name removes the same set). */
+export const INVISIBLE_RE = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]|\ud834[\udd73-\udd7a]|\udb40[\udc00-\udfff]/g;
+/** Look-alikes of @ : / < > " that NFKC leaves alone (0060's email_safe_name: the same set). */
+export const LOOKALIKE_RE = /[\u02c2\u02c3\u2039\u203a\u2044\u2215\u2236\u2329\u232a\u27e8\u27e9\u29f8\u3008\u3009\u201c\u201d\u201e\u201f\u02d0\ua789]/g;
+
+/**
+ * 0060's email_safe_name(): NFKC first (so full-width and other compatibility forms of @, :// and
+ * brackets become the plain ones), then no controls, invisible format characters, look-alikes,
+ * addresses, links or "via"; ≤ 40.
+ */
 export function safeName(text: unknown, fallback: string): string {
-  let s = String(text ?? "");
+  let s = String(text ?? "").normalize("NFKC");
   s = s.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
-  s = s.replace(/[​-‏‪-‮⁠⁦-⁩﻿]/g, "");
+  s = s.replace(INVISIBLE_RE, "");
+  s = s.replace(LOOKALIKE_RE, " ");
   s = s.replace(/:\/\//g, " ").replace(/www\./gi, " ").replace(/\bvia\b/gi, " ").replace(/[@"<>;,]/g, " ");
   s = s.replace(/\s+/g, " ").trim().slice(0, 40).trim();
   return s || fallback;
@@ -58,6 +68,17 @@ export function ourAddresses(data: { to?: unknown; cc?: unknown; bcc?: unknown; 
     }
   }
   return out.slice(0, 3);
+}
+
+/**
+ * Someone's private routing addresses (task-… and re-…) at our domain or under it, as they appear
+ * in an email's text: replaced before anything is stored where others can read it. conv-
+ * addresses are a conversation's shared address and stay.
+ */
+export function hidePrivateAddresses(text: string, domain: string): string {
+  const dom = String(domain ?? "").toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!dom || !text) return text;
+  return text.replace(new RegExp(`\\b(?:task|re)-[0-9a-f]{32}(?:\\+[^@\\s<>"]*)?@(?:[a-z0-9-]+\\.)*${dom}\\b`, "gi"), "[a Kanbo address]");
 }
 
 export type Local = { kind: "task" | "re" | "conv"; token: string } | { kind: "hello" };

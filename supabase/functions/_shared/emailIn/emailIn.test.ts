@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import { svixSignature, verifySvix } from "./svix.ts";
-import { bareAddress, ourAddresses, parseFrom, parseLocal, safeName, validAddress, validMessageId } from "./addresses.ts";
-import { senderTrust } from "./trust.ts";
+import { bareAddress, hidePrivateAddresses, ourAddresses, parseFrom, parseLocal, safeName, validAddress, validMessageId } from "./addresses.ts";
+import { senderTrust, dkimSigners } from "./trust.ts";
 import { automatedKind, headerMap } from "./loops.ts";
 import { decide, type DecideInput } from "./decide.ts";
 import { capText, CUT_NOTE, cleanSubject, htmlToText, stripQuotedHtml, stripReply } from "./clean.ts";
@@ -77,24 +77,68 @@ describe("addresses", () => {
     expect(safeName("x".repeat(60), "f").length).toBe(40);
     expect(safeName("Go to https://bad.example", "f")).toBe("Go to https bad.example");
   });
+  it("safeName: look-alikes of @, :// and brackets, and invisible format characters, go too", () => {
+    expect(safeName("Ｍｅｇ＠ｅｖｉｌ．ｃｏｍ", "f")).toBe("Meg evil.com");
+    expect(safeName("https：／／bad.example", "f")).toBe("https bad.example");
+    expect(safeName("Ann﹫evil.com", "f")).toBe("Ann evil.com");
+    expect(safeName("Bo‹b›〈x〉 x∕∕y", "f")).toBe("Bo b x x y");
+    expect(safeName("a\u00adb\u2063c\u{E0041}d\u{1D173}e", "f")).toBe("abcde");
+    expect(safeName("Zoë Ångström", "f")).toBe("Zoë Ångström");
+  });
+  it("hidePrivateAddresses: task- and re- addresses at our domain (or under it), not conv- ones or anyone else's", () => {
+    const t = `To: task-${"a".repeat(32)}@reply.kanbo.co.uk, RE-${"B".repeat(32)}+x@Reply.Kanbo.co.uk; x@sub.reply.kanbo.co.uk re-${"c".repeat(32)}@a.reply.kanbo.co.uk conv-${"d".repeat(32)}@reply.kanbo.co.uk task-${"e".repeat(32)}@other.com`;
+    expect(hidePrivateAddresses(t, "reply.kanbo.co.uk")).toBe(
+      `To: [a Kanbo address], [a Kanbo address]; x@sub.reply.kanbo.co.uk [a Kanbo address] conv-${"d".repeat(32)}@reply.kanbo.co.uk task-${"e".repeat(32)}@other.com`);
+  });
 });
 
 describe("sender trust [O3]", () => {
-  it("DKIM pass or DMARC pass confirms; gray never does; DMARC fail fails", () => {
-    expect(senderTrust({ dkim: "pass", dmarc: "gray" })).toBe("confirmed");
-    expect(senderTrust({ dkim: "gray", dmarc: "pass" })).toBe("confirmed");
-    expect(senderTrust({ dkim: "gray", dmarc: "gray", spf: "pass" })).toBe("unconfirmed");
-    expect(senderTrust({ dkim: "fail", dmarc: "fail" })).toBe("failed");
-    expect(senderTrust({ dkim: "pass", dmarc: "fail" })).toBe("confirmed");
-    expect(senderTrust({ dkim: "none", dmarc: "none" })).toBe("unconfirmed");
-    expect(senderTrust({ dkim: "processing_failed" })).toBe("unconfirmed");
-    expect(senderTrust(null)).toBe("unconfirmed");
-    expect(senderTrust(undefined)).toBe("unconfirmed");
-    expect(senderTrust({ dkim: { result: "PASS" } })).toBe("confirmed");
+  const SIG = (d: string) => ({ name: "DKIM-Signature", value: `v=1; a=rsa-sha256; c=relaxed/relaxed; d=${d}; s=20230601; h=from:to:subject; bh=x; b=y` });
+  it("DMARC fail fails first, whatever DKIM says (a forger signs with their own domain)", () => {
+    expect(senderTrust({ dkim: "pass", dmarc: "fail" }, "gmail.com")).toBe("failed");
+    expect(senderTrust({ dkim: "pass", dmarc: "fail", spf: "fail" }, "gmail.com", [SIG("gmail.com")])).toBe("failed");
+    expect(senderTrust({ dkim: [{ result: "pass", domain: "gmail.com" }], dmarc: "fail" }, "gmail.com")).toBe("failed");
+    expect(senderTrust({ dkim: "fail", dmarc: "fail" }, "gmail.com")).toBe("failed");
+    expect(senderTrust({ dkim: "fail", dmarc: "FAIL" })).toBe("failed");
   });
-  it("a DKIM pass from another domain doesn't confirm the From", () => {
+  it("DMARC pass confirms; gray, none and nothing never do", () => {
+    expect(senderTrust({ dkim: "gray", dmarc: "pass" }, "gmail.com")).toBe("confirmed");
+    expect(senderTrust({ dkim: "fail", dmarc: "pass" })).toBe("confirmed");
+    expect(senderTrust({ dkim: "gray", dmarc: "gray", spf: "pass" }, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "none", dmarc: "none" }, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "processing_failed" }, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust(null, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust(undefined)).toBe("unconfirmed");
+  });
+  it("a bare DKIM pass names no domain: it confirms nothing on its own", () => {
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "pass", dmarc: "none" }, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust({ dkim: { result: "PASS" } }, "gmail.com")).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "pass" })).toBe("unconfirmed");
+  });
+  it("a bare DKIM pass confirms when every DKIM-Signature is the From domain's, and the headers came as a full list", () => {
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [SIG("gmail.com"), { name: "Subject", value: "x" }])).toBe("confirmed");
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", { "DKIM-Signature": [SIG("gmail.com").value] })).toBe("confirmed");
+    expect(senderTrust({ dkim: "pass" }, "mail.bank.com", [SIG("bank.com")])).toBe("confirmed");
+    // the forger's own valid signature beside a fake one for the From domain
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [SIG("gmail.com"), SIG("evil.example")])).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [SIG("evil.example")])).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [{ name: "DKIM-Signature", value: "v=1; s=x; b=y" }])).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", [])).toBe("unconfirmed");
+    // one string under an object key may be the last of several collapsed into one: not enough
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", { "dkim-signature": SIG("gmail.com").value })).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", { "DKIM-Signature": [SIG("gmail.com").value, SIG("evil.example").value] })).toBe("unconfirmed");
+    expect(senderTrust({ dkim: "pass", dmarc: "gray" }, "gmail.com", null)).toBe("unconfirmed");
+    expect(dkimSigners([SIG("Gmail.com"), SIG("x.org")])).toEqual(["gmail.com", "x.org"]);
+    expect(dkimSigners({ "dkim-signature": "v=1; d=a.com" })).toBeNull();
+  });
+  it("a DKIM verdict that names its domain confirms only an aligned From", () => {
     expect(senderTrust({ dkim: [{ result: "pass", domain: "mailer.evil.com" }] }, "bank.com")).toBe("unconfirmed");
     expect(senderTrust({ dkim: [{ result: "pass", domain: "bank.com" }] }, "mail.bank.com")).toBe("confirmed");
+    expect(senderTrust({ dkim: [{ result: "pass", domain: "bank.com" }] }, null)).toBe("unconfirmed");
+    expect(senderTrust({ dkim: [{ result: "pass", domain: "com" }] }, "bank.com")).toBe("unconfirmed");
+    expect(senderTrust({ dkim: [{ result: "pass", domain: "evilbank.com" }] }, "bank.com")).toBe("unconfirmed");
+    expect(senderTrust({ dkim: [{ result: "pass", domain: "" }] }, "bank.com")).toBe("unconfirmed");
   });
 });
 
