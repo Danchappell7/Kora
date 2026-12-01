@@ -97,6 +97,8 @@ const goalPanel = screen(() => import("./components/goals/GoalPanelHost"));     
 const meetings = screen(() => import("./components/meetings/MeetingsHost"));          // 0056: a meeting, started or opened from anywhere
 // 0049: /link/slack (the Slack app's one-time link). Rare: fetched only when it's opened, never ahead
 const slackLink = chunk(() => import("./components/slack/SlackLinkPage"));
+// 0060: ?email_confirm= (the link Kanbo emails to an extra address). Rare: fetched only when it's opened
+const emailConfirm = chunk(() => import("./components/email/EmailConfirmCard"));
 
 export const TaskDetail = lazyComponent(taskDetail, (m) => m.TaskDetail, "TaskDetail");
 export const CommandPalette = lazyComponent(palette, (m) => m.CommandPalette, "CommandPalette");
@@ -128,6 +130,7 @@ export const TodayWins = lazyComponent(momentum, (m) => m.TodayWins, "TodayWins"
 export const GoalPanelHost = lazyComponent(goalPanel, (m) => m.GoalPanelHost, "GoalPanelHost");
 export const MeetingsHost = lazyComponent(meetings, (m) => m.MeetingsHost, "MeetingsHost");
 export const SlackLinkPage = lazyComponent(slackLink, (m) => m.SlackLinkPage, "SlackLinkPage");
+export const EmailConfirmCard = lazyComponent(emailConfirm, (m) => m.EmailConfirmCard, "EmailConfirmCard");
 
 /** A finger landed on the phone bar's +: fetch the quick add sheet before the tap ends. */
 export function prefetchQuickAdd(): void {

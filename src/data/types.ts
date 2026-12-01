@@ -452,8 +452,12 @@ export interface Attachment {
  *  "doc_mention": someone @mentioned you in a project doc (0047; no task — meta.docId / meta.projectId)
  *  "kudos": someone thanked you for a finished task (0048; detail = their name; meta.kudosId / emoji / note)
  *  "update": a project update was posted, edited to ask you something, or replied to; or a portfolio update was posted
- *    (0054; no task — meta.statusUpdateId / projectId, or meta.portfolioId; detail = who) */
-export type ActivityKind = "created" | "status" | "completed" | "reopened" | "comment" | "deleted" | "assigned" | "mention" | "integration" | "approval" | "doc_mention" | "kudos" | "update" | "meeting";
+ *    (0054; no task — meta.statusUpdateId / projectId, or meta.portfolioId; detail = who)
+ *  "email" … "email_dropped": Email in Kanbo (0060): a reply by email on a task (detail = who), an email waiting on a
+ *    task (detail = its sender's address), your emailed reply to confirm, an email of yours that couldn't be sent
+ *    (detail = to whom; meta.failure), and an email to Kanbo that wasn't added (detail = meta.reason; maybe no task) */
+export type ActivityKind = "created" | "status" | "completed" | "reopened" | "comment" | "deleted" | "assigned" | "mention" | "integration" | "approval" | "doc_mention" | "kudos" | "update" | "meeting"
+  | "email" | "email_held" | "email_reply_held" | "email_failed" | "email_dropped";
 
 /** activity.meta (0047): what an Inbox item points at beyond its task. Parsed by lib/activityMeta. */
 export interface ActivityMeta {
@@ -488,6 +492,13 @@ export interface ActivityMeta {
   meetingPreset?: "team" | "leadership";
   decisions?: number;
   actions?: number;
+  /** Email in Kanbo (0060): which message (task_emails.id) and conversation, who it was from, and why an email
+   *  wasn't added (email_dropped) or couldn't be sent or delivered (email_failed) */
+  emailMessageId?: string;
+  conversationId?: string;
+  from?: string;
+  reason?: "not_your_address" | "unconfirmed" | "cant_see_task" | "cant_comment" | "old_address" | "too_many" | "empty" | "place_unavailable";
+  failure?: "send_failed" | "stuck" | "bounced" | "complained";
 }
 
 export interface Activity {
@@ -612,7 +623,7 @@ export type IconName =
   | "trendingUp" | "check" | "message" | "folder" | "dot" | "settings" | "circle"
   | "grid" | "arrowRight" | "arrowLeft" | "refresh" | "calendarPlus" | "layers" | "trash" | "menu" | "archive"
   | "pulse" | "radar" | "kanbo" | "undo" | "keyboard" | "copy" | "send" | "sliders" | "hourglass" | "sunset" | "notes"
-  | "palette" | "eye" | "alert" | "coffee";
+  | "palette" | "eye" | "alert" | "coffee" | "mail";
 
 /* ============================================================
    0043 — integrations, push, public request forms, plans that follow you.

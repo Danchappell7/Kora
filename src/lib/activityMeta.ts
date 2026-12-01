@@ -7,9 +7,11 @@
      update        { status_update_id, project_id, update_event, update_status, ask, comment_id? }
                    or { portfolio_id, portfolio_update_id, update_event: "portfolio", … }   (0054)
      meeting       { meeting_id, workspace_id, preset, decisions, actions, doc_id, project_id }   (0056)
+     email*        { email_message_id?, conversation_id?, from?, reason?, failure? }               (0060)
    Older rows (and rows a client logs for itself) have none.  [architect]
    ============================================================ */
 import type { ActivityMeta, ApprovalEvent, ApprovalRule, ApprovalStatus, StatusKind } from "../data/types";
+import { EMAIL_DROP_REASONS, EMAIL_FAILURES } from "./emailContract";
 
 const EVENTS = new Set<ApprovalEvent>(["requested", "approved", "changes_requested", "cancelled"]);
 const STATUSES = new Set<ApprovalStatus>(["pending", "approved", "changes_requested", "cancelled"]);
@@ -64,5 +66,14 @@ export function parseActivityMeta(raw: unknown): ActivityMeta | undefined {
     const n = r[k];
     if (typeof n === "number" && Number.isFinite(n) && n >= 0) out[k] = Math.floor(n);
   }
+  // 0060 Email in Kanbo
+  const emailMessageId = str(g("email_message_id", "emailMessageId"));
+  if (emailMessageId) out.emailMessageId = emailMessageId;
+  const conversationId = str(g("conversation_id", "conversationId"));
+  if (conversationId) out.conversationId = conversationId;
+  const from = str(r.from);
+  if (from) out.from = from;
+  if (typeof r.reason === "string" && (EMAIL_DROP_REASONS as readonly string[]).includes(r.reason)) out.reason = r.reason as ActivityMeta["reason"];
+  if (typeof r.failure === "string" && (EMAIL_FAILURES as readonly string[]).includes(r.failure)) out.failure = r.failure as ActivityMeta["failure"];
   return Object.keys(out).length ? out : undefined;
 }

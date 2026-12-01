@@ -1,0 +1,16 @@
+/* ============================================================
+   KANBO — "Confirm your emailed reply" in the Inbox (0060).       [email]
+   ============================================================ */
+.kemr { display: grid; gap: 8px; margin-top: 8px; padding: 10px 12px; border-radius: var(--r-md, 8px); background: var(--fill-1, transparent); }
+.kemr-skel { display: block; height: 40px; border-radius: var(--r-sm, 6px); }
+.kemr-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
+.kemr-note > svg { flex-shrink: 0; margin-top: 2px; }
+.kemr-text {
+  margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--hairline-strong); white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 160px; overflow: auto; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
+}
+.kemr-err { display: flex; align-items: flex-start; gap: 6px; margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--signal, var(--prio-urgent)); }
+.kemr-acts { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 859px) {
+  .kemr-acts > .kbtn { flex: 1 1 auto; min-height: 44px; }
+}

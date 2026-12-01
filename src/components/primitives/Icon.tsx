@@ -74,6 +74,8 @@ const ICONS: Record<IconName, string> = {
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   alert: "M12 3 2 20h20L12 3zM12 10v4M12 17h.01",
   coffee: "M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 2v3M12 2v3",
+  // Email in Kanbo (0060): an envelope
+  mail: "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM22 7.5l-10 6-10-6",
 };
 
 interface IconProps {

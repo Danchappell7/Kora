@@ -102,6 +102,12 @@ export function dependencyCandidates(task: Task, tasks: Task[], query: string, l
  */
 export function activityLine(a: Pick<Activity, "kind" | "detail" | "meta">, knownNames: string[] = []): string {
   const who = a.detail?.trim() || "Someone";
+  // 0060 Email in Kanbo
+  if (a.kind === "email") return `${who} replied by email`;
+  if (a.kind === "email_held") return `An email from ${who} is waiting`;
+  if (a.kind === "email_reply_held") return "Your emailed reply is waiting for you to confirm it";
+  if (a.kind === "email_failed") return a.meta?.failure === "bounced" || a.meta?.failure === "complained" ? `Your email to ${who} couldn't be delivered` : `Your email to ${who} couldn't be sent`;
+  if (a.kind === "email_dropped") return "An email wasn't added";
   if (a.kind === "mention") return `${who} mentioned you`;
   // 0047: "Sana asked for your approval on this task" · "Olive approved this task"
   if (a.kind === "approval") return `${who} ${approvalActivityVerb(a.meta)} this task`;

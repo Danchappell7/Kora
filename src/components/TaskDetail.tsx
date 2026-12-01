@@ -45,6 +45,7 @@ import { CoverPicker } from "./tasks/CoverPicker";
 import { demoAwareBoardSettings, demoCoverAttachments } from "./board/boardDemo";
 import { SlackSourceChip } from "./slack/SlackSourceChip";
 import { OffTag } from "./availability/OffChip";
+import { emailOn, useEmailGate } from "../lib/emailInKanbo";
 
 // 0046: Notion pages on a task, loaded when a task first opens (it renders nothing until it knows there's something to show)
 // (if its code can't be fetched, the task simply shows no Notion section)
@@ -53,6 +54,8 @@ const NotionLinkChip = lazy(() => import("./NotionLinkChip").then((m) => ({ defa
 const ApprovalPanel = lazy(() => import("./approvals/ApprovalPanel").then((m) => ({ default: m.ApprovalPanel }), () => ({ default: () => null })));
 // 0048: kudos on a teammate's finished team task (or what you got on your own), with lib/momentum (if its code can't be fetched, none)
 const TaskKudos = lazy(() => import("./momentum/TaskKudos").then((m) => ({ default: m.TaskKudos }), () => ({ default: () => null })));
+// 0060: Email in Kanbo, mounted only while its gate is on (lib/emailInKanbo); if its code can't be fetched, no section
+const TaskEmailSection = lazy(() => import("./email/TaskEmailSection").then((m) => ({ default: m.TaskEmailSection }), () => ({ default: () => null })));
 
 const REACTION_EMOJIS = ["👍", "❤️", "🎉", "👀", "✅", "🚀"];
 const RECUR_LABEL: Record<Recurrence, string> = { none: "Doesn't repeat", daily: "Daily", weekdays: "Every weekday", weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly" };
@@ -874,6 +877,8 @@ export interface TaskDetailProps {
   onSaveAsTemplate?: (taskId: string) => void;
   /** 0052: the goals this task serves ("Serves", a property row of chips that open the goal) */
   goalRow?: (task: Task) => ReactNode;
+  /** 0060: "Switch it on in Settings › Email" in the Email section (a business's owner, when it's off there) */
+  onOpenEmailSettings?: () => void;
 }
 
 /** A task opened from inside the panel (a sub-task, a blocker, the parent)
@@ -943,7 +948,7 @@ export function TaskDetail(props: TaskDetailProps) {
   );
 }
 
-function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, taskId, tasks, tags, activity, members, currentUserId, onClose, onToggle, onPatch, onDelete, onDuplicate, onArchive, onUnarchive, onAddDependency, onRemoveDependency, onToggleSubtask, onAddSubtask, onCreateTag, onDeleteTag, onAddComment, onFocus, onStartFocus, onOpenTask, onOpenProject, projects = [], onToggleFollow, onToggleTaskReaction, onToggleCollaborator, customFields = [], onCreateCustomField, onDeleteCustomField, sections = [], onCreateSection, onConvertComment, readOnly = false, canComment = true, canAttach: canAttachProp, people: canSee, reviewers, canMoveTo, audienceNote, notionClosed = false, ai, onApprovalsChange, onSaveAsTemplate, goalRow }: TaskDetailProps & {
+function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, taskId, tasks, tags, activity, members, currentUserId, onClose, onToggle, onPatch, onDelete, onDuplicate, onArchive, onUnarchive, onAddDependency, onRemoveDependency, onToggleSubtask, onAddSubtask, onCreateTag, onDeleteTag, onAddComment, onFocus, onStartFocus, onOpenTask, onOpenProject, projects = [], onToggleFollow, onToggleTaskReaction, onToggleCollaborator, customFields = [], onCreateCustomField, onDeleteCustomField, sections = [], onCreateSection, onConvertComment, readOnly = false, canComment = true, canAttach: canAttachProp, people: canSee, reviewers, canMoveTo, audienceNote, notionClosed = false, ai, onApprovalsChange, onSaveAsTemplate, goalRow, onOpenEmailSettings }: TaskDetailProps & {
   task: Task;
   panelRef: RefObject<HTMLDivElement>;
   liveTasksRef: MutableRefObject<Task[]>;
@@ -1019,6 +1024,9 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   const descBase = useRef(task.description ?? "");
   const descFocused = useRef(false);
   const [files, setFiles] = useState<Attachment[]>([]);
+  // 0060: Email in Kanbo (nothing at all while its gate is shut) and the comments that came by email
+  const emailShown = emailOn(useEmailGate());
+  const [viaEmail, setViaEmail] = useState<ReadonlySet<string>>(() => new Set());
   // 0047: realtime says this task's approvals (or someone's review) changed → the panel reloads.
   // Reviewer rows arrive without a task id, so those bump it too (cheap: one small read).
   const [approvalTick, setApprovalTick] = useState(0);
@@ -2241,6 +2249,13 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
           </Suspense>
         )}
 
+        {/* ================= email (0060): made from an email, conversations with people outside Kanbo ================= */}
+        {emailShown && (
+          <Suspense fallback={null}>
+            <TaskEmailSection taskId={task.id} currentUserId={currentUserId} files={files} onViaEmail={setViaEmail} onOpenEmailSettings={onOpenEmailSettings} />
+          </Suspense>
+        )}
+
         {/* ================= activity: comments, history and notifications, oldest first ================= */}
         {timeline.length > 0 && (
           <section className="ktd-sec" aria-labelledby={`${uid}-activity`}>
@@ -2273,7 +2288,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                   <div key={item.id} className="ktd-c" data-depth={item.depth}>
                     <Avatar id={c.authorId} size={item.depth ? 20 : 24} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{stamp(c.createdAt)}</div>
+                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{stamp(c.createdAt)}</div>
                       {editingComment === c.id ? (
                         <div style={{ marginTop: 4 }}>
                           {/* eslint-disable-next-line jsx-a11y/no-autofocus */}

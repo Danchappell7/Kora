@@ -1,6 +1,7 @@
 /* ============================================================
    KANBO — Settings: one sectioned sheet.
    Profile · Appearance · Notifications · Calendar & integrations ·
+   Email (0060, only while it's on) · Developers ·
    Workspace (admins) · Billing · Tags · Shortcuts · Data · Account.
    Calendar & integrations also carries the private calendar feed (f7) and
    Slack for team workspaces (f6); Notifications carries push and the
@@ -35,6 +36,8 @@ import { CalendarAccountsPanel, CalendarFeedPanel, InstallPrompt, PushSettingsPa
 import type { DevWorkspace } from "./settings";
 import { disablePushEverywhere, isPushDemo, pushAvailability } from "../lib/push";
 import { NotificationPrefsPanel } from "./settings/NotificationPrefsPanel";
+import type { EmailPlaceGroup } from "./settings/EmailPanel";
+import { emailOn, emailWaiting, useEmailGate } from "../lib/emailInKanbo";
 import type { MomentumPrefs } from "../data/types";
 
 // 0046: loaded when first shown, so the API reference, webhooks and Notion stay out of the first download.
@@ -53,6 +56,8 @@ const DevelopersSection = lazy(() => import("./settings/DevelopersSection").catc
 const NotionPanel = lazy(() => import("./settings/NotionPanel").then((m) => ({ default: m.NotionPanel }), () => notLoaded));
 // 0049: Kanbo for Slack (the Slack app: /kanbo, linked accounts, which workspace it adds to)
 const SlackAppPanel = lazy(() => import("./slack/SlackAppPanel").then((m) => ({ default: m.SlackAppPanel }), () => notLoaded));
+// 0060: Email in Kanbo (its tab shows only while the gate is on: lib/emailInKanbo)
+const EmailPanel = lazy(() => import("./settings/EmailPanel").then((m) => ({ default: m.EmailPanel }), () => notLoaded));
 
 const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them", "she/they", "he/they", "ze/zir"];
 
@@ -81,7 +86,7 @@ type CalendarSettings = {
 };
 
 export type ThemeChoice = "light" | "dark" | "system";
-export type SettingsSection = "profile" | "appearance" | "notifications" | "calendar" | "developers" | "workspace" | "billing" | "tags" | "shortcuts" | "data" | "account";
+export type SettingsSection = "profile" | "appearance" | "notifications" | "calendar" | "email" | "developers" | "workspace" | "billing" | "tags" | "shortcuts" | "data" | "account";
 
 const THEMES: SegmentedOption<ThemeChoice>[] = [
   { value: "light", label: "Light", icon: "sun" }, { value: "dark", label: "Dark", icon: "moon" }, { value: "system", label: "System", icon: "settings" },
@@ -114,6 +119,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: IconName; sep?: bool
   { id: "appearance", label: "Appearance", icon: "sun" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "calendar", label: "Calendar & integrations", icon: "calendar" },
+  { id: "email", label: "Email", icon: "mail" },
   { id: "developers", label: "Developers", icon: "command" },
   { id: "workspace", label: "Workspace", icon: "briefcase", sep: true },
   { id: "billing", label: "Billing", icon: "zap", sep: true },
@@ -153,7 +159,7 @@ const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(n
 
 export function SettingsModal({ open, onClose, initial, email, color, onUpload, onSave, onExport, onDeleteAccount, notifyPrefs = {}, onSaveNotifyPrefs, appearance, onChangeAppearance, theme, onChangeTheme,
   section, onSection, renderWorkspace, tagsPanel, calendar, slack, notion, developers, billing, onImport, isAdmin, isGuest, onGoPeople, onSignOut,
-  onNotifyPrefsStored, momentum, ownedWithAccess }: {
+  onNotifyPrefsStored, momentum, ownedWithAccess, emailInKanbo }: {
   open: boolean;
   onClose: () => void;
   initial: ProfileDraft;
@@ -217,6 +223,9 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   /** 0058: the team workspaces you own with Project access switched on (Delete account says whoever takes
    *  one over sees every project there, Private ones included) */
   ownedWithAccess?: string[];
+  /** 0060 Settings › Email: shown only while Email in Kanbo is on (a platform admin also sees it while it waits
+   *  for its first test email). Personal plus these places for forwarded mail; the businesses you own. */
+  emailInKanbo?: { isAdmin?: boolean; places: EmailPlaceGroup[]; ownedBusinesses: { id: string; name: string }[] };
 }) {
   const auth = useAuth();
   const uid = auth.user?.id ?? null;
@@ -229,8 +238,11 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   const askFrom = useRef<HTMLElement | null>(null);
 
   /* ---------- which section ---------- */
+  const emailGate = useEmailGate();
+  const emailShown = !!emailInKanbo && (emailOn(emailGate) || (!!emailInKanbo.isAdmin && emailWaiting(emailGate)));
   const available = SECTIONS.filter((s) => (s.id !== "workspace" || (!!isAdmin && !!renderWorkspace && !isGuest))
-    && (s.id !== "developers" || (!!developers && !isGuest)));
+    && (s.id !== "developers" || (!!developers && !isGuest))
+    && (s.id !== "email" || emailShown));
   const [inner, setInner] = useState<SettingsSection>(section ?? DEFAULT_SECTION);
   const wanted = section ?? inner;
   const active: SettingsSection = available.some((s) => s.id === wanted) ? wanted : DEFAULT_SECTION;
@@ -839,6 +851,12 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   const sectionLoading = (what: string) => (
     <p className="kset-loading" role="status"><span className="kspin" aria-hidden="true" />Loading {what}…</p>
   );
+  // 0060: your Kanbo address, where forwarded mail lands, your addresses, replies, and (owners) emailing outsiders
+  const emailSection = () => emailInKanbo ? (
+    <Suspense fallback={sectionLoading("Email")}>
+      <EmailPanel isAdmin={emailInKanbo.isAdmin} places={emailInKanbo.places} ownedBusinesses={emailInKanbo.ownedBusinesses} />
+    </Suspense>
+  ) : null;
   // API keys, the API reference (in place) and webhooks; the reference closes with the section
   const developersSection = () => developers ? (
     <Suspense fallback={sectionLoading("Developers")}>
@@ -1047,6 +1065,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
       case "appearance": return appearanceSection();
       case "notifications": return notificationsSection();
       case "calendar": return calendarSection();
+      case "email": return emailSection();
       case "developers": return developersSection();
       case "workspace": return workspaceSection();
       case "billing": return billingSection();

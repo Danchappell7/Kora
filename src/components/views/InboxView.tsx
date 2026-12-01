@@ -18,6 +18,10 @@
    0056: a meeting's recap (kind "meeting", no task): "Maya shared the
    recap of Foundrise team meeting · 2 decisions · 5 actions" (FYI, in
    "Updates" too); it opens the recap (onOpenMeeting).
+   0060: Email in Kanbo — a reply by email on a task, an email waiting
+   on one, "Confirm your emailed reply" (Post / Discard, while email is
+   on), an email of yours that couldn't be sent, and an email to Kanbo
+   that wasn't added (no task: it opens Settings › Email).
    ============================================================ */
 import { Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import { Icon, EmptyArt, EmptyState, Avatar, Button, DateChip, Kbd, ProjectTile, SectionLabel } from "../primitives";
@@ -38,6 +42,8 @@ import { prefersReducedMotion, useOptionalToast } from "../rituals/shared";
 import { useEntrance } from "../../hooks/useEntrance";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { WorkspaceChip, useGuestRow } from "../businesses/Businesses";
+import { emailSay, isEmailKind, HeldReplyCard } from "../email/emailInbox";
+import { emailOn, useEmailGate } from "../../lib/emailInKanbo";
 
 const KIND_META: Record<ActivityKind, { icon: IconName; verb: string }> = {
   created:   { icon: "plus",    verb: "created" },
@@ -55,6 +61,12 @@ const KIND_META: Record<ActivityKind, { icon: IconName; verb: string }> = {
   kudos:       { icon: "sparkles", verb: "sent you kudos for" },   // 0048: "Theo sent you 👏 for Launch deck — “Great work”"
   update:      { icon: "notes", verb: "posted an update on" },      // 0054: "Sana Rao asked you something in the update on Brand Refresh"
   meeting:     { icon: "users", verb: "shared the recap of" },      // 0056: "Maya Lin shared the recap of Foundrise team meeting"
+  // 0060 Email in Kanbo (emailSay has the sentences)
+  email:            { icon: "mail", verb: "replied by email on" },
+  email_held:       { icon: "mail", verb: "" },
+  email_reply_held: { icon: "mail", verb: "" },
+  email_failed:     { icon: "alert", verb: "" },
+  email_dropped:    { icon: "mail", verb: "" },
 };
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -87,7 +99,7 @@ const REPLY_WORDS = new Set([
    their name quoted as if it were the comment. */
 function actorOf(a: Activity): string | null {
   if (a.kind === "assigned" || a.kind === "mention" || a.kind === "doc_mention") return a.detail?.trim() || "Someone";
-  if (a.kind === "approval" || a.kind === "kudos" || a.kind === "update" || a.kind === "meeting") return a.detail?.trim() || "Someone";
+  if (a.kind === "approval" || a.kind === "kudos" || a.kind === "update" || a.kind === "meeting" || a.kind === "email") return a.detail?.trim() || "Someone";
   if (a.kind !== "comment") return null;
   const d = (a.detail || "").trim();
   if (!d || d === "Someone" || EMAIL_RE.test(d)) return d || "Someone";
@@ -111,6 +123,7 @@ const ACTOR_VERB: Partial<Record<ActivityKind, string>> = {
   kudos: "sent you kudos for",
   update: "posted an update on",
   meeting: "shared the recap of",
+  email: "replied by email on",
 };
 
 /* Work that arrived through a request form reads "New request: {title}",
@@ -346,14 +359,17 @@ export interface InboxViewProps {
   notifyPrefs?: NotifyPrefs;
   /** the quiet line's "Change" (Settings › Notifications) */
   onOpenNotificationSettings?: () => void;
+  /** 0060: an email to Kanbo that wasn't added (no task) opens Settings › Email */
+  onOpenEmailSettings?: () => void;
 }
 
 export function InboxView({
   activity, tasks, onOpen, onArchive, onClearAll,
   currentUserId, members, onReply, canComment, onAcceptToday, onSchedule, onComplete, readOnly, archived, onUnarchive,
   loading, loadError, onRetry, onNewCount, onOpenIntegration, approvals, onOpenDoc, onOpenUpdate, onOpenMeeting,
-  snoozes: snoozesProp, onSnooze, onUnsnooze, notifyPrefs, onOpenNotificationSettings,
+  snoozes: snoozesProp, onSnooze, onUnsnooze, notifyPrefs, onOpenNotificationSettings, onOpenEmailSettings,
 }: InboxViewProps) {
+  const emailShown = emailOn(useEmailGate());
   const entrance = useEntrance();
   const toast = useOptionalToast();
   const narrow = useMediaQuery("(max-width: 560px)");
@@ -638,6 +654,12 @@ export function InboxView({
       onOpenMeeting(a);
       return;
     }
+    if (a.kind === "email_dropped" && !a.taskId) {
+      if (!onOpenEmailSettings || !emailShown) return;
+      forget(row.items);
+      onOpenEmailSettings();
+      return;
+    }
     if (!a.taskId || !taskById.has(a.taskId)) return;
     forget(row.items);
     onOpen(a.taskId);
@@ -740,7 +762,8 @@ export function InboxView({
   };
 
   const taskOf = (a: Activity) => (a.taskId ? taskById.get(a.taskId) : undefined);
-  const canReply = (a: Activity) => { const t = taskOf(a); return !!onReply && !!t && (!canComment || canComment(t)); };
+  // (an email item's inline reply would only be a comment, never an email: open the task instead)
+  const canReply = (a: Activity) => { const t = taskOf(a); return !!onReply && !!t && !isEmailKind(a.kind) && (!canComment || canComment(t)); };
   const isOnToday = (t: Task) => !!t.planToday || onToday.has(t.id);
   // (All businesses: an item on a task in a workspace you're a guest in can be replied to, nothing more)
   const guestRow = useGuestRow();
@@ -907,8 +930,10 @@ export function InboxView({
     const isDoc = a.kind === "doc_mention";
     const isUpdate = a.kind === "update";
     const isMeeting = a.kind === "meeting";
+    // 0060: an email to Kanbo that wasn't added has no task (it's a note, never "gone")
+    const emailNote = a.kind === "email_dropped" && !a.taskId;
     const openable = !!task || (integ && !!onOpenIntegration) || (!!docRoute && !!onOpenDoc) || (isUpdate && !!onOpenUpdate && !!updateItemRoute(a))
-      || (isMeeting && !!onOpenMeeting && !!a.meta?.meetingId);
+      || (isMeeting && !!onOpenMeeting && !!a.meta?.meetingId) || (emailNote && !!onOpenEmailSettings && emailShown);
     const apv = a.kind === "approval" ? approvalInboxLine(a) : null;
     const kudosNote = a.kind === "kudos" && !b ? (a.meta?.note?.trim() || null) : null;
     const excerpt = b ? null : kudosNote ? `“${kudosNote}”` : apv?.quote ? `“${apv.quote}”`
@@ -993,6 +1018,8 @@ export function InboxView({
         ? <><strong>{actor}</strong> {updateVerb(a)} <strong>{a.taskTitle || "a project"}</strong></>
         : isMeeting
         ? <><strong>{actor}</strong> {ACTOR_VERB.meeting} <strong>{a.taskTitle || "a meeting"}</strong></>
+        : isEmailKind(a.kind)
+        ? emailSay(a)
         : a.kind === "kudos" && actor
         ? <><strong>{actor}</strong> sent you {emoji ? <span className="kinbox-emoji">{emoji}</span> : "kudos"} for <strong>{title}</strong></>
         : actor
@@ -1001,7 +1028,7 @@ export function InboxView({
     const style = { "--acts-w": `${Math.max(64, acts.length * 30)}px` } as CSSProperties;
     return (
       <RowFrame key={row.id} role={asItem ? "listitem" : undefined} className="kinbox-row" data-unread={isUnread || undefined} data-cursor={isCursor || undefined}
-        data-open={composing ? true : undefined} data-gone={task || integ || ((isDoc || isUpdate || isMeeting) && openable) ? undefined : true}
+        data-open={composing ? true : undefined} data-gone={task || integ || emailNote || ((isDoc || isUpdate || isMeeting) && openable) ? undefined : true}
         data-child={row.parent ? true : undefined} data-bundle={b ? true : undefined} style={style}
         rowRef={(el) => { if (el) rowEls.current.set(row.id, el); else rowEls.current.delete(row.id); }}
         dragTaskId={task && task.status !== "done" ? task.id : null} dragOrigin={a.id} dragDisabled={!!readOnly || guestRow(task)} dragLabel={title}
@@ -1025,6 +1052,10 @@ export function InboxView({
             {due}
             {narrow && when}
           </div>
+          {/* 0060: "Confirm your emailed reply" — the held text, Post or Discard (only while email is on) */}
+          {a.kind === "email_reply_held" && !b && emailShown && a.meta?.emailMessageId && segment === "inbox" && (
+            <HeldReplyCard messageId={a.meta.emailMessageId} />
+          )}
           {composing && (
             <ReplyComposer state={composing} text={drafts[row.id] ?? ""} to={b ? null : actor} notifies={a.kind === "mention" && !b}
               onChange={(text) => {

@@ -31,7 +31,7 @@ import {
   ImportTasksModal, OnboardingModal, WelcomeModal, QuickCapture, ExtractTasksSheet, ShutdownSheet, WeeklyReview,
   FocusMode, PlannerHost, TrialBanner, UpgradeModal, Paywall, likelyNext, everyScreen, prefetchRoute,
   TourHost, SetupChecklist, HelpMenu, QuickAddSheet, prefetchQuickAdd, TemplateLibrary, SaveAsTemplate, TodayStreak, TodayWins,
-  SlackLinkPage, GroupView, GoalPanelHost, MeetingsHost,
+  SlackLinkPage, EmailConfirmCard, GroupView, GoalPanelHost, MeetingsHost,
 } from "./lazyViews";
 // 0056 meetings: "Run meeting" and the Inbox's recaps ask the host (mounted the first time one's wanted)
 import { requestMeetingOpen, useMeetingRequest } from "./components/meetings/meetingBus";
@@ -48,6 +48,10 @@ import { useBusinessScope } from "./hooks/useBusinessScope";
 import { AllBusinessesToggle, BusinessChipsProvider, WorkspaceMark } from "./components/businesses/Businesses";
 import { canAssignIn, mentionsInWorkspace } from "./lib/businesses";
 import { forgetSlackLink, rememberSlackLink, slackLinkToOpen, slackLinkTokenFromUrl } from "./lib/slackLinkToken";
+import {
+  emailConfirmTokenFromUrl, emailOn, forgetEmailConfirm, loadEmailStatus, pendingEmailConfirm, rememberEmailConfirm, resetEmailGate,
+  useEmailGate, withoutEmailConfirm,
+} from "./lib/emailInKanbo";
 import { canPrefetchAhead, prefetchWhenIdle, whenIdle } from "./lib/lazyLoad";
 import { useAuth } from "./auth/AuthProvider";
 import { useToast } from "./components/Toast";
@@ -339,6 +343,16 @@ export default function App() {
       try { window.history.replaceState(window.history.state, "", "/"); } catch { /* not a browser */ }
     }
     return t;
+  });
+  // 0060: ?email_confirm=… (the link Kanbo emails to an extra address): out of the address bar at once, kept in
+  // this tab until it's answered; shown only once Email in Kanbo says it's on (dropped if it isn't)
+  const [emailConfirm, setEmailConfirm] = useState<string | null>(() => {
+    const t = emailConfirmTokenFromUrl(window.location.href);
+    if (t) {
+      rememberEmailConfirm(t);
+      try { window.history.replaceState(window.history.state, "", withoutEmailConfirm(window.location.href)); } catch { /* not a browser */ }
+    }
+    return t ?? pendingEmailConfirm();
   });
   const [workspace, setWorkspace] = useState<string | null>(store.configured ? null : "ws-foundrise");
   const [view, setView] = useState<TaskView>(() => {
@@ -689,7 +703,8 @@ export default function App() {
     // off) have no task: they're about your own setup, so every inbox shows them.
     // A doc @mention (0047) has no task either: it belongs to its project's workspace.
     const wsOfTask = new Map(tasks.map((t) => [t.id, t.workspaceId ?? null]));
-    return activity.filter((a) => (a.kind === "integration" && a.taskId == null)
+    // (0060: an email to Kanbo that wasn't added is about your own address, like an integration notice)
+    return activity.filter((a) => ((a.kind === "integration" || a.kind === "email_dropped") && a.taskId == null)
       || (a.taskId != null && wsOfTask.has(a.taskId) && wsOfTask.get(a.taskId) === workspace)
       || (a.kind === "doc_mention" && docMentionInWorkspace(a, projects, workspace))
       // 0054: a project update (no task) belongs to its project's workspace (a portfolio's: its portfolio's)
@@ -835,6 +850,19 @@ export default function App() {
 
   // load data once the user is known (immediately in demo mode)
   const authUserId = auth.user?.id ?? null;
+
+  // 0060 Email in Kanbo: asked once per session (and again when Settings opens). Any error, or "off", hides all of
+  // it and nothing else is asked (lib/emailInKanbo; demo mode asks nothing). Signing out or in as someone else asks again.
+  const emailGate = useEmailGate();
+  const emailShown = emailOn(emailGate);
+  useEffect(() => {
+    if (!authUserId) return;
+    void loadEmailStatus();
+    return () => resetEmailGate();
+  }, [authUserId]);
+  useEffect(() => {
+    if (emailConfirm && emailGate.checked && !emailShown) { forgetEmailConfirm(); setEmailConfirm(null); }
+  }, [emailConfirm, emailGate.checked, emailShown]);
 
   // dwell-time tracking: open a session and heartbeat while the tab is active
   // (best-effort — quietly no-ops if the sessions table isn't installed yet)
@@ -3686,6 +3714,8 @@ export default function App() {
    *  Shortcuts for ?, Calendar from Month and Today, Tags from Manage tags… Closing forgets
    *  the section, so the same deep link twice in a row still lands on it. */
   const openSettings = useCallback((section?: SettingsSection) => { setSettingsSection(section); setSettingsOpen(true); }, []);
+  // 0060: Settings is where Email in Kanbo is looked at again (a session that started before it was switched on)
+  useEffect(() => { if (settingsOpen && authUserId) void loadEmailStatus({ refresh: true }); }, [settingsOpen, authUserId]);
   const closeSettings = useCallback(() => { setSettingsOpen(false); setSettingsSection(undefined); }, []);
   openSettingsRef.current = openSettings;
   /** The command bar; with `query` it opens on its Ask row with that text. */
@@ -4654,7 +4684,7 @@ export default function App() {
   // (a task's activity belongs to the workspace its task lives in, as in the Inbox itself)
   const wsTaskIds = new Set(tasks.filter((t) => (t.workspaceId ?? null) === workspace).map((t) => t.id));
   const inboxArchived = archivedRev >= 0 ? [...archivedHereRef.current.values()].map((p) => p.item)
-    .filter((a) => (a.kind === "integration" && !a.taskId) || (!!a.taskId && wsTaskIds.has(a.taskId)) || (a.kind === "doc_mention" && docMentionInWorkspace(a, projects, workspace))
+    .filter((a) => ((a.kind === "integration" || a.kind === "email_dropped") && !a.taskId) || (!!a.taskId && wsTaskIds.has(a.taskId)) || (a.kind === "doc_mention" && docMentionInWorkspace(a, projects, workspace))
       || (a.kind === "update" && updateItemWorkspace(a, projects, portfolios) === workspace))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
   // Workload and Radar: guests' work shows, but they carry no team capacity
@@ -4801,7 +4831,8 @@ export default function App() {
         // 0056: a meeting's recap opens it
         onOpenMeeting={(a) => { if (a.meta?.meetingId) requestMeetingOpen(a.meta.meetingId); }}
         // 0048: bundles and the quiet-hours line follow your prefs ("Change" opens them); snoozes look after themselves
-        notifyPrefs={profile?.notifyPrefs} onOpenNotificationSettings={() => openSettings("notifications")} />;
+        notifyPrefs={profile?.notifyPrefs} onOpenNotificationSettings={() => openSettings("notifications")}
+        onOpenEmailSettings={() => openSettings("email")} />;
       // Month: yours by default, the whole workspace's on "Team". Calendars are connected in Settings.
       case "calendar": return <CalendarView tasks={calScope === "team" ? allTasks : myTasks} onOpen={setDetailId} onPatch={guardedPatch} connections={calConnections} externalEvents={calEvents} warnings={calWarnings} syncing={calSyncing} readOnly={activeReadOnly}
         scope={calScope} onScopeChange={setCalScope} onOpenSettings={() => openSettings("calendar")} />;
@@ -5132,7 +5163,8 @@ export default function App() {
             canMoveTo={(pid) => projectRank(pid, accessCtx) >= 3}
             docked={docked && !isMobile} onStartFocus={focusTask} onOpenProject={(pid) => setRoute({ view: "project", projectId: pid })}
             onSaveAsTemplate={(id) => setSaveTemplateFor(id)}
-            goalRow={(t) => <GoalServesRow goals={goalFlow.forTask(t)} reads={goalFlow.reads} today={KANBO_TODAY} onOpen={openGoal} />} />
+            goalRow={(t) => <GoalServesRow goals={goalFlow.forTask(t)} reads={goalFlow.reads} today={KANBO_TODAY} onOpen={openGoal} />}
+            onOpenEmailSettings={() => openSettings("email")} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -5199,6 +5231,11 @@ export default function App() {
           <SlackLinkPage token={slackLinkToken} email={auth.user?.email ?? null} onDone={() => { forgetSlackLink(); setSlackLinkToken(null); }} />
         </Suspense>
       )}
+      {emailConfirm && emailShown && (
+        <Suspense fallback={null}>
+          <EmailConfirmCard token={emailConfirm} onDone={() => { forgetEmailConfirm(); setEmailConfirm(null); }} onOpenSettings={() => openSettings("email")} />
+        </Suspense>
+      )}
       <Deferred when={settingsOpen}><SettingsModal open={settingsOpen} onClose={closeSettings}
         initial={{ firstName: profile?.firstName ?? "", lastName: profile?.lastName ?? "", pronouns: profile?.pronouns ?? "", avatarUrl: profile?.avatarUrl ?? null }}
         email={auth.user?.email ?? currentUser?.email ?? ""} color={currentUser?.color ?? SELF_COLOR}
@@ -5242,6 +5279,16 @@ export default function App() {
           projectAccessOn: accessOn(workspaces.find((w) => w.id === workspace)) }}
         // Settings › Developers: every team workspace you're in, with your role (guests too: the panels explain)
         developers={{ workspaces: workspaces.filter((w) => w.id && roleIn(w.id)).map((w) => ({ id: w.id!, name: w.name, role: roleIn(w.id)! })), currentWorkspaceId: workspace }}
+        // 0060 Settings › Email (only while Email in Kanbo is on): where forwarded mail may land — team projects you can
+        // add tasks to, by business (the server checks again) — and the businesses you own (emailing outsiders)
+        emailInKanbo={settingsOpen ? {
+          isAdmin: adminByFlag,
+          places: workspaces.filter((w) => w.id && ["owner", "admin", "member"].includes(roleIn(w.id) ?? "")).map((w) => ({
+            workspaceId: w.id!, workspaceName: w.name,
+            projects: projects.filter((p) => p.workspaceId === w.id && !p.archivedAt && projectRank(p.id, accessCtx) >= 3).map((p) => ({ id: p.id, name: p.name })),
+          })),
+          ownedBusinesses: workspaces.filter((w) => w.id && roleIn(w.id) === "owner").map((w) => ({ id: w.id!, name: w.name })),
+        } : undefined}
         // Delete account: the team workspaces you own with Project access on (their heir sees every project, 0058)
         ownedWithAccess={workspaces.filter((w) => w.id && roleIn(w.id) === "owner" && accessOn(w)).map((w) => w.name)}
         billing={{ enabled: BILLING_ENABLED, subscription, onUpgrade: () => setUpgradeOpen(true), onManageBilling: manageBilling }}

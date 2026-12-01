@@ -68,6 +68,10 @@ export function groupOf(a: Activity, ctx: { me?: string; task?: Task }): TriageG
   if (a.kind === "approval") return a.meta?.event === "changes_requested" ? "newToYou" : "fyi";
   // 0054: a project update that asks you something (an Ask naming you, a reply mentioning you) waits on you; the rest is FYI
   if (a.kind === "update") return a.meta?.ask ? "reply" : "fyi";
+  // 0060: an email waiting on a task, or your own emailed reply to confirm, waits on you; an email of yours that
+  // couldn't be sent sends you back to the task; a reply by email and a note about an email that wasn't added are FYI
+  if (a.kind === "email_held" || a.kind === "email_reply_held") return "reply";
+  if (a.kind === "email_failed") return "newToYou";
   if (a.kind === "created" && isRequestTask(ctx.task) && (!ctx.me || ctx.task?.assigneeId === ctx.me)) return "newToYou";
   return "fyi";
 }

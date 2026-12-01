@@ -81,7 +81,7 @@ export function activityWorkspace(a: Activity, wsOfTask: ReadonlyMap<string, str
  *  task (or doc's project) can't be found is left out; your integration notices show once. */
 export function inboxEverywhere(activity: readonly Activity[], tasks: readonly Task[], projects: readonly Pick<Project, "id" | "workspaceId">[]): Activity[] {
   const wsOfTask = new Map(tasks.map((t) => [t.id, t.workspaceId ?? null] as const));
-  return activity.filter((a) => (a.kind === "integration" && a.taskId == null) || activityWorkspace(a, wsOfTask, projects) !== undefined);
+  return activity.filter((a) => ((a.kind === "integration" || a.kind === "email_dropped") && a.taskId == null) || activityWorkspace(a, wsOfTask, projects) !== undefined);
 }
 
 /** Requests waiting on you, in every workspace: each one still in its task's workspace (as each Inbox keeps them). */

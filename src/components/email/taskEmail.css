@@ -1,0 +1,157 @@
+/* ============================================================
+   KANBO — the task panel's Email section (0060).                  [email]
+   Cards on the panel's surface with a hairline, ink for people and
+   ink-3 for everything quiet; status as kit Pills. Text only, wrapped,
+   never HTML. Phones: full-width actions and 44px targets.
+   ============================================================ */
+.ktem { display: grid; gap: 10px; }
+.ktem > .ksection { margin-bottom: 2px; }
+.ktem-conv-wrap { display: grid; gap: 8px; }
+
+.ktem-card {
+  display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--r-md, 8px);
+  background: var(--surface, transparent); box-shadow: inset 0 0 0 1px var(--hairline, var(--hairline-strong));
+  min-width: 0;
+}
+.ktem-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink-3); }
+.ktem-card-head > svg { flex-shrink: 0; }
+.ktem-card-title {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
+}
+
+.ktem-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 0; font: 400 12px/18px var(--font-ui, var(--font-display)); }
+.ktem-meta dt { color: var(--ink-3); font-weight: 500; }
+.ktem-meta dd { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+
+.ktem-text-wrap { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.ktem-text {
+  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
+}
+.ktem-text[data-clamp] { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.ktem-more { margin-left: -6px; }
+.ktem-quiet { margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
+
+/* ---- who's in a conversation ---- */
+.ktem-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ktem-person {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px; border-radius: 999px;
+  background: var(--fill-1, transparent); font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); overflow-wrap: anywhere;
+}
+.ktem-flag { font: 600 10px/14px var(--font-ui, var(--font-display)); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-3); }
+
+/* ---- messages, oldest first ---- */
+.ktem-msgs { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ktem-msg { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--hairline, var(--hairline-strong)); min-width: 0; }
+.ktem-msg:first-child { padding-top: 0; border-top: 0; }
+.ktem-msg[data-held] { padding: 10px 12px; border: 0; border-radius: var(--r-sm, 6px); background: var(--fill-1, transparent); }
+.ktem-msg-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--ink-3); }
+.ktem-msg-head > svg { flex-shrink: 0; align-self: center; }
+.ktem-msg-who { flex: 1 1 auto; min-width: 0; font: 400 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); overflow-wrap: anywhere; }
+.ktem-msg-who b { font-weight: 600; color: var(--ink); }
+.ktem-when { flex-shrink: 0; font: 500 11px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ktem-msg-marks { display: flex; flex-wrap: wrap; gap: 6px; }
+.ktem-msg-acts, .ktem-conv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+
+/* ---- files ---- */
+.ktem-files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ktem-file {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px; border-radius: var(--r-sm, 6px);
+  box-shadow: inset 0 0 0 1px var(--hairline, var(--hairline-strong)); color: var(--ink-2); text-decoration: none;
+  font: 500 12px/16px var(--font-ui, var(--font-display));
+}
+.ktem-file:hover { color: var(--ink); background: var(--fill-1, transparent); }
+.ktem-file:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ktem-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+
+/* ---- delete confirmation ---- */
+.ktem-confirm {
+  display: grid; gap: 10px; padding: 12px; border-radius: var(--r-sm, 6px);
+  background: var(--signal-tint, color-mix(in oklch, var(--prio-urgent) 8%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--signal, var(--prio-urgent)) 24%, transparent);
+}
+.ktem-confirm-text { margin: 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.ktem-confirm-acts { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- the composer ---- */
+.ktem-compose {
+  display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--r-md, 8px);
+  background: var(--surface, transparent); box-shadow: inset 0 0 0 1px var(--accent-line, var(--hairline-strong));
+}
+.ktem-compose-re { margin: 0; font: 600 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); overflow-wrap: anywhere; }
+.ktem-field { display: grid; gap: 4px; min-width: 0; }
+.ktem-label { font: 600 11px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); letter-spacing: 0.02em; }
+.ktem-chips {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: var(--h-md, 32px); padding: 3px 6px;
+  border-radius: var(--r-sm, 6px); border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface));
+  cursor: text;
+}
+.ktem-chips:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ktem-chips[data-invalid] { border-color: var(--signal, var(--prio-urgent)); }
+.ktem-chip {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 1px 2px 1px 8px; border-radius: 999px;
+  background: var(--fill-2, var(--fill-1)); font: 500 12px/20px var(--font-ui, var(--font-display)); color: var(--ink);
+}
+.ktem-chip[data-bad] { color: var(--signal, var(--prio-urgent)); box-shadow: inset 0 0 0 1px currentColor; }
+.ktem-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ktem-chip-x {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: var(--ink-3); cursor: pointer;
+}
+.ktem-chip-x:hover { color: var(--ink); background: var(--fill-1, transparent); }
+.ktem-chip-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.ktem-chip-input {
+  flex: 1 1 120px; min-width: 80px; height: 24px; padding: 0 4px; border: 0; outline: 0; background: transparent;
+  font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
+}
+.ktem-offer { display: flex; flex-wrap: wrap; gap: 6px; }
+.ktem-offer-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px dashed var(--hairline-strong); border-radius: 999px;
+  background: transparent; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); cursor: pointer;
+}
+.ktem-offer-chip:hover { color: var(--ink); background: var(--fill-1, transparent); }
+.ktem-offer-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ktem-subject {
+  display: block; width: 100%; height: var(--h-md, 32px); margin: 0; padding: 0 10px; border-radius: var(--r-sm, 6px);
+  border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface));
+  font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
+}
+.ktem-subject:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ktem-subject[aria-invalid] { border-color: var(--signal, var(--prio-urgent)); }
+.ktem-body-input { width: 100%; min-height: 110px; resize: vertical; font-size: 14px; line-height: 22px; }
+.ktem-note { margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
+.ktem-compose-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.ktem-ferr, .ktem-err {
+  display: flex; align-items: flex-start; gap: 6px; margin: 0;
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--signal, var(--prio-urgent)); text-wrap: pretty;
+}
+.ktem-ferr > svg, .ktem-err > svg { flex-shrink: 0; margin-top: 2px; }
+
+/* ---- "off for this business" ---- */
+.ktem-off { display: flex; align-items: flex-start; gap: 6px; }
+.ktem-off > svg { flex-shrink: 0; margin-top: 2px; }
+.ktem-link {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--accent-ink, var(--accent)); text-decoration: underline;
+  text-underline-offset: 2px; cursor: pointer;
+}
+.ktem-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+/* ---- phones ---- */
+@media (max-width: 859px) {
+  .ktem-card, .ktem-compose { padding: 12px; }
+  .ktem-chip-input { font-size: 16px; height: 32px; }
+  .ktem-subject { height: 44px; font-size: 16px; }
+  .ktem-chips { min-height: 44px; }
+  .ktem-body-input { font-size: 16px; }
+  .ktem-compose-acts, .ktem-confirm-acts { flex-wrap: wrap; }
+  .ktem-compose-acts > .kbtn, .ktem-confirm-acts > .kbtn { flex: 1 1 auto; min-height: 44px; }
+  .ktem-chip-x { width: 28px; height: 28px; }
+  .ktem-msg-acts .ktd-act { min-height: 36px; }
+  .ktem-file-name { max-width: 140px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ktem-file, .ktem-chip-x, .ktem-offer-chip { transition: none; }
+}
+
+/* ---- "via email" on a comment that came by email (TaskDetail's comment head) ---- */
+.ktem-via { flex-shrink: 0; font: 500 12px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }

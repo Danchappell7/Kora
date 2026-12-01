@@ -18,6 +18,7 @@ import { FullLoader } from "./components/FullLoader";
 import { AdminApp, App, OAuthConsentPage, PublicSite, UpdatePasswordScreen } from "./entryChunks";
 import { forgetOAuthRequest, isOAuthAuthorizePath, takeOAuthRequest } from "./lib/oauthRequest";
 import { rememberSlackLink, slackLinkTokenFromUrl } from "./lib/slackLinkToken";
+import { emailConfirmTokenFromUrl, rememberEmailConfirm } from "./lib/emailInKanbo";
 
 export default function Root({ admin = false }: { admin?: boolean }) {
   return (
@@ -36,6 +37,9 @@ export function Gate() {
     if (!signedOut) return;
     const t = slackLinkTokenFromUrl(window.location.href);
     if (t) rememberSlackLink(t);
+    // 0060: the link Kanbo emails to confirm an extra address, likewise
+    const e = emailConfirmTokenFromUrl(window.location.href);
+    if (e) rememberEmailConfirm(e);
   }, [signedOut]);
   // 0050: an AI app's "connect to Kanbo" (/oauth/authorize?…): kept through signing in, out of the
   // address bar at once, then asked instead of opening the app. Null: nobody's asking.
