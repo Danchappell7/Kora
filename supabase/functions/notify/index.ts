@@ -77,6 +77,9 @@
 // same 404 as a task that isn't there; only recipients who can see it get an
 // email or a push. Before 0058, everyone in the workspace, as before. A check
 // that can't be made sends nothing (503); the Inbox still has it.
+// A task of the CRM's (0062) counts as one a guest can't see
+// (_shared/notifyCrm.ts). The CRM's own notices don't come through
+// here: a trigger queues them, and the drain sends them.
 //
 // Push is stricter, because it lands on a lock screen:
 //  - "assigned" pushes only to the task's assignee as the database has it,
@@ -112,7 +115,7 @@ import {
   type Notice, type SendOutcome,
 } from "../_shared/notifyQueue.ts";
 import { ASK_FRESH_MS, askOwnerVerdict, askVerdict, POSTED_FRESH_MS, postedRecipients, postedVerdict, type AskRow, type PostedRow, type UpdateProjectRow } from "../_shared/updateNotices.ts";
-import { projectAccess } from "../_shared/projectAccess.ts";
+import { noticeAccess } from "../_shared/notifyCrm.ts";
 import { projectNoticeGate, taskNoticeGate } from "../_shared/notifyAccess.ts";
 import { noticeRequestBody, replyAddressFor } from "../_shared/emailReply.ts";
 
@@ -206,7 +209,7 @@ Deno.serve(async (req) => {
     // only someone who can change tasks can have assigned one (guests can still comment)
     if (ev === "assigned" && !WRITERS.has(actorRole)) return json({ error: "not allowed" }, 403);
     // Project access (0058): they must be able to see this task (and edit it, to have assigned it)
-    const access = projectAccess(supa);
+    const access = noticeAccess(supa);
     const seen = await taskNoticeGate(access, { actorId, task: t, recipients: [], needsEdit: ev === "assigned", notFound: "task not found" });
     if (!seen.ok) return json(seen.body, seen.status);
 
@@ -441,7 +444,7 @@ async function approvalNotice(supa: Supa, req: Request, body: Record<string, unk
   const members = await teamMembers(supa, a.workspace_id);
   if (!members.has(actorId)) return json({ error: "not allowed" }, 403);
   // Project access (0058): the caller must be able to see the task
-  const access = projectAccess(supa);
+  const access = noticeAccess(supa);
   const seen = await taskNoticeGate(access, { actorId, task: t, recipients: [], notFound: "approval not found" });
   if (!seen.ok) return json(seen.body, seen.status);
   const { data: revs } = await supa.from("approval_reviewers").select("user_id,decision,comment,decided_at").eq("approval_id", a.id);
@@ -519,7 +522,7 @@ async function kudosNotice(supa: Supa, req: Request, body: Record<string, unknow
   const members = await teamMembers(supa, k.workspace_id);
   if (!members.has(actorId) || !members.has(k.to_user) || k.to_user === actorId) return json({ ok: true, sent: 0, note: "not a member" });
   // Project access (0058): both of them must be able to see the task
-  const told = await taskNoticeGate(projectAccess(supa), { actorId, task: t, recipients: [k.to_user], notFound: "kudos not found" });
+  const told = await taskNoticeGate(noticeAccess(supa), { actorId, task: t, recipients: [k.to_user], notFound: "kudos not found" });
   if (!told.ok) return json(told.body, told.status);
   if (!told.recipients.length) return json({ ok: true, sent: 0, note: "no access" });
   const id = k.to_user;
@@ -585,7 +588,7 @@ async function updateAskNotice(supa: Supa, req: Request, body: Record<string, un
   const owner = askOwnerVerdict(a, p, await teamRoles(supa, a.workspace_id), actorId);
   if (owner !== "ok" || !p) return json({ ok: true, sent: 0, note: owner });
   // Project access (0058): the asker and the owner must both be able to see the project
-  const told = await projectNoticeGate(projectAccess(supa), { actorId, project: p, recipients: [a.owner_id], notFound: "ask not found" });
+  const told = await projectNoticeGate(noticeAccess(supa), { actorId, project: p, recipients: [a.owner_id], notFound: "ask not found" });
   if (!told.ok) return json(told.body, told.status);
   if (!told.recipients.length) return json({ ok: true, sent: 0, note: "no access" });
   const id = a.owner_id;
@@ -654,7 +657,7 @@ async function statusUpdateNotice(supa: Supa, req: Request, body: Record<string,
   const members = await teamMembers(supa, u.workspace_id);
   if (!members.has(actorId)) return json({ ok: true, sent: 0, note: "not a member" });
   // Project access (0058): the author must be able to see the project, and only the people asked who can are told
-  const told = await projectNoticeGate(projectAccess(supa), { actorId, project: p, recipients: postedRecipients(u, actorId, members, MAX_RECIPIENTS), notFound: "update not found" });
+  const told = await projectNoticeGate(noticeAccess(supa), { actorId, project: p, recipients: postedRecipients(u, actorId, members, MAX_RECIPIENTS), notFound: "update not found" });
   if (!told.ok) return json(told.body, told.status);
   const recips = told.recipients;
   if (!recips.length) return json({ ok: true, sent: 0, note: "nobody asked" });

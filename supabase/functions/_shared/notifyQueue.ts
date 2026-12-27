@@ -27,6 +27,9 @@
 //     sends ONE message per group naming everyone
 //     and every mention. A lookup that fails (a passing database error) is
 //     never taken for "gone": those notices wait and are tried again.
+//     The CRM's own notices (0062, notifyCrm.ts) wait here too, one bundle a
+//     workspace: which one it is, never its words. They're read when it goes,
+//     and one that's been read, deleted or shut to them by then isn't sent.
 //   replanHeld()  after a change to quiet hours, time zone or delivery
 //     (notify { kind: "replan" }): held notices come forward to what the
 //     new settings say — never later.
@@ -43,10 +46,11 @@ import { ABOUT_MAX_PROJECTS, composeBundle, dueEmail, type Composed, type Notice
 import { dueDigestPush, pushToUser, type PushMessage, type VapidKeys } from "./webpush.ts";
 import { sendEmail } from "./email.ts";
 import { REPLY_HEADERS, REPLYABLE_KINDS, replyAddressFor, withReplyNote } from "./emailReply.ts";
-import { AccessLookupFailed, projectAccess } from "./projectAccess.ts";
+import { AccessLookupFailed } from "./projectAccess.ts";
+import { composeCrm, crmAsks, crmNoticeId, crmNoticesOut, isCrmRow, noticeAccess, type CrmNotice } from "./notifyCrm.ts";
 
-/** What the database's notify_queue accepts as kind. */
-export type QueueKind = NotifyKind | "digest";
+/** What the database's notify_queue accepts as kind. (The CRM's rows say "comment": isCrmRow tells them apart.) */
+export type QueueKind = Exclude<NotifyKind, "crm"> | "digest";
 
 /** public.notify_queue. */
 export interface QueueRow {
@@ -209,6 +213,9 @@ export interface DrainDeps {
   /** a held due list's tasks (ids, in order) they can still see (0058) — throws when it can't tell. Given, a due
    *  list left with nothing they can see isn't sent */
   visibleTasks?(userId: string, taskIds: string[]): Promise<string[]>;
+  /** the CRM's notices (ids) this person may still be told about, with their words (0062) — throws when it can't tell.
+   *  Without it none of them is sent: there'd be nothing to check them by */
+  crmNotices?(userId: string, ids: string[]): Promise<CrmNotice[]>;
   /** throws when it can't tell */
   snoozedUntil(userId: string, taskId: string): Promise<Date | null>;
   send(userId: string, channel: NotifyChannel, msg: Composed): Promise<SendOutcome>;
@@ -308,9 +315,27 @@ export async function drainQueue(d: DrainDeps): Promise<DrainReport> {
     }
     const keep: QueueRow[] = [], drop: QueueRow[] = [], again: QueueRow[] = [], hold = new Map<number, QueueRow[]>();
     let failure: unknown = null;
+    // a bundle of the CRM's: what's still unread, still there and still theirs to see
+    const ofCrm = isCrmRow(list[0]);
+    const crm = new Map<string, CrmNotice>();
+    if (ofCrm && d.crmNotices) {
+      try {
+        const ids = list.map((r) => crmNoticeId(r.payload)).filter((x): x is string => !!x);
+        for (const n of ids.length ? await d.crmNotices(userId, ids) : []) crm.set(n.id, n);
+      } catch (e) { await retry(list, e); return; }
+    }
     for (const held of list) {
       let r = held;
       try {
+        if (ofCrm) {
+          const n = crm.get(crmNoticeId(r.payload) ?? "");
+          if (!n || who.prefs.crmOff.includes(n.kind)) { drop.push(r); continue; }
+          const plan = planDelivery({ kind: "crm", channel, now, prefs: who.prefs, asks: crmAsks(n) });
+          if (plan.action === "send") keep.push(r);
+          else if (plan.action === "hold") (hold.get(plan.until.getTime()) ?? hold.set(plan.until.getTime(), []).get(plan.until.getTime())!).push(r);
+          else drop.push(r);
+          continue;
+        }
         if (r.task_id && !(await memo(sees, `${userId}:${r.task_id}`, () => d.canSee(userId, r.task_id!)))) { drop.push(r); continue; }
         // a held due list: only the tasks they can still see (a project may have gone private meanwhile)
         const due = (r.payload as Partial<NoticePayload> | null)?.due;
@@ -341,7 +366,8 @@ export async function drainQueue(d: DrainDeps): Promise<DrainReport> {
     if (drop.length) { await d.store.drop(drop.map((r) => r.id), "not sent: no longer wanted", now).catch(() => undefined); report.dropped += drop.length; }
     if (!keep.length) return;
     report.messages++;
-    const out = await safeSend(() => d.send(userId, channel, composeGroup(keep, d.appUrl)));
+    const msg = ofCrm ? composeCrm(keep.map((r) => crm.get(crmNoticeId(r.payload)!)!).sort((a, b) => a.at.localeCompare(b.at)), d.appUrl) : composeGroup(keep, d.appUrl);
+    const out = await safeSend(() => d.send(userId, channel, msg));
     await d.store.finish(keep.map((r) => r.id), out === "failed" ? "send failed" : null).catch(() => undefined);
     if (out === "failed") report.failed++;
     else if (out === "sent") report.sent++;
@@ -498,7 +524,7 @@ export async function readSnoozedUntil(db: ServiceDb, userId: string, taskId: st
 /* ---------- prefs changed: plan what's held again ---------- */
 
 /** The slice of a held notify_queue row replanHeld reads. */
-export type HeldRow = Pick<QueueRow, "id" | "kind" | "channel" | "deliver_after" | "claimed_at" | "sent_at"> & { last_error?: string | null };
+export type HeldRow = Pick<QueueRow, "id" | "kind" | "channel" | "deliver_after" | "claimed_at" | "sent_at"> & { last_error?: string | null; bundle_key?: string };
 
 /**
  * A person's held notices whose wait their prefs no longer call for (quiet
@@ -516,7 +542,7 @@ export function replanHeld(rows: readonly HeldRow[], prefs: ResolvedNotifyPrefs,
     if (r.sent_at || r.claimed_at || r.last_error || r.kind === "digest") continue;
     const at = Date.parse(r.deliver_after);
     if (!Number.isFinite(at) || at <= soon) continue;
-    const plan = planDelivery({ kind: r.kind, channel: r.channel, now, prefs });
+    const plan = planDelivery({ kind: isCrmRow(r) ? "crm" : r.kind, channel: r.channel, now, prefs });
     const until = plan.action === "hold" ? plan.until.getTime() : now.getTime();
     if (until < at - 1000) out.push({ id: r.id, until: new Date(until) });
   }
@@ -525,7 +551,7 @@ export function replanHeld(rows: readonly HeldRow[], prefs: ResolvedNotifyPrefs,
 
 /** replanHeld on the person's own held notices (notify { kind: "replan" }); answers how many moved. */
 export async function rescheduleHeld(db: ServiceDb, userId: string, prefs: ResolvedNotifyPrefs, now: Date): Promise<number> {
-  const { data, error } = await db.from("notify_queue").select("id,kind,channel,deliver_after,claimed_at,sent_at,last_error")
+  const { data, error } = await db.from("notify_queue").select("id,kind,bundle_key,channel,deliver_after,claimed_at,sent_at,last_error")
     .eq("user_id", userId).is("sent_at", null).gt("deliver_after", new Date(now.getTime() + WINDOW_MS).toISOString())
     .order("deliver_after", { ascending: true }).limit(500);
   if (error) {
@@ -575,8 +601,8 @@ export function supabaseDrainDeps(db: ServiceDb, env: SenderEnv & { appUrl: stri
   opts: { sleep?: (ms: number) => Promise<void> } = {}): DrainDeps {
   const sleep = opts.sleep ?? pause;
   const members = new Map<string, Promise<Set<string>>>();
-  // Project access (0058) for this run; before 0058 every answer is today's rule
-  const access = projectAccess(db);
+  // Project access (0058) for this run, and the CRM's own rule on its tasks (0062); before them every answer is today's rule
+  const access = noticeAccess(db);
   const checked = async <T>(what: string, fn: () => Promise<T>): Promise<T> => {
     try { return await fn(); } catch (e) {
       if (e instanceof AccessLookupFailed) throw new LookupFailed(what, e);
@@ -651,6 +677,7 @@ export function supabaseDrainDeps(db: ServiceDb, env: SenderEnv & { appUrl: stri
       return true;
     },
     visibleTasks: (userId, taskIds) => checked("project access", () => access.visibleTaskIds(userId, taskIds)),
+    crmNotices: (userId, ids) => crmNoticesOut(db, userId, { ids }),
     snoozedUntil: (userId, taskId) => readSnoozedUntil(db, userId, taskId),
     async send(userId, channel, msg) {
       const out = await sendComposed(db, userId, channel, msg, env);

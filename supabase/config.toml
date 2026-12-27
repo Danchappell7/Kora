@@ -130,3 +130,15 @@ verify_jwt = false
 # 0060: the signed-in app sends email from a task with this (RESEND_REPLY_KEY)
 [functions.email-send]
 verify_jwt = true
+
+# 0061: Mail in Kanbo. Google redirects back to /mail/callback without a JWT;
+# every other action checks the person's own token inside the function
+[functions.mail]
+verify_jwt = false
+
+# 0062: the CRM. The function checks each caller itself: the app's requests by
+# the person's own token, the every-minute job by the x-cron-secret header
+# (CRON_SECRET), webhooks by the secret in their address and unsubscribe links
+# by their signature. None of the last three carries a Supabase JWT
+[functions.crm]
+verify_jwt = false

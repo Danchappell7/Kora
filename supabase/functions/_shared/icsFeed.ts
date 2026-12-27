@@ -9,8 +9,8 @@
 //     64 hex). Unknown or malformed → 404 text/plain, nothing else said.
 //   · tasks: tasks_visible_to(user) (service role; the app's own read rule,
 //     nothing for a suspended or unapproved account), open and unarchived,
-//     and not in an archived project; their own plan rows from
-//     task_user_state; project names.
+//     and not in an archived project, nor (for a guest) the CRM's (0062);
+//     their own plan rows from task_user_state; project names.
 //   · GET ?ping=1 → 204 before anything else (no token, no database): the
 //     app's check that this function is deployed.
 //   · 200 text/calendar, Cache-Control private 15 min, a strong ETag of the
@@ -23,6 +23,7 @@
 // rate-limit key.
 // ============================================================
 import { clientIp, dayIn, hashKey, hit, KEY_PREFIX, sweep, type HitResult, type Window } from "./limits.ts";
+import { crmTasksKeptFrom } from "./notifyCrm.ts";
 import { buildIcs, FEED_DAYS, feedEvents, feedStamp, addIcsDays, type FeedStateRow, type FeedTaskRow } from "./ics.ts";
 
 /** The slice of a supabase-js (service-role) client the handler uses. */
@@ -121,7 +122,7 @@ export async function loadFeedData(db: FeedDb, userId: string, today: string, da
   const mineToday = `and(plan_today.eq.true,assignee_id.eq.${userId})`;
   const dueSoon = `and(due_date.gte.${today},due_date.lte.${last})`;
   const visible = () => db.rpc("tasks_visible_to", { p_user: userId }).select(TASK_COLS).neq("status", "done").is("archived_at", null);
-  const tasks = await allPages(() => visible().or(includeDue ? `${mineToday},${dueSoon}` : mineToday));
+  let tasks = await allPages(() => visible().or(includeDue ? `${mineToday},${dueSoon}` : mineToday));
 
   // plus the tasks behind their plan rows (still through tasks_visible_to, so a
   // row left over from a workspace they've left shows nothing)
@@ -132,6 +133,12 @@ export async function loadFeedData(db: FeedDb, userId: string, today: string, da
     if (error) throw new FeedError(String(error.message ?? error));
     for (const t of (data ?? []) as FeedTaskRow[]) if (!have.has(t.id)) { have.add(t.id); tasks.push(t); }
   }
+
+  // the CRM's tasks (0062) aren't for guests, and tasks_visible_to, asked by
+  // the service, doesn't know that. Not knowing is a database error too.
+  let kept: Set<string>;
+  try { kept = await crmTasksKeptFrom(db, userId, tasks.filter((t) => t.workspace_id && t.project_id).map((t) => t.id)); } catch (e) { throw new FeedError(String((e as Error)?.message ?? e)); }
+  if (kept.size) tasks = tasks.filter((t) => !kept.has(t.id.toLowerCase()));
 
   // their projects: names for "Task · Project", and which are archived (0039).
   // The app hides an archived project's tasks everywhere, so the feed must

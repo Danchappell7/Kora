@@ -400,7 +400,7 @@ describe("replanHeld (Settings changed quiet hours, time zone or delivery)", () 
     const db = { from: vi.fn(() => q), rpc: vi.fn() };
     expect(await rescheduleHeld(db, "maya", resolveNotifyPrefs({}), NOW)).toBe(2);
     expect(calls.slice(0, 4)).toEqual([
-      ["select", "id,kind,channel,deliver_after,claimed_at,sent_at,last_error"], ["eq", "user_id", "maya"], ["is", "sent_at", null],
+      ["select", "id,kind,bundle_key,channel,deliver_after,claimed_at,sent_at,last_error"], ["eq", "user_id", "maya"], ["is", "sent_at", null],
       ["gt", "deliver_after", "2026-10-09T04:32:00.000Z"],
     ]);
     const iso = NOW.toISOString();

@@ -5,6 +5,7 @@
 // fields its schema requires.
 import { describe, expect, it } from "vitest";
 import { buildOpenApi, type OpenApiOperation } from "./openapi.ts";
+import { crmRoutes } from "./crmRoutes.ts";
 import { coreRoutes } from "./routes.ts";
 import { PROJECT_CREATE_FIELDS, PROJECT_PATCH_FIELDS, TASK_CREATE_FIELDS, TASK_PATCH_FIELDS } from "./validate.ts";
 import { webhookOpenApiPaths, webhookRoutes } from "./webhooks.ts";
@@ -29,7 +30,7 @@ describe("OpenAPI document", () => {
   });
 
   it("documents every route, and only routes that exist", () => {
-    const routes = [...coreRoutes, ...webhookRoutes].map((r) => `${r.method.toLowerCase()} ${toOpenApiPath(r.path)}`).sort();
+    const routes = [...coreRoutes, ...webhookRoutes, ...crmRoutes].map((r) => `${r.method.toLowerCase()} ${toOpenApiPath(r.path)}`).sort();
     const documented = ops.filter(([p]) => p !== "/openapi.json").map(([p, m]) => `${m} ${p}`).sort();
     expect(documented).toEqual(routes);
     expect(Object.keys(webhookOpenApiPaths).every((p) => p in doc.paths)).toBe(true);
@@ -70,7 +71,8 @@ describe("OpenAPI document", () => {
   });
 
   it("single-resource writes take If-Match and document its 412", () => {
-    const want = ["patch /tasks/{id}", "delete /tasks/{id}", "post /tasks/{id}/complete", "patch /projects/{id}"];
+    const want = ["patch /tasks/{id}", "delete /tasks/{id}", "post /tasks/{id}/complete", "patch /projects/{id}",
+      "patch /crm/records/{id}", "delete /crm/records/{id}", "patch /crm/entries/{id}", "delete /crm/entries/{id}"];
     for (const [p, m, op] of ops) {
       const takes = (op.parameters ?? []).some((x) => x.in === "header" && x.name === "If-Match");
       expect(takes, `${m} ${p}`).toBe(want.includes(`${m} ${p}`));

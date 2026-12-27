@@ -59,6 +59,12 @@ export const DISPATCH_SQL = {
   claimOutbox: "select public.webhook_claim_outbox($1::int) as n",
   claimDeliveries: "select * from public.webhook_claim_deliveries($1::int, $2::int)",
   record: "select public.webhook_record_result($1::uuid, $2::int, $3::text, $4::int) as r",
+  /** Is the CRM (0062) here, with its webhooks? Asked once a run: a database without it has neither function below. */
+  crmReady: "select to_regprocedure('public.crm_webhook_feed(integer)') is not null and to_regprocedure('public.crm_webhook_check(uuid[])') is not null as ok",
+  /** The CRM's own queue → the outbox, each line for the endpoints whose viewer may know. */
+  crmFeed: "select public.crm_webhook_feed($1::int) as n",
+  /** Of these deliveries, the ones whose viewer may still know what they're about ($1 = jsonb array of ids). */
+  crmCheck: "select x::text as id from public.crm_webhook_check(array(select e::uuid from jsonb_array_elements_text($1::jsonb) e)) x",
   /**
    * Custom tag labels, looked up for each endpoint's own scope only ($1 = jsonb
    * [{key, ws, uid, ids}], ws/uid = the endpoint's workspace and creator): a team
@@ -94,6 +100,9 @@ export const DISPATCH_SQL = {
     "update public.webhook_deliveries d set state = 'failed', error = $3::text, next_attempt_at = null, lease_until = null, " +
     "updated_at = now() where d.webhook_id = $1::uuid and d.state = 'pending'",
 } as const;
+
+/** Changes in the CRM handed on at a time. */
+const CRM_FEED = 500;
 
 /** (0058's pa_webhooks_viewer_gone writes the same two, word for word) */
 export const CREATOR_GONE_REASON = "Switched off: the person who set its address no longer has access";
@@ -721,13 +730,22 @@ export async function runDispatch(deps: DispatchDeps, opts: DispatchOptions = {}
   let inFlight = 0;
   let stopped = false; // the deadline, the round limit or a database problem: claim nothing more
   let claiming: Promise<number> | null = null;
+  let crm: boolean | null = null; // not asked yet
   let wakers: (() => void)[] = [];
   const finished = () => { const w = wakers; wakers = []; for (const f of w) f(); };
   const nextFinish = () => new Promise<void>((resolve) => { wakers.push(resolve); });
 
-  /** One claim: new events fanned out, then up to one delivery per free sender. Returns how many were claimed. */
+  /** One claim: new events fanned out, then up to one delivery per free sender. Returns how many were claimed (0: nothing to do now). */
   const claim = async (): Promise<number> => {
     if (stats.rounds >= maxRounds || now() - start >= deadline) { stopped = true; return 0; }
+    // the CRM's events first, when it's here (nothing waiting there costs one look)
+    let more = false; // a full page: there may be another behind it
+    try {
+      if (crm === null) crm = (await deps.service.query<{ ok: boolean }>(DISPATCH_SQL.crmReady))[0]?.ok === true;
+      if (crm) more = Number((await deps.service.query<{ n: number | string }>(DISPATCH_SQL.crmFeed, [CRM_FEED]))[0]?.n ?? 0) >= CRM_FEED;
+    } catch (e) {
+      log(`[webhooks] CRM events held: ${clean(String((e as Error)?.message ?? e), 160)}`);
+    }
     try {
       const q = await deps.service.query<{ n: number | string }>(DISPATCH_SQL.claimOutbox, [500]);
       stats.queued += Number(q[0]?.n ?? 0) || 0;
@@ -743,7 +761,7 @@ export async function runDispatch(deps: DispatchDeps, opts: DispatchOptions = {}
       return 0;
     }
     stats.rounds++;
-    if (!rows.length) return 0;
+    if (!rows.length) return more ? 1 : 0; // (nobody was to hear of that page: on to the next)
     // endpoints whose creator lost access: switched off, nothing sent
     let access: Awaited<ReturnType<typeof checkCreators>>;
     try { access = await checkCreators(deps.service, rows); } catch (e) {
@@ -757,7 +775,18 @@ export async function runDispatch(deps: DispatchDeps, opts: DispatchOptions = {}
         stats.disabled++;
       } catch { /* the next run tries again; nothing was sent */ }
     }
-    const sendable = rows.filter((r) => !access.gone.has(String(r.webhook_id)));
+    let sendable = rows.filter((r) => !access.gone.has(String(r.webhook_id)));
+    if (crm !== false && sendable.length) {
+      // what a CRM event, or a task about CRM records, is about may have been closed to this endpoint's viewer
+      try {
+        const may = new Set((await deps.service.query<{ id: string }>(DISPATCH_SQL.crmCheck, [JSON.stringify(sendable.map((r) => r.delivery_id))])).map((r) => String(r.id)));
+        sendable = sendable.filter((r) => may.has(String(r.delivery_id)));
+      } catch (e) {
+        log(`[webhooks] CRM access check failed, holding this batch: ${clean(String((e as Error)?.message ?? e), 160)}`);
+        stopped = true; // fail closed, as above
+        return 0;
+      }
+    }
     stats.skipped += rows.length - sendable.length;
     const tagsFor = await tagMaps(deps.service, sendable, access.scopes);
     for (const r of sendable) queue.push({ row: r, tags: tagsFor(r) });

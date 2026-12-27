@@ -12,6 +12,7 @@
 //
 // Pure module (no Deno globals, no imports the app can't resolve).
 // ============================================================
+import { crmOpenApi } from "./crmOpenapi.ts";
 import { webhookOpenApiPaths } from "./webhooks.ts";
 
 /** The parts of OpenAPI 3.1 Kanbo uses (loose on purpose: ApiDocs reads it defensively). */
@@ -35,7 +36,7 @@ export interface OpenApiOperation {
   summary: string;
   description?: string;
   tags?: string[];
-  parameters?: Array<{ name: string; in: "path" | "query" | "header"; required?: boolean; description?: string; schema?: unknown; example?: unknown }>;
+  parameters?: Array<{ name: string; in: "path" | "query" | "header"; required?: boolean; description?: string; schema?: unknown; example?: unknown; /** optional, and worth showing in the example call */ "x-in-example"?: boolean }>;
   requestBody?: { required?: boolean; content: Record<string, { schema?: unknown; example?: unknown }> };
   responses: Record<string, { description: string; headers?: Record<string, unknown>; content?: Record<string, { schema?: unknown; example?: unknown }> }>;
   /** "write" when a read-only key can't call it */
@@ -554,12 +555,32 @@ const PATHS: OpenApiDoc["paths"] = {
   },
 };
 
+/** The CRM's paths and schemas (crmOpenapi.ts), built from the same blocks. */
+const CRM = crmOpenApi({
+  ref, listSchema, listEx, json, ok, limit: P.limit, cursor: P.cursor, idempotency: P.idempotency, rate: RATE_HEADERS, write: WRITE_HEADERS, app: APP,
+  errs: (codes, what = {}) => {
+    const all = errs(...(codes as ErrStatus[])) as OpenApiOperation["responses"];
+    const words = (status: number, error: Record<string, unknown>) => {
+      const e = all[String(status)]?.content?.["application/json"];
+      if (e) e.example = { error: { ...(e.example as { error: object }).error, ...error } };
+    };
+    if (what.missing) words(404, { message: what.missing });
+    if (what.thing) words(412, { message: ERRORS[412].message.replace("task", what.thing) });
+    words(400, { details: { fields: what.fields && !codes.includes(422) ? what.fields : { workspace: "Use a workspace id (GET /workspaces lists them)." } } });
+    if (what.fields) words(422, { details: { fields: what.fields } });
+    if (what.conflict) words(409, { code: "conflict", message: Object.values((what.conflict as { fields: Record<string, string> }).fields)[0], details: what.conflict });
+    return all;
+  },
+});
+
 const INTRO = [
   "Read and change your Kanbo tasks, projects, sections and comments from your own tools and scripts.",
   "",
   "**Keys.** Make one in Settings › Developers. `kanbo_sk_…` keys can read and write; `kanbo_pk_…` keys are read-only (GET only). A personal key acts as you everywhere you can act; a team key acts as you but only inside its workspace. Send it as `Authorization: Bearer <key>`, from a server or script — never from a web page. Kanbo stores only a hash, so a lost key can't be shown again: revoke it and make another.",
   "",
   "**Permissions.** Every request runs as the key's owner with exactly their access in Kanbo: guests can read and comment but not edit, things you can't see answer 404, and a suspended account's keys stop at once.",
+  "",
+  "**CRM.** `/crm/…` reaches the team's CRM with the same keys: records, lists, notes, comments, tasks, activity and figures, as far as the key's owner can see and change them in Kanbo (guests have no CRM). Filters and sorts are worked out in the database, so ask for what you need rather than reading everything. Until the CRM is switched on, these answer 404 \"The CRM isn't switched on.\"",
   "",
   "**Lists** come as `{ object: \"list\", data, nextCursor, hasMore }`. Pass `nextCursor` back as `cursor` with the same filters; `limit` is 1–100 (default 50).",
   "",
@@ -591,15 +612,16 @@ export function buildOpenApi(serverUrl: string): OpenApiDoc {
       { name: "Projects", description: "Projects group tasks; a project belongs to a workspace or to your Personal list." },
       { name: "Sections", description: "A project's board columns / list headings." },
       { name: "Comments", description: "The conversation on a task." },
+      { name: "CRM", description: "People, companies, deals and your own kinds of record, the lists they're in, and the notes, comments, tasks and activity about them. Values are keyed by attribute slug: `GET /crm/objects/{object}` has them. Webhooks can tell you about changes." },
       { name: "Webhooks", description: "Endpoints Kanbo calls when things change (manage them here or in Settings › Developers › Webhooks)." },
     ],
-    // a1's paths, then a2's webhook management paths (webhooks.ts)
-    paths: { ...PATHS, ...webhookOpenApiPaths },
+    // a1's paths, the CRM's (crmOpenapi.ts), then a2's webhook management paths (webhooks.ts)
+    paths: { ...PATHS, ...CRM.paths, ...webhookOpenApiPaths },
     components: {
       securitySchemes: {
         bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "kanbo_sk_… (read & write) or kanbo_pk_… (read-only)" },
       },
-      schemas: SCHEMAS,
+      schemas: { ...SCHEMAS, ...CRM.schemas },
     },
   };
 }

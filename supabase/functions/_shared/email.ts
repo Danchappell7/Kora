@@ -87,7 +87,7 @@ export function renderEmail(l: Layout): { html: string; text: string } {
 }
 
 function htmlToText(h: string): string {
-  return h.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")
+  return h.replace(/<\/(?:li|ul)>(?!\s*(?:<\/|$))/gi, "\n").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")
     .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
 

@@ -263,7 +263,7 @@ Then open the function's logs at
 <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/functions/daily-reminders/logs>.
 A good run returns something like `{"sent":12,"skipped":1,"failed":0,…}`. A
 `401` means the Vault secret and the `CRON_SECRET` secret don't match. Redo 5c
-with the exact same string.
+with the exact same string. (If you haven't kept it, make a new one: 3b, 3c, then 5c.)
 
 ### Step 6: Run migration 0042
 
@@ -809,6 +809,13 @@ for a business (step 4 here).
 
    The file is made from the eight migration files by `node scripts/bundle-migrations.mjs 0051 0058`
    (a test fails if it falls out of step with them).
+
+   **If the CRM is already on (Step 24), run its paste once more after this**, in the
+   same way: `pbcopy < ~/Downloads/kora-app/supabase/deploy/crm_one_paste.sql`. It
+   gives the new tables the rule that keeps the CRM from guests, and it
+   tells update days (0053) that the CRM's own project, **CRM tasks**, needs none:
+   without it you'd be emailed every week to post an update there. It's safe to run
+   again, while people are working too.
 3. **Reload the app** and look for what Steps 17.3, 18.3 and 19.3 describe: as the
    business's owner, Settings › Workspace shows **Project access**, switched **off**.
 4. **Switching it on for a business** is done in the app, one business at a time,
@@ -843,6 +850,13 @@ switches on.
 
    The file is made from the seven migration files by `node scripts/bundle-migrations.mjs 0051 0057`
    (a test fails if it falls out of step with them).
+
+   **If the CRM is already on (Step 24), run its paste once more after this**, in the
+   same way: `pbcopy < ~/Downloads/kora-app/supabase/deploy/crm_one_paste.sql`. It
+   gives the new tables the rule that keeps the CRM from guests, and it
+   tells update days (0053) that the CRM's own project, **CRM tasks**, needs none:
+   without it you'd be emailed every week to post an update there. It's safe to run
+   again, while people are working too.
 3. **Reload the app** and look for what Step 17.3 and Step 18.3 describe.
 
 ### Step 17: Goals 2.0, update days and update conversations (database updates 0051–0054)
@@ -1204,6 +1218,10 @@ first is best, but this works either way. Everything is in
    `rls_on`, `threads_readable_only`, `held_reply_private`, `private_tables`,
    `rpcs_signed_in_only`, `service_only`, `realtime`, `notice_trigger`,
    `business_since`). It's safe to run again.
+
+   **If the CRM is already on (Step 24), run its paste once more after this**, in the
+   same way: `pbcopy < ~/Downloads/kora-app/supabase/deploy/crm_one_paste.sql`. It
+   gives the new tables the rule that keeps the CRM from guests. It's safe to run again.
 8. **Switch it on with a test email.** From your Gmail account, send any email to
    `hello@reply.kanbo.co.uk`. After a minute, reload Kanbo: **Settings › Email**
    shows your own Kanbo address. (Only mail to hello@ switches it on. In the SQL
@@ -1325,6 +1343,69 @@ the steps add the Google and LinkedIn buttons and the faces.
    meetings with teammates show their faces once those teammates have photos
    (initials until then).
 
+### Step 24: Kanbo CRM (database update 0062)
+
+A full CRM at <https://www.kanbo.co.uk/crm>, for everyone in a workspace except
+guests: companies, people, deals and your own objects, lists, boards, email and
+calendar on every record, sequences, workflows, reports, Ask Kanbo, import and
+export. The website already has it. Until step 2 runs, only Kanbo's own admin
+sees **CRM** in the sidebar, and it opens a page saying it isn't switched on yet.
+Two pastes switch it on for everyone. Nothing new is needed from Google, and
+there are no new secrets. Everything is in
+[docs/integrations/crm.md](docs/integrations/crm.md).
+
+1. **Deploy eight functions** (about two minutes): `crm` itself (email, calendar,
+   AI and automations), and seven you already have, which now know about the CRM:
+   `api`, `mcp` and `slack-app` (your own tools, Claude, ChatGPT and Slack),
+   `webhook-dispatch`, `notify` and `daily-reminders` (CRM notices by email and on
+   your phone), and `ics-feed` (so a guest's calendar never shows the CRM's tasks).
+   Nothing changes for anyone until step 2. Have your Supabase token ready: if
+   you haven't kept one, make it at
+   <https://supabase.com/dashboard/account/tokens> (**Generate new token**; if it
+   asks what for: Kora › Danchappell7's Project › Edge Functions, read and write;
+   copy it). Then paste this into Terminal. It asks for the token (nothing shows while
+   you paste it; never paste it into a chat):
+
+   ```bash
+   cd ~/Downloads/kora-app && { [ -f supabase/functions/crm/index.ts ] || { echo "The new code isn't in this folder yet. Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy crm --no-verify-jwt --project-ref $R --use-api && supabase functions deploy api --no-verify-jwt --project-ref $R --use-api && supabase functions deploy mcp --no-verify-jwt --project-ref $R --use-api && supabase functions deploy webhook-dispatch --no-verify-jwt --project-ref $R --use-api && supabase functions deploy daily-reminders --no-verify-jwt --project-ref $R --use-api && supabase functions deploy ics-feed --no-verify-jwt --project-ref $R --use-api && supabase functions deploy slack-app --no-verify-jwt --project-ref $R --use-api && supabase functions deploy notify --project-ref $R --use-api && echo "Step 1 is done. Now step 2."; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+   It ends with **Step 1 is done**. If it stops before that, run it again: what's
+   already deployed is simply deployed once more.
+2. **Run the database update.** This copies it (the update, its every-minute
+   job and a check, in one):
+
+   ```bash
+   pbcopy < ~/Downloads/kora-app/supabase/deploy/crm_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>,
+   paste, press **Run**. If Supabase asks "Potential issue detected", press
+   **Run this query**: the file clears its own old copies before making new
+   ones. You get one row: `0062` **true**, `crm` **true**, `not true` **none**.
+   If it says `canceling statement due to lock timeout`, somebody was saving at
+   that moment and nothing has changed: wait a minute and run it again. Anything
+   else: nothing is broken; send me what it says. It's safe to run again.
+3. **Open <https://www.kanbo.co.uk/crm>** and follow **Set up your CRM** on Home:
+   connect your email (the Gmail you use in Mail is already there to pick),
+   bring in a file from Attio or a spreadsheet, and add your first company. If
+   something above didn't take, a line at the top of the CRM tells you, and
+   nobody else, which step to do (so does **System status** in `/admin`).
+4. **If teammates will connect Gmail, add them at Google first**: open
+   <https://console.cloud.google.com/auth/audience> › **Test users** ›
+   **Add users** › add their Gmail addresses › **Save**. Until Google reviews
+   Kanbo, only the people listed there can connect (up to 100), and Google asks
+   them to sign in again every 7 days. The CRM tells anyone else to ask you
+   first. Teammates without Gmail connected can use everything else.
+5. **Good to know:** if Claude or ChatGPT is connected to Kanbo, disconnect it
+   there and connect it again to see the CRM tools. If you do Steps 17–19 or 21
+   after this one, run step 2 here once more when they're in (they say so too).
+6. **To switch off:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0062_crm_undo.sql`,
+   paste, **Run**. This deletes everything kept in the CRM, so export it first:
+   **CRM** › **Settings** › **Data** › Full backup › **Make a backup**. Kanbo's
+   tasks and projects stay, the **CRM tasks** project among them. Guests still
+   can't see that one.
+
 ---
 
 ## Reference
@@ -1346,6 +1427,7 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 | `ics-feed` | no | calendar apps, with the person's private feed token |
 | `public-form` | no | signed-out visitors to a public request form (token, honeypot and limits) |
 | `calendar` | no | Google/Microsoft redirect back without a JWT. Every other action checks the user itself |
+| `crm` | no | the signed-in app (it checks the person's own token and that they're on the workspace's team), pg_cron every minute with `x-cron-secret`, webhook addresses with a secret in them, and unsubscribe links (needs 0062) |
 | `stripe-webhook` | no | Stripe, checked by signature |
 | `metrics` | no | an external dashboard with `METRICS_TOKEN` |
 | `slack-app` | no | Slack (the Kanbo Slack app), checked by the app's signing secret; acts only for linked people, as them, under RLS (needs 0049) |

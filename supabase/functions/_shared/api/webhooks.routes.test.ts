@@ -16,6 +16,7 @@ const X = "22222222-0000-4000-8000-000000000002";
 const HOOK_W = "c924fcff-0938-4900-a8e7-9cbbb564a762";
 const HOOK_P = "d0d0d0d0-0938-4900-a8e7-9cbbb564a762";
 const DEL = "1aefcd04-d7e3-4f30-96e8-2a7008b6045c";
+const O1 = "aaaaaaaa-0000-4000-8000-000000000001", L1 = "aaaaaaaa-0000-4000-8000-000000000002";
 const SECRET = "whsec_jdGsQXdTNkPSgmI33ZLnz23lIrUXcu9vDtOYAOWNaJQ";
 
 const hookJson = (id: string, ws: string | null, extra: Record<string, unknown> = {}) => ({
@@ -57,6 +58,14 @@ function fakeDb(opts: { hooks?: Record<string, unknown>[]; fail?: Partial<Record
             case "rotate": return [{ result: { id: params[0], secret: SECRET } }] as R[];
             case "test": return [{ result: { outbox_id: 4813 } }] as R[];
             case "deliveries": return [{ list: [deliveryJson, { ...deliveryJson, id: PING, event: "ping" }] }] as R[];
+            case "crmFilters": return [{ list: hooks.filter((h) => h.workspace_id === params[0] && "object_ids" in h).map((h) => ({ webhook_id: h.id, object_ids: h.object_ids, list_ids: h.list_ids })) }] as R[];
+            case "crmNames": return [{ kind: "object", id: O1, slug: "people" }, { kind: "list", id: L1, slug: "pipeline" }] as R[];
+            case "crmSave": {
+              const v = JSON.parse(params[1] as string) as Record<string, unknown>;
+              const saved = hookJson((v.id as string) ?? "eeeeeeee-0000-4000-8000-00000000000e", params[0] as string, { ...(v.url ? { url: v.url } : {}), events: v.events ?? ["record.created"], object_ids: v.objectIds ?? [], list_ids: v.listIds ?? [], ...(v.id ? {} : { secret: SECRET }) });
+              hooks.push(saved);
+              return [{ webhook: saved }] as R[];
+            }
             case "redeliver": return [{ result: { id: params[0], state: "pending" } }] as R[];
             default: throw new Error(`unexpected SQL: ${sql}`);
           }
@@ -93,6 +102,58 @@ async function call(principal: ApiPrincipal, method: string, pathAndQuery: strin
   const text = res.status === 204 ? "" : await res.text();
   return { res, json: text ? JSON.parse(text) : null, db, match: m };
 }
+
+describe("the CRM's events (0062)", () => {
+  const add = (body: Record<string, unknown>, p = personalWrite, db?: ReturnType<typeof fakeDb>) => call(p, "POST", "/webhooks", { url: "https://hooks.example.com/crm", events: ["record.created", "entry.added"], workspaceId: W, ...body }, db);
+  it("a team endpoint chooses them, narrowed by slug or id, and says so", async () => {
+    const { res, json, db } = await add({ crm: { objects: ["People"], lists: [L1.toUpperCase()] } });
+    expect(res!.status).toBe(201);
+    const save = db.calls.find((c) => c.sql === WEBHOOK_SQL.crmSave)!;
+    expect([save.params[0], JSON.parse(save.params[1] as string)]).toEqual([W, { url: "https://hooks.example.com/crm", events: ["entry.added", "record.created"], description: null, objectIds: [O1], listIds: [L1] }]);
+    expect(json).toMatchObject({ events: ["entry.added", "record.created"], secret: SECRET, crm: { objects: [{ id: O1, slug: "people" }], lists: [{ id: L1, slug: "pipeline" }] } });
+    expect((await add({})).json.crm).toEqual({ objects: null, lists: null });
+  });
+  it("one without them answers exactly as before, and asks nothing of the CRM", async () => {
+    const { json, db } = await call(personalRead, "GET", "/webhooks");
+    expect(json.data.every((h: object) => !("crm" in h))).toBe(true);
+    expect(db.calls.some((c) => /crm_/.test(c.sql))).toBe(false);
+  });
+  it("personal endpoints, unknown names, empty lists and a filter with nothing to filter are refused", async () => {
+    const said = async (r: ReturnType<typeof add>) => { const { res, json, db } = await r; expect(res!.status).toBe(422); expect(db.calls.some((c) => c.sql === WEBHOOK_SQL.crmSave || c.sql === WEBHOOK_SQL.create)).toBe(false); return json.error.details.fields; };
+    expect((await said(add({ workspaceId: null }))).events).toMatch(/team workspace/);
+    expect((await said(add({ crm: { objects: ["robots"] } })))["crm.objects"]).toMatch(/no kind of record called "robots"/);
+    expect((await said(add({ crm: { lists: [] } })))["crm.lists"]).toMatch(/null for every one/);
+    expect((await said(add({ crm: { views: [] } })))["crm.views"]).toBe("Unknown field.");
+    expect((await said(add({ events: ["task.created"], crm: { objects: null } }))).crm).toMatch(/choose at least one/);
+    // a slip in one of the CRM's is told their names; in one of Kanbo's, only what it always was
+    expect((await said(add({ events: ["record.create"] }))).events).toContain("record.created, record.updated");
+    expect((await said(add({ events: ["task.made"] }))).events).not.toContain("record.");
+  });
+  it("what somebody else's is narrowed to isn't called every one: it's left unsaid", async () => {
+    const get = async (o: Record<string, unknown>) => (await call(personalRead, "GET", `/webhooks/${HOOK_W}`, undefined, fakeDb({ hooks: [hookJson(HOOK_W, W, { events: ["record.created"], ...o })] }))).json.crm;
+    expect([await get({ can_manage: false }), await get({})]).toEqual([null, { objects: null, lists: null }]);
+  });
+  it("the log of one that hears about the CRM is for whoever manages it", async () => {
+    const log = (o: Record<string, unknown>) => call(personalRead, "GET", `/webhooks/${HOOK_W}/deliveries`, undefined, fakeDb({ hooks: [hookJson(HOOK_W, W, o)] }));
+    const no = await log({ events: ["record.created", "task.created"], can_manage: false });
+    expect([no.res!.status, no.json.error.message, no.db.calls.some((c) => c.sql === WEBHOOK_SQL.deliveries)]).toEqual([403, expect.stringContaining("only the person who added it"), false]);
+    expect((await log({ events: ["record.created"] })).res!.status).toBe(200);
+    expect((await log({ can_manage: false })).res!.status).toBe(200);
+  });
+  it("changing one: only what's sent, the filters with it; without the CRM its events say it isn't on", async () => {
+    const hooks = [hookJson(HOOK_W, W, { events: ["record.created"], object_ids: [O1], list_ids: [] })];
+    const { res, db } = await call(personalWrite, "PATCH", `/webhooks/${HOOK_W}`, { crm: { objects: null } }, fakeDb({ hooks }));
+    expect(res!.status).toBe(200);
+    expect(JSON.parse(db.calls.find((c) => c.sql === WEBHOOK_SQL.crmSave)!.params[1] as string)).toEqual({ id: HOOK_W, objectIds: [] });
+    // (a plain change goes the way it always has)
+    const plain = await call(personalWrite, "PATCH", `/webhooks/${HOOK_W}`, { active: false }, fakeDb({ hooks: [hookJson(HOOK_W, W)] }));
+    expect(plain.db.calls.some((c) => c.sql === WEBHOOK_SQL.update)).toBe(true);
+    const off = await add({}, personalWrite, fakeDb({ fail: { crmSave: Object.assign(new Error("function public.crm_save_webhook(uuid, jsonb) does not exist"), { code: "42883" }) } }));
+    expect([off.res!.status, off.json.error.details.fields.events]).toEqual([422, "The CRM isn't switched on, so its events can't be chosen yet."]);
+    const no = await add({}, personalWrite, fakeDb({ fail: { crmSave: new Error("CRM_FORBIDDEN The CRM is for the team’s owners, admins and members.") } }));
+    expect([no.res!.status, no.json.error.code]).toEqual([403, "forbidden"]);
+  });
+});
 
 describe("listing", () => {
   it("a personal key lists every endpoint it can see, read-only, as the key's user, camelCase, never a secret", async () => {

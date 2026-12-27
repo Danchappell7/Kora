@@ -1,7 +1,7 @@
 # Kanbo API v1
 
-Read and change your Kanbo tasks, projects, sections and comments from your
-own tools and scripts. JSON over HTTPS, one API key per tool.
+Read and change your Kanbo tasks, projects, sections and comments, and your
+team's [CRM](#the-crm), from your own tools and scripts. JSON over HTTPS, one API key per tool.
 
 ```
 https://htnchiljplrnjkwimgla.supabase.co/functions/v1/api/v1
@@ -122,6 +122,7 @@ the same rules as the app, enforced by the database:
 | POST | `/tasks/{id}/complete` | Mark done (safe to repeat) |
 | DELETE | `/tasks/{id}` | Archive (`?hard=true`: delete for good) |
 | GET / POST | `/tasks/{id}/comments` | Read / add comments (`parentId` to reply) |
+| | `/crm/…` | People, companies, deals, lists, notes and activity: see [The CRM](#the-crm) |
 | GET | `/openapi.json` | The OpenAPI document (no key) |
 
 Webhook management endpoints (`/webhooks…`) are described in
@@ -156,6 +157,205 @@ with the Kanbo Slack app carries that message's link as `slackPermalink`
 | `limit`, `cursor` | `100` | Paging |
 
 Unknown parameters are refused (`400`), so a typo can't silently widen a query.
+
+## The CRM
+
+`/crm/…` reaches the CRM in your workspace with the same keys. You get what the
+key's owner has in Kanbo: kinds of record they can't open aren't there, ones they
+can only read can't be changed (`403`), and guests have no CRM (`403`). Until the
+CRM is switched on, every one of these answers `404`, "The CRM isn't switched on."
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/crm/objects` | The kinds of record: `people`, `companies`, `deals` and your own (`include=attributes` for their attributes too) |
+| GET | `/crm/objects/{object}` | One kind, with its attributes: slugs, types, options, which are required or unique |
+| GET / POST | `/crm/objects/{object}/records` | List and filter records / create one |
+| POST | `/crm/objects/{object}/records/upsert` | Create or update, matched on a unique attribute |
+| GET / PATCH / DELETE | `/crm/records/{id}` | Read / change / delete a record (deleting can't be undone here) |
+| GET | `/crm/records/{id}/entries` | The lists it's in |
+| GET | `/crm/records/{id}/values/{attribute}` | What one attribute was: each change, from what to what, who by and when |
+| GET / POST | `/crm/records/{id}/notes` | Read / add notes |
+| GET | `/crm/notes` | Every note you can read, newest first |
+| GET / DELETE | `/crm/notes/{id}` | Read / delete a note |
+| GET / POST | `/crm/records/{id}/comments` | Read / write comments (`mentions` tells people, `replyTo` answers one) |
+| DELETE | `/crm/comments/{id}` | Delete a comment |
+| GET | `/crm/records/{id}/activity` | What happened: emails, meetings, calls, notes, comments, changes |
+| GET | `/crm/records/{id}/tasks` | Its open tasks (`done=true` for finished ones too) |
+| GET / POST | `/crm/tasks` | Tasks about records (by `record`, `assignee`, `due`, `done`) / create one linked to up to 100 records |
+| GET | `/crm/search?q=` | Every kind of record at once, best match first (`objects=people,companies` for some) |
+| GET | `/crm/search/activity?q=` | Notes, comments, tasks, calls, emails and meetings by their words |
+| GET | `/crm/report` | A count, sum, average, smallest or largest, in all or for each of something |
+| GET | `/crm/lists`, `/crm/lists/{list}` | The lists / one, with its own attributes |
+| GET / POST | `/crm/lists/{list}/entries` | Who is in a list / add a record, or with `once: true` add or update it |
+| GET / PATCH / DELETE | `/crm/entries/{id}` | Read / change / remove an entry (the record stays) |
+| GET | `/crm/entries/{id}/values/{attribute}` | What one of the list's attributes was, like the steps somebody has been through |
+
+And to set it up, for people with full access in Kanbo (kinds of record: the
+workspace's owner and admins):
+
+| Method | Path | What |
+|---|---|---|
+| POST | `/crm/objects` | Create a kind of record |
+| POST | `/crm/lists` | Create a list, with its attributes if you like |
+| POST | `/crm/objects/{object}/attributes`, `/crm/lists/{list}/attributes` | Add an attribute |
+| GET / PATCH | `/crm/attributes/{id}` | Read / rename, change or archive one |
+| POST | `/crm/attributes/{id}/options` | Add an option, or a stage |
+| PATCH | `/crm/attributes/{id}/options/{option}` | Rename, change or archive one |
+
+`{object}` and `{list}` are a slug or an id. If you have a CRM in more than one
+workspace, add `?workspace=<id>` to the paths that use one.
+
+### Example: a website form
+
+Somebody fills in the form on your site. Add them (or update them, if you know
+that address already), then put them in the "Web enquiries" list, whose own
+attribute here is a "Step":
+
+```sh
+# 1. add the person, or update the one with this email address
+curl -X POST "$BASE/crm/objects/people/records/upsert" \
+  -H "Authorization: Bearer $KANBO_API_KEY" -H "Content-Type: application/json" \
+  -d '{"match": "email_addresses", "values": {"email_addresses": ["priya@acme.com"], "name": "Priya Shah", "job_title": "Buyer"}}'
+# → 201 {"object": "crm_record", "id": "4a5b6c7d-…", "name": "Priya Shah", …, "outcome": "created"}
+
+# 2. put them in the list; once: true means filling it in twice doesn't add them twice
+curl -X POST "$BASE/crm/lists/web_enquiries/entries" \
+  -H "Authorization: Bearer $KANBO_API_KEY" -H "Content-Type: application/json" \
+  -d '{"recordId": "4a5b6c7d-…", "values": {"step": "New"}, "once": true}'
+
+# 3. keep what they wrote
+curl -X POST "$BASE/crm/records/4a5b6c7d-…/notes" \
+  -H "Authorization: Bearer $KANBO_API_KEY" -H "Content-Type: application/json" \
+  -d '{"title": "Website form", "text": "Could you call me about a studio in March?"}'
+```
+
+Call this from your server, never from the page itself: anyone can read a key in a
+web page. `GET /crm/lists` has your lists' slugs, and `GET /crm/lists/{list}` a
+list's attributes. If somebody comes back, `"step": "New"` puts them back to New;
+leave `values` out to keep them where they are.
+
+### Values
+
+Attributes are keyed by slug in `values`. In a write, send only the ones you mean.
+
+| Type | You get | You send |
+|---|---|---|
+| `text`, `email`, `phone`, `domain`, `url` | `"acme.com"` | The same (tidied: `https://www.acme.com/about` is kept as the domain `acme.com`) |
+| `number`, `currency` | `1200.5` | A number. A percentage is a fraction: `0.2` is 20% |
+| `rating` | `4` | 1 to 5 |
+| `checkbox` | `true` | `true` or `false` |
+| `date` | `"2026-12-31"` | The same |
+| `timestamp` | `"2026-12-31T09:00:00.000Z"` | ISO 8601 with its zone |
+| `select`, `status` | `{ "id": "won", "title": "Won" }` | The title or the id |
+| `name` | `{ "first", "last", "full" }` | A full name, or `{ "first", "last" }` |
+| `location` | `{ "line1", "city", "region", "postcode", "country" }` | The same, any of them |
+| `user` | `{ "id", "name", "email" }` | An email address, an id, or `"me"` |
+| `record` | `{ "id", "objectSlug", "name" }` | An id, or a unique value such as an email address or a domain |
+| `formula`, `interaction`, `strength` | Kanbo works these out | Nothing: they're read-only |
+
+- An attribute with `multi: true` holds a list, and is `[]` when it's empty; any
+  other is `null`. `null` or `[]` clears one.
+- A list you send **replaces** what's there. To change part of it, send
+  `{"add": [...], "remove": [...]}`.
+- What you get can be sent back as it is, with two exceptions. Leave out the
+  read-only attributes (`readOnly: true` on the attribute). And a record shows up to
+  100 links per attribute, and 20 in a page of records; when there are more,
+  `moreLinks` has the full count, like `{"team": 340}`. Sending that shortened list
+  back would drop the rest, so use `add` and `remove`.
+- A linked record you can't see has `name: null`. So has a teammate who has left. Either
+  can stay where it is, but can't be newly chosen.
+- Text can be up to 50,000 characters. Control characters are taken out.
+- In an upsert, the matched attribute gains the values you send and keeps its others.
+
+### Setting it up
+
+```sh
+# an attribute with options
+curl -X POST "$BASE/crm/objects/companies/attributes" \
+  -H "Authorization: Bearer $KANBO_API_KEY" -H "Content-Type: application/json" \
+  -d '{"title": "Tier", "type": "select", "options": ["Gold", {"title": "Silver", "color": "blue"}]}'
+
+# a list with steps of its own
+curl -X POST "$BASE/crm/lists" \
+  -H "Authorization: Bearer $KANBO_API_KEY" -H "Content-Type: application/json" \
+  -d '{"name": "Renewals", "object": "companies", "attributes": [{"title": "Step", "type": "status", "options": ["To do", {"title": "Renewed", "outcome": "won"}]}]}'
+```
+
+- `type` is one of the types above, apart from the three Kanbo works out. A `status`
+  needs its `options`, a `record` the `objects` it links to; with `inverse:
+  {"title": …}` the link shows from the other side too. A `currency` takes `currency`,
+  a `number` can be a `percent`. `multi`, `required` and `unique` are true or false.
+- An attribute's slug and type stay as they were made.
+- Nothing is lost by a change: a renamed option keeps its id and shows its new title
+  everywhere, and one you archive stays on the records that have it.
+- Deleting an attribute, an option, a list or a kind of record is only in Kanbo, and so
+  is choosing who can see what. Writing a formula is too.
+- Options are added one at a time. If two people add one at once, both stay.
+
+### Comments and tasks
+
+- A comment is plain text, written by the key's owner. Everybody who can see the record
+  can read it; one with an `entryId` is only for people who can see that list. People in
+  `mentions` are told, unless they can't see the record.
+- You can delete your own comments, and with full access to the record anybody's. Notes and
+  comments can't be changed here, only in Kanbo.
+- `POST /crm/tasks` makes an ordinary Kanbo task: change it with
+  [`/tasks/{id}`](#endpoints). It's yours unless you give an `assignee`.
+
+### Figures
+
+```sh
+# the value of open deals, by stage
+curl -G "$BASE/crm/report" -H "Authorization: Bearer $KANBO_API_KEY" \
+  --data-urlencode 'object=deals' --data-urlencode 'measure=sum' --data-urlencode 'of=value' \
+  --data-urlencode 'by=stage' --data-urlencode 'filter={"stage": {"not_in": ["Won", "Lost"]}}'
+# → {"object": "crm_report", "total": 48200, "currency": "GBP", "rows": 31, "groups": [{"key": "lead", "label": "Lead", "value": 12700}, …]}
+```
+
+- `measure` is `count` (the default), `sum`, `avg`, `min` or `max`; all but a count need
+  `of`, a number, currency or rating attribute.
+- `by` is an attribute, `$created_at` or `$created_by`. For a date, `every` splits it by
+  `day`, `week`, `month` (the default), `quarter` or `year`, in your own time zone. For
+  anything else you get the 50 largest, and what's left as "Other".
+- It's worked out from what the key's owner can see, up to 50,000 at once. Formulas and
+  what Kanbo works out (the last interaction) can't be used.
+
+### Filters, sorts and pages
+
+`GET /crm/objects/{object}/records` and `/crm/lists/{list}/entries` take `filter`
+(JSON, URL-encoded), `sort`, `q`, `limit` and `cursor`. It's all worked out in the
+database, so ask for what you need instead of reading everything.
+
+```sh
+# open deals worth 1000 or more, highest first
+curl -G "$BASE/crm/objects/deals/records" -H "Authorization: Bearer $KANBO_API_KEY" \
+  --data-urlencode 'filter={"stage": ["Lead", "In progress"], "value": {"gte": 1000}}' \
+  --data-urlencode 'sort=-value'
+```
+
+- A value on its own means equal, a list means any of these, `null` means empty.
+- Operators: `eq`, `not`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `contains`,
+  `starts_with`, `empty`. Several on one attribute must all hold.
+- All conditions must hold. For either, `{"$or": [{…}, {…}]}`; `$and` works too.
+- Besides attributes: `$name`, `$id`, `$created_at`, `$updated_at`, `$created_by`,
+  and `$list` (records in a list, by its slug).
+- In a list, slugs are the list's own; the record's have `record.` in front:
+  `{"step": "New", "record.job_title": {"contains": "buyer"}}`.
+- `sort` is one slug, `$name`, `$created_at` or `$updated_at`; `-` in front for
+  descending; empty values come last. The default is `-$created_at`.
+- Up to 20 conditions, and 50 values in a list. Formulas can't be filtered or sorted by.
+
+### When something's wrong
+
+Errors name the attribute and say what it takes:
+
+```json
+{ "error": { "code": "validation_failed", "status": 422, "message": "Some fields need attention.",
+  "details": { "fields": { "values.stage": "\"Leed\" isn't one of the stages for Stage. Use one of: Lead, In progress, Won, Lost." } } } }
+```
+
+A value another record already has in a unique attribute is a `409 conflict`, with
+that record's id in `details.recordId`.
 
 ## Pagination
 
@@ -260,10 +460,11 @@ bodyless `304 Not Modified` if nothing changed.
 
 ## Safe edits (If-Match)
 
-`PATCH /tasks/{id}`, `POST /tasks/{id}/complete`, `DELETE /tasks/{id}` and
-`PATCH /projects/{id}` take an optional `If-Match` header: the `ETag` from
+`PATCH /tasks/{id}`, `POST /tasks/{id}/complete`, `DELETE /tasks/{id}`,
+`PATCH /projects/{id}`, and `PATCH` and `DELETE` on `/crm/records/{id}` and
+`/crm/entries/{id}` take an optional `If-Match` header: the `ETag` from
 `GET`, or from your last write's answer (writes answer with the new one). The
-write only goes ahead if the task or project hasn't changed since; otherwise
+write only goes ahead if the task, project, record or entry hasn't changed since; otherwise
 it's `412 precondition_failed` and nothing is written. GET it again, merge, and
 retry with the new `ETag`. `If-Match: *` just means "it must exist".
 
@@ -282,7 +483,8 @@ renamed tag), so a 412 now and then is normal for a busy task. Without
 To hear about changes as they happen instead of polling, add a webhook in
 **Settings › Developers › Webhooks** (or with the `/webhooks` endpoints). Each
 delivery is signed; see [webhooks.md](webhooks.md) for events, payloads,
-signature checks and retries.
+signature checks and retries. They cover tasks, projects and comments; for the CRM,
+sort by `-$updated_at`, or filter on `$updated_at`, to see what changed.
 
 ## Good to know
 

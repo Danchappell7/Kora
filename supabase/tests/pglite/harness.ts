@@ -150,6 +150,15 @@ export async function freshDatabase(files: string[]): Promise<Pg> {
   return pg;
 }
 
+/** The same database, started again: PGlite gives up ("stack depth limit exceeded", then nothing works) after about 3,000
+    refused calls in one sitting, and a long suite makes that many on purpose. */
+export async function startedAgain(pg: Pg): Promise<Pg> {
+  const { PGlite } = await import(pathToFileURL(join(pglitePath(), "dist/index.js")).href);
+  const loadDataDir = await (pg as unknown as { dumpDataDir(how: "none"): Promise<Blob> }).dumpDataDir("none");
+  await pg.close();
+  return new PGlite({ loadDataDir }) as Pg;
+}
+
 /** Apply one more file (for "migrating twice"). */
 export async function applyFile(pg: Pg, file: string): Promise<void> {
   await pg.exec(adapt(migrationSql(file)));

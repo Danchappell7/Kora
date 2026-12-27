@@ -17,6 +17,7 @@
 // ============================================================
 import type { PushMessage } from "./webpush.ts";
 import { esc, oneLine, renderEmail } from "./email.ts";
+import { crmList, type CrmNotice } from "./notifyCrm.ts";
 
 /** notify_queue.payload: a lone notice pre-rendered, plus its line in a bundle. */
 export interface NoticePayload {
@@ -43,7 +44,9 @@ export interface UpdateAbout {
   askId?: string;
 }
 export const ABOUT_MAX_PROJECTS = 60;
-export interface DueTask { id: string; title: string | null; due_date: string }
+/** `crm`: a task of the CRM's (0062), which opens there; its workspace's id */
+export interface DueTask { id: string; title: string | null; due_date: string; crm?: string }
+const taskPath = (t: Pick<DueTask, "id" | "crm">): string => (t.crm ? `/crm/tasks/${encodeURIComponent(t.id)}?ws=${encodeURIComponent(t.crm)}` : `/?task=${encodeURIComponent(t.id)}`);
 
 /** The slice of a notify_queue row composing needs. */
 export interface ComposeRow {
@@ -194,7 +197,7 @@ export function dueEmail(tasks: readonly DueTask[], today: string, appUrl: strin
   const rows = sorted.slice(0, 50).map((t) => {
     const overdue = t.due_date < today;
     const title = esc(oneLine(t.title || "Untitled task", 160));
-    const cell = appUrl ? `<a href="${esc(`${appUrl}/?task=${encodeURIComponent(t.id)}`)}" style="color:#1a1a1a;text-decoration:none">${title}</a>` : title;
+    const cell = appUrl ? `<a href="${esc(`${appUrl}${taskPath(t)}`)}" style="color:#1a1a1a;text-decoration:none">${title}</a>` : title;
     return `<tr><td style="padding:8px 0;border-bottom:1px solid #eee">${cell}</td>` +
       `<td style="padding:8px 0;border-bottom:1px solid #eee;color:${overdue ? "#c0392b" : "#555"};text-align:right;white-space:nowrap">${overdue ? "Overdue" : "Today"}</td></tr>`;
   }).join("");
@@ -321,12 +324,12 @@ export function filterDigestItems(items: readonly DigestItem[], visibleTasks: Re
   return items.filter((a) => (a.task_id ? visibleTasks.has(a.task_id) && !snoozedTasks.has(a.task_id) : projectOk(a)) && wants(a.kind));
 }
 
-/** The digest email: unread updates by thread, then what's due, then your project updates (0053). null when there's nothing to say. */
+/** The digest email: unread updates by thread, then what's due, your project updates (0053), and the CRM's notices (0062). null when there's nothing to say. */
 export function digestEmail(threads: readonly DigestThread[], due: readonly DueTask[], today: string, appUrl: string,
-  opts: { firstName?: string; digestTime?: string; updates?: readonly DigestUpdate[] } = {}):
+  opts: { firstName?: string; digestTime?: string; updates?: readonly DigestUpdate[]; crm?: readonly CrmNotice[] } = {}):
   { subject: string; html: string; text: string } | null {
-  const ups = opts.updates ?? [];
-  if (!threads.length && !due.length && !ups.length) return null;
+  const ups = opts.updates ?? [], crm = opts.crm ?? [];
+  if (!threads.length && !due.length && !ups.length && !crm.length) return null;
   const updates = threads.reduce((n, t) => n + t.lines.length, 0);
   const shown = threads.slice(0, 25);
   const link = (taskId: string | null) => (appUrl ? `${appUrl}${taskId ? `/?task=${encodeURIComponent(taskId)}` : "/inbox"}` : "");
@@ -339,7 +342,7 @@ export function digestEmail(threads: readonly DigestThread[], due: readonly DueT
   const sortedDue = [...due].sort((a, b) => a.due_date.localeCompare(b.due_date));
   const dueHtml = sortedDue.slice(0, 15).map((t) => {
     const overdue = t.due_date < today;
-    const href = link(t.id);
+    const href = appUrl ? `${appUrl}${taskPath(t)}` : "";
     const title = esc(oneLine(t.title || "Untitled task", 140));
     return `<li style="margin:0 0 6px">${href ? `<a href="${esc(href)}" style="color:#18181b;text-decoration:none">${title}</a>` : title}` +
       ` <span style="color:${overdue ? "#b42318" : "#71717a"}">${overdue ? "Overdue" : "Due today"}</span></li>`;
@@ -356,11 +359,16 @@ export function digestEmail(threads: readonly DigestThread[], due: readonly DueT
     parts.push(`<strong>${esc(ups.length === 1 ? "Your project update" : `${ups.length} project updates`)}</strong>`,
       `<ul style="margin:0;padding:0 0 0 18px">${upHtml}</ul><p style="color:#71717a;font-size:13px;margin:0">Kanbo has a draft ready on Today. Nothing is posted until you do.</p>`);
   }
-  const bits = [threads.length ? plural(updates, "update") : "", due.length ? `${plural(due.length, "task")} due` : "", ups.length ? (ups.length === 1 ? "your project update" : `${ups.length} project updates`) : ""].filter(Boolean);
+  if (crm.length) {
+    parts.push(`<strong>${esc(`${plural(crm.length, "thing")} in your CRM`)}</strong>`, crmList(crm.slice(-15).reverse(), appUrl),
+      ...(crm.length > 15 ? [`<span style="color:#71717a;font-size:13px">…and ${crm.length - 15} more.</span>`] : []));
+  }
+  const bits = [threads.length ? plural(updates, "update") : "", due.length ? `${plural(due.length, "task")} due` : "", ups.length ? (ups.length === 1 ? "your project update" : `${ups.length} project updates`) : "", crm.length ? `${plural(crm.length, "thing")} in your CRM` : ""].filter(Boolean);
+  const onlyCrm = crm.length > 0 && bits.length === 1;
   const mail = renderEmail({
     heading: opts.firstName ? `Your Kanbo digest, ${oneLine(opts.firstName, 40)}` : "Your Kanbo digest",
     paragraphs: parts,
-    cta: appUrl ? { label: "Open your Inbox", href: `${appUrl}/inbox` } : undefined,
+    cta: appUrl ? (onlyCrm ? { label: "Open the CRM", href: `${appUrl}/crm/notifications` } : { label: "Open your Inbox", href: `${appUrl}/inbox` }) : undefined,
     footnotes: [`You get one email a day${opts.digestTime ? ` at ${esc(opts.digestTime)}` : ""}, plus a push for mentions and approvals. Change this in Kanbo › Settings › Notifications.`],
   });
   return { subject: `Your Kanbo digest: ${bits.join(", ")}`, html: mail.html, text: mail.text };

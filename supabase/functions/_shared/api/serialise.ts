@@ -159,7 +159,12 @@ export type WebhookEventType =
   | "approval.requested" | "approval.decided"
   | "kudos.given"
   | "status_update.posted";
-export type WebhookDeliveryType = WebhookEventType | "ping";
+/** The CRM's (0062). Team endpoints only; each carries ids and nothing else. */
+export type CrmWebhookEventType =
+  | "record.created" | "record.updated" | "record.deleted"
+  | "entry.added" | "entry.updated" | "entry.removed"
+  | "note.created";
+export type WebhookDeliveryType = WebhookEventType | CrmWebhookEventType | "ping";
 
 /** What a webhook endpoint receives (the POST body). */
 export interface WebhookEnvelope<T = unknown> {
@@ -583,6 +588,40 @@ export function serialiseApprovalEvent(p: Row, ctx?: SerialiseCtx): ApiApprovalE
   };
 }
 
+/* ------------------------------------------------------------ CRM events (0062) */
+
+/** A CRM event's data: which record, entry or note. No names and no values: read it from the API with your key. */
+export interface ApiCrmEvent {
+  object: "crm_record" | "crm_entry" | "crm_note";
+  /** the record, entry or note */
+  id: string;
+  /** what kind of record it's about (GET /crm/objects) */
+  objectId: string;
+  /** entry.* and note.created: the record */
+  recordId?: string;
+  /** entry.*: the list */
+  listId?: string;
+  /** record.updated and entry.updated: the attributes whose value changed */
+  attributeIds?: string[];
+  /** record.deleted after a merge: the record that kept its values */
+  mergedInto?: string;
+  /** who did it; null: Kanbo itself, or someone who has gone */
+  changedBy: string | null;
+  /** person, api, import, ai, workflow, sequence, email, calendar, enrichment, merge, form or system */
+  source: string;
+}
+
+/** crm_webhook_feed()'s payload ({crm: {id, object_id, ...}}) → data. */
+function serialiseCrmEvent(event: string, p: Row): ApiCrmEvent {
+  const id = String(p.id ?? ""), objectId = String(p.object_id ?? "");
+  const who = { changedBy: nonEmpty(p.actor), source: nonEmpty(p.source) ?? "system" };
+  const attributeIds = event.endsWith(".updated") ? { attributeIds: strArray(p.attribute_ids) } : {};
+  if (event === "note.created") return { object: "crm_note", id, objectId, recordId: String(p.record_id ?? ""), ...who };
+  if (event.startsWith("entry.")) return { object: "crm_entry", id, objectId, recordId: String(p.record_id ?? ""), listId: String(p.list_id ?? ""), ...attributeIds, ...who };
+  const into = nonEmpty(p.into_id);
+  return { object: "crm_record", id, objectId, ...attributeIds, ...(into ? { mergedInto: into } : {}), ...who };
+}
+
 /* ------------------------------------------------------------ webhook events */
 
 /** A row of public.webhook_claim_deliveries() (or webhook_outbox) — what serialiseEvent needs. */
@@ -645,6 +684,14 @@ export function serialiseEvent(o: OutboxEvent, ctx?: SerialiseCtx): WebhookEnvel
       return { ...base, data: serialiseKudosEvent(p, ctx) };
     case "status_update.posted":
       return { ...base, data: serialiseStatusUpdateEvent(p, ctx) };
+    case "record.created":
+    case "record.updated":
+    case "record.deleted":
+    case "entry.added":
+    case "entry.updated":
+    case "entry.removed":
+    case "note.created":
+      return { ...base, data: serialiseCrmEvent(o.event, asRow(p.crm)) };
     case "ping": {
       const w = asRow(p.webhook);
       const data: ApiPing = {

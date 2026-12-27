@@ -27,6 +27,11 @@ describe("escaping", () => {
     expect(text).not.toMatch(/<p|<div|<strong/);
   });
 
+  it("a list has a line for each thing in the plain-text twin too", () => {
+    const { text } = renderEmail({ heading: "2 things", paragraphs: [`<ul><li><a href="x">Dana gave you a task</a><br><span>Ring Harbour &amp; Vale</span></li><li>Sam mentioned you</li></ul><p>And that's all.</p>`] });
+    expect(text).toBe("2 things\n\nDana gave you a task\nRing Harbour & Vale\nSam mentioned you\nAnd that's all.");
+  });
+
   it("oneLine flattens newlines and caps length", () => {
     expect(oneLine("Payroll\r\nBcc: x@y.z", 200)).toBe("Payroll Bcc: x@y.z");
     expect(oneLine("abcdefghij", 5)).toBe("abcd…");

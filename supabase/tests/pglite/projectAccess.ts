@@ -674,7 +674,7 @@ export async function projectAccessSuite(pg: Pg, files: string[], t: Checks): Pr
       select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
          and p.prosrc ~* '\\m(tasks|projects|comments|project_docs|project_doc_versions|status_updates|status_update_comments|sections|attachments|approvals|approval_reviewers|forms|custom_field_defs|automation_rules|task_events|kudos|notion_links|notion_syncs|subtasks|task_dependencies|trash|audit_events|meeting_items|meetings|bill_rates|update_asks|project_members)\\M'
-         and p.prosrc !~ '(can_see_task|can_edit_task|can_see_project|can_edit_project|can_see_status_update|pa_[a-z_]+\\(|can_comment|tasks_visible_to)'
+         and p.prosrc !~ '(can_see_task|can_edit_task|can_see_project|can_edit_project|can_see_status_update|pa_[a-z_]+\\(|crm_project_ok\\(|crm_project_rank\\(|can_comment|tasks_visible_to)'
        order by 1`);
     const reviewed = new Set([
       // platform admins only (is_admin)
@@ -693,6 +693,11 @@ export async function projectAccessSuite(pg: Pg, files: string[], t: Checks): Pr
       "log_task_event", "notify_comment", "notify_mentioned",
       // a form's link: trg_forms_pa_token; a yes/no about a project id in your own workspace
       "rotate_form_public_token", "status_update_project_ok",
+      // the CRM (0062): these only name the words. Owners and admins handing work over, whose tasks come from
+      // crm_tasks_of (it asks crm_project_ok); undoing an import, whose tasks crm_undoable chooses (it asks the same) and
+      // which tells how many and no more; a row this import just made; "comments", "meetings", "tasks" and
+      // "attachments" as a comment, a tab, a kind of file and the outbox's own column
+      "crm_hand_over", "crm_owned_by", "crm_undo_import", "crm_import_activity", "crm_merge_records", "crm_answer_access", "crm_save_import", "crm_add_opt_outs",
     ]);
     eq(rows.map((r) => r.name).filter((n) => !reviewed.has(n)), [], "unreviewed security-definer functions");
   });

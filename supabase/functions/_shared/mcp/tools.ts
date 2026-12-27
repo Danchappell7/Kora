@@ -94,11 +94,11 @@ const DETAIL_SUBTASKS = 20;
 /** What someone else wrote, as a label: a task's title, a person's name. */
 const LABEL_MAX = 120;
 
-const size = (v: unknown) => JSON.stringify(v).length;
+export const size = (v: unknown) => JSON.stringify(v).length;
 
 /** Someone's name or a title on one line, so it can't pretend to be more than a label. */
 // deno-lint-ignore no-control-regex
-const label = (v: unknown) => cut(String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim(), LABEL_MAX).text;
+export const label = (v: unknown) => cut(String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim(), LABEL_MAX).text;
 
 /* ------------------------------------------------------------ answers from the pipeline */
 
@@ -124,13 +124,13 @@ export function faultOf(a: ApiAnswer): ToolFault {
 }
 
 // deno-lint-ignore no-explicit-any
-async function need(p: Promise<ApiAnswer>): Promise<any> {
+export async function need(p: Promise<ApiAnswer>): Promise<any> {
   const a = await p;
   if (a.status >= 400) throw faultOf(a);
   return a.body;
 }
 
-const pathId = (id: unknown) => encodeURIComponent(String(id));
+export const pathId = (id: unknown) => encodeURIComponent(String(id));
 
 /* ------------------------------------------------------------ shapes */
 
@@ -170,20 +170,20 @@ function commentView(c: ApiComment, textMax = COMMENT_TEXT_MAX) {
 
 /* ------------------------------------------------------------ schema pieces */
 
-const s = (description: string, extra: Partial<JsonSchema> = {}): JsonSchema => ({ type: "string", description, ...extra });
-const nstr = (description: string): JsonSchema => ({ type: ["string", "null"], description });
-const obj = (properties: Record<string, JsonSchema>, required: string[] = [], description?: string): JsonSchema =>
+export const s = (description: string, extra: Partial<JsonSchema> = {}): JsonSchema => ({ type: "string", description, ...extra });
+export const nstr = (description: string): JsonSchema => ({ type: ["string", "null"], description });
+export const obj = (properties: Record<string, JsonSchema>, required: string[] = [], description?: string): JsonSchema =>
   ({ type: "object", properties, ...(required.length ? { required } : {}), ...(description ? { description } : {}) });
-const input = (properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema =>
+export const input = (properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema =>
   ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false });
-const arr = (items: JsonSchema, description?: string): JsonSchema => ({ type: "array", items, ...(description ? { description } : {}) });
+export const arr = (items: JsonSchema, description?: string): JsonSchema => ({ type: "array", items, ...(description ? { description } : {}) });
 
 const STATUS_ENUM: JsonSchema = { type: "string", enum: API_STATUSES, description: "todo, progress (in progress), review, blocked or done." };
 const PRIORITY_ENUM: JsonSchema = { type: "string", enum: API_PRIORITIES };
 const CURSOR = s("nextCursor from the previous page. Leave it out for the first page.", { maxLength: 400 });
-const LIMIT: JsonSchema = { type: "integer", minimum: 1, maximum: PAGE_MAX, description: `How many to return, 1 to ${PAGE_MAX}. Default ${PAGE_DEFAULT}.` };
+export const LIMIT: JsonSchema = { type: "integer", minimum: 1, maximum: PAGE_MAX, description: `How many to return, 1 to ${PAGE_MAX}. Default ${PAGE_DEFAULT}.` };
 const TASK_ID = s("The task's id.", { maxLength: 64 });
-const IDEMPOTENCY = s("Optional. Send the same value when retrying, so the work isn't done twice. A UUID is ideal.", { maxLength: API_LIMITS.idempotencyKey });
+export const IDEMPOTENCY = s("Optional. Send the same value when retrying, so the work isn't done twice. A UUID is ideal.", { maxLength: API_LIMITS.idempotencyKey });
 const TIMEZONE = s("An IANA time zone such as Europe/London. Defaults to the person's saved zone, then Europe/London.", { maxLength: 64 });
 
 const TASK_VIEW: JsonSchema = obj({
@@ -208,17 +208,17 @@ const COMMENT_VIEW: JsonSchema = obj({
   createdAt: nstr("ISO 8601"), body: { type: "string" }, bodyTruncated: { type: "boolean" },
 }, ["id", "taskId", "authorName", "body", "bodyTruncated"]);
 
-const PAGE_FIELDS: Record<string, JsonSchema> = {
+export const PAGE_FIELDS: Record<string, JsonSchema> = {
   nextCursor: nstr("Pass as cursor for the next page. null on the last page."),
   hasMore: { type: "boolean" },
 };
 
 /* ------------------------------------------------------------ pages that fit */
 
-interface Page<T> { data: T[]; nextCursor: string | null; hasMore: boolean }
+export interface Page<T> { data: T[]; nextCursor: string | null; hasMore: boolean }
 
 /** A page of views under the size cap. Over it, the page is fetched again smaller, so its cursor stays true. */
-async function fittedPage<R, V>(limit: number, fetchPage: (limit: number) => Promise<Page<R>>, view: (r: R) => V,
+export async function fittedPage<R, V>(limit: number, fetchPage: (limit: number) => Promise<Page<R>>, view: (r: R) => V,
   wrap: (views: V[], nextCursor: string | null, hasMore: boolean) => Record<string, unknown>): Promise<Record<string, unknown>> {
   let page = await fetchPage(limit);
   let out = wrap(page.data.map(view), page.nextCursor, page.hasMore);
@@ -231,7 +231,7 @@ async function fittedPage<R, V>(limit: number, fetchPage: (limit: number) => Pro
   return out;
 }
 
-const pageLimit = (a: Record<string, unknown>) => String(Math.min(Number(a.limit ?? PAGE_DEFAULT), PAGE_MAX));
+export const pageLimit = (a: Record<string, unknown>) => String(Math.min(Number(a.limit ?? PAGE_DEFAULT), PAGE_MAX));
 
 /* ------------------------------------------------------------ reading a sentence */
 
@@ -346,11 +346,11 @@ function nextWords(next: { id: string; dueDate: string } | undefined): string {
 
 /* ------------------------------------------------------------ the tools */
 
-const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+export const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 /** adds something new; nothing already there changes */
-const ADD = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+export const ADD = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 /** changes or removes something already there: Claude asks each time for these */
-const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
+export const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
 
 const TASK_FIELDS: Record<string, JsonSchema> = {
   description: s("Longer notes.", { maxLength: API_LIMITS.description }),

@@ -131,8 +131,18 @@ async function requireProjectEditor(tx: Tx, ws: string, project: string): Promis
   if ((await myProjectRank(tx, ws, project)) < 3) throw forbidden(CANT_CHANGE_PROJECT);
 }
 
-/** Can this person see `project` (tasks.project_id) in `ws`? Always, before 0058. */
+/** The CRM (0062) keeps its tasks in a project of its own, and that workspace's guests never see into it, whatever 0058 says. */
+async function keptFromGuest(tx: Tx, ws: string, user: string, project: string): Promise<boolean> {
+  if (!(await tx.query<{ there: boolean }>("select to_regclass('public.crm_settings') is not null as there"))[0]?.there) return false;
+  return (await tx.query(
+    `select 1 from public.crm_settings c join public.workspace_members m on m.workspace_id = c.workspace_id
+      where c.workspace_id = $1::uuid and m.user_id::text = $2 and m.role = 'guest' and m.status = 'active'
+        and $3 = any ((c.past_project_ids || c.tasks_project_id)::text[])`, [ws, user, project])).length > 0;
+}
+
+/** Can this person see `project` (tasks.project_id) in `ws`? Always, before 0058, but for a guest and the CRM's own. */
 async function seesProject(tx: Tx, ws: string, user: string, project: string): Promise<boolean> {
+  if (await keptFromGuest(tx, ws, user, project)) return false;
   if (!(await accessOn(tx))) return true;
   const rs = await tx.query<{ r: number }>(`select ${personRankSql("$1::text", "$2::uuid", "$3::text")} as r`, [user, ws, project]);
   return Number(rs[0]?.r ?? 0) >= 1;
@@ -838,8 +848,9 @@ export async function updateTaskWith(ctx: RouteContext, extras: TaskUpdateExtras
       const par = await tx.query<{ project_id: string }>(`select t.project_id from public.tasks t where t.id = $1::uuid`, [String(cur.parent_id)]);
       if (par[0]?.project_id !== project) sets.push("parent_id = null");
     }
-    if (v.assigneeId !== undefined) assignee = await resolveAssignee(tx, v.assigneeId, ws, me, seen);
-    else if (recheck && cur.assignee_id && !(await canBeOnTask(tx, ws, String(cur.assignee_id), me, seen))) {
+    if (v.assigneeId !== undefined) assignee = await resolveAssignee(tx, v.assigneeId, ws, me, project);
+    else if (cur.assignee_id && (recheck ? !(await canBeOnTask(tx, ws, String(cur.assignee_id), me, project))
+      : projectChanged && !!ws && await keptFromGuest(tx, ws, String(cur.assignee_id), project))) {
       assignee = me; // as the app does: they can't see it there, so it comes to you
     }
     if (recheck) {
@@ -1029,7 +1040,17 @@ async function spawnNextOccurrence(ctx: RouteContext, tx: Tx, cur: Row): Promise
     waiting = waiting.filter((k) => !copies.has(String(k.id)));
   }
   await tx.query(`insert into public.subtasks (task_id, title, done, position) select $1::uuid, c.title, false, c.position from public.subtasks c where c.task_id = $2::uuid`, [root, id]);
+  await keepRecords(tx, s(cur.workspace_id), id, root);
   return { id: root, dueDate: occ.dueDate };
+}
+
+/** The next occurrence stays about the same CRM records (0062). On its own savepoint: a database without the CRM, someone
+ *  outside it, or a refusal never costs them the tick. */
+async function keepRecords(tx: Tx, ws: string | null, from: string, to: string): Promise<void> {
+  if (!ws || !tx.savepoint) return;
+  const [has] = await tx.query<{ ok: boolean }>("select to_regprocedure('public.crm_carry_links(uuid,uuid,uuid)') is not null as ok");
+  if (!has?.ok) return;
+  try { await tx.savepoint((sp) => sp.query("select public.crm_carry_links($1::uuid, $2::uuid, $3::uuid)", [ws, from, to])); } catch { /* the task is still made */ }
 }
 
 export async function completeTask(ctx: RouteContext): Promise<Response> {

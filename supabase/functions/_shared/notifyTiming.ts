@@ -20,10 +20,11 @@
 //   • a snoozed thread (notification_snoozes.until > now) sends nothing.
 // ============================================================
 
-/** "update" (0053): your project update is due, or a lead asked for one */
-export type NotifyKind = "assigned" | "mention" | "comment" | "approval" | "kudos" | "due" | "update";
+/** "update" (0053): your project update is due, or a lead asked for one. "crm" (0062): a notice from the CRM (notifyCrm.ts) */
+export type NotifyKind = "assigned" | "mention" | "comment" | "approval" | "kudos" | "due" | "update" | "crm";
 export type NotifyChannel = "push" | "email";
 
+/** the kinds notify_queue itself takes. Not "crm": its rows wait there as "comment" and are known by their bundle (notifyCrm.ts) */
 export const NOTIFY_KINDS: readonly NotifyKind[] = ["assigned", "mention", "comment", "approval", "kudos", "due", "update"];
 /** per task per recipient */
 export const NOTIFY_BUNDLE_WINDOW_SEC = 120;
@@ -46,6 +47,8 @@ export interface ResolvedNotifyPrefs {
   inApp: (kind: NotifyKind) => boolean;
   /** "<kind>_email" / "<kind>_push" */
   channel: (kind: NotifyKind, channel: NotifyChannel) => boolean;
+  /** "crm_off": the kinds of CRM notice switched off, by push and email alike ("assigned", "workflow"…) */
+  crmOff: readonly string[];
 }
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -78,6 +81,7 @@ export function resolveNotifyPrefs(raw: unknown): ResolvedNotifyPrefs {
     bundle: prefOn(p.bundle),
     inApp: (kind) => prefOn(p[kind]),
     channel: (kind, channel) => prefOn(p[`${kind}_${channel}`]),
+    crmOff: Array.isArray(p.crm_off) ? p.crm_off.filter((k): k is string => typeof k === "string") : [],
   };
 }
 
@@ -216,6 +220,13 @@ export function nextDigestAt(after: Date, digestTime: string, timezone: string):
 /** How long after its time a missed digest may still go (the digest job runs every 15 minutes). */
 export const DIGEST_CATCH_UP_MIN = 120;
 
+/** What of the digest their email switches leave: Kanbo's part, and the CRM's. `updates`: this database has project updates
+ *  (0053). Without them nobody has had that switch to turn off, so it doesn't count. */
+export function digestParts(prefs: Pick<ResolvedNotifyPrefs, "channel">, updates: boolean): { kanbo: boolean; crm: boolean } {
+  const on = (k: NotifyKind) => prefs.channel(k, "email");
+  return { kanbo: on("mention") || on("comment") || on("due") || (updates && on("update")), crm: on("crm") };
+}
+
 /** When a day's digest goes: its time, moved to the end of quiet hours when it falls inside them. */
 export function digestMoment(date: string, prefs: Pick<ResolvedNotifyPrefs, "digestTime" | "quietHours" | "timezone">): Date {
   const min = Number.isFinite(hhmmToMinutes(prefs.digestTime)) ? hhmmToMinutes(prefs.digestTime) : hhmmToMinutes(DEFAULT_DIGEST_TIME);
@@ -253,6 +264,8 @@ export interface DeliveryInput {
    *  bundle window. A longer wait was planned for prefs that may since have changed (quiet hours
    *  switched off, a new time zone), so the new notice is planned on its own. */
   pendingUntil?: Date | null;
+  /** a CRM notice that asks something of them (a mention, a question): someone on the daily digest still gets it by push */
+  asks?: boolean;
 }
 /** send now · hold until (bundle window, quiet hours) · leave it to the digest · don't send */
 export type DeliveryPlan =
@@ -278,7 +291,7 @@ export function planDelivery(input: DeliveryInput): DeliveryPlan {
   if (input.snoozedUntil && input.snoozedUntil.getTime() > now.getTime()) return { action: "skip", reason: "snoozed" };
   if (prefs.delivery === "digest") {
     if (channel === "email") return { action: "digest" };
-    if (!DIGEST_PUSH_KINDS.includes(kind)) return { action: "skip", reason: "digest_mode" };
+    if (!DIGEST_PUSH_KINDS.includes(kind) && !input.asks) return { action: "skip", reason: "digest_mode" };
   }
   if (inQuietHours(now, prefs.quietHours, prefs.timezone)) {
     return { action: "hold", until: quietHoursEnd(now, prefs.quietHours, prefs.timezone), reason: "quiet_hours" };

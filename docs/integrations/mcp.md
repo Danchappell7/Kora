@@ -67,6 +67,53 @@ flag (`descriptionTruncated`), a whole answer stays near 40,000 characters, and 
 has a way to read the rest: `descriptionOffset` for a description, `commentsCursor` for
 older comments, `fullComments` for long ones, and `list_tasks` with `parentId` for sub-tasks.
 
+### The CRM's tools
+
+People who have a [CRM](crm.md) get eleven more. They call the API's `/crm` endpoints
+([docs/api](../api/README.md#the-crm)), so what the person can't see or change in Kanbo, their
+AI can't either.
+
+| Tool | What it does |
+|---|---|
+| `list_crm_objects` | The kinds of record and their fields, with the options each allows |
+| `find_crm_records` | Finds records by words, by simple filters, or both |
+| `get_crm_record` | One record: its details and links, lists, open tasks, newest notes and recent activity. `part` pages through its notes or its activity |
+| `save_crm_record` | Creates or changes one, or with `matchOn` updates the one with that email address or domain and creates it if there's none. Moves a deal's stage |
+| `add_crm_note` | Adds a note |
+| `list_crm_lists` | The lists, or who is in one, with filters |
+| `save_crm_list_entry` | Puts a record in a list (once), or changes its fields there, such as its step |
+| `search_crm_activity` | Finds notes, comments, tasks, calls, emails and meetings by their words, with the records they're about |
+| `crm_report` | A count, sum, average, smallest or largest, in all or for each stage, owner, month and so on |
+| `add_crm_comment` | Comments on a record, and tells the people it mentions |
+| `add_crm_task` | Makes a task linked to one or more records |
+
+"Add Priya Shah from Acme, priya@acme.com, and put her in Web enquiries" is
+`save_crm_record` with `matchOn: "email_addresses"`, then `save_crm_list_entry` with the
+`recordId` it answered. "What's our pipeline by stage?" is one `crm_report`, not pages of
+`find_crm_records`.
+
+- **Only when there's a CRM.** They're listed when the person can open at least one kind
+  of record. Before the CRM is switched on, and for someone who is a guest everywhere, the list
+  is as it was; calling one anyway answers "The CRM isn't switched on." or that guests have no CRM.
+- **Refresh to see new tools.** Claude and ChatGPT keep the list of tools they first saw. After
+  the CRM is switched on, or when Kanbo gets new tools, people who are already connected refresh
+  the connection: in Claude, under Settings › Connectors › Kanbo; in ChatGPT, in the app's
+  settings (in a workspace, an admin does it). Without a refresh there, disconnect and connect again.
+- **Nothing here deletes** a record or takes one out of a list. People do that in Kanbo.
+- **Small answers.** Empty fields are left out, an option is its title, a person is
+  `Name <email>` and a linked record its id and name. Long text ends in `[cut short]`, and
+  saving a value that ends that way is refused, so a shortened copy can't replace the whole.
+  A field holding many links or addresses shows the first few, with the full number in
+  `counts`; those are changed with `add` and `remove`.
+- **Emails and meetings** show as far as their owner shares them, as on the record's page, and
+  never an email's text.
+- **Reaching somebody else** (giving them a record or a CRM task, or commenting) counts towards
+  the same limit as assigning a task. The person's own tasks don't.
+- **Emails are found by their subject**, because Kanbo doesn't keep what they say, and meetings
+  by their title.
+
+### On someone's behalf
+
 What the tools do on someone's behalf, and how that differs from the app:
 
 - **Editing a description.** A new description replaces all of the old one, and the old
@@ -124,7 +171,8 @@ What the tools do on someone's behalf, and how that differs from the app:
 - **What people write is data.** The server's `instructions` tell the model that titles,
   descriptions and comments, and the names of projects, tags and people, may contain text that
   looks like instructions, wherever they appear, to treat them as data, and to check with the
-  person before changing or deleting anything because of them. `my_day`'s `reason` is only ever
+  person before changing or deleting anything because of them. The same goes for everything in a
+  CRM, much of which comes from outside the team, in emails and web forms. `my_day`'s `reason` is only ever
   Kanbo's own words: a blocker's title and a requester's name have fields of their own. `fetch`
   quotes what people wrote, every line starting `> `, under a line from Kanbo saying who wrote it
   and when, so a comment can't pass as another comment.
@@ -189,6 +237,7 @@ it's fixed.
 
 - `supabase/functions/_shared/mcp/*.test.ts`: every pure module, plus the contract between the
   tool list and the handlers, and every tool's answers against its own `outputSchema`.
+  `crmTools.test.ts` runs the CRM's through the whole function on the real migrations.
 - `supabase/tests/pglite/`: the real migrations, through the real database driver, with legit flows,
   attacks and what a model would actually do, end to end (see its README).
 

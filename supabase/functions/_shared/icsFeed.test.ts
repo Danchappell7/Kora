@@ -42,7 +42,9 @@ const op = (q: Q, m: string) => q.ops.find((o) => o.m === m)?.a;
 /** A small world: a token table, tasks with visibility, plan rows and projects. */
 function world(over: {
   tokens?: Row[]; tasks?: Row[]; visibleTo?: (t: Row) => boolean; states?: Row[]; projects?: Row[];
-  fail?: Partial<Record<"token" | "tasks" | "states" | "projects", { code?: string; message: string }>>;
+  fail?: Partial<Record<"token" | "tasks" | "states" | "projects" | "crm", { code?: string; message: string }>>;
+  /** the CRM's answer about these tasks (0062); without it, a database that hasn't got the CRM */
+  crm?: (ids: string[]) => Row[];
 } = {}) {
   const tokens = over.tokens ?? [{ token: TOKEN, user_id: ME, include_due: true }];
   const tasks = over.tasks ?? [];
@@ -83,6 +85,13 @@ function world(over: {
       const ids = op(q, "in")?.[1] as string[];
       // (a team project in the tasks' workspace unless a test says otherwise)
       return { data: projects.filter((p) => ids.includes(p.id as string)).map((p) => ({ workspace_id: "ws-1", user_id: YOU, ...p })), error: null };
+    }
+    if (q.kind === "rpc" && q.name === "crm_svc_tasks_for") {
+      if (fail.crm) return { data: null, error: fail.crm };
+      const { p_users, p_tasks } = q.args as { p_users: string[]; p_tasks: string[] };
+      if (!over.crm) return { data: null, error: { code: "PGRST202", message: "Could not find the function public.crm_svc_tasks_for" } };
+      // (PostgREST stops at 1,000 rows)
+      return { data: over.crm(p_tasks).map((x) => ({ user_id: p_users[0], ...x })).slice(0, 1000), error: null };
     }
     return { data: null, error: null }; // rate_limits housekeeping etc.
   });
@@ -204,7 +213,7 @@ describe("ics-feed handler", () => {
     expect(body).toContain("DTSTART:20261005T130000Z");
     expect(body).not.toContain("Left workspace");
     expect(body).not.toContain("DTSTART:20261005T070000Z"); // someone else's plan row
-    const byId = w.log.filter((q) => q.kind === "rpc" && op(q, "in"));
+    const byId = w.log.filter((q) => q.name === "tasks_visible_to" && op(q, "in"));
     expect(byId).toHaveLength(1);
     expect(op(byId[0], "in")).toEqual(["id", [T(5), T(6)]]);
   });
@@ -213,9 +222,29 @@ describe("ics-feed handler", () => {
     const tasks = Array.from({ length: 1205 }, (_, i) => task({ id: T(i + 1), due_date: "2026-10-05" }));
     const w = world({ tasks });
     const body = await (await run(w, req())).text();
-    const pages = w.log.filter((q) => q.kind === "rpc" && !op(q, "in"));
+    const pages = w.log.filter((q) => q.name === "tasks_visible_to" && !op(q, "in"));
     expect(pages.map((q) => op(q, "range"))).toEqual([[0, 999], [1000, 1999]]);
     expect(body.match(/BEGIN:VEVENT/g)).toHaveLength(1205);
+  });
+
+  it("a guest's feed leaves out the CRM's tasks, however many there are; everyone else's is as it was", async () => {
+    const tasks = Array.from({ length: 1205 }, (_, i) => task({ id: T(i + 1), title: i < 1200 ? "Ring Acme" : "Post it", due_date: "2026-10-05" }));
+    const own = new Set(tasks.slice(0, 1200).map((t) => t.id));
+    const feed = async (hidden: boolean) => (await (await run(world({ tasks, crm: (ids) => ids.filter((id) => own.has(id)).map((task_id) => ({ task_id, hidden })) }), req())).text());
+    const guest = await feed(true);
+    expect(guest).not.toContain("Ring Acme");
+    expect(guest.match(/BEGIN:VEVENT/g)).toHaveLength(5);
+    const member = await feed(false);
+    expect(member.match(/BEGIN:VEVENT/g)).toHaveLength(1205);
+    expect(member).toBe(await (await run(world({ tasks }), req())).text());
+  });
+
+  it("not knowing whether a task is the CRM's is a 503, never a guess", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const tasks = [task({ id: T(1), due_date: "2026-10-05" })];
+    for (const crm of [{ code: "57014", message: "timeout" }, { code: "42883", message: "function public.crm_role_of(uuid, uuid) does not exist" }, { code: "42P01", message: "relation \"crm_settings\" does not exist" }]) {
+      expect((await run(world({ tasks, fail: { crm } }), req())).status, crm.code).toBe(503);
+    }
   });
 
   it("only looks up project ids that are uuids, and copes without names", async () => {

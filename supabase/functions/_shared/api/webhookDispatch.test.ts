@@ -209,12 +209,17 @@ type FakeTag = { id: string; label: string; color: string; ws: string | null; ui
 function fakeService(pool: ClaimedDelivery[], opts: {
   creatorsOk?: Record<string, boolean>; hooks?: Record<string, { ws: string | null; uid: string }>; customTags?: FakeTag[];
   recordState?: string; claim?: (limit: number) => ClaimedDelivery[];
+  /** a database with the CRM (0062): the deliveries its check lets through */
+  crm?: (ids: string[]) => string[];
 } = {}) {
   const due = [...pool];
   const log = { recorded: [] as unknown[][], switchedOff: [] as unknown[][], sql: [] as string[], claimLimits: [] as number[], tagQueries: [] as unknown[] };
   const service: Tx = {
     async query<R>(sql: string, params: readonly unknown[] = []): Promise<R[]> {
       log.sql.push(sql);
+      if (sql === DISPATCH_SQL.crmReady) return [{ ok: !!opts.crm }] as R[];
+      if (sql === DISPATCH_SQL.crmFeed && opts.crm) return [{ n: 0 }] as R[];
+      if (sql === DISPATCH_SQL.crmCheck && opts.crm) return opts.crm(JSON.parse(params[0] as string) as string[]).map((id) => ({ id })) as R[];
       if (sql === DISPATCH_SQL.claimOutbox) return [{ n: 0 }] as R[];
       if (sql === DISPATCH_SQL.claimDeliveries) {
         const limit = Number(params[0]);
@@ -401,6 +406,30 @@ describe("runDispatch", () => {
     let sends = 0;
     await runDispatch({ service: broken, resolve: publicDns, send: async () => { sends++; return { status: 200, reason: "" }; } });
     expect(sends).toBe(0);
+  });
+
+  it("a database without the CRM is asked once, and never for the CRM's own functions", async () => {
+    const { service, log } = fakeService(Array.from({ length: 7 }, (_, i) => claimed({ delivery_id: did(i) })));
+    const stats = await runDispatch({ service, resolve: publicDns, send: async () => ({ status: 200, reason: "" }) }, { concurrency: 2 });
+    expect(stats.delivered).toBe(7);
+    expect(log.sql.filter((q) => q === DISPATCH_SQL.crmReady)).toHaveLength(1);
+    expect(log.sql).not.toContain(DISPATCH_SQL.crmFeed);
+    expect(log.sql).not.toContain(DISPATCH_SQL.crmCheck);
+  });
+
+  it("with the CRM: its queue is handed on before each claim, and what its check holds back isn't sent or recorded", async () => {
+    const { service, log } = fakeService([claimed({ delivery_id: did(1) }), claimed({ delivery_id: did(2) })], { crm: (ids) => ids.filter((x) => x !== did(1)) });
+    const stats = await runDispatch({ service, resolve: publicDns, send: async () => ({ status: 200, reason: "" }) });
+    expect(log.sql.indexOf(DISPATCH_SQL.crmFeed)).toBeLessThan(log.sql.indexOf(DISPATCH_SQL.claimOutbox));
+    expect(log.recorded.map((r) => r[0])).toEqual([did(2)]);
+    expect(stats).toMatchObject({ skipped: 1, delivered: 1 });
+  });
+
+  it("if the CRM's check fails, nothing in the batch is sent (fail closed)", async () => {
+    const { service, log } = fakeService([claimed()], { crm: () => { throw new Error("db down"); } });
+    let sends = 0;
+    await runDispatch({ service, resolve: publicDns, send: async () => { sends++; return { status: 200, reason: "" }; } });
+    expect([sends, log.recorded.length]).toEqual([0, 0]);
   });
 
   it("a claim that fails is logged and ends the run (nothing thrown)", async () => {

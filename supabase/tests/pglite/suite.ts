@@ -30,11 +30,16 @@ import { MCP_RESOURCE } from "../../functions/_shared/mcp/metadata.ts";
 import { dateInZone } from "../../functions/_shared/mcp/myDay.ts";
 import { isAllowedRedirectUri } from "../../functions/_shared/mcp/oauthCore.ts";
 import { driverDb } from "./driver.ts";
-import { applyFile, asPerson, freshDatabase, makeUser, migrationFiles, type Pg } from "./harness.ts";
+import { applyFile, asPerson, freshDatabase, startedAgain, makeUser, migrationFiles, type Pg } from "./harness.ts";
 import { projectAccessSuite } from "./projectAccess.ts";
 import { emailSuite } from "./email.ts";
 import { emailFunctionsSuite } from "./emailFunctions.ts";
 import { mailSuite } from "./mail.ts";
+import { crmSuite } from "./crm.ts";
+import { crmHooksSuite } from "./crmHooks.ts";
+import { crmSuiteA } from "./crmA.ts";
+import { crmSuiteB } from "./crmB.ts";
+import { crmNotifySuite } from "./crmNotify.ts";
 
 const CHALLENGE_VERIFIER = "v".repeat(60);
 async function s256(v: string): Promise<string> {
@@ -4863,8 +4868,69 @@ export async function main(argv: string[]): Promise<number> {
     console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     await pg.close();
   }
+  if ((!only || only === "0062" || only === "0062c" || only === "0062d") && all.includes("0062_crm.sql")) {
+    // the live database (0001..0050, 0061) plus the CRM alone, then 0051..0060 after it (0062c); and the CRM last of all (0062d)
+    const wave = all.filter((f) => f.slice(0, 4) >= "0051" && f.slice(0, 4) <= "0060");
+    for (const [name, first, after] of [["0001..0050 + 0061 + 0062", [...set50, "0061_mail.sql"], wave], ["0001..0061 + 0062", [...set50, ...wave, "0061_mail.sql"], []]] as [string, string[], string[]][]) {
+      if (only === (after.length ? "0062d" : "0062c")) continue;
+      current = name;
+      const t0 = Date.now();
+      let pg = await freshDatabase(first);
+      await crmSuite(pg, checks, after.length ? "" : "last:");
+      if (after.length) {
+        current = `${name}, then 0051..0060`;
+        pg = await startedAgain(pg);
+        await test("0051..0060 run after 0062", async () => { for (const f of after) await applyFile(pg, f); });
+        await crmSuite(pg, checks, "then:");
+      }
+      console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+      await pg.close();
+    }
+  }
+  if ((!only || only === "0062n" || only === "0062") && all.includes("0062_crm.sql")) {
+    // the CRM's notices by email and push: on the live database, then with 0051..0060 after it (0048 again too)
+    current = "0001..0050 + 0061 + 0062: notices by email and push";
+    const t0 = Date.now(), wave = all.filter((f) => f.slice(0, 4) >= "0051" && f.slice(0, 4) <= "0060");
+    const pg = await freshDatabase([...set50, "0061_mail.sql"]);
+    await crmNotifySuite(pg, checks, "", { rerun: [all.find((f) => f.startsWith("0048"))!, ...wave] });
+    current += ", then 0051..0060";
+    await crmNotifySuite(pg, checks, "then:", { undo: true });
+    console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    await pg.close();
+  }
+  if ((!only || only === "0062a" || only === "0062") && all.includes("0062_crm.sql")) {
+    current = "0001..0050 + 0061 + 0062: the last wave, first half";
+    const t0 = Date.now();
+    const pg = await freshDatabase([...set50, "0061_mail.sql"]);
+    await crmSuiteA(pg, checks);
+    console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    await pg.close();
+  }
+  if ((!only || only === "0062w" || only === "0062") && all.includes("0062_crm.sql")) {
+    const wave = all.filter((f) => f.slice(0, 4) >= "0051" && f.slice(0, 4) <= "0060");
+    for (const [name, first, after] of [["0001..0050 + 0061 + 0062: webhooks", [...set50, "0061_mail.sql"], wave], ["0001..0061 + 0062: webhooks", [...set50, ...wave, "0061_mail.sql"], []]] as [string, string[], string[]][]) {
+      current = name;
+      const t0 = Date.now();
+      const pg = await freshDatabase(first);
+      await crmHooksSuite(pg, checks, after.length ? "" : "last:", !after.length);
+      if (after.length) {
+        for (const f of after) await applyFile(pg, f);
+        await crmHooksSuite(pg, checks, "then:", true);
+      }
+      console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+      await pg.close();
+    }
+  }
+  if ((!only || only === "0062b" || only === "0062") && all.includes("0062_crm.sql")) {
+    current = "0001..0050 + 0061 + 0062: the last wave, second half";
+    const t0 = Date.now();
+    const pg = await freshDatabase([...set50, "0061_mail.sql"]);
+    await crmSuiteB(pg, checks);
+    console.log(`${current}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    await pg.close();
+  }
   for (const [name, files] of sets) {
-    if (only === "0058" || only === "0050" || only === "0060" || only === "0061") continue;
+    if (only === "0058" || only === "0050" || only === "0060" || only === "0061" || only?.startsWith("0062")) continue;
     if (only === "0047" && name !== sets[0][0]) continue;
     if (only === "0049" && name !== sets[1][0]) continue;
     current = name;

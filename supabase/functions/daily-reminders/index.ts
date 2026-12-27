@@ -32,7 +32,8 @@
 // projects itself. A due list and a digest name only tasks the person can
 // see, and a digest's task-less items only projects they can see
 // (_shared/projectAccess.ts, _shared/notifyAccess.ts). Before 0058, as
-// before. A check that can't be made skips that person this run (their
+// before. The CRM's tasks (0062) are ordinary ones, so they're in the due list
+// and the digest, and open in the CRM; a guest is never told of one. A check that can't be made skips that person this run (their
 // digest is tried again in 15 minutes); it never holds up anyone else's.
 //
 // Prefs (profiles.notify_prefs, default ON): "due_email" for the email,
@@ -62,11 +63,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hit, KEY_PREFIX, release, sweep } from "../_shared/limits.ts";
 import { dueDigestPush, pushDueDigest, pushToUser, vapidFromEnv, type VapidKeys } from "../_shared/webpush.ts";
 import { sendEmail } from "../_shared/email.ts";
-import { addDays, digestDue, digestMoment, localParts, NOTIFY_KINDS, planDelivery, resolveNotifyPrefs, type NotifyKind } from "../_shared/notifyTiming.ts";
+import { addDays, digestDue, digestMoment, digestParts, localParts, NOTIFY_KINDS, resolveNotifyPrefs, type NotifyKind } from "../_shared/notifyTiming.ts";
 import { digestEmail, digestThreads, dueEmail, filterDigestItems, type DigestItem, type DigestUpdate, type DueTask } from "../_shared/notifyCompose.ts";
 import { digestUpdates, emptyRhythmReport, ownerPrefs, remindOwner, updateOwners, type RemindDeps } from "../_shared/updateReminders.ts";
 import { deliverNotice, drainQueue, supabaseDrainDeps, supabaseQueueStore, type SendOutcome } from "../_shared/notifyQueue.ts";
-import { AccessLookupFailed, projectAccess } from "../_shared/projectAccess.ts";
+import { AccessLookupFailed } from "../_shared/projectAccess.ts";
+import { crmNoticesOut, crmNotSaid, noticeAccess, type CrmNotice } from "../_shared/notifyCrm.ts";
 import { digestItemProjects, dueTasksTheySee, inArchivedProject, projectsTheySee, scopeKey, type ArchivedProject, type DigestScope } from "../_shared/notifyAccess.ts";
 import { emailHousekeepingDaily } from "../_shared/emailReply.ts";
 
@@ -178,7 +180,7 @@ async function dueReminders(supa: Supa, env: Env): Promise<Response> {
   }
 
   const store = supabaseQueueStore(supa);
-  const access = projectAccess(supa);
+  const access = noticeAccess(supa);
   let sent = 0, skipped = 0, failed = 0, already = 0, pushed = 0, held = 0, inDigest = 0, unchecked = 0;
   await sweep(supa);
   for (const [userId, assigned] of byAssignee) {
@@ -201,8 +203,9 @@ async function dueReminders(supa: Supa, env: Env): Promise<Response> {
       continue;
     }
     if (!list.length) { skipped++; continue; }
-    const sorted = [...list].sort((a, b) => a.due_date.localeCompare(b.due_date));
-    const compact: DueTask[] = sorted.slice(0, HELD_DUE_TASKS).map((t) => ({ id: t.id, title: oneLine(t.title || "Untitled task").slice(0, 80), due_date: t.due_date }));
+    const inCrm = await access.crmTasks(userId, list.map((t) => t.id));
+    const sorted = [...list].sort((a, b) => a.due_date.localeCompare(b.due_date)).map((t) => ({ ...t, ...crmMark(inCrm, t) }));
+    const compact: DueTask[] = sorted.slice(0, HELD_DUE_TASKS).map((t) => ({ id: t.id, title: oneLine(t.title || "Untitled task").slice(0, 80), due_date: t.due_date, ...crmMark(inCrm, t) }));
     const payload = { v: 1 as const, line: "", url: "/today", due: { today, tasks: compact, more: sorted.length - compact.length } };
     const base = { userId, kind: "due" as const, eventKey: `due:${today}`, bundleKey: `due:${today}`, taskId: null, actorId: null, actorName: "", title: "" };
     const now = new Date();
@@ -258,6 +261,10 @@ async function dueReminders(supa: Supa, env: Env): Promise<Response> {
   return json({ sent, skipped, failed, alreadySentToday: already, pushed, held, inDigest, unchecked, people: byAssignee.size, tasks: tasks.length });
 }
 
+/** a task of the CRM's opens in the CRM (its workspace's) */
+const crmMark = (inCrm: ReadonlySet<string>, t: { id: string; workspace_id: string | null }): Pick<DueTask, "crm"> =>
+  (t.workspace_id && inCrm.has(t.id.toLowerCase()) ? { crm: t.workspace_id } : {});
+
 /** projects among these tasks' that are archived, with where each is (inArchivedProject says which task is in one) */
 async function archivedProjectIds(supa: Supa, tasks: { project_id: string | null }[]): Promise<Map<string, ArchivedProject>> {
   const projIds = [...new Set(tasks.map((t) => t.project_id).filter((p): p is string => !!p && UUID.test(p)))];
@@ -272,6 +279,8 @@ async function archivedProjectIds(supa: Supa, tasks: { project_id: string | null
 /* ---------------------------- the daily digest ---------------------------- */
 
 async function digests(supa: Supa, env: Env) {
+  let updates: Promise<boolean> | null = null;
+  const updatesAreIn = () => (updates ??= supa.from("workspaces").select("update_rhythm").limit(1).then((r: { error: unknown }) => !r.error));
   const report = { people: 0, due: 0, sent: 0, empty: 0, already: 0, failed: 0 };
   if (!env.resendKey) return { ...report, note: "no RESEND_API_KEY" };
   const now = new Date();
@@ -285,16 +294,15 @@ async function digests(supa: Supa, env: Env) {
       const prefs = resolveNotifyPrefs(p.notify_prefs ?? {});
       const when = digestDue(now, prefs);
       if (!when.due) continue;
-      // the email channel's own switches still count (all off → no digest)
-      if (planDelivery({ kind: "mention", channel: "email", now, prefs }).action === "skip"
-        && planDelivery({ kind: "comment", channel: "email", now, prefs }).action === "skip"
-        && planDelivery({ kind: "due", channel: "email", now, prefs }).action === "skip"
-        && planDelivery({ kind: "update", channel: "email", now, prefs }).action === "skip") continue;
+      // the email channel's own switches still count (all off → no digest; with only the CRM's on, only what's from the CRM)
+      let want = digestParts(prefs, false);
+      if (!want.kanbo) want = digestParts(prefs, await updatesAreIn());
+      if (!want.kanbo && !want.crm) continue;
       report.due++;
       const key = `${KEY_PREFIX}digest-mail:${p.id}:${when.date}`;
       if (!(await hit(supa, key, { windowSec: 36 * 3600 })).allowed) { report.already++; continue; }
       try {
-        const out = await digestFor(supa, env, String(p.id), String(p.first_name ?? ""), prefs, when.date, now);
+        const out = await digestFor(supa, env, String(p.id), String(p.first_name ?? ""), prefs, when.date, now, want);
         if (out === "sent") report.sent++;
         else if (out === "empty") report.empty++;
         else { report.failed++; await release(supa, key); }
@@ -310,11 +318,21 @@ async function digests(supa: Supa, env: Env) {
   return report;
 }
 
-async function digestFor(supa: Supa, env: Env, userId: string, firstName: string, prefs: ReturnType<typeof resolveNotifyPrefs>, date: string, now: Date):
-  Promise<"sent" | "empty" | "failed"> {
+async function digestFor(supa: Supa, env: Env, userId: string, firstName: string, prefs: ReturnType<typeof resolveNotifyPrefs>, date: string, now: Date,
+  want: { kanbo: boolean; crm: boolean }): Promise<"sent" | "empty" | "failed"> {
   const { data: u } = await supa.auth.admin.getUserById(userId);
   const email = u?.user?.email;
   if (!email) return "empty";
+  const since = digestMoment(addDays(date, -1), prefs).toISOString();
+  // the CRM's unread notices since the last digest (0062). A failure there never holds up Kanbo's own
+  let crm: CrmNotice[] = [];
+  if (want.crm) {
+    try { crm = (await crmNoticesOut(supa, userId, { since })).filter((n) => !prefs.crmOff.includes(n.kind)); } catch (e) {
+      console.warn("[digest] crm:", String((e as Error)?.message ?? e));
+      if (!want.kanbo) return "failed";
+    }
+  }
+  if (!want.kanbo) return crm.length ? await mailDigest(env, email, digestEmail([], [], date, env.appUrl, { firstName, digestTime: prefs.digestTime, crm })) : "empty";
   // what they can see: their personal tasks and the workspaces they're active in
   const spaces = new Set<string>();
   const { data: ms } = await supa.from("workspace_members").select("workspace_id").eq("user_id", userId).eq("status", "active");
@@ -324,7 +342,6 @@ async function digestFor(supa: Supa, env: Env, userId: string, firstName: string
   const canSee = (t: { user_id?: string | null; workspace_id: string | null }) => (t.workspace_id ? spaces.has(String(t.workspace_id)) : String(t.user_id) === userId);
 
   // unread Inbox items since the last digest
-  const since = digestMoment(addDays(date, -1), prefs).toISOString();
   const { data: acts } = await supa.from("activity").select("id,task_id,task_title,kind,detail,created_at,meta")
     .eq("user_id", userId).is("read_at", null).is("archived_at", null).gt("created_at", since)
     .order("created_at", { ascending: false }).limit(200);
@@ -337,7 +354,7 @@ async function digestFor(supa: Supa, env: Env, userId: string, firstName: string
   }
   // Project access (0058): of those, the tasks they can see; a task-less item, by the project it names
   // (a failed check throws: this digest waits for the next run)
-  const access = projectAccess(supa);
+  const access = noticeAccess(supa);
   const shown = new Set(await access.visibleTaskIds(userId, [...visible]));
   const itemProjects = access.before0058 ? new Map<string, DigestScope>() : await digestItemProjects(supa, items);
   const projectIds = await projectsTheySee(access, userId, [...itemProjects.values()]);
@@ -348,10 +365,11 @@ async function digestFor(supa: Supa, env: Env, userId: string, firstName: string
     const k = (kind === "doc_mention" ? "mention" : kind === "meeting" ? "update" : kind) as NotifyKind;
     return NOTIFY_KINDS.includes(k) ? prefs.channel(k, "email") : true;
   };
-  const threads = digestThreads(filterDigestItems(items, shown, snoozed, wants, projectIds, (a) => {
+  const told = filterDigestItems(items, shown, snoozed, wants, projectIds, (a) => {
     const scope = itemProjects.get(a.id);
     return scope ? scopeKey(scope) : null;
-  }));
+  });
+  const threads = digestThreads(told);
 
   // what's due today (their timezone) or overdue
   const today = localParts(now, prefs.timezone).date;
@@ -364,13 +382,21 @@ async function digestFor(supa: Supa, env: Env, userId: string, firstName: string
     const archived = await archivedProjectIds(supa, rows);
     const open = rows.filter((t) => canSee(t) && !inArchivedProject(t, userId, archived));
     const theirs = new Set(await access.visibleTaskIds(userId, open.map((t) => t.id)));
-    due = open.filter((t) => theirs.has(t.id)).map((t) => ({ id: t.id, title: t.title, due_date: t.due_date }));
+    const inCrm = await access.crmTasks(userId, [...theirs]);
+    due = open.filter((t) => theirs.has(t.id)).map((t) => ({ id: t.id, title: t.title, due_date: t.due_date, ...crmMark(inCrm, t) }));
   }
 
   // your project updates (0053): on their day (or a follow-up day), or a lead asked and nothing's been posted since
   const updates = prefs.channel("update", "email") ? await digestUpdates(supa, userId, today, prefs.timezone, since).catch(() => [] as DigestUpdate[]) : [];
 
-  const mail = digestEmail(threads, due, today, env.appUrl, { firstName, digestTime: prefs.digestTime, updates });
+  // (being given one of the CRM's tasks is in Kanbo's Inbox too: said once, if it's said above)
+  if (crm.length) {
+    const given = told.filter((a) => a.kind === "assigned" && a.task_id), theirs = await access.crmTasks(userId, given.map((a) => String(a.task_id)));
+    crm = crmNotSaid(crm, given.filter((a) => theirs.has(String(a.task_id).toLowerCase())).map((a) => String(a.task_title ?? "")));
+  }
+  return await mailDigest(env, email, digestEmail(threads, due, today, env.appUrl, { firstName, digestTime: prefs.digestTime, updates, crm }));
+}
+async function mailDigest(env: Env, email: string, mail: ReturnType<typeof digestEmail>): Promise<"sent" | "empty" | "failed"> {
   if (!mail) return "empty";
   const res = await sendEmail({ resendKey: env.resendKey, from: env.from }, { to: email, subject: mail.subject, html: mail.html, text: mail.text });
   return res.ok ? "sent" : "failed";

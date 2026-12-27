@@ -30,6 +30,7 @@ import { authenticate, hitRate, isScopeMissing, methodAllowed, rateHeaders, sha2
 import { ApiFail, etagMatches, etagOfText, pgFailure } from "./core.ts";
 import { buildOpenApi } from "./openapi.ts";
 import { apiError, json, matchRoute, newRequestId, stripBase, type Method, type Route, type RouteContext } from "./router.ts";
+import { crmRoutes } from "./crmRoutes.ts";
 import { coreRoutes } from "./routes.ts";
 import type { ApiPrincipal, Tx, UserDb } from "./types.ts";
 import { API_LIMITS } from "./validate.ts";
@@ -51,7 +52,7 @@ export interface ApiDeps {
   appUrl: string;
   /** this API's base, e.g. https://<ref>.supabase.co/functions/v1/api/v1 */
   apiBase: string;
-  /** defaults to [...coreRoutes, ...webhookRoutes] */
+  /** defaults to [...coreRoutes, ...webhookRoutes, ...crmRoutes] */
   routes?: readonly Route[];
   rate?: { windowSec?: number; max?: number };
   log?: (level: "error" | "warn", message: string, extra?: Record<string, unknown>) => void;
@@ -161,7 +162,7 @@ async function withEtag(req: Request, res: Response, cacheControl: string): Prom
 export async function handleApiRequest(req: Request, deps: ApiDeps): Promise<Response> {
   const requestId = newRequestId();
   const log = deps.log ?? defaultLog;
-  const routes = deps.routes ?? [...coreRoutes, ...webhookRoutes];
+  const routes = deps.routes ?? [...coreRoutes, ...webhookRoutes, ...crmRoutes];
   let extra: Record<string, string> = {};
   const method = req.method.toUpperCase();
   const isHead = method === "HEAD";

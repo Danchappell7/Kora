@@ -196,6 +196,14 @@ curl -sS -X POST "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/notify" 
 - Snoozes are `notification_snoozes` rows: your own, for tasks you can see
   (guests too: it's your Inbox). The Inbox deletes a row once you've dealt
   with the thread that came back; the database tidies ended ones after 30 days.
+- **The [CRM](crm.md)'s notices** (database update 0062) use the same queue. A push waits
+  2 minutes and an email 10, so one read meanwhile never goes and several go as one;
+  quiet hours and the digest hold them as they do everything else. Their settings are
+  `crm_push`, `crm_email`, and `crm_off` (a list of the kinds switched off). In
+  `notify_queue` their `kind` is `comment` with a `bundle_key` starting `crm:`, so the
+  counts above take them for comments; add `bundle_key like 'crm:%' as crm` to the
+  `select` and the `group by` to tell them apart. A row says only which notice it is:
+  its words are read when it's sent, if the person can still see what it's about.
 
 ## Limits
 

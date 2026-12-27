@@ -25,7 +25,7 @@
 import { scopeFor } from "./auth.ts";
 import type { OpenApiDoc } from "./openapi.ts";
 import { apiError, json, type Route, type RouteContext } from "./router.ts";
-import { isoTime, type WebhookEventType } from "./serialise.ts";
+import { type CrmWebhookEventType, isoTime, type WebhookEventType } from "./serialise.ts";
 import type { ApiErrorCode, Tx } from "./types.ts";
 
 export const WEBHOOK_EVENTS: readonly WebhookEventType[] = [
@@ -51,6 +51,26 @@ export const WEBHOOK_EVENT_INFO: Readonly<Record<WebhookEventType, { label: stri
   "kudos.given":        { label: "Kudos given",        description: "Someone thanks a teammate for a finished task. `data` is the kudos (who, to whom, the emoji and note) and its task." },
   "status_update.posted": { label: "Project update posted", description: "Someone posts a project update. `data` is the update (its call, words, sections and who its Asks name) and its project." },
 };
+
+/** The CRM's events (0062): a workspace's endpoint only, ids only, and only what whoever set its address can open. */
+export const CRM_WEBHOOK_EVENTS: readonly CrmWebhookEventType[] = [
+  "record.created", "record.updated", "record.deleted", "entry.added", "entry.updated", "entry.removed", "note.created",
+];
+export const CRM_WEBHOOK_EVENT_INFO: Readonly<Record<CrmWebhookEventType, { label: string; description: string }>> = {
+  "record.created": { label: "Record created", description: "A person, company, deal or any other record is added to the CRM." },
+  "record.updated": { label: "Record updated", description: "A record's values change. `attributeIds` says which attributes, once for each save." },
+  "record.deleted": { label: "Record deleted", description: "A record is deleted, or merged into another (`mergedInto`)." },
+  "entry.added":    { label: "Added to a list",     description: "A record is added to a list." },
+  "entry.updated":  { label: "List entry updated",  description: "An entry's own values change, such as its stage. `attributeIds` says which." },
+  "entry.removed":  { label: "Removed from a list", description: "A record is taken off a list." },
+  "note.created":   { label: "Note added",          description: "Someone adds a note to a record." },
+};
+/** Every event an endpoint can choose, Kanbo's first. */
+export const ALL_WEBHOOK_EVENTS: readonly (WebhookEventType | CrmWebhookEventType)[] = [...WEBHOOK_EVENTS, ...CRM_WEBHOOK_EVENTS];
+const CRM_EVENT_SET = new Set<string>(CRM_WEBHOOK_EVENTS);
+export const isCrmWebhookEvent = (e: unknown): e is CrmWebhookEventType => typeof e === "string" && CRM_EVENT_SET.has(e);
+/** Most objects, and most lists, one endpoint can be narrowed to (crm_save_webhook). */
+export const CRM_WEBHOOK_FILTER_MAX = 100;
 
 export const WEBHOOK_HEADERS = {
   event: "Kanbo-Event",
@@ -260,6 +280,14 @@ export function isPublicAddress(ip: string): boolean {
    ApiWebhookDelivery below); the signing secret appears only in the answers
    to POST /webhooks and POST /webhooks/:id/rotate-secret. */
 
+/** What an endpoint's CRM events are narrowed to. null: every one whoever set its address can open (or you can't manage it). */
+export interface ApiWebhookCrm {
+  /** record.* and note.created: only about these. slug null: it has gone, or you can't see it */
+  objects: { id: string; slug: string | null }[] | null;
+  /** entry.*: only on these */
+  lists: { id: string; slug: string | null }[] | null;
+}
+
 /** An endpoint as the API returns it. */
 export interface ApiWebhook {
   object: "webhook";
@@ -269,7 +297,9 @@ export interface ApiWebhook {
   /** the full address only when canManage; otherwise masked (https://host/…x2kd) */
   url: string;
   description: string | null;
-  events: WebhookEventType[];
+  events: (WebhookEventType | CrmWebhookEventType)[];
+  /** only when it listens for the CRM's events: which objects and lists it hears about (null: that's for whoever manages it) */
+  crm?: ApiWebhookCrm | null;
   active: boolean;
   createdBy: string | null;
   createdByName: string | null;
@@ -296,7 +326,7 @@ export interface ApiWebhookDelivery {
   webhookId: string;
   /** = the envelope's id ("evt_…") */
   eventId: string;
-  event: WebhookEventType | "ping";
+  event: WebhookEventType | CrmWebhookEventType | "ping";
   state: "pending" | "delivered" | "failed";
   attempt: number;
   /** your endpoint's HTTP status; 0 = no answer (timeout, DNS, refused, blocked) */
@@ -310,7 +340,7 @@ export interface ApiWebhookDelivery {
 }
 
 type Row = Record<string, unknown>;
-const KNOWN_EVENTS = new Set<string>(WEBHOOK_EVENTS);
+const KNOWN_EVENTS = new Set<string>(ALL_WEBHOOK_EVENTS);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const s = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 const n = (v: unknown): number | null => {
@@ -319,8 +349,10 @@ const n = (v: unknown): number | null => {
 };
 const asRow = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
 
+const eventsOf = (r: Row) => (Array.isArray(r.events) ? r.events : []).filter((e): e is WebhookEventType | CrmWebhookEventType => typeof e === "string" && KNOWN_EVENTS.has(e));
+
 /** webhook_json() → ApiWebhook (+ secret when present). The URL stays masked for anyone who can't manage it. */
-export function serialiseWebhook(raw: unknown): ApiWebhook | ApiCreatedWebhook {
+export function serialiseWebhook(raw: unknown, crm?: ApiWebhookCrm): ApiWebhook | ApiCreatedWebhook {
   const r = asRow(raw);
   const manage = r.can_manage === true;
   const out: ApiWebhook = {
@@ -329,7 +361,8 @@ export function serialiseWebhook(raw: unknown): ApiWebhook | ApiCreatedWebhook {
     workspaceId: s(r.workspace_id),
     url: manage ? String(r.url ?? "") : maskWebhookUrl(String(r.url ?? "")),
     description: s(r.description),
-    events: (Array.isArray(r.events) ? r.events : []).filter((e): e is WebhookEventType => typeof e === "string" && KNOWN_EVENTS.has(e)),
+    events: eventsOf(r),
+    ...(eventsOf(r).some(isCrmWebhookEvent) ? { crm: manage ? crm ?? { objects: null, lists: null } : null } : {}),
     active: r.active === true,
     createdBy: s(r.created_by),
     createdByName: s(r.created_by_name),
@@ -356,7 +389,7 @@ export function serialiseWebhookDelivery(raw: unknown): ApiWebhookDelivery {
     id: String(r.id ?? ""),
     webhookId: String(r.webhook_id ?? ""),
     eventId: `evt_${String(r.outbox_id ?? "")}`,
-    event: (KNOWN_EVENTS.has(ev) ? ev : "ping") as WebhookEventType | "ping",
+    event: (KNOWN_EVENTS.has(ev) ? ev : "ping") as ApiWebhookDelivery["event"],
     state: st,
     attempt: n(r.attempt) ?? 0,
     statusCode: n(r.status_code),
@@ -390,6 +423,14 @@ export const WEBHOOK_SQL = {
   test: "select public.send_test_webhook($1::uuid) as result",
   deliveries: "select public.list_webhook_deliveries($1::uuid, $2::int) as list",
   redeliver: "select public.redeliver_webhook_delivery($1::uuid) as result",
+  /** The CRM (0062), only for an endpoint with CRM events. The filters of the endpoints in $1 you manage: */
+  crmFilters: "select public.crm_webhook_filters_of($1::uuid) as list",
+  /** the workspace's objects and lists you can see, by id and slug */
+  crmNames:
+    "select 'object' as kind, o.id::text as id, o.slug from public.crm_objects o where o.workspace_id = $1::uuid " +
+    "union all select 'list', l.id::text, l.slug from public.crm_lists l where l.workspace_id = $1::uuid",
+  /** add ($2 has no id) or change one, with its filters: {id?, url, events, description, active, objectIds, listIds} */
+  crmSave: "select public.crm_save_webhook($1::uuid, $2::jsonb) as webhook",
 } as const;
 
 /** Most deliveries GET /webhooks/:id/deliveries returns (and the window redelivery looks in). */
@@ -419,6 +460,12 @@ export function webhookErrorResponse(e: unknown, ctx: Pick<RouteContext, "reques
   if (/not allowed/i.test(msg)) return r(403, "forbidden", "You can't manage webhooks there. Owners, admins and members can; guests can't.");
   if (/not authorized/i.test(msg)) return r(403, "forbidden", "This account can't make changes at the moment.");
   if (/invalid url/i.test(msg)) return r(422, "validation_failed", "Some fields aren't right. See details.fields.", { fields: { url: URL_RULE } });
+  if ((code === "42883" || code === "42P01") && /crm_/.test(msg)) return r(422, "validation_failed", "Some fields aren't right. See details.fields.", { fields: { events: CRM_EVENTS_OFF } });
+  const crm = /^(CRM_[A-Z_]+) ([\s\S]+)$/.exec(msg);
+  if (crm) {
+    const said = crm[2].replace(/’/g, "'");
+    return crm[1] === "CRM_FORBIDDEN" ? r(403, "forbidden", said) : crm[1] === "CRM_NOT_FOUND" ? r(404, "not_found", said) : r(422, "validation_failed", said, { fields: { crm: said } });
+  }
   if (/invalid events/i.test(msg)) return r(422, "validation_failed", "Some fields aren't right. See details.fields.", { fields: { events: EVENTS_RULE } });
   if (/invalid description/i.test(msg)) return r(422, "validation_failed", "Some fields aren't right. See details.fields.", { fields: { description: DESCRIPTION_RULE } });
   if (/too many webhooks/i.test(msg)) return r(409, "conflict", "That's the limit: 20 endpoints a workspace and 10 personal ones. Delete one you no longer use first.");
@@ -437,7 +484,12 @@ export function webhookErrorResponse(e: unknown, ctx: Pick<RouteContext, "reques
 const TEST_NOT_AGAIN = "A test event isn't sent again. Send a new one with POST /webhooks/:id/test.";
 const URL_RULE = "Use a public https:// address with a hostname (no IP addresses, no user:password@, no internal names), up to 2000 characters.";
 const EVENTS_RULE = `Choose 1 to ${WEBHOOK_EVENTS.length} of: ${WEBHOOK_EVENTS.join(", ")}.`;
+const CRM_EVENTS_RULE = `The CRM's events need a team workspace: ${CRM_WEBHOOK_EVENTS.join(", ")}.`;
+const CRM_EVENTS_OFF = "The CRM isn't switched on, so its events can't be chosen yet.";
 const DESCRIPTION_RULE = "Up to 200 characters, or null.";
+
+const CRM_LOG_PRIVATE = "This endpoint hears about the CRM, so only the person who added it, or a workspace owner or admin, can see what it was sent.";
+const CRM_NARROWS = "This narrows the CRM's events, so choose at least one of them too.";
 
 /** The request's JSON object: the api function may hand it over already parsed (ctx.body); otherwise it's read here. */
 async function readBody(ctx: RouteContext): Promise<{ ok: true; body: Row } | { ok: false; res: Response }> {
@@ -474,13 +526,64 @@ function checkUrl(v: unknown, fields: Fields): string | null {
   if (!isWebhookUrlShapeOk(u)) { fields.url = URL_RULE; return null; }
   return u;
 }
-function checkEvents(v: unknown, fields: Fields): WebhookEventType[] | null {
+function checkEvents(v: unknown, fields: Fields): ApiWebhook["events"] | null {
   if (!Array.isArray(v) || v.length === 0 || v.length > 32 || v.some((e) => typeof e !== "string" || !KNOWN_EVENTS.has(e))) {
-    fields.events = EVENTS_RULE;
+    // (a slip in one of the CRM's gets the CRM's names too)
+    fields.events = Array.isArray(v) && v.some((e) => typeof e === "string" && /^(record|entry|note)\b/i.test(e)) ? `${EVENTS_RULE} For a team workspace with the CRM: ${CRM_WEBHOOK_EVENTS.join(", ")}.` : EVENTS_RULE;
     return null;
   }
-  return [...new Set(v as WebhookEventType[])].sort();
+  return [...new Set(v as ApiWebhook["events"])].sort();
 }
+/** crm: {objects?, lists?}, each null (every one) or up to 100 slugs or ids. undefined = not given. */
+function checkCrm(v: unknown, fields: Fields): CrmInput | undefined {
+  if (v === undefined) return undefined;
+  if (v === null) return { objects: null, lists: null };
+  if (typeof v !== "object" || Array.isArray(v)) { fields.crm = "An object with objects, lists or both."; return undefined; }
+  const out: CrmInput = {};
+  for (const [k, x] of Object.entries(v as Row)) {
+    if (k !== "objects" && k !== "lists") fields[`crm.${k}`] = "Unknown field.";
+    else if (x === null) out[k] = null;
+    // (an empty list would read as "none" and mean "all": say which)
+    else if (!Array.isArray(x) || !x.length || x.length > CRM_WEBHOOK_FILTER_MAX || x.some((e) => typeof e !== "string" || !e.trim() || e.length > 200)) fields[`crm.${k}`] = `1 to ${CRM_WEBHOOK_FILTER_MAX} slugs or ids, or null for every one.`;
+    else out[k] = x.map((e) => String(e).trim().toLowerCase());
+  }
+  return out;
+}
+interface CrmInput { objects?: string[] | null; lists?: string[] | null }
+
+/** The endpoints as the API gives them: one that listens for CRM events says what it's narrowed to. */
+async function withCrm(tx: Tx, rows: readonly unknown[]): Promise<(ApiWebhook | ApiCreatedWebhook)[]> {
+  const spaces = [...new Set(rows.map(asRow).filter((r) => eventsOf(r).some(isCrmWebhookEvent)).map((r) => s(r.workspace_id)).filter((w): w is string => !!w))];
+  const crm = new Map<string, ApiWebhookCrm>();
+  for (const ws of spaces) {
+    const list = (await tx.query<{ list: unknown }>(WEBHOOK_SQL.crmFilters, [ws]))[0]?.list;
+    if (!Array.isArray(list) || !list.length) continue;
+    const slugs = new Map((await tx.query<{ id: string; slug: string }>(WEBHOOK_SQL.crmNames, [ws])).map((x) => [x.id, x.slug]));
+    const named = (ids: unknown) => (Array.isArray(ids) && ids.length ? ids.map((id) => ({ id: String(id), slug: slugs.get(String(id)) ?? null })) : null);
+    for (const f of list.map(asRow)) crm.set(String(f.webhook_id), { objects: named(f.object_ids), lists: named(f.list_ids) });
+  }
+  return rows.map((r) => serialiseWebhook(r, crm.get(String(asRow(r).id))));
+}
+
+/** Slugs and ids → ids, or what's wrong with them. */
+async function crmIds(tx: Tx, ws: string, given: CrmInput, fields: Fields): Promise<{ objectIds?: string[]; listIds?: string[] }> {
+  const out: { objectIds?: string[]; listIds?: string[] } = {};
+  if (given.objects === null) out.objectIds = [];
+  if (given.lists === null) out.listIds = [];
+  if (!given.objects && !given.lists) return out;
+  const names = await tx.query<{ kind: string; id: string; slug: string }>(WEBHOOK_SQL.crmNames, [ws]);
+  for (const [key, kind, to] of [["objects", "object", "objectIds"], ["lists", "list", "listIds"]] as const) {
+    const want = given[key];
+    if (!want) continue;
+    // (a uuid nobody here can see goes to the database as it is: it keeps one that was there already, and refuses a new one)
+    const ids = want.map((v) => names.find((x) => x.kind === kind && (x.slug.toLowerCase() === v || x.id === v))?.id ?? (UUID_RE.test(v) ? v : null));
+    const at = ids.indexOf(null);
+    if (at >= 0) fields[`crm.${key}`] = `There's no ${kind === "object" ? "kind of record" : "list"} called "${want[at].slice(0, 60)}" here.`;
+    else out[to] = ids as string[];
+  }
+  return out;
+}
+
 /** undefined = not given; null = clear */
 function checkDescription(v: unknown, fields: Fields): string | null | undefined {
   if (v === undefined) return undefined;
@@ -546,7 +649,7 @@ async function listRoute(ctx: RouteContext): Promise<Response> {
       ? await tx.query<{ list: unknown }>(WEBHOOK_SQL.visible, [null, null])
       : await tx.query<{ list: unknown }>(WEBHOOK_SQL.list, [scope.ws]);
     const list = rows[0]?.list;
-    return ok(ctx, listOf((Array.isArray(list) ? list : []).map((w) => serialiseWebhook(w) as ApiWebhook)));
+    return ok(ctx, listOf(await withCrm(tx, Array.isArray(list) ? list : [])));
   });
 }
 
@@ -556,15 +659,25 @@ async function createRoute(ctx: RouteContext): Promise<Response> {
   const b = await readBody(ctx);
   if (!b.ok) return b.res;
   const fields: Fields = {};
-  unknownFields(b.body, ["url", "events", "description", "workspaceId"], fields);
+  unknownFields(b.body, ["url", "events", "description", "workspaceId", "crm"], fields);
   const url = checkUrl(b.body.url, fields);
   const events = checkEvents(b.body.events, fields);
   const description = checkDescription(b.body.description, fields);
+  const crm = checkCrm(b.body.crm, fields);
   const target = targetWorkspace(ctx, b.body.workspaceId, fields);
   if (!target.ok && target.res) return target.res;
+  const forCrm = !!events?.some(isCrmWebhookEvent);
+  if (target.ok && forCrm && !target.ws) fields.events = CRM_EVENTS_RULE;
+  if (crm && events && !forCrm) fields.crm = CRM_NARROWS;
   if (Object.keys(fields).length || !target.ok || !url || !events) return invalid(ctx, fields);
   const ws = target.ws;
   return asKeyUser(ctx, async (tx) => {
+    if (forCrm && ws) {
+      const ids = await crmIds(tx, ws, crm ?? {}, fields);
+      if (Object.keys(fields).length) return invalid(ctx, fields);
+      const saved = await tx.query<{ webhook: unknown }>(WEBHOOK_SQL.crmSave, [ws, JSON.stringify({ url, events, description: description ?? null, ...ids })]);
+      return ok(ctx, (await withCrm(tx, [saved[0]?.webhook]))[0], 201);
+    }
     const rows = await tx.query<{ webhook: unknown }>(WEBHOOK_SQL.create, [ws, url, JSON.stringify(events), description ?? null]);
     return ok(ctx, serialiseWebhook(rows[0]?.webhook), 201);
   });
@@ -576,12 +689,12 @@ async function getRoute(ctx: RouteContext): Promise<Response> {
   if (!id) return notFound(ctx);
   return asKeyUser(ctx, async (tx) => {
     const w = await findWebhook(tx, ctx, id);
-    return w ? ok(ctx, serialiseWebhook(w)) : notFound(ctx);
+    return w ? ok(ctx, (await withCrm(tx, [w]))[0]) : notFound(ctx);
   });
 }
 
 /** Shared by the routes that change one endpoint: the key may reach it, and may manage it. */
-async function manage(ctx: RouteContext, fn: (tx: Tx, id: string) => Promise<Response>): Promise<Response> {
+async function manage(ctx: RouteContext, fn: (tx: Tx, id: string, hook: Row) => Promise<Response>): Promise<Response> {
   if (ctx.principal.access !== "write") return readOnlyKey(ctx);
   const id = idParam(ctx);
   if (!id) return notFound(ctx);
@@ -591,7 +704,7 @@ async function manage(ctx: RouteContext, fn: (tx: Tx, id: string) => Promise<Res
     if (w.can_manage !== true) {
       return fail(ctx, 403, "forbidden", "Only the person who added this endpoint, or a workspace owner or admin, can change it.");
     }
-    return fn(tx, id);
+    return fn(tx, id, w);
   });
 }
 
@@ -601,22 +714,34 @@ async function updateRoute(ctx: RouteContext): Promise<Response> {
   const b = await readBody(ctx);
   if (!b.ok) return b.res;
   const fields: Fields = {};
-  unknownFields(b.body, ["url", "events", "description", "active"], fields);
+  unknownFields(b.body, ["url", "events", "description", "active", "crm"], fields);
   const has = (k: string) => b.body[k] !== undefined;
   const url = has("url") ? checkUrl(b.body.url, fields) : null;
   const events = has("events") ? checkEvents(b.body.events, fields) : null;
   const description = checkDescription(b.body.description, fields);
   if (has("active") && typeof b.body.active !== "boolean") fields.active = "true or false.";
-  if (!Object.keys(fields).length && !["url", "events", "description", "active"].some(has)) {
-    fields.body = "Send at least one of url, events, description or active.";
+  const crm = checkCrm(b.body.crm, fields);
+  if (!Object.keys(fields).length && !["url", "events", "description", "active", "crm"].some(has)) {
+    fields.body = "Send at least one of url, events, description, active or crm.";
   }
   if (Object.keys(fields).length) return invalid(ctx, fields);
   const active = has("active") ? (b.body.active as boolean) : null;
   // update_webhook: null leaves a field alone; "" clears the description
   const desc = description === undefined ? null : description === null ? "" : description;
-  return manage(ctx, async (tx, id) => {
+  return manage(ctx, async (tx, id, hook) => {
+    const ws = s(hook.workspace_id), then = events ?? eventsOf(hook);
+    if (events?.some(isCrmWebhookEvent) && !ws) return invalid(ctx, { events: CRM_EVENTS_RULE });
+    if (crm && !then.some(isCrmWebhookEvent)) return invalid(ctx, { crm: CRM_NARROWS });
+    if (ws && (crm || events?.some(isCrmWebhookEvent))) {
+      const ids = await crmIds(tx, ws, crm ?? {}, fields);
+      if (Object.keys(fields).length) return invalid(ctx, fields);
+      const saved = await tx.query<{ webhook: unknown }>(WEBHOOK_SQL.crmSave, [ws, JSON.stringify({
+        id, ...(url ? { url } : {}), ...(events ? { events } : {}), ...(active === null ? {} : { active }), ...(desc === null ? {} : { description: desc }), ...ids,
+      })]);
+      return ok(ctx, (await withCrm(tx, [saved[0]?.webhook]))[0]);
+    }
     const rows = await tx.query<{ webhook: unknown }>(WEBHOOK_SQL.update, [id, url, events ? JSON.stringify(events) : null, active, desc]);
-    return ok(ctx, serialiseWebhook(rows[0]?.webhook));
+    return ok(ctx, (await withCrm(tx, [rows[0]?.webhook]))[0]);
   });
 }
 
@@ -653,7 +778,9 @@ async function deliveriesRoute(ctx: RouteContext): Promise<Response> {
     limit = Number(raw);
   }
   return asKeyUser(ctx, async (tx) => {
-    if (!(await findWebhook(tx, ctx, id))) return notFound(ctx);
+    const w = await findWebhook(tx, ctx, id);
+    if (!w) return notFound(ctx);
+    if (w.can_manage !== true && eventsOf(w).some(isCrmWebhookEvent)) return fail(ctx, 403, "forbidden", CRM_LOG_PRIVATE);
     const rows = await tx.query<{ list: unknown }>(WEBHOOK_SQL.deliveries, [id, limit]);
     const list = rows[0]?.list;
     return ok(ctx, listOf((Array.isArray(list) ? list : []).map(serialiseWebhookDelivery)));
@@ -730,6 +857,18 @@ const DELIVERY_EXAMPLE: ApiWebhookDelivery = {
   event: "task.completed", state: "pending", attempt: 2, statusCode: 503, error: "HTTP 503 Service Unavailable", durationMs: 412,
   nextAttemptAt: "2026-10-05T09:47:12.000Z", deliveredAt: null, createdAt: "2026-10-05T09:41:10.000Z", updatedAt: "2026-10-05T09:42:12.000Z",
 };
+const NARROWED_TO = (description: string) => ({
+  type: ["array", "null"], description,
+  items: { type: "object", properties: { id: { type: "string", format: "uuid" }, slug: { type: ["string", "null"], description: "null: it has gone, or you can't see it" } } },
+});
+const CRM_INPUT = {
+  type: ["object", "null"], additionalProperties: false,
+  description: "Narrows the CRM's events (choose at least one of those). Leave out `objects` or `lists` to leave it as it is; null means every one.",
+  properties: {
+    objects: { type: ["array", "null"], minItems: 1, maxItems: CRM_WEBHOOK_FILTER_MAX, items: { type: "string" }, description: "Kinds of record, by slug or id: record.* and note.created come only from these" },
+    lists: { type: ["array", "null"], minItems: 1, maxItems: CRM_WEBHOOK_FILTER_MAX, items: { type: "string" }, description: "Lists, by slug or id: entry.* come only from these" },
+  },
+};
 const WEBHOOK_SCHEMA = {
   type: "object",
   required: ["object", "id", "workspaceId", "url", "events", "active", "failureCount", "canManage"],
@@ -741,7 +880,12 @@ const WEBHOOK_SCHEMA = {
       description: "The endpoint's address. In full only when `canManage` is true; anyone else sees it masked, e.g. `https://hooks.zapier.com/…x2kd` (catch-hook addresses often work as a password).",
     },
     description: { type: ["string", "null"], maxLength: 200 },
-    events: { type: "array", items: { enum: [...WEBHOOK_EVENTS] } }, active: { type: "boolean" },
+    events: { type: "array", items: { enum: [...ALL_WEBHOOK_EVENTS] } },
+    crm: {
+      type: ["object", "null"], description: "Only there when the endpoint listens for the CRM's events: what they're narrowed to, each null for every one that whoever set its address can open. The whole of it is null when `canManage` is false.",
+      properties: { objects: NARROWED_TO("record.* and note.created: only about these kinds of record"), lists: NARROWED_TO("entry.*: only on these lists") },
+    },
+    active: { type: "boolean" },
     createdBy: { type: ["string", "null"] }, createdByName: { type: ["string", "null"] },
     failureCount: { type: "integer", description: `Failed attempts in a row; ${MAX_CONSECUTIVE_FAILURES} switch the endpoint off` },
     lastStatus: { type: ["integer", "null"] }, lastError: { type: ["string", "null"] }, lastDeliveryAt: { type: ["string", "null"], format: "date-time" },
@@ -773,9 +917,10 @@ export const webhookOpenApiPaths: OpenApiDoc["paths"] = {
         type: "object", required: ["url", "events"], additionalProperties: false,
         properties: {
           url: { type: "string", maxLength: 2000, description: URL_RULE },
-          events: { type: "array", minItems: 1, items: { enum: [...WEBHOOK_EVENTS] } },
+          events: { type: "array", minItems: 1, items: { enum: [...ALL_WEBHOOK_EVENTS] }, description: "record.*, entry.* and note.created are the CRM's: a team workspace's endpoint only" },
           description: { type: ["string", "null"], maxLength: 200 },
           workspaceId: { type: ["string", "null"], format: "uuid" },
+          crm: CRM_INPUT,
         },
       }, { url: WEBHOOK_EXAMPLE.url, events: ["task.created", "task.completed"], description: "New tasks into the ops sheet", workspaceId: WEBHOOK_EXAMPLE.workspaceId }),
       responses: {
@@ -794,7 +939,7 @@ export const webhookOpenApiPaths: OpenApiDoc["paths"] = {
       description: "Only the fields you send change. `description: null` clears it. `active: true` switches a switched-off endpoint back on and resets its failure count; `active: false` gives up on anything still waiting. The person who added it, or a workspace owner or admin, can change it.",
       requestBody: jsonBody({
         type: "object", minProperties: 1, additionalProperties: false,
-        properties: { url: { type: "string" }, events: { type: "array", minItems: 1, items: { enum: [...WEBHOOK_EVENTS] } }, description: { type: ["string", "null"], maxLength: 200 }, active: { type: "boolean" } },
+        properties: { url: { type: "string" }, events: { type: "array", minItems: 1, items: { enum: [...ALL_WEBHOOK_EVENTS] } }, description: { type: ["string", "null"], maxLength: 200 }, active: { type: "boolean" }, crm: CRM_INPUT },
       }, { events: ["task.created", "task.completed", "comment.created"], active: true }),
       responses: { 200: jsonOk("Changed", WEBHOOK_SCHEMA, WEBHOOK_EXAMPLE), 401: E[401], 403: E[403], 404: E[404], 422: E[422], 429: E[429] },
     },
@@ -820,9 +965,9 @@ export const webhookOpenApiPaths: OpenApiDoc["paths"] = {
   "/webhooks/{id}/deliveries": {
     get: {
       operationId: "listWebhookDeliveries", summary: "Recent deliveries to an endpoint", tags: ["Webhooks"], "x-kanbo-access": "read",
-      description: "Newest first: what was sent, your endpoint's status code and response time, attempts and the next retry. Kept for 14 days.",
+      description: "Newest first: what was sent, your endpoint's status code and response time, attempts and the next retry. Kept for 14 days. For an endpoint that listens for the CRM's events, only the person who added it and the workspace's owners and admins can read them.",
       parameters: [idParamSpec, { name: "limit", in: "query", description: `1–${DELIVERIES_MAX} (default 25)`, schema: { type: "integer", minimum: 1, maximum: DELIVERIES_MAX } }],
-      responses: { 200: jsonOk("The deliveries", listSchema({ type: "object" }), listOf([DELIVERY_EXAMPLE])), 400: E[400], 401: E[401], 404: E[404], 429: E[429] },
+      responses: { 200: jsonOk("The deliveries", listSchema({ type: "object" }), listOf([DELIVERY_EXAMPLE])), 400: E[400], 401: E[401], 403: E[403], 404: E[404], 429: E[429] },
     },
   },
   "/webhooks/{id}/deliveries/{deliveryId}/redeliver": {

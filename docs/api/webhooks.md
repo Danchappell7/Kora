@@ -1,7 +1,7 @@
 # Kanbo webhooks
 
 Kanbo can tell your own tools the moment something changes: a task is added,
-updated, finished or deleted, someone comments, a project changes, or a
+updated, finished or deleted, someone comments, a project or a CRM record changes, or a
 teammate joins. Each change is sent as an HTTPS `POST` with a JSON body to an
 address you choose (an **endpoint**), signed so you can check it came from
 Kanbo.
@@ -12,7 +12,8 @@ Kanbo.
   and members can add them; guests can't.
 - A **personal** endpoint hears about your personal tasks and projects.
 - The `data` in every event is exactly what the REST API returns for that
-  resource (`GET /v1/tasks/:id` and so on), so one parser covers both.
+  resource (`GET /v1/tasks/:id` and so on), so one parser covers both. Only
+  [the CRM's events](#the-crms-events) differ: they carry ids, never names or values.
 
 Contents: [What a delivery looks like](#what-a-delivery-looks-like) ·
 [Verifying signatures](#verifying-signatures) ·
@@ -214,6 +215,9 @@ Kanbo keeps 14 days of delivery history.
 | `approval.requested` | Someone asks for approval on a task. | Team endpoints only. `data` is the request with its reviewers and task; `decision` is null. |
 | `approval.decided` | A reviewer approves or asks for changes, or the request is cancelled. | Team endpoints only. `decision.decision`: `approved`, `changes_requested` or `cancelled`. |
 | `kudos.given` | Someone thanks a teammate for a finished task. | Team endpoints only. `data`: who thanked whom, the emoji, an optional note, and the task. |
+| `record.created`, `record.updated`, `record.deleted` | A [CRM](#the-crms-events) record is added, changed or deleted. | Team endpoints only, as are the next two rows. Need the CRM. |
+| `entry.added`, `entry.updated`, `entry.removed` | A record is put in one of the CRM's lists, its values there change, or it's taken out. | |
+| `note.created` | A note is added to a CRM record. | |
 | `status_update.posted` | Someone posts a project update. | Team and personal endpoints. `data`: the update (its call, words, optional Highlights / Risks / Asks / Next, the people its Asks name, a plan to recover) and its project. Needs database update 0054. |
 | `ping` | You sent a test. | Never subscribed to; never retried. |
 
@@ -617,6 +621,61 @@ someone:
 }
 ```
 
+### The CRM's events
+
+For teams with a [CRM](../integrations/crm.md): `record.created`, `record.updated`,
+`record.deleted`, `entry.added`, `entry.updated`, `entry.removed` and `note.created`.
+They say **what** changed, by id, and never a name or a value: fetch those with the
+[API](README.md#the-crm), as whoever your key belongs to.
+
+```json
+{
+  "id": "evt_5120",
+  "type": "record.updated",
+  "createdAt": "2026-12-26T09:12:44.120Z",
+  "workspaceId": "3f2b8c1e-5a7d-4e90-b6c4-2d8e1f0a9b77",
+  "data": {
+    "object": "crm_record",
+    "id": "4a5b6c7d-8e9f-4a0b-b1c2-d3e4f5061728",
+    "objectId": "1f0e9d8c-7b6a-4594-8372-615049382716",
+    "attributeIds": ["b1c2d3e4-f506-4172-8839-405162738495"],
+    "changedBy": "e1d2c3b4-a5f6-4e7d-8c9b-0a1f2e3d4c5b",
+    "source": "person"
+  }
+}
+```
+
+| In `data` | |
+|---|---|
+| `object`, `id` | `crm_record`, `crm_entry` or `crm_note`, and its id: `GET /crm/records/{id}`, `/crm/entries/{id}` or `/crm/notes/{id}`. |
+| `objectId` | The kind of record: `GET /crm/objects/{object}` takes this id. |
+| `recordId` | Entries and notes: the record. |
+| `listId` | Entries: the list. |
+| `attributeIds` | `record.updated` and `entry.updated`: what changed, by id. `GET /crm/attributes/{id}` says which it is, and `/crm/records/{id}/values/{attribute}` from what to what. |
+| `mergedInto` | `record.deleted`, when it was merged into another: that record's id. |
+| `changedBy`, `source` | Who, and how: `person`, `api`, `import`, `email`, `workflow`, `form`, `system`… `changedBy` is `null` when nobody did it themselves. |
+
+- **Narrow it.** An endpoint can keep to some kinds of record, some lists, or both: under
+  the CRM events in Settings, or `crm` in the API. The kinds of record narrow the record and
+  note events; the lists narrow the entry events.
+- **Only what you can open.** Each one is checked as it's sent, against what the person
+  who set the endpoint's address can open at that moment. What they can't open isn't sent;
+  one that was already waiting is marked failed with "not sent: no longer visible". For
+  something that's been deleted, it's the kind of record or the list they need to be able to open.
+- **One change, one event**, however many attributes were saved together. An import sends
+  one for each record.
+- **Merging** two records sends `record.updated` for the one that stays and `record.deleted`
+  with `mergedInto` for the other.
+- **Deleting a whole list or kind of record** sends nothing for what was in it.
+- **A task about a record** is an ordinary task: `task.created` and the other task events
+  carry it as always, to every endpoint that listens for them, without saying which records it's about.
+- **At most 20,000** can be waiting for one endpoint; past that, new ones are dropped until
+  it catches up.
+- **Switching an endpoint off** gives up what was waiting for it. Switched back on, it hears
+  about what happens from then.
+- **What it was sent** (recent deliveries, in Settings and the API) shows only to the person
+  who added the endpoint and the workspace's owners and admins, once it listens for any of these.
+
 ### `ping`
 
 ```json
@@ -650,13 +709,13 @@ Base address: `https://htnchiljplrnjkwimgla.supabase.co/functions/v1/api/v1`
 | Method and path | Does | Key |
 |---|---|---|
 | `GET /webhooks?workspace=<id\|personal>` | List endpoints (never their secrets). Without `workspace`: everything the key can reach. | read |
-| `POST /webhooks` | Add one: `{url, events, description?, workspaceId?}`. Returns it **with its secret, once** (201). | write |
+| `POST /webhooks` | Add one: `{url, events, description?, workspaceId?, crm?}`. Returns it **with its secret, once** (201). | write |
 | `GET /webhooks/:id` | One endpoint. | read |
-| `PATCH /webhooks/:id` | Change `url`, `events`, `description` (`null` clears) or `active`. | write |
+| `PATCH /webhooks/:id` | Change `url`, `events`, `description` (`null` clears), `active` or `crm`. | write |
 | `DELETE /webhooks/:id` | Delete it and its history (204). | write |
 | `POST /webhooks/:id/rotate-secret` | New secret, shown once; the old one stops at once. | write |
 | `POST /webhooks/:id/test` | Queue a `ping` (202). 5 a minute. | write |
-| `GET /webhooks/:id/deliveries?limit=1–100` | Recent deliveries, newest first. | read |
+| `GET /webhooks/:id/deliveries?limit=1–100` | Recent deliveries, newest first. With the CRM's events: only for whoever manages the endpoint. | read |
 | `POST /webhooks/:id/deliveries/:deliveryId/redeliver` | Send one again now (one of the last 100, not a `ping`) (202). 10 a minute per endpoint. | write |
 
 With an `Idempotency-Key`, a replay of either answer that carries a secret
@@ -706,6 +765,16 @@ An endpoint:
   "updatedAt": "2026-10-05T09:41:11.020Z",
   "canManage": true
 }
+```
+
+An endpoint with any of [the CRM's events](#the-crms-events) also has `crm`, what it's
+narrowed to: `{"objects": [{"id": …, "slug": "deals"}], "lists": null}`, where `null` is
+every one. (`crm` itself is `null` when `canManage` is false.) Set it with slugs or ids, up to 100 of each; `null` clears it:
+
+```bash
+curl -s -X PATCH https://htnchiljplrnjkwimgla.supabase.co/functions/v1/api/v1/webhooks/<id> \
+  -H "Authorization: Bearer $KANBO_KEY" -H "Content-Type: application/json" \
+  -d '{"events":["record.updated","entry.added"],"crm":{"objects":["deals"],"lists":["web_enquiries"]}}'
 ```
 
 A delivery (`statusCode` 0 means there was no answer: a timeout, a refused
@@ -787,7 +856,9 @@ limit, for a delivery that already arrived, or for sending a test event again;
 | | |
 |---|---|
 | Endpoints | 20 a workspace, 10 personal |
-| Events per endpoint | 1 to 8 |
+| Events per endpoint | Any of them, at least one |
+| Narrowed to | 100 kinds of record and 100 lists |
+| CRM events waiting | 20,000 an endpoint |
 | URL | https, up to 2000 characters |
 | Description | up to 200 characters |
 | Body | up to 256 KB (long text is shortened, `truncated: true`) |

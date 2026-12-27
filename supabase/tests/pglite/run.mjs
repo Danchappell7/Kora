@@ -10,6 +10,13 @@
 //   node supabase/tests/pglite/run.mjs 0050       only 0001..0050 (the edge functions before 0058)
 //   node supabase/tests/pglite/run.mjs 0060       only 0001..0050 + 0060 (then 0051..0058 after it): email in Kanbo
 //   node supabase/tests/pglite/run.mjs 0061       only 0001..0050 + 0061: Mail in Kanbo
+//   node supabase/tests/pglite/run.mjs 0062w      only the CRM's webhooks: on 0001..0050 + 0061 + 0062 (then 0051..0060 after it), and with 0051..0061 before it
+//   node supabase/tests/pglite/run.mjs 0062       only the CRM: on 0001..0050 + 0061 (then 0051..0060 after it), and with 0051..0061 before it
+//   node supabase/tests/pglite/run.mjs 0062c      only the CRM itself, on the live database: 0001..0050 + 0061 (then 0051..0060 after it)
+//   node supabase/tests/pglite/run.mjs 0062d      only the CRM itself, last of all: with 0051..0061 before it (0062 = c, d, n, a, w and b, one after another)
+//   node supabase/tests/pglite/run.mjs 0062a      only the CRM's last wave, first half (crmA.ts)
+//   node supabase/tests/pglite/run.mjs 0062b      only the CRM's last wave, second half (crmB.ts)
+//   node supabase/tests/pglite/run.mjs 0062n      only the CRM's notices by email and push (crmNotify.ts)
 import { build } from "esbuild";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";

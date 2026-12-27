@@ -210,6 +210,14 @@ describe("webhook events", () => {
     const a = serialiseApproval({ id: "a", task_id: "t", workspace_id: W, status: "weird", rule: "most", title: null, note: "" }, [{ user_id: "u", decision: "maybe" }, null, { decision: "approved" }]);
     expect(a).toMatchObject({ status: "pending", rule: "any", title: "", note: null, url: null, reviewers: [{ userId: "u", decision: null, comment: null, decidedAt: null }] });
   });
+  it("the CRM's events (0062): ids and what changed, nothing else", () => {
+    const crm = (event: string, p: Record<string, unknown>) => serialiseEvent({ outbox_id: 12, event, created_at: "2026-12-26T09:00:00.000Z", workspace_id: "ws-1", payload: { crm: { name: "Never sent", ...p } } }, APP);
+    expect(crm("record.updated", { id: "r", object_id: "o", record_id: "r", attribute_ids: ["a", "b"], actor: "u", source: "import" }))
+      .toEqual({ id: "evt_12", type: "record.updated", createdAt: "2026-12-26T09:00:00.000Z", workspaceId: "ws-1", data: { object: "crm_record", id: "r", objectId: "o", attributeIds: ["a", "b"], changedBy: "u", source: "import" } });
+    expect(crm("record.deleted", { id: "r", object_id: "o", into_id: "k" }).data).toEqual({ object: "crm_record", id: "r", objectId: "o", mergedInto: "k", changedBy: null, source: "system" });
+    expect(crm("entry.added", { id: "e", object_id: "o", record_id: "r", list_id: "l", source: "person" }).data).toEqual({ object: "crm_entry", id: "e", objectId: "o", recordId: "r", listId: "l", changedBy: null, source: "person" });
+    expect(crm("note.created", { id: "n", object_id: "o", record_id: "r", actor: "u", source: "api" }).data).toEqual({ object: "crm_note", id: "n", objectId: "o", recordId: "r", changedBy: "u", source: "api" });
+  });
   it("throws on an event it doesn't know", () => {
     expect(() => serialiseEvent(ev("user.deleted", {}))).toThrow(/unknown webhook event/);
   });

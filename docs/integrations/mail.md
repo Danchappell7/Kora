@@ -18,7 +18,8 @@ Your own mailboxes inside Kanbo. **Mail** sits under Inbox in the sidebar
   folded), attachments to download, Reply / Reply all, Open in Gmail,
   Archive / Delete / Spam / Star / Mark unread, and **Make a task**: a task
   in your current workspace with the sender, the text and a link back to the
-  email.
+  email. Where the CRM is on and you may add people to it, **Add to CRM** opens
+  the sender there, or a new person with their name and address filled in.
 - **Compose** with the round button or C. Plain text, sent from the mailbox
   you're in, under its Gmail "send mail as" name.
 - **Keys** (never while typing): J/K move, Enter opens, E archive, # delete,
