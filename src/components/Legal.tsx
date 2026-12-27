@@ -6,7 +6,7 @@
 import { KanboLogo, AppBg } from "./primitives";
 import { FULL_HEIGHT } from "../lib/viewport";
 
-const UPDATED = "26 December 2026";
+const UPDATED = "27 December 2026";
 const CONTACT = "hello@kanbo.co.uk";
 
 // its own scroll container: body is overflow:hidden for the app shell
@@ -69,7 +69,7 @@ export function PrivacyPolicy() {
       <H>How we use it</H>
       <P>To provide and improve Kanbo: to store and sync your work, plan your day around your calendar, prioritise tasks, show and send your email, keep your team’s history with its contacts, send the emails you’d expect (early-access approval, optional reminders), and keep the service secure.</P>
       <P>We do <strong>not</strong> sell your data, and we do not use your content, your email or your contacts for advertising.</P>
-      <P>When you use an AI feature (asking a question, a summary, a draft, or sorting records), what it needs to answer is sent to our AI provider and comes back to you. The CRM may also read a company’s public website to fill in its details when you ask it to, or when a new company is added. If an admin turns on web research, asking about a company or person sends their public name, their web address and your question to our AI provider, which searches the public web. Their email, phone number and your notes are never part of it.</P>
+      <P>When you use an AI feature (asking a question, a summary, a draft, or sorting records), what it needs to answer is sent to our AI provider and comes back to you. The CRM may also read a company’s public website to fill in its details when you ask it to, or when a new company is added. To show a company’s logo, our server asks a public icon service (Google’s or DuckDuckGo’s) for the one that goes with its web address, and never says who is asking. If an admin turns on web research, asking about a company or person sends their public name, their web address and your question to our AI provider, which searches the public web. Their email, phone number and your notes are never part of it.</P>
 
       <H>Service providers we rely on</H>
       <P>We use a small set of trusted processors to run Kanbo: <strong>Supabase</strong> (database, authentication and file storage), <strong>Vercel</strong> (hosting), <strong>Resend</strong> (transactional email), and, where you opt in, <strong>Google</strong> (calendar and Gmail) or <strong>Microsoft</strong> (calendar), and <strong>Anthropic</strong> (AI features). Billing, when introduced, will use <strong>Stripe</strong>. Each only processes the data needed for its function.</P>

@@ -2,7 +2,7 @@
    KANBO CRM KIT: the small marks every screen is built from.
    ============================================================ */
 import { useContext, useEffect, useState, type CSSProperties } from "react";
-import { STRENGTH_LABELS, type Values } from "../../../supabase/functions/_shared/crm/types";
+import { STRENGTH_LABELS, type Attribute, type Values } from "../../../supabase/functions/_shared/crm/types";
 import { ago } from "../../../supabase/functions/_shared/crm/time";
 import { Icon } from "../../components/primitives/Icon";
 import { avatarDisc } from "../../components/primitives";
@@ -17,11 +17,13 @@ export { AttrIcon, initialsOf };
 
 /* ---------------- pictures ---------------- */
 const broken = new Set<string>();     // pictures that didn't load this session: don't ask again
-/** The picture, or null once it has failed (quietly). */
-function usePicture(url: string | null | undefined): { src: string | null; onError(): void } {
+const loaded = new Set<string>();     // and those that did
+/** The first of these pictures that hasn't failed (quietly), or null, and whether it's here to show. */
+function usePicture(...urls: (string | null | undefined)[]): { src: string | null; here: boolean; onLoad(): void; onError(): void } {
   const [, again] = useState(0);
-  const src = url && !broken.has(url) ? url : null;
-  return { src, onError: () => { if (url) { broken.add(url); again((n) => n + 1); } } };
+  const src = urls.find((u) => u && !broken.has(u)) ?? null;
+  const now = (set: Set<string>) => () => { if (src) { set.add(src); again((n) => n + 1); } };
+  return { src, here: !!src && loaded.has(src), onLoad: now(loaded), onError: now(broken) };
 }
 
 /** The picture a kind of record says stands for it: an address in one of its own link attributes, over https only. */
@@ -29,17 +31,30 @@ function chosenPicture(attr: string | null | undefined, values: Values | undefin
   const v = attr ? values?.[attr] : undefined, url = Array.isArray(v) ? v[0] : v;
   return typeof url === "string" && /^https:\/\/[^\s]+$/i.test(url) ? url : null;
 }
+/** Names no public website has: made-up ones, and a private network's own. */
+const NOT_PUBLIC = /(?:^|\.)(?:example|test|invalid|localhost|local|internal|lan|home|corp|arpa)$/i;
+/** The pictures its websites go by, by way of our own server (api/logo.js): no outside service learns whose companies these are. */
+function siteLogos(attrs: Attribute[], values: Values | undefined): string[] {
+  const sites = attrs.filter((a) => a.type === "domain").flatMap((a) => values?.[a.id] ?? []);
+  return sites.filter((d): d is string => typeof d === "string" && !!d && !NOT_PUBLIC.test(d)).slice(0, 2).map((d) => `/api/logo?domain=${encodeURIComponent(d)}`);
+}
 /** A person is a disc with initials, a company and anything else a rounded square with a letter; either shows its picture when there is one. */
 export function RecordAvatar({ record, size = 20 }: RecordAvatarProps) {
   const crm = useCrm();
-  const { src, onError } = usePicture(record?.logoUrl || chosenPicture(crm.object(record?.objectId ?? "")?.pictureAttribute, record?.values));
-  const slug = record ? crm.object(record.objectId)?.slug : undefined;
-  const person = slug === "people" || slug === "users";
+  const object = record ? crm.object(record.objectId) : undefined;
+  const person = object?.slug === "people" || object?.slug === "users";
+  const { src, here, onLoad, onError } = usePicture(record?.logoUrl, chosenPicture(object?.pictureAttribute, record?.values), ...(object && !person ? siteLogos(crm.attrsOf({ objectId: object.id }), record?.values) : []));
   const box: CSSProperties = { width: size, height: size, borderRadius: person ? 999 : Math.max(3, Math.round(size * 0.22)) };
-  if (src) return <img className="kck-av kck-av-img" data-square={!person || undefined} src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={onError} style={box} />;
   const name = record?.name ?? "";
   const text = person ? initialsOf(name) : (initialsOf(name)[0] ?? "?");
-  return <span className="kck-av" aria-hidden="true" style={{ ...box, ...hueStyle(name || "?"), fontSize: Math.max(9, Math.round(size * (person && text.length > 1 ? 0.4 : 0.5))) }}>{text}</span>;
+  const letter: CSSProperties = { ...hueStyle(name || "?"), fontSize: Math.max(9, Math.round(size * (person && text.length > 1 ? 0.4 : 0.5))) };
+  // the letter keeps the place until the picture is here (on white, as a logo is drawn for, in the dark too), and stays when there isn't one
+  return (
+    <span className={cx("kck-av", src && "kck-av-pic")} data-here={here || undefined} data-square={!person || undefined} aria-hidden="true" style={{ ...box, ...letter, ...(here ? { background: person ? "none" : "#fff", color: "transparent" } : {}) }}>
+      {text}
+      {src && <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onLoad={onLoad} onError={onError} />}
+    </span>
+  );
 }
 
 /** A record's name with its picture: a real link to its page (⌘-click opens a tab), or onOpen's when given. */

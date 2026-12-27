@@ -295,6 +295,39 @@ describe("what stands for a record", () => {
     rerender(<RecordAvatar record={of("javascript:alert(1)")} />);
     expect(container.querySelector("img")).toBeNull();
   });
+  it("shows a company the logo of its website, asked for through Kanbo, once it's here", () => {
+    const t = makeTestCrm(), companies = t.object("companies"), domains = t.attr("companies", "domains");
+    const of = (name: string, sites: string[], logoUrl: string | null = null) => ({ id: name, objectId: companies.id, name, logoUrl, values: { [domains.id]: sites } });
+    const { container, rerender } = render(<RecordAvatar record={of("Acme", ["acme.com"])} />, { wrapper: t.Wrapper });
+    const mark = () => container.querySelector<HTMLElement>(".kck-av")!, img = () => container.querySelector("img");
+    expect(img()?.getAttribute("src")).toBe("/api/logo?domain=acme.com");
+    expect([mark().dataset.here, mark().textContent]).toEqual([undefined, "A"]);
+    fireEvent.load(img()!);
+    expect([mark().dataset.here, mark().style.color]).toEqual(["true", "transparent"]);
+    // seen once, it's there from the start the next time
+    rerender(<RecordAvatar record={of("Other", ["other.com"])} />);
+    expect(mark().dataset.here).toBeUndefined();
+    rerender(<RecordAvatar record={of("Acme", ["acme.com"])} />);
+    expect(mark().dataset.here).toBe("true");
+    // the one found on its website first, then its first two websites', then the letter
+    rerender(<RecordAvatar record={of("Bolt", ["bolt.com", "bolt.co.uk", "bolt.fr"], "https://bolt.com/touch.png")} />);
+    const tried = [];
+    while (img()) { tried.push(img()!.getAttribute("src")); fireEvent.error(img()!); }
+    expect(tried).toEqual(["https://bolt.com/touch.png", "/api/logo?domain=bolt.com", "/api/logo?domain=bolt.co.uk"]);
+    expect(mark().textContent).toBe("B");
+  });
+  it("asks for no logo for a person, a company with no website, or a name no public website has", () => {
+    const t = makeTestCrm(), companies = t.object("companies"), domains = t.attr("companies", "domains"), people = t.object("people");
+    const { container, rerender } = render(<RecordAvatar record={{ objectId: companies.id, name: "Acme", logoUrl: null, values: {} }} />, { wrapper: t.Wrapper });
+    expect(container.querySelector("img")).toBeNull();
+    for (const site of ["acme.example", "intranet.local", "server.internal"]) {
+      rerender(<RecordAvatar record={{ objectId: companies.id, name: "Acme", logoUrl: null, values: { [domains.id]: [site] } }} />);
+      expect(container.querySelector("img")).toBeNull();
+    }
+    rerender(<RecordAvatar record={{ objectId: people.id, name: "Ann Lee", logoUrl: null, values: { [domains.id]: ["acme.com"] } }} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.textContent).toBe("AL");
+  });
   it("names new ones by the attribute its kind is named by", () => {
     const t = makeTestCrm(), title = t.attr("people", "job_title");
     render(<i />, { wrapper: t.Wrapper });
