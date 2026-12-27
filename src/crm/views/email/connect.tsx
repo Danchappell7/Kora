@@ -37,7 +37,7 @@ export function NewMailbox(): JSX.Element | null {
   }, [looks, shown, used, crm.backend, crm.functions]);
   if (!shown) return null;
   const close = () => { setOff(null); setShown(false); };
-  return <Sheet open onClose={close} label="Your mailbox is connected" title="Your mailbox is connected" width={520}><ConnectMailbox compact onDone={close} /></Sheet>;
+  return <Sheet open onClose={close} label="Finish connecting your email" title="Finish connecting your email" width={520}><ConnectMailbox compact onDone={close} /></Sheet>;
 }
 
 export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbox): void; compact?: boolean; /** in the middle of something else: its calendar isn't asked about */ only?: boolean }) {
@@ -58,7 +58,10 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
   const account = free.find((a) => a.id === picked) ?? free[0];
   // the one they've just been to Google for is the one they want: picked for them as it arrives, and theirs to change after
   const arrived = cameBackWith(free)?.id;
-  useEffect(() => { if (arrived) setPicked(arrived); }, [arrived]);
+  const [choosing, setChoosing] = useState(false);
+  useEffect(() => { if (arrived) { setPicked(arrived); setChoosing(false); } }, [arrived]);
+  // the page looks much as it did when they left, so it says that worked, and what's left to press
+  const nearly = !!account && account.id === arrived && !choosing;
   const toGoogle = () => void gmail.open(undefined, (accounts.data ?? []).map((a) => a.id));
   // back from connecting Gmail in another tab, or another window
   const { reload } = accounts, { waiting } = gmail;
@@ -90,8 +93,8 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
   return (
     <section className="kce-connect" data-compact={compact || undefined} aria-labelledby={`${uid}-t`}>
       <span className="kce-connect-ic" aria-hidden="true"><Icon name="mail" size={18} sw={1.75} /></span>
-      <h2 id={`${uid}-t`}>{free.length || accounts.state !== "ready" ? "Bring your email into the CRM" : "Connect your email"}</h2>
-      <p>Every conversation then sits with the person, company and deal it belongs to, and you can write to them from here. Its calendar can come too, so meetings show beside them. Kanbo keeps who and when. What an email says stays in your mailbox and is read only when someone you allow opens it.</p>
+      <h2 id={`${uid}-t`}>{nearly ? `${account.address} is connected` : free.length || accounts.state !== "ready" ? "Bring your email into the CRM" : "Connect your email"}</h2>
+      {nearly ? <p role="status"><b>One step left.</b> Choose what teammates see, then press <b>Use this mailbox</b>. Its people and conversations come into this CRM from then on.</p> : <p>Every conversation then sits with the person, company and deal it belongs to, and you can write to them from here. Its calendar can come too, so meetings show beside them. Kanbo keeps who and when. What an email says stays in your mailbox and is read only when someone you allow opens it.</p>}
       {!crm.functions ? <SetupNotice />
         : accounts.state === "loading" && !accounts.data ? <p className="kce-quiet" role="status"><span className="kspin" aria-hidden="true" /> Looking for your mailboxes…</p>
           : accounts.state === "error" ? <Notice tone="error" action={<Button size="sm" onClick={accounts.reload}>Try again</Button>}>{accounts.error}</Notice>
@@ -108,10 +111,10 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
               </>
             ) : (
               <>
-                {free.length > 1
+                {nearly ? <button type="button" className="kce-link" onClick={() => setChoosing(true)}>Use a different mailbox</button> : <>{free.length > 1
                   ? <label className="kce-field"><span>Mailbox</span><select className="kfield" value={account!.id} onChange={(e) => setPicked(e.target.value)}>{free.map((a) => <option key={a.id} value={a.id}>{a.address}</option>)}</select></label>
                   : <p className="kce-connect-addr">{account!.address}</p>}
-                <Button size="sm" icon="plus" loading={gmail.busy} onClick={toGoogle}>{waiting && !arrived ? "Open Google again" : "Connect a different Gmail"}</Button>
+                <Button size="sm" icon="plus" loading={gmail.busy} onClick={toGoogle}>{waiting && !arrived ? "Open Google again" : "Connect a different Gmail"}</Button></>}
                 {gmail.error && <Notice tone="error">{gmail.error}</Notice>}
                 {waiting && !arrived && <p className="kce-quiet" role="status">Google is open in another tab. Choose the account you want there and it shows here by itself. If Google says access is blocked, Kanbo's admin has to add that address at Google first.</p>}
                 <SharePicker value={share} onChange={setShare} />
@@ -122,7 +125,7 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
                   <AddressList {...KEEP_OUT} value={keep} disabled={false} onTyping={(t) => { typed.current = t; setError(null); }} onChange={(v) => { setKeep(v); return Promise.resolve(true); }} />
                 </div>
                 {error && <Notice tone="error">{error}</Notice>}
-                <div className="kce-connect-acts"><Button variant="primary" loading={busy} onClick={() => void start()}>Use this mailbox</Button></div>
+                <div className="kce-connect-acts kce-connect-go"><Button variant="primary" loading={busy} onClick={() => void start()}>Use this mailbox</Button></div>
               </>
             )}
     </section>

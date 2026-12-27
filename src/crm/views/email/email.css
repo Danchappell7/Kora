@@ -231,6 +231,9 @@ select.kce-from:focus-visible { outline: 2px solid var(--accent); outline-offset
 .kce-about { margin: 0; font: 400 13px/20px var(--font-ui); color: var(--ink-2); }
 .kce-connect-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .kce-connect-acts a.kbtn { text-decoration: none; }
+/* what's left to press stays in sight, however short the window */
+.kce-connect-go { position: sticky; bottom: 0; z-index: 1; width: 100%; padding: 8px 0; background: var(--bg); }
+.ksheet .kce-connect-go { bottom: -24px; margin-bottom: -24px; padding-bottom: 24px; background: var(--surface-raised); } /* (over the sheet's own space at the bottom, so nothing shows under it) */
 .kce-connect > :is(.kce-field, .kce-notice, .kce-share, .kcx-field) { width: 100%; }
 .kce-field { display: grid; gap: 5px; min-width: 0; }
 .kce-field > span:first-child { color: var(--ink-2); font: 600 12px/16px var(--font-ui); }

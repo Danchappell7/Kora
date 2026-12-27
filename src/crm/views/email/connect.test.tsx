@@ -122,14 +122,16 @@ describe("a different Gmail from the one Kanbo has", () => {
     expect(await screen.findByText(/If Google says access is blocked, Kanbo's admin has to add that address/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open Google again" })).toBeInTheDocument();
     all.mockResolvedValue([OLD, NEW]); await again(all);
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Mailbox" })).toHaveValue(NEW.id));
-    expect(screen.queryByText(/Google is open in another tab/)).toBeNull(); expect(screen.getByRole("button", { name: "Connect a different Gmail" })).toBeInTheDocument();
+    // it's said that it worked, by name, with what's left to do
+    expect(await screen.findByRole("heading", { name: `${NEW.address} is connected` })).toBeInTheDocument(); expect(screen.getByText("One step left.").closest("p")).toHaveTextContent("Choose what teammates see, then press Use this mailbox.");
+    expect(screen.queryByText(/Google is open in another tab/)).toBeNull(); expect(screen.queryByText(OLD.address)).toBeNull();
     expect(await use(t)).toBe(NEW.id);
   });
   it("is the one picked in the tab Google came back to as well, and can still be changed", async () => {
     const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD, NEW]);
     setOff(Date.now(), [OLD.id]); wrap(t, <ConnectMailbox />); await ready(t);
-    const pick = await screen.findByRole("combobox", { name: "Mailbox" }); await waitFor(() => expect(pick).toHaveValue(NEW.id));
+    await screen.findByRole("heading", { name: `${NEW.address} is connected` }); await user.click(screen.getByRole("button", { name: "Use a different mailbox" }));
+    const pick = await screen.findByRole("combobox", { name: "Mailbox" }); expect(pick).toHaveValue(NEW.id); expect(screen.getByRole("button", { name: "Connect a different Gmail" })).toBeInTheDocument();
     fireEvent.change(pick, { target: { value: OLD.id } }); expect(pick).toHaveValue(OLD.id);
     expect(await use(t)).toBe(OLD.id);
   });
@@ -147,8 +149,8 @@ describe("a different Gmail from the one Kanbo has", () => {
     setOff(Date.now(), [OLD.id]); wrap(t, <NewMailbox />); await ready(t); await waitFor(() => expect(all).toHaveBeenCalled());
     await again(all); await act(async () => { await new Promise((r) => setTimeout(r, 30)); }); expect(screen.queryByRole("dialog")).toBeNull();
     all.mockResolvedValue([OLD, NEW]); fireEvent.focus(window);
-    const said = await screen.findByRole("dialog", { name: "Your mailbox is connected" });
-    await waitFor(() => expect(within(said).getByRole("combobox", { name: "Mailbox" })).toHaveValue(NEW.id));
+    const said = await screen.findByRole("dialog", { name: "Finish connecting your email" });
+    expect(await within(said).findByRole("heading", { name: `${NEW.address} is connected` })).toBeInTheDocument();
   });
 });
 
@@ -159,7 +161,7 @@ describe("a mailbox connected in the other tab", () => {
     await waitFor(() => expect(all).toHaveBeenCalledTimes(1)); expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.focus(window); await waitFor(() => expect(all).toHaveBeenCalledTimes(2)); expect(screen.queryByRole("dialog")).toBeNull();
     all.mockResolvedValue([NEW]); fireEvent.focus(window);
-    expect(await screen.findByRole("dialog", { name: "Your mailbox is connected" })).toHaveTextContent(NEW.address);
+    expect(await screen.findByRole("dialog", { name: "Finish connecting your email" })).toHaveTextContent(NEW.address);
   });
   it("isn't offered twice where the page has its own way to connect one", async () => {
     const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([NEW]);
