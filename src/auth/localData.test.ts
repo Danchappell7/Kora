@@ -179,6 +179,32 @@ describe("local data belongs to one account at a time", () => {
     expect(back.offlineQueue.all().map((m) => m.kind)).toEqual(["update"]);
   });
 
+  const CRM = { local: ["kanbo-crm-note:una:1", "kanbo-crm-drafts", "kanbo:crm-import:x:2:y"], tab: ["kanbo-crm-chat:ws:una", "kanbo.crm.view-drafts", "kanbo.crm.workflow-steps", "kanbo.crm.workflow-draft.1"] };
+  const KEPT = ["kanbo-crm-theme", "kanbo-crm-sidebar", "kanbo-crm-peek-width", "kanbo-crm-deletes:ws:una"];
+  const fillCrm = () => { [...CRM.local, ...KEPT].forEach((k) => localStorage.setItem(k, "Una's")); CRM.tab.forEach((k) => sessionStorage.setItem(k, "Una's")); };
+  it("what's half-written in the CRM goes when a different account signs in, not when the same one comes back", async () => {
+    const una = await freshTab();
+    una.claimLocalData("una");
+    fillCrm();
+    const again = await freshTab();
+    again.claimLocalData("una");
+    expect(localStorage.getItem("kanbo-crm-drafts")).toBe("Una's");
+    const ben = await freshTab();
+    ben.claimLocalData("ben");
+    expect(CRM.local.concat(KEPT).filter((k) => localStorage.getItem(k) !== null)).toEqual(KEPT);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("another tab's CRM text goes too when someone else signed in elsewhere, and theirs on the device is left alone", async () => {
+    const tab = await freshTab();
+    tab.claimLocalData("una");
+    fillCrm();
+    localStorage.setItem(tab.OWNER_KEY, "ben"); // Ben signed in in the other tab
+    tab.claimLocalData("ben");
+    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.getItem("kanbo-crm-drafts")).not.toBeNull();
+  });
+
   it("forgets a stored Supabase session", async () => {
     const t = await freshTab();
     localStorage.setItem("sb-abcd-auth-token", "{}");

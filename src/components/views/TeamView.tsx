@@ -513,12 +513,14 @@ function MemberProfile({ m, name, isSelf, role, workspace, tasks, inviteOptions,
 /* ---------- workspace settings — branding + danger zone (owners and admins) ----------
    Settings › Workspace renders it (it left the Team page in the redesign).
    Nothing shows unless you can manage the workspace. */
-export function WorkspaceSettingsPanel({ workspace, workspaces, myRole, currentUserId, onUpdateWorkspace, onUploadLogo, onDeleteWorkspace }: {
+export function WorkspaceSettingsPanel({ workspace, workspaces, myRole, currentUserId, crm, onUpdateWorkspace, onUploadLogo, onDeleteWorkspace }: {
   workspace: string | null;
   workspaces: Pick<Workspace, "id" | "name" | "ownerId" | "logoUrl">[];
   myRole?: Role;
   /** until your role row loads, the workspace's owner still counts as its owner */
   currentUserId?: string;
+  /** 0062: it has a CRM in use, which goes when the workspace does */
+  crm?: boolean;
   onUpdateWorkspace?: (workspaceId: string, name: string, logoUrl: string | null) => void;
   onUploadLogo?: (workspaceId: string, file: File) => void;
   onDeleteWorkspace?: (workspaceId: string) => void;
@@ -582,11 +584,11 @@ export function WorkspaceSettingsPanel({ workspace, workspaces, myRole, currentU
         <div className="kwsset-danger">
           <div>
             <p className="kwsset-danger-title">Close this workspace</p>
-            <p className="kwsset-hint">Permanently deletes the workspace and all its projects, tasks and members. This cannot be undone.</p>
+            <p className="kwsset-hint">Permanently deletes the workspace and all its projects, tasks and members{crm && ", and its whole CRM: every company, person and deal, with their notes and files"}. This cannot be undone.</p>
           </div>
           <Button variant="secondary" icon="trash" className="kwsset-close" onClick={() => {
             if (!workspace) return;
-            const typed = window.prompt(`This permanently deletes "${ws.name}" and everything in it.\n\nType the workspace name to confirm:`);
+            const typed = window.prompt(`This permanently deletes "${ws.name}" and everything in it${crm ? ", including its whole CRM" : ""}.\n\nType the workspace name to confirm:`);
             if (typed != null && typed.trim() === ws.name) onDeleteWorkspace?.(workspace);
             else if (typed != null) window.alert("Name didn't match — workspace was not closed.");
           }}>Close workspace</Button>

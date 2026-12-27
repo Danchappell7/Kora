@@ -10,8 +10,8 @@ import { prefetch } from "./lib/lazyLoad";
 import { isSupabaseConfigured } from "./lib/backend";
 import { applyAppearance, loadAppearance } from "./lib/appearance";
 import {
-  Root, PrivacyPolicy, Terms, PublicFormPage, likelySignedIn,
-  rootChunk, appChunk, signInChunk, adminChunk, legalChunk, publicFormChunk,
+  Root, PrivacyPolicy, Terms, PublicFormPage, UnsubscribePage, likelySignedIn, crmArea, isCrmPath, tidyCrmAddress,
+  rootChunk, appChunk, signInChunk, adminChunk, legalChunk, publicFormChunk, unsubscribeChunk,
 } from "./entryChunks";
 import "./styles/globalSheets";
 import "./styles/kanbo.css";
@@ -20,6 +20,7 @@ initMonitoring();
 // the browser offers "Install app" once, often before React mounts: keep it for <InstallPrompt>
 listenForInstallPrompt();
 
+tidyCrmAddress();
 // Hidden internal route: /admin loads the standalone admin app, never the
 // consumer product. Everything else loads Kanbo as normal.
 const path = window.location.pathname.replace(/\/+$/, "");
@@ -30,14 +31,17 @@ const legal = path === "/privacy" ? "privacy" : path === "/terms" ? "terms" : nu
 // Public request forms: /f/<token> is a standalone page for people without an
 // account — no auth, no app shell (f9 owns this route and src/public/).
 const publicFormToken = publicFormTokenFromPath(path);
+// The link at the foot of a CRM email: a standalone page too, for whoever got the email.
+const isUnsubscribe = path === "/unsubscribe";
 // Paper unless the visitor's system is dark (never the app's saved theme), set
 // before the first paint so the page doesn't flash Navy while its code loads
-if (publicFormToken !== null) applyPublicTheme();
+if (publicFormToken !== null || isUnsubscribe) applyPublicTheme();
 
 // Each page is its own chunk (see entryChunks): ask for this one's now, all at
 // once, rather than one after another as React reaches them. Root (the session)
 // always; then the app for someone who's signed in, the sign-in site for anyone else.
 if (publicFormToken !== null) prefetch(publicFormChunk);
+else if (isUnsubscribe) prefetch(unsubscribeChunk);
 else if (legal) prefetch(legalChunk);
 else {
   // the saved look (accent, text size, density) from the first frame: the app used to apply
@@ -47,7 +51,7 @@ else {
   let storage: Storage | null = null;
   try { storage = window.localStorage; } catch { /* blocked */ }
   if (isAdminRoute) prefetch(adminChunk);
-  else prefetch(likelySignedIn({ configured: isSupabaseConfigured, storage, href: window.location.href }) ? appChunk : signInChunk);
+  else prefetch(likelySignedIn({ configured: isSupabaseConfigured, storage, href: window.location.href }) ? (isCrmPath(path) ? crmArea().chunk : appChunk) : signInChunk);
 }
 
 const root = createRoot(document.getElementById("root")!);
@@ -65,6 +69,8 @@ function renderApp(): void {
         <ToastProvider>
           {publicFormToken !== null ? (
             <Suspense fallback={null}><PublicFormPage token={publicFormToken} /></Suspense>
+          ) : isUnsubscribe ? (
+            <Suspense fallback={null}><UnsubscribePage /></Suspense>
           ) : legal ? (
             <Suspense fallback={null}>{legal === "privacy" ? <PrivacyPolicy /> : <Terms />}</Suspense>
           ) : (
@@ -82,7 +88,7 @@ renderApp();
 // open overnight shows the right "Today", overdue flags and date presets the
 // next morning. Minute-level updates (Plan's now-line) go only to components
 // that call useNowMin(). (Loaded with the app's code: public pages never need it.)
-if (!legal && publicFormToken === null) {
+if (!legal && publicFormToken === null && !isUnsubscribe) {
   import("./lib/liveClock").then(({ startLiveClock }) => startLiveClock(renderApp), () => { /* the app's own load reports it */ });
 }
 

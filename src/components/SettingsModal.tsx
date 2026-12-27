@@ -165,7 +165,7 @@ const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(n
 
 export function SettingsModal({ open, onClose, initial, email, color, onUpload, onSave, onExport, onDeleteAccount, notifyPrefs = {}, onSaveNotifyPrefs, appearance, onChangeAppearance, theme, onChangeTheme,
   section, onSection, renderWorkspace, tagsPanel, calendar, slack, notion, developers, billing, onImport, isAdmin, isGuest, onGoPeople, onSignOut,
-  onNotifyPrefsStored, momentum, ownedWithAccess, emailInKanbo }: {
+  onNotifyPrefsStored, momentum, ownedWithAccess, emailInKanbo, noCrm }: {
   open: boolean;
   onClose: () => void;
   initial: ProfileDraft;
@@ -222,6 +222,8 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   isAdmin?: boolean;
   /** guests: no Workspace; Billing says their admin manages it */
   isGuest?: boolean;
+  /** 0062: no CRM is theirs to open (a guest wherever they are): Notifications leaves its part out */
+  noCrm?: boolean;
   /** Workspace › "Members & roles →": Settings closes, then this runs (→ Team › People) */
   onGoPeople?: () => void;
   /** Account › Sign out (defaults to the auth provider's own sign-out) */
@@ -821,7 +823,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
           iPhone, push needs the Home Screen app */}
       <PushSettingsPanel notifyPrefs={notifyPrefs} onSaveNotifyPrefs={onSaveNotifyPrefs} />
       {/* 0048: delivery (as it happens or a daily digest), quiet hours, time zone, bundling */}
-      <NotificationPrefsPanel notifyPrefs={notifyPrefs} onSaveNotifyPrefs={onSaveNotifyPrefs} onNotifyPrefsStored={onNotifyPrefsStored} />
+      <NotificationPrefsPanel notifyPrefs={notifyPrefs} onSaveNotifyPrefs={onSaveNotifyPrefs} onNotifyPrefsStored={onNotifyPrefsStored} noCrm={noCrm} />
       <div className="kpush-app"><SetGroup title="Kanbo app"><InstallPrompt variant="settings" /></SetGroup></div>
     </>
   );
@@ -915,7 +917,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
       <p className="kset-intro">Single-key shortcuts pause while you're typing or while a dialog is open. Every one has a mouse or touch equivalent.</p>
       <div className="kset-keys">
         {SHORTCUT_GROUPS.map((g) => {
-          const rows = mergeShortcuts(SHORTCUTS.filter((s) => s.group === g));
+          const rows = mergeShortcuts(SHORTCUTS.filter((s) => s.group === g && !(isGuest && s.label === "CRM")));
           if (!rows.length) return null;
           return (
             <section key={g} className="kset-keygroup" aria-labelledby={`${ids}-kg-${g}`}>

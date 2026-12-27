@@ -20,6 +20,7 @@ import type { Task, Status, Priority, Project, CalProvider, CalendarConnection, 
 import { calendarLegend, eventCalendarKey, eventColour, loadHiddenCalendars, saveHiddenCalendars, type LegendEntry } from "../../lib/calendars";
 import { store } from "../../data/store";
 import { reportError } from "../../lib/monitoring";
+import { offered } from "../../lib/projectAccess";
 import { useTaskDragSource, useTaskDropTarget, type TaskDragPayload, type TaskDropEvent } from "../../lib/dnd";
 import {
   addDaysISO, daysBetweenISO, mondayOf, switchCalendarPeriod, type CalendarPeriod,
@@ -350,7 +351,7 @@ const KanbanCard = memo(function KanbanCard(p: KanbanCardProps) {
               </button>
               {menu === "assignee" && (
                 <Popover anchor={assignBtn.current} align="end" label={`Assignee of ${task.title}`} onClose={() => setMenu(null)} minWidth={200} maxWidth={280}>
-                  {members.map((m) => (
+                  {offered(members, task.projectId).map((m) => (
                     <MenuItem key={m.id} checked={task.assigneeId === m.id} onSelect={() => choose(() => { if (m.id !== task.assigneeId) onPatch(task.id, { assigneeId: m.id }); })}>
                       <Avatar id={m.id} size={20} /> <span className="truncate">{m.name}</span>
                     </MenuItem>
@@ -1111,7 +1112,7 @@ export function BoardView({ tasks, allTasks, onOpen, onAdd, onMove, onPatch, onB
           </BulkMenuButton>
           {members.length > 0 && (
             <BulkMenuButton label="Assign" icon="user" iconOnly={iconBulk} open={bulkMenu === "assignee"} onToggle={() => setBulkMenu((m) => m === "assignee" ? null : "assignee")}>
-              {members.map((m) => (<button key={m.id} type="button" className="ktv-mi" onClick={() => applyBulk({ assigneeId: m.id })}><Avatar id={m.id} size={20} /> {m.name}</button>))}
+              {offered(members, ...selIds.map((id) => byId.get(id)?.projectId)).map((m) => (<button key={m.id} type="button" className="ktv-mi" onClick={() => applyBulk({ assigneeId: m.id })}><Avatar id={m.id} size={20} /> {m.name}</button>))}
             </BulkMenuButton>
           )}
           <Button variant="ghost" size="sm" icon="trash" onClick={() => { onBulkDelete?.(selIds); clearSel(); }} aria-label={iconBulk ? "Delete selected tasks" : undefined} style={{ color: "var(--signal, var(--prio-urgent))" }}>{!iconBulk && "Delete"}</Button>

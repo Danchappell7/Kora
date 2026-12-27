@@ -5,8 +5,9 @@
    including on /privacy and /terms, which never mount the app.
    It also keeps <meta name="theme-color"> (the mobile status bar and
    browser chrome) in step with the theme, including later in-app toggles.
-   A public request form (/f/<token>) is for people outside Kanbo: it
-   follows their system (Paper unless it's dark), never a saved app theme.
+   A public request form (/f/<token>) and the CRM's /unsubscribe page are
+   for people outside Kanbo: they follow their system (Paper unless it's dark), never a saved app theme.
+   The CRM (/crm) has a choice of its own (light, dark or this device's) and opens light (src/lib/crmTheme.ts).
    ============================================================ */
 (function () {
   var root = document.documentElement;
@@ -15,10 +16,22 @@
   var mq = null;
   try { mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null; } catch (e) { /* ignore */ }
   var publicForm = false;
-  try { publicForm = /^\/f\//.test(window.location.pathname); } catch (e) { /* ignore */ }
+  try { publicForm = /^\/(f\/|unsubscribe\/?$)/.test(window.location.pathname); } catch (e) { /* ignore */ }
 
   function saved() {
     try { return localStorage.getItem("kanbo-theme"); } catch (e) { return null; }
+  }
+  // asked each time: people cross between Kanbo and the CRM without a reload
+  function inCrm() {
+    try { return /^\/crm(\/|$)/i.test(window.location.pathname); } catch (e) { return false; }
+  }
+  function crmSaved() {
+    try { return localStorage.getItem("kanbo-crm-theme"); } catch (e) { return null; }
+  }
+  // the CRM's: light until they pick; "system" is this device's
+  function crm() {
+    var pref = crmSaved();
+    return pref === "dark" ? "dark" : pref === "system" ? system() : "light";
   }
   function resolve(pref) {
     if (pref === "light" || pref === "dark") return pref;
@@ -33,7 +46,7 @@
     for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", colour);
   }
 
-  root.setAttribute("data-theme", publicForm ? system() : resolve(saved()));
+  root.setAttribute("data-theme", publicForm ? system() : inCrm() ? crm() : resolve(saved()));
   paintChrome();
 
   // the app flips data-theme when the user toggles it — follow along
@@ -44,6 +57,7 @@
   if (mq) {
     var follow = function () {
       if (publicForm) root.setAttribute("data-theme", system());
+      else if (inCrm()) { if (crmSaved() === "system") root.setAttribute("data-theme", system()); }
       else if (saved() === "system") root.setAttribute("data-theme", resolve("system"));
     };
     if (mq.addEventListener) mq.addEventListener("change", follow);

@@ -1,0 +1,464 @@
+/* KANBO CRM: tables, boards, the views bar and the bar for ticked rows. Prefix: kct- */
+
+/* ---- the page's top: views, then tools ---- */
+.kct-top { user-select: none; -webkit-user-select: none; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kct-main { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg); color: var(--ink); font: 500 13px/20px var(--font-ui); }
+.kct-main > .kempty, .kct-notice { margin: auto; padding: 24px 16px; }
+.kct-notice { display: grid; place-items: center; min-height: 60vh; }
+.kct-wait { padding: 12px var(--gutter); overflow: hidden; }
+.kct-emptyfoot { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.kct-stages { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.kct-emptybtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: min(560px, 100vw - 48px); }
+.kct-stale { margin: 0; padding: 6px var(--gutter); border-bottom: 1px solid var(--hairline); color: var(--warn); font-size: 12px; line-height: 16px; }
+.kct-textbtn { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.kct-hist { max-height: 360px; overflow: auto; outline: none; }
+.kct-hist > div { max-height: none; }
+.kct-point { position: fixed; width: 0; height: 0; pointer-events: none; }
+
+.kct-viewrow { display: flex; align-items: center; gap: 4px 12px; min-width: 0; }
+.kct-views { flex: 1 1 auto; display: flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; }
+.kct-viewtabs { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: 0 -2px; }
+.kct-viewtabs::-webkit-scrollbar { display: none; }
+.kct-viewtab { position: relative; flex: none; display: flex; align-items: center; height: 28px; border-radius: var(--r-sm); color: var(--ink-3); transition: background-color var(--d-1) var(--ease), color var(--d-1) var(--ease); }
+.kct-viewtab:hover { background: var(--fill-1); color: var(--ink); }
+.kct-viewtab[data-on] { background: var(--fill-2); color: var(--ink); }
+.kct-viewtab[data-lifted] { opacity: 0.45; }
+.kct-viewtab[data-dropbefore]::before, .kct-viewtab[data-dropafter]::after { content: ""; position: absolute; top: 2px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--accent); }
+.kct-viewtab[data-dropbefore]::before { left: -2px; }
+.kct-viewtab[data-dropafter]::after { right: -2px; }
+.kct-viewlink { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: inherit; color: inherit; text-decoration: none; white-space: nowrap; font-weight: 500; }
+.kct-viewtab[data-on] .kct-viewlink { padding-right: 2px; font-weight: 600; }
+.kct-viewlink svg { flex: none; color: var(--icon-quiet); }
+.kct-viewtab[data-on] .kct-viewlink > svg { color: var(--accent-text); }
+.kct-viewname { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.kct-viewmine { display: inline-flex; }
+.kct-viewdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.kct-viewmore { display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
+.kct-viewmore:hover, .kct-viewmore[aria-expanded="true"] { background: var(--fill-1); color: var(--ink); }
+.kct-allviews { flex: none; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); font: 500 11px/16px var(--font-mono); cursor: pointer; }
+.kct-allviews:hover, .kct-allviews[aria-expanded="true"] { background: var(--fill-1); color: var(--ink); }
+.kct-viewrename { flex: none; height: 28px; font-size: 13px; }
+
+.kct-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 40px; padding: 4px 0; }
+.kct-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.kct-toolsend { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+/* with the room for it, Find goes at the end of the last row the tools need, not on a row of its own */
+@media (min-width: 860px) and (min-height: 481px) {
+  .kct-toolbar { column-gap: 4px; }
+  .kct-tools { display: contents; }
+  .kct-toolsend { padding-left: 8px; }
+}
+.kct-tool { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font: 500 13px/20px var(--font-ui); white-space: nowrap; cursor: pointer; }
+.kct-tool svg { color: var(--icon-quiet); }
+.kct-tool:hover, .kct-tool[aria-expanded="true"] { background: var(--fill-1); color: var(--ink); }
+.kct-tool[data-on] { background: var(--accent-dim); color: var(--accent-text); }
+.kct-tool[data-on] svg, .kct-tool:hover svg, .kct-tool[aria-expanded="true"] svg { color: currentColor; }
+.kct-tool:disabled { opacity: 0.5; cursor: default; }
+.kct-save { flex: none; display: flex; align-items: center; gap: 4px; animation: kct-fade 140ms var(--ease); }
+@keyframes kct-fade { from { opacity: 0; } }
+.kct-quick { position: relative; display: flex; align-items: center; gap: 6px; width: 180px; height: 28px; padding: 0 8px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--field-bg); color: var(--icon-quiet); cursor: text; }
+.kct-quick:hover { border-color: var(--field-border-hover); }
+.kct-quick:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.kct-quick input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 500 13px/20px var(--font-ui); }
+.kct-quick input::placeholder { color: var(--ink-4); }
+.kct-quick .sr-only { color: var(--ink); }
+.kct-quickx { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--ink-3); cursor: pointer; }
+.kct-quickx:hover { background: var(--fill-2); color: var(--ink); }
+
+/* ---- the panels they open ---- */
+.kct-pop { display: flex; flex-direction: column; gap: 12px; width: 280px; max-width: calc(100vw - 32px); padding: 12px; font: 500 13px/20px var(--font-ui); color: var(--ink); }
+.kct-popwide { width: 340px; }
+.kct-popfilter { width: min(620px, calc(100vw - 32px)); }
+/* the filter and sort editors bring their own edges */
+.kct-popfilter, .kct-popsort { gap: 0; padding: 0; }
+.kct-popsort .kct-hint { padding: 0 12px 12px; }
+.kct-share { display: flex; flex-direction: column; gap: 16px; }
+.kct-lab { display: flex; flex-direction: column; gap: 4px; }
+.kct-lab > span:first-child { color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.kct-cardopts { display: flex; flex-direction: column; gap: 12px; padding: 12px 8px 6px; border-top: 1px solid var(--hairline); }
+.kct-hint { margin: 0; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.kct-bad { margin: -8px 0 0; color: var(--signal); font-size: 12px; line-height: 16px; }
+.kct-popfoot { display: flex; justify-content: flex-end; gap: 8px; }
+.kct-choose { display: flex; align-items: center; justify-content: space-between; text-align: left; cursor: pointer; }
+.kct-sect { margin: 4px 0 -8px; color: var(--ink-3); font-size: 12px; font-weight: 600; line-height: 16px; }
+.kct-colpanel { gap: 10px; padding: 8px; }
+.kct-collist { margin: 0; padding: 0; list-style: none; max-height: min(46vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+.kct-colrow { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 2px 0 4px; border-radius: var(--r-sm); }
+.kct-colrow:hover { background: var(--fill-1); }
+.kct-colrow > svg { flex: none; color: var(--icon-quiet); }
+.kct-colrow[data-lifted] { opacity: 0.4; }
+.kct-colrow[data-dropbefore]::before, .kct-colrow[data-dropafter]::after { content: ""; position: absolute; left: 4px; right: 4px; height: 2px; border-radius: 1px; background: var(--accent); }
+.kct-colrow[data-dropbefore]::before { top: -1px; }
+.kct-colrow[data-dropafter]::after { bottom: -1px; }
+.kct-colname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kct-grip { flex: none; display: grid; place-items: center; width: 16px; height: 28px; color: var(--icon-quiet); cursor: grab; touch-action: none; }
+.kct-grip[data-none] { cursor: default; }
+.kct-colmove { display: flex; opacity: 0; }
+.kct-colrow:hover .kct-colmove, .kct-colmove:focus-within { opacity: 1; }
+.kct-up svg { transform: rotate(-90deg); }
+.kct-down svg { transform: rotate(90deg); }
+.kct-always { padding-right: 8px; color: var(--ink-3); font-size: 12px; }
+.kct-addattr { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
+.kct-addattr:hover, .kct-addattr[aria-expanded="true"] { background: var(--fill-1); color: var(--ink); }
+
+/* ---- the grid ---- */
+.kct-gridwrap { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; border-top: 1px solid var(--hairline); }
+.kct-progress { position: absolute; z-index: 9; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; pointer-events: none; }
+.kct-progress::before { content: ""; position: absolute; inset: 0; width: 35%; background: var(--accent); animation: kct-sweep 1.2s linear infinite; }
+@keyframes kct-sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.kct-grid { -webkit-touch-callout: none; --kct-h: 36px; position: relative; flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; outline: none; background: var(--bg); user-select: none; -webkit-user-select: none; scrollbar-width: thin; scroll-padding: var(--kct-h) 0; }
+.kct-canvas { position: relative; display: flex; flex-direction: column; min-width: 100%; min-height: 100%; }
+.kct-head { position: sticky; z-index: 6; top: 0; flex: none; height: var(--kct-h); background: var(--bg); }
+.kct-foot { position: sticky; z-index: 6; bottom: 0; flex: none; height: var(--kct-h); margin-top: auto; background: var(--bg); }
+.kct-hrow, .kct-frow { position: relative; height: 100%; }
+.kct-hrow { box-shadow: inset 0 -1px 0 var(--hairline-strong); }
+.kct-frow { box-shadow: inset 0 1px 0 var(--hairline-strong); }
+.kct-body { position: relative; flex: none; contain: layout style; }
+.kct-row { position: absolute; left: 0; min-width: 100%; box-shadow: inset 0 -1px 0 var(--hairline); background: var(--bg); contain: layout style; }
+.kct-pin { position: sticky; z-index: 3; left: 0; display: flex; align-items: stretch; height: 100%; background: inherit; box-shadow: inset 0 -1px 0 var(--hairline); }
+.kct-hrow .kct-pin { background: var(--bg); box-shadow: inset 0 -1px 0 var(--hairline-strong); }
+.kct-frow .kct-pin { background: var(--bg); box-shadow: inset 0 1px 0 var(--hairline-strong); }
+.kct-pin::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--hairline); pointer-events: none; }
+.kct-grid[data-scrolled] .kct-pin::after { right: -6px; width: 6px; background: linear-gradient(to right, var(--hairline-strong) 1px, var(--fill-1) 1px, transparent); }
+/* a tint over an opaque ground: the pinned cells must hide what slides under them */
+/* what hangs over the edge of a row (an open editor's outline, the fill handle) shows above the next one */
+.kct-row[data-lift] { z-index: 1; }
+.kct-row:hover { background: linear-gradient(var(--fill-1), var(--fill-1)) var(--bg); }
+.kct-row[data-ticked] { background: linear-gradient(var(--bg-selected), var(--bg-selected)) var(--bg); }
+.kct-row[data-peeked]::before { content: ""; position: absolute; z-index: 4; top: 0; bottom: 1px; left: 0; width: 2px; background: var(--accent); }
+
+.kct-gutter { position: relative; flex: none; display: grid; place-items: center; }
+.kct-n { color: var(--ink-4); font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.kct-tick { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-sm); }
+.kct-row .kct-gutter > .kct-tick { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.kct-row:hover .kct-gutter > .kct-tick, .kct-row .kct-gutter > .kct-tick[data-on], .kct-row .kct-gutter > .kct-tick:focus-visible, .kct-main[data-selecting] .kct-row .kct-gutter > .kct-tick, .kct-group .kct-gutter > .kct-tick { opacity: 1; }
+.kct-row:hover .kct-n, .kct-row[data-ticked] .kct-n, .kct-main[data-selecting] .kct-n { opacity: 0; }
+.kct-box { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--control-border); border-radius: var(--r-xs); background: var(--field-bg); color: var(--on-accent); }
+.kct-gutter > .kct-tick:focus-visible { outline-offset: -3px; }
+.kct-tick:hover .kct-box { border-color: var(--accent); }
+.kct-tick[data-on] .kct-box { border-color: var(--accent-fill); background: var(--accent-fill); }
+.kct-dash { width: 8px; height: 2px; border-radius: 1px; background: currentColor; }
+
+.kct-cell { position: absolute; top: 0; height: 100%; display: flex; align-items: center; min-width: 0; padding: 0 8px; border-right: 1px solid var(--hairline); overflow: hidden; outline: none; cursor: default; white-space: nowrap; }
+.kct-cell > :first-child { min-width: 0; }
+.kct-cell[data-type="number"], .kct-cell[data-type="currency"] { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+/* what's in a cell answers to clicks only once the cell is the active one: the first click selects */
+.kct-cell:not([data-active]):not(.kct-name) a, .kct-cell:not([data-active]):not(.kct-name) button { pointer-events: none; }
+.kct-cell[data-sel] { background: linear-gradient(var(--accent-dim), var(--accent-dim)); }
+.kct-cell[data-active] { overflow: visible; background: var(--bg); box-shadow: inset 0 0 0 2px var(--accent); z-index: 1; }
+.kct-cell[data-active] > :first-child { max-width: 100%; overflow: hidden; }
+.kct-cell[data-active][data-editing] { z-index: 5; box-shadow: none; }
+.kct-name { position: relative; flex: 1; gap: 8px; padding: 0 6px 0 4px; border-right: 0; }
+.kct-cell[data-edges] { --t: 0 0 transparent; --b: 0 0 transparent; --l: 0 0 transparent; --r: 0 0 transparent; }
+.kct-cell[data-edges*="t"] { --t: 0 1.5px var(--accent); }
+.kct-cell[data-edges*="b"] { --b: 0 -1.5px var(--accent); }
+.kct-cell[data-edges*="l"] { --l: 1.5px 0 var(--accent); }
+.kct-cell[data-edges*="r"] { --r: -1.5px 0 var(--accent); }
+.kct-cell[data-edges]:not([data-active]) { box-shadow: inset var(--t), inset var(--b), inset var(--l), inset var(--r); }
+.kct-cell[data-fill] { background: repeating-linear-gradient(135deg, var(--accent-dim) 0 6px, transparent 6px 12px); }
+.kct-link { flex: 0 1 auto; min-width: 0; padding: 4px 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; text-decoration: none; }
+.kct-link:hover { text-decoration: underline; text-decoration-color: var(--hairline-strong); text-underline-offset: 3px; }
+.kct-link[data-empty] { color: var(--ink-3); font-weight: 500; }
+.kct-peek { flex: none; margin-left: auto; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--fill-2); color: var(--ink-2); cursor: pointer; opacity: 0; }
+.kct-row:hover .kct-peek, .kct-row[data-on] .kct-peek, .kct-row[data-peeked] .kct-peek { opacity: 1; }
+.kct-peek:hover { color: var(--ink); }
+.kct-says { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 24px; margin-left: auto; padding: 0 5px; border: 0; border-radius: var(--r-xs); background: none; color: var(--ink-3); font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; cursor: pointer; }
+.kct-says:hover { background: var(--fill-2); color: var(--ink); }
+.kct-says + .kct-peek { margin-left: 0; }
+.kct-handle { position: absolute; z-index: 4; right: -4px; bottom: -4px; width: 9px; height: 9px; border: 1.5px solid var(--bg); border-radius: 2px; background: var(--accent); cursor: crosshair; touch-action: none; }
+.kct-handle::after { content: ""; position: absolute; inset: -6px; }
+.kct-cell[data-sel]:has(> .kct-handle) { overflow: visible; }
+.kct-edit { position: absolute; z-index: 5; inset: 0; min-height: 100%; display: flex; align-items: center; min-width: 100%; padding: 0 8px; background: var(--surface-raised); box-shadow: 0 0 0 2px var(--accent), var(--e2-drop); user-select: text; -webkit-user-select: text; }
+.kct-name .kct-edit { inset: 0; }
+
+.kct-group { background: var(--bg-deep); }
+.kct-group:hover { background: var(--bg-deep); }
+.kct-ghead { flex: 1; min-width: 0; display: flex; align-items: center; }
+.kct-gbtn { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 8px 0 2px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: 600 13px/20px var(--font-ui); cursor: pointer; }
+.kct-gbtn:hover { background: var(--fill-1); }
+.kct-gmore { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; opacity: 0; }
+.kct-group:hover .kct-gmore, .kct-gmore:focus-visible, .kct-gmore[aria-expanded="true"] { opacity: 1; }
+.kct-gmore:hover { background: var(--fill-1); color: var(--ink); }
+.kct-chev { display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink-3); transition: transform var(--d-1) var(--ease); }
+.kct-chev[data-open] { transform: rotate(90deg); }
+.kct-glabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kct-count { color: var(--ink-3); font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.kct-gcalc { position: absolute; top: 0; height: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 8px; overflow: hidden; white-space: nowrap; color: var(--ink-2); font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.kct-calcname { overflow: hidden; text-overflow: ellipsis; color: var(--ink-3); font: 500 12px/16px var(--font-ui); }
+
+.kct-new:hover { background: var(--bg); }
+.kct-new .kct-pin { flex: none; }
+.kct-newbtn { flex: 1; display: flex; align-items: center; height: 100%; padding: 0; border: 0; background: none; color: var(--ink-3); font: 500 13px/20px var(--font-ui); text-align: left; cursor: pointer; }
+.kct-newbtn:hover { background: var(--fill-1); color: var(--ink); }
+.kct-newform { flex: 1; min-width: 0; display: flex; align-items: center; box-shadow: inset 0 0 0 2px var(--accent); }
+.kct-newinput { flex: 1; min-width: 0; height: 100%; padding: 0 4px; border: 0; outline: 0; background: none; color: var(--ink); font: 600 13px/20px var(--font-ui); user-select: text; -webkit-user-select: text; }
+.kct-newinput::placeholder { color: var(--ink-4); font-weight: 500; }
+.kct-pick { flex: 1; min-width: 0; padding: 0 4px; }
+.kct-pickhint { color: var(--ink-3); }
+
+.kct-hcell { position: absolute; top: 0; height: 100%; display: flex; border-right: 1px solid var(--hairline); }
+.kct-hcell[data-name] { position: relative; flex: 1; min-width: 0; border-right: 0; }
+.kct-hcell[data-dragging] { opacity: 0.4; }
+.kct-hbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 8px; border: 0; background: none; color: var(--ink-3); font: 500 12px/16px var(--font-ui); text-align: left; cursor: pointer; }
+.kct-hcell[data-name] .kct-hbtn { padding-left: 4px; }
+.kct-hbtn:hover, .kct-hcell[data-open] .kct-hbtn { background: var(--fill-1); color: var(--ink); }
+.kct-hbtn:focus-visible, .kct-fbtn:focus-visible, .kct-newbtn:focus-visible, .kct-gbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kct-hicon { flex: none; display: grid; color: var(--icon-quiet); }
+.kct-htext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kct-htext[data-way] { display: flex; }
+.kct-hway { flex: 0 1000 auto; min-width: 20px; overflow: hidden; text-overflow: ellipsis; }
+.kct-hsep { flex: none; white-space: pre; color: var(--ink-3); }
+.kct-hlast { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kct-hmark { flex: none; display: inline-flex; align-items: center; color: var(--icon-quiet); }
+.kct-hmark[data-on] { color: var(--accent-text); }
+.kct-hmark[data-dir="asc"] svg { transform: rotate(-90deg); }
+.kct-hmark[data-dir="desc"] svg { transform: rotate(90deg); }
+.kct-hn { font: 500 10px/12px var(--font-mono); }
+.kct-resize { position: absolute; z-index: 2; top: 0; bottom: 0; right: -4px; width: 8px; cursor: col-resize; touch-action: none; }
+.kct-resize::after { content: ""; position: absolute; top: 4px; bottom: 4px; left: 3px; width: 2px; border-radius: 1px; background: transparent; }
+.kct-resize:hover::after, .kct-grid[data-resizing] .kct-resize:active::after { background: var(--accent); }
+.kct-relabel { flex: 1; min-width: 0; margin: 3px; padding: 0 6px; border: 0; border-radius: var(--r-xs); outline: 2px solid var(--accent); background: var(--field-bg); color: var(--ink); font: 500 12px/16px var(--font-ui); user-select: text; -webkit-user-select: text; }
+.kct-addcol { position: absolute; top: 0; width: 44px; height: 100%; display: grid; place-items: center; }
+.kct-addbtn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
+.kct-addbtn:hover, .kct-addbtn[aria-expanded="true"] { background: var(--fill-1); color: var(--ink); }
+.kct-dropline { position: absolute; z-index: 8; top: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+.kct-dragtag { position: absolute; z-index: 9; top: 6px; left: 0; padding: 3px 8px; border-radius: var(--r-sm); background: var(--ink); color: var(--bg); font: 500 12px/16px var(--font-ui); white-space: nowrap; pointer-events: none; }
+
+.kct-fcell { position: absolute; top: 0; height: 100%; display: flex; }
+.kct-pin .kct-fcell { position: relative; flex: 1; min-width: 0; }
+.kct-fbtn { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; padding: 0 8px; border: 0; background: none; color: var(--ink); cursor: pointer; font: 500 12px/16px var(--font-ui); }
+.kct-pin .kct-fbtn { justify-content: flex-start; padding-left: 4px; }
+.kct-fbtn:hover, .kct-fbtn[aria-expanded="true"] { background: var(--fill-1); }
+.kct-calcval { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.kct-calcadd { color: var(--ink-3); opacity: 0; }
+.kct-foot:hover .kct-calcadd, .kct-fbtn:focus-visible .kct-calcadd { opacity: 1; }
+.kct-over { position: absolute; z-index: 5; inset: 96px 0 40px; display: grid; place-items: center; pointer-events: none; }
+.kct-over > * { pointer-events: auto; }
+
+/* ---- the board ---- */
+.kct-dragging, .kct-dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+.kct-boardwrap { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; border-top: 1px solid var(--hairline); }
+.kct-board { flex: 1; min-width: 0; overflow: auto hidden; overscroll-behavior-x: contain; padding: 12px var(--gutter) 0; scrollbar-width: thin; }
+.kct-boardin { position: relative; height: 100%; }
+.kct-col { position: absolute; top: 0; bottom: 12px; left: 0; display: flex; flex-direction: column; border-radius: var(--r-md); background: var(--bg-deep); }
+.kct-col[data-over] { box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+.kct-colhead { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 10px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.kct-coltitle { min-width: 0; overflow: hidden; display: inline-flex; }
+.kct-nopill { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-weight: 600; }
+.kct-colcalc { flex: none; margin-left: auto; white-space: nowrap; color: var(--ink-2); font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.kct-colbtns { flex: none; display: flex; margin-left: auto; }
+.kct-colcalc + .kct-colbtns { margin-left: 0; }
+.kct-coladd { flex: none; display: flex; align-items: center; height: 36px; margin: 0 8px 8px; border-radius: var(--r-md); background: var(--surface); box-shadow: 0 0 0 2px var(--accent); padding: 0 6px; }
+.kct-colscroll { flex: 1; min-height: 0; padding: 1px 8px; overflow: hidden auto; overscroll-behavior-y: contain; scrollbar-width: thin; }
+.kct-cards { position: relative; margin: 0; padding: 0; list-style: none; }
+.kct-colempty { margin: 0; padding: 20px 8px; color: var(--ink-3); font-size: 12px; text-align: center; }
+.kct-coladdbtn { flex: none; display: flex; align-items: center; gap: 6px; height: 32px; margin: 4px 8px 8px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); font: 500 13px/20px var(--font-ui); cursor: pointer; }
+.kct-coladdbtn:hover { background: var(--fill-1); color: var(--ink); }
+.kct-colshut { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 12px 0; border: 0; border-radius: inherit; background: none; color: var(--ink-3); font: 600 13px/20px var(--font-ui); cursor: pointer; }
+.kct-colshut:hover { background: var(--fill-1); color: var(--ink); }
+.kct-colshuttitle { writing-mode: vertical-rl; max-height: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kct-cardwrap { position: absolute; top: 0; left: 0; right: 0; transition: transform var(--d-2) var(--ease); }
+.kct-boardwrap:not([data-dragging]) .kct-cardwrap { transition: none; }
+.kct-cardwrap[data-lifted] { opacity: 0.35; }
+/* in the page only so that the drag that began on it can go on */
+.kct-cardwrap[data-unseen] { opacity: 0; pointer-events: none; }
+.kct-card { height: 100%; box-sizing: border-box; padding: 10px; overflow: hidden; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--e1); outline: none; cursor: default; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.kct-card:hover { box-shadow: 0 0 0 1px var(--hairline-strong), var(--e1-drop); }
+.kct-card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.kct-card[data-ticked] { background: linear-gradient(var(--bg-selected), var(--bg-selected)) var(--surface); box-shadow: 0 0 0 1.5px var(--accent); }
+.kct-card[data-peeked] { box-shadow: 0 0 0 1.5px var(--accent-line); }
+.kct-card[data-landed] { animation: kct-land 160ms var(--ease); }
+/* on its way by keyboard: not put down yet */
+.kct-card[data-carried], .kct-card[data-carried]:focus-visible { outline: 2px dashed var(--accent); outline-offset: 0; box-shadow: var(--e3); }
+@keyframes kct-land { from { transform: scale(1.02); } }
+.kct-cardhead { display: flex; align-items: center; gap: 8px; height: 22px; }
+.kct-cardname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600; text-decoration: none; }
+.kct-cardname:hover { text-decoration: underline; text-decoration-color: var(--hairline-strong); text-underline-offset: 3px; }
+.kct-cardtick { flex: none; margin: -3px -5px -3px 0; opacity: 0; }
+.kct-card:hover .kct-cardtick, .kct-card[data-ticked] .kct-cardtick, .kct-card:focus-visible .kct-cardtick, .kct-main[data-selecting] .kct-cardtick { opacity: 1; }
+.kct-cardline { display: flex; align-items: center; gap: 8px; height: 24px; color: var(--ink-2); font-size: 12px; }
+.kct-cardline[data-edits] { margin: 0 -4px; padding: 0 4px; border-radius: var(--r-xs); cursor: text; }
+.kct-cardline[data-edits]:hover { background: var(--fill-1); }
+.kct-cardlabel { flex: none; width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
+.kct-cardvalue[data-bare] { color: var(--ink-3); }
+.kct-cardedit { flex: 1; min-width: 0; display: flex; align-items: center; height: 24px; padding: 0 6px; border-radius: var(--r-xs); background: var(--surface-raised); box-shadow: 0 0 0 1.5px var(--accent); color: var(--ink); }
+.kct-cardedit > * { flex: 1; min-width: 0; }
+.kct-cardage { flex: none; color: var(--ink-3); font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.kct-cardage[data-late] { color: var(--signal); }
+.kct-card .kct-says { height: 22px; margin-left: 0; }
+/* what you can add without opening it: over the card's corner while you're on it */
+.kct-cardacts { position: absolute; z-index: 1; right: 6px; bottom: 5px; display: flex; gap: 1px; padding: 1px; border-radius: var(--r-sm); background: var(--surface-raised); box-shadow: var(--e1); opacity: 0; pointer-events: none; }
+.kct-cardwrap:hover .kct-cardacts, .kct-cardwrap:focus-within .kct-cardacts { opacity: 1; pointer-events: auto; }
+.kct-boardwrap[data-dragging] .kct-cardacts { opacity: 0; }
+.kct-cardicon { position: relative; flex: none; display: grid; place-items: center; width: 18px; color: var(--icon-quiet); }
+.kct-cardvalue { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kct-cardfoot { display: flex; align-items: center; gap: 6px; height: 24px; padding-left: 3px; color: var(--ink-3); font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.kct-cardfoot[data-late] { color: var(--signal); }
+.kct-late { font: 600 11px/16px var(--font-ui); }
+.kct-gap { position: absolute; top: 0; left: 0; right: 0; border-radius: var(--r-md); background: var(--accent-dim); box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+.kct-ghostlayer { position: fixed; z-index: var(--z-toast); top: 0; left: 0; pointer-events: none; will-change: transform; }
+.kct-ghost { position: relative; }
+.kct-ghost .kct-card { box-shadow: var(--e3); rotate: 1.2deg; }
+.kct-ghost[data-many]::before { content: ""; position: absolute; inset: 5px -5px -5px 5px; z-index: -1; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--e1); }
+.kct-ghostn { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent-fill); color: var(--on-accent); font: 600 11px/20px var(--font-mono); text-align: center; }
+.kct-colline { position: absolute; z-index: 3; top: 0; bottom: 12px; left: 0; width: 2px; border-radius: 1px; background: var(--accent); }
+.kct-hiddencols { position: absolute; top: 4px; left: 0; display: flex; gap: 4px; }
+
+/* ---- inside another page: as tall as its rows, up to a point ---- */
+.kct-embedwrap { height: auto; background: none; }
+.kct-embed { --kct-erow: 36px; display: flex; height: min(60vh, calc((var(--kct-lines) + 2) * var(--kct-erow) + 12px)); overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-md); }
+[data-density="compact"] .kct-embed { --kct-erow: 30px; }
+.kct-embed > .kct-gridwrap { border-top: 0; }
+.kct-embedwrap[data-selecting] .kct-body { margin-bottom: 0; }
+.kct-embedwrap .kct-bulk { position: static; align-self: flex-start; max-width: 100%; margin-top: 8px; overflow-x: auto; scrollbar-width: none; box-shadow: var(--e1); transform: none; animation: none; }
+
+/* ---- the bar for ticked rows ---- */
+.kct-bulk { position: absolute; z-index: 20; bottom: 48px; left: 50%; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 24px); height: 40px; padding: 0 6px 0 12px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--e3); transform: translateX(-50%); animation: kct-rise 160ms var(--ease); }
+@keyframes kct-rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+/* messages sit above the bar, not over its count */
+@media (min-width: 860px) { body:has(.kct-main .kct-bulk) .ktoasts { bottom: 104px; } }
+/* the last rows can be scrolled clear of the bar */
+.kct-main[data-selecting] .kct-body { margin-bottom: 56px; }
+.kct-bulkn { padding-right: 4px; color: var(--ink-2); white-space: nowrap; }
+.kct-bulkn b { color: var(--ink); font: 600 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.kct-bulksep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--hairline); }
+.kct-bulkbtn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: 500 13px/20px var(--font-ui); white-space: nowrap; cursor: pointer; }
+.kct-bulkbtn svg { color: var(--ink-3); }
+.kct-bulkbtn:hover, .kct-bulkbtn[aria-expanded="true"] { background: var(--fill-1); }
+.kct-bulkpick { min-height: 280px; }
+.kct-bulkedit { display: flex; flex-direction: column; gap: 12px; min-height: 96px; }
+
+/* the menu has these too: they're on the bar only where there's room */
+@media (max-width: 1099px) { .kct-bulk .kct-bulkwide { display: none; } }
+
+/* ---- fingers, and small screens ---- */
+@media (pointer: coarse), (max-width: 859px) {
+  .kct-cell { touch-action: pan-x pan-y; }
+  /* there's no Enter key on a phone, so a second tap always edits; links are followed from the record */
+  .kct-cell[data-active]:not(.kct-name):not([data-editing]):not([aria-readonly]) a, .kct-cell[data-active]:not(.kct-name):not([data-editing]):not([aria-readonly]) button { pointer-events: none; }
+  .kct-viewtab, .kct-viewlink, .kct-viewmore, .kct-tool, .kct-bulkbtn { height: 44px; }
+  .kct-allviews { height: 44px; min-width: 44px; justify-content: center; }
+  .kct-gbtn { min-height: 44px; }
+  .kct-textbtn { position: relative; }
+  .kct-textbtn::after { content: ""; position: absolute; inset: -12px -4px; }
+  /* (40 wide: the column they're in is, see useMetrics in Grid.tsx) */
+  .kct-head .kct-tick { width: 40px; height: 44px; }
+  .kct-viewmore, .kct-addbtn { width: 44px; }
+  .kct-addbtn { height: 44px; }
+  .kct-colrow { height: 44px; }
+  .kct-colmove { opacity: 1; }
+  .kct-colrow { gap: 4px; }
+  .kct-colrow .kibtn { width: 44px; margin: 0; }
+  .kct-grip { display: none; }
+  .kct-addattr, .kct-coladd, .kct-coladdbtn, .kct-quick { height: 44px; }
+  .kct-quick input { font-size: 16px; }
+  .kct-newinput { font-size: 16px; }
+  .kct-row .kct-gutter > .kct-tick { opacity: 1; }
+  .kct-n { display: none; }
+  .kct-gmore { width: 44px; height: 44px; opacity: 1; }
+  .kct-peek { width: 44px; height: 44px; margin-right: -8px; background: none; opacity: 1; }
+  .kct-cardtick { opacity: 1; }
+  .kct-says { min-width: 44px; height: 44px; justify-content: center; }
+  .kct-card .kct-says { height: 44px; margin: -11px 0; }
+  /* on a card a finger opens the record: what's in it is too small to aim at */
+  .kct-cardvalue a, .kct-cardvalue button, .kct-cardname { pointer-events: none; }
+  .kct-cardtick { position: relative; z-index: 1; }
+  .kct-colbtns .kibtn { width: 44px; }
+  .kct-cardtick .kct-tick { width: 44px; height: 44px; margin: -11px -7px -11px 0; }
+  .kct-colhead { height: 48px; }
+  .kct-calcadd { opacity: 1; }
+  .kct-bulk { height: 52px; }
+  .kct-embed, [data-density="compact"] .kct-embed { --kct-erow: 44px; }
+}
+@media (max-width: 859px) {
+  .kct-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .kct-tools::-webkit-scrollbar { display: none; }
+  .kct-tools > * { flex: none; }
+  /* the name needs the room; tapping it opens the page, and the row's menu still opens it beside */
+  .kct-row .kct-peek { display: none; }
+  .kct-link { flex: 1; padding: 11px 0; }
+  .kct-toolbar { gap: 4px; flex-wrap: nowrap; }
+  .kct-tools { flex: 1 1 0; }
+  .kct-toolsend { flex: none; }
+  .kct-viewrow { flex-wrap: wrap; }
+  .kct-views { flex-basis: 100%; }
+  .kct-save { flex: 1 1 100%; }
+  /* finding is one tap on the magnifier: the field opens over the tools and shuts when it's empty and done with */
+  .kct-quick { width: 44px; padding: 0 0 0 12px; border-color: transparent; background: transparent; transition: width var(--d-1) var(--ease); }
+  .kct-quick:focus-within, .kct-quick[data-filled] { width: min(62vw, 320px); padding: 0 8px 0 12px; border-color: var(--hairline); background: var(--field-bg); }
+  .kct-quick:not(:focus-within):not([data-filled]) input { opacity: 0; }
+  .kct-board { padding: 8px 12px 0; }
+  .kct-bulk { left: 12px; right: 12px; bottom: 56px; max-width: none; overflow-x: auto; transform: none; animation: none; scrollbar-width: none; }
+  .kct-bulkbtn { padding: 0 10px; }
+  .kct-bulksep { display: none; }
+}
+@media (max-width: 859px) { .kct-sharebtn { display: none; } }
+/* a phone on its side: the views share a line with the tools, or with what there is to save, and a column's + is enough to add to it */
+@media (max-height: 480px) and (min-width: 560px) {
+  .kct-viewrow { flex-wrap: nowrap; }
+  .kct-viewrow > .kct-views { flex: 1 1 0; }
+  .kct-viewrow > .kct-save { flex: none; }
+  .kct-top:not(:has(.kct-save)) { flex-direction: row; align-items: center; gap: 12px; }
+  .kct-top:not(:has(.kct-save)) > .kct-viewrow { flex: 0 1 auto; max-width: 56%; }
+  .kct-top:not(:has(.kct-save)) > .kct-toolbar { flex: 1 1 0; min-width: 0; }
+  .kct-top:not(:has(.kct-save)) > .kct-viewrow > .kct-views { flex: 1 1 auto; }
+  .kct-toolbar { flex-wrap: nowrap; padding: 0; }
+  .kct-tools { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .kct-tools > * { flex: none; }
+  .kct-board { padding-top: 6px; }
+  .kct-col { bottom: 6px; }
+  .kct-colhead { height: 44px; }
+  .kct-coladdbtn { display: none; }
+}
+@media (hover: none) { .kct-row:hover { background: var(--bg); } .kct-row[data-ticked]:hover { background: linear-gradient(var(--bg-selected), var(--bg-selected)) var(--bg); } }
+/* nothing here yet, on a phone: one button under the other, all the width there is */
+@media (max-width: 560px) {
+  .kct-main > .kempty { width: 100%; }
+  .kct-main > .kempty > .kempty-action, .kct-emptyfoot { width: 100%; }
+  .kct-emptybtns { flex-direction: column; width: 100%; max-width: 320px; margin: 0 auto; }
+  .kct-emptybtns > * { height: 44px; }
+}
+/* every button on the bar without scrolling it */
+@media (max-width: 480px) {
+  .kct-bulk { justify-content: space-between; gap: 0; }
+  .kct-bulkbtn { padding: 0 8px; }
+  .kct-bulkbtn:not(.kct-bulkmore) svg { display: none; }
+  .kct-bulkmore { width: 40px; justify-content: center; padding: 0; }
+  .kct-bulkmore span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kct-progress::before { animation: none; width: 100%; opacity: 0.5; }
+  .kct-cardwrap, .kct-chev, .kct-viewtab, .kct-quick { transition: none; }
+  .kct-card[data-landed], .kct-bulk, .kct-save { animation: none; }
+  .kct-ghost .kct-card { rotate: none; }
+}
+
+/* ---- forced colours (Windows high contrast) ----
+   Shadows and tints are taken away there, and here they draw the cell and the card you're on, whatever is selected and most
+   of the edges. The system's own colours do it instead. Outlines take no room, so nothing moves. */
+@media (forced-colors: active) {
+  .kct-row, .kct-hrow { border-bottom: 1px solid; }
+  .kct-frow { border-top: 1px solid; }
+  .kct-group { border-bottom-width: 2px; }
+  .kct-pin::after, .kct-grid[data-scrolled] .kct-pin::after { right: 0; width: 1px; background: CanvasText; }
+  .kct-cell[data-sel] { outline: 1px solid Highlight; outline-offset: -1px; }
+  .kct-cell[data-active]:not([data-editing]) { outline: 3px solid Highlight; outline-offset: -3px; }
+  .kct-cell[data-fill] { outline: 2px dashed Highlight; outline-offset: -2px; }
+  .kct-handle { border-color: Canvas; background: Highlight; }
+  .kct-row[data-ticked]::after { content: ""; position: absolute; z-index: 4; inset: 0; border: 1px solid Highlight; pointer-events: none; }
+  .kct-tick[data-on] .kct-box { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
+  .kct-edit, .kct-newform, .kct-cardedit, .kct-coladd, .kct-quick:focus-within { outline: 2px solid Highlight; outline-offset: -1px; }
+
+  .kct-col, .kct-card { outline: 1px solid; outline-offset: -1px; }
+  .kct-card[data-peeked] { outline-width: 2px; outline-offset: -2px; }
+  .kct-col[data-over], .kct-card[data-ticked], .kct-ghost .kct-card { outline: 2px solid Highlight; outline-offset: -2px; }
+  .kct-card:focus-visible { outline: 4px solid Highlight; outline-offset: -3px; }
+  .kct-card[data-carried], .kct-card[data-carried]:focus-visible { outline: 3px dashed Highlight; outline-offset: -2px; }
+  .kct-gap { outline: 2px dashed Highlight; outline-offset: -2px; }
+  .kct-bulk, .kct-dragtag, .kct-ghostn, .kct-ghost[data-many]::before { outline: 1px solid; }
+
+  .kct-viewdot, .kct-progress::before, .kct-dropline, .kct-colline, .kct-row[data-peeked]::before,
+  :is(.kct-viewtab, .kct-colrow)[data-dropbefore]::before, :is(.kct-viewtab, .kct-colrow)[data-dropafter]::after,
+  .kct-resize:hover::after, .kct-grid[data-resizing] .kct-resize:active::after { background: Highlight; }
+  .kct-bulksep { background: CanvasText; }
+}

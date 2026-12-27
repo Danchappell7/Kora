@@ -15,7 +15,7 @@ import { useToast } from "../Toast";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { gmailLink, mailApi, MailError, type MailAccount, type MailAttachment, type MailDraft, type MailMessage, type MailOp, type MailThreadRow } from "../../lib/mail/mailApi";
 import {
-  dayGroup, emailSrcDoc, foldsQuotes, formatSize, fullName, hasRemoteContent, initial, listTime, loadSplits, replyTargets, saveSplits, shortName, type MailSplit,
+  dayGroup, emailSrcDoc, foldsQuotes, formatSize, fullName, hasRemoteContent, initial, listTime, loadSplits, otherPerson, replyTargets, saveSplits, shortName, type MailSplit,
 } from "../../lib/mail/mailFrame";
 import "./mail.css";
 
@@ -28,6 +28,8 @@ export interface MailViewProps {
   onAddCalendar?: (email: string) => void;
   /** make a Kanbo task from a thread */
   onMakeTask?: (title: string, notes: string) => void;
+  /** open the CRM with this person ready to add (left out where there's no CRM, or they may not add people to it) */
+  onAddToCrm?: (who: { name: string; email: string }) => void;
   dark?: boolean;
 }
 
@@ -71,7 +73,7 @@ const typing = (t: EventTarget | null) => {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 };
 
-export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMakeTask, dark = false }: MailViewProps) {
+export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMakeTask, onAddToCrm, dark = false }: MailViewProps) {
   const toast = useToast();
   const narrow = useMediaQuery("(max-width: 859px)");
   const [accounts, setAccounts] = useState<MailAccount[] | null>(null);
@@ -105,6 +107,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   const me = account?.accountEmail ?? "";
   const apiView = view.startsWith("split:") ? `q:${splits.find((s) => `split:${s.id}` === view)?.query ?? ""}` : view;
   const viewLabel = [...BUILT_IN, ...MORE].find((v) => v.id === view)?.label ?? splits.find((s) => `split:${s.id}` === view)?.name ?? "Mail";
+  const lead = onAddToCrm && messages ? otherPerson(messages, (accounts ?? []).map((a) => a.accountEmail)) : null;
 
   /* ---------- accounts ---------- */
   const loadAccounts = useCallback(() => {
@@ -433,12 +436,13 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
                   {view !== "spam" && view !== "bin" && <Button size="sm" variant="ghost" icon="alert" aria-label="Spam" title="Spam (!)" onClick={() => act("spam")} />}
                   <Button size="sm" variant="ghost" icon="star" aria-label={openRow?.starred ? "Unstar" : "Star"} aria-pressed={!!openRow?.starred} title="Star (S)" onClick={() => act(openRow?.starred ? "unstar" : "star")} />
                   <Button size="sm" variant="ghost" icon="mail" aria-label="Mark unread" title="Mark unread (U)" onClick={() => act("unread")} />
-                  {onMakeTask && messages?.length ? (
-                    <Button size="sm" variant="secondary" icon="tasks" onClick={() => {
+                  {(lead || onMakeTask) && messages?.length ? <span className="kmail-make">
+                    {lead && onAddToCrm && <Button size="sm" variant="secondary" icon="briefcase" title={`Find ${fullName(lead)} in the CRM, or add them`} onClick={() => onAddToCrm(lead)}>Add to CRM</Button>}
+                    {onMakeTask && <Button size="sm" variant="secondary" icon="tasks" onClick={() => {
                       const first = messages[0], last = messages[messages.length - 1];
                       onMakeTask(first.subject || "Email", `From ${fullName(last.from)}${last.from ? ` <${last.from.email}>` : ""}\n\n${(last.text || last.snippet).slice(0, 1500)}\n\nOpen in Gmail: ${gmailLink(me, openId)}`);
-                    }}>Make a task</Button>
-                  ) : null}
+                    }}>Make a task</Button>}
+                  </span> : null}
                 </div>
               </header>
               <div className="kmail-thread" ref={threadRef}>

@@ -26,6 +26,27 @@ describe("public/theme-init.js", () => {
     expect(meta()).toBe("#0B1020");
   });
 
+  it("the CRM opens light whatever Kanbo is set to, and dark once that's chosen there", () => {
+    try {
+      localStorage.setItem("kanbo-theme", "dark");
+      for (const path of ["/crm", "/crm/o/people", "/CRM"]) {
+        window.history.replaceState(null, "", path);
+        document.documentElement.setAttribute("data-theme", "dark");
+        new Function(src)();
+        expect(document.documentElement.getAttribute("data-theme"), path).toBe("light");
+        expect(meta()).toBe("#FBFCFE");
+      }
+      localStorage.setItem("kanbo-crm-theme", "dark");
+      localStorage.setItem("kanbo-theme", "light");
+      new Function(src)();
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+      // only the CRM: Kanbo's pages keep Kanbo's choice
+      window.history.replaceState(null, "", "/crmx");
+      new Function(src)();
+      expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
   it("keeps the browser chrome in step when the app toggles the theme", async () => {
     localStorage.setItem("kanbo-theme", "light");
     new Function(src)();

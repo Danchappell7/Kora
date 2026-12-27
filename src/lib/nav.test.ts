@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  PLACES, navItems, placeOf, tabsFor, pathOf, routeOf, canonicalPath, G_KEYS, GO_TARGETS, SHORTCUTS, titleOf, type NavCtx,
+  CRM_LINK, PLACES, navItems, placeOf, tabsFor, pathOf, routeOf, canonicalPath, G_KEYS, GO_TARGETS, SHORTCUTS, titleOf, type NavCtx,
   GUEST_HIDDEN_VIEWS, guestRoute, hiddenFromGuest, readableTabs, gKeyRoute,
 } from "./nav";
 import type { Route, ViewId, ProjectTab } from "../app-types";
@@ -271,6 +271,14 @@ describe("keys, Go to and titles", () => {
     for (const legacy of ["home", "plan my day", "analytics", "reports", "automations", "forms", "calendar", "portfolios", "goals", "okrs", "workload", "capacity", "search", "smart lists", "assigned to me", "due today", "overdue"]) {
       expect(words, legacy).toContain(legacy);
     }
+  });
+
+  it("leaves the CRM's addresses alone, and says how to get there", () => {
+    for (const p of ["/crm", "/crm/", "/crm/o/people", "/crm/l/abc"]) { expect(routeOf(p), p).toBeNull(); expect(canonicalPath(p), p).toBeNull(); }
+    expect(routeOf("/crmx")).not.toBeNull();
+    expect(SHORTCUTS.some((s) => s.keys === CRM_LINK.hint && s.label === "CRM")).toBe(true);
+    // G K is the way over, so no place in the app may take it
+    expect(G_KEYS.k).toBeUndefined();
   });
 
   it("the shortcuts list covers every g-key", () => {

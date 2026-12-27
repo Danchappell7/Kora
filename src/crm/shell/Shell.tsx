@@ -1,0 +1,291 @@
+/* ============================================================
+   KANBO CRM — the frame around every page: the sidebar (or its rail,
+   or on a phone the bottom bar and its drawer), the page, the record
+   beside it, and everything that opens on top. It also keeps the tab's
+   title, the records you last opened, and the single keys.
+   ============================================================ */
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
+import { useAuth } from "../../auth/AuthProvider";
+import { AppBg, Button, GlobalTipStyles, Icon } from "../../components/primitives";
+import { useToast } from "../../components/Toast";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { backCloses } from "../backSteps";
+import { chunk, lazyComponent, prefetchWhenIdle } from "../../lib/lazyLoad";
+import type { Id } from "../../../supabase/functions/_shared/crm/types";
+import type { Access } from "../access";
+import type { Crm, CrmRoute } from "../contracts";
+import { useCrm, useRecordNames } from "../data/store";
+import { Menu, Skeleton } from "../kit";
+import { CrmLink, go, mayLeave, useCrmRoute } from "../router";
+import { calendarTrip, OFFER } from "../views/email/calendarTrip";
+import { useFinishDeletes } from "../views/record/around";
+import { Handed } from "./Handed";
+import { useShellKeys } from "./keys";
+import { leaveForKanbo } from "./leave";
+import { isHere, titleOf } from "./nav";
+import { ImportSign } from "./importing";
+import { OverlaysProvider, PeekSlot, useOverlays, usePeeking } from "./overlays";
+import { PAGE_CHUNKS, PageFor, pageKey, placeKey } from "./pages";
+import { clampWidth, noteRecent, SIDEBAR_DEFAULT, useCrmTheme, useSidebarPrefs } from "./prefs";
+import { SetupLeft } from "./SetupLeft";
+import { ShellContext, useShell, type ShellInfo } from "./ShellContext";
+import { Sidebar, SidebarEdge, useCreateMenu } from "./Sidebar";
+import { followKeyboard } from "./onScreenKeyboard";
+import { keepTipsInView } from "./tips";
+import "./shell.css";
+
+const CalendarGuide = lazyComponent(chunk(() => import("../views/email/calendar").catch(() => ({ CalendarGuide: () => null }))), (m) => m.CalendarGuide, "CalendarGuide");
+const NewMailbox = lazyComponent(chunk(() => import("../views/email/connect").catch(() => ({ NewMailbox: () => null }))), (m) => m.NewMailbox, "NewMailbox");
+
+export function Shell({ access, theme }: { access: Pick<Access, "workspaces" | "workspace" | "choose">; theme: Pick<ReturnType<typeof useCrmTheme>, "theme" | "flip"> & Partial<ReturnType<typeof useCrmTheme>> }) {
+  const sidebar = useSidebarPrefs();
+  const phone = useMediaQuery("(max-width: 860px)");
+  useLayoutEffect(() => { backCloses(phone); return () => backCloses(false); }, [phone]);
+  const { patch, prefs } = sidebar;
+  const collapsed = useRef(prefs.collapsed); collapsed.current = prefs.collapsed;
+  // a record and Ask both beside the page leave it too little: the sidebar gives way while they're there, unless it's asked back
+  const [tight, setTight] = useState(false), [anyway, setAnyway] = useState(false);
+  const squeezed = useRef(tight); squeezed.current = tight;
+  const onTight = useCallback((on: boolean) => { setTight(on); setAnyway(false); }, []);
+  const rail = prefs.collapsed || (tight && !anyway);
+  const toggleSidebar = useCallback(() => { if (squeezed.current && !collapsed.current) setAnyway((a) => !a); else patch({ collapsed: !collapsed.current }); }, [patch]);
+  const workspace = access.workspace!;
+  // another workspace: its own Home (this one's records mean nothing there)
+  const { choose } = access;
+  const switchWorkspace = useCallback((id: string) => { go({ page: "home" }); choose(id); }, [choose]);
+  const signOut = useSignOut();
+  const { choice = theme.theme, choose: chooseTheme = theme.flip } = theme;
+  const info = useMemo<ShellInfo>(() => ({
+    workspaces: access.workspaces, workspace, switchWorkspace,
+    theme: theme.theme, flipTheme: theme.flip, themeChoice: choice, chooseTheme, signOut, sidebar, toggleSidebar, rail, phone, leave: () => leaveForKanbo(),
+  }), [access.workspaces, workspace, switchWorkspace, theme.theme, theme.flip, choice, chooseTheme, signOut, sidebar, toggleSidebar, rail, phone]);
+  return (
+    <ShellContext.Provider value={info}>
+      <OverlaysProvider><Frame onTight={onTight} /></OverlaysProvider>
+    </ShellContext.Provider>
+  );
+}
+
+/** Signing out, where there's an account to sign out of. */
+function useSignOut(): (() => void) | undefined {
+  let auth: ReturnType<typeof useAuth> | null = null;
+  try { auth = useAuth(); } catch { /* the CRM on its own, as its tests draw it */ }
+  const out = auth?.configured ? auth.signOut : undefined;
+  return useMemo(() => (out ? () => { if (mayLeave()) void out(); } : undefined), [out]);
+}
+
+function Frame({ onTight }: { onTight(on: boolean): void }) {
+  const crm = useCrm();
+  useFinishDeletes();
+  const route = useCrmRoute();
+  const overlays = useOverlays();
+  const { sidebar, rail = false, phone, toggleSidebar, leave } = useShell();
+  const { toast } = useToast();
+  const [drawer, setDrawer] = useState(false);
+  const main = useRef<HTMLElement>(null);
+
+  const recordId = route.page === "record" ? route.id : null;
+  useRecordNames(useMemo(() => (recordId ? [recordId] : []), [recordId]));     // its name, for the title, as it loads
+  const title = titleOf(route, crm);
+  useEffect(() => { document.title = `${crm.unread > 0 ? `(${crm.unread > 99 ? "99+" : crm.unread}) ` : ""}${title} · Kanbo CRM`; }, [title, crm.unread]);
+  useEffect(() => { if (recordId) noteRecent(crm.workspaceId, crm.me.id, recordId); }, [recordId, crm.workspaceId, crm.me.id]);
+
+  // a new page, or something opened on it: from its top, and a screen reader hears where it is
+  const key = pageKey(route), place = placeKey(route);
+  const lastPlace = useRef(place);
+  const [arrived, setArrived] = useState("");
+  useLayoutEffect(() => {
+    if (lastPlace.current === place) return;
+    lastPlace.current = place;
+    main.current?.scrollTo?.({ top: 0 });
+    setDrawer(false);
+    // what was clicked may have gone with what was here, or go with the dialog that led here: the keyboard carries on from the new page
+    const carryOn = () => { if (!document.activeElement || document.activeElement === document.body) main.current?.focus({ preventScroll: true }); };
+    carryOn();
+    const t = window.setTimeout(carryOn, 400);
+    return () => window.clearTimeout(t);
+  }, [place]);
+  useEffect(() => { setArrived(title); }, [place, title]);
+
+  useCelebrations(crm, route, overlays.celebrate);
+  useShellKeys({ crm, overlays, route, leave, toast: (m) => toast(m, "info"), toggleSidebar: phone ? () => setDrawer((d) => !d) : toggleSidebar });
+  useEffect(() => prefetchWhenIdle(PAGE_CHUNKS), []);
+  useEffect(() => keepTipsInView(), []);
+  useEffect(() => followKeyboard(), []);
+
+  const { prefs, patch } = sidebar;
+  return (
+    <div className="kcs" data-phone={phone || undefined}>
+      <AppBg />
+      <GlobalTipStyles />
+      <a className="kcs-skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to main content</a>
+      <span className="sr-only" role="status">{arrived}</span>
+      {!phone && (
+        <aside className="kcs-side" data-rail={rail || undefined} aria-label="Sidebar" style={rail ? undefined : { width: prefs.width }}>
+          <Sidebar rail={rail} />
+          {!rail && <SidebarEdge width={prefs.width} onWidth={(w) => patch({ width: clampWidth(w) })} onReset={() => patch({ width: SIDEBAR_DEFAULT })} />}
+        </aside>
+      )}
+      <div className="kcs-body">
+        <Offline />
+        <SetupLeft />
+        <div className="kcs-stage">
+          <main id="main" ref={main} className="kcs-main" tabIndex={-1} data-focus-ring="none">
+            <ErrorBoundary key={key} inline name={`crm-${route.page}`} onHome={() => go({ page: "home" })} homeLabel="CRM home">
+              <Suspense fallback={<PageLoading />}><PageFor route={route} /></Suspense>
+            </ErrorBoundary>
+          </main>
+          {route.page !== "ask" && !phone && <AskInHeader page={main} />}
+          <PeekSlot />
+          {!phone && <MakeRoom onTight={onTight} />}
+        </div>
+        {phone && <ImportSign as="strip" />}
+        {phone && <BottomBar route={route} drawer={drawer} onMore={() => setDrawer(true)} />}
+      </div>
+      {phone && drawer && <Drawer onClose={() => setDrawer(false)} />}
+      <Handed />
+      <MailboxFound />
+      <CalendarToo />
+    </div>
+  );
+}
+
+/** Says when a record and Ask are both beside the page and there isn't the width for three (Shell folds the sidebar). */
+function MakeRoom({ onTight }: { onTight(on: boolean): void }) {
+  const ov = useOverlays(), beside = usePeeking(), narrow = useMediaQuery("(max-width: 1500px)");
+  const tight = beside && ov.askOpen && narrow;
+  useLayoutEffect(() => { onTight(tight); }, [tight, onTight]);
+  return null;
+}
+
+/** Back from Google with a mailbox the CRM hasn't got yet: it's offered on whichever page they come back to, from this one
+ *  place. (It keeps quiet where the page has its own way to connect one open, and asks again each time they come back.) */
+function MailboxFound() {
+  const crm = useCrm();
+  const [ready, setReady] = useState(false);
+  // its code is only worth fetching once the page itself is done
+  useEffect(() => { const t = window.setTimeout(() => setReady(true), 1500); return () => window.clearTimeout(t); }, []);
+  return ready && crm.functions ? <ErrorBoundary inline name="crm-new-mailbox"><Suspense fallback={null}><NewMailbox /></Suspense></ErrorBoundary> : null;
+}
+
+/** A mailbox's calendar: asked for as the mailbox joins, and looked for once they're back from Google. Its code comes only when there's something to do. */
+function CalendarToo() {
+  const crm = useCrm();
+  const [offer, setOffer] = useState<Id | null>(null), [away, setAway] = useState(() => !!calendarTrip());
+  useEffect(() => {
+    const ask = (e: Event) => setOffer((e as CustomEvent<Id>).detail), look = () => { if (document.visibilityState !== "hidden") setAway(!!calendarTrip()); };
+    window.addEventListener(OFFER, ask); window.addEventListener("focus", look); document.addEventListener("visibilitychange", look);
+    return () => { window.removeEventListener(OFFER, ask); window.removeEventListener("focus", look); document.removeEventListener("visibilitychange", look); };
+  }, []);
+  return (offer || away) && crm.functions ? <ErrorBoundary inline name="crm-calendar"><Suspense fallback={null}><CalendarGuide offer={offer} onClose={() => setOffer(null)} /></Suspense></ErrorBoundary> : null;
+}
+
+/** Ask Kanbo, at the end of every page's top bar (a phone's has no room: More has it there). The bar is the page's own, so the button is placed in it once it's there. */
+function AskInHeader({ page }: { page: RefObject<HTMLElement> }) {
+  const ov = useOverlays();
+  const [bar, setBar] = useState<Element | null>(null);
+  useEffect(() => {
+    const el = page.current;
+    if (!el) return;
+    let due = 0;
+    const look = () => { due = 0; setBar(el.querySelector(".kck-page-head, .kcr-head-top")); };
+    look();
+    const seen = new MutationObserver(() => { due ||= requestAnimationFrame(look); });
+    seen.observe(el, { childList: true, subtree: true });
+    return () => { seen.disconnect(); cancelAnimationFrame(due); };
+  }, [page]);
+  return bar?.isConnected ? createPortal(
+    <Button className="kcs-ask" variant="ghost" icon="kanbo" aria-label="Ask Kanbo" data-tip="Ask Kanbo ⌘J" aria-keyshortcuts="Meta+J Control+J" aria-pressed={ov.askOpen} onClick={ov.toggleAsk}><span>Ask</span></Button>, bar) : null;
+}
+
+const partyKey = (userId: string) => `kanbo-crm-party:${userId}`;
+/** A workflow's "Celebrate" step: confetti the next time each of the team looks. Its notice links to …?celebrate=1, so an
+ *  address that says so plays it (once: Back or a reload mustn't), and so does its notice, unread, the first time it's here. */
+function useCelebrations(crm: Crm, route: CrmRoute, celebrate: () => void) {
+  const { backend, unread } = crm, me = crm.me.id;
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get("celebrate") !== "1") return;
+    u.searchParams.delete("celebrate");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+    celebrate();
+  }, [route, celebrate]);
+  useEffect(() => {
+    if (!unread) return;
+    let off = false, seen = () => {};
+    backend.notices({ limit: 30 }).then((all) => {
+      if (off) return;
+      const party = all.filter((n) => !n.readAt && /[?&]celebrate=1(&|#|$)/.test(n.link)).map((n) => n.createdAt).sort().pop();
+      if (!party) return;
+      seen = () => {
+        if (document.visibilityState === "hidden") return; // nobody's looking yet
+        document.removeEventListener("visibilitychange", seen);
+        try {
+          if ((localStorage.getItem(partyKey(me)) ?? "") >= party) return;
+          localStorage.setItem(partyKey(me), party);
+        } catch { return; } // nowhere to remember it: better none than the same again and again
+        celebrate();
+      };
+      document.addEventListener("visibilitychange", seen);
+      seen();
+    }, () => {});
+    return () => { off = true; document.removeEventListener("visibilitychange", seen); };
+  }, [unread, backend, me, celebrate]);
+}
+
+/** A page's code on its way: the header and rows it will most likely have, after a beat. */
+function PageLoading() {
+  return <div className="kcs-loading"><span className="kcs-loading-head" aria-hidden="true" /><Skeleton rows={8} label="Loading the page" /></div>;
+}
+
+/** No connection: said once, quietly. What's on screen stays, and edits say when they can't be saved. */
+function Offline() {
+  const [off, setOff] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    const on = () => setOff(false), gone = () => setOff(true);
+    window.addEventListener("online", on); window.addEventListener("offline", gone);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", gone); };
+  }, []);
+  return off ? <p className="kcs-offline" role="status"><Icon name="alert" size={14} sw={1.75} />You're offline. You can keep reading; changes can't be saved until you're back.</p> : null;
+}
+
+/* ---------------- the phone ---------------- */
+function BottomBar({ route, drawer, onMore }: { route: CrmRoute; drawer: boolean; onMore(): void }) {
+  const crm = useCrm();
+  const ov = useOverlays();
+  const [create, setCreate] = useState(false);
+  const plus = useRef<HTMLButtonElement>(null);
+  const items = useCreateMenu();
+  const slot = (to: CrmRoute, icon: "home" | "bell", label: string, count = 0) => {
+    const here = isHere(to, route);
+    return (
+      <CrmLink to={to} className="kcs-slot" aria-current={here ? "page" : undefined} aria-label={count ? `${label}, ${count} unread` : label}>
+        <span className="kcs-slot-ico"><Icon name={icon} size={22} sw={1.75} />{count > 0 && <span className="kcs-slot-badge" aria-hidden="true">{count > 99 ? "99+" : count}</span>}</span>
+        <span aria-hidden="true">{label}</span>
+      </CrmLink>
+    );
+  };
+  return (
+    <nav className="kcs-bar" aria-label="Main">
+      {slot({ page: "home" }, "home", "Home")}
+      <button type="button" className="kcs-slot" aria-haspopup="dialog" onClick={ov.openPalette}><span className="kcs-slot-ico"><Icon name="search" size={22} sw={1.75} /></span><span>Search</span></button>
+      <button ref={plus} type="button" className="kcs-slot" aria-label="Create" aria-haspopup="menu" aria-expanded={create} onClick={() => setCreate(true)}><span className="kcs-slot-plus"><Icon name="plus" size={22} sw={2} /></span></button>
+      <Menu anchorRef={plus} open={create} onClose={() => setCreate(false)} label="Create" side="top" items={items} />
+      {slot({ page: "notifications" }, "bell", "Notifications", crm.unread)}
+      <button type="button" className="kcs-slot" aria-haspopup="dialog" aria-expanded={drawer} onClick={onMore}><span className="kcs-slot-ico"><Icon name="menu" size={22} sw={1.75} /></span><span>More</span></button>
+    </nav>
+  );
+}
+
+function Drawer({ onClose }: { onClose(): void }) {
+  const trap = useFocusTrap<HTMLDivElement>(true, onClose);
+  return (
+    <div className="kcs-drawer-layer">
+      <div className="kcs-drawer-scrim" onClick={onClose} aria-hidden="true" />
+      <div ref={trap} className="kcs-drawer" role="dialog" aria-modal="true" aria-label="Menu"><Sidebar onNavigate={onClose} /></div>
+    </div>
+  );
+}

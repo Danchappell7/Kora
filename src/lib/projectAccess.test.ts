@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import MATRIX from "./projectAccessMatrix.json";
 import {
   accessErrorText, notionContainmentText, NOTION_CLOSED, accessOn, accessSchema, audienceOpen, canManagePeople, canSetVisibility, cantBeGiven, copyPeople, copyRoles, detachSoloMove, editableProjects, keepsEdit, mayMakePrivate, narrowingLoss,
-  noteAccessSchema, peopleFor, projectRank, rankCore, rankFor, resetAccessSchema, roleChangeLoss, roleChangeQuestion, seesCount, taskRank, turnOnPreview, type AccessCtx,
+  keptOut, narrowed, noteAccessSchema, noteCrmProjects, offered, peopleFor, projectRank, rankCore, rankFor, readFor, resetAccessSchema, roleChangeLoss, roleChangeQuestion, seesCount, taskRank, turnOnPreview, type AccessCtx,
 } from "./projectAccess";
 import type { Project, ProjectMember, ProjectVisibility, Workspace, WorkspaceMember } from "../data/types";
 import { DEMO_PROJECT_MEMBERS, PROJECTS } from "../data/data";
@@ -305,5 +305,42 @@ describe("the demo's project access", () => {
     expect(of("p-northlight")).toEqual(["m-self:commenter"]);
     expect(new Set(DEMO_PROJECT_MEMBERS.map((m) => m.id)).size).toBe(DEMO_PROJECT_MEMBERS.length);
     expect(PROJECTS.find((p) => p.id === "p-payroll")?.visibility).toBe("private");
+  });
+});
+
+/* 0062: a workspace's CRM keeps its tasks in a project of its own, and the workspace's guests never see into it, with the
+   switch on or off. Until a CRM is known (lib/crmInKanbo), every answer is the one above. */
+describe("the CRM's own project", () => {
+  const people = [{ id: "me" }, { id: "gc" }, { id: "g2" }];
+  const crm = () => noteCrmProjects(new Map([["pw", new Set(["gc", "g2"])]]));
+  afterEach(() => noteCrmProjects(new Map()));
+
+  it("changes nothing until there's a CRM", () => {
+    expect(offered(people, "pw")).toBe(people);
+    expect([keptOut("gc", "pw"), narrowed(ws(false), "pw"), rankFor(world(false, "me"), "gc", W, "pw")]).toEqual([false, false, 2]);
+  });
+  it("isn't a guest's, whatever the switch says; a teammate, and any other project, are as they were", () => {
+    crm();
+    for (const on of [false, true]) {
+      noteAccessSchema(on);
+      const w = world(on, "me");
+      expect(rankFor(w, "gc", W, "pw")).toBe(0);   // (with the switch on he's even one of its people)
+      expect(rankFor(w, "m2", W, "pw")).toBe(3);
+      expect(rankFor(w, "gc", W, "pm")).toBe(2);
+    }
+  });
+  it("offers a guest for nothing that's in it, on its own or among others", () => {
+    crm();
+    expect(offered(people, "pw").map((m) => m.id)).toEqual(["me"]);
+    expect(offered(people, "pm", "pw", undefined).map((m) => m.id)).toEqual(["me"]);
+    expect(offered(people, "pm", null).map((m) => m.id)).toEqual(["me", "gc", "g2"]);
+    expect([narrowed(ws(false), "pw"), narrowed(ws(false), "pm"), narrowed(ws(false), undefined)]).toEqual([true, false, false]);
+  });
+  it("a guest's name typed on a task for it is only words", () => {
+    crm();
+    const read = (projectId: string) => readFor((who) => ({ assigneeId: who.some((m) => m.id === "gc") ? "gc" : undefined, projectId, title: who.length }), people, (r) => r);
+    expect(read("pw")).toEqual({ assigneeId: undefined, projectId: "pw", title: 1 });
+    expect(read("pm")).toEqual({ assigneeId: "gc", projectId: "pm", title: 3 });
+    expect(readFor(() => null, people, () => undefined)).toBeNull();
   });
 });

@@ -6,7 +6,7 @@
 import { KanboLogo, AppBg } from "./primitives";
 import { FULL_HEIGHT } from "../lib/viewport";
 
-const UPDATED = "20 June 2026";
+const UPDATED = "26 December 2026";
 const CONTACT = "hello@kanbo.co.uk";
 
 // its own scroll container: body is overflow:hidden for the app shell
@@ -58,27 +58,30 @@ export function PrivacyPolicy() {
 
       <H>What we collect</H>
       <ul style={{ paddingLeft: 20, margin: "0 0 12px" }}>
-        <LI><strong>Account details</strong> — your name and email address, so your account is more than an anonymous login and teammates can recognise you.</LI>
-        <LI><strong>Your content</strong> — the tasks, projects, comments, files and settings you create in Kanbo.</LI>
-        <LI><strong>Calendar data (only if you connect it)</strong> — we request <strong>read-only</strong> access to your Google or Microsoft calendar so Kanbo can plan around your meetings. We never edit or delete calendar events.</LI>
-        <LI><strong>Basic usage &amp; diagnostics</strong> — limited technical data (e.g. error reports and session activity) to keep Kanbo reliable.</LI>
+        <LI><strong>Account details:</strong> your name and email address, and a photo if you add one, so your account is more than an anonymous login and teammates can recognise you.</LI>
+        <LI><strong>Your content:</strong> the tasks, projects, comments, files and settings you create in Kanbo.</LI>
+        <LI><strong>Calendar data (only if you connect it):</strong> we request <strong>read-only</strong> access to your Google or Microsoft calendar so Kanbo can plan around your meetings. We never edit or delete calendar events.</LI>
+        <LI><strong>Email (only if you connect Gmail):</strong> Kanbo shows your mail inside the app, sends what you write, and makes the changes you ask for, such as archiving. Messages are read from Google when you open them. We don’t keep a copy of their text.</LI>
+        <LI><strong>The CRM (only if your team uses it):</strong> the companies, people, deals, notes, files and calls you and your team add or import. You decide what to keep about other people, and need a good reason to keep it; we store it on your behalf. If you add your mailbox or calendar to the CRM, Kanbo also keeps who you were in touch with, when, and the subject or meeting title, so there’s a history for each contact. It never stores what an email you’ve received says. An email you write to go later, and any files attached to it, wait with us only until it’s sent. You choose whether teammates see only who and when, the subject too, or can open the email itself, and you can take a mailbox and its history out at any time.</LI>
+        <LI><strong>Basic usage &amp; diagnostics:</strong> limited technical data (e.g. error reports and session activity) to keep Kanbo reliable.</LI>
       </ul>
 
       <H>How we use it</H>
-      <P>To provide and improve Kanbo: to store and sync your work, plan your day around your calendar, prioritise tasks, send the emails you’d expect (early-access approval, optional reminders), and keep the service secure.</P>
-      <P>We do <strong>not</strong> sell your data, and we do not use your task content for advertising.</P>
+      <P>To provide and improve Kanbo: to store and sync your work, plan your day around your calendar, prioritise tasks, show and send your email, keep your team’s history with its contacts, send the emails you’d expect (early-access approval, optional reminders), and keep the service secure.</P>
+      <P>We do <strong>not</strong> sell your data, and we do not use your content, your email or your contacts for advertising.</P>
+      <P>When you use an AI feature (asking a question, a summary, a draft, or sorting records), what it needs to answer is sent to our AI provider and comes back to you. The CRM may also read a company’s public website to fill in its details when you ask it to, or when a new company is added. If an admin turns on web research, asking about a company or person sends their public name, their web address and your question to our AI provider, which searches the public web. Their email, phone number and your notes are never part of it.</P>
 
       <H>Service providers we rely on</H>
-      <P>We use a small set of trusted processors to run Kanbo: <strong>Supabase</strong> (database, authentication and file storage), <strong>Vercel</strong> (hosting), <strong>Resend</strong> (transactional email), and, where you opt in, <strong>Google</strong> or <strong>Microsoft</strong> (read-only calendar) and an AI provider used to help prioritise your day. Billing, when introduced, will use <strong>Stripe</strong>. Each only processes the data needed for its function.</P>
+      <P>We use a small set of trusted processors to run Kanbo: <strong>Supabase</strong> (database, authentication and file storage), <strong>Vercel</strong> (hosting), <strong>Resend</strong> (transactional email), and, where you opt in, <strong>Google</strong> (calendar and Gmail) or <strong>Microsoft</strong> (calendar), and <strong>Anthropic</strong> (AI features). Billing, when introduced, will use <strong>Stripe</strong>. Each only processes the data needed for its function.</P>
 
       <H>Where your data lives &amp; how it’s protected</H>
-      <P>Your data is stored on managed cloud infrastructure and protected in transit and at rest. Access between workspaces is isolated by row-level security, so people can only see data in workspaces they’ve been given access to. Calendar tokens are stored server-side and are never exposed to other users.</P>
+      <P>Your data is stored on managed cloud infrastructure and protected in transit and at rest. Access between workspaces is isolated by row-level security, so people can only see data in workspaces they’ve been given access to. Calendar and mailbox tokens are stored server-side and are never exposed to other users.</P>
 
       <H>Your rights</H>
       <ul style={{ paddingLeft: 20, margin: "0 0 12px" }}>
-        <LI><strong>Export</strong> — download your data at any time from your account settings.</LI>
-        <LI><strong>Delete</strong> — delete your account and its data at any time; you can also disconnect a calendar to remove its tokens.</LI>
-        <LI><strong>Access &amp; correction</strong> — you can view and edit your information in the app, or contact us for help.</LI>
+        <LI><strong>Export:</strong> download your data at any time from your account settings, and the CRM’s from its own settings.</LI>
+        <LI><strong>Delete:</strong> delete your account and its data at any time; you can also disconnect a calendar or a mailbox to remove its tokens.</LI>
+        <LI><strong>Access &amp; correction:</strong> you can view and edit your information in the app, or contact us for help.</LI>
       </ul>
 
       <H>Data retention</H>

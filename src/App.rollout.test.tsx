@@ -99,4 +99,19 @@ describe("App · rolling Kanbo out", () => {
     expect(await screen.findByText("Business packs")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Set up Studio Ops" })).toBeNull();
   });
+
+  it("asks it of someone who presses Get started the moment it's drawn", async () => {
+    at("/today?first-run");
+    let pressed = false;
+    const seen = new MutationObserver(() => {
+      const go = pressed ? null : [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Welcome to Kanbo"] button')].find((b) => /Get started/.test(b.textContent ?? ""));
+      if (go) { pressed = true; go.click(); }
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    try {
+      await boot();
+      await waitFor(() => expect(pressed).toBe(true));
+      expect(await screen.findByRole("button", { name: /My team/ })).toBeInTheDocument();
+    } finally { seen.disconnect(); }
+  });
 });

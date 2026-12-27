@@ -115,8 +115,8 @@
 .kmail-keys { font: 500 10.5px/16px var(--font-mono, inherit); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-4, var(--ink-3)); }
 .kmail-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 20px 24px 16px; border-bottom: 1px solid var(--hairline); }
 .kmail-title { flex: 1 1 280px; min-width: 0; margin: 0; padding-top: 3px; font: 600 19px/26px var(--font-display, inherit); letter-spacing: -.01em; color: var(--ink); text-wrap: balance; }
-.kmail-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.kmail-acts > .kbtn:last-child:not([aria-label]) { margin-left: 8px; }
+.kmail-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2px; }
+.kmail-make { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }   /* (in a narrow pane these two go under the icons together) */
 /* a column, not a grid: a grid in this fixed-height scroller shrank every message to fit */
 .kmail-thread { position: relative; flex: 1; overflow: auto; padding: 18px 24px 88px; /* room to scroll past the compose button */ display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
 .kmail-thread > * { flex-shrink: 0; }

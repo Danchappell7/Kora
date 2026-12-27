@@ -315,7 +315,8 @@
 .ktv-row:hover .ktv-action, .ktv-row:focus-within .ktv-action, .ktv-action[data-sticky="true"] { opacity: 1; pointer-events: auto; }
 .ktv-proj { display: inline-flex; align-items: center; gap: 7px; width: 140px; min-width: 0; color: var(--ink-3); font: 500 12px/16px var(--tv-ui); }
 .ktv-proj > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ktv-due { display: flex; justify-content: flex-end; width: 84px; }
+/* (a date in another year, or with a time, is wider: that row's column makes room for it, rather than run under the priority) */
+.ktv-due { display: flex; justify-content: flex-end; min-width: 84px; }
 .ktv-due .kdate-wrap { align-items: flex-end; }
 .ktv-due .kdate[data-empty="true"] { opacity: 0; }
 .ktv-due .kdate[data-empty="true"] > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -445,7 +446,7 @@
   .ktv-row .ktv-cluster { grid-column: 2; margin-left: 0; gap: 10px; justify-content: flex-start; min-width: 0; }
   .ktv-row .ktv-meta { display: none; }
   .ktv-row .ktv-proj { width: auto; max-width: 45%; }
-  .ktv-row .ktv-due { width: auto; order: -1; }
+  .ktv-row .ktv-due { min-width: 0; order: -1; }
   .ktv-row .ktv-due:empty, .ktv-row .ktv-due:has(.kdate[data-empty="true"]) { display: none; }
   .ktv-row .ktv-avatar { margin-left: auto; }
   .ktv-row .ktv-trig:is([data-hidden="true"], [data-quiet="true"]):not([aria-expanded="true"]) { display: none; }

@@ -17,6 +17,7 @@
    ============================================================ */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Icon } from "./primitives";
+import "../lib/pageGoing"; // (before anything here listens for the page closing: what was waiting then knows that it is)
 import { pushUndo } from "../lib/undoStack";
 
 type ToastType = "error" | "success" | "info";
@@ -44,11 +45,15 @@ interface ToastItem { id: number; message: string; type: ToastType; action?: Toa
  * instead of stacking another. The one it replaces ends as if dismissed: its
  * `onExpire` runs. Callers that want one running Undo (e.g. "Archived 3
  * notifications") merge their own state and pass the same key each time.
+ *
+ * `place`: for a message that waited for a save. Its Undo takes the place ⌘Z's
+ * order gave the change when it was made (undoPlace), not the one on top.
  */
 export interface ToastActionOptions {
   ms?: number;
   onExpire?: () => void;
   key?: string;
+  place?: number;
 }
 
 interface ToastApi {
@@ -205,8 +210,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // an Undo is on the ⌘Z stack from the moment it's made until its toast goes
   // (waiting included, so undoLast() always takes back the newest change first;
   // the toast's own lifecycle takes it off, hence no stack timeout of its own)
-  const registerUndo = (id: number, message: string, label: string, run: () => void) =>
-    isUndo(label) ? pushUndo(message, () => runActionRef.current(id, run), Infinity) : undefined;
+  const registerUndo = (id: number, message: string, label: string, run: () => void, place?: number) =>
+    isUndo(label) ? pushUndo(message, () => runActionRef.current(id, run), Infinity, place) : undefined;
 
   const action = useCallback((message: string, label: string, run: () => void, opts?: number | ToastActionOptions) => {
     if (typeof opts === "object" && opts !== null) {
@@ -219,14 +224,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         old.unregister?.();
         // re-registered, so it's the newest Undo for ⌘Z, though it keeps its slot (or its place in the queue)
         const item: ToastItem = { ...old.item, message, action: { label, run } };
-        entries.current.set(id, { ...old, ...entry, item, startedAt: Date.now(), timer: null, unregister: registerUndo(id, message, label, run) });
+        entries.current.set(id, { ...old, ...entry, item, startedAt: Date.now(), timer: null, unregister: registerUndo(id, message, label, run, opts.place) });
         if (old.shown) setItems((xs) => xs.map((x) => (x.id === id ? item : x)));
         if (old.onExpire) { try { old.onExpire(); } catch (err) { console.error(err); } }
         start(id);
         return;
       }
       const id = ++_id;
-      push({ id, message, type: "info", action: { label, run } }, { ...entry, unregister: registerUndo(id, message, label, run) });
+      push({ id, message, type: "info", action: { label, run } }, { ...entry, unregister: registerUndo(id, message, label, run, opts.place) });
     } else {
       const id = ++_id;
       push({ id, message, type: "info", action: { label, run } },

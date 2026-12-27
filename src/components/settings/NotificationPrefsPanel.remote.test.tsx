@@ -8,9 +8,10 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import type { NotifyPrefs } from "../../data/types";
 
-const { merge, replan } = vi.hoisted(() => ({ merge: vi.fn(), replan: vi.fn(async () => undefined) }));
+const { merge, replan, ready } = vi.hoisted(() => ({ ready: vi.fn(async () => false), merge: vi.fn(), replan: vi.fn(async () => undefined) }));
 vi.mock("../../lib/backend", () => ({ isSupabaseConfigured: true }));
 vi.mock("../../lib/supabase", () => ({ supabase: null, isSupabaseConfigured: true }));
+vi.mock("../../lib/crmReady", () => ({ crmReady: ready }));
 vi.mock("../../lib/notifyPrefs", async (orig) => ({
   ...(await orig<typeof import("../../lib/notifyPrefs")>()), mergeNotifyPrefs: merge, rescheduleHeldNotices: replan,
 }));
@@ -26,12 +27,12 @@ const mergeLikeTheDatabase = async (patch: NotifyPrefs) => {
   return { ...server };
 };
 
-function Harness({ initial = {}, onStored, onSave, wireStored = true }: {
-  initial?: NotifyPrefs; onStored?: (p: NotifyPrefs) => void; onSave?: (p: NotifyPrefs) => void; wireStored?: boolean;
+function Harness({ initial = {}, onStored, onSave, wireStored = true, noCrm }: {
+  initial?: NotifyPrefs; onStored?: (p: NotifyPrefs) => void; onSave?: (p: NotifyPrefs) => void; wireStored?: boolean; noCrm?: boolean;
 }) {
   const [prefs, setPrefs] = useState<NotifyPrefs>(initial);
   return (
-    <NotificationPrefsPanel notifyPrefs={prefs} deviceTimeZone="Europe/London"
+    <NotificationPrefsPanel notifyPrefs={prefs} deviceTimeZone="Europe/London" noCrm={noCrm}
       onSaveNotifyPrefs={(p) => { onSave?.(p); setPrefs(p); }}
       onNotifyPrefsStored={wireStored ? (p) => { onStored?.(p); setPrefs(p); } : undefined} />
   );
@@ -146,5 +147,29 @@ describe("NotificationPrefsPanel with a backend", () => {
     await act(async () => { vi.advanceTimersByTime(650); });
     await settle();
     expect(merge.mock.calls).toEqual([[{ quiet_hours: { start: "21:30", end: "07:00", days: [1, 2, 3, 4, 5, 6, 7] } }]]);
+  });
+
+  it("the CRM's switches are there only once the CRM is, and only what changed is sent", async () => {
+    const { unmount } = render(<Harness />);
+    await settle();
+    expect(screen.queryByRole("region", { name: "CRM" })).toBeNull();
+    unmount();
+    ready.mockResolvedValueOnce(true);
+    render(<Harness initial={{ crm_off: ["sequence"] }} />);
+    await settle();
+    fireEvent.click(screen.getByRole("switch", { name: "Workflows" }));
+    await settle();
+    expect(merge).toHaveBeenLastCalledWith({ crm_off: ["sequence", "workflow"] });
+  });
+
+  it("someone who's only a guest isn't offered the CRM's: it never sends them anything", async () => {
+    ready.mockClear();
+    ready.mockResolvedValueOnce(true);
+    render(<Harness noCrm />);
+    await settle();
+    expect(screen.queryByRole("region", { name: "CRM" })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/CRM/);
+    expect(ready).not.toHaveBeenCalled();
+    ready.mockReset().mockResolvedValue(false);
   });
 });

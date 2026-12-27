@@ -22,6 +22,7 @@ import {
   HEALTH_CHECKS, HEALTH_DEPLOY_COMMAND, HEALTH_REFRESH_MS, HEALTH_SLOW_MS, checkErrorText, commitUrl, demoHealthResult,
   fetchHealth, formatLondon, healthSummary, healthUrl, opsLinks, timeAgo, type HealthResult,
 } from "../../lib/systemHealth";
+import { CRM_LEFT, crmLeft, type CrmLeft } from "../../lib/crmSetup";
 import type { HealthCheck } from "../../../supabase/functions/_shared/health.ts";
 import "./systemStatus.css";
 
@@ -48,14 +49,19 @@ export function SystemStatus({ release, builtAt }: SystemStatusProps) {
   const [checking, setChecking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [copied, setCopied] = useState<"ok" | "failed" | null>(null);
+  const [crm, setCrm] = useState<CrmLeft | null>(null); // what the CRM still needs (lib/crmSetup.ts)
   const inFlight = useRef(false);
   const alive = useRef(true);
   const lastChecked = useRef(0);
 
-  const check = useCallback(async () => {
+  const noCrm = useRef(false);
+  const check = useCallback(async (byItself = false) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setChecking(true);
+    // (without its database update it's simply not switched on, or has been switched off: nothing's wrong)
+    // and its missing table isn't asked for again every minute: only when the page is opened, or on Check again
+    if (!byItself || !noCrm.current) void crmLeft().then((l) => { noCrm.current = l === "database"; if (alive.current) setCrm(l === "database" ? null : l); });
     let r: HealthResult;
     if (demo) r = await new Promise<HealthResult>((res) => setTimeout(() => res(demoHealthResult()), DEMO_DELAY_MS));
     else if (url) r = await fetchHealth(url);
@@ -72,12 +78,12 @@ export function SystemStatus({ release, builtAt }: SystemStatusProps) {
     alive.current = true;
     void check();
     // every minute while the tab is visible; a return to the tab re-checks a stale result
-    const refresh = setInterval(() => { if (document.visibilityState === "visible") void check(); }, HEALTH_REFRESH_MS);
+    const refresh = setInterval(() => { if (document.visibilityState === "visible") void check(true); }, HEALTH_REFRESH_MS);
     const tick = setInterval(() => setNow(Date.now()), TICK_MS);
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
       setNow(Date.now());
-      if (Date.now() - lastChecked.current > HEALTH_REFRESH_MS) void check();
+      if (Date.now() - lastChecked.current > HEALTH_REFRESH_MS) void check(true);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -93,7 +99,7 @@ export function SystemStatus({ release, builtAt }: SystemStatusProps) {
     setTimeout(() => { if (alive.current) setCopied(null); }, 2500);
   };
 
-  const summary = healthSummary(result);
+  const summary = result?.state === "ok" && crm ? { tone: "warn" as const, text: "The CRM needs a step from you" } : healthSummary(result);
   const report = result && (result.state === "ok" || result.state === "degraded") ? result.report : null;
   const links = opsLinks({ supabaseUrl, build: BUILD_INFO, sentryIssuesUrl: mon.issuesUrl });
   const commit = commitUrl(rel, BUILD_INFO.repo);
@@ -151,6 +157,18 @@ export function SystemStatus({ release, builtAt }: SystemStatusProps) {
               <summary><Icon name="chevronRight" size={14} /> Not deployed yet?</summary>
               {deployBox}
             </details>
+          </div>
+        </div>
+      )}
+
+      {crm && (
+        <div className="ksys-banner" data-tone="warn">
+          <span className="ksys-banner-icon" aria-hidden="true"><Icon name="alert" size={16} /></span>
+          <div className="ksys-banner-main">
+            <p className="ksys-banner-title">The CRM isn’t fully set up</p>
+            <p className="ksys-banner-text">
+              {CRM_LEFT[crm].says} Do <a className="ksys-a" href={CRM_LEFT[crm].href} target="_blank" rel="noopener noreferrer">{CRM_LEFT[crm].step} in DEPLOYMENT.md<span className="sr-only"> (opens in a new tab)</span></a>{CRM_LEFT[crm].again ? " again" : ""}.
+            </p>
           </div>
         </div>
       )}

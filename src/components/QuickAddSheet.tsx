@@ -31,6 +31,7 @@ import {
   tokenWords, TOKEN_NOUN, type KeptToken,
 } from "./phone/quickAdd";
 import { captureTemplatePlan, type AppliedTemplatePlan } from "../lib/templatePlan";
+import { readFor } from "../lib/projectAccess";
 import { CaptureTemplatePicker, CaptureTemplateStrip } from "./templates/CaptureTemplate";
 import type { LibraryTemplate, Member, Project, TagDef, Task } from "../data/types";
 
@@ -92,11 +93,12 @@ export function QuickAddSheet({ open, onClose, projects, members, recentProjectI
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [projects, members, today]);
   const keptNow = useMemo(() => liveKept(text, kept), [text, kept]);
-  const reading = useMemo(() => parseQuickAdd(text, ctx, keptNow), [text, ctx, keptNow]);
-
   const exists = (id: string) => projects.some((p) => p.id === id);
   // a typed #project wins; then a chip; then the project you're in
-  const projectId = reading.projectId ?? (picked && exists(picked) ? picked : undefined) ?? (defaultProjectId && exists(defaultProjectId) ? defaultProjectId : undefined);
+  const filed = (picked && exists(picked) ? picked : undefined) ?? (defaultProjectId && exists(defaultProjectId) ? defaultProjectId : undefined);
+  // (0062: in the CRM's project "@" doesn't find a guest, who'd never see the task)
+  const reading = useMemo(() => readFor((people) => parseQuickAdd(text, { ...ctx, members: people }, keptNow), members, (r) => ({ assigneeId: r.assigneeId, projectId: r.projectId ?? filed })), [text, ctx, keptNow, members, filed]);
+  const projectId = reading.projectId ?? filed;
   const project = projects.find((p) => p.id === projectId);
   const assigneeId = reading.assigneeId;
   const person = assigneeId ? members.find((m) => m.id === assigneeId) : undefined;

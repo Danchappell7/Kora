@@ -30,6 +30,7 @@ import { TemplateChooser } from "./templates/TemplateChooser";
 import { TemplateTile } from "./templates/parts";
 import { useLibraryTemplates } from "./templates/useLibraryTemplates";
 import { newTaskId } from "../lib/taskOps";
+import { keptOut } from "../lib/projectAccess";
 import type { Task, Project, TagDef, WorkspaceMember, Recurrence, Priority, Status, LibraryTemplate } from "../data/types";
 import { OffNote } from "./availability/OffChip";
 
@@ -177,7 +178,8 @@ export function NewTaskModal({ open, onClose, onCreate, onCreateTag, onDeleteTag
     const ctx = { today: new Date(KANBO_TODAY), projects, tags: allTags };
     const first = parseTask(title, { ...ctx, members: peopleIn(projectId) });
     const lands = first.projectId ?? projectId;
-    return wsOf(lands) === wsOf(projectId) ? first : parseTask(title, { ...ctx, members: peopleIn(lands) });
+    // (0062: a "#project" that's the CRM's, and an "@guest" who'd never see it: read again without them)
+    return wsOf(lands) === wsOf(projectId) && !keptOut(first.assigneeId, lands) ? first : parseTask(title, { ...ctx, members: peopleIn(lands) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, projects, members, allTags, projectId, currentUserId, today]);
   const typed = (kinds: NlpKind[]) => parsed.spans.some((s) => kinds.includes(s.kind));

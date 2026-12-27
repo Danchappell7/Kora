@@ -1,0 +1,284 @@
+/* KANBO CRM — the frame, sidebar, phone bar and drawer, ⌘K, shortcuts, and the pages shown instead of the CRM. Prefix: kcs- */
+
+/* ---- frame ---- */
+.kcs { position: relative; display: flex; height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--ink); font: 500 13px/20px var(--font-ui, var(--font-display)); }
+.kcs-skip { position: absolute; left: 12px; top: -60px; z-index: var(--z-toast, 140); padding: 8px 14px; border-radius: var(--r-sm, 6px); background: var(--ink); color: var(--bg); text-decoration: none; }
+.kcs-skip:focus { top: 12px; }
+.kcs-side { position: relative; z-index: 5; flex-shrink: 0; background: var(--bg-deep); border-right: 1px solid var(--hairline); }
+.kcs-side[data-rail] { width: 56px; }
+.kcs-body { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kcs-stage { position: relative; flex: 1; min-height: 0; display: flex; }
+.kcs-main { flex: 1; min-width: 0; min-height: 0; overflow: auto; outline: none; overscroll-behavior: contain; }
+.kcs-loading { padding: 20px var(--gutter, 32px); }
+.kcs-loading-head { display: block; width: 160px; height: 20px; margin-bottom: 20px; border-radius: var(--r-xs, 4px); background: var(--fill-2); }
+.kcs-loading { opacity: 0; animation: kcs-late 160ms var(--ease) 180ms forwards; }
+@keyframes kcs-late { to { opacity: 1; } }
+.kcs-offline { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 6px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-deep); color: var(--warn); font-size: 12px; line-height: 16px; text-align: center; }
+.kcs-setup { color: var(--ink-2); }
+.kcs-setup > svg { flex-shrink: 0; color: var(--warn); }
+.kcs-setup a, .kcs-setup button { color: var(--accent-text, var(--accent)); font: 600 12px/16px var(--font-ui, var(--font-display)); text-decoration: underline; text-underline-offset: 2px; }
+.kcs-setup button { flex-shrink: 0; padding: 4px 6px; border: 0; border-radius: var(--r-xs, 4px); background: transparent; cursor: pointer; }
+@media (pointer: coarse) { .kcs-setup button { min-height: 44px; } }
+
+/* ---- its edge ---- */
+.kcs-edge { position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none; }
+.kcs-edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background-color var(--d-1, 90ms) var(--ease); }
+.kcs-edge:hover::after, .kcs-edge[data-active]::after, .kcs-edge:focus-visible::after { background: var(--accent); }
+
+/* ---- sidebar ---- */
+.kcs-sb { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.kcs-ws { flex-shrink: 0; padding: 8px 8px 0; }
+.kcs-ws-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 8px; border: 0; border-radius: var(--r-md, 8px); background: transparent; color: var(--ink); cursor: pointer; text-align: left; font: inherit; }
+.kcs-ws-btn:hover, .kcs-ws-btn[aria-expanded="true"] { background: var(--fill-1); }
+.kcs-ws-btn > svg { flex-shrink: 0; color: var(--ink-3); }
+.kcs-ws-mark { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--r-sm, 6px); object-fit: cover; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 600 12px/1 var(--font-head); }
+.kcs-ws-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kcs-ws-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13px; line-height: 16px; }
+.kcs-ws-name span { color: var(--ink-3); font-size: 11px; line-height: 14px; }
+.kcs-quick { flex-shrink: 0; display: flex; gap: 6px; padding: 8px 8px 4px; }
+.kcs-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 8px; border: 1px solid var(--hairline); border-radius: var(--r-sm, 6px); background: var(--field-bg); color: var(--ink-3); cursor: pointer; text-align: left; font: inherit; }
+.kcs-search:hover { border-color: var(--field-border-hover); }
+.kcs-search > span { flex: 1; }
+.kcs-search > svg { flex-shrink: 0; color: var(--icon-quiet); }
+.kcs-new { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-sm, 6px); background: var(--accent-fill, var(--accent)); color: var(--on-accent); cursor: pointer; }
+.kcs-new:hover { background: var(--accent-hover, var(--accent-strong)); }
+/* positioned, so what's placed inside it scrolls with it: a word for screen readers past the fold once made all of Kanbo taller than the window, and the next thing brought into view pushed the page up for good */
+.kcs-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 16px; scrollbar-width: thin; }
+.kcs-sec { margin-top: 12px; }
+.kcs-sec-head { display: flex; align-items: center; height: 28px; padding: 0 4px 0 0; }
+.kcs-sec-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink-3); cursor: pointer; text-align: left; font: 600 12px/16px var(--font-ui, var(--font-display)); }
+.kcs-sec-toggle:hover { color: var(--ink); }
+.kcs-sec-toggle > svg { opacity: 0; transition: opacity var(--d-1, 90ms) var(--ease); }
+.kcs-sec-toggle:hover > svg, .kcs-sec-toggle:focus-visible > svg, .kcs-sec-toggle[aria-expanded="false"] > svg { opacity: 1; }
+.kcs-sec-body { display: flex; flex-direction: column; gap: 1px; }
+.kcs-item { position: relative; display: flex; align-items: center; border-radius: var(--r-sm, 6px); }
+.kcs-link { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink-2); text-decoration: none; text-align: left; cursor: pointer; font: 500 13px/20px var(--font-ui, var(--font-display)); transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease); }
+.kcs-link:hover { background: var(--fill-1); color: var(--ink); }
+.kcs-link[aria-current="page"] { background: var(--surface-raised); color: var(--ink); font-weight: 600; box-shadow: var(--e1); }
+.kcs-link[data-nested] { padding-left: 32px; }
+.kcs-link-ico { display: grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; color: var(--icon-quiet); }
+.kcs-link:hover .kcs-link-ico { color: var(--ink-3); }
+.kcs-link[aria-current="page"] .kcs-link-ico { color: var(--accent-text, var(--accent)); }
+.kcs-link-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcs-link-chev { flex-shrink: 0; color: var(--ink-3); }
+.kcs-count { display: inline-grid; place-items: center; flex-shrink: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.kcs-plus { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-xs, 4px); background: transparent; color: var(--ink-3); cursor: pointer; }
+.kcs-plus:hover, .kcs-plus[aria-expanded="true"] { background: var(--fill-2); color: var(--ink); }
+.kcs-item > .kcs-plus { position: absolute; right: 4px; top: 3px; opacity: 0; }
+.kcs-item:hover > .kcs-plus, .kcs-item > .kcs-plus:focus-visible, .kcs-item > .kcs-plus[aria-expanded="true"] { opacity: 1; }
+.kcs-item[data-has-action]:hover > .kcs-link, .kcs-item[data-has-action]:focus-within > .kcs-link { padding-right: 32px; }
+.kcs-item > .kcs-plus[data-second] { right: 28px; }
+.kcs-item:has(> [data-second]):hover > .kcs-link, .kcs-item:has(> [data-second]):focus-within > .kcs-link { padding-right: 56px; }
+.kcs-item[data-has-action] .kcs-link-chev { margin-right: 0; }
+.kcs-all { flex: none; width: 100%; color: var(--ink-3); }
+.kcs-hint { margin: 0; padding: 4px 8px; color: var(--ink-3); font: 500 12px/16px var(--font-ui, var(--font-display)); }
+.kcs-hint-btn { width: 100%; border: 0; border-radius: var(--r-sm, 6px); background: transparent; text-align: left; cursor: pointer; }
+.kcs-hint-btn:hover { background: var(--fill-1); color: var(--ink-2); }
+.kcs-foot { flex-shrink: 0; display: flex; flex-direction: column; gap: 1px; padding: 8px; border-top: 1px solid var(--hairline); }
+.kcs-foot-last { gap: 4px; }
+.kcs-foot > .kcs-link { flex: none; }
+.kcs-importing { flex-shrink: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px; border-top: 1px solid var(--hairline); background: var(--bg-deep); color: var(--ink-2); text-decoration: none; }
+
+/* favourites */
+.kcs-held { pointer-events: none; }
+.kcs-held > .kcs-link-ico, .kcs-held-name { border-radius: var(--r-xs, 4px); background: var(--fill-1); }
+.kcs-held-name { width: 56%; height: 10px; }
+.kcs-fav { position: relative; }
+.kcs-fav[data-dragging] { opacity: 0.45; }
+.kcs-fav[data-drop]::before { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; z-index: 1; }
+.kcs-fav[data-drop="before"]::before { top: -1.5px; }
+.kcs-fav[data-drop="after"]::before { bottom: -1.5px; }
+.kcs-folder > .kcs-item[data-over] > .kcs-link { background: var(--bg-selected, var(--accent-dim)); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.kcs-drop-out { margin: 0 0 2px; padding: 7px 8px; border: 1px dashed var(--accent-line); border-radius: var(--r-sm, 6px); color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.kcs-drop-out[data-over] { background: var(--bg-selected, var(--accent-dim)); color: var(--ink); }
+.kcs-folder-name { flex: 1; min-width: 0; height: 32px; padding: 0 8px 0 36px; border: 1px solid var(--accent); border-radius: var(--r-sm, 6px); background: var(--field-bg); color: var(--ink); font: 500 13px/20px var(--font-ui, var(--font-display)); outline: none; }
+
+/* a toast sits beside the sidebar, as it does in Kanbo, never over its foot */
+@media (min-width: 861px) { body:has(.kcs-side) .ktoasts { left: calc(var(--kcs-side-w, 236px) + 24px); max-width: calc(100vw - var(--kcs-side-w, 236px) - 48px); } }
+/* a table's menus open near the bottom too: over a message that's still up, never under it */
+body:has(.kcs-side):has([data-kpop]) .ktoasts { z-index: 1099; }
+
+/* rail: the icons alone, each centred, their names as tips to the right */
+.kcs-sb[data-rail] .kcs-ws-btn { justify-content: center; padding: 0; }
+.kcs-sb[data-rail] .kcs-quick { flex-direction: column; align-items: center; }
+.kcs-sb[data-rail] .kcs-search { flex: none; width: 32px; justify-content: center; padding: 0; }
+.kcs-sb[data-rail] .kcs-scroll { overflow: hidden auto; scrollbar-width: none; }
+.kcs-sb[data-rail] .kcs-sec { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+.kcs-sb[data-rail] .kcs-link { justify-content: center; padding: 0; }
+.kcs-sb[data-rail] .kcs-count { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; box-shadow: 0 0 0 2px var(--bg-deep); }
+.kcs-sb[data-rail] .kcs-foot-last { flex-direction: column; align-items: stretch; }
+.kcs-sb[data-rail] .kcs-foot-last > .kcs-link { flex: none; }
+.kcs-sb[data-rail] .kcs-foot-last .kibtn { align-self: center; }
+.kcs-side [data-tip]::after { z-index: 40; }
+/* (a tip of its own can't leave the list, which clips it: Sidebar.tsx draws one beside the rail) */
+.kcs-sb[data-rail] [data-tip]::after { display: none; }
+.kcs-rail-tip { position: absolute; left: calc(100% + 8px); z-index: var(--z-popover, 80); padding: 4px 8px; border-radius: var(--r-sm, 6px); background: var(--ink); color: var(--bg); font: 500 12px/16px var(--font-ui, var(--font-display)); white-space: nowrap; pointer-events: none; translate: 0 -50%; }
+
+/* ---- phone ---- */
+.kcs-bar { flex-shrink: 0; display: flex; align-items: stretch; padding: 0 4px env(safe-area-inset-bottom, 0px); background: var(--bg-deep); box-shadow: inset 0 1px 0 var(--hairline); }
+.kcs-slot { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; padding: 0; border: 0; background: transparent; color: var(--ink-3); text-decoration: none; cursor: pointer; font: 500 11px/16px var(--font-ui, var(--font-display)); -webkit-tap-highlight-color: transparent; }
+.kcs-slot[aria-current="page"] { color: var(--accent-text, var(--accent)); font-weight: 600; }
+.kcs-slot:focus-visible { outline-offset: -4px; }
+.kcs-slot-ico { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
+.kcs-slot-badge { position: absolute; top: -5px; left: 14px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 500 11px/1 var(--font-mono); box-shadow: 0 0 0 2px var(--bg-deep); }
+.kcs-slot-plus { display: grid; place-items: center; width: 48px; height: 40px; border-radius: var(--r-md, 8px); background: var(--accent-fill, var(--accent)); color: var(--on-accent); }
+.kcs-drawer-layer { position: fixed; inset: 0; z-index: var(--z-panel, 60); }
+.kcs-drawer-scrim { position: absolute; inset: 0; background: var(--scrim); animation: kcs-fade 160ms var(--ease); }
+.kcs-drawer { position: absolute; left: 0; top: 0; bottom: 0; width: min(320px, 86vw); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--bg-deep); box-shadow: var(--e3); outline: none; animation: kcs-slide 160ms var(--ease); }
+@keyframes kcs-fade { from { opacity: 0; } }
+@keyframes kcs-slide { from { transform: translateX(-24px); opacity: 0; } }
+@media (max-width: 860px), (pointer: coarse) {
+  .kcs-link { height: 44px; font-size: 15px; }
+  .kcs-search, .kcs-new { height: 44px; }
+  .kcs-new, .kcs-sb[data-rail] .kcs-search { width: 44px; }
+  .kcs-folder-name { height: 44px; font-size: 16px; }
+  .kcs-sec-head, .kcs-sec-toggle { height: 44px; }
+  .kcs-plus { width: 44px; height: 44px; }
+  .kcs-item > .kcs-plus { right: 0; top: 0; }
+  .kcs-main { -webkit-overflow-scrolling: touch; }
+}
+@media (hover: none), (pointer: coarse) {
+  .kcs-item > .kcs-plus { opacity: 1; }
+  .kcs-item[data-has-action] > .kcs-link { padding-right: 44px; }
+  .kcs-sec-toggle > svg { opacity: 1; }
+  /* one button a row: its menu has the other */
+  .kcs-item > .kcs-plus[data-second] { display: none; }
+  .kcs-item:has(> [data-second]):is(:hover, :focus-within) > .kcs-link { padding-right: 44px; }
+}
+
+/* a phone on its side: a thinner bar, each name beside its icon; ⌘K from the top, over the keyboard */
+@media (max-height: 480px) and (min-width: 560px) {
+  .kcs-slot { flex-direction: row; gap: 8px; height: 44px; }
+  .kcs-slot:has(.kcs-slot-badge) { gap: 20px; }
+  .kcs-slot-plus { height: 36px; }
+  .kcs-pal-layer.kcs-pal-layer { padding: 8px 16px; }
+  .kcs-pal-layer > .kcs-pal { max-height: calc(100dvh - 16px); }
+}
+
+/* ---- Ask, at the end of the page's top bar ---- */
+.kcs-ask { order: 9; flex: none; margin-right: -10px; padding: 0 10px; }
+.kcs-ask[aria-pressed="true"] { background: var(--accent-tint, var(--accent-dim)); color: var(--accent-text, var(--accent)); }
+
+/* ---- a finger, and a switch that's off: in the CRM only (its dialogs and menus sit beside .kcs, on the body) ---- */
+@media (pointer: coarse) {
+  body:has(.kcs) :is(.ktabs[data-size="sm"], .kbtn[data-size="sm"]) { height: 44px; }
+  /* its own edge is 2px: each choice is the 44 */
+  body:has(.kcs) .kseg { height: 48px; }
+  body:has(.kcs) .kseg-btn { height: 100%; }
+}
+body:has(.kcs) .ktoggle-switch[aria-checked="false"] .ktoggle-thumb { background: var(--ink-3); }
+
+/* ---- tooltips (GlobalTipStyles), kept in view ---- */
+/* hidden, one takes no room: at full size it gives whatever scrolls around it a sideways scroll to nowhere */
+.kcs [data-tip][data-tip]::after { transform: translate(var(--kcs-tip-x, -50%), 0) scale(0); transition: opacity var(--d-1, 90ms) var(--ease), transform 0s var(--d-1, 90ms); }
+.kcs [data-tip][data-tip]:hover::after { transform: translate(var(--kcs-tip-x, -50%), 0); transition: opacity var(--d-1, 90ms) var(--ease) 400ms, transform 0s 400ms; }
+/* by an edge, one hangs from its button's side, or below it (tips.ts) */
+[data-tip][data-tip-edge~="right"]::after { --kcs-tip-x: 0%; left: auto; right: 0; }
+[data-tip][data-tip-edge~="left"]::after { --kcs-tip-x: 0%; left: 0; }
+[data-tip][data-tip-edge~="below"]::after { top: calc(100% + 6px); bottom: auto; }
+[data-tip][data-tip-edge]::after, [data-tip][data-tip-edge]:hover::after { transform: translate(var(--kcs-tip-x, -50%), 0); }
+
+/* ---- ⌘K ---- */
+.kcs-pal-layer { position: fixed; inset: 0; z-index: var(--z-palette, 120); display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; background: var(--scrim); animation: kcs-fade 90ms var(--ease); }
+.kcs-pal { display: flex; flex-direction: column; width: min(640px, 100%); max-height: min(560px, 76vh); overflow: hidden; border-radius: var(--r-xl, 16px); background: var(--bg-raised); box-shadow: var(--e3); outline: none; animation: kcs-pop 90ms var(--ease); }
+@keyframes kcs-pop { from { opacity: 0; transform: translateY(4px) scale(0.99); } }
+.kcs-pal-bar { display: flex; align-items: center; gap: 12px; flex-shrink: 0; height: 56px; padding: 0 12px 0 18px; border-bottom: 1px solid var(--hairline); }
+.kcs-pal-bar > svg { flex-shrink: 0; color: var(--icon-quiet); }
+.kcs-pal-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); caret-color: var(--accent); font: 500 16px/24px var(--font-ui, var(--font-display)); }
+.kcs-pal-input::placeholder { color: var(--ink-4); }
+.kcs-pal-close { display: none; }
+.kcs-pal-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
+.kcs-pal-group + .kcs-pal-group { margin-top: 4px; }
+.kcs-pal-heading { display: flex; align-items: center; height: 32px; padding: 4px 12px 0; overflow: hidden; color: var(--ink-3); font: 600 12px/16px var(--font-ui, var(--font-display)); white-space: nowrap; }
+.kcs-pal-opt { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px; border-radius: var(--r-sm, 6px); color: var(--ink); cursor: pointer; }
+.kcs-pal-opt[aria-selected="true"] { background: var(--fill-2); box-shadow: inset 2px 0 0 var(--accent); }
+.kcs-pal-ico { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; color: var(--icon-quiet); }
+.kcs-pal-opt[aria-selected="true"] .kcs-pal-ico { color: var(--ink-2); }
+.kcs-pal-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcs-pal-label b { font-weight: 600; color: var(--accent-text, var(--accent)); }
+.kcs-pal-crumb { color: var(--ink-3); }
+.kcs-pal-hit { border-radius: 3px; background: var(--accent-tint, var(--accent-dim)); color: inherit; font-weight: 600; }
+.kcs-pal-meta { flex-shrink: 1; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.kcs-pal-said { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 5px 0; }
+.kcs-pal-said > .kcs-pal-label { flex: none; }
+.kcs-pal-snip { overflow: hidden; color: var(--ink-3); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.kcs-pal-keys { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.kcs-pal-note { margin: 4px 12px 8px; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.kcs-pal-foot { display: flex; align-items: center; gap: 16px; flex-shrink: 0; height: 40px; padding: 0 16px; border-top: 1px solid var(--hairline); color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.kcs-pal-foot > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.kcs-pal-foot-end { margin-left: auto; }
+@media (max-width: 640px) {
+  .kcs-pal-layer { padding: 8px 8px 16px; }
+  .kcs-pal { max-height: calc(100dvh - 24px); }
+  .kcs-pal-foot, .kcs-pal-esc { display: none; }
+  .kcs-pal-close { display: inline-grid; }
+  .kcs-pal-opt { min-height: 44px; }
+  /* a name, and under it what tells it apart: side by side there isn't room to read either */
+  .kcs-pal-opt:has(> .kcs-pal-meta) { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 12px; padding-block: 5px; }
+  .kcs-pal-opt:has(> .kcs-pal-meta) > .kcs-pal-ico { grid-row: 1 / 3; }
+  .kcs-pal-opt:has(> .kcs-pal-meta) > .kcs-pal-said { padding: 0; }
+  .kcs-pal-opt > .kcs-pal-meta { grid-column: 2; max-width: none; }
+  .kcs-pal-opt:has(> .kcs-pal-meta) > .kcs-pal-keys { grid-area: 1 / 3 / 3; }
+}
+@media (hover: none) and (pointer: coarse) { .kcs-pal-keys, .kcs-pal-esc, .kcs-pal-foot { display: none; } .kcs-pal-close { display: inline-grid; } }
+@media (pointer: coarse) { .kcs-pal-opt { min-height: 44px; } }
+
+/* ---- shortcuts ---- */
+.kcs-keys { columns: 2 300px; column-gap: 40px; }
+.kcs-drawer-layer .kcs-search kbd { display: none; }
+.kcs-keys-group { break-inside: avoid; margin-bottom: 20px; }
+.kcs-keys-group h3 { margin: 0 0 4px; color: var(--ink-3); font: 600 12px/20px var(--font-ui, var(--font-display)); }
+.kcs-keys-group dl { margin: 0; }
+.kcs-keys-group dl > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; border-bottom: 1px solid var(--hairline); }
+.kcs-keys-group dt { min-width: 0; font-size: 13px; line-height: 18px; }
+.kcs-keys-group dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin: 0; flex-shrink: 0; }
+.kcs-keys-group dd > span { display: inline-flex; align-items: center; gap: 3px; }
+.kcs-keys-group dd i { margin: 0 3px 0 1px; color: var(--ink-3); font-size: 11px; font-style: normal; }
+
+/* ---- instead of the CRM ---- */
+.kcs-notice { position: relative; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px; background: var(--bg); color: var(--ink); }
+.kcs-notice-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.kcs-notice-in code { font: 500 12px/18px var(--font-mono); }
+.kcs-notice-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.kcs-notice-back { min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink-3); cursor: pointer; font: 500 13px/20px var(--font-ui, var(--font-display)); }
+.kcs-notice-back:hover { color: var(--ink); text-decoration: underline; }
+
+/* ---- a dialog's code on its way; confetti ---- */
+.kcs-arriving { position: fixed; left: 50%; top: 40%; z-index: var(--z-dialog, 100); display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; border-radius: var(--r-lg, 12px); background: var(--bg-raised); box-shadow: var(--e2); }
+.kcs-party { position: fixed; left: 50%; top: 55%; z-index: var(--z-toast, 140); width: 0; height: 0; pointer-events: none; }
+.kcs-party > i { position: absolute; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: kcs-burst 1.5s cubic-bezier(0.15, 0.8, 0.4, 1) forwards; }
+.kcs-party > i[data-round] { width: 9px; height: 9px; border-radius: 999px; }
+@keyframes kcs-burst {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 220px)) rotate(var(--spin)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kcs-drawer, .kcs-drawer-scrim, .kcs-pal, .kcs-pal-layer { animation: none; }
+  .kcs-loading { animation-duration: 1ms; }
+  .kcs-party { display: none; }
+}
+/* ---- forced colours (Windows high contrast) ----
+   Shadows and tints are taken away there, and here they draw the edge of the command menu and of a phone's menu and bar, the buttons
+   that make things, the counts, and where a favourite would land. (The page you're on, and the line you're on in the command menu,
+   get their outline from kanbo.css with every other link and choice.) */
+@media (forced-colors: active) {
+  .kcs-pal, .kcs-drawer, .kcs-rail-tip, .kcs-arriving { outline: 1px solid ButtonText; outline-offset: -1px; }
+  .kcs-bar { border-top: 1px solid; }
+  .kcs-new, .kcs-slot-plus { border: 1px solid ButtonText; }
+  .kcs-ws-mark, .kcs-count, .kcs-slot-badge { outline: 1px solid; }
+  .kcs-pal-hit { background: Canvas; color: CanvasText; text-decoration: underline; }
+  .kcs-edge:is(:hover, [data-active], :focus-visible)::after, .kcs-fav[data-drop]::before { background: Highlight; }
+  .kcs-folder > .kcs-item[data-over] > .kcs-link, .kcs-drop-out[data-over] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+/* ---- while a phone's keyboard is up (onScreenKeyboard.ts): what's open over the page keeps to the part that can be seen ---- */
+html[data-kcs-keys] :is(.ksheet-layer, .kcs-pal-layer, .kcg-panel, .kcg-ask-panel[data-loose]) { top: var(--kcs-seen-top); bottom: auto; height: var(--kcs-seen-h); }
+html[data-kcs-keys] :is(.ksheet-layer:not([data-side="right"], [data-side="bottom"]), .kcs-pal-layer) { padding-top: 8px; padding-bottom: 8px; }
+html[data-kcs-keys] .kcs-pal { max-height: 100%; }
+html[data-kcs-keys] .ktoasts { bottom: calc(var(--kcs-under) + 8px); }
+@media (max-width: 859px) {
+  html[data-kcs-keys] :is(.kce-win:not([data-min]), .kcr-peek) { top: var(--kcs-seen-top); bottom: auto; height: var(--kcs-seen-h); }
+  html[data-kcs-keys] .ksheet-layer[data-side] { padding: 0; }
+  html[data-kcs-keys] .ksheet-layer[data-side] .ksheet { max-height: 100%; }
+}
+@media print { .kcs-side, .kcs-bar, .kcs-offline { display: none; } .kcs, .kcs-main { height: auto; overflow: visible; } }

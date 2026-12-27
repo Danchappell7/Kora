@@ -12,26 +12,35 @@
 
 export const UNDO_TTL_MS = 10000;
 
-interface Entry { id: number; label: string; run: () => void; expiresAt: number }
+/** `run` answers false when it found nothing it could take back, and has said why itself */
+type Run = () => void | false;
+interface Entry { id: number; place: number; label: string; run: Run; expiresAt: number }
 
-let entries: Entry[] = [];
+let entries: Entry[] = []; // by place: the newest change last
 let seq = 0;
 
 const prune = (now = Date.now()) => { entries = entries.filter((e) => e.expiresAt > now); };
 
+/** A change's place in the order, for one whose message (and its Undo) only comes once it's been saved: other changes may have
+ *  been made meanwhile, and ⌘Z takes those back first. */
+export function undoPlace(): number { return ++seq; }
+
 /** Register an undoable change. Returns a remover (safe to call more than once). */
-export function pushUndo(label: string, run: () => void, ttlMs: number = UNDO_TTL_MS): () => void {
+export function pushUndo(label: string, run: Run, ttlMs: number = UNDO_TTL_MS, place: number = undoPlace()): () => void {
   const id = ++seq;
-  entries.push({ id, label, run, expiresAt: Date.now() + Math.max(0, ttlMs) });
+  let at = entries.length;
+  while (at > 0 && entries[at - 1]!.place > place) at--;
+  entries.splice(at, 0, { id, place, label, run, expiresAt: Date.now() + Math.max(0, ttlMs) });
   return () => { entries = entries.filter((e) => e.id !== id); };
 }
 
-/** Run the newest live entry (once) and return its label for a toast, or null when there is nothing to undo. */
-export function undoLast(): string | null {
+/** Run the newest live entry (once) and return its label for a toast, null when there is nothing to undo, or false when the
+ *  entry couldn't take its change back and has said so: then nothing more needs saying. */
+export function undoLast(): string | null | false {
   prune();
   const entry = entries.pop();
   if (!entry) return null;
-  try { entry.run(); } catch (err) { console.error(err); }
+  try { if (entry.run() === false) return false; } catch (err) { console.error(err); }
   return entry.label;
 }
 

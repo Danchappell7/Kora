@@ -173,7 +173,7 @@ describe("Toast", () => {
     const run = vi.fn(); const onExpire = vi.fn();
     act(() => api.action("Moved 3 tasks to Monday", "Undo", run, { onExpire }));
     expect(hasUndo()).toBe(true);
-    let label: string | null = null;
+    let label: ReturnType<typeof undoLast> = null;
     act(() => { label = undoLast(); });
     expect(label).toBe("Moved 3 tasks to Monday");
     expect(run).toHaveBeenCalledTimes(1);
@@ -269,6 +269,14 @@ describe("Toast", () => {
     expect(runs).toEqual(["Four"]);
     act(() => { vi.advanceTimersByTime(ACTION_TOAST_MIN_MS); });
     expect(screen.queryByText("Four")).not.toBeInTheDocument(); // never shows up after it was undone
+  });
+
+  it("knows the page is closing before what was waiting goes: Chrome calls a window's listeners in the order they were added, so it's listening before there's a toast", async () => {
+    vi.resetModules();
+    const add = vi.spyOn(window, "addEventListener");
+    await import("./Toast");
+    expect(add.mock.calls.filter(([what]) => what === "pagehide")).toHaveLength(1);
+    add.mockRestore();
   });
 
   it("never leaves a toast stuck on screen after a StrictMode remount", () => {

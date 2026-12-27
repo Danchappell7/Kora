@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, within, act } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ configured: false }));
+const h = vi.hoisted(() => ({ configured: false, left: null as string | null, asked: 0 }));
+vi.mock("../../lib/crmSetup", async (real) => ({ ...(await real<object>()), crmLeft: async () => { h.asked++; return h.left; } }));
 vi.mock("../../lib/supabase", () => ({
   get isSupabaseConfigured() { return h.configured; },
   supabase: null,
@@ -71,6 +72,42 @@ describe("SystemStatus (live)", () => {
     expect(screen.getByText("Didn’t answer within 3 seconds")).toBeInTheDocument();
     expect(screen.getByText("Working, but slow")).toBeInTheDocument();
     expect(screen.queryByText(/Demo data/)).not.toBeInTheDocument();
+  });
+
+  it("says which step the CRM still needs, and nothing while it's simply not switched on", async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(OK), { status: 200 }));
+    h.left = "secret";
+    const r = render(<SystemStatus release={null} builtAt={null} />);
+    expect(await screen.findByText("The CRM needs a step from you")).toBeInTheDocument();
+    expect(screen.queryByText("All systems working")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Step 5c in DEPLOYMENT\.md/ })).toHaveAttribute("href", expect.stringContaining("#step-5"));
+    h.left = null;
+    fireEvent.click(screen.getByRole("button", { name: /Check again/ }));
+    expect(await screen.findByText("All systems working")).toBeInTheDocument();
+    r.unmount();
+    h.left = "database";
+    render(<SystemStatus release={null} builtAt={null} />);
+    expect(await screen.findByText("All systems working")).toBeInTheDocument();
+    expect(screen.queryByText("The CRM isn’t fully set up")).not.toBeInTheDocument();
+    h.left = null;
+  });
+
+  it("doesn't ask for the CRM every minute before its database update: once, and on Check again", async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(OK), { status: 200 }));
+    vi.useFakeTimers();
+    try {
+      const minutes = async (n: number) => { for (let i = 0; i < n; i++) await act(async () => { await vi.advanceTimersByTimeAsync(60_000); }); };
+      h.left = "database"; h.asked = 0;
+      render(<SystemStatus release={null} builtAt={null} />);
+      await minutes(3);
+      expect(h.asked).toBe(1);
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(2);
+      h.left = "job";
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Check again/ })); await vi.advanceTimersByTimeAsync(10); });
+      expect(h.asked).toBe(2);
+      await minutes(2);
+      expect(h.asked).toBe(4); // it's in, and something is still missing: asked with the rest
+    } finally { h.left = null; vi.useRealTimers(); }
   });
 
   it("explains a function that isn't deployed, with a copyable command", async () => {

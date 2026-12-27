@@ -17,7 +17,8 @@
 
    Old addresses (/home, /plan, /analytics …) are aliases: they
    resolve to a route, and canonicalPath() names the address to
-   replaceState to. /admin, /privacy and /terms are never the app's.
+   replaceState to. /admin, /privacy and /terms are never the app's,
+   nor is /crm (and all under it): the CRM is its own area (src/crm).
    ============================================================ */
 import type { Route, ViewId, ProjectTab } from "../app-types";
 import type { IconName } from "../data/types";
@@ -163,7 +164,10 @@ export function tabsFor(place: PlaceId, ctx: NavCtx): PlaceTab[] {
 const PROJECT_TABS: readonly ProjectTab[] = ["list", "board", "timeline", "calendar", "files", "matrix", "updates", "requests", "rules", "about", "docs"];
 const TASKS_TABS = ["waiting", "done"] as const;           // "open" is the bare /tasks
 const DUE_FOCUS = ["today", "overdue", "week"] as const;
-const RESERVED = new Set(["/admin", "/privacy", "/terms"]);
+/** The CRM (src/crm): a link away, never a Route. Not for guests. G K crosses over, and back again. */
+export const CRM_LINK: { path: string; label: string; icon: IconName; hint: string } = { path: "/crm", label: "CRM", icon: "briefcase", hint: "G K" };
+const NOT_THE_APPS = new Set(["/admin", "/privacy", "/terms"]);
+const RESERVED = { has: (path: string) => NOT_THE_APPS.has(path) || path === CRM_LINK.path || path.startsWith(`${CRM_LINK.path}/`) };
 
 const isOneOf = <T extends string>(list: readonly T[], v: string | null | undefined): v is T => !!v && (list as readonly string[]).includes(v);
 
@@ -387,6 +391,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "G E", label: "Team", group: "Navigate" },
   { keys: "G A", label: "Insights", group: "Navigate" },
   { keys: "G R", label: "Trends", group: "Navigate" },
+  { keys: CRM_LINK.hint, label: CRM_LINK.label, group: "Navigate" },
   { keys: "P", label: "Plan my day", group: "Today" },
   { keys: "⏎", label: "Accept the focused suggestion", group: "Today" },
   { keys: "H", label: "Hide suggestions", group: "Today" },

@@ -56,6 +56,8 @@ const ApprovalPanel = lazy(() => import("./approvals/ApprovalPanel").then((m) =>
 const TaskKudos = lazy(() => import("./momentum/TaskKudos").then((m) => ({ default: m.TaskKudos }), () => ({ default: () => null })));
 // 0060: Email in Kanbo, mounted only while its gate is on (lib/emailInKanbo); if its code can't be fetched, no section
 const TaskEmailSection = lazy(() => import("./email/TaskEmailSection").then((m) => ({ default: m.TaskEmailSection }), () => ({ default: () => null })));
+// 0062: what a task is about in the CRM, only in a workspace that has one (if its code can't be fetched, no row)
+const TaskAbout = lazy(() => import("./crm/TaskAbout").then((m) => ({ default: m.TaskAbout }), () => ({ default: () => null })));
 
 const REACTION_EMOJIS = ["👍", "❤️", "🎉", "👀", "✅", "🚀"];
 const RECUR_LABEL: Record<Recurrence, string> = { none: "Doesn't repeat", daily: "Daily", weekdays: "Every weekday", weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly" };
@@ -877,6 +879,8 @@ export interface TaskDetailProps {
   onSaveAsTemplate?: (taskId: string) => void;
   /** 0052: the goals this task serves ("Serves", a property row of chips that open the goal) */
   goalRow?: (task: Task) => ReactNode;
+  /** 0062: the CRM of this task's workspace, when it has one they can open (the projects its tasks live in): "About" says who or what the task is for */
+  crm?: { projects: string[] };
   /** 0060: "Switch it on in Settings › Email" in the Email section (a business's owner, when it's off there) */
   onOpenEmailSettings?: () => void;
 }
@@ -948,7 +952,7 @@ export function TaskDetail(props: TaskDetailProps) {
   );
 }
 
-function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, taskId, tasks, tags, activity, members, currentUserId, onClose, onToggle, onPatch, onDelete, onDuplicate, onArchive, onUnarchive, onAddDependency, onRemoveDependency, onToggleSubtask, onAddSubtask, onCreateTag, onDeleteTag, onAddComment, onFocus, onStartFocus, onOpenTask, onOpenProject, projects = [], onToggleFollow, onToggleTaskReaction, onToggleCollaborator, customFields = [], onCreateCustomField, onDeleteCustomField, sections = [], onCreateSection, onConvertComment, readOnly = false, canComment = true, canAttach: canAttachProp, people: canSee, reviewers, canMoveTo, audienceNote, notionClosed = false, ai, onApprovalsChange, onSaveAsTemplate, goalRow, onOpenEmailSettings }: TaskDetailProps & {
+function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, taskId, tasks, tags, activity, members, currentUserId, onClose, onToggle, onPatch, onDelete, onDuplicate, onArchive, onUnarchive, onAddDependency, onRemoveDependency, onToggleSubtask, onAddSubtask, onCreateTag, onDeleteTag, onAddComment, onFocus, onStartFocus, onOpenTask, onOpenProject, projects = [], onToggleFollow, onToggleTaskReaction, onToggleCollaborator, customFields = [], onCreateCustomField, onDeleteCustomField, sections = [], onCreateSection, onConvertComment, readOnly = false, canComment = true, canAttach: canAttachProp, people: canSee, reviewers, canMoveTo, audienceNote, notionClosed = false, ai, onApprovalsChange, onSaveAsTemplate, goalRow, crm, onOpenEmailSettings }: TaskDetailProps & {
   task: Task;
   panelRef: RefObject<HTMLDivElement>;
   liveTasksRef: MutableRefObject<Task[]>;
@@ -1985,6 +1989,8 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
               )}
             </dd>
           </div>
+
+          {crm && <Suspense fallback={null}><TaskAbout task={task} likely={!task.parentId && crm.projects.includes(task.projectId)} /></Suspense>}
 
           <div className="ktd-prop">
             <dt>{readOnly ? "Estimate" : <label htmlFor={ids.estimate}>Estimate</label>}</dt>

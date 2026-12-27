@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, act, within } from "@testing-library/react";
 import { Sidebar } from "./Sidebar";
 import { ToastProvider, ACTION_TOAST_MIN_MS } from "./Toast";
 import type { FocusTimer } from "../hooks/useFocusTimer";
@@ -27,7 +27,7 @@ type Opts = {
   route?: Route; workspace?: string | null; myRole?: Role; tasks?: Task[]; saved?: SavedSearch[]; savedCounts?: Record<string, number>;
   onDeleteSavedSearch?: (id: string) => void | Promise<unknown>; projects?: Project[]; workspaces?: Workspace[]; currentUserId?: string;
   guardRoute?: boolean; focus?: FocusTimer; inboxCount?: number; teamBadge?: number; theme?: "light" | "dark"; withShortcuts?: boolean;
-  viewOnly?: string[];
+  viewOnly?: string[]; crmOn?: boolean; crmUnread?: number;
 };
 function renderSidebar(opts: Opts = {}) {
   const props = {
@@ -38,7 +38,7 @@ function renderSidebar(opts: Opts = {}) {
     <ToastProvider>
       <Sidebar route={o.route ?? { view: "plan" }} workspace={o.workspace === undefined ? "ws-1" : o.workspace} workspaces={o.workspaces ?? workspaces}
         focus={o.focus ?? focus} tasks={o.tasks ?? []} projects={o.projects ?? projects} inboxCount={o.inboxCount ?? 0} currentUserId={o.currentUserId ?? "u-me"}
-        onUpgrade={() => {}} onManageBilling={() => {}} myRole={o.myRole} guardRoute={o.guardRoute}
+        onUpgrade={() => {}} onManageBilling={() => {}} myRole={o.myRole} guardRoute={o.guardRoute} crmOn={o.crmOn} crmUnread={o.crmUnread}
         savedSearches={o.saved} savedSearchCounts={o.savedCounts} onDeleteSavedSearch={o.onDeleteSavedSearch} teamBadge={o.teamBadge} theme={o.theme}
         viewOnlyProjects={o.viewOnly ? new Set(o.viewOnly) : undefined}
         {...props} onOpenShortcuts={o.withShortcuts === false ? undefined : props.onOpenShortcuts} />
@@ -49,6 +49,40 @@ function renderSidebar(opts: Opts = {}) {
 }
 
 beforeEach(() => { try { localStorage.clear(); } catch { /* ignore */ } });
+
+describe("the CRM", () => {
+  it("is a real link that crosses over in the page, remembering where they were", () => {
+    window.history.replaceState({}, "", "/p/p-launch");
+    renderSidebar({ myRole: "member" });
+    const link = screen.getByRole("link", { name: "CRM" });
+    expect(link).toHaveAttribute("href", "/crm");
+    // ⌘-click is the browser's
+    expect(fireEvent.click(link, { metaKey: true })).toBe(true);
+    expect(window.location.pathname).toBe("/p/p-launch");
+    expect(fireEvent.click(link)).toBe(false);
+    expect(window.location.pathname).toBe("/crm");
+    expect(sessionStorage.getItem("kanbo-crm-from")).toBe("/p/p-launch");
+    sessionStorage.clear();
+    window.history.replaceState({}, "", "/");
+  });
+  it("says how many of its notifications are waiting, as Inbox does", () => {
+    renderSidebar({ myRole: "member", crmUnread: 37 });
+    expect(screen.getByRole("link", { name: "CRM, 37 unread" })).toHaveTextContent("CRM37");
+    cleanup();
+    renderSidebar({ myRole: "member", crmUnread: 100 });
+    expect(screen.getByRole("link", { name: "CRM, 99+ unread" })).toBeInTheDocument();
+    cleanup();
+    renderSidebar({ myRole: "member" });
+    expect(screen.getByRole("link", { name: "CRM" })).toHaveTextContent(/^CRM$/);
+  });
+  it("isn't there for guests, or before it's switched on", () => {
+    renderSidebar({ myRole: "guest" });
+    expect(screen.queryByRole("link", { name: "CRM" })).toBeNull();
+    cleanup();
+    renderSidebar({ myRole: "owner", crmOn: false });
+    expect(screen.queryByRole("link", { name: "CRM" })).toBeNull();
+  });
+});
 
 describe("Sidebar project actions", () => {
   it("gives owners/admins pin, archive and delete, all named after the project", () => {

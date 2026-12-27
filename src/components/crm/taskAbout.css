@@ -1,0 +1,13 @@
+/* The task panel's "About" (TaskAbout.tsx): the CRM's records a task is about. The row, its values and their hover are the
+   panel's own (.ktd-prop, .ktd-val); these are links, so they say where they go. */
+.kta { text-decoration: none; }
+.kta-face { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; overflow: hidden; border-radius: 4px; font: 600 9px/1 var(--font-ui, var(--font-display)); letter-spacing: -0.01em; user-select: none; }
+.kta-face[data-person] { border-radius: 99px; }
+img.kta-face { object-fit: contain; background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+img.kta-face[data-person] { object-fit: cover; background: var(--fill-1); box-shadow: none; }
+.kta-go { flex: none; color: var(--icon-quiet, var(--ink-4)); opacity: 0; transition: opacity var(--d-1, 90ms) var(--ease); }
+.kta:hover .kta-go, .kta:focus-visible .kta-go { opacity: 1; }
+.kta-wait { width: 112px; height: 10px; }
+@media (hover: none) { .kta-go { opacity: 1; } }
+/* a finger's: each is 44px tall, so several never overlap */
+@media (pointer: coarse) { .ktd-props .kta { min-height: 44px; } .ktd-props .kta-row dt { line-height: 44px; } }

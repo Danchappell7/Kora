@@ -13,7 +13,7 @@
    makes the task with the template's sub-tasks and checklist.
    ============================================================ */
 import {
-  forwardRef, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
+  forwardRef, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type ClipboardEvent, type KeyboardEvent, type ReactNode,
 } from "react";
 import { Icon, Avatar, Button, IconButton, AiMark, DateChip, PriorityGlyph, ProjectDot, Sheet, Kbd } from "./primitives";
@@ -22,6 +22,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { getMember, todayISO, KANBO_TODAY, TAGS } from "../data/data";
 import { parseTask, parseDateText, segments, splitLines, stripTokens, fmtMinutes, dayLabel, type NlpSpan, type NlpKind, type ParsedTask } from "../lib/nlp";
 import { IMPORT_LIMIT, type ImportRow } from "../lib/importTasks";
+import { keptOut, offered, readFor } from "../lib/projectAccess";
 import { captureTemplatePlan, resolveTemplateTags, templatePlaceholders, templateQueryOf, type AppliedTemplatePlan } from "../lib/templatePlan";
 import { TemplatePicker } from "./templates/TemplatePicker";
 import { TemplateTile } from "./templates/parts";
@@ -259,8 +260,11 @@ export function QuickCapture({ open, onClose, projects, members, defaultProjectI
   const multi = lines.length > 1;
   // more lines than one batch takes: nothing is parsed, the paste is handed to Import
   const tooMany = lines.length > IMPORT_LIMIT;
+  // (0062: in the CRM's project nobody is offered a guest, who'd never see the task)
+  const filed = picks.projectId ?? defaultProjectId;
+  const read = useCallback((line: string) => readFor((people) => parseTask(line, { ...ctx, members: people }), members, (p) => ({ assigneeId: p.assigneeId, projectId: p.projectId ?? filed })), [ctx, members, filed]);
   // a paste is read line by line (below); the whole text is only ever one task
-  const parsed = useMemo(() => (multi ? NOTHING_READ : parseTask(text, ctx)), [multi, text, ctx]);
+  const parsed = useMemo(() => (multi ? NOTHING_READ : read(text)), [multi, text, read]);
 
   // highlight every line of a paste, not just the first
   const spans = useMemo(() => {
@@ -269,19 +273,19 @@ export function QuickCapture({ open, onClose, projects, members, defaultProjectI
     const out: NlpSpan[] = [];
     let at = 0;
     for (const line of text.split("\n")) {
-      for (const s of parseTask(line, ctx).spans) out.push({ ...s, start: s.start + at, end: s.end + at });
+      for (const s of read(line).spans) out.push({ ...s, start: s.start + at, end: s.end + at });
       at += line.length + 1;
     }
     return out;
-  }, [multi, tooMany, parsed, text, ctx]);
+  }, [multi, tooMany, parsed, text, read]);
 
   // what will be created: typed tokens win, then what was picked from a chip
   const dateTyped = parsed.spans.some((s) => s.kind === "date" || s.kind === "time");
   const due: { date?: string; time?: string } = dateTyped
     ? { date: parsed.dueDate, time: parsed.dueTime }
     : picks.due === null ? {} : picks.due ?? { date: parsed.dueDate, time: parsed.dueTime };
-  const assigneeId = parsed.assigneeId ?? picks.assigneeId;
-  const projectId = parsed.projectId ?? picks.projectId ?? defaultProjectId;
+  const projectId = parsed.projectId ?? filed;
+  const assigneeId = parsed.assigneeId ?? (keptOut(picks.assigneeId, projectId) ? undefined : picks.assigneeId);
   const project = projs.find((p) => p.id === projectId);
   const assignee = assigneeId ? members.find((m) => m.id === assigneeId) : undefined;
 
@@ -353,12 +357,12 @@ export function QuickCapture({ open, onClose, projects, members, defaultProjectI
       while (stack.length && stack[stack.length - 1].depth >= line.depth) stack.pop();
       const parentIndex = stack[stack.length - 1]?.index;
       stack.push({ depth: line.depth, index: i });
-      const p = parseTask(line.title, ctx);
+      const p = read(line.title);
       const row: ImportRow = { title: p.title || line.title, status: "todo", priority: p.priority ?? "medium" };
-      const pid = p.projectId ?? picks.projectId ?? defaultProjectId;
+      const pid = p.projectId ?? filed;
       if (pid) row.projectId = pid;
       const who = p.assigneeId ?? picks.assigneeId;
-      if (who) row.assigneeId = who;
+      if (who && !keptOut(who, pid)) row.assigneeId = who;
       if (p.dueDate) row.dueDate = p.dueDate;
       if (p.dueTime) row.dueTime = p.dueTime;
       if (p.startDate) row.startDate = p.startDate;
@@ -370,7 +374,7 @@ export function QuickCapture({ open, onClose, projects, members, defaultProjectI
       if (parentIndex !== undefined && onImportRows) row.parentIndex = parentIndex;
       return row;
     });
-  }, [multi, tooMany, lines, ctx, picks.projectId, picks.assigneeId, defaultProjectId, onImportRows]);
+  }, [multi, tooMany, lines, read, filed, picks.assigneeId, onImportRows]);
   const subCount = rows.filter((r) => r.parentIndex !== undefined).length;
   const createLabel = `Create ${rows.length} tasks${subCount ? ` (${subCount} sub-task${subCount === 1 ? "" : "s"})` : ""}`;
 
@@ -564,7 +568,7 @@ export function QuickCapture({ open, onClose, projects, members, defaultProjectI
             <Icon name="x" size={14} sw={1.75} /><span>No assignee</span>
           </button>
         )}
-        {members.map((m) => (
+        {offered(members, projectId).map((m) => (
           <button key={m.id} type="button" role="menuitemradio" aria-checked={m.id === assigneeId} onClick={() => pickPerson(m.id)}>
             <PersonMark id={m.id} name={m.name} /><span>{m.name}</span>{m.id === assigneeId && <Icon name="check" size={14} sw={2} />}
           </button>

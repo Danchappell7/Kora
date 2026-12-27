@@ -8,7 +8,7 @@
    (no fetch, no new dependencies). No live "Try it" (keys never belong
    in a browser); demo mode shows the same reference.
    ============================================================ */
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 import { Button, Icon, Pill } from "../primitives";
 import { copyText } from "../rituals/shared";
 import { buildOpenApi, type OpenApiDoc, type OpenApiOperation } from "../../../supabase/functions/_shared/api/openapi.ts";
@@ -55,6 +55,28 @@ export function groupOperations(doc: OpenApiDoc, filter = ""): DocGroup[] {
   return [...groups.values()].sort((a, b) => rank(a.tag) - rank(b.tag) || a.tag.localeCompare(b.tag));
 }
 
+/** The CRM's endpoints are as many as the rest together, so they come in parts, by what they're about. */
+const CRM_PARTS: readonly [string, RegExp][] = [
+  ["Kinds of record and attributes", /^\/crm\/(attributes\b|objects(\/\{object\})?$|(objects|lists)\/\{\w+\}\/attributes)/],
+  ["Search and figures", /^\/crm\/(search|report)\b/],
+  ["Lists", /^\/crm\/(lists|entries)\b/],
+  ["Notes, comments and activity", /^\/crm\/.*\b(notes|comments|activity)\b/],
+  ["Tasks", /^\/crm\/.*\btasks\b/],
+  ["Records", /^\/crm\//],
+];
+const CRM_ORDER = ["Records", "Lists", "Notes, comments and activity", "Tasks", "Search and figures", "Kinds of record and attributes"];
+export interface DocPart { title: string | null; ops: DocOp[] }
+/** A group in its parts, in reading order. Every other group is one part with no title. */
+export function partsOf(g: DocGroup): DocPart[] {
+  if (g.tag !== "CRM") return [{ title: null, ops: g.ops }];
+  return CRM_ORDER.map((title) => ({ title, ops: g.ops.filter((d) => CRM_PARTS.find(([, re]) => re.test(d.path))?.[0] === title) })).filter((p) => p.ops.length > 0);
+}
+
+/** The document's Markdown, as far as it uses any: `code` and **bold**. */
+function Prose({ children }: { children: string }) {
+  return <>{children.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((t, i) => (i % 2 === 0 ? t : t[0] === "`" ? <code key={i}>{t.slice(1, -1)}</code> : <strong key={i}>{t.slice(2, -2)}</strong>))}</>;
+}
+
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /** A curl command for an operation: example path parameters, required query parameters, the example body. */
@@ -64,7 +86,7 @@ export function curlFor(baseUrl: string, d: DocOp): string {
     const p = params.find((x) => x.in === "path" && x.name === name);
     return encodeURIComponent(String(p?.example ?? `<${name}>`));
   });
-  const query = params.filter((p) => p.in === "query" && p.required)
+  const query = params.filter((p) => p.in === "query" && (p.required || p["x-in-example"]))
     .map((p) => `${encodeURIComponent(p.name)}=${encodeURIComponent(String(p.example ?? `<${p.name}>`))}`);
   const url = `${baseUrl.replace(/\/+$/, "")}${path}${query.length ? `?${query.join("&")}` : ""}`;
   const lines = [`curl ${d.method === "get" ? "" : `-X ${d.method.toUpperCase()} `}"${url}"`];
@@ -85,6 +107,12 @@ const typeOf = (schema: unknown): string => {
   if (!s) return "";
   const t = Array.isArray(s.type) ? s.type.filter((x) => x !== "null").join(" | ") : String(s.type ?? "");
   return s.format ? `${t} (${s.format})` : t;
+};
+
+/** What a parameter allows, when it is one of a few. */
+const choicesOf = (schema: unknown): ReactNode => {
+  const all = (schema as { enum?: unknown[] } | undefined)?.enum;
+  return all && all.length > 1 ? <span className="kdoc-choices">{all.map((v, i) => <Fragment key={String(v)}>{i > 0 && " "}<code>{String(v)}</code></Fragment>)}</span> : null;
 };
 
 function CopyButton({ text, label }: { text: string; label: string }) {
@@ -128,7 +156,7 @@ function Endpoint({ d, baseUrl }: { d: DocOp; baseUrl: string }) {
         {isPublic && <span className="kdoc-access">No key needed</span>}
       </summary>
       <div className="kdoc-op-body">
-        {op.description && <p className="kdoc-desc">{op.description}</p>}
+        {op.description && <p className="kdoc-desc"><Prose>{op.description}</Prose></p>}
         {params.length > 0 && (
           <div className="kdoc-table-wrap" tabIndex={0} role="region" aria-label={`${op.summary}: parameters`}>
             <table className="kdoc-table">
@@ -139,7 +167,7 @@ function Endpoint({ d, baseUrl }: { d: DocOp; baseUrl: string }) {
                     <th scope="row"><code>{p.name}</code>{p.required && <span className="kdoc-req"> required</span>}</th>
                     <td>{p.in}</td>
                     <td>{typeOf(p.schema)}</td>
-                    <td>{p.description ?? ""}</td>
+                    <td><Prose>{p.description ?? ""}</Prose>{choicesOf(p.schema)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -248,10 +276,15 @@ export function ApiDocs({ baseUrl, keyHint, onClose }: ApiDocsProps) {
       {groups.map((g) => (
         <section key={g.tag} className="kdoc-group" aria-labelledby={`${ids}-g-${g.tag}`}>
           <h3 id={`${ids}-g-${g.tag}`} className="kdoc-group-title">{g.tag}</h3>
-          {g.description && <p className="kdoc-group-desc">{g.description}</p>}
-          <div className="kdoc-ops">
-            {g.ops.map((d) => <Endpoint key={`${d.method} ${d.path}`} d={d} baseUrl={base} />)}
-          </div>
+          {g.description && <p className="kdoc-group-desc"><Prose>{g.description}</Prose></p>}
+          {partsOf(g).map((p) => (
+            <Fragment key={p.title ?? ""}>
+              {p.title && <h4 className="kdoc-part">{p.title}</h4>}
+              <div className="kdoc-ops">
+                {p.ops.map((d) => <Endpoint key={`${d.method} ${d.path}`} d={d} baseUrl={base} />)}
+              </div>
+            </Fragment>
+          ))}
         </section>
       ))}
 

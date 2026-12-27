@@ -2,7 +2,7 @@
    with parameters, examples and a copyable curl using the base URL. */
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { ApiDocs, curlFor, groupOperations } from "./ApiDocs";
+import { ApiDocs, curlFor, groupOperations, partsOf } from "./ApiDocs";
 import { buildOpenApi } from "../../../supabase/functions/_shared/api/openapi.ts";
 import { coreRoutes } from "../../../supabase/functions/_shared/api/routes.ts";
 
@@ -39,11 +39,25 @@ describe("ApiDocs", () => {
   it("filters endpoints", () => {
     render(<ApiDocs baseUrl={BASE} />);
     const box = screen.getByLabelText("Filter endpoints");
-    fireEvent.change(box, { target: { value: "/comments" } });
+    fireEvent.change(box, { target: { value: "/tasks/{id}/comments" } });
     expect(screen.getByRole("status")).toHaveTextContent(/^2 endpoints$/);
     expect(screen.queryByRole("heading", { level: 3, name: "Projects" })).toBeNull();
     fireEvent.change(box, { target: { value: "nothing like this" } });
     expect(screen.getByText(/No endpoints match/)).toBeInTheDocument();
+  });
+
+  it("the CRM's endpoints come in parts, none left out or twice, and code reads as code", () => {
+    const crm = groupOperations(buildOpenApi(BASE)).find((g) => g.tag === "CRM")!, parts = partsOf(crm), key = (d: { method: string; path: string }) => `${d.method} ${d.path}`;
+    expect(parts.flatMap((p) => p.ops.map(key)).sort()).toEqual(crm.ops.map(key).sort());
+    expect(parts.map((p) => [p.title, p.ops.length])).toEqual([["Records", 8], ["Lists", 9], ["Notes, comments and activity", 9], ["Tasks", 3], ["Search and figures", 3], ["Kinds of record and attributes", 9]]);
+    const { container } = render(<ApiDocs baseUrl={BASE} />);
+    expect(screen.getByRole("heading", { level: 4, name: "Kinds of record and attributes" })).toBeInTheDocument();
+    const desc = Array.from(container.querySelectorAll(".kdoc-desc, .kdoc-group-desc, .kdoc-table td")).map((e) => e.textContent).join("\n");
+    expect(desc).not.toMatch(/`|\*\*/);
+    expect(container.querySelector("#op-upsertCrmRecord .kdoc-desc code")).toHaveTextContent("match");
+    // the example call for a report is one that works, and what a parameter allows is there to read
+    expect(curlFor(BASE, crm.ops.find((d) => d.path === "/crm/report")!)).toContain(`"${BASE}/crm/report?object=deals&measure=sum&of=value&by=stage"`);
+    expect(container.querySelector("#op-getCrmReport .kdoc-table")).toHaveTextContent("day week month quarter year");
   });
 
   it("has a Back control only when it opens on its own", () => {

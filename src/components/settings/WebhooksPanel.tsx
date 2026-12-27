@@ -6,7 +6,9 @@
    retry, redeliver), switch on/off, rotate the secret, edit, delete.
    Someone who can't manage an endpoint sees its address masked
    (hooks.zapier.com/…x2kd): catch-hook URLs work as passwords.
-   Data: lib/webhooks (the 0046 definer functions; demo: in-memory fakes).
+   Data: lib/webhooks (the 0046 definer functions; demo: in-memory fakes),
+   and webhooksCrm for the CRM's events (0062), which a team endpoint can
+   listen for too, from some objects and lists or all of them.
 
    Built from SettingsModal's kset-* rows (SetGroup / SetRow), so it reads
    as a native Settings section; webhooks.css adds only what Settings
@@ -14,19 +16,22 @@
    role="alert". Motion is 160ms and off under prefers-reduced-motion.
    ============================================================ */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { Webhook, WebhookDelivery, WebhookEvent } from "../../data/types";
+import type { WebhookEvent } from "../../data/types";
 import { Button, Icon, IconButton, Pill } from "../primitives";
 import { SetGroup, SetIntro, SetNote, SetRow } from "../integrations/settingsBits";
 import { copyText } from "../rituals/shared";
 import { isSupabaseConfigured } from "../../lib/supabase";
 import {
-  acceptedWebhookEvents, agoText, BASE_WEBHOOK_EVENTS, createWebhook, deleteWebhook, eventsSummary, forgetAcceptedWebhookEvents, isWebhookUrlShapeOk,
-  listWebhookDeliveries, listWebhooks, MAX_CONSECUTIVE_FAILURES,
+  acceptedWebhookEvents, agoText, BASE_WEBHOOK_EVENTS, deleteWebhook, forgetAcceptedWebhookEvents, isWebhookUrlShapeOk, MAX_CONSECUTIVE_FAILURES,
   PERSONAL_WEBHOOK_EVENTS as PERSONAL_EVENTS, redeliverWebhookDelivery, RETRY_SCHEDULE_MIN, rotateWebhookSecret, sendTestWebhook,
-  setWebhookDemoRoles, shortWebhookUrl, soonText, updateWebhook, WEBHOOK_EVENT_INFO, WEBHOOK_EVENTS, WEBHOOK_EVENTS_NOT_YET, WEBHOOK_LIMITS, webhookErrorText,
+  setWebhookDemoRoles, shortWebhookUrl, soonText, WEBHOOK_EVENTS, WEBHOOK_EVENTS_NOT_YET, WEBHOOK_LIMITS,
   webhookFailure, webhookHealth,
 } from "../../lib/webhooks";
 import type { DevWorkspace } from "./DevelopersPanel";
+import {
+  addHook, changeHook, CRM_WEBHOOK_EVENTS, type CrmChoices, crmEvents, EVENT_INFO, type Hook, type HookDelivery, hookDeliveries, hookErrorText, type HookEvent, hookSummary,
+  type HookValues, kanboEvents, listHooks, type Named, usesLists, usesObjects,
+} from "./webhooksCrm";
 import "./webhooks.css";
 
 export interface WebhooksPanelProps {
@@ -47,13 +52,18 @@ const EVENT_GROUPS: { label: string; events: WebhookEvent[] }[] = [
   { label: "Kudos", events: ["kudos.given"] },
   { label: "Project updates", events: ["status_update.posted"] },
 ];
+const CRM_GROUPS: { label: string; events: HookEvent[] }[] = [
+  { label: "Records", events: ["record.created", "record.updated", "record.deleted"] },
+  { label: "Lists", events: ["entry.added", "entry.updated", "entry.removed"] },
+  { label: "Notes", events: ["note.created"] },
+];
 const hostOf = (url: string) => { try { return new URL(url).host; } catch { return url; } };
 const retryWords = RETRY_SCHEDULE_MIN.map((m) => (m < 60 ? `${m} min` : `${m / 60} h`)).join(", ");
 
 const fullFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const fullTime = (iso: string | null) => (iso && Number.isFinite(Date.parse(iso)) ? fullFmt.format(Date.parse(iso)) : undefined);
 
-/** WEBHOOK_EVENT_INFO descriptions mark field names with `backticks`: show them as code. */
+/** EVENT_INFO descriptions mark field names with `backticks`: show them as code. */
 function withCode(text: string): ReactNode {
   return text.split(/(`[^`]+`)/).map((part, i) => (part.startsWith("`") ? <code key={i} className="kwh-code">{part.slice(1, -1)}</code> : part));
 }
@@ -104,8 +114,8 @@ export function WebhooksPanel({ workspaces, currentWorkspaceId }: WebhooksPanelP
 /* ============================================================ one scope */
 
 /** ready: the endpoints, and the events this database takes (a newer one, like status_update.posted before
- *  0054, isn't offered until it does) */
-type Load = { state: "loading" } | { state: "ready"; hooks: Webhook[]; offered: readonly WebhookEvent[] } | { state: "problem"; text: string; unavailable: boolean };
+ *  0054, isn't offered until it does). crm: what its events can be narrowed to; null where there are none */
+type Load = { state: "loading" } | { state: "ready"; hooks: Hook[]; offered: readonly WebhookEvent[]; crm: CrmChoices | null } | { state: "problem"; text: string; unavailable: boolean };
 type Reveal = { hookId: string; host: string; secret: string; kind: "created" | "rotated" } | null;
 
 function ScopeView({ workspaceId, scopeName }: { workspaceId: string | null; scopeName: string }) {
@@ -125,12 +135,12 @@ function ScopeView({ workspaceId, scopeName }: { workspaceId: string | null; sco
   const reload = useCallback(async () => {
     setLoad((l) => (l.state === "ready" ? l : { state: "loading" }));
     try {
-      const [hooks, offered] = await Promise.all([listWebhooks(workspaceId), acceptedWebhookEvents()]);
-      if (alive.current) setLoad({ state: "ready", hooks, offered });
+      const [{ hooks, crm }, offered] = await Promise.all([listHooks(workspaceId), acceptedWebhookEvents()]);
+      if (alive.current) setLoad({ state: "ready", hooks, offered, crm });
     } catch (e) {
       if (!alive.current) return;
       const why = webhookFailure(e);
-      setLoad({ state: "problem", text: why === "unavailable" ? "Webhooks aren't switched on for Kanbo yet. Once they are, you can add endpoints here." : webhookErrorText(e), unavailable: why === "unavailable" });
+      setLoad({ state: "problem", text: why === "unavailable" ? "Webhooks aren't switched on for Kanbo yet. Once they are, you can add endpoints here." : hookErrorText(e), unavailable: why === "unavailable" });
     }
   }, [workspaceId]);
   useEffect(() => { void reload(); }, [reload]);
@@ -143,9 +153,10 @@ function ScopeView({ workspaceId, scopeName }: { workspaceId: string | null; sco
 
   const hooks = load.state === "ready" ? load.hooks : [];
   const offered = load.state === "ready" ? load.offered : BASE_WEBHOOK_EVENTS;
+  const crm = load.state === "ready" ? load.crm : null;
   const limit = personal ? WEBHOOK_LIMITS.personal : WEBHOOK_LIMITS.perWorkspace;
   const full = hooks.length >= limit;
-  const replace = (w: Webhook) => setLoad((l) => (l.state === "ready" ? { ...l, hooks: l.hooks.map((h) => (h.id === w.id ? w : h)) } : l));
+  const replace = (w: Hook) => setLoad((l) => (l.state === "ready" ? { ...l, hooks: l.hooks.map((h) => (h.id === w.id ? w : h)) } : l));
 
   const group = (children: ReactNode) => (
     <SetGroup title="Webhooks" action={load.state === "ready" && !adding ? (
@@ -180,10 +191,10 @@ function ScopeView({ workspaceId, scopeName }: { workspaceId: string | null; sco
             }} />
           )}
           {adding && (
-            <EndpointForm mode="add" personal={personal} scopeName={scopeName} offered={offered}
+            <EndpointForm mode="add" personal={personal} scopeName={scopeName} offered={offered} crm={crm}
               onCancel={() => { setAdding(false); focusAfter.current = () => addRef.current?.focus(); }}
               onSubmit={async (v) => {
-                const w = await createWebhook({ workspaceId, url: v.url, events: v.events, description: v.description });
+                const w = await addHook(workspaceId, v);
                 if (!alive.current) return;
                 const { secret, ...hook } = w;
                 setLoad((l) => (l.state === "ready" ? { ...l, hooks: [...l.hooks, hook] } : l));
@@ -196,10 +207,10 @@ function ScopeView({ workspaceId, scopeName }: { workspaceId: string | null; sco
             <SetRow icon={<Icon name="zap" size={16} sw={1.75} />} label="No endpoints yet"
               desc={personal
                 ? "Add one to hear about your personal tasks and projects as they change."
-                : `Add one to send ${scopeName}'s task, comment, project and member events to another tool.`} />
+                : `Add one to send ${scopeName}'s task, comment, project${crm ? ", CRM" : ""} and member events to another tool.`} />
           )}
           {hooks.map((h) => (
-            <EndpointRow key={h.id} rowId={`${ids}-row-${h.id}`} hook={h} personal={personal} scopeName={scopeName} offered={offered}
+            <EndpointRow key={h.id} rowId={`${ids}-row-${h.id}`} hook={h} personal={personal} scopeName={scopeName} offered={offered} crm={crm}
               expanded={expanded === h.id} onExpand={(on) => setExpanded(on ? h.id : null)}
               onChange={replace}
               onSecret={(secret) => setReveal({ hookId: h.id, host: hostOf(h.url), secret, kind: "rotated" })}
@@ -275,17 +286,17 @@ function SecretReveal({ reveal, onDone }: { reveal: NonNullable<Reveal>; onDone:
 
 /* ============================================================ add / edit form */
 
-interface FormValues { url: string; events: WebhookEvent[]; description: string | null }
-
-function EndpointForm({ mode, personal, scopeName, offered, initial, onCancel, onSubmit }: {
+function EndpointForm({ mode, personal, scopeName, offered, crm, initial, onCancel, onSubmit }: {
   mode: "add" | "edit";
   personal: boolean;
   scopeName: string;
   /** the events this database takes (acceptedWebhookEvents) */
   offered: readonly WebhookEvent[];
-  initial?: FormValues;
+  /** the CRM's objects and lists (null: this scope has no CRM events) */
+  crm: CrmChoices | null;
+  initial?: HookValues;
   onCancel: () => void;
-  onSubmit: (v: FormValues) => Promise<void>;
+  onSubmit: (v: HookValues) => Promise<void>;
 }) {
   const ids = "kwhf" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   // what this database takes (and anything the endpoint already has: saving never drops it)
@@ -293,7 +304,12 @@ function EndpointForm({ mode, personal, scopeName, offered, initial, onCancel, o
     [personal, offered, initial]);
   const [url, setUrl] = useState(initial?.url ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [events, setEvents] = useState<WebhookEvent[]>(initial?.events ?? ["task.created", "task.completed"]);
+  const [events, setEvents] = useState<HookEvent[]>(initial?.events ?? ["task.created", "task.completed"]);
+  const crmOffered = crm || crmEvents(initial?.events ?? []).length ? CRM_WEBHOOK_EVENTS : [];
+  // null: every one; else only these
+  const [objects, setObjects] = useState<string[] | null>(initial?.objectIds.length ? initial.objectIds : null);
+  const [lists, setLists] = useState<string[] | null>(initial?.listIds.length ? initial.listIds : null);
+  const [narrowError, setNarrowError] = useState<"objects" | "lists" | null>(null);
   const [urlError, setUrlError] = useState<string | null>(null);
   const [eventsError, setEventsError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -304,11 +320,16 @@ function EndpointForm({ mode, personal, scopeName, offered, initial, onCancel, o
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => { urlRef.current?.focus(); }, []);
 
-  const toggle = (e: WebhookEvent, on: boolean) => {
+  const toggle = (e: HookEvent, on: boolean) => {
     setEvents((cur) => (on ? [...new Set([...cur, e])] : cur.filter((x) => x !== e)));
     setEventsError(null);
   };
   const allOn = available.every((e) => events.includes(e));
+  const allCrmOn = crmOffered.every((e) => events.includes(e));
+  const chooseAll = (which: readonly HookEvent[], on: boolean) => {
+    setEvents((cur) => [...cur.filter((e) => !which.includes(e)), ...(on ? which : [])]);
+    setEventsError(null);
+  };
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -320,28 +341,43 @@ function EndpointForm({ mode, personal, scopeName, offered, initial, onCancel, o
       : u.length > WEBHOOK_LIMITS.url ? `That address is too long (${WEBHOOK_LIMITS.url} characters at most).`
       : !isWebhookUrlShapeOk(u) ? "Use a public https:// address with a hostname, like https://hooks.example.com/kanbo. IP addresses and internal names aren't allowed."
       : null;
-    const chosen = events.filter((e) => available.includes(e));
+    const chosen = [...kanboEvents(events).filter((e) => available.includes(e)), ...crmEvents(events).filter((e) => crmOffered.includes(e))];
+    const empty = usesObjects(chosen) && objects?.length === 0 ? "objects" : usesLists(chosen) && lists?.length === 0 ? "lists" : null;
     setUrlError(urlProblem);
     setEventsError(chosen.length ? null : "Choose at least one event.");
     if (urlProblem) { urlRef.current?.focus(); return; }
     if (!chosen.length) { firstBoxRef.current?.focus(); return; }
+    setNarrowError(empty);
+    if (empty) { document.getElementById(`${ids}-${empty}`)?.focus(); return; }
     setBusy(true);
     try {
-      await onSubmit({ url: u, events: chosen, description: description.trim() || null });
+      await onSubmit({ url: u, events: chosen, description: description.trim() || null, objectIds: usesObjects(chosen) ? objects ?? [] : [], listIds: usesLists(chosen) ? lists ?? [] : [] });
     } catch (e) {
       if (!alive.current) return;
       const why = webhookFailure(e);
-      if (why === "invalid_url") { setUrlError(webhookErrorText(e)); urlRef.current?.focus(); }
+      if (why === "invalid_url") { setUrlError(hookErrorText(e)); urlRef.current?.focus(); }
       else if (why === "invalid_events") {
         // events were chosen, so the database doesn't take one of them (yet): say that, and read its list again next time
         if (chosen.length) forgetAcceptedWebhookEvents();
-        setEventsError(chosen.length ? WEBHOOK_EVENTS_NOT_YET : webhookErrorText(e));
+        setEventsError(chosen.length ? WEBHOOK_EVENTS_NOT_YET : hookErrorText(e));
       }
-      else setFormError(webhookErrorText(e));
+      else setFormError(hookErrorText(e));
     } finally {
       if (alive.current) setBusy(false);
     }
   };
+
+  const box = (e: HookEvent) => (
+    <label key={e} className="kwh-ev">
+      <input ref={e === available[0] ? firstBoxRef : undefined} type="checkbox" className="kwh-ev-box"
+        checked={events.includes(e)} onChange={(x) => toggle(e, x.target.checked)}
+        aria-describedby={`${ids}-ev-${e.replace(".", "-")}`} />
+      <span className="kwh-ev-text">
+        <span className="kwh-ev-label">{EVENT_INFO[e].label} <code className="kwh-code">{e}</code></span>
+        <span id={`${ids}-ev-${e.replace(".", "-")}`} className="kwh-ev-desc">{withCode(EVENT_INFO[e].description)}</span>
+      </span>
+    </label>
+  );
 
   return (
     <form className="kwh-form kwh-in" onSubmit={(e) => void submit(e)} noValidate aria-label={mode === "add" ? "Add a webhook endpoint" : "Change this endpoint"}>
@@ -369,7 +405,7 @@ function EndpointForm({ mode, personal, scopeName, offered, initial, onCancel, o
         <legend className="kwh-legend">Events to send</legend>
         <p id={`${ids}-ev-hint`} className="kset-hint kwh-ev-hint">
           {personal ? "From your personal tasks and projects." : `From everything in ${scopeName}.`}{" "}
-          <button type="button" className="kset-link kwh-all" onClick={() => { setEvents(allOn ? [] : [...available]); setEventsError(null); }}>
+          <button type="button" className="kset-link kwh-all" onClick={() => chooseAll(available, !allOn)}>
             {allOn ? "Clear all" : "Choose all"}
           </button>
         </p>
@@ -380,21 +416,42 @@ function EndpointForm({ mode, personal, scopeName, offered, initial, onCancel, o
             return (
               <div key={g.label} className="kwh-ev-group" role="group" aria-label={g.label}>
                 <p className="kwh-ev-group-title" aria-hidden="true">{g.label}</p>
-                {evs.map((e) => (
-                  <label key={e} className="kwh-ev">
-                    <input ref={e === available[0] ? firstBoxRef : undefined} type="checkbox" className="kwh-ev-box"
-                      checked={events.includes(e)} onChange={(x) => toggle(e, x.target.checked)}
-                      aria-describedby={`${ids}-ev-${e.replace(".", "-")}`} />
-                    <span className="kwh-ev-text">
-                      <span className="kwh-ev-label">{WEBHOOK_EVENT_INFO[e].label} <code className="kwh-code">{e}</code></span>
-                      <span id={`${ids}-ev-${e.replace(".", "-")}`} className="kwh-ev-desc">{withCode(WEBHOOK_EVENT_INFO[e].description)}</span>
-                    </span>
-                  </label>
-                ))}
+                {evs.map(box)}
               </div>
             );
           })}
         </div>
+        {crmOffered.length > 0 && (
+          <div className="kwh-crm" role="group" aria-labelledby={`${ids}-crm`}>
+            <p id={`${ids}-crm`} className="kwh-legend">CRM events</p>
+            <p className="kset-hint kwh-ev-hint">
+              Each one carries ids, never names or values, and only for what the person who set this address can open.{" "}
+              <button type="button" className="kset-link kwh-all" onClick={() => chooseAll(crmOffered, !allCrmOn)} aria-label={allCrmOn ? "Clear all CRM events" : "Choose all CRM events"}>
+                {allCrmOn ? "Clear all" : "Choose all"}
+              </button>
+            </p>
+            <div className="kwh-ev-groups">
+              {CRM_GROUPS.map((g) => (
+                <div key={g.label} className="kwh-ev-group" role="group" aria-label={g.label}>
+                  <p className="kwh-ev-group-title" aria-hidden="true">{g.label}</p>
+                  {g.events.map(box)}
+                </div>
+              ))}
+            </div>
+            <div className="kwh-narrows">
+              {usesObjects(events) && (
+                <Narrow id={`${ids}-objects`} label="Records and notes from" every="Every object" some="Only some objects" gone="An object that has gone, or you can't open"
+                  choices={crm?.objects ?? []} value={objects} error={narrowError === "objects" ? "Choose at least one object, or go back to every object." : null}
+                  onChange={(v) => { setObjects(v); setNarrowError(null); }} />
+              )}
+              {usesLists(events) && (
+                <Narrow id={`${ids}-lists`} label="List entries from" every="Every list" some="Only some lists" gone="A list that has gone, or you can't open"
+                  choices={crm?.lists ?? []} value={lists} error={narrowError === "lists" ? "Choose at least one list, or go back to every list." : null}
+                  onChange={(v) => { setLists(v); setNarrowError(null); }} />
+              )}
+            </div>
+          </div>
+        )}
         {eventsError && <p id={`${ids}-ev-err`} className="kset-hint" data-tone="signal" role="alert">{eventsError}</p>}
       </fieldset>
       {formError && <p className="kset-err kwh-form-err" role="alert">{formError}</p>}
@@ -408,17 +465,48 @@ function EndpointForm({ mode, personal, scopeName, offered, initial, onCancel, o
   );
 }
 
+/** Every one, or only the ones ticked. One that's chosen but can't be seen here (gone, or closed to you) keeps its tick
+ *  until someone takes it off: dropping it quietly could turn "only this one" into "every one". */
+function Narrow({ id, label, every, some, gone, choices, value, error, onChange }: {
+  id: string; label: string; every: string; some: string; gone: string; choices: Named[]; value: string[] | null; error: string | null; onChange: (v: string[] | null) => void;
+}) {
+  const all = [...choices, ...(value ?? []).filter((x) => !choices.some((c) => c.id === x)).map((x) => ({ id: x, name: gone }))];
+  return (
+    <div className="kwh-narrow">
+      <label htmlFor={id} className="kwh-scope-label">{label}</label>
+      <select id={id} className="kwh-select" value={value ? "some" : "every"} onChange={(e) => onChange(e.target.value === "some" ? [] : null)}
+        aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined}>
+        <option value="every">{every}</option>
+        <option value="some">{some}</option>
+      </select>
+      {value && (
+        <div className="kwh-picks" role="group" aria-label={label}>
+          {all.length ? all.map((c) => (
+            <label key={c.id} className="kwh-pick">
+              <input type="checkbox" className="kwh-ev-box" checked={value.includes(c.id)}
+                onChange={(e) => onChange(e.target.checked ? [...value, c.id] : value.filter((x) => x !== c.id))} />
+              <span>{c.name}</span>
+            </label>
+          )) : <p className="kset-hint">There are none yet.</p>}
+        </div>
+      )}
+      {error && <p id={`${id}-err`} className="kset-hint" data-tone="signal" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 /* ============================================================ one endpoint */
 
-function EndpointRow({ rowId, hook, personal, scopeName, offered, expanded, onExpand, onChange, onSecret, onMessage, onDeleted }: {
+function EndpointRow({ rowId, hook, personal, scopeName, offered, crm, expanded, onExpand, onChange, onSecret, onMessage, onDeleted }: {
   rowId: string;
-  hook: Webhook;
+  hook: Hook;
   personal: boolean;
   scopeName: string;
   offered: readonly WebhookEvent[];
+  crm: CrmChoices | null;
   expanded: boolean;
   onExpand: (on: boolean) => void;
-  onChange: (w: Webhook) => void;
+  onChange: (w: Hook) => void;
   onSecret: (secret: string) => void;
   onMessage: (m: Msg) => void;
   onDeleted: () => void;
@@ -437,7 +525,7 @@ function EndpointRow({ rowId, hook, personal, scopeName, offered, expanded, onEx
     setSwitching(true); setRowError(null);
     onChange({ ...hook, active: next }); // optimistic; the server's answer replaces it
     try {
-      const w = await updateWebhook(hook.id, { active: next });
+      const w = await changeHook(hook, { active: next });
       if (!alive.current) return;
       onChange(w);
       // (0058: switched off because whoever set its address left: switching it back on makes it yours, so it
@@ -447,7 +535,7 @@ function EndpointRow({ rowId, hook, personal, scopeName, offered, expanded, onEx
     } catch (e) {
       if (!alive.current) return;
       onChange(hook);
-      setRowError(webhookErrorText(e));
+      setRowError(hookErrorText(e));
     } finally {
       if (alive.current) setSwitching(false);
     }
@@ -473,7 +561,7 @@ function EndpointRow({ rowId, hook, personal, scopeName, offered, expanded, onEx
           <span className="kset-row-label kwh-url" title={hook.canManage ? hook.url : undefined}>{shortWebhookUrl(hook.url)}</span>
           <span className="kset-row-desc">
             {hook.description ? <>{hook.description} · </> : null}
-            {eventsSummary(hook.events, personal, offered)}
+            {hookSummary(hook, personal, offered)}
           </span>
           <span className="kset-row-desc kwh-last" data-tone={health === "off" || health === "failing" ? "warn" : undefined}>
             <span title={fullTime(hook.lastDeliveryAt)}>{last}</span>
@@ -498,7 +586,7 @@ function EndpointRow({ rowId, hook, personal, scopeName, offered, expanded, onEx
       {rowError && <p className="kwh-msg kwh-row-err" data-tone="signal" role="alert"><Icon name="alert" size={14} sw={2} /><span>{rowError}</span></p>}
       <div id={`${ids}-details`} hidden={!expanded}>
         {expanded && (
-          <EndpointDetails hook={hook} personal={personal} scopeName={scopeName} offered={offered} host={host} onChange={onChange} onSecret={onSecret} onMessage={onMessage} onDeleted={onDeleted}
+          <EndpointDetails hook={hook} personal={personal} scopeName={scopeName} offered={offered} crm={crm} host={host} onChange={onChange} onSecret={onSecret} onMessage={onMessage} onDeleted={onDeleted}
             onClose={() => { onExpand(false); requestAnimationFrame(() => document.getElementById(rowId)?.focus()); }} />
         )}
       </div>
@@ -508,20 +596,21 @@ function EndpointRow({ rowId, hook, personal, scopeName, offered, expanded, onEx
 
 type Busy = null | "test" | "rotate" | "delete" | "redeliver";
 
-function EndpointDetails({ hook, personal, scopeName, offered, host, onChange, onSecret, onMessage, onDeleted, onClose }: {
-  hook: Webhook;
+function EndpointDetails({ hook, personal, scopeName, offered, crm, host, onChange, onSecret, onMessage, onDeleted, onClose }: {
+  hook: Hook;
   personal: boolean;
   scopeName: string;
   offered: readonly WebhookEvent[];
+  crm: CrmChoices | null;
   host: string;
-  onChange: (w: Webhook) => void;
+  onChange: (w: Hook) => void;
   onSecret: (secret: string) => void;
   onMessage: (m: Msg) => void;
   onDeleted: () => void;
   onClose: () => void;
 }) {
   const ids = "kwhd" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const [deliveries, setDeliveries] = useState<WebhookDelivery[] | null>(null);
+  const [deliveries, setDeliveries] = useState<HookDelivery[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
@@ -540,18 +629,21 @@ function EndpointDetails({ hook, personal, scopeName, offered, host, onChange, o
     return () => { alive.current = false; timers.current.forEach((t) => window.clearTimeout(t)); };
   }, []);
 
+  // (with the CRM's events in it, its log is only for whoever manages it)
+  const logHidden = !hook.canManage && crmEvents(hook.events).length > 0;
   const loadDeliveries = useCallback(async () => {
+    if (logHidden) return;
     setRefreshing(true);
     try {
-      const list = await listWebhookDeliveries(hook.id, 25);
+      const list = await hookDeliveries(hook.id);
       if (!alive.current) return;
       setDeliveries(list); setLoadError(null);
     } catch (e) {
-      if (alive.current) setLoadError(webhookErrorText(e));
+      if (alive.current) setLoadError(hookErrorText(e));
     } finally {
       if (alive.current) setRefreshing(false);
     }
-  }, [hook.id]);
+  }, [hook.id, logHidden]);
   useEffect(() => { void loadDeliveries(); }, [loadDeliveries]);
   useEffect(() => { if (confirm) cancelRef.current?.focus(); }, [confirm]);
 
@@ -564,7 +656,7 @@ function EndpointDetails({ hook, personal, scopeName, offered, host, onChange, o
     if (busy) return;
     setBusy(kind); setNote(null);
     try { await fn(); } catch (e) {
-      if (alive.current) setNote({ tone: "signal", text: webhookErrorText(e) });
+      if (alive.current) setNote({ tone: "signal", text: hookErrorText(e) });
     } finally {
       if (alive.current) setBusy(null);
     }
@@ -587,21 +679,21 @@ function EndpointDetails({ hook, personal, scopeName, offered, host, onChange, o
     if (!alive.current) return;
     onDeleted();
   });
-  const redeliver = (d: WebhookDelivery) => run("redeliver", async () => {
+  const redeliver = (d: HookDelivery) => run("redeliver", async () => {
     await redeliverWebhookDelivery(d.id);
     if (!alive.current) return;
-    setNote({ tone: "ok", text: `Sending that ${WEBHOOK_EVENT_INFO[d.event as WebhookEvent]?.label.toLowerCase() ?? "event"} again now.` });
+    setNote({ tone: "ok", text: `Sending that ${EVENT_INFO[d.event]?.label.toLowerCase() ?? "event"} again now.` });
     setDeliveries((list) => list?.map((x) => (x.id === d.id ? { ...x, state: "pending", attempt: 0, error: null, nextAttemptAt: new Date().toISOString() } : x)) ?? list);
     checkSoon();
   });
 
   if (editing) {
     return (
-      <EndpointForm mode="edit" personal={personal} scopeName={scopeName} offered={offered}
-        initial={{ url: hook.url, events: hook.events, description: hook.description }}
+      <EndpointForm mode="edit" personal={personal} scopeName={scopeName} offered={offered} crm={crm}
+        initial={hook}
         onCancel={() => { setEditing(false); requestAnimationFrame(() => editRef.current?.focus()); }}
         onSubmit={async (v) => {
-          const w = await updateWebhook(hook.id, { url: v.url, events: v.events, description: v.description ?? "" });
+          const w = await changeHook(hook, { ...v, description: v.description ?? "" });
           if (!alive.current) return;
           onChange(w);
           setEditing(false);
@@ -662,10 +754,12 @@ function EndpointDetails({ hook, personal, scopeName, offered, host, onChange, o
 
       <div className="kwh-dl-head">
         <h4 className="kwh-dl-title" id={`${ids}-dl`}>Recent deliveries</h4>
-        <IconButton icon="refresh" size="sm" label="Refresh deliveries" onClick={() => void loadDeliveries()} disabled={refreshing} />
+        <IconButton icon="refresh" size="sm" label="Refresh deliveries" onClick={() => void loadDeliveries()} disabled={refreshing || logHidden} />
         <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
       </div>
-      {deliveries === null && !loadError ? (
+      {logHidden ? (
+        <p className="kwh-dl-empty">It hears about the CRM, so only the people who can change it see what it was sent.</p>
+      ) : deliveries === null && !loadError ? (
         <p className="kwh-dl-empty" role="status"><span className="kspin" aria-hidden="true" /> Loading deliveries…</p>
       ) : loadError ? (
         <p className="kwh-dl-empty" role="alert">{loadError}</p>
@@ -683,8 +777,8 @@ function EndpointDetails({ hook, personal, scopeName, offered, host, onChange, o
   );
 }
 
-function DeliveryItem({ d, canRedeliver, busy, onRedeliver }: { d: WebhookDelivery; canRedeliver: boolean; busy: boolean; onRedeliver: () => void }) {
-  const label = d.event === "ping" ? "Test event" : WEBHOOK_EVENT_INFO[d.event as WebhookEvent]?.label ?? d.event;
+function DeliveryItem({ d, canRedeliver, busy, onRedeliver }: { d: HookDelivery; canRedeliver: boolean; busy: boolean; onRedeliver: () => void }) {
+  const label = d.event === "ping" ? "Test event" : EVENT_INFO[d.event]?.label ?? d.event;
   const code = d.statusCode && d.statusCode > 0 ? `HTTP ${d.statusCode}` : null;
   const status = d.state === "delivered"
     ? <Pill tone="ok" icon="check">Delivered{code ? ` · ${d.statusCode}` : ""}</Pill>

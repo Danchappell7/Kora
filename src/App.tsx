@@ -19,7 +19,7 @@ import { TAG_COLORS, resolveTagId } from "./lib/tags";
 import { TodayView } from "./components/views/TodayView";
 import type { FormValues } from "./components/views/RulesForms";
 import { WhatMoved, markWhatMovedSeen } from "./components/WhatMoved";
-import { PublicSite, UpdatePasswordScreen, PendingApproval } from "./entryChunks";
+import { PublicSite, UpdatePasswordScreen, PendingApproval, isCrmPath, switchArea } from "./entryChunks";
 // Every place but Today, and everything opened on top of a page, is its own
 // chunk: fetched on first use (behind a skeleton), on hover/focus of a link to
 // it, or while the browser is idle (lazyViews.ts)
@@ -52,6 +52,8 @@ import {
   emailConfirmTokenFromUrl, emailOn, forgetEmailConfirm, loadEmailStatus, pendingEmailConfirm, rememberEmailConfirm, resetEmailGate,
   useEmailGate, withoutEmailConfirm,
 } from "./lib/emailInKanbo";
+import { crmHeard } from "./lib/crmLocal";
+import type { CrmsHere } from "./lib/crmInKanbo";
 import { canPrefetchAhead, prefetchWhenIdle, whenIdle } from "./lib/lazyLoad";
 import { useAuth } from "./auth/AuthProvider";
 import { useToast } from "./components/Toast";
@@ -63,7 +65,7 @@ import { MemberProjects, type MemberProjectRow } from "./components/project/Memb
 import { offlineQueue, type DeadLetter } from "./lib/offlineQueue";
 import { DAY_CHANGE_EVENT, subscribeMinute } from "./lib/liveClock";
 import { canArchiveProject } from "./lib/permissions";
-import { accessErrorText, notionContainmentText, accessOn, accessSchema, canManagePeople as canManageAccess, cantBeGiven, copyPeople, copyRoles, detachSoloMove, editableProjects, mayMakePrivate as mayMakePrivateHere, memberRole as accessMemberRole, peopleFor as accessPeople, projectRank, rankCore, rankFor, roleChangeLoss, roleChangeQuestion, roleOf as accessRoleOf, taskRank, visibilityOf, type AccessCtx } from "./lib/projectAccess";
+import { accessErrorText, notionContainmentText, accessOn, accessSchema, narrowed, canManagePeople as canManageAccess, cantBeGiven, copyPeople, copyRoles, detachSoloMove, editableProjects, mayMakePrivate as mayMakePrivateHere, memberRole as accessMemberRole, peopleFor as accessPeople, projectRank, rankCore, rankFor, roleChangeLoss, roleChangeQuestion, roleOf as accessRoleOf, taskRank, visibilityOf, type AccessCtx } from "./lib/projectAccess";
 import { ProjectAccessPanel } from "./components/settings/ProjectAccessPanel";
 import { routeOf, pathOf, placeOf, tabsFor, readableTabs, titleOf, gKeyRoute, guestRoute, hiddenFromGuest, type NavCtx, type PlaceTab } from "./lib/nav";
 import { buildExport } from "./lib/exportData";
@@ -76,6 +78,7 @@ import { momentumCounts } from "./lib/brief";
 import type { AskAction, AskContext } from "./lib/askTypes";
 import { isPushOnHere, listenForPushMessages } from "./lib/push";
 import { installState, isStandalone, promptInstall, takeNewTaskShortcut } from "./lib/install";
+import { takeNewWorkspaceLink, takeSettingsLink } from "./lib/settingsLink";
 // 0048 (the UX wave): drag to plan, the guided first run, shared views, drops on projects and people, quick add
 import { DragLayer } from "./lib/dnd";
 import { todayListPatches } from "./components/dnd/todayNav";
@@ -126,6 +129,7 @@ import {
 } from "./lib/taskOps";
 import { PeopleFacesProvider, type FacePerson } from "./components/people/EventFaces";
 import { isNewAccount as photoNewAccount, photoSnoozed, snoozePhoto } from "./lib/profilePhoto";
+import { takeConnectFrom } from "./lib/mail/connectFrom";
 
 // Settings › Workspace › History loads with that section: a chunk that can't be
 // fetched shows nothing there (the rest of Settings carries on)
@@ -283,7 +287,7 @@ export default function App() {
   // the project whose People & access was asked for (the header's lock chip)
   const [accessOpenFor, setAccessOpenFor] = useState<string | null>(null);
   const viewOnlyRef = useRef<{ key: string; set: ReadonlySet<string> }>({ key: "", set: new Set() });
-  const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
+  const [newWorkspaceOpen, setNewWorkspaceOpen] = useState<boolean | "crm">(false); // "crm": asked for at the CRM's door
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState<Plan | null>(null);
@@ -754,7 +758,7 @@ export default function App() {
   const overlayRef = useRef({ quick: false, cmd: false, upgrade: false, deleteProject: false, newWorkspace: false, newProject: false, newTask: false, focus: false, detail: false, sidebar: false, selfManaged: false });
   overlayRef.current = {
     quick: quickCaptureOpen, cmd: cmdOpen, upgrade: upgradeOpen, deleteProject: !!deleteProjectId,
-    newWorkspace: newWorkspaceOpen, newProject: newProjectOpen, newTask: newTaskOpen, focus: focusOpen, detail: !!detailId, sidebar: sidebarOpen,
+    newWorkspace: !!newWorkspaceOpen, newProject: newProjectOpen, newTask: newTaskOpen, focus: focusOpen, detail: !!detailId, sidebar: sidebarOpen,
     // these dialogs handle Escape themselves; the window handler must leave them (and what's under them) alone
     selfManaged: settingsOpen || importOpen || welcomeOpen || onboardOpen || quickAddOpen || templateLibrary.open || !!saveTemplateFor,
   };
@@ -765,6 +769,7 @@ export default function App() {
   const goRef = useRef<(r: Route) => void>(() => {});
   const guestKeysRef = useRef(false);   // a guest here: their g-keys skip the team's reporting
   const mailKeysRef = useRef(true);     // 0061: G M only where Mail is offered
+  const crmKeysRef = useRef(true);      // 0062: G K only where the CRM is offered
   useEffect(() => {
     const isEditable = (el: EventTarget | null) => {
       const h = el as HTMLElement | null;
@@ -787,7 +792,7 @@ export default function App() {
         if (isEditable(e.target)) return;
         e.preventDefault();
         const label = undoLast();
-        toastInfoRef.current(label ? `Undone: ${label}` : "Nothing to undo");
+        if (label !== false) toastInfoRef.current(label ? `Undone: ${label}` : "Nothing to undo");
         return;
       }
       if (e.key === "Escape") {
@@ -819,6 +824,7 @@ export default function App() {
       if (modal()) { gPrefixRef.current = false; return; }
       if (gPrefixRef.current) {
         gPrefixRef.current = false;
+        if (e.key === "k" && !guestKeysRef.current && crmKeysRef.current) { e.preventDefault(); switchArea("/crm"); return; }
         const to = gKeyRoute(e.key, { guest: guestKeysRef.current, mail: mailKeysRef.current });
         if (to) { e.preventDefault(); goRef.current(to); }
         return;
@@ -1060,7 +1066,7 @@ export default function App() {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollToRef = useRef<number | null>(null);
   const writeUrl = useCallback((url: string, mode: "push" | "replace") => {
-    if (url === window.location.pathname + window.location.search) return;
+    if (url === window.location.pathname + window.location.search || isCrmPath(window.location.pathname)) return; // (they've gone to the CRM: something here finished late, and the address isn't Kanbo's any more)
     try {
       if (mode === "push" && !pushedThisTickRef.current) {
         // the entry you're leaving remembers how far down you were
@@ -1099,7 +1105,7 @@ export default function App() {
   // Back / Forward: follow the address. Overlays close; the task panel stays.
   useEffect(() => {
     const onPop = () => {
-      if (!shellShownRef.current) return;
+      if (!shellShownRef.current || isCrmPath(window.location.pathname)) return; // (Back into the CRM is Root's)
       const params = new URLSearchParams(window.location.search);
       const wsId = workspaceRef.current;
       const r = normaliseRoute(routeOf(window.location.pathname, window.location.search) ?? { view: "plan" }, { personal: wsId === null, guest: roleIn(wsId) === "guest" });
@@ -1411,6 +1417,7 @@ export default function App() {
   useEffect(() => { if (!store.configured) void refreshCalendar(); }, [refreshCalendar]);
 
   const connectCalendar = useCallback(async (provider: CalProvider) => {
+    takeConnectFrom(undefined, "calendar"); // this trip starts here, not in the CRM
     try {
       // the provider sends the browser back here (?calendar=finish) and the app finishes the connection
       const url = await store.getCalendarAuthUrl(provider, { finishInApp: true });
@@ -1428,8 +1435,13 @@ export default function App() {
   // everyone else doesn't see a door they can't open yet.
   const [mailOn, setMailOn] = useState(!store.configured);
   mailKeysRef.current = mailOn;
+  // the CRM (0062) is offered while its database update is in (as this browser last heard, until the answer comes); Kanbo's
+  // own admin sees the way in before that
+  const [crmOn, setCrmOn] = useState(() => !store.configured || crmHeard() === "on");
+  crmKeysRef.current = crmOn;
   const [mailKey, setMailKey] = useState(0);
   const connectMail = useCallback(async (hint?: string) => {
+    takeConnectFrom(); // this trip starts here: a note the CRM left on an unfinished one doesn't count
     try {
       const { mailApi } = await import("./lib/mail/mailApi");
       window.location.href = await mailApi.connectUrl("google", hint);
@@ -1440,6 +1452,7 @@ export default function App() {
   }, [toastError]);
   /** This address's Google calendar, straight to that account (after adding its mail). */
   const connectCalendarFor = useCallback(async (email: string) => {
+    takeConnectFrom(undefined, "calendar");
     try { window.location.href = await store.getCalendarAuthUrl("google", { finishInApp: true, hint: email }); }
     catch (e) { reportError(e); toastError(e instanceof Error ? e.message : "Couldn't start the connection."); }
   }, [toastError]);
@@ -1499,10 +1512,22 @@ export default function App() {
     if (asked) openCaptureRef.current();
   }, [tasks]);
 
+  // a link to one of the settings (/today?settings=notifications, from the CRM's account menu): open over the page; or to
+  // a new workspace (/today?workspace=new, from the CRM, which needs one)
+  const settingsLinkDone = useRef(false);
+  useEffect(() => {
+    if (settingsLinkDone.current || tasks === null) return;
+    settingsLinkDone.current = true;
+    const section = takeSettingsLink();
+    if (section) openSettingsRef.current(section);
+    if (takeNewWorkspaceLink()) setNewWorkspaceOpen("crm");
+  }, [tasks]);
+
   // a push notification clicked while Kanbo is open routes here, in place: a task opens
   // like the ?task= deep link, anything else (Today) is a route
   useEffect(() => listenForPushMessages((path) => {
     const u = new URL(path, window.location.origin);
+    if (isCrmPath(u.pathname)) { switchArea(path); return; } // the CRM's: over there, in place (it reads ?ws= itself)
     const tid = u.searchParams.get("task");
     if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
     const t = (tasksRef.current ?? []).find((x) => x.id === tid);
@@ -1523,9 +1548,11 @@ export default function App() {
       const qs = params.toString();
       window.history.replaceState({}, "", window.location.pathname + (qs ? "?" + qs : ""));
     }
+    const from = cal ? takeConnectFrom(undefined, "calendar") : null; // set off from the CRM? that's where they go back to
     if (cal === "finish") {
       if (!state || !code) toastError("Couldn't connect that calendar. Please try again.");
       else store.finishCalendarConnect(state, code).then(({ provider, accountEmail, replaced }) => {
+        if (from) { window.location.replace(from); return; }
         const kind = provider === "microsoft" ? "Outlook" : "Google";
         toastSuccess(`${kind} calendar connected${accountEmail ? ` (${accountEmail})` : ""}`);
         // (a server before Kanbo's calendar update keeps one account of each kind)
@@ -1557,6 +1584,32 @@ export default function App() {
       .then((a) => { if (live) setMailOn(a.length > 0); }, () => { if (live) setMailOn(false); });
     return () => { live = false; };
   }, [authUserId, profile?.isAdmin, profile?.suspended]);
+
+  useEffect(() => {
+    if (!store.configured || !authUserId) return;
+    if (profile?.isAdmin && profile.suspended !== true) { setCrmOn(true); return; }
+    let live = true;
+    import("./lib/crmReady").then(({ crmReady }) => crmReady()).then((on) => { if (live) setCrmOn(on); }, () => { /* offline: asked again next time */ });
+    return () => { live = false; };
+  }, [authUserId, profile?.isAdmin, profile?.suspended]);
+  // "Add to CRM" on an email: whose CRM it opens, once Mail's open and the database has said they may add people there
+  const [crmForMail, setCrmForMail] = useState<string | null>(null);
+  const inMail = route.view === "mail", crmPlaces = workspaces.map((w) => w.id).filter((id): id is string => !!id && roleIn(id) !== "guest").join(",");
+  useEffect(() => {
+    if (!inMail || !crmOn) return;
+    let live = true;
+    import("./lib/crmHandover").then((m) => m.crmToAddTo(workspace, crmPlaces ? crmPlaces.split(",") : [])).then((ws) => { if (live) setCrmForMail(ws); }, () => { /* offline: not offered */ });
+    return () => { live = false; };
+  }, [inMail, crmOn, workspace, crmPlaces]);
+  // what Kanbo's own pages say about each CRM here: which projects are its, and how many of its notifications are waiting.
+  // Asked once Kanbo has read its own data (each time it does), and never where there's no CRM or it isn't theirs
+  const [crms, setCrms] = useState<CrmsHere>({});
+  useEffect(() => {
+    if (!crmOn || !crmPlaces) return;
+    let live = true;
+    import("./lib/crmInKanbo").then((m) => m.crmsHere(wsMembers)).then((c) => { if (live && c) setCrms(c); }, () => { /* offline: as it was */ });
+    return () => { live = false; };
+  }, [crmOn, crmPlaces, wsMembers]);
 
   // back from LinkedIn with your photo (?photo=finish): finish it as whoever is signed in
   useEffect(() => {
@@ -1590,9 +1643,11 @@ export default function App() {
     ["mail", "mail_state", "mail_code"].forEach((k) => params.delete(k));
     const qs = params.toString();
     window.history.replaceState({}, "", window.location.pathname + (qs ? "?" + qs : ""));
+    const from = takeConnectFrom(); // set off from the CRM? that's where they go back to
     setRoute({ view: "mail" }, { replace: true });
     if (m !== "finish" || !state || !code) { toastError("Couldn't connect that mailbox. Please try again."); return; }
     import("./lib/mail/mailApi").then(({ mailApi }) => mailApi.finish(state, code)).then(async ({ accountEmail }) => {
+      if (from) { window.location.replace(from); return; }
       toastSuccess(`Gmail connected${accountEmail ? ` (${accountEmail})` : ""}`);
       setMailKey((k) => k + 1);
       setMailOn(true);
@@ -1778,7 +1833,7 @@ export default function App() {
     const me = userIdRef.current;
     const asked = raw.assigneeId === "m-self" ? me : raw.assigneeId;
     const wsHere = projectWs(raw.projectId) ?? raw.workspaceId ?? null;
-    if (!asked || asked === me || !wsHere || !accessOn(workspacesRef.current.find((w) => w.id === wsHere))) return { task: raw };
+    if (!asked || asked === me || !wsHere || !narrowed(workspacesRef.current.find((w) => w.id === wsHere), raw.projectId)) return { task: raw };
     if (!cantBeGiven(ctx ?? accessNow(), wsHere, asked, raw.projectId)) return { task: raw };
     return { task: { ...raw, assigneeId: me }, blind: asked };
   }, [accessNow]);
@@ -2011,7 +2066,7 @@ export default function App() {
         // 0058: a rule never hands a task to someone who can't see its project (made before it narrowed, or
         // before the switch went on): the server would refuse the whole save, every time the rule runs
         const ws = next.workspaceId ?? projectWs(next.projectId);
-        if (ws && a.value !== userIdRef.current && accessOn(workspacesRef.current.find((w) => w.id === ws))) {
+        if (ws && a.value !== userIdRef.current && narrowed(workspacesRef.current.find((w) => w.id === ws), next.projectId)) {
           const ctx = accessNow();
           if (cantBeGiven(ctx, ws, a.value, next.projectId)) {
             const now = Date.now();
@@ -2049,7 +2104,12 @@ export default function App() {
     spawnedRef.current.set(t.id, rows[0].id);
     rows.forEach((r, i) => {
       const created = persistTask({ ...r, subtasks: [] }, { log: false, notify: false });
-      if (i === 0) copyChecklist(created, t.subtasks.map((s) => ({ ...s, done: false })));
+      if (i === 0) {
+        copyChecklist(created, t.subtasks.map((s) => ({ ...s, done: false })));
+        // (0062) and about the same people, companies and deals in the CRM
+        const ws = t.workspaceId;
+        if (ws && crmKeysRef.current) import("./lib/crmInKanbo").then((m) => m.carryAbout(ws, t.id, created), () => { /* offline */ });
+      }
     });
   }, [persistTask, copyChecklist]);
   /** Take back the occurrence spawned when `id` was completed here. True when it was removed. */
@@ -2110,7 +2170,7 @@ export default function App() {
    *  drop out. Changes `patch`; says what it did. */
   const accessRetarget = useCallback((prev: Task, patch: Partial<Task>): string | null => {
     const toWs = "workspaceId" in patch ? patch.workspaceId ?? null : prev.workspaceId ?? projectWs(prev.projectId);
-    if (!toWs || !accessOn(workspacesRef.current.find((w) => w.id === toWs))) return null;
+    if (!toWs || !narrowed(workspacesRef.current.find((w) => w.id === toWs), patch.projectId ?? prev.projectId)) return null;
     const ctx = accessNow(), me = userIdRef.current;
     const toProject = patch.projectId ?? prev.projectId;
     const moved = toProject !== prev.projectId || toWs !== (prev.workspaceId ?? null);
@@ -3479,9 +3539,11 @@ export default function App() {
     setWorkspace(w.id);
     return w;
   }, [toastError, noteCreated]);
-  const createWorkspace = useCallback(async (name: string, start?: WorkspaceStart) => {
+  const createWorkspace = useCallback(async (name: string, start?: WorkspaceStart, forCrm?: boolean) => {
     const w = await makeWorkspace(name);
     if (!w) return;
+    // (made for the CRM, and nothing in Kanbo to look at yet: back to what they were opening)
+    if (!start && forCrm && w.id) { switchArea(`/crm?ws=${w.id}`); return; }
     if (!start || !w.id) { setRoute({ view: "team" }); return; }
     if ("pack" in start) {
       // you own it, so everything the pack sets up is yours to create (the dialog shows what it made)
@@ -3941,7 +4003,7 @@ export default function App() {
     // 0058: who can see a task's project once it's there (project access on)
     canSee: (userId, t) => {
       const ws = t.workspaceId ?? projectWs(t.projectId);
-      if (!ws || !accessOn(workspacesRef.current.find((w) => w.id === ws))) return true;
+      if (!ws || !narrowed(workspacesRef.current.find((w) => w.id === ws), t.projectId)) return true;
       const ctx = accessNow();
       return !accessRoleOf(ctx, ws, userId) || rankFor(ctx, userId, ws, t.projectId) >= 1;
     },
@@ -4496,7 +4558,9 @@ export default function App() {
   const personal = workspace === null;
   // "Add your photo": anyone signed in without one, once nothing else is open; a new account can't put it off
   const photoRequired = photoNewAccount(auth.user?.createdAt);
-  const photoOpen = store.configured && !!authUserId && !!profile && !profile.avatarUrl && !gated
+  // (here from the CRM to make a workspace: nothing that greets a new account gets in the way of that)
+  const forCrm = newWorkspaceOpen === "crm";
+  const photoOpen = store.configured && !!authUserId && !!profile && !profile.avatarUrl && !gated && !forCrm
     && !welcomeOpen && !onboardOpen && !settingsOpen && !pairPrompt && !slackLinkToken && !emailConfirm && !detailId
     && !tourWanted && !(shouldAutoStartTour(onboarding, { isNewAccount }) && !onboarding.tour?.done && !onboarding.tour?.skipped)
     && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
@@ -4510,9 +4574,11 @@ export default function App() {
   const detailReadOnly = !!detailTask && detailRank < 3;
   const detailProject = detailTask ? projects.find((p) => p.id === detailTask.projectId) : undefined;
   const detailGated = !!detailTask?.workspaceId && accessOn(workspaces.find((w) => w.id === detailTask.workspaceId));
-  const detailPeople = detailTask && detailGated && detailProject ? accessPeople(detailProject.id, accessCtx).map((m) => m.userId!) : undefined;
+  // (who can see it: with project access on, or the CRM's own project, which guests never see)
+  const detailNarrowed = !!detailTask?.workspaceId && narrowed(workspaces.find((w) => w.id === detailTask.workspaceId), detailTask.projectId);
+  const detailPeople = detailTask && detailNarrowed && detailProject ? accessPeople(detailProject.id, accessCtx).map((m) => m.userId!) : undefined;
   // (an approval's reviewers comment on it: never a viewer, D10)
-  const detailReviewers = detailTask && detailGated && detailProject ? accessPeople(detailProject.id, accessCtx, 2).map((m) => m.userId!) : undefined;
+  const detailReviewers = detailTask && detailNarrowed && detailProject ? accessPeople(detailProject.id, accessCtx, 2).map((m) => m.userId!) : undefined;
   const detailAudience = detailGated && detailProject && visibilityOf(detailProject) !== "workspace" ? `Only people on ${detailProject.name} can see this.` : undefined;
   // (0058's containment rule: Notion is for Whole workspace projects while project access is on)
   const detailNotionClosed = !!detailGated && !!detailProject && visibilityOf(detailProject) !== "workspace";
@@ -4522,7 +4588,7 @@ export default function App() {
   const openProject = route.view === "project" && route.projectId ? getProject(route.projectId) : undefined;
   // a project you can view but not change (0058): its page reads like a guest's
   const projRO = activeReadOnly || (!!openProject && projectRank(openProject.id, accessCtx) < 3);
-  const openGated = !!openProject?.workspaceId && accessOn(workspaces.find((w) => w.id === openProject.workspaceId));
+  const openGated = !!openProject?.workspaceId && narrowed(workspaces.find((w) => w.id === openProject.workspaceId), openProject.id);
   // who can be assigned or asked on this project (everyone here while project access is off)
   const projectPeople = openProject && openGated ? (() => { const ids = new Set(accessPeople(openProject.id, accessCtx).map((m) => m.userId)); return (ps: { id: string; name: string }[]) => ps.filter((x) => ids.has(x.id)); })() : (ps: { id: string; name: string }[]) => ps;
   // (All businesses: yours in every workspace)
@@ -4616,10 +4682,10 @@ export default function App() {
   // 0058 (project access on): what Ask may not propose — changes to work you can only view, and a task
   // for someone who can't see its project (the apply would refuse both, lib/askActions)
   const askViewOnly = wsGated ? wsProjects.filter((p) => viewOnlyProjects.has(p.id)).map((p) => p.id) : [];
-  const unseenDeps = [wsGated, workspace, currentUserId, projects, workspaces, wsMembers, projectMembers];
+  const unseenDeps = [wsGated, workspace, currentUserId, projects, workspaces, wsMembers, projectMembers, crms];
   if (unseenDeps.some((d, i) => d !== askUnseenRef.current.deps[i])) {
     const value: Record<string, string[]> = {};
-    if (wsGated && workspace) for (const p of wsProjects) {
+    if (workspace) for (const p of wsProjects) if (wsGated || narrowed(null, p.id)) {
       const blind = assignees.filter((a) => a.id !== currentUserId && !!accessRoleOf(accessCtx, workspace, a.id) && rankFor(accessCtx, a.id, workspace, p.id) < 1).map((a) => a.id);
       if (blind.length) value[p.id] = blind;
     }
@@ -4628,7 +4694,7 @@ export default function App() {
   const askUnseen = askUnseenRef.current.value;
   const askKey = JSON.stringify([dayKey, currentUserId, assignees, askProjects, askGoals, askViewOnly, askUnseen]);
   if (askContextRef.current?.key !== askKey) askContextRef.current = { key: askKey, value: { today: dayKey, me: currentUserId, members: assignees, projects: askProjects, goals: askGoals,
-    ...(wsGated ? { viewOnly: askViewOnly, unseen: askUnseen } : {}) } };
+    ...(wsGated || Object.keys(askUnseen).length ? { viewOnly: askViewOnly, unseen: askUnseen } : {}) } };
   const askContext = askContextRef.current.value;
   const wsRules = automationRules.filter((r) => wsProjects.some((p) => p.id === r.projectId));
   const wsForms = forms.filter((f) => wsProjects.some((p) => p.id === f.projectId));
@@ -4669,7 +4735,7 @@ export default function App() {
   // (0058: who can be given a task in a project, as every other picker offers: a rule's, Paste notes → tasks)
   const ruleMembers = (pid: string) => {
     const p = projects.find((x) => x.id === pid);
-    if (!p?.workspaceId || !accessOn(workspaces.find((w) => w.id === p.workspaceId))) return assignees;
+    if (!p?.workspaceId || !narrowed(workspaces.find((w) => w.id === p.workspaceId), pid)) return assignees;
     const ids = new Set(accessPeople(pid, accessCtx).map((m) => m.userId));
     return assignees.filter((m) => ids.has(m.id));
   };
@@ -4935,7 +5001,8 @@ export default function App() {
       case "mail": return <MailView key={mailKey} onConnect={connectMail} dark={resolvedTheme === "dark"}
         calendarEmails={calConnections.filter((c) => c.provider === "google").map((c) => c.accountEmail)}
         onAddCalendar={store.configured ? connectCalendarFor : undefined}
-        onMakeTask={activeReadOnly ? undefined : (title, description) => { quickAddTask({ title, description }); toastSuccess("Task made from the email"); }} />;
+        onMakeTask={activeReadOnly ? undefined : (title, description) => { quickAddTask({ title, description }); toastSuccess("Task made from the email"); }}
+        onAddToCrm={crmOn && crmForMail ? (who) => { void import("./lib/crmHandover").then((m) => { m.handOver(who); switchArea(`/crm/o/people?ws=${crmForMail}`); }); } : undefined} />;
       case "inbox": return <InboxView key={biz.all ? "all" : "one"} activity={biz.all ? biz.inbox : scopedActivity} tasks={biz.all ? biz.liveSeen : allSeen} onOpen={setDetailId} onArchive={archiveActivity} onClearAll={clearInbox} onNewCount={setInboxLiveNew}
         currentUserId={currentUserId} members={biz.all ? biz.people : assignees} readOnly={biz.all ? false : activeReadOnly}
         archived={biz.all ? [...archivedHereRef.current.values()].map((p) => p.item).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : inboxArchived} onUnarchive={unarchiveInbox}
@@ -5109,7 +5176,7 @@ export default function App() {
 
   // App keeps the open project valid (its route guard), so the Sidebar's own guard stays off
   const sidebar = (
-    <Sidebar mailOn={mailOn} route={route} setRoute={setRoute} workspace={workspace} setWorkspace={switchWorkspace} workspaces={workspaces} onNewWorkspace={() => setNewWorkspaceOpen(true)} focus={focus} openFocus={openFocus} tasks={biz.all ? biz.liveRows : allTasks} projects={projects} inboxCount={inboxNew} wsSignals={biz.signals}
+    <Sidebar mailOn={mailOn} crmOn={crmOn} crmUnread={crms[workspace ?? crmPlaces.split(",")[0]]?.unread} route={route} setRoute={setRoute} workspace={workspace} setWorkspace={switchWorkspace} workspaces={workspaces} onNewWorkspace={() => setNewWorkspaceOpen(true)} focus={focus} openFocus={openFocus} tasks={biz.all ? biz.liveRows : allTasks} projects={projects} inboxCount={inboxNew} wsSignals={biz.signals}
       currentUserId={currentUserId} currentUser={currentUser} onSignOut={auth.configured ? auth.signOut : undefined} onOpenSettings={() => openSettings()} onNewProject={() => setNewProjectOpen(true)} onDeleteProject={(id) => setDeleteProjectId(id)} onArchiveProject={(id) => setProjectArchived(id, true)} onRestoreProject={(id) => setProjectArchived(id, false)}
       subscription={subscription} onUpgrade={() => setUpgradeOpen(true)} onManageBilling={manageBilling}
       // 0048: the Views group (pinned saved views, live counts); tasks dropped on a project row move there, on Today plan it
@@ -5230,7 +5297,7 @@ export default function App() {
         onImport={(rows) => { if (!importTasks(rows)) return false; rollout.noteImport(rows.length); }} /></Deferred>
 
       {/* tasks and projects from every workspace (like Search); opening a project elsewhere switches to its workspace */}
-      <Deferred when={cmdOpen}><CommandPalette mailOn={mailOn} open={cmdOpen} onClose={() => setCmdOpen(false)} tasks={seen} onOpenTask={setDetailId}
+      <Deferred when={cmdOpen}><CommandPalette mailOn={mailOn} crmOn={crmOn} open={cmdOpen} onClose={() => setCmdOpen(false)} tasks={seen} onOpenTask={setDetailId}
         goals={goalFlow.goals} onOpenGoal={openGoal}
         projects={projects} workspaces={workspaces} canCreateProject={!activeReadOnly} canSeeGroup={biz.group}
         onOpenProject={(id) => {
@@ -5298,6 +5365,7 @@ export default function App() {
             docked={docked && !isMobile} onStartFocus={focusTask} onOpenProject={(pid) => setRoute({ view: "project", projectId: pid })}
             onSaveAsTemplate={(id) => setSaveTemplateFor(id)}
             goalRow={(t) => <GoalServesRow goals={goalFlow.forTask(t)} reads={goalFlow.reads} today={KANBO_TODAY} onOpen={openGoal} />}
+            crm={crms[detailTask?.workspaceId ?? ""]}
             onOpenEmailSettings={() => openSettings("email")} />
           </Suspense>
         </ErrorBoundary>
@@ -5305,7 +5373,7 @@ export default function App() {
       {/* suggestions are yours; the task you chose to focus on (anyone's) is always included */}
       {focusOpen && <Suspense fallback={null}><FocusMode focus={focus} tasks={focus.taskId && !myTasks.some((t) => t.id === focus.taskId) ? [...myTasks, ...seen.filter((t) => t.id === focus.taskId)] : myTasks} onClose={() => setFocusOpen(false)} onOpenTask={(id) => { setFocusOpen(false); setDetailId(id); }} /></Suspense>}
       <Deferred when={newTaskOpen}><NewTaskModal open={newTaskOpen} onClose={() => { setNewTaskOpen(false); setNewTaskTemplate(null); }} onCreate={createTask} onCreateTag={createTag} onDeleteTag={deleteTag} projects={wsEditable} allTags={tags} members={wsMembers} currentUserId={currentUserId}
-        canSee={wsGated ? (u, pid) => { const w = projectWs(pid); return !w || rankFor(accessCtx, u, w, pid) >= 1; } : undefined} defaultStatus={newTaskStatus}
+        canSee={wsGated || crms[workspace ?? ""] ? (u, pid) => { const w = projectWs(pid); return !w || rankFor(accessCtx, u, w, pid) >= 1; } : undefined} defaultStatus={newTaskStatus}
         defaultProjectId={newTaskProjectId && wsEditable.some((p) => p.id === newTaskProjectId) ? newTaskProjectId : undefined}
         tagUsage={(id) => seen.filter((t) => t.tags.includes(id)).length}
         // 0048 templates: "/" or Template ▾ in the form, the library's "Use template", the whole plan through App's create paths
@@ -5320,9 +5388,9 @@ export default function App() {
       {/* one first-run dialog at a time: the name step (Welcome) first, then the tour */}
       {/* (tourAvailable: the TourHost below is mounted when a tour is asked for, so the sheet hands over to it) */}
       {/* (0057: it asks who Kanbo is for; a team's pack and import open on their own sheets while it steps aside) */}
-      <Deferred when={onboardOpen && !welcomeOpen}><OnboardingModal open={onboardOpen && !welcomeOpen && !rollout.onboardingAside} profile={profile} workspaceId={workspace} onSaveProfile={saveProfile} onCreateProject={createProject} onFinish={finishOnboarding}
+      <Deferred when={onboardOpen && !welcomeOpen}><OnboardingModal open={onboardOpen && !welcomeOpen && !rollout.onboardingAside && !forCrm} profile={profile} workspaceId={workspace} onSaveProfile={saveProfile} onCreateProject={createProject} onFinish={finishOnboarding}
         onGoToday={() => setRoute({ view: "plan" })} tourAvailable team={rollout.teamStart} /></Deferred>
-      <Deferred when={newWorkspaceOpen}><NewWorkspaceModal open={newWorkspaceOpen} onClose={() => setNewWorkspaceOpen(false)} onCreate={createWorkspace} packs={newWorkspacePacks} /></Deferred>
+      <Deferred when={!!newWorkspaceOpen}><NewWorkspaceModal open={!!newWorkspaceOpen} onClose={() => setNewWorkspaceOpen(false)} onCreate={(name, start) => createWorkspace(name, start, forCrm)} packs={newWorkspacePacks} /></Deferred>
       {/* 0047: plan a project with Kanbo (loaded the first time it's opened) */}
       {planner && (() => {
         const planProject = planner.mode === "append" ? projects.find((p) => p.id === planner.projectId) ?? null : null;
@@ -5330,7 +5398,7 @@ export default function App() {
         // 0058: with project access on, Kanbo's plan gives work only to people who can see the project: adding to
         // one, its people; a new one that starts Members only or Private takes on the people it gives work to
         const planWsRow = workspaces.find((w) => w.id === planWs);
-        const planAccess = planWs && accessOn(planWsRow) ? {
+        const planAccess = planWs && narrowed(planWsRow, planProject?.id) ? {
           canSee: planProject ? (u: string) => rankFor(accessCtx, u, planWs, planProject.id) >= 1 : undefined,
           addPeople: !planProject && (planWsRow?.projectAccess?.defaultVisibility ?? "workspace") !== "workspace",
           canAssign: (p: Project, u: string) => {
@@ -5353,7 +5421,7 @@ export default function App() {
           </ErrorBoundary>
         );
       })()}
-      <Deferred when={welcomeOpen}><WelcomeModal open={welcomeOpen} onClose={dismissWelcome}
+      <Deferred when={welcomeOpen}><WelcomeModal open={welcomeOpen && !forCrm} onClose={dismissWelcome}
         canSkip={!!((profile?.firstName?.trim()) || (profile?.lastName?.trim()))}
         onSaveProfile={(firstName, lastName) => saveProfile({ firstName, lastName, pronouns: profile?.pronouns ?? "" })}
         name={currentUser?.name && !currentUser.name.includes("@") ? currentUser.name : undefined}
@@ -5378,7 +5446,7 @@ export default function App() {
         momentum={{ prefs: onboarding.momentum, onChange: saveMomentum }}
         appearance={appearance} onChangeAppearance={setAppearance}
         theme={theme} onChangeTheme={setTheme}
-        section={settingsSection} onSection={setSettingsSection} isAdmin={canWorkspaceSettings} isGuest={activeReadOnly}
+        section={settingsSection} onSection={setSettingsSection} isAdmin={canWorkspaceSettings} isGuest={activeReadOnly} noCrm={!crmPlaces}
         renderWorkspace={canWorkspaceSettings ? () => (
           <>
             {/* 0053: the day project updates are due here (before the workspace's own details, which end with Close workspace) */}
@@ -5387,7 +5455,7 @@ export default function App() {
             <ProjectAccessPanel workspace={workspaces.find((w) => w.id === workspace)} ctx={accessCtx} onChange={setWorkspaceAccess} tasks={tasks ?? []}
               loadNotionBlockers={loadNotionBlockers}
               nameOf={(id) => getMember(id)?.name || wsMembers.find((m) => m.userId === id)?.name} />
-            <WorkspaceSettingsPanel workspace={workspace} workspaces={workspaces} myRole={myRole} currentUserId={currentUserId}
+            <WorkspaceSettingsPanel workspace={workspace} workspaces={workspaces} myRole={myRole} currentUserId={currentUserId} crm={!!crms[workspace ?? ""]}
               onUpdateWorkspace={updateWorkspace} onUploadLogo={uploadWorkspaceLogo} onDeleteWorkspace={deleteWorkspace} onNewWorkspace={() => setNewWorkspaceOpen(true)} />
             {/* 0047: Settings › Workspace › History (who did what here; owners and admins see everyone's) */}
             {workspace && (
@@ -5505,7 +5573,7 @@ export default function App() {
       <DragLayer getTaskTitle={(id) => (seenRef.current ?? []).find((t) => t.id === id)?.title} />
       {/* 0048 the guided tour: mounted while one can run (a new account, part-way through, or asked for from Help or the
           first-run sheet); its coach marks sit above the task panel and below dialogs, ⌘K and toasts */}
-      {(tourWanted || shouldAutoStartTour(onboarding, { isNewAccount })) && profile?.suspended !== true && (
+      {(tourWanted || shouldAutoStartTour(onboarding, { isNewAccount })) && !forCrm && profile?.suspended !== true && (
         <ErrorBoundary inline floating name="tour">
           <Suspense fallback={null}>
             <TourHost role={tourRole} onboarding={onboarding} onChange={changeOnboarding} isNewAccount={isNewAccount}
@@ -5517,7 +5585,7 @@ export default function App() {
       )}
       {/* one time, for people who knew the old layout: where everything went (out of
           the way while a task panel is open, where the card would sit on its composer) */}
-      {knewOldLayout && !onboardOpen && !welcomeOpen && <WhatMoved isMobile={isMobile} hidden={!!detailId} onShowMe={() => openPalette()} />}
+      {knewOldLayout && !onboardOpen && !welcomeOpen && !forCrm && <WhatMoved isMobile={isMobile} hidden={!!detailId} onShowMe={() => openPalette()} />}
     </div>
   );
 }

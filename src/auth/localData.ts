@@ -14,6 +14,7 @@
      signing out (signed out in another tab, or it expired).
    - clearLocalUserData() runs on an explicit sign-out.
    ============================================================ */
+import { clearCrmData } from "../lib/crmLocal";
 import { offlineQueue, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
 import { NEEDS_PASSWORD_KEY } from "./authLinks";
@@ -110,6 +111,9 @@ export function claimLocalData(uid: string): boolean {
   const pageOwner = tabOwner;
   const memOwner = pageOwner ?? storeOwner;
   tabOwner = uid;
+  // what the CRM keeps in this tab goes with whoever was here; what it keeps on the device, once the device is someone else's
+  if (memOwner && memOwner !== uid) clearCrmData("tab");
+  if (storeOwner && storeOwner !== uid) clearCrmData();
 
   // 1. This tab's queue holds someone else's edits: take them out of the
   //    queue before anything else can fail, so they never replay as `uid`.

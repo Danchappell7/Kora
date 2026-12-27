@@ -197,12 +197,18 @@ describe("sign-out on a shared device", () => {
     sessionStorage.setItem("kanbo-draft:u1:t1", "half a comment");
     sessionStorage.setItem("kanbo-unsaved:u1:t1:description", "half a description");
     sessionStorage.setItem("kanbo-something-else", "kept");
+    localStorage.setItem("kanbo-crm-drafts", "a half-written email");
+    sessionStorage.setItem("kanbo-crm-chat:ws:u1", "what they asked");
+    localStorage.setItem("kanbo-crm-theme", "dark");
     fireEvent.click(screen.getByText("sign out"));
     await waitFor(() => expect(nav.restart).toHaveBeenCalled());
     expect(h.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(sessionStorage.getItem("kanbo-draft:u1:t1")).toBeNull();
     expect(sessionStorage.getItem("kanbo-unsaved:u1:t1:description")).toBeNull();
     expect(sessionStorage.getItem("kanbo-something-else")).toBe("kept");
+    expect(localStorage.getItem("kanbo-crm-drafts")).toBeNull();
+    expect(sessionStorage.getItem("kanbo-crm-chat:ws:u1")).toBeNull();
+    expect(localStorage.getItem("kanbo-crm-theme")).toBe("dark");
   });
 
   it("doesn't ask about unsynced edits once the account no longer exists", async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { ToastProvider } from "../Toast";
 import { MailView } from "./MailView";
 import { resetDemoMail } from "../../lib/mail/demoMail";
@@ -83,6 +83,19 @@ describe("Mail", () => {
     expect(onMakeTask).toHaveBeenCalledWith("Quarterly update — draft numbers", expect.stringContaining("From Leo Brandt <leo@finchcapital.vc>"));
     expect(onMakeTask.mock.calls[0][1]).toContain("https://mail.google.com/mail/u/you%40northwind.studio/#all/e1f2a3b4c5d6");
     expect(JSON.parse(localStorage.getItem("kanbo-mail-splits")!)["demo-mail-work"][0]).toMatchObject({ name: "Investor updates", query: "quarterly" });
+  });
+
+  it("offers to add who it's with to the CRM, only where there's one they may add to", async () => {
+    const onAddToCrm = vi.fn();
+    renderMail({ onAddToCrm });
+    fireEvent.click(await screen.findByText("Kick-off next week"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add to CRM" }));
+    expect(onAddToCrm).toHaveBeenCalledWith({ name: "Maya Okafor", email: "maya@harbourlane.co" });
+    cleanup();
+    renderMail();
+    fireEvent.click(await screen.findByText("Kick-off next week"));
+    expect(await screen.findByRole("button", { name: "Make a task" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add to CRM" })).not.toBeInTheDocument();
   });
 
   it("offers this mailbox's calendar when it isn't in Kanbo, and not when it is", async () => {

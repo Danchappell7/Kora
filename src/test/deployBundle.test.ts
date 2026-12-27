@@ -8,7 +8,9 @@ import { bundle, verifySelect } from "../../scripts/bundle-migrations.mjs";
 import m0058 from "../../supabase/migrations/0058_project_access.sql?raw";
 import upTo57 from "../../supabase/deploy/0051-0057_one_paste.sql?raw";
 import upTo58 from "../../supabase/deploy/0051-0058_one_paste.sql?raw";
+import crm from "../../supabase/deploy/crm_one_paste.sql?raw";
 import doc from "../../DEPLOYMENT.md?raw";
+import config from "../../supabase/config.toml?raw";
 
 const BUNDLES: Array<[string, string, string]> = [
   ["0051", "0057", upTo57],
@@ -34,6 +36,41 @@ describe("supabase/deploy one-paste bundles", () => {
       expect(/^\s*(begin|commit|rollback)\s*;/im.test(sql)).toBe(false);
     });
   }
+
+  it("the CRM's paste is 0062 and its every-minute job, made from today's files, in one go with one check", () => {
+    expect(crm === bundle("0062", "0062", "crm")).toBe(true);
+    expect(crm).toContain("-- >>>>>>>>>> 0062_crm.sql");
+    expect(crm).toContain("functions/v1/crm?action=tick");
+    expect(crm.trimEnd().endsWith(`) m) as "not true";`)).toBe(true);
+    expect(/^\s*(begin|commit|rollback)\s*;/im.test(crm)).toBe(false);
+    // the dashboard refuses a paste of about a megabyte
+    expect(crm.length).toBeLessThan(900_000);
+    expect(doc).toContain("pbcopy < ~/Downloads/kora-app/supabase/deploy/crm_one_paste.sql");
+  });
+
+  it("the CRM's step deploys every function whose code knows about the CRM, each checking sign-ins as it does already", () => {
+    const code = import.meta.glob("../../supabase/functions/**/*.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    /** a function's own file and everything it's built from */
+    const parts = (file: string, seen = new Set<string>()): Set<string> => {
+      if (seen.has(file) || code[file] === undefined) return seen;
+      seen.add(file);
+      for (const m of code[file].matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)) parts(join(file, m[1]), seen);
+      return seen;
+    };
+    const join = (from: string, to: string) => {
+      const at = from.replace("../../", "").split("/").slice(0, -1);
+      for (const p of to.split("/")) { if (p === "..") at.pop(); else if (p !== ".") at.push(p); }
+      return `../../${at.join("/")}`;
+    };
+    const names = Object.keys(code).map((f) => /functions\/([a-z-]+)\/index\.ts$/.exec(f)?.[1]).filter((f): f is string => !!f);
+    const knows = names.filter((f) => [...parts(`../../supabase/functions/${f}/index.ts`)].some((p) => /\bcrm_/.test(code[p])))
+      .filter((f) => !f.startsWith("email-"));                      // (Email in Kanbo's two are first deployed by its own step, 21)
+    expect(knows.length).toBeGreaterThan(5);
+    const step = doc.slice(doc.indexOf("\n### Step 24:")).split("\n---")[0], done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)];
+    expect(done.map((m) => m[1]).sort()).toEqual(knows.sort());
+    for (const [, f, open] of done) expect([f, !open]).toEqual([f, new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = true`).test(config)]);
+    expect(step).toContain(`**Deploy ${["six", "seven", "eight", "nine", "ten"][done.length - 6]} functions**`);
+  });
 
   it("a VERIFY select ends at its semicolon, so notes written after it (as in 0058) don't break the final check", () => {
     const sel: string = verifySelect(m0058, "0058_project_access.sql");

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayGroup, emailSrcDoc, hasRemoteContent, listTime, replyTargets, stripActive, textToHtml } from "./mailFrame";
+import { dayGroup, emailSrcDoc, hasRemoteContent, listTime, otherPerson, replyTargets, stripActive, textToHtml } from "./mailFrame";
 import { toAccount, toMessage, toThreadRow } from "./mailApi";
 
 describe("showing an email", () => {
@@ -10,6 +10,13 @@ describe("showing an email", () => {
     expect(doc).toMatch(/img-src data: cid:;/);
     expect(emailSrcDoc({ html: "<p>Hi</p>", text: "" }, { images: true, dark: false })).toMatch(/img-src data: cid: https: http:;/);
     expect(doc).toContain('<meta name="referrer" content="no-referrer">');
+  });
+  it("plain text in dark mode is light on dark: the frame says it's dark, or the browser paints it white", () => {
+    expect(emailSrcDoc({ html: "", text: "Hi" }, { images: false, dark: true })).toMatch(/html\{color-scheme:dark\}body\{[^}]*background:transparent;color:#e8e8ea/);
+    for (const doc of [emailSrcDoc({ html: "", text: "Hi" }, { images: false, dark: false }), emailSrcDoc({ html: "<p>Hi</p>", text: "" }, { images: false, dark: true })]) {
+      expect(doc).not.toContain("color-scheme");
+      expect(doc).toMatch(/background:#ffffff;color:#1c1c1e/);
+    }
   });
   it("strips scripts, frames, forms, bases and refreshes", () => {
     const out = stripActive('<script>alert(1)</script><p>ok</p><iframe src="x"></iframe><form action="x"><input></form><base href="https://evil"><meta http-equiv="refresh" content="0;url=https://evil"><SCRIPT src=x>');
@@ -37,6 +44,15 @@ describe("replying", () => {
   });
   it("on my own message, replies go to whom I wrote to", () => {
     expect(replyTargets({ from: me, to: [ann], cc: [] }, "me@x.com", false)).toEqual({ to: "ann@y.com", cc: "" });
+  });
+  it("knows who a thread is with: whoever wrote last that isn't me, else whom I wrote to", () => {
+    expect(otherPerson([{ from: ann, to: [me] }, { from: bo, to: [me] }, { from: me, to: [bo] }], ["ME@x.com"])).toEqual(bo);
+    expect(otherPerson([{ from: me, to: [ann, bo] }], ["me@x.com"])).toEqual(ann);
+    expect(otherPerson([{ from: me, to: [{ name: "Me too", email: "me@other.com" }] }], ["me@x.com", "me@other.com"])).toBeNull();
+  });
+  it("an address nobody reads is nobody", () => {
+    for (const email of ["no-reply@x.com", "noreply@x.com", "do-not-reply@x.com", "donotreply+1@x.com", "NoReply-uk@x.com", "mailer-daemon@x.com", "bounces+a=b@x.com", "nobody"]) expect(otherPerson([{ from: { name: "Robot", email }, to: [me] }], ["me@x.com"]), email).toBeNull();
+    for (const email of ["norman@x.com", "reply@x.com", "donna@x.com", "bouncey@x.com"]) expect(otherPerson([{ from: { name: "Person", email }, to: [me] }], ["me@x.com"])?.email, email).toBe(email);
   });
 });
 

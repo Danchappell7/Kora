@@ -463,8 +463,9 @@ p { text-wrap: pretty; }
 
 /* trailing shortcut hint */
 .kbtn .kkbd { opacity: 0.7; height: 16px; min-width: 16px; padding: 0 4px; margin-left: 2px; }
+/* (outlined, on the button's own colour: as readable as its label, whatever the accent) */
 .kbtn:is([data-variant="primary"], [data-variant="hero"], [data-variant="danger"]) .kkbd {
-  color: inherit; background: oklch(1 0 0 / 0.16); border-color: oklch(1 0 0 / 0.22); box-shadow: none;
+  opacity: 1; color: inherit; background: transparent; border-color: color-mix(in oklch, currentColor 38%, transparent); box-shadow: none;
 }
 @keyframes kspin { to { transform: rotate(360deg); } }
 .kspin {
@@ -868,7 +869,7 @@ label:has(> input[style*="opacity: 0"]:focus-visible) {
   .ksaved-row .knav { padding-right: 36px; }
 }
 @media (pointer: coarse) {
-  :is(.btn, .btn-icon, .kibtn, .kglyph, .kcheck, .kbtn[data-size="sm"], .kdate:not([data-static="true"]))::before {
+  :is(.btn, .btn-icon, .kibtn, .kglyph, .kcheck, .kbtn, .ktoggle-switch, .kdate:not([data-static="true"]))::before {
     content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); translate: -50% -50%;
   }
   .kdate { position: relative; }
@@ -1365,6 +1366,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 .ktoast-msg { flex: 1; min-width: 0; margin: 0; padding: 4px 0; overflow-wrap: anywhere; }
 .ktoast-acts { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .ktoast .kbtn[data-variant="ghost"] { color: var(--accent-text); }
+.ktoast .kbtn .kkbd { opacity: 1; color: var(--ink-2); }
 /* beside the sidebar, never over its footer (Focus, the account row, theme, Settings):
    an Undo can stay up for 10s, and those controls must stay usable under it */
 @media (min-width: 860px) {
@@ -1373,8 +1375,35 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 @media (max-width: 859px) {
   .ktoasts { left: 16px; right: 16px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); max-width: none; align-items: stretch; }
   .ktoast { width: auto; }
+  /* a menu opens over a message that's still up, never under it */
+  body:has([data-kpop]) .ktoasts { z-index: 1099; }
 }
-@media (hover: none) { .ktoast .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
+@media (hover: none) { .ktoast .kkbd, .kbtn .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
+
+/* ---- forced colours (Windows high contrast) ----
+   Backgrounds and shadows are taken away there, and a switch, the chosen half of a segmented control, the tab
+   or page you're on and a meter are drawn with little else. The system's own colours say it instead. */
+@media (forced-colors: active) {
+  /* every switch, here and in the CRM, is a button with a thumb in it */
+  button[role="switch"] { border: 1px solid ButtonText !important; background: ButtonFace !important; }
+  button[role="switch"] > span { margin: -1px; background: ButtonText !important; }
+  button[role="switch"][aria-checked="true"] { border-color: Highlight !important; background: Highlight !important; color: HighlightText !important; }
+  button[role="switch"][aria-checked="true"] > span { background: HighlightText !important; }
+  .kseg { outline: 1px solid ButtonText; outline-offset: -1px; }
+  /* (:not(#_) outranks a popover's own !important; the words need "none", or each gets a box behind it) */
+  .kseg-btn[data-active="true"]:not(#_) { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  .kseg-btn[data-active="true"]:not(#_) :is(svg, span) { color: inherit; }
+  .kseg-btn[data-active="true"]:focus-visible { outline-color: ButtonText; }
+  .ktab:is([aria-selected="true"], [aria-current="page"])::after { background: Highlight; }
+  /* whatever else is chosen, pressed or the page you're on (while it has the keyboard, the focus ring takes its place) */
+  :is(a, button, [role="option"]):is([aria-current]:not([aria-current="false"], [aria-current="date"]), [aria-selected="true"], [aria-pressed="true"]):not(.kseg-btn, .ktab, :focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+  /* a menu or a panel lies over the page with only its shadow for an edge */
+  [data-kpop-panel] { outline: 1px solid ButtonText; outline-offset: -1px; }
+  .kmeter { outline: 1px solid ButtonText; }
+  .kmeter-fill { background: Highlight !important; }
+  /* the words a search found: the system's own yellow, under text that's white in a dark theme, can't be read */
+  mark:is(.kcmd-hl, .ksr-hl) { background: Canvas !important; color: CanvasText !important; text-decoration: underline; }
+}
 
 /* ---- reduced motion: no transforms, no loops ---- */
 @media (prefers-reduced-motion: reduce) {

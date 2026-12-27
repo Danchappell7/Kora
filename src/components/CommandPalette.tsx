@@ -30,7 +30,8 @@ import { AiMark, Avatar, Icon, IconButton, Kbd, ProjectLock, ProjectTile, Status
 import { AskKanbo, type AskKanboHandle, type AskSummary, type AskView, type AskVia } from "./AskKanbo";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { getProject, getMember, MEMBERS, PROJECTS, STATUS_META, todayISO } from "../data/data";
-import { GO_TARGETS, PLACES, hiddenFromGuest, navItems, titleOf, type GoTarget } from "../lib/nav";
+import { CRM_LINK, GO_TARGETS, PLACES, hiddenFromGuest, navItems, titleOf, type GoTarget } from "../lib/nav";
+import { switchArea } from "../entryChunks";
 import { parseTask, type NlpSpan } from "../lib/nlp";
 import { localAsk } from "../lib/askFallback";
 import { fmtDay } from "../lib/askActions";
@@ -82,6 +83,9 @@ const ACTIONS: Suggestion[] = [
   { id: "import", icon: "layers", label: "Import tasks", hint: "" },
   { id: "board", icon: "board", label: "Switch to board view", hint: "" },
 ];
+/** The CRM is its own area: listed under Go to, opened here rather than by App. Not for guests. */
+const CRM: Suggestion = { id: "open-crm", icon: CRM_LINK.icon, label: CRM_LINK.label, hint: CRM_LINK.hint };
+const CRM_WORDS = "crm contacts companies people deals pipeline customers sales";
 /** actions that create or change work: not for guests */
 const WRITES = new Set(["new-task", "quick-capture", "from-template", "paste-notes", "new-project", "plan-project", "prioritize", "shutdown", "import"]);
 
@@ -238,7 +242,7 @@ const PALETTE_CSS = `
 `;
 
 export function CommandPalette({
-  open, onClose, onAction, onNavigate, tasks = [], onOpenTask, projects, onOpenProject, workspaces, onSearchAll, canCreateProject = true, canSeeGroup = false, mailOn,
+  open, onClose, onAction, onNavigate, tasks = [], onOpenTask, projects, onOpenProject, workspaces, onSearchAll, canCreateProject = true, canSeeGroup = false, mailOn, crmOn,
   ai, askContext, onApplyAsk, canAct, onGo, recent, recentTaskIds, initialQuery, personal, askFirst = false,
   comments, docs, onOpenDoc, onOpenPerson, onOpenComment, serverSearch, demoCorpus, goals, onOpenGoal,
 }: {
@@ -263,6 +267,8 @@ export function CommandPalette({
   canSeeGroup?: boolean;
   /** 0061: Mail is offered to this person (false: Go to leaves it out) */
   mailOn?: boolean;
+  /** false: the CRM (0062) isn't switched on yet */
+  crmOn?: boolean;
   /** Kanbo AI for Ask; undefined → on-device rules only (AI off, or no backend) */
   ai?: (q: string, tasks: Task[], ctx: AskContext) => Promise<AiOutcome<AskResult>>;
   /** today, me, the workspace's people and projects (defaults to the demo reference data) */
@@ -443,6 +449,7 @@ export function CommandPalette({
         { kind: "ask", text: canApply ? ASK_EXAMPLES.act : ASK_EXAMPLES.read, example: true },
       ];
       const recentGroup: Group = { key: "recent", heading: "Recent", items: [...routes, ...recentTasks] };
+      if (!guest && crmOn !== false) places.push({ kind: "action", s: CRM });
       const goGroup: Group = { key: "go", heading: "Go to", items: places };
       const tryGroup: Group = { key: "try", heading: "Ask Kanbo", items: examples };
       const actionGroup: Group = { key: "actions", heading: "Actions", items: actions.map((s) => ({ kind: "action", s })) };
@@ -517,11 +524,17 @@ export function CommandPalette({
       nameScore(g.keywords, query, false),
       fuzzy(g.label, query) ? 0.5 : 0,
     ), 6).map((g) => ({ kind: "go", target: g, crumb: crumbOf(g) }));
+    const crmScore = guest || crmOn === false ? 0 : Math.max(nameScore(CRM.label, query, false) * 2, nameScore(CRM_WORDS, query, false));
+    if (crmScore) goItems.splice(crmScore >= 6 ? 0 : goItems.length, 0, { kind: "action", s: CRM });
+    const go: Group = { key: "go", heading: "Go to", items: goItems };
+    // asked for by its own name, the CRM comes first: every task made in it matches that word too (its project's name)
+    const crmNamed = !!crmScore && query === CRM.label.toLowerCase();
     const actionItems: Item[] = ranked(actions, (a) => Math.max(nameScore(a.label, query), fuzzy(a.label, query) ? 0.5 : 0), 8)
       .map((s) => ({ kind: "action", s }));
 
     return [
       { key: "ask", items: [{ kind: "ask", text: q.trim() }] },
+      ...(crmNamed ? [go] : []),
       // "See all results" follows the tasks; with none, it stands alone where they'd be
       { key: "tasks", heading: taskItems.length ? "Tasks" : undefined, items: [...taskItems, ...searchItems] },
       { key: "projects", heading: "Projects", items: projectItems },
@@ -529,7 +542,7 @@ export function CommandPalette({
       { key: "docs", heading: "Docs", items: docItems },
       { key: "comments", heading: "Comments", items: commentItems },
       { key: "people", heading: "People", items: personItems },
-      { key: "go", heading: "Go to", items: goItems },
+      ...(crmNamed ? [] : [go]),
       { key: "actions", heading: "Actions", items: actionItems },
     ];
   }, [open, query, q, tasks, projects, workspaces, onOpenProject, onSearchAll, canCreateProject, canSeeGroup, guest, canApply, recent, recentTaskIds, openedHere, personal, askFirst, ctx.today,
@@ -640,7 +653,7 @@ export function CommandPalette({
     else if (it.kind === "project") onOpenProject?.(it.id);
     else if (it.kind === "goal") onOpenGoal?.(it.id);
     else if (it.kind === "search") onSearchAll?.(q.trim());
-    else if (it.kind === "action") onAction(it.s);
+    else if (it.kind === "action") { if (it.s === CRM) switchArea(CRM_LINK.path); else onAction(it.s); }
     else if (it.kind === "go") go(it.target.route);
     close();
   };

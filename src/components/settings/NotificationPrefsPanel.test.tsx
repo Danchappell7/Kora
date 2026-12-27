@@ -134,6 +134,22 @@ describe("NotificationPrefsPanel", () => {
     expect(onSave).toHaveBeenLastCalledWith({ timezone: "Asia/Tokyo" });
   });
 
+  it("CRM: by push, by email and by kind, once there's a CRM", async () => {
+    const onSave = vi.fn();
+    render(<Harness onSave={onSave} initial={{ comment_email: false }} />);
+    const crm = await screen.findByRole("region", { name: "CRM" });
+    const sw = (name: string) => within(crm).getByRole("switch", { name });
+    expect(sw("Workflows")).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(sw("Workflows")); fireEvent.click(sw("Mentions"));
+    expect(onSave).toHaveBeenLastCalledWith({ comment_email: false, crm_off: ["workflow", "mention"] });
+    expect(sw("Workflows")).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(sw("Workflows")); fireEvent.click(sw("Mentions"));
+    expect(onSave).toHaveBeenLastCalledWith({ comment_email: false });
+    fireEvent.click(sw("CRM push notifications")); fireEvent.click(sw("CRM emails"));
+    expect(onSave).toHaveBeenLastCalledWith({ comment_email: false, crm_push: false, crm_email: false });
+    expect(within(crm).getAllByRole("switch")).toHaveLength(2);   // nothing goes out, so nothing to choose from
+  });
+
   it("read-only without a save handler", () => {
     render(<NotificationPrefsPanel notifyPrefs={{ quiet_hours: { start: "22:00", end: "07:00" } }} deviceTimeZone="Europe/London" />);
     expect(screen.getByRole("switch", { name: "Quiet hours" })).toBeDisabled();

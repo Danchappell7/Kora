@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { pushUndo, undoLast, hasUndo, clearUndo, UNDO_TTL_MS } from "./undoStack";
+import { pushUndo, undoLast, undoPlace, hasUndo, clearUndo, UNDO_TTL_MS } from "./undoStack";
 
 beforeEach(() => clearUndo());
 afterEach(() => vi.useRealTimers());
@@ -43,6 +43,23 @@ describe("undoStack", () => {
     expect(undoLast()).toBeNull();
     expect(old).not.toHaveBeenCalled();
     expect(fresh).not.toHaveBeenCalled();
+  });
+
+  it("keeps a change's place, however late its message comes", () => {
+    const place = undoPlace();
+    const off = pushUndo("First, while it's being saved", () => {}, 60_000, place);
+    pushUndo("Second", () => {});
+    pushUndo("First, with its message", () => { off(); }, 60_000, place);
+    expect(undoLast()).toBe("Second");
+    expect(undoLast()).toBe("First, with its message");
+    expect(undoLast()).toBeNull();
+  });
+
+  it("answers false for one that couldn't take its change back and has said so", () => {
+    pushUndo("Moved 3 tasks", () => {});
+    pushUndo("Stage", () => false);
+    expect(undoLast()).toBe(false);
+    expect(undoLast()).toBe("Moved 3 tasks");
   });
 
   it("still pops an entry whose undo throws, so ⌘Z can't get stuck on it", () => {

@@ -159,10 +159,12 @@ export function useRollout(h: RolloutAppHost) {
     progress,
   }), [progress, openPackGallery, tick]);
   // the fork is for someone starting out: not for someone who's already joined a team (decided as the sheet opens)
-  const [forkOk, setForkOk] = useState<boolean | null>(null);
+  const [decided, setForkOk] = useState<boolean | null>(null);
+  const starting = !!h.freshFirstRun || !h.members.some((m) => m.userId === h.me && m.status === "active" && !!m.workspaceId);
+  const forkOk = decided ?? (h.firstRunOpen && starting); // (known on the sheet's very first draw: a quick "Get started" would go past the question)
   useEffect(() => {
-    if (!h.firstRunOpen || forkOk !== null) return;
-    setForkOk(!!h.freshFirstRun || !h.members.some((m) => m.userId === h.me && m.status === "active" && !!m.workspaceId));
+    if (!h.firstRunOpen || decided !== null) return;
+    setForkOk(starting);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [h.firstRunOpen]);
   /** the first-run sheet steps aside while the pack or the import it opened is up */

@@ -268,6 +268,16 @@ describe("Settings sheet", () => {
     expect(within(panel).getByText("My tasks").closest("li")).toHaveTextContent(/G then T/);
   });
 
+  it("a guest isn't told about the CRM's shortcut, since they can't open it", () => {
+    renderSettings({ isGuest: true });
+    goTo("Shortcuts");
+    expect(within(screen.getByRole("tabpanel", { name: "Shortcuts" })).queryByText("CRM")).toBeNull();
+    cleanup();
+    renderSettings();
+    goTo("Shortcuts");
+    expect(within(screen.getByRole("tabpanel", { name: "Shortcuts" })).getByText("CRM")).toBeInTheDocument();
+  });
+
   it("shows Save only while the profile has changed, and stays open after saving", async () => {
     const props = renderSettings();
     goTo("Profile");

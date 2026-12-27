@@ -26,6 +26,8 @@ const ICONS: Record<IconName, string> = {
   flag: "M5 21V4M5 4h11l-2 4 2 4H5",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  branch: "M12 3v6M12 9l-6 5v6M12 9l6 5v6M3.5 17.5 6 20l2.5-2.5M15.5 17.5 18 20l2.5-2.5",
+  phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z",
   sparkles: "M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6zM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z",
   play: "M7 4v16l13-8z",
   pause: "M8 5h3v14H8zM13 5h3v14h-3z",

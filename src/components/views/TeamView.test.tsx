@@ -462,6 +462,19 @@ describe("WorkspaceSettingsPanel", () => {
     expect(onUpdateWorkspace).toHaveBeenCalledWith(WS, "Foundrise Labs", null);
   });
 
+  it("closing one with a CRM says the CRM goes too, before and while it asks", () => {
+    const asked = vi.spyOn(window, "prompt").mockReturnValue(null);
+    const { rerender } = render(<WorkspaceSettingsPanel workspace={WS} workspaces={workspaces} myRole="owner" onDeleteWorkspace={vi.fn()} />);
+    expect(document.body.textContent).toContain("Permanently deletes the workspace and all its projects, tasks and members. This cannot be undone.");
+    fireEvent.click(screen.getByRole("button", { name: /Close workspace/ }));
+    expect(asked.mock.calls[0][0]).toContain('This permanently deletes "Foundrise" and everything in it.');
+    rerender(<WorkspaceSettingsPanel workspace={WS} workspaces={workspaces} myRole="owner" crm onDeleteWorkspace={vi.fn()} />);
+    expect(document.body.textContent).toContain("tasks and members, and its whole CRM: every company, person and deal, with their notes and files. This cannot be undone.");
+    fireEvent.click(screen.getByRole("button", { name: /Close workspace/ }));
+    expect(asked.mock.calls[1][0]).toContain('This permanently deletes "Foundrise" and everything in it, including its whole CRM.');
+    asked.mockRestore();
+  });
+
   it("the logo picker only offers types the avatars bucket takes, and refuses an SVG with a clear message", () => {
     const onUploadLogo = vi.fn();
     render(<WorkspaceSettingsPanel workspace={WS} workspaces={workspaces} myRole="owner" onUploadLogo={onUploadLogo} />);

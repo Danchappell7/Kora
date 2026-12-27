@@ -34,6 +34,28 @@ export function resetAccessSchema(): void { schema = null; }
 export function accessOn(ws: Pick<Workspace, "projectAccess"> | undefined | null): boolean {
   return accessSchema() && ws?.projectAccess?.on === true;
 }
+/* ---------- the CRM's own projects (0062) ----------
+   A workspace's CRM keeps its tasks in a project of its own, and that workspace's guests never see into it, whatever the
+   switch says (crm_guest_hidden_projects). lib/crmInKanbo notes them once there's a CRM; till then nothing here is different. */
+let crmGuests: ReadonlyMap<string, ReadonlySet<string>> = new Map();
+/** Each of those projects, with its workspace's guests. */
+export function noteCrmProjects(guests: ReadonlyMap<string, ReadonlySet<string>>): void { crmGuests = guests; }
+/** A guest, and work that's in the CRM's project: they'd never see it, so nobody is offered them for it. */
+export const keptOut = (userId: string | null | undefined, projectId: string | null | undefined): boolean =>
+  !!userId && !!projectId && !!crmGuests.get(projectId)?.has(userId);
+/** Who to offer for work in these projects: everyone given, less a guest when any of them is the CRM's. */
+export const offered = <M extends { id: string }>(people: M[], ...projectIds: (string | null | undefined)[]): M[] =>
+  crmGuests.size ? people.filter((m) => !projectIds.some((p) => keptOut(m.id, p))) : people;
+/** Read what someone typed. A person named there who'd never see the task (a guest, and the CRM's project) isn't who it's for:
+ *  it's read again without them, so their name stays in the words. */
+export function readFor<M extends { id: string }, R>(read: (people: M[]) => R, people: M[], taskOf: (r: R) => { assigneeId?: string; projectId?: string } | undefined): R {
+  const r = read(people), t = taskOf(r);
+  return keptOut(t?.assigneeId, t?.projectId) ? read(offered(people, t?.projectId)) : r;
+}
+/** Is there anyone in this workspace who can't see this project: is the switch on, or is it the CRM's? */
+export const narrowed = (ws: Pick<Workspace, "projectAccess"> | undefined | null, projectId: string | null | undefined): boolean =>
+  accessOn(ws) || (!!projectId && crmGuests.has(projectId));
+
 /** A project's visibility; before 0058 (or a personal project) it's Whole workspace. */
 export const visibilityOf = (p: Pick<Project, "visibility"> | undefined | null): ProjectVisibility => p?.visibility ?? "workspace";
 
@@ -83,6 +105,7 @@ export function memberRole(ctx: Pick<AccessCtx, "members">, projectId: string, u
  *  it's nothing (view only), never a writer. */
 export function rankFor(ctx: AccessCtx, userId: string, wsId: string | null | undefined, projectId: string | null | undefined): Rank {
   if (!wsId) return 3; // Personal: your own space (only you can see it)
+  if (keptOut(userId, projectId)) return 0;
   const ws = wsOf(ctx, wsId);
   const role = roleOf(ctx, wsId, userId) ?? (userId === ctx.me && ws && !accessOn(ws) ? "member" : null);
   const p = projectId ? ctx.projects.find((x) => x.id === projectId && (x.workspaceId ?? null) === wsId) : undefined;

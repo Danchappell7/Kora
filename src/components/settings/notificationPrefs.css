@@ -51,6 +51,9 @@
 .knp-zone-ctl { flex: 1 1 240px; justify-content: flex-end; min-width: 0; }
 .knp-zone { width: 100%; max-width: 320px; height: 36px; padding: 0 10px; }
 
+/* which of the CRM's notices, under its two switches */
+.knp-sub { padding-left: 32px; }
+
 @media (max-width: 560px) {
   .knp-row > .kset-row-ctl { margin-left: 0; }
   .knp-zone-ctl { justify-content: flex-start; }

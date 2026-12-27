@@ -206,6 +206,24 @@ describe("project identity", () => {
   });
 });
 
+describe("forced colours (Windows high contrast)", () => {
+  // backgrounds and shadows go there, so what's only drawn with them needs the system's own colours
+  const forced = mediaBlocks(css).filter((b) => /forced-colors:\s*active/.test(b.query)).map((b) => b.body).join("\n");
+  it.each([
+    ["a switch has an edge", /button\[role="switch"\]\s*\{[^}]*border:\s*1px solid ButtonText/],
+    ["and a thumb", /button\[role="switch"\] > span\s*\{[^}]*background:\s*ButtonText/],
+    ["and says when it's on", /button\[role="switch"\]\[aria-checked="true"\]\s*\{[^}]*background:\s*Highlight/],
+    ["a segmented control says which half is chosen", /\.kseg-btn\[data-active="true"\][^{]*\{[^}]*background:\s*Highlight[^}]*color:\s*HighlightText/],
+    ["a tab keeps its underline", /\.ktab:is\([^{]*::after\s*\{[^}]*background:\s*Highlight/],
+    ["the current page and whatever's pressed or picked are outlined", /\[aria-current\][^{]*\[aria-selected="true"\][^{]*\[aria-pressed="true"\][^{]*\{[^}]*outline:\s*2px solid Highlight/],
+  ])("%s", (_what, rule) => { expect(forced).toMatch(rule); });
+
+  it("nothing in it can be seen without forced colours", () => {
+    const outside = mediaBlocks(css).filter((b) => /forced-colors/.test(b.query)).reduce((s, b) => s.replace(b.body, ""), css);
+    expect(outside).not.toMatch(/\b(Highlight|HighlightText|ButtonText|ButtonFace)\b/);
+  });
+});
+
 describe("toasts", () => {
   it("sit beside the sidebar on desktop, never over its footer (Focus, the account row, theme, Settings)", () => {
     const desktop = mediaBlocks(css).find((b) => /min-width:\s*860px/.test(b.query) && /\.ktoasts/.test(b.body));

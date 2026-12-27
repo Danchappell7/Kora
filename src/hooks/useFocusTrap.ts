@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { useBackCloses } from "../lib/backCloses";
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -77,6 +78,7 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onEscape?: 
   // render and steal focus back to the previously-focused element.
   const escRef = useRef(onEscape);
   escRef.current = onEscape;
+  useBackCloses(active && !!onEscape, () => escRef.current?.());   // a phone's Back, where that's turned on (the CRM)
   const fieldEscRef = useRef(options?.fieldEscape);
   fieldEscRef.current = options?.fieldEscape;
   // Where focus was before the dialog opened. Read while rendering the open,

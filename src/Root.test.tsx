@@ -2,22 +2,24 @@
    screen, the sign-in site or the app — and the app's code is only fetched for
    someone who's signed in (a visitor never downloads it). */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   auth: { configured: true, loading: false, recovery: false, user: null as null | { id: string; email: string } },
   imported: { app: 0, signIn: 0 },
+  crm: 0,
 }));
 vi.mock("./auth/AuthProvider", () => ({ useAuth: () => h.auth, AuthProvider: ({ children }: { children: React.ReactNode }) => children }));
 // stand-ins that count how often their code is fetched
 vi.mock("./App", () => { h.imported.app++; return { default: () => <p>The app</p> }; });
+vi.mock("./crm/CrmApp", () => { h.crm++; return { default: () => <p>The CRM</p> }; });
 vi.mock("./auth/LoginScreen", () => {
   h.imported.signIn++;
   return { PublicSite: () => <p>The sign-in site</p>, UpdatePasswordScreen: () => <p>Choose a new password</p>, PendingApproval: () => null, LoginScreen: () => null };
 });
 
 import { Gate } from "./Root";
-import { appChunk, likelySignedIn } from "./entryChunks";
+import { appChunk, isCrmPath, likelySignedIn, switchArea, tidyCrmAddress } from "./entryChunks";
 
 beforeEach(() => { h.auth = { configured: true, loading: false, recovery: false, user: null }; });
 
@@ -64,6 +66,80 @@ describe("Root's gate", () => {
     h.auth = { configured: false, loading: false, recovery: false, user: null };
     render(<Gate />);
     expect(await screen.findByText("The app")).toBeInTheDocument();
+  });
+});
+
+describe("Kanbo and its CRM", () => {
+  beforeEach(() => { h.auth.user = { id: "u1", email: "sana@acme.io" }; });
+
+  it("the CRM's code is only fetched once someone goes there; links, Back and Forward cross over in the page", async () => {
+    window.history.replaceState(null, "", "/tasks?due=today");
+    render(<Gate />);
+    expect(await screen.findByText("The app")).toBeInTheDocument();
+    expect(h.crm).toBe(0);
+    act(() => switchArea("/crm"));
+    expect(await screen.findByText("The CRM")).toBeInTheDocument();
+    expect(screen.queryByText("The app")).toBeNull();
+    expect(sessionStorage.getItem("kanbo-crm-from")).toBe("/tasks?due=today");
+    act(() => { window.history.replaceState(null, "", "/tasks"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(await screen.findByText("The app")).toBeInTheDocument();
+    act(() => { window.history.replaceState(null, "", "/crm/o/people"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(await screen.findByText("The CRM")).toBeInTheDocument();
+    window.history.replaceState(null, "", "/"); sessionStorage.clear();
+  });
+
+  it("the CRM is light until someone picks dark there, and Kanbo's own choice is back as they leave", async () => {
+    const painted = () => document.documentElement.getAttribute("data-theme");
+    localStorage.setItem("kanbo-theme", "dark"); localStorage.removeItem("kanbo-crm-theme");
+    document.documentElement.setAttribute("data-theme", "dark");
+    window.history.replaceState(null, "", "/today");
+    render(<Gate />);
+    await screen.findByText("The app");
+    expect(painted()).toBe("dark");
+    act(() => switchArea("/crm"));
+    expect(painted()).toBe("light");   // from its loader on, not once its code arrives
+    act(() => { window.history.replaceState(null, "", "/today"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(painted()).toBe("dark");
+    localStorage.setItem("kanbo-crm-theme", "dark"); localStorage.setItem("kanbo-theme", "light");
+    act(() => switchArea("/crm"));
+    expect(painted()).toBe("dark");
+    act(() => { window.history.replaceState(null, "", "/today"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(painted()).toBe("light");
+    localStorage.clear(); sessionStorage.clear(); window.history.replaceState(null, "", "/");
+  });
+
+  it("/CRM in capitals is the CRM too, its address put into small letters; every other address is left alone", async () => {
+    const tidied = (at: string) => { window.history.replaceState(null, "", at); tidyCrmAddress(); return window.location.pathname + window.location.search + window.location.hash; };
+    expect(["/CRM", "/Crm/", "/CRM/O/People?view=Ab1#Cd", "/crm/o/People", "/CRMX", "/Tasks", "/f/AbC", "/projects/CRM"].map(tidied))
+      .toEqual(["/crm", "/crm/", "/crm/o/people?view=Ab1#Cd", "/crm/o/People", "/CRMX", "/Tasks", "/f/AbC", "/projects/CRM"]);
+    expect(["/crm", "/CRM", "/crm/", "/crmx", "/CRMX", "/", "/x/crm"].map(isCrmPath)).toEqual([true, true, true, false, false, false, false]);
+    window.history.replaceState(null, "", "/CRM");
+    render(<Gate />);
+    expect(await screen.findByText("The CRM")).toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("a visitor at /crm signs in first", async () => {
+    h.auth.user = null;
+    window.history.replaceState(null, "", "/crm");
+    render(<Gate />);
+    expect(await screen.findByText("The sign-in site")).toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("something unsaved: an ordinary page load instead, so the browser asks first", () => {
+    window.history.replaceState(null, "", "/tasks");
+    const hold = (e: Event) => e.preventDefault();
+    window.addEventListener("beforeunload", hold);
+    const moved = vi.fn();
+    window.addEventListener("kanbo:area", moved);
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});   // jsdom can't load a page, and says so
+    switchArea("/crm");
+    expect(moved).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/tasks");
+    quiet.mockRestore();
+    window.removeEventListener("beforeunload", hold); window.removeEventListener("kanbo:area", moved);
+    window.history.replaceState(null, "", "/"); sessionStorage.clear();
   });
 });
 

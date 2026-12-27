@@ -40,6 +40,7 @@ import { TaskApprovalBadge } from "../approvals/ApprovalSummaries";
 import { useSwipeRow } from "../../lib/gestures";
 import { useTaskDragSource, isTaskDragActive } from "../../lib/dnd";
 import { RowActionSheet, quickDueChoices, shortDay } from "../phone/RowActionSheet";
+import { offered } from "../../lib/projectAccess";
 import { WorkspaceChip, useGuestRow } from "../businesses/Businesses";
 import { OffTag } from "../availability/OffChip";
 
@@ -541,7 +542,7 @@ const TaskRow = memo(function TaskRow({ task, childTasks, childDone, byId, onOpe
                   {assignee ? <Avatar id={task.assigneeId} size={20} /> : <span className="ktv-unassigned" title="Unassigned"><Icon name="user" size={11} /></span>}
                 </button>
                 {menu === "assignee" && <Popover open anchorRef={assigneeRef} onClose={closeMenu} align="end" minWidth={200} maxHeight={300} label={`Assignee for ${q}`}>
-                  {members.map((m) => (
+                  {offered(members, task.projectId).map((m) => (
                     <button key={m.id} type="button" role="menuitemradio" aria-checked={task.assigneeId === m.id} className="ktv-mi"
                       onClick={(e) => { setMenu(null); if (m.id === task.assigneeId) return; onRefocus?.(task.id, "assignee", e.detail === 0); edit(task, { assigneeId: m.id }, "Assignee"); }}>
                       <Avatar id={m.id} size={20} /> <span className="truncate">{m.name}</span>
@@ -1398,7 +1399,7 @@ export function ListView({ tasks: tasksIn, allTasks: allTasksIn, projects = NO_P
       <Sheet open={!!sheetTask} onClose={() => setSheetId(null)} side="bottom" title={lastSheetTask.current?.title}
         label={lastSheetTask.current ? `Actions for “${lastSheetTask.current.title}”` : "Task actions"}>
         {lastSheetTask.current && (
-          <RowActionSheet key={lastSheetTask.current.id} task={lastSheetTask.current} canSelect={bulkEnabled} members={members} projects={targetsFor(lastSheetTask.current)}
+          <RowActionSheet key={lastSheetTask.current.id} task={lastSheetTask.current} canSelect={bulkEnabled} members={offered(members, lastSheetTask.current.projectId)} projects={targetsFor(lastSheetTask.current)}
             onOpen={(id) => { setSheetId(null); onOpen(id); }}
             onStatus={(t, s) => {
               setSheetId(null);
@@ -1460,7 +1461,7 @@ export function ListView({ tasks: tasksIn, allTasks: allTasksIn, projects = NO_P
           </BulkMenuButton>
           {members.length > 0 && (
             <BulkMenuButton label="Assign" icon="user" iconOnly={iconBulk} open={bulkMenu === "assignee"} onToggle={() => setBulkMenu((m) => m === "assignee" ? null : "assignee")}>
-              {members.map((m) => (
+              {offered(members, ...[...selected].map((id) => byId.get(id)?.projectId)).map((m) => (
                 <button key={m.id} type="button" role="menuitem" className="ktv-mi" onClick={() => applyPatch({ assigneeId: m.id })}>
                   <Avatar id={m.id} size={20} /> <span className="truncate">{m.name}</span>
                 </button>

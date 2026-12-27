@@ -12,6 +12,8 @@
    ============================================================ */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
+import { useBackCloses } from "../../lib/backCloses";
+import { seenBottom } from "../../lib/seen";
 
 export type PopoverSide = "bottom" | "top";
 export type PopoverAlign = "start" | "end";
@@ -159,6 +161,7 @@ export function Popover({ open, anchorRef, onClose, children, side = "bottom", a
     closedRef.current = true;
     onCloseRef.current();
   }, []);
+  useBackCloses(open && (role === "menu" || role === "dialog"), close);   // a phone's Back, where that's turned on (the CRM)
   const focusedRef = useRef(false);
   useLayoutEffect(() => {
     if (open) { closedRef.current = false; return; }
@@ -172,7 +175,7 @@ export function Popover({ open, anchorRef, onClose, children, side = "bottom", a
     if (!a.isConnected) { close(); return; }
     const r = a.getBoundingClientRect();
     const vw = document.documentElement.clientWidth || window.innerWidth;
-    const vh = window.innerHeight;
+    const vh = seenBottom();
     const natural = { width: p.offsetWidth, height: Math.min(p.scrollHeight + (p.offsetHeight - p.clientHeight), maxHeight ?? Infinity) };
     const next = computePopoverPosition(r, natural, { width: vw, height: vh }, { side, align, offset });
     setPlace((cur) => cur && cur.top === next.top && cur.left === next.left && cur.side === next.side && cur.maxHeight === next.maxHeight && cur.maxWidth === next.maxWidth ? cur : next);

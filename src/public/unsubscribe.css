@@ -1,0 +1,10 @@
+/* KANBO — /unsubscribe. One card on the tinted frame. */
+.kunsub { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px 16px; box-sizing: border-box; background: var(--bg-deep); color: var(--ink); }
+.kunsub-card { display: grid; gap: 16px; width: 100%; max-width: 420px; padding: 32px; border-radius: var(--r-lg, 12px); background: var(--surface); box-shadow: var(--e2); }
+.kunsub-card h1 { margin: 8px 0 0; font: 600 var(--t-title, 20px)/var(--lh-title, 28px) var(--font-head); letter-spacing: -0.012em; }
+.kunsub-card h1:focus { outline: none; }
+.kunsub-card p { margin: 0; color: var(--ink-2); font: 400 15px/24px var(--font-ui, var(--font-display)); text-wrap: pretty; overflow-wrap: anywhere; }
+.kunsub-card p.kunsub-quiet { color: var(--ink-3); font-size: 13px; line-height: 20px; }
+.kunsub-ok { display: flex; gap: 8px; }
+.kunsub-ok > svg { flex-shrink: 0; margin-top: 4px; color: var(--ok); }
+@media (max-width: 480px) { .kunsub { place-items: start stretch; background: var(--surface); padding: 0; } .kunsub-card { max-width: none; padding: 32px 20px; box-shadow: none; border-radius: 0; } }

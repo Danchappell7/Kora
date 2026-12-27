@@ -4,14 +4,15 @@
    the stylesheet; each kind of page is its own chunk:
      /privacy, /terms          Legal
      /f/<token>                the public request form
+     /unsubscribe              the CRM's unsubscribe page
      everything else           Root: the session, then the sign-in
                                site (signed out), the app (signed in),
-                               an AI app's consent page (/oauth/authorize)
-                               or /admin
+                               the CRM (/crm), an AI app's consent page
+                               (/oauth/authorize) or /admin
    so a public page never downloads the app, and a visitor who isn't
    signed in never downloads it either.
    ============================================================ */
-import { chunk, lazyComponent } from "./lib/lazyLoad";
+import { chunk, lazyComponent, type Chunk } from "./lib/lazyLoad";
 
 export const rootChunk = chunk(() => import("./Root"));
 export const appChunk = chunk(() => import("./App"));
@@ -19,6 +20,7 @@ export const signInChunk = chunk(() => import("./auth/LoginScreen"));
 export const adminChunk = chunk(() => import("./admin/AdminApp"));
 export const legalChunk = chunk(() => import("./components/Legal"));
 export const publicFormChunk = chunk(() => import("./public/PublicFormPage"));
+export const unsubscribeChunk = chunk(() => import("./public/UnsubscribePage"));
 export const oauthConsentChunk = chunk(() => import("./components/oauth/OAuthConsentPage"));
 
 export const Root = lazyComponent(rootChunk, (m) => m.default, "Root");
@@ -30,7 +32,38 @@ export const AdminApp = lazyComponent(adminChunk, (m) => m.AdminApp, "AdminApp")
 export const PrivacyPolicy = lazyComponent(legalChunk, (m) => m.PrivacyPolicy, "PrivacyPolicy");
 export const Terms = lazyComponent(legalChunk, (m) => m.Terms, "Terms");
 export const PublicFormPage = lazyComponent(publicFormChunk, (m) => m.default, "PublicFormPage");
+export const UnsubscribePage = lazyComponent(unsubscribeChunk, (m) => m.default, "UnsubscribePage");
 export const OAuthConsentPage = lazyComponent(oauthConsentChunk, (m) => m.OAuthConsentPage, "OAuthConsentPage");
+
+/* ---------------- the CRM: its own area, at /crm ---------------- */
+const makeCrm = () => { const c = chunk(() => import("./crm/CrmApp")); return { chunk: c as Chunk, CrmApp: lazyComponent(c, (m) => m.default, "CrmApp") }; };
+let crm: ReturnType<typeof makeCrm> | null = null;
+/** The CRM's chunk and page. Declared on first use, so nothing that loads "every chunk" loads a whole second app. */
+export const crmArea = () => (crm ??= makeCrm());
+
+/** /crm and everything under it (never /crmx), in capitals too. lib/nav.ts leaves these addresses alone. */
+export const isCrmPath = (pathname: string): boolean => /^\/crm(\/|$)/i.test(pathname);
+/** /CRM typed in capitals: the same page, with its address in small letters. Before anything reads the address. */
+export function tidyCrmAddress(): void {
+  const { pathname, search, hash } = window.location;
+  if (isCrmPath(pathname) && !pathname.startsWith("/crm")) window.history.replaceState(window.history.state, "", pathname.toLowerCase() + search + hash);
+}
+
+/** Root's gate listens for this (and for Back): the address now belongs to the other area. */
+export const AREA_EVENT = "kanbo:area";
+/** Between Kanbo and the CRM. In the page when nothing would be lost, so it's instant and saves on their way carry on;
+ *  when something is unsaved, as an ordinary page load, so the browser asks first as it always does. */
+export function switchArea(href: string): void {
+  const { pathname, search } = window.location;
+  if (isCrmPath(href.split(/[?#]/)[0]) && !isCrmPath(pathname)) {
+    try { sessionStorage.setItem("kanbo-crm-from", pathname + search); } catch { /* storage blocked: Back to Kanbo opens Today */ }
+  }
+  const leaving = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(leaving);
+  if (leaving.defaultPrevented) { window.location.assign(href); return; }
+  window.history.pushState({}, "", href);
+  window.dispatchEvent(new Event(AREA_EVENT));
+}
 
 /** A stored Supabase session (supabase-js keeps it as sb-<ref>-auth-token), or an
  *  OAuth return that's about to become one. Demo mode (no backend) is always "in". */

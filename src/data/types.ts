@@ -630,7 +630,7 @@ export type IconName =
   | "trendingUp" | "check" | "message" | "folder" | "dot" | "settings" | "circle"
   | "grid" | "arrowRight" | "arrowLeft" | "refresh" | "calendarPlus" | "layers" | "trash" | "menu" | "archive"
   | "pulse" | "radar" | "kanbo" | "undo" | "keyboard" | "copy" | "send" | "sliders" | "hourglass" | "sunset" | "notes"
-  | "palette" | "eye" | "alert" | "coffee" | "mail" | "star" | "paperclip" | "reply" | "pen";
+  | "palette" | "eye" | "alert" | "coffee" | "mail" | "star" | "paperclip" | "reply" | "pen" | "branch" | "phone";
 
 /* ============================================================
    0043 — integrations, push, public request forms, plans that follow you.
@@ -1567,13 +1567,14 @@ export type NotifyDelivery = "realtime" | "digest";
  *  "HH:MM" 24 h in the person's timezone; end ≤ start spans midnight. days: ISO weekdays
  *  (Mon = 1 … Sun = 7) on which quiet hours START; missing = every day. */
 export interface QuietHours { start: string; end: string; days?: number[] }
-export type NotifyPrefValue = boolean | string | number | QuietHours | null;
+export type NotifyPrefValue = boolean | string | number | string[] | QuietHours | null;
 /** profiles.notify_prefs. Keys (all optional; unset = the default):
  *  "<kind>" in-app on/off · "<kind>_email" · "<kind>_push" (kinds: assigned, mention, comment, approval, kudos;
  *  plus due_email / due_push) — booleans, default on;
  *  "delivery": NotifyDelivery (default "realtime") · "digest_time": "HH:MM" (default "08:00") ·
  *  "quiet_hours": QuietHours | null · "timezone": IANA name (default "Europe/London") ·
- *  "bundle": false = never bundle (default on). Read them through lib/notifyPrefs readNotifyPrefs. */
+ *  "bundle": false = never bundle (default on) · "crm_email" / "crm_push": booleans for the CRM's notices (default on) ·
+ *  "crm_off": the kinds of CRM notice not to email or push. Read them through lib/notifyPrefs readNotifyPrefs. */
 export type NotifyPrefs = Record<string, NotifyPrefValue | undefined>;
 /** A thread (task) snoozed in the Inbox (public.notification_snoozes; your own rows). */
 export interface NotificationSnooze { taskId: string; until: string; createdAt: string }

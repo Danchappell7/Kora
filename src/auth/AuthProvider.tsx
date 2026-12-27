@@ -19,6 +19,7 @@ import {
 import { claimLocalData, parkLocalData, clearLocalUserData, forgetStoredSession, isAuthStorageKey, pageNav } from "./localData";
 import { UnsyncedSignOutDialog } from "./UnsyncedSignOutDialog";
 import { clearTaskDrafts } from "../lib/taskDrafts";
+import { clearCrmData } from "../lib/crmLocal";
 import { disablePush, watchPushSession } from "../lib/push";
 import { googleQueryParams, oauthRedirectTo } from "./googleSignIn";
 
@@ -218,6 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // unsent comments and unsaved task text live in sessionStorage, which the
     // reload below keeps — don't leave them for the next person at this desk
     clearTaskDrafts();
+    clearCrmData(); // emails, notes, comments and Ask chats half-written in the CRM, likewise
     setPasswordReason(null);
     setPendingLink(null);
     reloading.current = true;

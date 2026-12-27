@@ -9,6 +9,7 @@
      • Quiet hours: on/off, from–to, which days they start on;
        "Notifications wait until quiet hours end. Your Inbox still updates."
      • Time zone (defaults to Europe/London; "Use this device's time zone")
+     • CRM (once it's on): its notices by push and by email, and which kinds
    Saving: each change goes as a patch through merge_notify_prefs
    (lib/notifyPrefs mergeNotifyPrefs), one after another, so two devices
    (or a stale tab) never overwrite each other's settings and a slow reply
@@ -30,6 +31,7 @@ import {
   applyNotifyPrefsPatch, deviceTimeZone as browserTimeZone, describeNotifyPrefs, mergeNotifyPrefs, quietDaysLabel, readNotifyPrefs,
   rescheduleHeldNotices, timeZoneChoices, touchesTiming, zoneLabel, zoneOption,
 } from "../../lib/notifyPrefs";
+import { crmReady } from "../../lib/crmReady";
 import { digestMoment, hhmmToMinutes, inQuietHours, localParts, zonedTime } from "../../../supabase/functions/_shared/notifyTiming.ts";
 import type { NotifyDelivery, NotifyPrefs } from "../../data/types";
 import "./notificationPrefs.css";
@@ -44,6 +46,8 @@ export interface NotificationPrefsPanelProps {
   onNotifyPrefsStored?: (prefs: NotifyPrefs) => void;
   /** the browser's timezone, offered as "Use this device's timezone" (default: Intl's) */
   deviceTimeZone?: string;
+  /** a guest wherever they are (or in no workspace): no CRM is theirs to open, so its notifications aren't offered */
+  noCrm?: boolean;
 }
 
 const DELIVERY: SegmentedOption<NotifyDelivery>[] = [
@@ -55,13 +59,18 @@ const DAYS: { n: number; short: string; long: string }[] = [
   { n: 4, short: "Thu", long: "Thursday" }, { n: 5, short: "Fri", long: "Friday" }, { n: 6, short: "Sat", long: "Saturday" },
   { n: 7, short: "Sun", long: "Sunday" },
 ];
+/** The CRM's kinds of notice, as "crm_off" names them. */
+const CRM_KINDS: [kind: string, label: string][] = [
+  ["mention", "Mentions"], ["reply", "Replies to your comments"], ["assigned", "Tasks and records given to you"], ["shared", "What’s shared with you"],
+  ["email_request", "Requests to read your emails"], ["workflow", "Workflows"], ["sequence", "Sequences"],
+];
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 const DEFAULT_QUIET = { start: "22:00", end: "07:00", days: ALL_DAYS };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** a typed time saves after this pause (or when you leave the field) */
 const TIME_SAVE_MS = 600;
 
-export function NotificationPrefsPanel({ notifyPrefs, onSaveNotifyPrefs, onNotifyPrefsStored, deviceTimeZone }: NotificationPrefsPanelProps) {
+export function NotificationPrefsPanel({ notifyPrefs, onSaveNotifyPrefs, onNotifyPrefsStored, deviceTimeZone, noCrm }: NotificationPrefsPanelProps) {
   const readOnly = !onSaveNotifyPrefs && !onNotifyPrefsStored;
   const demo = !isSupabaseConfigured;
   const device = deviceTimeZone || browserTimeZone();
@@ -151,6 +160,16 @@ export function NotificationPrefsPanel({ notifyPrefs, onSaveNotifyPrefs, onNotif
   useEffect(() => { setDigestDraft(p.digestTime); }, [p.digestTime]);
   useEffect(() => { if (p.quietHours) { setStartDraft(p.quietHours.start); setEndDraft(p.quietHours.end); } }, [p.quietHours?.start, p.quietHours?.end]);
   const [dayError, setDayError] = useState(false);
+  // the CRM's own row, only where there's a CRM and they're on a team that can open it
+  const [ready, setReady] = useState(false);
+  useEffect(() => { let on = true; if (!noCrm) crmReady().then((y) => { if (on) setReady(y); }, () => {}); return () => { on = false; }; }, [noCrm]);
+  const crm = ready && !noCrm;
+  const crmPush = p.channel("crm", "push"), crmEmail = p.channel("crm", "email");
+  const setCrmKind = (kind: string, on: boolean) => {
+    const off = readNotifyPrefs(shownRef.current).crmOff.filter((k) => k !== kind);
+    if (!on) off.push(kind);
+    save({ crm_off: off.length ? off : null });
+  };
 
   const quiet = p.quietHours;
   const sameTimes = startDraft === endDraft && HHMM.test(startDraft);
@@ -314,10 +333,28 @@ export function NotificationPrefsPanel({ notifyPrefs, onSaveNotifyPrefs, onNotif
         )}
       </SetGroup>
 
+      {crm && (
+        <SetGroup title="CRM">
+          <div className="kset-row">
+            <Toggle checked={crmPush} disabled={readOnly} onChange={(v) => save({ crm_push: v ? null : false })}
+              label="CRM push notifications" description="After two minutes, unless you’ve read it by then. Several arrive as one." />
+          </div>
+          <div className="kset-row">
+            <Toggle checked={crmEmail} disabled={readOnly} onChange={(v) => save({ crm_email: v ? null : false })}
+              label="CRM emails" description={p.delivery === "digest" ? "In your daily digest, if they’re still unread." : "After ten minutes, unless you’ve read it by then."} />
+          </div>
+          {(crmPush || crmEmail) && CRM_KINDS.map(([kind, label]) => (
+            <div className="kset-row knp-sub" key={kind}>
+              <Toggle checked={!p.crmOff.includes(kind)} disabled={readOnly} onChange={(v) => setCrmKind(kind, v)} label={label} />
+            </div>
+          ))}
+        </SetGroup>
+      )}
+
       <SetNote>
         {demo
           ? "This is the demo: these choices are kept, but nothing is sent."
-          : "These apply to email and push on every device. Your Inbox always updates straight away."}
+          : `These apply to email and push on every device. Your Inbox${crm ? " and the CRM’s Notifications" : ""} always ${crm ? "update" : "updates"} straight away.`}
       </SetNote>
     </div>
   );

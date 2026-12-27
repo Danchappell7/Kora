@@ -16,7 +16,8 @@ import { trialDaysLeft, BILLING_ENABLED } from "../lib/billing";
 import { useToast } from "./Toast";
 import type { Task, Project, Member, Workspace, Subscription, IconName, SavedSearch, Role, SavedView } from "../data/types";
 import type { Route } from "../app-types";
-import { navItems, placeOf, type NavItem } from "../lib/nav";
+import { CRM_LINK, navItems, placeOf, type NavItem } from "../lib/nav";
+import { crmArea, switchArea } from "../entryChunks";
 import { accessOn } from "../lib/projectAccess";
 import { isViewActive, useViewerMarks, viewRoute } from "../lib/views";
 import { useProjectDropTarget } from "../lib/dropActions";
@@ -448,9 +449,13 @@ function FocusPill({ focus, onOpen, taskTitle }: { focus: FocusTimer; onOpen: ()
 const PLACE_ICON: Partial<Record<NavItem["id"], IconName>> = { projects: "kanbo" };
 
 export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, focus, openFocus, tasks, projects, inboxCount, currentUserId, currentUser, onSignOut, onOpenSettings, onNewProject, onDeleteProject, onArchiveProject, onRestoreProject, onNewWorkspace, subscription, onUpgrade, onManageBilling, savedSearches = [], savedSearchCounts, onDeleteSavedSearch, myRole, guardRoute = true, theme, onToggleTheme, teamBadge, onOpenSearch, onOpenShortcuts,
-  views, viewCounts, onOpenView, onEditView, onReorderViews, onDropTasksOnProject, onDropTasksOnToday, help, wsSignals, viewOnlyProjects, mailOn }: {
+  views, viewCounts, onOpenView, onEditView, onReorderViews, onDropTasksOnProject, onDropTasksOnToday, help, wsSignals, viewOnlyProjects, mailOn, crmOn, crmUnread = 0 }: {
   /** 0061: Mail is offered to this person (false: left out of the places) */
   mailOn?: boolean;
+  /** false: the CRM (0062) isn't switched on yet, so there's no way in to show */
+  crmOn?: boolean;
+  /** the CRM's own notifications waiting for you, in the workspace it opens (they aren't in the Inbox) */
+  crmUnread?: number;
   route: Route;
   setRoute: (r: Route) => void;
   workspace: string | null;
@@ -710,6 +715,7 @@ export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, 
   // My tasks, an open project's own row rather than Projects
   const projectViewActive = activeView?.kind === "project";
   const projectActive = !!activeProjectId && listedProjects.some((p) => p.id === activeProjectId);
+  const crmCount = crmUnread > 99 ? "99+" : crmUnread;
   const isActive = (n: NavItem) => (n.id === "insights" ? place === "team" : n.id === place)
     && !(n.id === "tasks" && (savedActive || (!!activeView && !projectViewActive)))
     && !(n.id === "projects" && (projectActive || projectViewActive));
@@ -854,6 +860,15 @@ export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, 
           ))}
           {ctx.personal ? <div aria-hidden="true" style={{ height: 12 }} /> : <SectionLabel>Team</SectionLabel>}
           {items.filter((n) => n.group === "team").map(navRow)}
+          {/* its own area, not a place in the app: a real link, in the page when nothing unsaved would be lost */}
+          {!guest && crmOn !== false && (
+            <a href={CRM_LINK.path} className="knav" style={{ textDecoration: "none" }} aria-label={crmUnread ? `${CRM_LINK.label}, ${crmCount} unread` : undefined} onPointerEnter={() => prefetch(crmArea().chunk)} onFocus={() => prefetch(crmArea().chunk)}
+              onClick={(e) => { if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); switchArea(CRM_LINK.path); }}>
+              <Icon name={CRM_LINK.icon} size={16} sw={1.75} className="knav-ico" />
+              <span className="knav-label">{CRM_LINK.label}</span>
+              {crmUnread > 0 && <span className="knav-pill" aria-hidden="true">{crmCount}</span>}
+            </a>
+          )}
         </nav>
 
         {/* projects */}

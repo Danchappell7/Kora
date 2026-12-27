@@ -24,6 +24,7 @@ const task = (id: string, title: string, extra: Partial<Task> = {}): Task => ({
   tags: [], dependencies: [], subtasks: [], focusMin: 0, comments: 0, aiScore: 0, ...extra,
 });
 
+const AREA_EVENT = "kanbo:area";   // entryChunks.ts: the address now belongs to the other area
 const open = (props: Partial<React.ComponentProps<typeof CommandPalette>> = {}) =>
   render(<CommandPalette open onClose={() => {}} onAction={() => {}} demoCorpus={false} {...props} />);
 const input = () => screen.getByRole("combobox", { name: "Search or ask Kanbo" });
@@ -232,16 +233,64 @@ describe("CommandPalette", () => {
     expect(onGo).toHaveBeenCalledWith({ view: "tasks", tab: "waiting" });
   });
 
-  it("goes to the seven places when nothing is typed (Insights stands in for Team in Personal)", () => {
+  it("goes to the seven places and the CRM when nothing is typed (Insights stands in for Team in Personal)", () => {
     const { unmount } = open();
     const go = () => within(screen.getByRole("group", { name: "Go to" })).getAllByRole("option").map((o) => o.textContent);
     expect(go()).toEqual([
       expect.stringContaining("Today"), expect.stringContaining("Inbox"), expect.stringContaining("Mail"), expect.stringContaining("Calendar"), expect.stringContaining("My tasks"),
-      expect.stringContaining("Projects"), expect.stringMatching(/^Team/),
+      expect.stringContaining("Projects"), expect.stringMatching(/^Team/), expect.stringMatching(/^CRM/),
     ]);
     unmount();
     open({ personal: true });
     expect(go()[6]).toMatch(/^Insights/);
+  });
+
+  it("crosses to the CRM, by its name or what it's for; never offered to a guest", () => {
+    const onClose = vi.fn(), onAction = vi.fn(), crossed = vi.fn();
+    window.addEventListener(AREA_EVENT, crossed);
+    window.history.replaceState({}, "", "/tasks");
+    const { unmount } = open({ onClose, onAction });
+    type("pipeline");
+    expect(screen.getAllByRole("option").some((o) => /^CRM/.test(o.textContent ?? ""))).toBe(true);
+    type("crm");
+    fireEvent.click(screen.getAllByRole("option").find((o) => /^CRM/.test(o.textContent ?? ""))!);
+    expect(window.location.pathname).toBe("/crm");
+    expect(crossed).toHaveBeenCalledTimes(1);
+    expect(onAction).not.toHaveBeenCalled();
+    unmount();
+    for (const left of [{ canAct: false }, { crmOn: false }]) {   // a guest; before its database update is in
+      const { unmount: away } = open(left);
+      expect(screen.queryByRole("option", { name: /^CRM/ })).toBeNull();
+      type("crm");
+      expect(screen.queryAllByRole("option").some((o) => /^CRM/.test(o.textContent ?? ""))).toBe(false);
+      away();
+    }
+    window.removeEventListener(AREA_EVENT, crossed);
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("puts the CRM first when it's asked for by name, though tasks have that word too", () => {
+    const crossed = vi.fn(), onOpenTask = vi.fn();
+    window.addEventListener(AREA_EVENT, crossed);
+    window.history.replaceState({}, "", "/tasks");
+    const enter = () => fireEvent.keyDown(input(), { key: "Enter" });
+    const theirs = { projects: [{ ...projects[0], id: "p-crm", name: "CRM tasks" }], tasks: [task("t-crm", "Tidy the CRM", { projectId: "p-crm" })] };
+    const { unmount } = open({ onOpenTask, ...theirs });
+    type("crm");
+    const kinds = () => screen.getAllByRole("group").map((g) => g.getAttribute("aria-label") ?? document.getElementById(g.getAttribute("aria-labelledby") ?? "")?.textContent);
+    expect(kinds().filter((k) => k === "Go to" || k === "Tasks")).toEqual(["Go to", "Tasks"]);
+    enter();
+    expect(window.location.pathname).toBe("/crm");
+    expect(onOpenTask).not.toHaveBeenCalled();
+    unmount();
+    // (any other word, and where there's no CRM: the order it always had)
+    window.history.replaceState({}, "", "/tasks");
+    open({ onOpenTask, ...theirs, crmOn: false });
+    type("crm"); enter();
+    expect(onOpenTask).toHaveBeenCalledWith("t-crm");
+    expect(crossed).toHaveBeenCalledTimes(1);
+    window.removeEventListener(AREA_EVENT, crossed);
+    window.history.replaceState({}, "", "/");
   });
 
   // Picking an action closes the palette in the same update that opens the

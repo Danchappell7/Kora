@@ -75,7 +75,8 @@ export function emailSrcDoc(body: { html: string; text: string }, opts: { images
   const bg = plain && opts.dark ? "transparent" : "#ffffff";
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${csp}">`
     + `<meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank">`
-    + `<style>html,body{margin:0;padding:0}body{padding:${plain ? "0" : "12px"};background:${bg};color:${fg};`
+    // (a frame that isn't as dark as the page around it is painted white by the browser, behind the light text)
+    + `<style>html,body{margin:0;padding:0}${plain && opts.dark ? "html{color-scheme:dark}" : ""}body{padding:${plain ? "0" : "12px"};background:${bg};color:${fg};`
     + `font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}`
     + `img{max-width:100%;height:auto}table{max-width:100%}a{color:${plain && opts.dark ? "#9db4ff" : "#2f5bd3"}}`
     + (opts.hideQuotes && body.html ? `${QUOTE_SEL}{display:none!important}` : "") + `</style>`
@@ -118,6 +119,13 @@ export function replyTargets(last: { from: MailAddr | null; to: MailAddr[]; cc: 
   const cc = all ? [...(fromMe ? [] : last.to), ...last.cc].filter((a) => !mine(a) && !seen.has(a.email.toLowerCase()) && (seen.add(a.email.toLowerCase()), true)) : [];
   const fmt = (xs: MailAddr[]) => xs.filter((a) => !mine(a) || fromMe).map((a) => a.email).join(", ");
   return { to: fmt(to), cc: fmt(cc) };
+}
+
+const AUTOMATIC = /^(no|do[-_.]?not)[-_.]?reply|^(mailer-daemon|postmaster|bounces?)\b/i;
+/** Who a thread is with: the last to write who isn't you, else the first you wrote to. Never an address nobody reads. */
+export function otherPerson(messages: readonly { from: MailAddr | null; to: MailAddr[] }[], mine: readonly string[]): MailAddr | null {
+  const me = new Set(mine.map((m) => m.toLowerCase())), them = (a: MailAddr | null): a is MailAddr => !!a && a.email.includes("@") && !me.has(a.email.toLowerCase()) && !AUTOMATIC.test(a.email);
+  return [...messages].reverse().map((m) => m.from).find(them) ?? messages.flatMap((m) => m.to).find(them) ?? null;
 }
 
 export const formatSize = (n: number) => (n < 1024 ? `${n} B` : n < 1_048_576 ? `${Math.round(n / 1024)} KB` : `${(n / 1_048_576).toFixed(1)} MB`);

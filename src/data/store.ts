@@ -15,6 +15,7 @@ import { noteRhythmSchema, parseRhythm, rhythmOn, rhythmRow, type UpdateRhythm }
 import { noteRolloutSchema, parseRollout, rolloutRow } from "../lib/rolloutPlan";
 import { accessOn, accessSchema, canManagePeople, canSetVisibility, keepsEdit, mayMakePrivate, noteAccessSchema, projectRank, roleOf, taskRank, visibilityOf, type AccessCtx } from "../lib/projectAccess";
 import { DEMO_APPROVAL_ACTIVITY, demoApprovalEvents } from "../lib/approvals";
+import { sampleCrm } from "../lib/crmSample";
 import { demoMeetingActivity } from "../lib/meetings/demo";
 import { demoNotifyActivity } from "../lib/notifyDemo";
 import type { BoardSettingsChange } from "../components/tasks/otherViewsLogic";
@@ -1791,10 +1792,12 @@ export const store = {
       // 0058: who's on which project, and only what Daniel can see (as the database's rules would have it)
       if (!demoProjectMembers) demoProjectMembers = DEMO_PROJECT_MEMBERS.map((m) => ({ ...m }));
       const seenBy = demoAccessCtx(PROJECTS);
-      const demoProjects = PROJECTS.filter((p) => projectRank(p.id, seenBy) >= 1);
+      // (0062: and the sample CRM's project and tasks, once it's been opened in this page)
+      const crm = sampleCrm(), crmProjects = crm?.projects() ?? [];
+      const demoProjects = [...PROJECTS.filter((p) => projectRank(p.id, seenBy) >= 1 && !crmProjects.some((x) => x.id === p.id)), ...crmProjects];
       const demoTasks = TASKS.filter((t) => taskRank({ workspaceId: getProject(t.projectId)?.workspaceId ?? null, projectId: t.projectId }, seenBy) >= 1);
       return {
-        tasks: demoTasks.map(withPlanFields).map((t, i) => ({ ...t, position: i })), projects: demoProjects, tags: { ...BUILTIN_TAGS },
+        tasks: [...demoTasks.map(withPlanFields), ...(crm?.tasks() ?? [])].map((t, i) => ({ ...t, position: i })), projects: demoProjects, tags: { ...BUILTIN_TAGS },
         workspaces: demoWorkspaces, members: demoMembers, projectMembers: demoProjectMembers.map((m) => ({ ...m })),
         currentUserId: "m-self", defaultWorkspace: "ws-foundrise", profile: demoProfile,
         sections: [], customFields: [], savedSearches: [],

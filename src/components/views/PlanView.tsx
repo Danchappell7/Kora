@@ -38,6 +38,7 @@ import {
 import type { CaptureOptions } from "../../data/data";
 import type { NlpSpan } from "../../lib/nlp";
 import { uiZoom } from "../../lib/appearance";
+import { readFor } from "../../lib/projectAccess";
 import type { Task, CalEvent, EnergyKind, ExternalEvent, LibraryTemplate, Priority } from "../../data/types";
 import {
   durOf, energyKindOf, layoutLanes, isPlaced, todaysEvents, fmtTime, fmtTimeRange, fmtDuration, parseDay, daysBetween, weekdayShort, dayMonth, dayLong,
@@ -901,14 +902,16 @@ function CaptureField({ onCapture, onCapturePlan, inputRef, defaults, today, pro
   // one reading of the text for the highlight, the parse line and the task, so what the
   // line promises is what's created ("today" / "fri" resolve against the date, so it's
   // re-read when the day changes under a half-typed capture); nothing while it's "/" for the picker
-  const read = useMemo(() => (picking ? null : parseTodayCapture(text, { projectId, assigneeId, projects, members })),
+  // (0062: in the CRM's project "@" doesn't find a guest, who'd never see the task)
+  const readText = () => readFor((people) => parseTodayCapture(text, { projectId, assigneeId, projects, members: people }), members, (r) => r?.task);
+  const read = useMemo(() => (picking ? null : readText()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [picking, text, today, projectId, assigneeId, projects, members]);
 
   const submit = (plan: boolean) => {
     // (the picker has the keys while it's open; with nothing to pick, Enter waits for Escape or a match)
     if (picking) return;
-    const r = parseTodayCapture(text, { projectId, assigneeId, projects, members });
+    const r = readText();
     if (!r) return;
     if (tpl && templates) {
       // a template's task is filed as it says (its sub-tasks stay off the day): Tab adds it as Enter does
