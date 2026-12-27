@@ -213,19 +213,28 @@ export function SharePicker({ value, onChange, label = "What teammates see", dis
 
 /* ---------------- to Google and back ---------------- */
 const SETTING_OFF = "kanbo-crm-connecting"; // when they left for Google, so the page they come back to knows what for
-export const setOff = (at: number | null) => { try { if (at) localStorage.setItem(SETTING_OFF, String(at)); else localStorage.removeItem(SETTING_OFF); } catch { /* private mode */ } };
+const HAD = "kanbo-crm-connecting-had"; // and the mailboxes Kanbo had by then
+export const setOff = (at: number | null, had: readonly Id[] = []) => { try { if (at) { localStorage.setItem(SETTING_OFF, String(at)); localStorage.setItem(HAD, had.join(",")); } else { localStorage.removeItem(SETTING_OFF); localStorage.removeItem(HAD); } } catch { /* private mode */ } };
 export const settingOff = (): boolean => { try { const at = Number(localStorage.getItem(SETTING_OFF)); return at > 0 && Date.now() - at < 30 * 60_000; } catch { return false; } };
-/** Google, in a tab of its own, so this page and anything half written stay where they are. With an address: straight to that one. */
-export function useGmail(): { open(address?: string): Promise<void>; busy: boolean; error: string | null; /** it's open in the other tab */ waiting: boolean } {
+/** The mailbox they've come back from Google with: the newest that wasn't there when they left. */
+export const cameBackWith = <T extends { id: Id }>(all: readonly T[]): T | undefined => {
+  if (!settingOff()) return undefined;
+  let had: string[] = [];
+  try { had = (localStorage.getItem(HAD) ?? "").split(","); } catch { /* private mode */ }
+  return [...all].reverse().find((a) => !had.includes(a.id));
+};
+/** Google, in a tab of its own, so this page and anything half written stay where they are. With an address: straight to that one.
+ *  Without: `had` is what's connected already, so the one they choose can be told from the rest. */
+export function useGmail(): { open(address?: string, had?: readonly Id[]): Promise<void>; busy: boolean; error: string | null; /** it's open in the other tab */ waiting: boolean } {
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [waiting, setWaiting] = useState(false);
-  const open = async (address?: string) => {
+  const open = async (address?: string, had?: readonly Id[]) => {
     if (busy) return;
     const tab = window.open("", "_blank"); // opened on the click itself: a browser blocks one that comes later
     setBusy(true); setError(null);
     try {
       const { mailApi } = await import("../../../lib/mail/mailApi");
       const url = await mailApi.connectUrl("google", address);
-      noteConnectFrom(window.location.pathname + window.location.search); if (!address) setOff(Date.now());
+      noteConnectFrom(window.location.pathname + window.location.search); if (!address) setOff(Date.now(), had);
       if (tab && !tab.closed) { tab.opener = null; tab.location.href = url; setWaiting(true); } else window.location.assign(url);
     } catch (e) { tab?.close(); setError(errorText(e, "Google didn't open. Try again.")); }
     finally { setBusy(false); }

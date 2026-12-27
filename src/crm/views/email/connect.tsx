@@ -13,7 +13,7 @@ import { AddressList, KEEP_OUT, KEEP_OUT_SAYS, notAddresses, readAddresses } fro
 import { offerCalendar } from "./calendarTrip";
 import { errorText } from "./lib";
 import { ASK_FIRST, mayConnect } from "./mayConnect";
-import { firstReadBegun, myMailboxes, Notice, setOff, settingOff, SetupNotice, SharePicker, useGmail } from "./parts";
+import { cameBackWith, firstReadBegun, myMailboxes, Notice, setOff, settingOff, SetupNotice, SharePicker, useGmail } from "./parts";
 import "./email.css";
 
 let connecting = 0; // ways to add a mailbox on the page already
@@ -32,7 +32,7 @@ export function NewMailbox(): JSX.Element | null {
   useEffect(() => {
     if (shown || !crm.functions || !settingOff() || elsewhere()) return;
     let live = true;
-    crm.backend.mailAccounts().then((all) => { if (live && !elsewhere() && all.some((a) => !used.split(",").includes(a.id))) setShown(true); }, () => { /* asked again next time the page is looked at */ });
+    crm.backend.mailAccounts().then((all) => { if (live && !elsewhere() && cameBackWith(all.filter((a) => !used.split(",").includes(a.id)))) setShown(true); }, () => { /* asked again next time the page is looked at */ });
     return () => { live = false; };
   }, [looks, shown, used, crm.backend, crm.functions]);
   if (!shown) return null;
@@ -56,6 +56,10 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const account = free.find((a) => a.id === picked) ?? free[0];
+  // the one they've just been to Google for is the one they want: picked for them as it arrives, and theirs to change after
+  const arrived = cameBackWith(free)?.id;
+  useEffect(() => { if (arrived) setPicked(arrived); }, [arrived]);
+  const toGoogle = () => void gmail.open(undefined, (accounts.data ?? []).map((a) => a.id));
   // back from connecting Gmail in another tab, or another window
   const { reload } = accounts, { waiting } = gmail;
   useEffect(() => { connecting++; return () => { connecting--; }; }, []);
@@ -98,7 +102,7 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
                 {waiting ? <p className="kce-quiet" role="status">Google is open in another tab. Choose your account there and this page carries on by itself.{!may && " If Google says access is blocked, your address hasn't been added yet."}</p>
                   : may && <p className="kce-quiet">Google opens in a new tab and asks you to choose an account. This page stays as it is.</p>}
                 <div className="kce-connect-acts">
-                  <Button variant={may ? "primary" : "ghost"} icon="mail" loading={gmail.busy} onClick={() => void gmail.open()}>{waiting ? "Open Google again" : may ? "Connect Gmail" : "Already added? Connect Gmail"}</Button>
+                  <Button variant={may ? "primary" : "ghost"} icon="mail" loading={gmail.busy} onClick={toGoogle}>{waiting ? "Open Google again" : may ? "Connect Gmail" : "Already added? Connect Gmail"}</Button>
                   {waiting && <Button variant="ghost" icon="refresh" loading={accounts.state === "loading"} onClick={accounts.reload}>I've done that</Button>}
                 </div>
               </>
@@ -107,6 +111,9 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
                 {free.length > 1
                   ? <label className="kce-field"><span>Mailbox</span><select className="kfield" value={account!.id} onChange={(e) => setPicked(e.target.value)}>{free.map((a) => <option key={a.id} value={a.id}>{a.address}</option>)}</select></label>
                   : <p className="kce-connect-addr">{account!.address}</p>}
+                <Button size="sm" icon="plus" loading={gmail.busy} onClick={toGoogle}>{waiting && !arrived ? "Open Google again" : "Connect a different Gmail"}</Button>
+                {gmail.error && <Notice tone="error">{gmail.error}</Notice>}
+                {waiting && !arrived && <p className="kce-quiet" role="status">Google is open in another tab. Choose the account you want there and it shows here by itself. If Google says access is blocked, Kanbo's admin has to add that address at Google first.</p>}
                 <SharePicker value={share} onChange={setShare} />
                 <p>{crm.settings.recordCreation === "none" ? "That goes for everyone in the CRM you've been in touch with in the last 12 months, and from now on." : <>That goes for everyone you've been in touch with in the last 12 months, <b>family and friends too</b>, and from now on. Keep anyone private out before you start.</>} You can change what teammates see at any time, for all your email or for one conversation.</p>
                 <div ref={keepOut} className="kcx-field" role="group" aria-label={KEEP_OUT.label}>

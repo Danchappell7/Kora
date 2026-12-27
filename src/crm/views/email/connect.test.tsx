@@ -108,6 +108,50 @@ describe("somebody Google won't let in yet", () => {
   });
 });
 
+describe("a different Gmail from the one Kanbo has", () => {
+  const OLD = { id: "old-account", provider: "google", address: "old@us.test" }, OTHER = { id: "other-account", provider: "google", address: "other@us.test" };
+  const use = async (t: TestCrm) => { const save = vi.spyOn(t.backend, "saveMailbox").mockResolvedValue({ ...box(t) }); await user.click(screen.getByRole("button", { name: "Use this mailbox" })); await waitFor(() => expect(save).toHaveBeenCalledTimes(1)); return save.mock.calls[0][0].mailAccountId; };
+  const again = async (all: { mock: { calls: unknown[] } }) => { const n = all.mock.calls.length; fireEvent.focus(window); await waitFor(() => expect(all.mock.calls.length).toBeGreaterThan(n)); };
+
+  it("can be connected from there, and is the one picked when it arrives", async () => {
+    const t = makeTestCrm(), url = vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/"), all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD]);
+    wrap(t, <ConnectMailbox />); await ready(t);
+    expect(await screen.findByText(OLD.address)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Connect a different Gmail" }));
+    await waitFor(() => expect(tab.location.href).toBe("https://accounts.test/")); expect(url).toHaveBeenCalledWith("google", undefined); // Google asks which account
+    expect(await screen.findByText(/If Google says access is blocked, Kanbo's admin has to add that address/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Google again" })).toBeInTheDocument();
+    all.mockResolvedValue([OLD, NEW]); await again(all);
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Mailbox" })).toHaveValue(NEW.id));
+    expect(screen.queryByText(/Google is open in another tab/)).toBeNull(); expect(screen.getByRole("button", { name: "Connect a different Gmail" })).toBeInTheDocument();
+    expect(await use(t)).toBe(NEW.id);
+  });
+  it("is the one picked in the tab Google came back to as well, and can still be changed", async () => {
+    const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD, NEW]);
+    setOff(Date.now(), [OLD.id]); wrap(t, <ConnectMailbox />); await ready(t);
+    const pick = await screen.findByRole("combobox", { name: "Mailbox" }); await waitFor(() => expect(pick).toHaveValue(NEW.id));
+    fireEvent.change(pick, { target: { value: OLD.id } }); expect(pick).toHaveValue(OLD.id);
+    expect(await use(t)).toBe(OLD.id);
+  });
+  it("leaves what they'd picked alone when they come back without one", async () => {
+    const t = makeTestCrm(); vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
+    const all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD, OTHER]);
+    wrap(t, <ConnectMailbox />); await ready(t);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Mailbox" }), { target: { value: OTHER.id } });
+    await user.click(screen.getByRole("button", { name: "Connect a different Gmail" })); await screen.findByRole("button", { name: "Open Google again" });
+    await again(all); expect(screen.getByRole("combobox", { name: "Mailbox" })).toHaveValue(OTHER.id);
+    expect(await use(t)).toBe(OTHER.id);
+  });
+  it("isn't said to be connected when they come back without one", async () => {
+    const t = makeTestCrm(), all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD]);
+    setOff(Date.now(), [OLD.id]); wrap(t, <NewMailbox />); await ready(t); await waitFor(() => expect(all).toHaveBeenCalled());
+    await again(all); await act(async () => { await new Promise((r) => setTimeout(r, 30)); }); expect(screen.queryByRole("dialog")).toBeNull();
+    all.mockResolvedValue([OLD, NEW]); fireEvent.focus(window);
+    const said = await screen.findByRole("dialog", { name: "Your mailbox is connected" });
+    await waitFor(() => expect(within(said).getByRole("combobox", { name: "Mailbox" })).toHaveValue(NEW.id));
+  });
+});
+
 describe("a mailbox connected in the other tab", () => {
   it("is offered on the page that was waiting, however often it had looked before", async () => {
     const t = makeTestCrm(), all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([]);
