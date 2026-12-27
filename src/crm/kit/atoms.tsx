@@ -17,13 +17,33 @@ export { AttrIcon, initialsOf };
 
 /* ---------------- pictures ---------------- */
 const broken = new Set<string>();     // pictures that didn't load this session: don't ask again
-const loaded = new Set<string>();     // and those that did
-/** The first of these pictures that hasn't failed (quietly), or null, and whether it's here to show. */
-function usePicture(...urls: (string | null | undefined)[]): { src: string | null; here: boolean; onLoad(): void; onError(): void } {
+type Tile = "#fff" | "#1c1c28";
+const loaded = new Map<string, Tile>(); // and those that did, each with what it shows up on
+const OURS = "/api/logo?domain=";
+
+/** What a logo shows up on: white, as most are drawn for (in the dark too), or near-black for one drawn in white. Null when there's nothing to see in it. */
+function tileFor(img: HTMLImageElement): Tile | null {
+  const n = 24, c = document.createElement("canvas");
+  let px: Uint8ClampedArray, drawn = 0, shows = 0;
+  c.width = c.height = n;
+  try { const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(img, 0, 0, n, n); px = x.getImageData(0, 0, n, n).data; } catch { return "#fff"; }
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3]! / 255;
+    if (a < 0.1) continue;
+    drawn++;
+    if ((0.2126 * px[i]! + 0.7152 * px[i + 1]! + 0.0722 * px[i + 2]!) * a + 255 * (1 - a) < 225) shows++; // against white
+  }
+  const solid = drawn === n * n; // it has a background of its own
+  if (!shows && (!drawn || solid)) return null;
+  return !solid && shows < drawn * 0.08 ? "#1c1c28" : "#fff";
+}
+/** The first of these pictures that hasn't failed (quietly), or null, and what it's shown on once it's here. */
+function usePicture(...urls: (string | null | undefined)[]): { src: string | null; tile: Tile | undefined; onLoad(img: HTMLImageElement): void; onError(): void } {
   const [, again] = useState(0);
   const src = urls.find((u) => u && !broken.has(u)) ?? null;
-  const now = (set: Set<string>) => () => { if (src) { set.add(src); again((n) => n + 1); } };
-  return { src, here: !!src && loaded.has(src), onLoad: now(loaded), onError: now(broken) };
+  const settle = (tile: Tile | null) => { if (src) { if (tile) loaded.set(src, tile); else broken.add(src); again((n) => n + 1); } };
+  // (only our own server's can be looked into: a page may not read another website's pictures)
+  return { src, tile: src ? loaded.get(src) : undefined, onLoad: (img) => settle(src?.startsWith(OURS) ? tileFor(img) : "#fff"), onError: () => settle(null) };
 }
 
 /** The picture a kind of record says stands for it: an address in one of its own link attributes, over https only. */
@@ -36,23 +56,24 @@ const NOT_PUBLIC = /(?:^|\.)(?:example|test|invalid|localhost|local|internal|lan
 /** The pictures its websites go by, by way of our own server (api/logo.js): no outside service learns whose companies these are. */
 function siteLogos(attrs: Attribute[], values: Values | undefined): string[] {
   const sites = attrs.filter((a) => a.type === "domain").flatMap((a) => values?.[a.id] ?? []);
-  return sites.filter((d): d is string => typeof d === "string" && !!d && !NOT_PUBLIC.test(d)).slice(0, 2).map((d) => `/api/logo?domain=${encodeURIComponent(d)}`);
+  return sites.filter((d): d is string => typeof d === "string" && !!d && !NOT_PUBLIC.test(d)).slice(0, 2).map((d) => OURS + encodeURIComponent(d));
 }
 /** A person is a disc with initials, a company and anything else a rounded square with a letter; either shows its picture when there is one. */
 export function RecordAvatar({ record, size = 20 }: RecordAvatarProps) {
   const crm = useCrm();
   const object = record ? crm.object(record.objectId) : undefined;
   const person = object?.slug === "people" || object?.slug === "users";
-  const { src, here, onLoad, onError } = usePicture(record?.logoUrl, chosenPicture(object?.pictureAttribute, record?.values), ...(object && !person ? siteLogos(crm.attrsOf({ objectId: object.id }), record?.values) : []));
+  // the one it's been given, then its website's by way of our server, then the one a look-up found on the website itself
+  const { src, tile, onLoad, onError } = usePicture(chosenPicture(object?.pictureAttribute, record?.values), ...(object && !person ? siteLogos(crm.attrsOf({ objectId: object.id }), record?.values) : []), record?.logoUrl);
   const box: CSSProperties = { width: size, height: size, borderRadius: person ? 999 : Math.max(3, Math.round(size * 0.22)) };
   const name = record?.name ?? "";
   const text = person ? initialsOf(name) : (initialsOf(name)[0] ?? "?");
   const letter: CSSProperties = { ...hueStyle(name || "?"), fontSize: Math.max(9, Math.round(size * (person && text.length > 1 ? 0.4 : 0.5))) };
-  // the letter keeps the place until the picture is here (on white, as a logo is drawn for, in the dark too), and stays when there isn't one
+  // the letter keeps the place until the picture is here, and stays when there isn't one
   return (
-    <span className={cx("kck-av", src && "kck-av-pic")} data-here={here || undefined} data-square={!person || undefined} aria-hidden="true" style={{ ...box, ...letter, ...(here ? { background: person ? "none" : "#fff", color: "transparent" } : {}) }}>
+    <span className={cx("kck-av", src && "kck-av-pic")} data-here={!!tile || undefined} data-square={!person || undefined} aria-hidden="true" style={{ ...box, ...letter, ...(tile ? { background: person ? "none" : tile, color: "transparent" } : {}) }}>
       {text}
-      {src && <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onLoad={onLoad} onError={onError} />}
+      {src && <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onLoad={(e) => onLoad(e.currentTarget)} onError={onError} />}
     </span>
   );
 }

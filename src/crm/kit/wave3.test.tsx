@@ -309,12 +309,36 @@ describe("what stands for a record", () => {
     expect(mark().dataset.here).toBeUndefined();
     rerender(<RecordAvatar record={of("Acme", ["acme.com"])} />);
     expect(mark().dataset.here).toBe("true");
-    // the one found on its website first, then its first two websites', then the letter
+    // its first two websites' first, then the one a look-up found, then the letter
     rerender(<RecordAvatar record={of("Bolt", ["bolt.com", "bolt.co.uk", "bolt.fr"], "https://bolt.com/touch.png")} />);
     const tried = [];
     while (img()) { tried.push(img()!.getAttribute("src")); fireEvent.error(img()!); }
-    expect(tried).toEqual(["https://bolt.com/touch.png", "/api/logo?domain=bolt.com", "/api/logo?domain=bolt.co.uk"]);
+    expect(tried).toEqual(["/api/logo?domain=bolt.com", "/api/logo?domain=bolt.co.uk", "https://bolt.com/touch.png"]);
     expect(mark().textContent).toBe("B");
+  });
+  it("gives a logo drawn in white a dark tile, and takes a blank one for none", () => {
+    const t = makeTestCrm(), companies = t.object("companies"), domains = t.attr("companies", "domains");
+    /** 24 by 24: so many dots of one colour, then of another, and nothing in the rest */
+    let dots: [number, [number, number, number]][] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ({
+      drawImage() {}, getImageData: () => { const data = new Uint8ClampedArray(24 * 24 * 4); let i = 0; for (const [n, rgb] of dots) for (let k = 0; k < n; k++, i += 4) data.set([...rgb, 255], i); return { data }; },
+    })) as never);
+    const white: [number, number, number] = [255, 255, 255], ink: [number, number, number] = [20, 20, 30];
+    const { container, rerender } = render(<i />, { wrapper: t.Wrapper });
+    const seenOn = (site: string, ...given: typeof dots) => {
+      dots = given;
+      rerender(<RecordAvatar record={{ objectId: companies.id, name: "Acme", logoUrl: null, values: { [domains.id]: [site] } }} />);
+      fireEvent.load(container.querySelector("img")!);
+      const mark = container.querySelector<HTMLElement>(".kck-av")!;
+      return mark.dataset.here ? mark.style.background : mark.textContent;
+    };
+    expect(seenOn("ink.com", [200, ink])).toBe("rgb(255, 255, 255)");
+    expect(seenOn("white-with-ink.com", [300, white], [60, ink])).toBe("rgb(255, 255, 255)");
+    expect(seenOn("white.com", [200, white])).toBe("rgb(28, 28, 40)");
+    expect(seenOn("white-with-a-dot.com", [200, white], [5, ink])).toBe("rgb(28, 28, 40)");
+    expect(seenOn("small-ink-on-its-own-white.com", [556, white], [20, ink])).toBe("rgb(255, 255, 255)");
+    expect(seenOn("nothing.com")).toBe("A");
+    expect(seenOn("all-white.com", [576, white])).toBe("A");
   });
   it("asks for no logo for a person, a company with no website, or a name no public website has", () => {
     const t = makeTestCrm(), companies = t.object("companies"), domains = t.attr("companies", "domains"), people = t.object("people");
