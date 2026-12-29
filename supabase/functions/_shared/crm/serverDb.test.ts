@@ -34,8 +34,8 @@ describe("what the log says went wrong", () => {
     expect(nameOf("jane@acme.com")).toBeUndefined();
   });
   it("tells what the database won't take from what may work next time", () => {
-    for (const code of ["22P05", "22001", "23514", "54000", "PGRST102"]) expect([code, refused(dbFail({ code, message: "" }))]).toEqual([code, true]);
-    for (const code of ["", "57014", "40P01", "40001", "53300", "PGRST000", "PGRST301", "42501", "42P01"]) expect([code, refused(dbFail({ code, message: "" }))]).toEqual([code, false]);
+    for (const code of ["22P05", "22001", "23502", "23514", "54000", "PGRST102"]) expect([code, refused(dbFail({ code, message: "" }))]).toEqual([code, true]);
+    for (const code of ["", "23505", "23503", "57014", "40P01", "40001", "53300", "PGRST000", "PGRST301", "42501", "42P01"]) expect([code, refused(dbFail({ code, message: "" }))]).toEqual([code, false]);
     expect(refused(new CrmFail("CRM_INVALID", "No."))).toBe(false);
     expect(refused(new TypeError("x"))).toBe(false);
   });

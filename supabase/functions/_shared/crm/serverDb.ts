@@ -28,8 +28,9 @@ export class CrmFail extends Error {
 }
 /** What went wrong, for the log: codes only, never anyone's words. */
 export const nameOf = (e: unknown): string | undefined => (e instanceof CrmFail ? (e.why ? `${e.code}, ${e.why}` : e.code) : e instanceof Error ? e.name : undefined);
-/** The database had it and wouldn't take it, whatever's in it: asking again won't help. (Not when it couldn't be reached, or was busy) */
-export const refused = (e: unknown): boolean => e instanceof CrmFail && e.code === "UNKNOWN" && /^(2[23]...|54...|PGRST102)$/.test(e.why ?? "");
+/** The database had it and wouldn't take what's in it: asking again won't help. (Not when it couldn't be reached or was busy, or two were saving the same
+ *  thing at once, 23505, or something had just been deleted, 23503: those may come right) */
+export const refused = (e: unknown): boolean => e instanceof CrmFail && e.code === "UNKNOWN" && /^(22...|23502|23514|54...|PGRST102)$/.test(e.why ?? "");
 export const forbidden = (m = "You don't have access to that.") => new CrmFail("CRM_FORBIDDEN", m);
 export const notFound = (m = "That isn't there any more.") => new CrmFail("CRM_NOT_FOUND", m);
 export const invalid = (m: string) => new CrmFail("CRM_INVALID", m);

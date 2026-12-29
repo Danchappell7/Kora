@@ -142,6 +142,7 @@ describe("New task from a template", () => {
   it("the Template button offers the same list with its own search", async () => {
     const onApplyTemplate = vi.fn();
     render(<Harness onApplyTemplate={onApplyTemplate} />);
+    await waitFor(() => expect(title()).toHaveFocus());       // the form has opened: a click any sooner would have the focus taken back
     fireEvent.click(screen.getByRole("button", { name: "Template" }));
     const search = await screen.findByRole("textbox", { name: "Find a template" });
     await waitFor(() => expect(search).toHaveFocus());
