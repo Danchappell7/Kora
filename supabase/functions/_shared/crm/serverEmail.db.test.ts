@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Pg } from "../../../tests/pglite/harness.ts";
 import { act, tick as tickPart, TICK_PARTS } from "./serverActions.ts";
 import type { Deps } from "./server.ts";
-import { signInLost } from "./serverSend.ts";
+import { RECONNECT, signInLost } from "./serverSend.ts";
 import { client, connect, crmDatabase, hasPglite, team, World, type FakeMailbox, type Team } from "./serverTestkit.ts";
 import type { CrmMailbox, CrmRecord, Id, SequenceStep } from "./types.ts";
 
@@ -20,6 +20,13 @@ const tick = async (d: Deps) => { for (const p of TICK_PARTS) await tickPart(d, 
 const TOO_FAST = { error: { code: 403, errors: [{ domain: "usageLimits", reason: "rateLimitExceeded" }] } };
 const TWO: SequenceStep[] = [{ id: "a", delayDays: 0, subject: "First", body: "A body", reply: false }, { id: "b", delayDays: 1, subject: "", body: "B body", reply: true }];
 
+/** The same Google, which answers `renew` to whoever asks for a new token. */
+const signIn = (google: typeof fetch, renew: () => object | null | Promise<object | null>) => (async (u: Any, init: Any) => {
+  if (!String(u).startsWith("https://oauth2.googleapis.com/")) return await google(u, init);
+  const t = await renew();
+  return t ? Response.json({ expires_in: 3600, ...t }) : Response.json({ error: "invalid_grant" }, { status: 400 });
+}) as typeof fetch;
+
 describe.skipIf(!hasPglite)("email in the crm function, on the real database", () => {
   let pg: Pg;
   beforeAll(async () => { pg = await crmDatabase(); }, 120_000);
@@ -30,6 +37,7 @@ describe.skipIf(!hasPglite)("email in the crm function, on the real database", (
   const rows = async (sql: string, ...p: unknown[]) => (await pg.query<Any>(sql, p)).rows;
   /** A workspace in an existing world (one clock, one Google), where `name` has a mailbox. */
   async function studio(w = new World(), name = "ann", roles: Parameters<typeof team>[1] = { ann: "owner", bob: "member" }) {
+    w.fetch = signIn(w.fetch, () => null);                  // a sign-in that's refused has run out, unless a test says otherwise
     const t = await team(pg, roles), d = w.deps(pg);
     d.sleep = async (ms) => { w.time += ms; };
     const as = (who: string) => (action: string, args: object = {}) => act(d, { userId: t.people[who], db: client(pg, t.people[who]) }, { ...args, action, workspaceId: t.ws }) as Promise<Any>;
@@ -798,16 +806,38 @@ describe.skipIf(!hasPglite)("email in the crm function, on the real database", (
     it("says what becomes of email that's due to go, in words a phone shows in full, and that is what becomes of it", async () => {
       const { w, t, d, as, box, join, people } = await studio();
       const m = await join(), s = await sequence(t);
-      await as("ann")("sendEmail", { mailboxId: m.id, to: ["jane@acme.com"], subject: "By hand", body: "x", sendAt: new Date(w.time + HOUR).toISOString() });
+      for (const [subject, hours] of [["By hand", 1], ["Later", 5]] as const) await as("ann")("sendEmail", { mailboxId: m.id, to: ["jane@acme.com"], subject, body: "x", sendAt: new Date(w.time + hours * HOUR).toISOString() });
       w.boxes.delete(box.token);
       await as("ann")("enroll", { sequenceId: s, recordIds: await people("Tom"), mailboxId: m.id });
       w.pass(2 * HOUR); await tick(d);
       const [{ body }] = await rows("select body from crm_notices where user_id = $1::uuid", t.people.ann);
-      expect(body).toMatch(/automatic emails wait, and any you scheduled yourself won't go: send those again\.$/);
+      expect(body).toMatch(/automatic ones wait\. Any you scheduled for before then won't go: send those again\. Later ones will go\.$/);
       expect(body.length).toBeLessThanOrEqual(160);
       w.boxes.set(box.token, box); for (let i = 0; i < 4; i++) { w.pass(HOUR); await tick(d); }
-      expect((await outbox(m.id)).map((o) => [o.kind, o.status])).toEqual([["single", "failed"], ["sequence", "sent"]]);
-      expect(sent(box)).toEqual(["First | A body"]);
+      expect((await outbox(m.id)).map((o) => [o.kind, o.status])).toEqual([["single", "failed"], ["single", "sent"], ["sequence", "sent"]]);
+      expect(sent(box)).toEqual(["First | A body", "Later | x"]);
+    }, 60_000);
+
+    it("isn't one refusal: with a new token what was asked goes through, an email goes once, and nobody hears of it", async () => {
+      const { w, t, d, as, box, join } = await studio(), m = await join(), old = box.token; let renewed = 0;
+      w.fetch = d.fetch = signIn(w.fetch, () => { renewed++; w.boxes.set("new", box); return { access_token: "new" }; });
+      w.boxes.delete(old);
+      expect(await as("ann")("sendEmail", { mailboxId: m.id, to: ["jane@acme.com"], subject: "Now", body: "x" })).toMatchObject({ status: "sent" });
+      await pg.query("update mail_accounts set access_token = $1, expires_at = '2099-01-01' where access_token = 'new'", [old]);      // and as it looks for new email
+      w.pass(5 * MIN); const began = w.time; await tick(d);
+      expect([sent(box), renewed, await error(m.id), await told(t)]).toEqual([["Now | x"], 3, null, []]);      // (and its calendar has a sign-in of its own)
+      expect((await rows("select last_sync_at as at from crm_mailboxes where id = $1::uuid", m.id))[0].at).toEqual(new Date(began));
+    }, 60_000);
+
+    it("is said about one that was marked before anybody was told, and not again when that's been cleared away", async () => {
+      const { w, t, d, as, box, join, people } = await studio(), m = await join(), s = await sequence(t);
+      w.boxes.delete(box.token); await pg.query("update crm_mailboxes set error = $2 where id = $1::uuid", [m.id, RECONNECT]);
+      await as("ann")("enroll", { sequenceId: s, recordIds: await people("Jane"), mailboxId: m.id });
+      w.pass(5 * MIN); await tick(d);
+      expect(await told(t)).toHaveLength(1);
+      await pg.query("delete from crm_notices where user_id = $1::uuid", [t.people.ann]);
+      for (let i = 0; i < 5; i++) { w.pass(HOUR); await tick(d); }
+      expect([await told(t), await error(m.id)]).toEqual([[], RECONNECT]);
     }, 60_000);
 
     it("is said once about an address, however many CRMs it's in, and once a day when it's only the sending that Google refuses", async () => {
@@ -1281,18 +1311,18 @@ describe.skipIf(!hasPglite)("email in the crm function, on the real database", (
     }, 60_000);
 
     it("one whose sign-in has run out is let go, so it's offered again, and is only taken back once it has been connected again", async () => {
-      const { w, t, d, as, box, account, join } = await studio(), real = w.fetch; let tries = 0;
-      w.fetch = d.fetch = (async (u: Any, init: Any) => { if (!String(u).startsWith("https://oauth2.googleapis.com/")) return await real(u, init); tries++; return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }); }) as typeof fetch;
+      const { w, t, d, as, box, account, join } = await studio(); let tries = 0;
+      w.fetch = d.fetch = signIn(w.fetch, () => { tries++; return null; });
       await calendar(w, t, box, { expires: new Date(w.time + HOUR).toISOString() });
       box.events.push(meeting(w, "before", 2));
       const m = await join();
       expect(await titles(t)).toEqual(["before"]);
-      w.pass(2 * HOUR); box.events.push(meeting(w, "meanwhile", 3)); box.add({ from: box.address, to: "jane@acme.com", at: new Date(w.time) });
+      w.pass(2 * HOUR); box.events.push(meeting(w, "meanwhile", 3, { updated: new Date(w.time).toISOString() })); box.add({ from: box.address, to: "jane@acme.com", at: new Date(w.time) });
       for (let i = 0; i < 6; i++) { w.pass(5 * MIN); await tick(d); }
       expect(await kept(m.id)).toMatchObject({ calendar: null, error: null, at: new Date(w.time) });                         // the email carries on
       expect(await rows("select count(*)::int as n from crm_interactions where mailbox_id = $1::uuid and kind = 'email'", m.id)).toEqual([{ n: 1 }]);
       expect(tries).toBe(1);                                                      // Google isn't asked again and again
-      expect(await rows("select 1 from crm_notices where user_id = $1::uuid", t.people.ann)).toEqual([]);
+      expect(await rows("select title, link from crm_notices where user_id = $1::uuid", t.people.ann)).toEqual([{ title: `Kanbo can't read the calendar for ${box.address}`, link: "/crm/settings/email" }]);
       // the email being connected again, as a new account, doesn't make the calendar any better
       await pg.query("delete from mail_accounts where id = $1::uuid", [account]);
       const [{ id: again }] = await rows("insert into mail_accounts (user_id, provider, account_email, access_token, refresh_token, expires_at) values ($1::uuid, 'google', $2, $3, 'r', '2099-01-01') returning id::text as id", t.people.ann, box.address, box.token);
@@ -1305,18 +1335,51 @@ describe.skipIf(!hasPglite)("email in the crm function, on the real database", (
     }, 60_000);
 
     it("one that's connected again in the middle of the run that lets go of it is picked up at the next", async () => {
-      const { w, t, d, box, join } = await studio(), real = w.fetch;
-      w.fetch = d.fetch = (async (u: Any, init: Any) => {
-        if (!String(u).startsWith("https://oauth2.googleapis.com/")) return await real(u, init);
-        w.time += 1000; await calendar(w, t, box); w.time += 1000;
-        return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
-      }) as typeof fetch;
+      const { w, t, d, box, join } = await studio();
+      w.fetch = d.fetch = signIn(w.fetch, async () => { w.time += 1000; await calendar(w, t, box); w.time += 1000; return null; });
       await calendar(w, t, box, { expires: new Date(w.time + HOUR).toISOString() });
       const m = await join();
-      w.pass(2 * HOUR); box.events.push(meeting(w, "meanwhile", 3)); await tick(d);
+      w.pass(2 * HOUR); box.events.push(meeting(w, "meanwhile", 3, { updated: new Date(w.time).toISOString() })); await tick(d);
       expect([(await kept(m.id)).calendar, await titles(t)]).toEqual([null, []]);
       w.pass(5 * MIN); await tick(d);
       expect([(await kept(m.id)).calendar, await titles(t)]).toEqual([expect.any(String), ["meanwhile"]]);
+    }, 60_000);
+
+    it("carries on from where it had got to once it's connected again: nobody who was deleted comes back, and nothing is missed, however long that took", async () => {
+      const { w, t, d, box, join } = await studio(), people = () => rows("select r.id::text as id, r.name from crm_records r where r.workspace_id = $1::uuid and r.object_id = $2::uuid order by r.name", t.ws, t.object("people"));
+      const with_ = (name: string) => ({ attendees: [{ email: `${name}@acme.com`, displayName: name }] });
+      await calendar(w, t, box, { expires: new Date(w.time + HOUR).toISOString() });
+      box.events.push(meeting(w, "long ago", -100, with_("Jane")));
+      await join();
+      expect((await people()).map((p) => p.name)).toEqual(["Jane"]);
+      expect((await client(pg, t.people.ann).rpc("crm_delete_records", { p_ws: t.ws, p_ids: (await people()).map((p) => p.id) })).error).toBeNull();
+      w.pass(2 * HOUR); await tick(d);                                            // it runs out
+      box.events.push(meeting(w, "held meanwhile", 5, with_("Tom")));
+      for (const days of [20, 0.1]) {                                              // the second time, it's back within the day
+        w.pass(days * DAY); await calendar(w, t, box, { expires: new Date(w.time + HOUR).toISOString() }); w.pass(5 * MIN); await tick(d);
+        expect((await people()).map((p) => p.name)).toEqual(["Tom"]);
+        expect(await titles(t)).toContain("held meanwhile");
+        w.pass(2 * HOUR); await tick(d);
+      }
+      expect([2, 3]).toContain((await rows("select 1 from crm_notices where user_id = $1::uuid", t.people.ann)).length);      // each time it stops working, but once a day
+    }, 60_000);
+
+    it("isn't let go of at one refusal: it's asked again with a new token, and given ten minutes; then its owner hears, once", async () => {
+      for (const status of [401, 403]) {
+        const { w, t, d, box, join } = await studio(), real = w.fetch, told = () => rows("select title from crm_notices where user_id = $1::uuid", t.people.ann); let no = 0;
+        w.fetch = d.fetch = signIn((async (u: Any, init: Any) => (String(u).includes("/calendar/v3/") && no > 0 ? (no--, new Response("", { status })) : await real(u, init))) as typeof fetch, () => { w.time += 1000; return { access_token: box.token }; });
+        const m = await join(), has = (await kept(m.id)).calendar;
+        no = 1; w.pass(5 * MIN); box.events.push(meeting(w, "booked", 3, { updated: new Date(w.time).toISOString() })); await tick(d);
+        if (status === 403) { w.pass(5 * MIN); await tick(d); }
+        expect([status, has, await titles(t), await told()]).toEqual([status, expect.any(String), ["booked"], []]);
+        no = Infinity;
+        for (const [minutes, calendar] of [[60, has], [5, has], [5, null], [5, null], [60, null]] as const) { w.pass(minutes * MIN); await tick(d); expect([status, minutes, (await kept(m.id)).calendar]).toEqual([status, minutes, calendar]); }
+        expect([await told(), (await kept(m.id)).error]).toEqual([[{ title: `Kanbo can't read the calendar for ${box.address}` }], null]);
+        await calendar(w, t, box); w.pass(5 * MIN); await tick(d);                 // connected again: it's given the same time again
+        expect([status, (await kept(m.id)).calendar]).toEqual([status, has]);
+        await pg.query("delete from crm_notices where user_id = $1::uuid", [t.people.ann]); for (let i = 0; i < 3; i++) { w.pass(5 * MIN); await tick(d); }
+        expect([status, (await kept(m.id)).calendar, await told()]).toEqual([status, null, []]);      // (it hasn't worked in between: they know)
+      }
     }, 60_000);
 
     it("a meeting that can't be kept, whatever the reason, holds no email up, and is tried again at the next turn", async () => {

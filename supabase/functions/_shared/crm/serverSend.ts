@@ -360,16 +360,21 @@ async function done(d: Deps, row: OutboxRow, sent: { id: string; threadId: strin
   return out;
 }
 
-/** A mailbox needs connecting again. Its owner hears when it stops working, however that's found out: once, not at every try, and not about one they've paused. */
-export async function signInLost(d: Deps, m: CrmMailbox): Promise<void> {
-  if (m.error === RECONNECT || !(await mailboxById(d.admin, m.id))?.enabled) return;
-  // (told before it's marked: cut off in between, the next try tells them. One notice a day for each address, whichever of their CRMs finds out, and however often)
-  await notice(d.admin, m.workspaceId, [{
-    id: await stableId("mailbox-lapsed", m.userId, m.address.toLowerCase(), d.now().toISOString().slice(0, 10)), userId: m.userId, kind: "sequence",
-    title: `Kanbo lost its connection to ${m.address}`, body: "Connect it again and it carries on. Until then no new email comes in, automatic emails wait, and any you scheduled yourself won't go: send those again.", link: "/crm/settings/email",
-  }]);
-  await run(d.admin.from("crm_mailboxes").update({ error: RECONNECT }).eq("id", m.id).eq("enabled", true));
+/** Something of theirs needs connecting again. One notice a day for each address, whichever of their CRMs finds out, and however often; not about a mailbox they've paused. */
+async function connectAgain(d: Deps, m: CrmMailbox, what: "mailbox" | "calendar", title: string, body: string): Promise<boolean> {
+  if (!(await mailboxById(d.admin, m.id))?.enabled) return false;
+  await notice(d.admin, m.workspaceId, [{ id: await stableId(`${what}-lapsed`, m.userId, m.address.toLowerCase(), d.now().toISOString().slice(0, 10)), userId: m.userId, kind: "sequence", title, body, link: "/crm/settings/email" }]);
+  return true;
 }
+/** A mailbox needs connecting again. Its owner hears when it stops working, however that's found out: once, not at every try. `news`: it may have been marked without a word to them. */
+export async function signInLost(d: Deps, m: CrmMailbox, news = false): Promise<void> {
+  if (m.error === RECONNECT && !news) return;
+  // (told before it's marked: cut off in between, the next try tells them)
+  if (await connectAgain(d, m, "mailbox", `Kanbo lost its connection to ${m.address}`, "Until you connect it again, no email comes in and automatic ones wait. Any you scheduled for before then won't go: send those again. Later ones will go."))
+    await run(d.admin.from("crm_mailboxes").update({ error: RECONNECT }).eq("id", m.id).eq("enabled", true));
+}
+/** The same for its calendar. The email carries on without it. */
+export const calendarLost = (d: Deps, m: CrmMailbox) => connectAgain(d, m, "calendar", `Kanbo can't read the calendar for ${m.address}`, "Connect it again and your meetings carry on coming in. Until then new ones and changes don't.");
 /** Google won't let Kanbo in until the person connects again. An email someone sent by hand says so; automatic ones wait. */
 async function lapsed(d: Deps, row: OutboxRow, mailbox: CrmMailbox, hooks: SendHooks): Promise<OutboxRow> {
   if (!automatic(row.kind)) return await fail(d, row, RECONNECT, hooks);

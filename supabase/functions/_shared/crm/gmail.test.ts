@@ -81,6 +81,25 @@ describe("staying connected", () => {
     const e = await freshToken(a, p).then(() => null, (x: Error) => x);
     expect([e?.message, JSON.stringify(e)]).toEqual(["token 400", expect.not.stringContaining("refresh-secret")]);
   });
+  it("gets a new token when one stops working before its time, and asks the same thing again: once", async () => {
+    const asked: string[] = [];
+    const works = (token: string, acc = {}) => account((u, init) => {
+      if (u.includes("oauth2")) return Response.json({ access_token: "new", expires_in: 3600 });
+      const auth = (init.headers as Record<string, string>).Authorization;
+      asked.push(`${auth} ${init.body}`);
+      return auth === `Bearer ${token}` ? Response.json({ id: "18f0000000000009", threadId: "18f0000000000001" }) : new Response("", { status: 401 });
+    }, acc);
+    const { a, p, saved } = works("new");
+    expect(await gmailClient(a, p).send("small", null)).toEqual({ id: "18f0000000000009", threadId: "18f0000000000001" });
+    expect([asked.splice(0), saved.length]).toEqual([['Bearer old {"raw":"c21hbGw"}', 'Bearer new {"raw":"c21hbGw"}'], 1]);
+    Object.assign(a, { accessToken: "old" });                                              // one that was asked at the same time, and answered later
+    const late = gmailClient(a, p).send("small", null); a.accessToken = "new";
+    expect([await reason(late), asked.splice(0).length, saved.length]).toEqual(["fine", 2, 1]);
+    for (const [acc, times] of [[{}, 2], [{ refreshToken: null }, 1]] as const) {           // refused with that one too, or there's no getting one
+      const no = works("neither", acc);
+      expect([await reason(gmailClient(no.a, no.p).send("small", null)), asked.splice(0).length]).toEqual(["reconnect", times]);
+    }
+  });
   it("asks what's new a hundred at a time: as much as it reads before it saves how far it has got", async () => {
     const { a, p, urls } = account(() => Response.json({ historyId: "9", history: [{ id: "7", messagesAdded: [{ message: { id: "18f0000000000001" } }] }] }));
     expect(await gmailClient(a, p).history("1", null)).toEqual({ ids: ["18f0000000000001"], next: null, historyId: "9", last: "7" });

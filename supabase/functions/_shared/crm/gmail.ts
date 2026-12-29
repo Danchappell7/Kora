@@ -53,7 +53,7 @@ export async function freshToken(acc: OAuthAccount, p: AccountPorts): Promise<st
 
 export type Query = Record<string, string | string[] | undefined>;
 /** One call to Google or Microsoft as this account. */
-export async function providerCall(acc: OAuthAccount, p: AccountPorts, url: string, init: { method?: string; body?: unknown; /** sent as it is */ raw?: { type: string; text: string }; query?: Query; headers?: Record<string, string>; timeoutMs?: number } = {}): Promise<Record<string, unknown>> {
+export async function providerCall(acc: OAuthAccount, p: AccountPorts, url: string, init: { method?: string; body?: unknown; /** sent as it is */ raw?: { type: string; text: string }; query?: Query; headers?: Record<string, string>; timeoutMs?: number } = {}, renewed = false): Promise<Record<string, unknown>> {
   const token = await freshToken(acc, p);
   const u = new URL(url);
   for (const [k, v] of Object.entries(init.query ?? {})) for (const one of v === undefined ? [] : Array.isArray(v) ? v : [v]) u.searchParams.append(k, one);
@@ -68,6 +68,8 @@ export async function providerCall(acc: OAuthAccount, p: AccountPorts, url: stri
   if (!r.ok) {
     // a 403 is a missing permission (connect again) or a rate limit (try again shortly)
     const detail = r.status === 403 ? (await r.text().catch(() => "")).slice(0, 2000) : (await r.body?.cancel().catch(() => {}), "");
+    // a token can stop working before its time: it's asked again, once, with a new one. Only if that's refused too, or can't be had, has the sign-in gone
+    if (r.status === 401 && !renewed) { if (acc.accessToken === token) acc.expiresAt = null; return await providerCall(acc, p, url, init, true); }
     if (r.status === 401) throw new ProviderError("reconnect", "401", 401);
     if (r.status === 403) throw new ProviderError(/rateLimit|quota|userRateLimitExceeded|backendError/i.test(detail) ? "unavailable" : "reconnect", "403", 403);
     if (r.status === 404 || r.status === 410) throw new ProviderError("missing", String(r.status), r.status);

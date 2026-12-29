@@ -17,7 +17,7 @@ import { gmailClient, paced, providerCall, ProviderError, type GmailClient, type
 import {
   allRows, attrOf, chunks, CrmFail, fromRow, inParts, many, objectBySlug, recordsWith, run, toRow, unique, type Model,
 } from "./serverDb.ts";
-import { connectedAccount, isBounced, mailboxById, RECONNECT, signInLost } from "./serverSend.ts";
+import { calendarLost, connectedAccount, isBounced, mailboxById, RECONNECT, signInLost } from "./serverSend.ts";
 import { activeEnrollments, endAndTell, isAnswer, sequenceById, waitWhileAway } from "./serverSequences.ts";
 import { asKanbo, type Deps } from "./server.ts";
 import { commsFrom } from "./strength.ts";
@@ -56,8 +56,10 @@ export interface SyncState {
   calendar?: {
     /** which calendar this is about: another one is read from the start */
     id?: Id; updatedFrom?: string; sweptAt?: string;
-    /** when it was let go of, because it needs connecting again: until it has been, it's as good as not there */
+    /** when it was last let go of, because it needs connecting again: until it has been, it's as good as not there. Then it carries on from where it had got to */
     lostAt?: string;
+    /** since when the calendar itself has been saying no */
+    refusedAt?: string;
     /** a first pass that's part-way: a page's token only works with the dates it was made for */
     pass?: { from: string; to: string; page: string };
   };
@@ -108,6 +110,7 @@ export async function syncMailbox(d: Deps, model: Model, mailbox: CrmMailbox, de
   if (!state) return mailbox;
   const j: Job = { d, model, mailbox, state, deadline, ...await whoIsWho(d.admin, model, mailbox), me: { userId: mailbox.userId, address: mailbox.address }, dirty: new Set(state.dirty ?? []) };
   let error: string | null = null, complete = true, left = false;
+  const known = !!state.lostAt;                             // its sign-in had gone before this run, and its owner has been told
   const allWell = () => { state.failures = 0; delete state.retryAt; delete state.lostAt; };
   try {
     if (!model.members.some((m) => m.id === mailbox.userId && m.role !== "guest")) { left = true; throw new CrmFail("CRM_FORBIDDEN", "This person has left the workspace, so their mailbox isn't read any more."); }
@@ -134,7 +137,7 @@ export async function syncMailbox(d: Deps, model: Model, mailbox: CrmMailbox, de
     allWell();
   } catch (e) {
     complete = false;
-    if (e instanceof ProviderError && e.reason === "reconnect") { state.lostAt = d.now().toISOString(); await signInLost(d, mailbox); }
+    if (e instanceof ProviderError && e.reason === "reconnect") { state.lostAt = d.now().toISOString(); await signInLost(d, mailbox, !known); }
     if (state.lostAt) error = RECONNECT;                      // (Google only having a moment doesn't mean it's back)
     if (e instanceof ProviderError) {
       state.failures = (state.failures ?? 0) + 1;
@@ -398,7 +401,8 @@ async function calendar(j: Job): Promise<boolean> {
   const sweep = first || !cal.sweptAt || now.getTime() - Date.parse(cal.sweptAt) > DAY / 2;
   const google = conn.provider === "google";
   if (!first && !google && !sweep && cal.updatedFrom && now.getTime() - Date.parse(cal.updatedFrom) < 15 * MIN) return true;      // Outlook has no "changed since": a look every quarter of an hour
-  const window = () => ({ from: new Date(now.getTime() - (first || (google && !sweep) ? BACK_DAYS : 7) * DAY), to: new Date(now.getTime() + AHEAD_DAYS * DAY), page: null as string | null });
+  // (one that hasn't been read for longer than that: from when it was)
+  const window = () => ({ from: new Date(Math.min(now.getTime() - (first || (google && !sweep) ? BACK_DAYS : 7) * DAY, Date.parse(cal.updatedFrom ?? "") || Infinity)), to: new Date(now.getTime() + AHEAD_DAYS * DAY), page: null as string | null });
   const saved = first && cal.pass ? { from: new Date(cal.pass.from), to: new Date(cal.pass.to), page: cal.pass.page } : null;
   let kept = !!saved, { from, to, page } = saved ?? window();
   const seen = new Set<string>();
@@ -421,14 +425,20 @@ async function calendar(j: Job): Promise<boolean> {
       }
     } catch (e) {
       if (kept && staleToken(e)) { kept = false; delete cal.pass; ({ from, to, page } = window()); continue; }      // too old: from the top again
-      // its sign-in has run out, or the calendar was never allowed: let go of it, so the pages offer to connect it again
-      if (e instanceof ProviderError && e.reason === "reconnect") { state.calendar = { lostAt: now.toISOString() }; await keep(j, { calendarId: null }); return true; }
+      if (e instanceof ProviderError && e.reason === "reconnect") {
+        // the sign-in works and it's the calendar that says no: that can pass, so it's given ten minutes
+        if (e.status && now.getTime() - Date.parse(cal.refusedAt ??= now.toISOString()) < 10 * MIN) { d.warn("calendar", e.reason); return true; }
+        // its sign-in has run out, or the calendar was never allowed: let go of it, so the pages offer to connect it again. Its owner hears, unless it hasn't worked since the last time
+        if (!cal.lostAt || (cal.updatedFrom ?? "") > cal.lostAt) await calendarLost(d, mailbox);
+        // (it may have been connected again during this very run: a token that was only renewed in it isn't that)
+        state.calendar = { ...cal, refusedAt: undefined, lostAt: (e.status ? d.now() : now).toISOString() }; await keep(j, { calendarId: null }); return true;
+      }
       // one that can't be read just now doesn't stop the email: say nothing, try next time
       if (e instanceof ProviderError && state.phase === "calendar" && e.reason !== "unavailable" && e.reason !== "timeout") return true;
       if (e instanceof ProviderError && state.phase !== "calendar") { d.warn("calendar", e.reason); return true; }
       throw e;
     }
-    kept = false;
+    kept = false; delete cal.refusedAt;
     const list = events.filter((e): e is CalEvent => !!e);
     for (const e of list) seen.add(eventKey(e));
     await j.meet(list.flatMap((e) => e.attendees.map((a) => a.email)));
