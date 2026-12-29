@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Button, Icon } from "../primitives";
 import { useToast } from "../Toast";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { gmailLink, mailApi, MailError, type MailAccount, type MailAttachment, type MailDraft, type MailMessage, type MailOp, type MailThreadRow } from "../../lib/mail/mailApi";
+import { gmailLink, mailApi, MailError, type MailAccount, type MailAttachment, type MailDraft, type MailMessage, type MailOp, type MailPage, type MailThreadRow } from "../../lib/mail/mailApi";
 import {
   dayGroup, emailSrcDoc, foldsQuotes, formatSize, fullName, hasRemoteContent, initial, listTime, loadSplits, otherPerson, replyTargets, saveSplits, shortName, type MailSplit,
 } from "../../lib/mail/mailFrame";
@@ -61,6 +61,26 @@ function staysAfter(op: MailOp, view: string): boolean {
   return true;
 }
 
+/** The list: every email Gmail has listed, in its order (dates won't do: one you've answered keeps its place), and the row that
+ *  came for each (null: it has left the view since; none: Google wouldn't give it just then). `at`: the email the keys were left on. */
+type Listed = { ids: string[]; rows: Map<string, MailThreadRow | null>; at: string };
+const NONE: Listed = { ids: [], rows: new Map(), at: "" };
+const rowsOf = (l: Listed) => l.ids.flatMap((id) => l.rows.get(id) ?? []);
+/** Which row the keys are on: the email they were left on, or the next one down once that has gone. */
+const keysOn = (l: Listed) => l.ids.slice(0, Math.max(0, l.ids.indexOf(l.at))).filter((id) => l.rows.get(id)).length;
+
+/** A page that came, or just the emails asked for. One that has been in the list isn't put back: it may have been archived since. */
+function takeIn(l: Listed, r: MailPage, asked: string[] = []): Listed {
+  const ids = r.ids ?? r.threads.map((t) => t.id), on = rowsOf(l)[keysOn(l)]?.id;
+  const next = {
+    // (one asked for that isn't there any more goes)
+    ids: [...l.ids.filter((id) => !asked.includes(id) || ids.includes(id)), ...ids.filter((id) => !l.ids.includes(id))],
+    rows: new Map([...r.threads.map((t) => [t.id, t] as const), ...l.rows]), at: l.at,
+  };
+  // the keys stay on the email they're on, though another may have come in just above it
+  return on && rowsOf(next)[keysOn(next)]?.id !== on ? { ...next, at: on } : next;
+}
+
 /** A soft colour per sender, the same every time (hue from their address). */
 function avatarStyle(email?: string): React.CSSProperties {
   let h = 0;
@@ -83,12 +103,13 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   const [splits, setSplits] = useState<MailSplit[]>([]);
   const [searchDraft, setSearchDraft] = useState("");
   const [q, setQ] = useState("");
-  const [threads, setThreads] = useState<MailThreadRow[] | null>(null);
+  const [listed, setListed] = useState<Listed | null>(null);
   const [nextPage, setNextPage] = useState<string | null>(null);
   const [listError, setListError] = useState("");
-  const [loadingMore, setLoadingMore] = useState(false);
+  /** an empty list means an empty view (an older mail function can't promise that) */
+  const [sure, setSure] = useState(true);
+  const [busy, setBusy] = useState<"" | "more" | "again">("");
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const [cursor, setCursor] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MailMessage[] | null>(null);
   const [threadError, setThreadError] = useState("");
@@ -119,49 +140,62 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
     if (!account) return;
     if (account.id !== accountId) setAccountId(account.id);
     try { localStorage.setItem(ACCOUNT_KEY, account.id); } catch { /* fine */ }
-    setSplits(loadSplits(account.id));
+    setSplits(loadSplits(account.id)); setCounts({});
   }, [account?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- the list ---------- */
+  const threads = useMemo(() => listed && rowsOf(listed), [listed]), cursor = listed ? keysOn(listed) : 0;
+  const missing = listed?.ids.filter((id) => !listed.rows.has(id)) ?? [];
+  const setRow = (id: string, t: MailThreadRow | null) => setListed((l) => l && { ...l, rows: new Map(l.rows).set(id, t) });
+  const keysTo = (at: string) => setListed((l) => l && { ...l, at });
   const loadList = useCallback(() => {
     if (!account) return;
     const req = ++listReq.current;
     setListError("");
-    setThreads(null); setNextPage(null); setCursor(0);
+    setListed(null); setNextPage(null); setBusy("");
     mailApi.threads(account.id, apiView, q).then((r) => {
       if (req !== listReq.current) return;
-      setThreads(r.threads); setNextPage(r.nextPage);
+      setListed(takeIn(NONE, r)); setNextPage(r.nextPage); setSure(!!r.ids);
     }, (e) => {
       if (req !== listReq.current) return;
-      setThreads([]); setListError(e instanceof Error ? e.message : "Couldn't load your mail.");
+      setListed(NONE); setListError(e instanceof Error ? e.message : "Couldn't load your mail.");
     });
-    mailApi.counts(account.id).then((c) => { if (req === listReq.current) setCounts(c); }, () => { /* counts are a nicety */ });
+    // (a count Google wouldn't give keeps the number it had)
+    mailApi.counts(account.id).then((c) => { if (req === listReq.current) setCounts((was) => ({ ...was, ...c })); }, () => { /* counts are a nicety */ });
   }, [account?.id, apiView, q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(loadList, [loadList]);
+  const reloadRef = useRef(loadList); // the view on screen now, for an Undo pressed after moving on
+  reloadRef.current = loadList;
 
-  const loadMore = () => {
-    if (!account || !nextPage || loadingMore) return;
-    const req = listReq.current;
-    setLoadingMore(true);
-    mailApi.threads(account.id, apiView, q, nextPage).then((r) => {
+  /** Load more asks for the next page. Try again asks for just the emails that didn't come: they're then the only
+   *  ones to use up what Google allows each minute, and new mail can't have pushed them off the page. */
+  const loadRest = async (why: "more" | "again") => {
+    if (!account || busy) return;
+    const req = listReq.current, only = why === "again" ? missing.slice(0, 50) : undefined; // (as many as the function takes)
+    setBusy(why);
+    try {
+      const r = await mailApi.threads(account.id, apiView, q, only ? undefined : nextPage ?? undefined, only);
       if (req !== listReq.current) return;
-      setThreads((prev) => [...(prev ?? []), ...r.threads.filter((t) => !(prev ?? []).some((p) => p.id === t.id))]);
-      setNextPage(r.nextPage);
-    }, (e) => toast.error(e instanceof Error ? e.message : "Couldn't load more.")).finally(() => setLoadingMore(false));
+      setListed((l) => l && takeIn(l, r, r.ids && only)); // (an older function sends the first page instead: that says nothing about these)
+      if (!only) setNextPage(r.nextPage);
+      setSure((s) => s && !!r.ids);
+    } catch (e) {
+      if (req === listReq.current) toast.error(e instanceof Error ? e.message : "Couldn't load more.");
+    } finally {
+      if (req === listReq.current) setBusy("");
+    }
   };
 
   /* ---------- a thread ---------- */
   const open = useCallback((id: string) => {
     if (!account) return;
     const req = ++threadReq.current;
-    setOpenId(id); setMessages(null); setThreadError(""); setReply(null);
-    const i = threads?.findIndex((t) => t.id === id) ?? -1;
-    if (i >= 0) setCursor(i);
+    setOpenId(id); setMessages(null); setThreadError(""); setReply(null); keysTo(id);
     mailApi.thread(account.id, id).then((m) => { if (req === threadReq.current) setMessages(m); },
       (e) => { if (req === threadReq.current) setThreadError(e instanceof Error ? e.message : "Couldn't open that email."); });
     const row = threads?.find((t) => t.id === id);
     if (row?.unread) {
-      setThreads((prev) => prev?.map((t) => (t.id === id ? { ...t, unread: false } : t)) ?? prev);
+      setRow(id, { ...row, unread: false });
       // the counts beside the views follow straight away (Gmail's own catch up on the next load)
       setCounts((c) => {
         const next = { ...c };
@@ -192,12 +226,9 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   const UNDO: Partial<Record<MailOp, MailOp>> = { archive: "inbox", trash: "untrash", spam: "notspam" };
   const act = useCallback((op: MailOp, id = openId ?? threads?.[cursor]?.id) => {
     if (!account || !id || !threads) return;
-    const before = threads;
     const stays = staysAfter(op, view);
-    const idx = threads.findIndex((t) => t.id === id);
-    setThreads(stays
-      ? threads.map((t) => (t.id !== id ? t : { ...t, unread: op === "unread" ? true : op === "read" ? false : t.unread, starred: op === "star" ? true : op === "unstar" ? false : t.starred }))
-      : threads.filter((t) => t.id !== id));
+    const idx = threads.findIndex((t) => t.id === id), t = threads[idx], req = listReq.current;
+    if (t) setRow(id, stays ? { ...t, unread: op === "unread" ? true : op === "read" ? false : t.unread, starred: op === "star" ? true : op === "unstar" ? false : t.starred } : null);
     if (!stays && openId === id) {
       // on to the next thread, like a mail app
       const next = threads[idx + 1] ?? threads[idx - 1];
@@ -206,13 +237,13 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
     if (op === "unread" && openId === id) { setOpenId(null); setMessages(null); }
     mailApi.modify(account.id, [id], op).then(() => {
       const msg = DONE[op], undo = UNDO[op];
-      if (msg && undo) toast.action(msg, "Undo", () => { mailApi.modify(account.id, [id], undo).then(loadList, () => toast.error("Couldn't undo that.")); });
+      if (msg && undo) toast.action(msg, "Undo", () => { mailApi.modify(account.id, [id], undo).then(() => reloadRef.current(), () => toast.error("Couldn't undo that.")); });
       else if (msg) toast.success(msg);
     }, (e) => {
-      setThreads(before);
+      if (t && req === listReq.current) setRow(id, t); // back in its place as it was, and under the keys unless they've moved on
       toast.error(e instanceof Error ? e.message : "Couldn't change that email.");
     });
-  }, [account?.id, threads, openId, cursor, view, narrow, open, loadList]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [account?.id, threads, openId, cursor, view, narrow, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- writing ---------- */
   const startReply = useCallback((all: boolean) => {
@@ -245,10 +276,12 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
     if (Date.now() - lastG.current < 900) { lastG.current = 0; return; } // the app's G then …
     const list = threads ?? [];
     const take = () => { e.preventDefault(); e.stopPropagation(); };
+    const go = (i: number) => { take(); setKbdNav(true); const t = list[i]; if (t && openId) open(t.id); else if (t) keysTo(t.id); };
     switch (e.key) {
-      case "j": case "ArrowDown": take(); setKbdNav(true); { const i = Math.min(list.length - 1, cursor + 1); setCursor(i); if (openId && list[i]) open(list[i].id); } return;
-      case "k": case "ArrowUp": take(); setKbdNav(true); { const i = Math.max(0, cursor - 1); setCursor(i); if (openId && list[i]) open(list[i].id); } return;
-      case "Enter": if (list[cursor] && !openId) { take(); open(list[cursor].id); } return;
+      case "j": case "ArrowDown": go(Math.min(list.length - 1, cursor + 1)); return;
+      case "k": case "ArrowUp": go(Math.max(0, cursor - 1)); return;
+      // (on the line above the list, Enter presses its button)
+      case "Enter": if (list[cursor] && !openId && !(e.target as Element).closest?.(".kmail-searching")) { take(); open(list[cursor].id); } return;
       case "Escape": if (openId) { take(); setOpenId(null); setMessages(null); } return;
       case "e": take(); act(view === "all" || view === "important" || view === "news" || view === "notifications" ? "archive" : "inbox"); return;
       case "#": take(); act(view === "bin" ? "untrash" : "trash"); return;
@@ -286,11 +319,12 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   };
 
   const groups = useMemo(() => {
-    const out: { label: string; rows: { t: MailThreadRow; i: number }[] }[] = [];
+    const out: { key: string; label: string; rows: { t: MailThreadRow; i: number }[] }[] = [];
     (threads ?? []).forEach((t, i) => {
       const label = dayGroup(t.date);
       const g = out[out.length - 1];
-      if (g && g.label === label) g.rows.push({ t, i }); else out.push({ label, rows: [{ t, i }] });
+      // (a day can come up twice: one you've answered today keeps its place among last week's)
+      if (g && g.label === label) g.rows.push({ t, i }); else out.push({ key: label + out.filter((x) => x.label === label).length, label, rows: [{ t, i }] });
     });
     return out;
   }, [threads]);
@@ -379,12 +413,20 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
               onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.blur(); } }} />
           </form>
           {q && <div className="kmail-searching">Results for “{q}” <button type="button" onClick={() => { setQ(""); setSearchDraft(""); }}>Clear</button></div>}
+          {missing.length > 0 && (
+            <div className="kmail-searching" role="status">Some emails couldn't be loaded.{" "}
+              <button type="button" disabled={busy === "more"} aria-busy={busy === "again" || undefined} onClick={() => void loadRest("again")}>{busy === "again" ? "Trying again…" : "Try again"}</button>
+            </div>
+          )}
           <div className="kmail-rows" role="list">
             {threads === null && Array.from({ length: 6 }, (_, i) => <div key={i} className="kmail-skel" aria-hidden="true" />)}
             {threads !== null && listError && <p className="kmail-err kmail-pad">{listError} <button type="button" className="kmail-link" onClick={loadList}>Try again</button></p>}
-            {threads !== null && !listError && threads.length === 0 && <p className="kmail-none">{q ? "Nothing matches that search." : "Nothing here. Enjoy the quiet."}</p>}
+            {threads !== null && !listError && threads.length === 0 && !missing.length && !nextPage && (
+              <p className="kmail-none">{!sure ? <>No emails to show. <button type="button" className="kmail-link" onClick={loadList}>Try again</button></>
+                : q ? "Nothing matches that search." : "Nothing here. Enjoy the quiet."}</p>
+            )}
             {groups.map((g) => (
-              <div key={g.label} role="presentation">
+              <div key={g.key} role="presentation">
                 <div className="kmail-day">{g.label}</div>
                 {g.rows.map(({ t, i }) => (
                   <button key={t.id} type="button" role="listitem" className="kmail-row" data-unread={t.unread || undefined}
@@ -407,7 +449,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
                 ))}
               </div>
             ))}
-            {nextPage && <div className="kmail-more"><Button size="sm" variant="ghost" loading={loadingMore} onClick={loadMore}>Load more</Button></div>}
+            {nextPage && <div className="kmail-more"><Button size="sm" variant="ghost" loading={busy === "more"} disabled={busy === "again"} onClick={() => void loadRest("more")}>Load more</Button></div>}
           </div>
         </section>
       )}

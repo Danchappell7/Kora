@@ -16,6 +16,9 @@ export type MailThreadRow = {
   id: string; subject: string; snippet: string; date: number; count: number; participants: MailAddr[];
   unread: boolean; starred: boolean; attachment: boolean; inInbox: boolean; draft: boolean;
 };
+/** One page of a view. `ids`: every email on it, in Gmail's order: one with no row is one Google wouldn't give just now
+ *  (left out when it can't be known: a mail function from before this never says). */
+export type MailPage = { threads: MailThreadRow[]; nextPage: string | null; ids?: string[] };
 export type MailAttachment = { id: string; filename: string; mimeType: string; size: number };
 export type MailMessage = {
   id: string; from: MailAddr | null; to: MailAddr[]; cc: MailAddr[]; date: number; subject: string;
@@ -141,22 +144,26 @@ export const mailApi = {
     await call({}, { action: "disconnect", account: accountId });
   },
 
-  async threads(accountId: string, view: string, q = "", page?: string): Promise<{ threads: MailThreadRow[]; nextPage: string | null }> {
-    if (!supabase) return demoMail.threads(accountId, view, q);
-    const b = await call({ action: "threads", account: accountId, view, ...(q ? { q } : {}), ...(page ? { page } : {}) });
-    return {
-      threads: Array.isArray(b.threads) ? b.threads.map(toThreadRow).filter((t): t is MailThreadRow => !!t) : [],
-      nextPage: typeof b.nextPage === "string" && b.nextPage ? b.nextPage : null,
-    };
+  /** One page of a view, or of a search in it; or, given `only`, just those of its emails. */
+  async threads(accountId: string, view: string, q = "", page?: string, only?: string[]): Promise<MailPage> {
+    if (!supabase) { const d = await demoMail.threads(accountId, view, q); return { ...d, ids: d.threads.map((t) => t.id) }; }
+    const b = await call({ action: "threads", account: accountId, view, ...(q ? { q } : {}), ...(page ? { page } : {}), ...(only ? { ids: only.join() } : {}) });
+    const threads = Array.isArray(b.threads) ? b.threads.map(toThreadRow).filter((t): t is MailThreadRow => !!t) : [];
+    const nextPage = typeof b.nextPage === "string" && b.nextPage ? b.nextPage : null;
+    const ids = Array.isArray(b.ids) ? b.ids.map((id) => str(id, 64)).filter(Boolean) : undefined;
+    // an older function's page with nothing on it, though there was more to come: Google refused it, or it has been
+    // emptied since. It can't say which, so what's said is true of both, and the same page is the next one to ask for
+    if (!ids && !threads.length && (page || nextPage)) throw new MailError(`No ${page ? "more " : ""}emails to show just now. Try again in a moment.`);
+    return { threads, nextPage, ids };
   },
 
-  /** Unread threads per built-in view (drafts: how many there are). */
+  /** Unread threads per built-in view (drafts: how many there are). One Google wouldn't give is left out. */
   async counts(accountId: string): Promise<Record<string, number>> {
     if (!supabase) return demoMail.counts(accountId);
     const b = await call({ action: "counts", account: accountId });
     const c = (b.counts ?? {}) as Record<string, unknown>;
     const out: Record<string, number> = {};
-    for (const k of ["important", "news", "notifications", "all", "spam", "drafts"]) out[k] = Math.max(0, Math.floor(num(c[k])));
+    for (const k of ["important", "news", "notifications", "all", "spam", "drafts"]) if (typeof c[k] === "number") out[k] = Math.max(0, Math.floor(num(c[k])));
     return out;
   },
 

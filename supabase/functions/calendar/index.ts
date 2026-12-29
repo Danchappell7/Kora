@@ -123,6 +123,9 @@ const PROVIDERS = {
   },
 } as const;
 
+/** Google permissions that include reading someone's calendars: the one we ask for, and full access. */
+const READS_CALENDARS = ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/calendar"];
+
 type Conn = Record<string, unknown> & { id: string; provider: ProviderKey; account_email?: string | null };
 
 /** Why one account or calendar couldn't be read (the others still are). */
@@ -347,13 +350,18 @@ type AccountRow = { id: string; account_email?: string | null; refresh_token?: u
 // refreshes its tokens and keeps its calendar choice. An account nothing
 // names is refused, never matched to (and saved over) another one.
 async function saveConnection(userId: string, p: ProviderKey, code: string):
-  Promise<{ ok: true; email: string; id: string | null; replaced: boolean } | { ok: false; status: number; error: string }> {
+  Promise<{ ok: true; email: string; id: string | null; replaced: boolean } | { ok: false; status: number; error: string; reason?: string }> {
   let tok: TokenResponse;
   try {
     tok = await exchangeToken(p, { grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI });
   } catch (e) {
     console.error("calendar: token exchange failed", e instanceof Error ? e.message : "error");
     return { ok: false, status: 502, error: "Couldn't finish connecting that calendar. Please try again." };
+  }
+  // Google's screen has a box for the calendar that can be left unticked: a sign-in without it reads
+  // nothing, so it isn't saved (one that names no permissions was given all it asked for)
+  if (p === "google" && !String(tok.scope ?? PROVIDERS[p].scope).split(/\s+/).some((s) => READS_CALENDARS.includes(s))) {
+    return { ok: false, status: 400, error: "Kanbo needs permission to read your calendar. Connect again and tick the Calendar box on Google's screen.", reason: "scope" };
   }
   const email = await whoConnected(p, tok);
   if (!email) {
@@ -553,7 +561,7 @@ Deno.serve(async (req) => {
       const p = st.provider as ProviderKey;
       if (!PROVIDERS[p]) return json({ error: "unknown provider" }, 400);
       const saved = await saveConnection(user.id, p, code);
-      if (!saved.ok) return json({ error: saved.error }, saved.status);
+      if (!saved.ok) return json({ error: saved.error, reason: saved.reason }, saved.status);
       return json({ ok: true, provider: p, accountEmail: saved.email, connectionId: saved.id, replaced: saved.replaced });
     }
 

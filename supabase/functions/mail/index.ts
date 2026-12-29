@@ -12,8 +12,10 @@
 //   POST /mail { action:"finish", state, code }                (JWT) -> { ok, provider, accountEmail, accountId }
 //   GET  /mail?action=accounts                                 (JWT) -> { accounts: [{ id, provider, accountEmail }] }
 //   POST /mail { action:"disconnect", account }                (JWT) -> { ok }
-//   GET  /mail?action=threads&account=..&view=..&q=..&page=..  (JWT) -> { threads, nextPage }
-//   GET  /mail?action=counts&account=..                        (JWT) -> { counts: { important, news, notifications, all, spam, drafts } }
+//   GET  /mail?action=threads&account=..&view=..&q=..&page=..  (JWT) -> { threads, nextPage, ids } (ids: every email on the page, in Gmail's order,
+//                                                                 those Google wouldn't give just now too: they have no thread)
+//   GET  /mail?action=threads&account=..&view=..&q=..&ids=a,b  (JWT) -> the same, for just those (50 at most)
+//   GET  /mail?action=counts&account=..                        (JWT) -> { counts: { important, news, notifications, all, spam, drafts } } (null: Google wouldn't say)
 //   GET  /mail?action=thread&account=..&id=..                  (JWT) -> { id, messages }
 //   POST /mail { action:"send", account, to, cc, bcc, subject, text, threadId? } (JWT) -> { ok, id, threadId }
 //   POST /mail { action:"modify", account, ids, op }           (JWT) -> { ok, done }
@@ -56,10 +58,15 @@ const REDIRECT_URI = `${SUPABASE_URL}/functions/v1/mail/callback`;
 const STATE_TTL_MS = 10 * 60 * 1000;
 const STATE_PREFIX = "app.";
 const CALL_MS = 10_000;
+const AGAIN_MS = 2_000; // before asking once more for what Gmail refused
 const PAGE = 25;
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.modify";
 const MAX_ATTACHMENT = 25 * 1024 * 1024;
+/** The label that keeps an email in each view (one of your own goes by a search, so has none). */
+const KEPT_BY: Record<string, string> = {
+  important: "INBOX", news: "INBOX", notifications: "INBOX", all: "INBOX", starred: "STARRED", sent: "SENT", drafts: "DRAFT", spam: "SPAM", bin: "TRASH",
+};
 
 const GOOGLE = {
   authUrl: "https://accounts.google.com/o/oauth2/v2/auth",
@@ -303,20 +310,39 @@ Deno.serve(async (req) => {
 
     try {
       if (action === "threads") {
-        const { q, includeSpamTrash, labelIds } = gmailQuery(String(param("view") ?? "all"), String(param("q") ?? ""));
-        const page = param("page");
-        const list = await gmail(acc, "/threads", { query: {
+        const view = String(param("view") ?? "all"), search = String(param("q") ?? "").trim(), page = param("page");
+        const { q, includeSpamTrash, labelIds } = gmailQuery(view, search);
+        // Try again asks for just the ones that didn't come: reading the whole page again could leave out the same ones
+        const only = String(param("ids") ?? "").split(",").filter(isGmailId).slice(0, 50);
+        const list: Record<string, unknown> = only.length ? {} : await gmail(acc, "/threads", { query: {
           maxResults: String(PAGE), q: q || undefined, includeSpamTrash: includeSpamTrash ? "true" : undefined,
           labelIds: labelIds.length ? labelIds : undefined,
           pageToken: isPageToken(page) ? page : undefined,
         } });
-        const ids = ((list.threads ?? []) as { id?: string }[]).map((t) => t.id).filter(isGmailId);
-        const got = await mapLimit(ids, 10, (id) => gmail(acc, `/threads/${id}`, { query: { format: "metadata", metadataHeaders: ["From", "Subject", "Content-Type"] } }));
+        const ids = only.length ? only : ((list.threads ?? []) as { id?: string }[]).map((t) => t.id).filter(isGmailId);
+        // one asked for by itself may have left the view since: archived on a phone, say. (A search from All is of all mail)
+        const label = only.length && !(view === "all" && search) ? KEPT_BY[view] : undefined;
+        const here = ({ labelIds: on = [] }: { labelIds?: string[] }) => on.includes(label ?? "") && (includeSpamTrash || !(on.includes("TRASH") || on.includes("SPAM")));
+        const read = async (id: string) => {
+          const t = await gmail(acc, `/threads/${id}`, { query: { format: "metadata", metadataHeaders: ["From", "Subject", "Content-Type"] } });
+          if (label && !((t.messages ?? []) as { labelIds?: string[] }[]).some(here)) throw new MailError("missing", "not in the view any more");
+          return t;
+        };
+        const got = await mapLimit(ids, 10, read);
+        // Google gives each address so much a minute, then refuses: ask once more, shortly, for any
+        // that failed (one that's simply gone since the list was made isn't missing)
+        const gone = (r: PromiseSettledResult<unknown>) => r.status === "rejected" && r.reason?.reason === "missing";
+        const failed = () => got.flatMap((r, i) => r.status === "rejected" && !gone(r) ? [{ i, why: r.reason }] : []);
+        const again = failed();
+        if (again.length) {
+          await new Promise((go) => setTimeout(go, AGAIN_MS));
+          (await mapLimit(again, 10, ({ i }) => read(ids[i]))).forEach((r, k) => { got[again[k].i] = r; });
+        }
         const threads = got.flatMap((r) => r.status === "fulfilled" ? [summariseThread(r.value as never, who)] : []);
-        // one that couldn't be read is left out; if Google wants a sign-in, say so
-        const reconnect = got.find((r) => r.status === "rejected" && r.reason instanceof MailError && r.reason.reason === "reconnect");
-        if (reconnect && !threads.length) throw (reconnect as PromiseRejectedResult).reason;
-        return json({ threads, nextPage: isPageToken(list.nextPageToken) ? list.nextPageToken : null });
+        const left = failed();
+        // none could be read: say why, never "nothing here" (if Google wants a sign-in, say that)
+        if (left.length && !threads.length) throw (left.find((f) => f.why?.reason === "reconnect") ?? left[0]).why;
+        return json({ threads, nextPage: isPageToken(list.nextPageToken) ? list.nextPageToken : null, ids: ids.filter((_, i) => !gone(got[i])) });
       }
 
       if (action === "counts") {
@@ -325,7 +351,7 @@ Deno.serve(async (req) => {
         const got = await mapLimit(LABELS, 8, (l) => gmail(acc, `/labels/${l}`));
         const n = (l: string, k = "threadsUnread") => {
           const r = got[LABELS.indexOf(l)];
-          return r.status === "fulfilled" ? Math.max(0, Number((r.value as Record<string, unknown>)[k] ?? 0) || 0) : 0;
+          return r.status === "fulfilled" ? Math.max(0, Number((r.value as Record<string, unknown>)[k] ?? 0) || 0) : NaN; // (null to the app: not known isn't none)
         };
         if (got.every((r) => r.status === "rejected")) throw (got[0] as PromiseRejectedResult).reason;
         return json({ counts: {
