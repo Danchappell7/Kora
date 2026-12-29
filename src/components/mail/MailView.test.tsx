@@ -417,6 +417,27 @@ describe("Mail, when Google gives only some of it", () => {
     expect(opened).toHaveBeenCalledWith("demo-mail-work", "e1");
   });
 
+  it("Enter goes back to the emails once J or K is pressed, and stays with them when Try again is clicked", async () => {
+    answers(page("1 2 3 4 (5)"), page("(5)"), BUSY);
+    const opened = vi.spyOn(mailApi, "thread"), again = () => screen.getByRole("button", { name: "Try again" });
+    /** a key goes to whatever has the focus, as in a browser: was it left to that? */
+    const left = async (k: string) => { let l = false; await act(async () => { l = fireEvent.keyDown(document.activeElement!, { key: k }); }); return l; };
+    renderMail();
+    await shows("1 2 3 4");
+    again().focus(); // (tabbed to)
+    expect(await left("Enter")).toBe(true);
+    await act(async () => { fireEvent.click(again()); }); // (what the browser does with it)
+    expect(again()).toHaveFocus(); // to press again
+    await left("j");
+    expect(await left("Enter")).toBe(false);
+    expect(opened).toHaveBeenLastCalledWith("demo-mail-work", "e2");
+    await left("Escape"); await left("j");
+    await act(async () => { again().focus(); fireEvent.click(again(), { detail: 1 }); }); // (most browsers give a button that's clicked the focus)
+    expect(await screen.findByText(BUSY.message)).toBeInTheDocument();
+    expect(await left("Enter")).toBe(false);
+    expect(opened).toHaveBeenLastCalledWith("demo-mail-work", "e3");
+  });
+
   it("an unread count Google wouldn't give keeps the number it had, in that mailbox only", async () => {
     const counts = vi.spyOn(mailApi, "counts").mockResolvedValueOnce({ important: 12, all: 20 }).mockResolvedValueOnce({ all: 21 }).mockResolvedValue({ all: 3 });
     renderMail();

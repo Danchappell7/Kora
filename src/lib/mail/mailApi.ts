@@ -117,6 +117,9 @@ export const toMessage = (v: unknown): MailMessage | null => {
 };
 
 /* ---------- the calls ---------- */
+/** When the list's next page first came with nothing on it (0: it hasn't). */
+let noneSince = 0;
+
 export const mailApi = {
   get live(): boolean { return !!supabase; },
 
@@ -152,8 +155,10 @@ export const mailApi = {
     const nextPage = typeof b.nextPage === "string" && b.nextPage ? b.nextPage : null;
     const ids = Array.isArray(b.ids) ? b.ids.map((id) => str(id, 64)).filter(Boolean) : undefined;
     // an older function's page with nothing on it, though there was more to come: Google refused it, or it has been
-    // emptied since. It can't say which, so what's said is true of both, and the same page is the next one to ask for
-    if (!ids && !threads.length && (page || nextPage)) throw new MailError(`No ${page ? "more " : ""}emails to show just now. Try again in a moment.`);
+    // emptied since. It can't say which, so what's said is true of both, and the same page is the next one to ask for.
+    // (Google allows so much a minute: still nothing on the last page after that long, and there's no more to come)
+    noneSince = page && !threads.length ? noneSince || Date.now() : 0;
+    if (!ids && !threads.length && (nextPage || page && Date.now() - noneSince < 60_000)) throw new MailError(`No ${page ? "more " : ""}emails to show just now. Try again in a minute.`);
     return { threads, nextPage, ids };
   },
 

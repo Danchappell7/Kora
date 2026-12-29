@@ -276,11 +276,14 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
     if (Date.now() - lastG.current < 900) { lastG.current = 0; return; } // the app's G then …
     const list = threads ?? [];
     const take = () => { e.preventDefault(); e.stopPropagation(); };
-    const go = (i: number) => { take(); setKbdNav(true); const t = list[i]; if (t && openId) open(t.id); else if (t) keysTo(t.id); };
+    const go = (i: number) => {
+      take(); setKbdNav(true); const t = list[i]; if (t && openId) open(t.id); else if (t) keysTo(t.id);
+      document.activeElement?.closest<HTMLElement>(".kmail-searching button")?.blur(); // (Enter is for the emails again)
+    };
     switch (e.key) {
       case "j": case "ArrowDown": go(Math.min(list.length - 1, cursor + 1)); return;
       case "k": case "ArrowUp": go(Math.max(0, cursor - 1)); return;
-      // (on the line above the list, Enter presses its button)
+      // (on the line above the list, Enter presses the button they've tabbed to: a click doesn't leave the focus on it)
       case "Enter": if (list[cursor] && !openId && !(e.target as Element).closest?.(".kmail-searching")) { take(); open(list[cursor].id); } return;
       case "Escape": if (openId) { take(); setOpenId(null); setMessages(null); } return;
       case "e": take(); act(view === "all" || view === "important" || view === "news" || view === "notifications" ? "archive" : "inbox"); return;
@@ -415,7 +418,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
           {q && <div className="kmail-searching">Results for “{q}” <button type="button" onClick={() => { setQ(""); setSearchDraft(""); }}>Clear</button></div>}
           {missing.length > 0 && (
             <div className="kmail-searching" role="status">Some emails couldn't be loaded.{" "}
-              <button type="button" disabled={busy === "more"} aria-busy={busy === "again" || undefined} onClick={() => void loadRest("again")}>{busy === "again" ? "Trying again…" : "Try again"}</button>
+              <button type="button" disabled={busy === "more"} aria-busy={busy === "again" || undefined} onClick={(e) => { if (e.detail) e.currentTarget.blur(); void loadRest("again"); }}>{busy === "again" ? "Trying again…" : "Try again"}</button>
             </div>
           )}
           <div className="kmail-rows" role="list">

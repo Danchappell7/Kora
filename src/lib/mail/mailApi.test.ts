@@ -5,7 +5,7 @@ import { mailApi, resetMailInstalled } from "./mailApi";
 vi.mock("../supabase", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { access_token: "jwt" } } }) } } }));
 let answer: Record<string, unknown>;
 beforeEach(() => { resetMailInstalled(); vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(answer), { status: 200 }))); });
-afterEach(() => { vi.unstubAllGlobals(); resetMailInstalled(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); resetMailInstalled(); });
 const row = { id: "aaaaa1", subject: "Hello", date: 1 };
 /** what the last call asked for */
 const sent = () => Object.fromEntries(new URL(vi.mocked(fetch).mock.lastCall![0] as string, "https://project.supabase.co").searchParams);
@@ -29,12 +29,26 @@ describe("a page of emails", () => {
 
   it("nothing at all from an older one, though there was more to come, was refused or has gone: what's said is true of both", async () => {
     answer = { threads: [], nextPage: "p2" };
-    await expect(mailApi.threads("box", "important")).rejects.toThrow("No emails to show just now. Try again in a moment.");
+    await expect(mailApi.threads("box", "important")).rejects.toThrow("No emails to show just now. Try again in a minute.");
     answer = { threads: [], nextPage: null }; // (the page before said there was more)
-    await expect(mailApi.threads("box", "important", "", "p2")).rejects.toThrow("No more emails to show just now. Try again in a moment.");
+    await expect(mailApi.threads("box", "important", "", "p2")).rejects.toThrow("No more emails to show just now. Try again in a minute.");
     // one that lists what it was refused knows better
     answer = { threads: [], nextPage: "p3", ids: [] };
     expect(await mailApi.threads("box", "important", "", "p2")).toEqual({ threads: [], nextPage: "p3", ids: [] });
+  });
+
+  it("still nothing on an older one's last page a minute later, and that was the end of the list", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const more = async (after: number, a = answer) => { answer = a; vi.setSystemTime(Date.now() + after); return mailApi.threads("box", "important", "", "p2").then((r) => r.threads.length, () => "try again"); };
+    const none = { threads: [], nextPage: null }, some = { threads: [row], nextPage: null };
+    const list = async () => { answer = some; await mailApi.threads("box", "important"); };
+    await list();
+    expect([await more(0, none), await more(59_000), await more(1_000)]).toEqual(["try again", "try again", 0]);
+    // the minute starts afresh with the list, and whenever something comes
+    await list();
+    expect([await more(0, none), await more(30_000, some), await more(30_000, none), await more(60_000)]).toEqual(["try again", 1, "try again", 0]);
+    // more to come after it: Google refused this one, however long ago that began
+    expect([await more(0, { threads: [], nextPage: "p3" }), await more(60_000)]).toEqual(["try again", "try again"]);
   });
 });
 

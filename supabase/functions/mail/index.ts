@@ -320,12 +320,13 @@ Deno.serve(async (req) => {
           pageToken: isPageToken(page) ? page : undefined,
         } });
         const ids = only.length ? only : ((list.threads ?? []) as { id?: string }[]).map((t) => t.id).filter(isGmailId);
-        // one asked for by itself may have left the view since: archived on a phone, say. (A search from All is of all mail)
-        const label = only.length && !(view === "all" && search) ? KEPT_BY[view] : undefined;
-        const here = ({ labelIds: on = [] }: { labelIds?: string[] }) => on.includes(label ?? "") && (includeSpamTrash || !(on.includes("TRASH") || on.includes("SPAM")));
+        // one asked for by itself may have left the view since: archived on a phone, say, or deleted. (A search from All is of
+        // all mail, but like any other it leaves out what's in the bin or in spam unless it names them, as those two views do)
+        const label = view === "all" && search ? undefined : KEPT_BY[view], binToo = /\b(trash|bin|spam|anywhere)\b/i.test(q);
+        const here = ({ labelIds: on = [] }: { labelIds?: string[] }) => (!label || on.includes(label)) && (binToo || !(on.includes("TRASH") || on.includes("SPAM")));
         const read = async (id: string) => {
           const t = await gmail(acc, `/threads/${id}`, { query: { format: "metadata", metadataHeaders: ["From", "Subject", "Content-Type"] } });
-          if (label && !((t.messages ?? []) as { labelIds?: string[] }[]).some(here)) throw new MailError("missing", "not in the view any more");
+          if (only.length && !((t.messages ?? []) as { labelIds?: string[] }[]).some(here)) throw new MailError("missing", "not in the view any more");
           return t;
         };
         const got = await mapLimit(ids, 10, read);

@@ -187,6 +187,14 @@ describe("just the emails that didn't come", () => {
   it("keeps one a search found, wherever it is: a search from All is of all mail, and so may a view of your own be", async () => {
     expect([await still("all&q=bo", ["SENT"]), await still("q%3Afrom%3Abo", ["SENT"]), await still("important&q=bo", ["SENT"])]).toEqual([true, true, false]);
   });
+
+  it("but not in the bin or in spam, unless that's where the search looks", async () => {
+    for (const bin of ["TRASH", "SPAM"]) for (const [view, looks] of [["all&q=bo", false], ["q%3Afrom%3Abo", false], ["q%3Acabinet", false], ["all&q=in%3Aanywhere+bo", true], ["q%3Ain%3A(spam+OR+trash)", true], ["starred&q=in%3Atrash+OR+in%3Aspam", true]] as const) {
+      expect([view, await still(view, ["STARRED", bin]), await still(view, ["SENT", bin], ["STARRED"])]).toEqual([view, looks, true]); // (deleted, and just one of its messages)
+    }
+    LABELS = { aaaaa2: [["TRASH"]] }; // (what Gmail itself lists isn't questioned)
+    expect((await ask("action=threads&view=q%3Afrom%3Abo", 0)).body.ids).toEqual(LIST.ids);
+  });
 });
 
 describe("the unread counts", () => {
