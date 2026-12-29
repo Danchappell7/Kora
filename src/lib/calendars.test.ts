@@ -54,7 +54,7 @@ describe("words", () => {
   });
   it("what went wrong, in plain words", () => {
     const base = { connectionId: "c", provider: "google", accountEmail: "a@b" };
-    expect(warningText({ ...base, reason: "reconnect" })).toMatch(/Disconnect it and add it again/);
+    expect(warningText({ ...base, reason: "reconnect" })).toMatch(/Sign in to it again/);
     expect(warningText({ ...base, calendarName: "Family", reason: "unavailable" })).toBe("Couldn't load “Family” just now. Kanbo will try again.");
     expect(warningText({ ...base, reason: "timeout" })).toBe("This account took too long to load. Kanbo will try again.");
     expect(warningText({ ...base, calendarName: "Team", reason: "timeout" })).toBe("“Team” took too long to load. Kanbo will try again.");

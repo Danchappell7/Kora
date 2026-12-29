@@ -153,7 +153,7 @@ async function gmail(acc: Account, path: string, init: { method?: string; body?:
 
 const fail = (e: unknown, who: string) => {
   const reason = e instanceof MailError ? e.reason : e instanceof TimeoutError ? "timeout" : "unavailable";
-  if (reason === "reconnect") return json({ error: `Google wants you to sign in to ${who} again. Reconnect it in Settings › Accounts.`, reason }, 409);
+  if (reason === "reconnect") return json({ error: `Google wants you to sign in to ${who} again.`, reason }, 409);
   if (reason === "missing") return json({ error: "That email isn't there any more.", reason }, 404);
   return json({ error: `Couldn't reach ${who} just now. Try again in a moment.`, reason }, 502);
 };

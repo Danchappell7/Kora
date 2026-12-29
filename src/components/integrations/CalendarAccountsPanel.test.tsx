@@ -172,8 +172,19 @@ describe("CalendarAccountsPanel", () => {
       { connectionId: "c-work", provider: "google", accountEmail: "ada@acme.co.uk", reason: "reconnect" },
       { connectionId: "c-home", provider: "microsoft", accountEmail: "ada@outlook.com", calendarId: "fam", calendarName: "Family", reason: "unavailable" },
     ] });
-    expect(screen.getByText("Kanbo can no longer read this account. Disconnect it and add it again.")).toBeInTheDocument();
+    expect(screen.getByText("Kanbo can no longer read this account. Sign in to it again.")).toBeInTheDocument();
     expect(screen.getByText("Couldn't load “Family” just now. Kanbo will try again.")).toBeInTheDocument();
+  });
+
+  it("one whose sign-in has run out offers it right there, instead of calendars that can't be read; the others don't", () => {
+    const onSignInAgain = vi.fn();
+    setup({ onSignInAgain, warnings: [{ connectionId: "c-work", provider: "google", accountEmail: "ada@acme.co.uk", reason: "reconnect" }] });
+    expect(screen.getAllByRole("button", { name: /^Sign in again/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Choose calendars from ada@acme.co.uk" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Choose calendars from/ }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in again to ada@acme.co.uk" }));
+    expect(onSignInAgain).toHaveBeenCalledTimes(1);
+    expect(onSignInAgain.mock.calls[0][0]).toMatchObject({ id: "c-work", provider: "google", accountEmail: "ada@acme.co.uk" });
   });
 
   it("before the calendar update: each account's main calendar, no chooser, and a note", () => {

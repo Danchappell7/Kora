@@ -106,6 +106,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   const [listed, setListed] = useState<Listed | null>(null);
   const [nextPage, setNextPage] = useState<string | null>(null);
   const [listError, setListError] = useState("");
+  const [signedOut, setSignedOut] = useState(false); // it's Google that wants signing in to: trying again won't help
   /** an empty list means an empty view (an older mail function can't promise that) */
   const [sure, setSure] = useState(true);
   const [busy, setBusy] = useState<"" | "more" | "again">("");
@@ -151,7 +152,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   const loadList = useCallback(() => {
     if (!account) return;
     const req = ++listReq.current;
-    setListError("");
+    setListError(""); setSignedOut(false);
     setListed(null); setNextPage(null); setBusy("");
     mailApi.threads(account.id, apiView, q).then((r) => {
       if (req !== listReq.current) return;
@@ -159,6 +160,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
     }, (e) => {
       if (req !== listReq.current) return;
       setListed(NONE); setListError(e instanceof Error ? e.message : "Couldn't load your mail.");
+      setSignedOut(e instanceof MailError && e.reason === "reconnect");
     });
     // (a count Google wouldn't give keeps the number it had)
     mailApi.counts(account.id).then((c) => { if (req === listReq.current) setCounts((was) => ({ ...was, ...c })); }, () => { /* counts are a nicety */ });
@@ -423,7 +425,9 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
           )}
           <div className="kmail-rows" role="list">
             {threads === null && Array.from({ length: 6 }, (_, i) => <div key={i} className="kmail-skel" aria-hidden="true" />)}
-            {threads !== null && listError && <p className="kmail-err kmail-pad">{listError} <button type="button" className="kmail-link" onClick={loadList}>Try again</button></p>}
+            {threads !== null && listError && (signedOut
+              ? <div className="kmail-pad kmail-out" role="alert"><p>{listError}</p><Button size="sm" variant="primary" onClick={() => onConnect(me)}>Sign in again</Button></div>
+              : <p className="kmail-err kmail-pad">{listError} <button type="button" className="kmail-link" onClick={loadList}>Try again</button></p>)}
             {threads !== null && !listError && threads.length === 0 && !missing.length && !nextPage && (
               <p className="kmail-none">{!sure ? <>No emails to show. <button type="button" className="kmail-link" onClick={loadList}>Try again</button></>
                 : q ? "Nothing matches that search." : "Nothing here. Enjoy the quiet."}</p>

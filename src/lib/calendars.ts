@@ -67,7 +67,7 @@ export function shownSummary(c: Pick<CalendarConnection, "selectedCalendars">): 
 
 /** What Settings says about a calendar or account the last sync couldn't read. */
 export function warningText(w: CalendarWarning): string {
-  if (w.reason === "reconnect") return "Kanbo can no longer read this account. Disconnect it and add it again.";
+  if (w.reason === "reconnect") return "Kanbo can no longer read this account. Sign in to it again.";
   if (w.reason === "timeout") return `${w.calendarName ? `“${w.calendarName}”` : "This account"} took too long to load. Kanbo will try again.`;
   return `Couldn't load ${w.calendarName ? `“${w.calendarName}”` : "this account"} just now. Kanbo will try again.`;
 }

@@ -193,6 +193,23 @@ describe("Mail, when Google gives only some of it", () => {
     expect(asked.mock.calls.slice(1).map((c) => c[4])).toEqual([["e2", "e3", "e4"], ["e2", "e4"], ["e2", "e4"]]);
   });
 
+  it("a mailbox whose sign-in has run out offers it there and then, straight to that account, and nothing to try again", async () => {
+    const OUT = new MailError("Google wants you to sign in to you@northwind.studio again.", 409, "reconnect");
+    answers(OUT, page("1 2"), BUSY);
+    const { onConnect } = renderMail();
+    expect(await screen.findByRole("alert")).toHaveTextContent(OUT.message);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    press("Sign in again");
+    expect(onConnect.mock.calls).toEqual([["you@northwind.studio"]]);
+    // another view that does load, and then one that's only slow: no more talk of signing in
+    await pick(/^News/); await shows("1 2");
+    expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
+    await pick(/^Starred/);
+    expect(await screen.findByText(BUSY.message, { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
+  });
+
   it("Load more goes on past a short page, and Try again leaves the next page alone", async () => {
     const asked = answers(page("1 (2)", "p2"), BUSY, page("3 (4)", "p3"), page("2 4"), page("5"));
     renderMail();

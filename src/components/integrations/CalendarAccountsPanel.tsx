@@ -30,6 +30,8 @@ export interface CalendarAccountsPanelProps {
   warnings?: CalendarWarning[];
   /** start adding an account (the provider's account chooser) */
   onConnect: (provider: CalProvider) => void;
+  /** sign in to an account again when its sign-in has run out (it keeps its place and its chosen calendars) */
+  onSignInAgain?: (account: CalendarConnection) => void;
   /** disconnect one account, by its id */
   onDisconnect: (connectionId: string) => void;
   /** an account's calendars (from the provider); throws with a message to show */
@@ -44,7 +46,7 @@ const SAVED_MS = 2000;
 
 const swatch = (color: string) => ({ background: projectPaint(color || "#6b7a90").solid });
 
-export function CalendarAccountsPanel({ connections, syncing, warnings = [], onConnect, onDisconnect, loadCalendars, onSelect }: CalendarAccountsPanelProps) {
+export function CalendarAccountsPanel({ connections, syncing, warnings = [], onConnect, onSignInAgain, onDisconnect, loadCalendars, onSelect }: CalendarAccountsPanelProps) {
   const legacy = connections.some((c) => !c.canChoose);
   return (
     <>
@@ -61,7 +63,7 @@ export function CalendarAccountsPanel({ connections, syncing, warnings = [], onC
         )}
         {connections.map((c) => (
           <AccountRow key={c.id} conn={c} warnings={warnings.filter((w) => w.connectionId === c.id)}
-            onDisconnect={onDisconnect} loadCalendars={c.canChoose ? loadCalendars : undefined} onSelect={c.canChoose ? onSelect : undefined} />
+            onSignInAgain={onSignInAgain} onDisconnect={onDisconnect} loadCalendars={c.canChoose ? loadCalendars : undefined} onSelect={c.canChoose ? onSelect : undefined} />
         ))}
         <div className="kset-row kacct-add">
           <Button size="sm" variant={connections.length ? "secondary" : "primary"} icon="plus" onClick={() => onConnect("google")}>Add Google account</Button>
@@ -78,9 +80,10 @@ export function CalendarAccountsPanel({ connections, syncing, warnings = [], onC
 
 type Load = { state: "idle" } | { state: "loading" } | { state: "ready"; calendars: ExtCalendar[] } | { state: "error"; message: string };
 
-function AccountRow({ conn, warnings, onDisconnect, loadCalendars, onSelect }: {
+function AccountRow({ conn, warnings, onSignInAgain, onDisconnect, loadCalendars, onSelect }: {
   conn: CalendarConnection;
   warnings: CalendarWarning[];
+  onSignInAgain?: (account: CalendarConnection) => void;
   onDisconnect: (id: string) => void;
   loadCalendars?: (id: string) => Promise<ExtCalendar[]>;
   onSelect?: (id: string, ids: string[]) => Promise<void>;
@@ -209,7 +212,8 @@ function AccountRow({ conn, warnings, onDisconnect, loadCalendars, onSelect }: {
           ))}
         </div>
         <div className="kset-row-ctl">
-          {loadCalendars && (
+          {reconnect && onSignInAgain && <Button size="sm" variant="primary" onClick={() => onSignInAgain(conn)} aria-label={`Sign in again to ${who}`}>Sign in again</Button>}
+          {loadCalendars && (!reconnect || open) && (       // (its calendars can't be read while it's signed out)
             <Button size="sm" variant="ghost" iconRight="chevronDown" className="kacct-toggle" aria-expanded={open} aria-controls={open ? panelId : undefined}
               aria-label={`Choose calendars from ${who}`} onClick={toggleOpen}>Choose calendars</Button>
           )}

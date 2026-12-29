@@ -58,3 +58,13 @@ describe("the unread counts", () => {
     expect(await mailApi.counts("box")).toEqual({ news: 0, notifications: 3, all: 12, spam: 1, drafts: 2 });
   });
 });
+
+describe("a mailbox whose sign-in has run out", () => {
+  const refuse = (error: string) => vi.stubGlobal("fetch", vi.fn(async (_u: unknown, init?: RequestInit) => (init?.headers ? new Response(JSON.stringify({ error, reason: "reconnect" }), { status: 409 }) : new Response("{}", { status: 401 }))));
+  it("says so without naming a page of Settings that isn't there, whichever mail function answers", async () => {
+    for (const error of ["Google wants you to sign in to bo@co.example again. Reconnect it in Settings › Accounts.", "Google wants you to sign in to bo@co.example again."]) {
+      refuse(error);
+      await expect(mailApi.threads("box", "important")).rejects.toMatchObject({ message: "Google wants you to sign in to bo@co.example again.", reason: "reconnect", status: 409 });
+    }
+  });
+});

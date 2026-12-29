@@ -70,7 +70,8 @@ async function call(qs: Record<string, string>, body?: Record<string, unknown>):
   const out = await res.json().catch(() => ({})) as { error?: string; reason?: string };
   // a Kanbo whose mail function isn't deployed yet answers 404 with no error text
   if (res.status === 404 && !out.error) throw new MailError("Mail isn't switched on in Kanbo yet.", 404, "not_deployed");
-  if (!res.ok) throw new MailError(out.error || `Mail request failed (${res.status})`, res.status, out.reason);
+  // (a mail function from before 30 Dec goes on to name a page in Settings that isn't there: Mail has its own button)
+  if (!res.ok) throw new MailError(out.error?.replace(/ Reconnect it in Settings › Accounts\.$/, "") || `Mail request failed (${res.status})`, res.status, out.reason);
   return out as Record<string, unknown>;
 }
 

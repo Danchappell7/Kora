@@ -875,7 +875,8 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   const calendarGroup = (calendar: CalendarSettings) => (
     <>
       <CalendarAccountsPanel connections={calendar.connections} syncing={calendar.syncing} warnings={calendar.warnings}
-        onConnect={calendar.onConnect} onDisconnect={calendar.onDisconnect} loadCalendars={calendar.loadCalendars} onSelect={calendar.onSelect} />
+        onConnect={calendar.onConnect} onDisconnect={calendar.onDisconnect} loadCalendars={calendar.loadCalendars} onSelect={calendar.onSelect}
+        onSignInAgain={(c) => (c.provider === "google" && calendar.onAddCalendarFor && c.accountEmail.includes("@") ? calendar.onAddCalendarFor(c.accountEmail) : calendar.onConnect(c.provider))} />
       {calendar.onConnectMail && (
         <Suspense fallback={sectionLoading("Mail accounts")}>
           <MailAccountsPanel onConnect={calendar.onConnectMail} onAddCalendar={calendar.onAddCalendarFor}

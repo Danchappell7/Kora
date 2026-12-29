@@ -12,7 +12,7 @@ calendars**.
 - **Choose calendars** opens the account's own list. Each calendar has a tick box, a colour swatch, its name and a *Primary* badge on the main one. Each tick saves straight away, up to 25 calendars per account. Choosing none is allowed: the account stays connected but shows nothing. The tick boxes stay usable while a save is in progress, so keyboard and screen-reader focus stays on the box just pressed. A tick made meanwhile is saved straight after, and the latest choice wins. Only the 25-calendar limit disables boxes.
 - **Disconnect** removes that account only.
 - **Add Google account** and **Add Outlook account** are always there. Google and Microsoft always ask *which* account, so adding a second account of the same kind is just another click.
-- If an account can't be read any more (access withdrawn, password changed), its row says so: *"Kanbo can no longer read this account. Disconnect it and add it again."* A calendar that failed to load once says so too, and Kanbo tries again on the next sync.
+- If an account can't be read any more (access withdrawn, password changed), its row says so and has **Sign in again**, which keeps the account's place and its chosen calendars. A calendar that failed to load once says so too, and Kanbo tries again on the next sync.
 
 What uses the calendars:
 
