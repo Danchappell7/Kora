@@ -172,6 +172,14 @@ describe("your mailbox", () => {
     check.mockResolvedValueOnce({ ...box, progress: 60, olderTo: "2020-01-01", lastSyncAt: new Date().toISOString() }); await ask();
     expect(await screen.findByText(`${box.address} is up to date`)).toBeInTheDocument(); expect(check).toHaveBeenCalledTimes(3);
   });
+  it("and when it turns out that its sign-in has run out, the row says so, with the way to connect it again", async () => {
+    const box = await show(), LOST = "Kanbo lost its connection to this mailbox. Connect it again in Mail, then carry on.", real = crm.backend.boot.bind(crm.backend), it = { lost: false };
+    vi.spyOn(crm.backend, "boot").mockImplementation(async (w) => { const b = await real(w); return { ...b, mailboxes: b.mailboxes.map((m) => (m.id === box.id && it.lost ? { ...m, error: LOST } : m)) }; });
+    vi.spyOn(crm.backend, "syncMailbox").mockImplementation(async () => { it.lost = true; throw new CrmError("UNKNOWN", LOST); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); }); // (the page reads it all once more just after it opens)
+    expect(screen.queryByRole("button", { name: "Connect again" })).toBeNull(); press("Check for new email now"); await settle();
+    expect(await screen.findByRole("button", { name: "Connect again" })).toBeInTheDocument(); expect(screen.getByText(/so no new email is coming in/)).toBeInTheDocument();
+  });
   it("has several signatures, one of them the usual", async () => {
     const box = await show();
     fireEvent.click(await screen.findByRole("button", { name: /^(Add another|Write a signature)$/ }));

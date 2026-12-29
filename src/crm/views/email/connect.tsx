@@ -75,11 +75,11 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
   useEffect(() => { connecting++; return () => { connecting--; }; }, []);
   const { model } = crm.act;
   useEffect(() => {
-    // the tab Google came back to may have finished the job, so look at what the CRM has as well as what's connected
-    const on = () => { if (document.visibilityState !== "visible") return; reload(); if (waiting) void model(async () => undefined).catch(() => undefined); };
+    // another tab may have finished the job, this one or the one Google came back to, so look at what the CRM has as well as what's connected
+    const on = () => { if (document.visibilityState !== "visible") return; reload(); if (waiting || (noted.current && tripOver(ws))) void model(async () => undefined).catch(() => undefined); };
     document.addEventListener("visibilitychange", on); window.addEventListener("focus", on);
     return () => { document.removeEventListener("visibilitychange", on); window.removeEventListener("focus", on); };
-  }, [reload, waiting, model]);
+  }, [reload, waiting, model, ws]);
 
   const start = async () => {
     if (!account) return;

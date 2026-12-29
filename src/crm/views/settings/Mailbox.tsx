@@ -29,7 +29,7 @@ export function Mailbox({ mailbox: m }: { mailbox: CrmMailbox }) {
   const sync = async () => {
     // (one that got nowhere is told by when it was last checked, which hasn't moved. That's read first: this page's own copy may be from a few checks ago)
     const read = await save(async (b) => ({ was: (await b.boot(m.workspaceId)).mailboxes.find((x) => x.id === m.id), now: await b.syncMailbox(m.id) }));
-    if (!read) return;
+    if (!read) { void crm.act.model(async () => undefined).catch(() => undefined); return; } // (if its sign-in has run out, the card then says so, with Connect again)
     const { was, now } = read, at = (x?: CrmMailbox) => Date.parse(x?.lastSyncAt ?? "") || 0;
     if (now.progress < 100 && !now.olderTo) toast.toast(`Kanbo is still reading ${m.address} for the first time: ${now.progress}% so far. Emails show as they're found.`, "info");
     else if (at(now) === at(was)) toast.toast(`Kanbo couldn't finish checking ${m.address} just now. It looks again every few minutes.`, "info");

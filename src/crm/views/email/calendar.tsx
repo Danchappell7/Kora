@@ -13,7 +13,7 @@ import { noteConnectFrom } from "../../../lib/mail/connectFrom";
 import { useCrm } from "../../data/store";
 import { calendarTrip, setCalendarTrip } from "./calendarTrip";
 import { errorText } from "./lib";
-import { calendarIn, calendarWaits, howItWent, Notice, useLooks, wayBack } from "./parts";
+import { calendarCame, calendarIn, calendarWaits, howItWent, Notice, useLooks, wayBack } from "./parts";
 
 /** A mailbox in use that has no calendar with it, and none on its way. */
 export const wantsCalendar = (m: CrmMailbox): boolean => m.enabled && !m.calendarId && !calendarWaits(m);
@@ -48,6 +48,7 @@ function useCalendarBack(): void {
   const crm = useCrm(), toast = useToast(), busy = useRef(false), asked = useRef<Id | null>(null);
   const { model } = crm.act, { mailboxes, me } = crm;
   const look = useCallback(async () => {
+    mailboxes.filter((x) => x.userId === me.id).forEach(calendarCame);
     const id = calendarTrip(), m = mailboxes.find((x) => x.id === id && x.userId === me.id);
     if (!m || busy.current || document.visibilityState === "hidden") return;
     const went = howItWent("calendar", m.id)?.said, back = went === "", itsOn = `${m.address}'s calendar is connected. Kanbo is reading your meetings.`;

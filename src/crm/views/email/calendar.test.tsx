@@ -122,6 +122,14 @@ describe("a mailbox's calendar", () => {
     found.on = true; await later(15_000); expect(screen.getByText(NONE)).toBeInTheDocument();
   });
 
+  it("one that came in with no page open to see it, and stops later on, is asked for again: having been told it was coming doesn't hide that", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const t = makeTestCrm(), me = box(t), found = { on: true }; without(t, found); vi.spyOn(t.backend, "interactions").mockResolvedValue([]); vi.spyOn(t.backend, "syncMailbox").mockResolvedValue({ ...me, calendarId: null });
+    setCalendarTrip(me.id, 0); const { unmount } = wrap(t, <HomePage route={{ page: "home" }} />); await ready(t); await later(1000); expect(noted()).toBeLessThan(0); unmount();
+    await later(6 * 60_000); found.on = false; // Google wants signing in to it again, so Kanbo has let go of it
+    wrap(t, <HomePage route={{ page: "home" }} />); await ready(t); await later(1000); expect(connectIt()).toBeInTheDocument(); expect(screen.queryByText(COMES)).toBeNull();
+  });
+
   it("isn't said to be connected for one from before that Google won't let it read; the one they come back with is", async () => {
     const t = makeTestCrm(), me = box(t), found = { on: false }; without(t, found);
     vi.spyOn(store, "listCalendarConnections").mockResolvedValue([has(me.address)]);

@@ -245,14 +245,17 @@ export function howItWent(kind: "mail" | "calendar", pressed: Id, within = GOOD_
   } catch { return undefined; }
 }
 /** They've been told that this mailbox's calendar comes in by itself (calendar.tsx): noted without a time, as a first read can take hours. */
-const told = (id: Id): boolean => {
+const toldAt = (id: Id): number | undefined => {
   try {
     const [by, at] = JSON.parse(localStorage.getItem("kanbo-crm-calendar-for") ?? "[]") as [unknown, number];
-    return by === id && (at === 0 || (at < 0 && Date.now() + at < 5 * 60_000));
-  } catch { return false; }
+    return by === id ? at : undefined;
+  } catch { return undefined; }
 };
+const told = (id: Id): boolean => { const at = toldAt(id) ?? 1; return at === 0 || (at < 0 && Date.now() + at < 5 * 60_000); };
 /** It's in, as this tab sees. That's noted for a few minutes (the time, as a minus): a tab that hasn't seen it yet looks for it too, rather than offer to connect it. */
 export const calendarIn = (id: Id): void => setCalendarTrip(id, -Date.now());
+/** It came in with no page open to see it. The note has done its job: kept for good, it would hide a calendar that stops later on. */
+export const calendarCame = (m: Pick<CrmMailbox, "id" | "calendarId">): void => { if (m.calendarId && toldAt(m.id) === 0) calendarIn(m.id); };
 /** Kanbo has its calendar, and the mailbox takes it on by itself, at the latest once its first read is over: useMailboxSync looks for it until it has. */
 export const calendarWaits = (m: Pick<CrmMailbox, "id">): boolean => told(m.id) || howItWent("calendar", m.id)?.said === "";
 /** The mailbox they've come back from Google with: the one they chose, which Kanbo may have had already, or the newest that wasn't there when they left. */

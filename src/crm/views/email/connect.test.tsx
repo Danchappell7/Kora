@@ -317,6 +317,11 @@ describe("a mailbox connected in the other tab", () => {
     await user.click(within(said).getByRole("button", { name: "Use this mailbox" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(save).toHaveBeenCalledWith({ mailAccountId: NEW.id, share: "subject", enabled: true, blockList: ["mum@home.test"] });
   });
+  it("and finished in the one they left: the tab Google came back to sees it's in, and stops offering it", async () => {
+    const t = makeTestCrm(), there = { on: false }; outside(t, (m) => (there.on ? [{ ...m, mailAccountId: NEW.id, address: NEW.address }] : [])); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([NEW]);
+    setOff(Date.now(), [], t.workspaceId); wrap(t, <ConnectMailbox />); await ready(t); await screen.findByRole("button", { name: "Use this mailbox" });
+    there.on = true; endTrip(t.workspaceId); fireEvent.focus(window); await waitFor(() => expect(screen.queryByRole("button", { name: "Use this mailbox" })).toBeNull());
+  });
   it("and a card they pressed stops saying Google is open", async () => {
     const t = makeTestCrm(), used = { id: box(t).mailAccountId!, provider: "google", address: box(t).address }; vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([used]); vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
     wrap(t, <ConnectMailbox />); await ready(t);
