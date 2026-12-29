@@ -43,15 +43,15 @@ const automatic = (k: OutboxItem["kind"]) => k !== "single";
 export async function mailboxById(admin: Sb, id: Id | null): Promise<CrmMailbox | null> {
   return id === null ? null : await one<CrmMailbox>("crm_mailboxes", admin.from("crm_mailboxes").select("*").eq("id", id).maybeSingle());
 }
-type AccountRow = { id: Id; userId: Id; provider: string; accountEmail: string; accessToken: string; refreshToken: string | null; expiresAt: string | null };
-/** A connected account and how to keep its token fresh. `table`: mail_accounts, or calendar_connections. */
-export async function connectedAccount(d: Deps, table: "mail_accounts" | "calendar_connections", id: Id, userId: Id): Promise<{ acc: OAuthAccount; ports: AccountPorts; provider: string; address: string } | null> {
-  const r = await one<AccountRow>(table, d.admin.from(table).select("id,user_id,provider,account_email,access_token,refresh_token,expires_at").eq("id", id).eq("user_id", userId).maybeSingle());
+type AccountRow = { id: Id; userId: Id; provider: string; accountEmail: string; accessToken: string; refreshToken: string | null; expiresAt: string | null; updatedAt: string };
+/** A connected account and how to keep its token fresh. `table`: mail_accounts, or calendar_connections. `changedAt`: when it was last connected, or its token renewed. */
+export async function connectedAccount(d: Deps, table: "mail_accounts" | "calendar_connections", id: Id, userId: Id): Promise<{ acc: OAuthAccount; ports: AccountPorts; provider: string; address: string; changedAt: string } | null> {
+  const r = await one<AccountRow>(table, d.admin.from(table).select("id,user_id,provider,account_email,access_token,refresh_token,expires_at,updated_at").eq("id", id).eq("user_id", userId).maybeSingle());
   if (!r) return null;
   const google = r.provider === "google";
   const app = google ? d.env.google : d.env.microsoft;
   return {
-    acc: { id: r.id, accessToken: r.accessToken, refreshToken: r.refreshToken, expiresAt: r.expiresAt }, provider: r.provider, address: r.accountEmail,
+    acc: { id: r.id, accessToken: r.accessToken, refreshToken: r.refreshToken, expiresAt: r.expiresAt }, provider: r.provider, address: r.accountEmail, changedAt: r.updatedAt,
     ports: {
       fetch: d.fetch, now: d.now, app: { ...app, tokenUrl: google ? "https://oauth2.googleapis.com/token" : "https://login.microsoftonline.com/common/oauth2/v2.0/token" },
       async save(accId, t) {
@@ -360,22 +360,28 @@ async function done(d: Deps, row: OutboxRow, sent: { id: string; threadId: strin
   return out;
 }
 
+/** A mailbox needs connecting again. Its owner hears when it stops working, however that's found out: once, not at every try, and not about one they've paused. */
+export async function signInLost(d: Deps, m: CrmMailbox): Promise<void> {
+  if (m.error === RECONNECT || !(await mailboxById(d.admin, m.id))?.enabled) return;
+  // (told before it's marked: cut off in between, the next try tells them. One notice a day for each address, whichever of their CRMs finds out, and however often)
+  await notice(d.admin, m.workspaceId, [{
+    id: await stableId("mailbox-lapsed", m.userId, m.address.toLowerCase(), d.now().toISOString().slice(0, 10)), userId: m.userId, kind: "sequence",
+    title: `Kanbo lost its connection to ${m.address}`, body: "Connect it again and it carries on. Until then no new email comes in, automatic emails wait, and any you scheduled yourself won't go: send those again.", link: "/crm/settings/email",
+  }]);
+  await run(d.admin.from("crm_mailboxes").update({ error: RECONNECT }).eq("id", m.id).eq("enabled", true));
+}
 /** Google won't let Kanbo in until the person connects again. An email someone sent by hand says so; automatic ones wait. */
 async function lapsed(d: Deps, row: OutboxRow, mailbox: CrmMailbox, hooks: SendHooks): Promise<OutboxRow> {
   if (!automatic(row.kind)) return await fail(d, row, RECONNECT, hooks);
   const now = d.now(), later = new Date(now.getTime() + HOUR).toISOString();
-  await run(d.admin.from("crm_mailboxes").update({ error: RECONNECT }).eq("id", mailbox.id));
+  await signInLost(d, mailbox);
   // everything else due from it waits too: one try an hour is enough
   await run(d.admin.from("crm_outbox").update({ send_at: later }).eq("mailbox_id", mailbox.id).eq("status", "queued").neq("kind", "single").lte("send_at", now.toISOString()));
-  await notice(d.admin, mailbox.workspaceId, [{
-    id: await stableId("mailbox-lapsed", mailbox.id, now.toISOString().slice(0, 10)), userId: mailbox.userId, kind: "sequence",
-    title: `Emails from ${mailbox.address} are waiting`, body: "Kanbo lost its connection to this mailbox. Connect it again in Mail and they carry on within the hour.", link: "/crm/settings/email",
-  }]);
   return await mine(d.admin, row, { status: "queued", claimed_at: null, attempts: Math.max(0, row.attempts - 1), send_at: later }) ?? row;
 }
 
-/** Gmail has had enough from this mailbox for now (its own daily limit, or too much at once): that's nobody's fault, so automatic email
- *  isn't given up on however long it lasts. Everything due from it waits an hour, and its owner hears once a day. */
+/** Gmail won't send any more from this mailbox for now (its own limit for the day): that's nobody's fault, so automatic email isn't
+ *  given up on however long it lasts. Everything due from it waits an hour, and its owner hears once a day. */
 async function fullUp(d: Deps, row: OutboxRow, mailbox: CrmMailbox, hooks: SendHooks): Promise<OutboxRow> {
   if (!automatic(row.kind)) return await later(d, row, hooks);
   const now = d.now(), next = new Date(now.getTime() + HOUR).toISOString();
@@ -517,7 +523,8 @@ async function attempt(d: Deps, id: Id, hooks: SendHooks): Promise<Attempt> {
   } catch (e) {
     if (!(e instanceof ProviderError)) throw e;
     if (e.reason === "reconnect") return { row: await lapsed(d, claimed, mailbox, hooks), turn: true };
-    if (e.status === 429 || e.status === 403) return { row: await fullUp(d, claimed, mailbox, hooks), turn: true };
+    if (e.status === 403) return { row: await later(d, claimed, hooks), turn: true };                    // too much asked of Google in one minute: there's more in the next
+    if (e.status === 429) return { row: await fullUp(d, claimed, mailbox, hooks), turn: true };
     if (e.status >= 400 && e.status < 500) return { row: await fail(d, claimed, "Gmail didn't accept this email. Check the addresses and try again.", hooks), turn: true };
     d.warn("a send was cut off: it will be looked up", e.reason);
     return { row: claimed, turn: true };                                        // it may have gone: recoverSending finds out

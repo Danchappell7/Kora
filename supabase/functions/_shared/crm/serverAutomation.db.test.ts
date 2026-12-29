@@ -212,12 +212,13 @@ describe.skipIf(!hasPglite)("automation in the crm function, on the real databas
       const { w, t, d, save, put } = await setup();
       const site = (title: string, name: string) => ({ body: `<html><head><title>${title}</title><meta property="og:site_name" content="${name}"><meta name="description" content="What we do"></head><body>What we do, and who for, in a few words.</body></html>` });
       w.sites["https://wongarchitects.com/"] = site("Home", "Wong Architects"); w.sites["https://bell-and-co.co.uk/"] = site("Bell &amp; Co | Solicitors", "Bell & Co"); w.sites["https://parked.com/"] = site("Buy this domain", "Domain Market");
+      w.sites["https://north-hill.edu.sg/"] = site("Home", "North Hill School");      // (which the database calls "Edu")
       const guess = async (host: string) => (await rows("select crm_name_of_host($1) as n", host))[0].n as string;
       const made: Record<string, Id> = {};
-      for (const host of ["wongarchitects.com", "bell-and-co.co.uk", "parked.com"]) made[host] = (await save("ann", "companies", { name: await guess(host), domains: [host] })).id;
+      for (const host of ["wongarchitects.com", "bell-and-co.co.uk", "parked.com", "north-hill.edu.sg"]) made[host] = (await save("ann", "companies", { name: await guess(host), domains: [host] })).id;
       await settings(t, "look_ups = true"); await tick(d, "upkeep");
       const names = async () => Object.fromEntries((await rows("select name, id::text as id from crm_records where id = any($1::uuid[])", Object.values(made))).map((r) => [Object.keys(made).find((h) => made[h] === r.id), r.name]));
-      expect(await names()).toEqual({ "wongarchitects.com": "Wong Architects", "bell-and-co.co.uk": "Bell & Co", "parked.com": "Parked" });
+      expect(await names()).toEqual({ "wongarchitects.com": "Wong Architects", "bell-and-co.co.uk": "Bell & Co", "parked.com": "Parked", "north-hill.edu.sg": "North Hill School" });
       await pg.query("update crm_enrich_state set state = '{}'"); await put("ann", "companies", made["wongarchitects.com"], { name: "Wong's" }); await tick(d, "upkeep");
       expect((await names())["wongarchitects.com"]).toBe("Wong's");
     }, 60_000);

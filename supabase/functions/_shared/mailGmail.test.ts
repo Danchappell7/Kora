@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import {
-  parseAddressesStrict, buildMime, checkOutgoing, decodeEntities, decodeWords, extractBodies, fromBase64Url, gmailQuery, isAttachmentId, isGmailId,
+  parseAddressesStrict, buildMime, checkOutgoing, cleanLine, decodeEntities, decodeWords, extractBodies, fromBase64Url, gmailQuery, isAttachmentId, isGmailId,
   labelChange, parseAddresses, replySubject, summariseThread, toBase64Url, toMessage,
 } from "./mailGmail";
 
@@ -51,6 +51,13 @@ describe("addresses and headers", () => {
     expect(decodeWords("=?UTF-8?B?Q2Fmw6k=?=")).toBe("Café");
     expect(decodeWords("=?ISO-8859-1?Q?Caf=E9_ok?=")).toBe("Café ok");
     expect(decodeWords("=?UTF-8?Q?a?= =?UTF-8?Q?b?=")).toBe("ab");
+  });
+  it("never leaves half an emoji, where a long line is cut or in one that came like that", () => {
+    const face = "\u{1F600}", half = face[0];
+    expect([cleanLine(`a${face}${face}`, 4), cleanLine(`a${face}${face}`, 5), cleanLine(`a ${half} b${face}`), cleanLine(half)]).toEqual([`a${face}`, `a${face}${face}`, `a  b${face}`, ""]);
+    const m = toMessage({ id: "18f0000000000001", payload: { headers: [{ name: "Subject", value: "a" + face.repeat(400) }, { name: "From", value: `"b${face.repeat(300)}" <x@y.co>` }] } });
+    expect([m.subject.length, m.from?.name.length]).toEqual([499, 199]);
+    for (const said of [m.subject, m.from!.name]) expect(encodeURIComponent(said)).toContain("%F0%9F%98%80");      // (throws on half a character)
   });
   it("unescapes snippets", () => {
     expect(decodeEntities("Tom &amp; Jo &lt;3 &#39;hi&#39; &#x263A;")).toBe("Tom & Jo <3 'hi' ☺");

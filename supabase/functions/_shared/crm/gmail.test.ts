@@ -81,6 +81,11 @@ describe("staying connected", () => {
     const e = await freshToken(a, p).then(() => null, (x: Error) => x);
     expect([e?.message, JSON.stringify(e)]).toEqual(["token 400", expect.not.stringContaining("refresh-secret")]);
   });
+  it("asks what's new a hundred at a time: as much as it reads before it saves how far it has got", async () => {
+    const { a, p, urls } = account(() => Response.json({ historyId: "9", history: [{ id: "7", messagesAdded: [{ message: { id: "18f0000000000001" } }] }] }));
+    expect(await gmailClient(a, p).history("1", null)).toEqual({ ids: ["18f0000000000001"], next: null, historyId: "9", last: "7" });
+    expect(new URL(urls[0]).searchParams.get("maxResults")).toBe("100");
+  });
   it("says so when Gmail has forgotten that far back, rather than failing", async () => {
     const { a, p } = account(() => new Response("", { status: 404 }));
     expect(await gmailClient(a, p).history("1", null)).toBeNull();
@@ -89,16 +94,18 @@ describe("staying connected", () => {
   });
 });
 describe("reading a lot", () => {
-  it("keeps to a steady pace after the first few hundred, waits when told to, and gives up in the end", async () => {
+  it("keeps to a steady pace after the first few, waits when told to, and gives up in the end", async () => {
     let now = NOW.getTime(), refuse = 0, calls = 0;
     const slept: number[] = [];
     const fake = { meta: async () => { calls++; if (refuse > 0) { refuse--; throw new ProviderError("unavailable", "429", 429); } return null; } } as unknown as GmailClient;
     const run = (ms: number) => paced(fake, { now: () => new Date(now), sleep: async (n) => { slept.push(n); now += n; } }, new Date(now + ms));
-    const c = run(600_000);
-    for (let i = 0; i < 400; i++) await c.meta("x");
-    expect(slept.reduce((a, b) => a + b, 0)).toBe(99 * 40);
+    const c = run(600_000), at: number[] = [];
+    for (let i = 0; i < 400; i++) { await c.meta("x"); at.push(now); }
+    expect(slept.reduce((a, b) => a + b, 0)).toBe(379 * 250);
+    // 20 units each, of the 6,000 a person has a minute: whichever minute it is, there's enough left to open a few emails at 120
+    expect(Math.max(...at.map((from) => at.filter((x) => x >= from && x < from + 60_000).length)) * 20).toBeLessThan(6000 - 5 * 120);
     slept.length = 0; refuse = 2; await run(60_000).meta("x");
-    expect(slept).toEqual([2000, 4000]);
+    expect(slept).toEqual([3000, 10_000]);
     refuse = 100; calls = 0;
     expect([await reason(run(60_000).meta("x")), calls]).toEqual(["unavailable", 4]);
     calls = 0; expect([await reason(run(1000).meta("x")), calls]).toEqual(["unavailable", 1]);      // no time left to wait in

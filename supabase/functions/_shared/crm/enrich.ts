@@ -159,12 +159,14 @@ const nameFromTitle = (p: SitePage, domain: string): string => {
   const parts = p.title.split(/\s+[|\-–·:»]\s+|\s*\|\s*/).map((x) => x.trim()).filter(Boolean);
   return parts.find((x) => squashed(x).some((f) => label.startsWith(f) || f.startsWith(label))) ?? "";
 };
-const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "ltd", "plc", "me"]);
-/** What the database calls a company it only knows by an email address (crm_name_of_host in 0062): "mail.blue-river.co.uk" → "Blue River" */
+/** What a company is called when only an email address is known: "mail.blue-river.co.uk" → "Blue River" */
 export function nameOfHost(host: string): string {
-  const s = host.split("."), n = s.length;
-  const label = n >= 3 && SECOND_LEVEL.has(s[n - 2]) && s[n - 1].length === 2 ? s[n - 3] : s[Math.max(n - 2, 0)];
-  return label.replace(/-/g, " ").replace(/[a-z0-9]+/gi, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  return registrable(host).split(".")[0].replace(/-/g, " ").replace(/[a-z0-9]+/gi, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+}
+/** The database says the same (crm_name_of_host in 0062), except that it doesn't know every ending: at blue-river.edu.sg it takes the name to be "Edu". */
+export function misnamed(name: string, host: string): boolean {
+  const [, ...ending] = registrable(host).split(".");
+  return ending.length > 1 && name === nameOfHost(ending[0]);
 }
 /** The name a site gives itself, when it plainly belongs to this address: "Wong Architects" for wongarchitects.com, "British Airways" for ba.com.
  *  Null for a slogan, somebody else's name, or a page that's for sale. */

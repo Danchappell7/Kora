@@ -15,6 +15,8 @@ describe("domains", () => {
   it("knows a company's domain from a mail provider's", () => {
     expect(["gmail.com", "GoogleMail.com", "outlook.com", "hotmail.co.uk", "icloud.com", "yahoo.co.jp", "proton.me", "gmx.de", "btinternet.com", "qq.com"].filter((d) => !isPublicDomain(d.toLowerCase()))).toEqual([]);
     expect([registrable("mail.eu.acme.co.uk"), registrable("a.b.acme.com"), registrable("acme.io")]).toEqual(["acme.co.uk", "acme.com", "acme.io"]);
+    // two companies under one ending are never taken for the same
+    for (const kind of ["ac", "co", "com", "edu", "gov", "net", "org"]) for (const country of ["uk", "sg", "au", "in", "za", "nz", "jp", "br"]) expect([registrable(`mail.north.${kind}.${country}`), registrable(`south.${kind}.${country}`)]).toEqual([`north.${kind}.${country}`, `south.${kind}.${country}`]);
     expect([workDomain("j@mail.acme.co.uk"), workDomain("j@gmail.com")]).toEqual(["acme.co.uk", null]);
     expect([companyNameFrom("blue-harbour.co.uk"), companyNameFrom("www.bbc.co.uk"), companyNameFrom("get-acme.com")]).toEqual(["Blue Harbour", "BBC", "Acme"]);
   });
@@ -105,6 +107,10 @@ describe("what's known about a meeting, and who stays out", () => {
     const o = readMeeting(microsoftEvent({ id: "o", iCalUId: "o", subject: "Plan", start: at, end: at, attendees: [person("jane@acme.com", "tentativelyAccepted")], onlineMeeting: { joinUrl: "https://teams.microsoft.com/l/meetup-join/x" }, location: { displayName: "Desk" } })!, ann, dir, "all")!;
     expect(o).toMatchObject({ joinUrl: "https://teams.microsoft.com/l/meetup-join/x", place: "Desk" });
     expect(o.participants.find((x) => x.email === "jane@acme.com")!.response).toBe("tentative");
+  });
+  it("leaves out the half of an emoji that a guest's long name was cut at: the database takes no meeting with one in it", () => {
+    const long = { email: "jane@acme.com", displayName: "J" + "\u{1F600}".repeat(80) };
+    expect(google({ attendees: [guests[0], long] }).participants.find((x) => x.email === long.email)!.name).toBe("J" + "\u{1F600}".repeat(59));
   });
   it("offers a link only to the services people know, over https", () => {
     for (const bad of ["http://meet.google.com/abc", "https://meet.google.com.evil.com/abc", "https://evil.com/zoom.us/j/1", "https://zoom.us@evil.com/j/1", "https://notzoom.us/j/1", "javascript:alert(1)"]) expect(google({ location: bad }).joinUrl, bad).toBeNull();

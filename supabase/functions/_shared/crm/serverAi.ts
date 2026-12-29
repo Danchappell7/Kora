@@ -10,7 +10,7 @@
 // all of that (0062: crm_summary).
 // ============================================================
 import { AiError, callSummary, clip, emailDraft, fillValues, followUpEmail, recordSummary, valuesFrom, webAnswer, withoutContacts, type AiPorts, type FillTarget, type RecordFacts, type WebSource } from "./ai.ts";
-import { betterName, enrichRecord, nameOfHost, readSite } from "./enrich.ts";
+import { betterName, enrichRecord, misnamed, nameOfHost, readSite } from "./enrich.ts";
 import { cellText } from "./filter.ts";
 import {
   attrOf, chunks, CrmFail, forbidden, invalid, isId, levelOf, LiveCtx, many, notFound, objectBySlug, one, run, sharedTasks, TeamCtx, unique, type Model, type RowPatch, type Sb, type Writer,
@@ -262,7 +262,7 @@ export async function enrichOne(d: Deps, model: Model, r: CrmRecord, w: Writer, 
   const person = r.objectId === objectBySlug(model, "people")?.id;
   // a company made from an email address was named after it ("Wongarchitects"): its own website knows better, unless a person has renamed it
   const name = person ? undefined : model.attributes.find((a) => a.objectId === r.objectId && a.type === "text" && a.config.enrich === "name" && !a.archived);
-  const guessed = (x: CrmRecord) => !!name && x.name === nameOfHost(domain);
+  const guessed = (x: CrmRecord) => !!name && (x.name === nameOfHost(domain) || misnamed(x.name, domain));
   const found = await enrichRecord({
     domain, person: person ? r.name : null, attributes: model.attributes.filter((a) => a.objectId === r.objectId), current: name && guessed(r) ? { ...r.values, [name.id]: null } : r.values, hasLogo: !!r.logoUrl,
     ctx: { now: d.now(), currency: model.settings.currency },

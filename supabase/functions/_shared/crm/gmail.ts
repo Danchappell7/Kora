@@ -157,7 +157,8 @@ export function gmailClient(acc: OAuthAccount, p: AccountPorts): GmailClient {
     },
     history(since, page) {
       return orNull((async () => {
-        const r = await call("/history", { query: { startHistoryId: since, historyTypes: "messageAdded", maxResults: "500", pageToken: page ?? undefined } });
+        // (a hundred at a time: that's half a minute of reading, and how far it has got is saved after each)
+        const r = await call("/history", { query: { startHistoryId: since, historyTypes: "messageAdded", maxResults: "100", pageToken: page ?? undefined } });
         const all = (r.history ?? []) as { id?: string | number; messagesAdded?: { message?: { id?: string } }[] }[];
         const ids = all.flatMap((h) => (h.messagesAdded ?? []).map((m) => m.message?.id)).filter(isGmailId);
         return { ids: [...new Set(ids)], next: str(r.nextPageToken) || null, historyId: str(r.historyId) || since, last: str(all[all.length - 1]?.id) || null };
@@ -203,10 +204,11 @@ export function gmailClient(acc: OAuthAccount, p: AccountPorts): GmailClient {
 }
 
 // ---------- reading a lot ----------
-/** Google allows each person about 50 messages a second, shared with Kanbo Mail: a long read keeps to half of that. */
-const BURST = 300, GAP_MS = 40, WAITS = [2_000, 4_000, 8_000];
+/** Google allows each person 6,000 units a minute, for all of Kanbo, and a message takes 20 of them: 300 messages. A long read keeps to 240,
+ *  which leaves some for Kanbo Mail and for opening an email. Told to slow down, it waits most of a minute before it gives up. */
+const BURST = 20, GAP_MS = 250, WAITS = [3_000, 10_000, 30_000];
 const slowDown = (e: unknown) => e instanceof ProviderError && e.reason === "unavailable" && (e.status === 429 || e.status === 403);
-/** The same client, for a sync: steady once it has read a few hundred messages, and patient when Google says slow down. */
+/** The same client, for a sync: steady once it has read the first few messages, and patient when Google says slow down. */
 export function paced(c: GmailClient, p: { now(): Date; sleep(ms: number): Promise<void> }, deadline: Date): GmailClient {
   let read = 0, free = 0;
   const patient = async <T>(work: () => Promise<T>): Promise<T> => {

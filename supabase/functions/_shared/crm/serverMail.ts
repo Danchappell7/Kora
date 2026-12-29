@@ -13,7 +13,7 @@ import { callerRecord, callerRecords } from "./serverAi.ts";
 import { cleanMailHtml, mailHtmlText, splitQuote, splitQuoteHtml, textToMailHtml } from "./mailHtml.ts";
 import { addressList, blockedAddresses, CLEARED, gmailOf, mailboxById, mailFiles, MASS_BYTES, onceOnly, pumpOutbox, queueEmails, refuseReason, sendOne, spread, sweepFiles, withOptOut, type OutboxRow, type SendHooks } from "./serverSend.ts";
 import { changeEnrollment, emailOf, ENROLL_MAX, enroll, mayUse, pumpSequences, sequenceCache, sequenceHooks, type SequenceCache } from "./serverSequences.ts";
-import { accountFor, BACK_DAYS, dueMailboxes, fadeConnections, fileMessage, findCalendar, lookBackAgain, passTime, readSendAs, recomputeComms, removeBlocked, syncMailbox } from "./serverSync.ts";
+import { accountFor, BACK_DAYS, calendarFor, dueMailboxes, fadeConnections, fileMessage, findCalendar, lookBackAgain, passTime, readSendAs, recomputeComms, removeBlocked, syncMailbox } from "./serverSync.ts";
 import { by, type Caller, type Deps } from "./server.ts";
 import { SEND_LIMITS } from "./sequence.ts";
 import { listed } from "./sync.ts";
@@ -146,9 +146,14 @@ async function saveMailbox(d: Deps, c: Caller, q: Q): Promise<CrmMailbox> {
     if (account.provider !== "google") throw invalid("The CRM can only read Gmail and Google Workspace mailboxes for now.");
     const address = account.accountEmail.toLowerCase();
     if (old && old.address.toLowerCase() !== address) throw invalid(`That's a different mailbox. Connect ${old.address} again, or add ${address} on its own.`);
+    // one whose sign-in has run out is found out now, not after they've been told it's in. (Google having a moment stops nobody)
+    try { await (await gmailOf(d, { mailAccountId: account.id, userId: c.userId })).profile(); }
+    catch (e) { if (!(e instanceof ProviderError)) throw e; if (e.reason === "reconnect") throw new CrmFail("RECONNECT", `Google wants you to sign in to ${address} again first.`); }
     // the same address again (it was reconnected in Mail): the mailbox it was before
     box ??= (await many<CrmMailbox>("crm_mailboxes", d.admin.from("crm_mailboxes").select("*").eq("workspace_id", c.model.workspaceId).eq("user_id", c.userId))).find((m) => m.address.toLowerCase() === address) ?? null;
-    Object.assign(patch, { mailAccountId: account.id, calendarId: await findCalendar(d, c.userId, address), error: null });
+    // (a calendar this mailbox had to let go of isn't found again until it has been connected again)
+    const calendarId = box ? (await calendarFor(d, box))?.acc.id ?? null : await findCalendar(d, c.userId, address);
+    Object.assign(patch, { mailAccountId: account.id, calendarId, error: null });
     if (!box) {
       const made = await many<CrmMailbox>("crm_mailboxes", d.admin.from("crm_mailboxes").upsert({ ...toRow("crm_mailboxes", { share: "metadata", ...patch, workspaceId: c.model.workspaceId, userId: c.userId, address }), id: await stableId("crm-mailbox", c.model.workspaceId, c.userId, address) }, { onConflict: "id" }).select("*"));
       if (!made[0]) throw new CrmFail("UNKNOWN", "That mailbox wasn't added. Try again.");
@@ -429,7 +434,8 @@ export async function pumpSending(d: Deps, ws: Id | null, cache: SequenceCache, 
 export async function pumpMailboxes(d: Deps, ws: Id | null, cache: SequenceCache, deadline: Date): Promise<CrmMailbox[]> {
   const boxes: CrmMailbox[] = [];
   await step(d, "mailboxes", async () => { boxes.push(...await dueMailboxes(d, ws)); });
-  const queue = [...boxes];
+  // one address in two CRMs has one allowance at Google: its first reads take turns, or both would be refused half-way through each minute
+  const queue = boxes.filter((m, i) => m.progress >= 100 || !boxes.slice(0, i).some((x) => x.progress < 100 && x.address === m.address));
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let m = queue.shift(); m && d.now() < deadline; m = queue.shift()) { const box = m; await step(d, "sync", async () => { await syncMailbox(d, await cache.model(box.workspaceId), box, deadline); }); }
   }));
@@ -454,6 +460,8 @@ export const MAIL_ACTIONS: Record<string, Handler> = {
     if (!m || m.workspaceId !== c.model.workspaceId) throw notFound("That mailbox isn't in the CRM any more.");
     if (m.userId !== c.userId && !isAdminOf(c.model, c.userId)) throw forbidden("You can only check your own mailbox.");
     if (!m.enabled) throw invalid(`${m.address} is paused. Switch it on first.`);
+    // a calendar connected a moment ago is on it in the answer, even while another run has the mailbox
+    if (!m.calendarId) await calendarFor(d, m);
     const out = await syncMailbox(d, c.model, m, by(d, 25 * SEC));
     if (out.error) throw new CrmFail("RECONNECT", out.error);
     if (out.progress < 100) d.background(syncMailbox(d, c.model, { ...out }, by(d, 80 * SEC)));

@@ -320,7 +320,7 @@ export function readMeeting(e: CalEvent, owner: { userId: Id; address: string },
   return {
     key: eventKey(e), kind: "meeting", direction: null, at: e.start, endsAt: e.end,
     title: hush ? null : unnamed(e.title, here, dir) || "(No title)", threadId: null, userId: owner.userId,
-    participants: here.filter((a) => classify(a.email, dir) !== "blocked").slice(0, 60).map((a) => ({ email: a.email.toLowerCase(), name: a.name, ...(a.organizer ? { role: "organizer" as const } : {}), ...(a.response ? { response: a.response } : {}) })),
+    participants: here.filter((a) => classify(a.email, dir) !== "blocked").slice(0, 60).map((a) => ({ email: a.email.toLowerCase(), name: cleanLine(a.name, 120), ...(a.organizer ? { role: "organizer" as const } : {}), ...(a.response ? { response: a.response } : {}) })),
     people: outside.slice(0, 50), wanted: crowd || creation === "none" ? [] : outside,
     protected: hush, joinUrl: hush ? null : e.joinUrl, place: hush ? null : e.place,
   };

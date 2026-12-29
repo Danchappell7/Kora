@@ -23,9 +23,9 @@ const VIEW_QUERY: Record<MailView, string> = {
 };
 
 const MAX_QUERY = 500;
-/** One line, no control characters, capped. */
+/** One line, no control characters, capped. An emoji that's cut in two goes altogether: a database won't take half of one. */
 export const cleanLine = (v: unknown, max = 998): string =>
-  (typeof v === "string" ? v : "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max);
+  (typeof v === "string" ? v : "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max).replace(/\p{Cs}/gu, "");
 
 /** Views read by Gmail's own labels rather than a search (labels must all match).
  *  Important is the Primary tab: Inbox + CATEGORY_PERSONAL, the label its count comes from. */

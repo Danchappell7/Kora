@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attribute, EnrichField } from "./types.ts";
-import { betterName, enrichRecord, nameOfHost, readPage, socialLinks, statedFacts, storedValue, usefulLinks } from "./enrich.ts";
+import { betterName, enrichRecord, misnamed, nameOfHost, readPage, socialLinks, statedFacts, storedValue, usefulLinks } from "./enrich.ts";
 import type { SafeNet } from "./net.ts";
 
 const A = (field: EnrichField, type: string, config: object = {}, multi = false): Attribute => ({ id: field, title: field, slug: field, type, multi, archived: false, config: { enrich: field, ...config } } as unknown as Attribute);
@@ -16,6 +16,14 @@ const site = (pages: Record<string, { body: string; type?: string }>): SafeNet &
 describe("a company's name", () => {
   it("from its address alone, as the database guesses it", () => {
     expect(["mail.blue-river.co.uk", "acme.com", "wongarchitects.com", "a.b.co", "localhost"].map(nameOfHost)).toEqual(["Blue River", "Acme", "Wongarchitects", "B", "Localhost"]);
+  });
+  it("never from the ending of its address, whichever country's it is", () => {
+    for (const kind of ["ac", "co", "com", "edu", "gov", "net", "org"]) for (const country of ["uk", "sg", "au", "in", "za", "nz", "jp", "br"]) {
+      const host = `mail.blue-river.${kind}.${country}`;
+      expect([host, nameOfHost(host), nameOfHost(host.slice(5))]).toEqual([host, "Blue River", "Blue River"]);
+    }
+    expect(["oak.edu.sg", "mail.elm.edu.sg", "ash.or.jp", "edu.sg", "edu.com"].map(nameOfHost)).toEqual(["Oak", "Elm", "Ash", "Edu", "Edu"]);
+    expect([misnamed("Edu", "oak.edu.sg"), misnamed("Edu", "mail.oak.edu.sg"), misnamed("Or", "ash.or.jp"), misnamed("Oak", "oak.edu.sg"), misnamed("Oak Edu", "oak.edu.sg"), misnamed("Edu", "edu.com"), misnamed("Com", "acme.com")]).toEqual([true, true, true, false, false, false, false]);
   });
   it("takes the site's own name only when it plainly belongs to the address", () => {
     const yes: [string, string, string][] = [["Wong Architects", "wongarchitects.com", "Wong Architects"], ["Bell & Co | Solicitors in Leeds", "bell-and-co.co.uk", "Bell & Co"], ["British Airways", "ba.com", "British Airways"],

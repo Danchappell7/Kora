@@ -12,11 +12,12 @@
 // ============================================================
 import { mapLimit } from "../calendars.ts";
 import type { Addr } from "../mailGmail.ts";
+import { misnamed, nameOfHost } from "./enrich.ts";
 import { gmailClient, paced, providerCall, ProviderError, type GmailClient, type MailMeta } from "./gmail.ts";
 import {
   allRows, attrOf, chunks, CrmFail, fromRow, inParts, many, objectBySlug, recordsWith, run, toRow, unique, type Model,
 } from "./serverDb.ts";
-import { connectedAccount, isBounced, mailboxById, RECONNECT } from "./serverSend.ts";
+import { connectedAccount, isBounced, mailboxById, RECONNECT, signInLost } from "./serverSend.ts";
 import { activeEnrollments, endAndTell, isAnswer, sequenceById, waitWhileAway } from "./serverSequences.ts";
 import { asKanbo, type Deps } from "./server.ts";
 import { commsFrom } from "./strength.ts";
@@ -48,15 +49,23 @@ export interface SyncState {
   /** when the look back over everything finished: people it made itself needn't be looked up */
   lookedBackAt?: string;
   catchUp?: string[];
+  /** some of those, part-way through: a page's token only works with the search it was made for */
+  lookUp?: { who: string[]; from: string; page: string | null; pages: number };
+  /** there was more to read than time: its next turn is in a minute, not in four */
+  more?: boolean;
   calendar?: {
     /** which calendar this is about: another one is read from the start */
     id?: Id; updatedFrom?: string; sweptAt?: string;
+    /** when it was let go of, because it needs connecting again: until it has been, it's as good as not there */
+    lostAt?: string;
     /** a first pass that's part-way: a page's token only works with the dates it was made for */
     pass?: { from: string; to: string; page: string };
   };
   /** records whose first and last contact need working out again */
   dirty?: Id[];
   failures?: number; retryAt?: string;
+  /** when Google last said its sign-in had run out: until Google answers, or it's connected again */
+  lostAt?: string;
   /** other addresses its owner has sent from */
   aliases?: string[];
   /** when Google was last asked which addresses it may send from */
@@ -81,9 +90,9 @@ async function lease(d: Deps, id: Id): Promise<SyncState | null> {
     .eq("mailbox_id", id).or(`lease_until.is.null,lease_until.lt.${now.toISOString()}`).select("state")) ?? [];
   return rows.length ? rows[0].state ?? {} : null;
 }
-async function keep(j: Job, patch: Partial<Pick<CrmMailbox, "progress" | "error" | "lastSyncAt" | "enabled">> = {}, release = false): Promise<void> {
+async function keep(j: Job, patch: Partial<Pick<CrmMailbox, "progress" | "error" | "lastSyncAt" | "enabled" | "calendarId">> = {}, release = false): Promise<void> {
   const now = j.d.now();
-  j.state.dirty = [...j.dirty].slice(0, 5000);
+  j.state.dirty = [...j.dirty].slice(0, 5000); j.state.more = j.state.phase !== "live" || !!j.state.catchUp?.length;
   await run(j.d.admin.from("crm_mailbox_state").update({ state: j.state, lease_until: release ? null : new Date(now.getTime() + LEASE_MS).toISOString(), updated_at: now.toISOString() }).eq("mailbox_id", j.mailbox.id));
   if (!Object.keys(patch).length) return;
   Object.assign(j.mailbox, patch);
@@ -99,30 +108,35 @@ export async function syncMailbox(d: Deps, model: Model, mailbox: CrmMailbox, de
   if (!state) return mailbox;
   const j: Job = { d, model, mailbox, state, deadline, ...await whoIsWho(d.admin, model, mailbox), me: { userId: mailbox.userId, address: mailbox.address }, dirty: new Set(state.dirty ?? []) };
   let error: string | null = null, complete = true, left = false;
+  const allWell = () => { state.failures = 0; delete state.retryAt; delete state.lostAt; };
   try {
     if (!model.members.some((m) => m.id === mailbox.userId && m.role !== "guest")) { left = true; throw new CrmFail("CRM_FORBIDDEN", "This person has left the workspace, so their mailbox isn't read any more."); }
     const account = await accountFor(d, mailbox);
     if (!account) throw new ProviderError("reconnect", "not connected");
+    if (state.lostAt && Date.parse(account.changedAt) > Date.parse(state.lostAt)) allWell();                // connected again since: a new start
     const client = paced(gmailClient(account.acc, account.ports), d, deadline);
     await otherAddresses(j, client);
     state.from ??= new Date(d.now().getTime() - BACK_DAYS * DAY).toISOString();
     if (!state.phase || state.phase === "calendar") {
       if (!state.historyId) { await hereNow(j, client); state.phase = "calendar"; await keep(j, { progress: 1, error: null }); }
-      if (await calendar(j)) { state.phase = "sent"; state.page = null; await keep(j, { progress: 8 }); }
-    }
+      if (await meetings(j)) { state.phase = "sent"; state.page = null; await keep(j, { progress: 8 }); }
+    } else if (state.phase !== "live" && !state.calendar?.sweptAt) await meetings(j);                       // connected since: its meetings don't wait for all of the email
+    // nor does what has come in since the first read began
+    if (state.phase === "sent" || state.phase === "all") complete = await whatsNew(j, client);
     if (state.phase === "sent" && await lookBack(j, client, "in:sent ", [8, 35])) { state.phase = "all"; state.page = null; state.checkedAt = d.now().toISOString(); await keep(j, { progress: 35 }); }
     if (state.phase === "all" && await lookBack(j, client, "", [35, 99])) { state.phase = "live"; state.page = null; state.lookedBackAt = d.now().toISOString(); await keep(j, { progress: 100 }); }
     if (state.phase === "live") {
       complete = await whatsNew(j, client);
+      if (d.now() < deadline) await meetings(j);             // (first: looking up older email takes all the time there is, for as long as there's any left)
       if (d.now() < deadline) await catchUp(j, client);
       if (d.now() < deadline) await older(j, client);
-      if (d.now() < deadline) await calendar(j);
     }
-    state.failures = 0; delete state.retryAt;
+    allWell();
   } catch (e) {
     complete = false;
+    if (e instanceof ProviderError && e.reason === "reconnect") { state.lostAt = d.now().toISOString(); await signInLost(d, mailbox); }
+    if (state.lostAt) error = RECONNECT;                      // (Google only having a moment doesn't mean it's back)
     if (e instanceof ProviderError) {
-      if (e.reason === "reconnect") error = RECONNECT;
       state.failures = (state.failures ?? 0) + 1;
       // Google says slow down, or is having a moment: back off, up to an hour
       state.retryAt = new Date(d.now().getTime() + Math.min(60, 2 ** Math.min(6, state.failures)) * MIN).toISOString();
@@ -130,8 +144,8 @@ export async function syncMailbox(d: Deps, model: Model, mailbox: CrmMailbox, de
     else { d.warn("sync", e instanceof CrmFail ? e.code : e instanceof Error ? e.name : undefined); state.failures = (state.failures ?? 0) + 1; state.retryAt = new Date(d.now().getTime() + Math.min(60, 2 ** Math.min(6, state.failures)) * MIN).toISOString(); }
   }
   try { await flush(j); } catch (e) { d.warn("comms", e instanceof Error ? e.name : undefined); }
-  // someone who has left: switched off, so it isn't tried again every few minutes
-  await keep(j, { error, ...(left ? { enabled: false } : {}), ...(complete ? { lastSyncAt: d.now().toISOString() } : {}) }, true);
+  // someone who has left: switched off, so it isn't tried again every few minutes. (Checked up to when it asked what's new: the rest of the time went on older email)
+  await keep(j, { error, ...(left ? { enabled: false } : {}), ...(complete ? { lastSyncAt: state.asOf } : {}) }, true);
   return j.mailbox;
 }
 
@@ -192,7 +206,7 @@ async function lookBack(j: Job, client: GmailClient, search: string, [low, high]
   let kept = !!j.state.page;                               // a page's token from an earlier run
   while (j.d.now() < j.deadline) {
     let got: { ids: string[]; next: string | null };
-    try { got = await client.list(search + gmailSearch(from), j.state.page ?? null, PAGE); }
+    try { got = await client.list(search + gmailSearch(from), j.state.page ?? null, 25); }                  // (a few at a time: one that's refused or cut off is read again)
     catch (e) { if (!kept || !staleToken(e)) throw e; kept = false; j.state.page = null; continue; }      // too old: from the top again
     kept = false;
     const metas = await read(client, got.ids);
@@ -212,7 +226,9 @@ async function whatsNew(j: Job, client: GmailClient): Promise<boolean> {
   let page: string | null = null;
   while (j.d.now() < j.deadline) {
     const h = await client.history(since, page);
+    delete j.state.lostAt;                                  // it answers: the sign-in works
     if (!h) {
+      if (j.state.phase !== "live") return false;           // the look back that's under way finishes first: then by date, from when it began
       const from = j.state.asOf ?? j.mailbox.lastSyncAt ?? j.state.from!;
       await hereNow(j, client);
       Object.assign(j.state, { phase: "all", page: null, from: new Date(Date.parse(from) - 2 * DAY).toISOString() });
@@ -220,9 +236,10 @@ async function whatsNew(j: Job, client: GmailClient): Promise<boolean> {
       return false;
     }
     for (const part of chunks(h.ids, PAGE)) await messages(j, await read(client, part), client);
-    if (!h.next) { Object.assign(j.state, { historyId: h.historyId, asOf: began, failures: 0 }); await keep(j); return true; }
+    if (j.state.phase === "live") j.state.failures = 0;     // (during the first read, one of its pages that keeps failing is still tried less and less often)
+    if (!h.next) { Object.assign(j.state, { historyId: h.historyId, asOf: began }); await keep(j); return true; }
     page = h.next;
-    if (h.last) { Object.assign(j.state, { historyId: h.last, failures: 0 }); await keep(j); }            // cut off here, the next run carries on from this page
+    if (h.last) { j.state.historyId = h.last; await keep(j); }                                            // cut off here, the next run carries on from this page
   }
   return false;
 }
@@ -326,38 +343,43 @@ async function catchUp(j: Job, client: GmailClient): Promise<void> {
   const people = objectBySlug(model, "people"), companies = objectBySlug(model, "companies");
   const email = people && attrOf(model, people.id, "email", "email_addresses"), domain = companies && attrOf(model, companies.id, "domain", "domains");
   const since = state.checkedAt ?? state.lookedBackAt ?? d.now().toISOString(), now = d.now().toISOString();
-  const found: string[] = [];
+  const found: string[] = [], added = new Set<string>();
   for (const a of [email, domain]) {
     if (!a) continue;
-    const rows = await many<{ recordId: Id; new: unknown; at: string; source: string; actor: Id | null }>("crm_changes", d.admin.from("crm_changes").select("record_id,new_value,at,source,actor")
-      .eq("workspace_id", model.workspaceId).eq("attribute_id", a.id).gt("at", since).order("at").limit(1000));
+    // (however many there are: whoever is passed over now isn't looked up later)
+    const rows = await allRows<{ new: unknown; at: string; source: string; actor: Id | null }>("crm_changes", () => d.admin.from("crm_changes").select("new_value,at,source,actor")
+      .eq("workspace_id", model.workspaceId).eq("attribute_id", a.id).gt("at", since).order("at").order("id"));
     for (const r of rows) {
-      // the look back that made them read their emails too
-      if (state.lookedBackAt && r.at <= state.lookedBackAt && r.source === "email" && r.actor === j.me.userId) continue;
-      for (const v of Array.isArray(r.new) ? r.new : [r.new]) if (typeof v === "string" && v) found.push(v.toLowerCase());
+      // where everyone who writes gets a record, the look back that made them read their emails too. (Elsewhere it knew them all before it began: anyone
+      // made meanwhile came with a new email, and it may have gone past their older ones)
+      if (model.settings.recordCreation === "all" && state.lookedBackAt && r.at <= state.lookedBackAt && r.source === "email" && r.actor === j.me.userId) continue;
+      for (const v of Array.isArray(r.new) ? r.new : [r.new]) if (typeof v === "string" && v) { found.push(v.toLowerCase()); if (r.source !== "email" && r.source !== "calendar") added.add(v.toLowerCase()); }
     }
   }
-  const queue = unique([...(state.catchUp ?? []), ...found.filter((x) => !(x.includes("@") ? false : isPublicDomain(x)))]);
+  if (domain) await nameRight(j, await recordsWith(d.admin, model.workspaceId, domain, found.filter((x) => !x.includes("@")).slice(0, 1000)), "email");
+  // (each person next to their company: one search finds the email of both, and it's read once)
+  const queue = unique([...(state.catchUp ?? []), ...found.filter((x) => !(x.includes("@") ? false : isPublicDomain(x)))]).sort((a, b) => domainOf(a).localeCompare(domainOf(b)));
   state.checkedAt = now;
-  if (queue.length > 300) {                               // an import: one more look back over everything costs less than hundreds of searches
-    Object.assign(state, { phase: "all", page: null, catchUp: [], from: farBack(d, state) });
+  // an import: one more look back over everything costs less than hundreds of searches. (Not for people a mailbox met, however many: it would also
+  // bring back anyone who has been deleted since)
+  if (added.size > 300) {
+    Object.assign(state, { phase: "all", page: null, catchUp: [], lookUp: undefined, from: farBack(d, state) });
     await keep(j);
     return;
   }
   state.catchUp = queue;
-  const from = new Date(farBack(d, state));
+  let kept = !!state.lookUp?.page;                         // a page's token from an earlier run
   while (state.catchUp.length && d.now() < j.deadline) {
-    const batch = state.catchUp.slice(0, 8);
-    let page: string | null = null;
-    for (let n = 0; n < 10; n++) {
-      const got: { ids: string[]; next: string | null } = await client.list(gmailSearch(from, batch), page, PAGE);
-      const metas = await read(client, got.ids);
-      await fileEmails(j, metas, "none");
-      if (!got.next) break;
-      page = got.next;
-    }
-    state.catchUp = state.catchUp.slice(batch.length); state.failures = 0;
-    await keep(j);
+    const at: NonNullable<SyncState["lookUp"]> = state.lookUp ??= { who: state.catchUp.slice(0, 8), from: farBack(d, state), page: null, pages: 0 };
+    let got: { ids: string[]; next: string | null };
+    try { got = await client.list(gmailSearch(new Date(at.from), at.who), at.page, PAGE); }
+    catch (e) { if (!kept || !staleToken(e)) throw e; kept = false; delete state.lookUp; continue; }
+    kept = false;
+    await fileEmails(j, await read(client, got.ids), "none");
+    if (got.next && ++at.pages < 10) at.page = got.next;
+    else { state.catchUp = state.catchUp.filter((x) => !at.who.includes(x)); delete state.lookUp; }
+    state.failures = 0;
+    await keep(j);                                          // a long one keeps hold of the mailbox, and carries on from here if it's cut off
   }
   if (!state.catchUp.length) await keep(j);
 }
@@ -367,12 +389,12 @@ const GOOGLE_FIELDS = "nextPageToken,items(id,iCalUID,recurringEventId,originalS
 const GRAPH = "https://graph.microsoft.com/v1.0";
 /** One pass over the calendar's window (or, once that's done, over what's changed). True when it's complete. */
 async function calendar(j: Job): Promise<boolean> {
-  const { d, mailbox, state } = j;
+  const { d, mailbox, state } = j, now = d.now();
   const conn = await calendarFor(d, mailbox);
   if (!conn) return true;
   if (state.calendar?.id !== conn.acc.id) state.calendar = { id: conn.acc.id };
   // a calendar that's never been read gets the whole window, whenever it was connected
-  const cal = state.calendar, now = d.now(), first = state.phase === "calendar" || !cal.sweptAt;
+  const cal = state.calendar, first = state.phase === "calendar" || !cal.sweptAt;
   const sweep = first || !cal.sweptAt || now.getTime() - Date.parse(cal.sweptAt) > DAY / 2;
   const google = conn.provider === "google";
   if (!first && !google && !sweep && cal.updatedFrom && now.getTime() - Date.parse(cal.updatedFrom) < 15 * MIN) return true;      // Outlook has no "changed since": a look every quarter of an hour
@@ -399,7 +421,9 @@ async function calendar(j: Job): Promise<boolean> {
       }
     } catch (e) {
       if (kept && staleToken(e)) { kept = false; delete cal.pass; ({ from, to, page } = window()); continue; }      // too old: from the top again
-      // a calendar that can't be read doesn't stop the email: say nothing, try next time
+      // its sign-in has run out, or the calendar was never allowed: let go of it, so the pages offer to connect it again
+      if (e instanceof ProviderError && e.reason === "reconnect") { state.calendar = { lostAt: now.toISOString() }; await keep(j, { calendarId: null }); return true; }
+      // one that can't be read just now doesn't stop the email: say nothing, try next time
       if (e instanceof ProviderError && state.phase === "calendar" && e.reason !== "unavailable" && e.reason !== "timeout") return true;
       if (e instanceof ProviderError && state.phase !== "calendar") { d.warn("calendar", e.reason); return true; }
       throw e;
@@ -428,20 +452,26 @@ async function calendar(j: Job): Promise<boolean> {
   if (sweep) cal.sweptAt = now.toISOString();
   return true;
 }
+/** The same, but a meeting that can't be kept, whatever the reason, doesn't stop the email: it's tried again at the next turn. */
+const meetings = (j: Job): Promise<boolean> => calendar(j).catch((e) => {
+  if (e instanceof ProviderError) throw e;                  // (Google having a moment as the first read begins: that waits)
+  j.d.warn("calendar", e instanceof CrmFail ? e.code : e instanceof Error ? e.name : undefined);
+  return true;
+});
 const PREFER = { Prefer: 'outlook.timezone="UTC"' };
 /** The calendar connected under the same address: remembered on the mailbox, found again when it's connected later. */
-async function calendarFor(d: Deps, m: CrmMailbox) {
+export async function calendarFor(d: Deps, m: CrmMailbox) {
   const known = m.calendarId ? await connectedAccount(d, "calendar_connections", m.calendarId, m.userId) : null;
   if (known) return known;
-  const id = await findCalendar(d, m.userId, m.address);
-  if (!id) return null;
-  m.calendarId = id;
-  await run(d.admin.from("crm_mailboxes").update({ calendar_id: id }).eq("id", m.id));
-  return await connectedAccount(d, "calendar_connections", id, m.userId);
+  const kept = await run<{ state: SyncState } | null>(d.admin.from("crm_mailbox_state").select("state").eq("mailbox_id", m.id).maybeSingle());
+  const id = await findCalendar(d, m.userId, m.address, kept?.state?.calendar?.lostAt);
+  if (id !== (m.calendarId ?? null)) { m.calendarId = id; await run(d.admin.from("crm_mailboxes").update({ calendar_id: id }).eq("id", m.id)); }
+  return id ? await connectedAccount(d, "calendar_connections", id, m.userId) : null;
 }
-export async function findCalendar(d: Deps, userId: Id, address: string): Promise<Id | null> {
-  const rows = await run<{ id: Id; account_email: string | null }[]>(d.admin.from("calendar_connections").select("id,account_email").eq("user_id", userId)) ?? [];
-  return rows.find((r) => (r.account_email ?? "").toLowerCase() === address.toLowerCase())?.id ?? null;
+/** `lostAt`: it was let go of then, so only one that has been connected since will do. (Nor will one whose calendar box was left unticked) */
+export async function findCalendar(d: Deps, userId: Id, address: string, lostAt?: string): Promise<Id | null> {
+  const rows = await run<{ id: Id; account_email: string | null; scope: string | null; updated_at: string }[]>(d.admin.from("calendar_connections").select("id,account_email,scope,updated_at").eq("user_id", userId)) ?? [];
+  return rows.find((r) => (r.account_email ?? "").toLowerCase() === address.toLowerCase() && /calendar/i.test(r.scope || "calendar") && !(lostAt && Date.parse(r.updated_at) <= Date.parse(lostAt)))?.id ?? null;
 }
 /** Meetings that were cancelled, declined, or no longer have anyone from outside. */
 async function dropMeetings(j: Job, keys: string[]): Promise<void> {
@@ -519,6 +549,7 @@ async function recordsFor(j: Job, facts: Fact[], source: "email" | "calendar"): 
   const hosts = new Map<string, string[]>();
   for (const e of everyone) { const h = domainOf(e); if (!isPublicDomain(h)) hosts.set(e, unique([h, registrable(h)])); }
   const byDomain = domain && hosts.size ? await recordsWith(d.admin, model.workspaceId, domain, [...hosts.values()].flat()) : new Map<string, CrmRecord>();
+  await nameRight(j, byDomain, source);
   for (const e of everyone) {
     const person = known.get(e);
     const at = company && person ? texts(person.values[company.id]) : [];
@@ -526,6 +557,15 @@ async function recordsFor(j: Job, facts: Fact[], source: "email" | "calendar"): 
     out.set(e, unique([...(person ? [person.id] : []), ...at, ...(firm ? [firm.id] : [])]));
   }
   return out;
+}
+
+/** Companies the database named after the ending of their address ("Edu", for blue-river.edu.sg) get their own name. */
+async function nameRight(j: Job, byDomain: Map<string, CrmRecord>, source: "email" | "calendar"): Promise<void> {
+  const { d, model } = j, companies = objectBySlug(model, "companies"), name = companies && model.attributes.find((a) => a.objectId === companies.id && a.slug === "name" && a.type === "text" && !a.archived);
+  const rows = new Map([...byDomain].filter(([host, r]) => misnamed(r.name, host)).map(([host, r]) => [r.id, nameOfHost(host)]));
+  if (!name || !rows.size) return;
+  try { await asKanbo(d, model.workspaceId, j.me.userId).saveRecords(companies!.id, [...rows].map(([id, n]) => ({ id, values: { [name.id]: n } })), source); }
+  catch (e) { d.warn("companies not renamed", e instanceof CrmFail ? e.code : undefined); }
 }
 
 /** Store interactions, once each across the team, on the records they're about. Returns the keys that were new. */
@@ -670,25 +710,25 @@ export async function fadeConnections(d: Deps, model: Model, mailboxId: Id): Pro
   await run(d.admin.from("crm_mailbox_state").update({ state: { ...mine, faded: { day, after: rows.length < 200 ? null : rows[rows.length - 1].id } }, lease_until: null }).eq("mailbox_id", mailboxId));
 }
 
-/** The mailboxes whose turn it is: never read, or not for a few minutes. Whoever was last tried longest ago goes first,
+/** The mailboxes whose turn it is: never read, not for a few minutes, or with more to read. Whoever was last tried longest ago goes first,
  *  so ones that keep failing never hold up the rest. */
 export async function dueMailboxes(d: Deps, ws: Id | null, limit = 20): Promise<CrmMailbox[]> {
   const now = d.now(), stale = new Date(now.getTime() - SYNC_EVERY_MS).toISOString();
+  const more = await run<{ mailbox_id: Id }[]>(d.admin.from("crm_mailbox_state").select("mailbox_id").eq("state->>more", "true").order("updated_at", { ascending: false }).limit(100)) ?? [];
   const due = await allRows<{ id: Id }>("crm_mailboxes", () => {
-    const q = d.admin.from("crm_mailboxes").select("id").eq("enabled", true).or(`last_sync_at.is.null,last_sync_at.lt.${stale},progress.lt.100`);
+    const q = d.admin.from("crm_mailboxes").select("id").eq("enabled", true).or(`last_sync_at.is.null,last_sync_at.lt.${stale},progress.lt.100${more.map((s) => `,id.eq.${s.mailbox_id}`).join("")}`);
     return (ws ? q.eq("workspace_id", ws) : q).order("id");
   });
-  const tried = new Map<Id, number>(), waiting = new Set<Id>();
+  const tried = new Map<Id, number>(), waiting = new Map<Id, string | null>();
   for (const part of chunks(due.map((b) => b.id), 100)) {
     for (const s of await run<{ mailbox_id: Id; updated_at: string }[]>(d.admin.from("crm_mailbox_state").select("mailbox_id,updated_at").in("mailbox_id", part)) ?? []) tried.set(s.mailbox_id, Date.parse(s.updated_at));
-    for (const s of await run<{ mailbox_id: Id }[]>(d.admin.from("crm_mailbox_state").select("mailbox_id").in("mailbox_id", part).gt("state->>retryAt", now.toISOString())) ?? []) waiting.add(s.mailbox_id);
+    for (const s of await run<{ mailbox_id: Id; lostAt: string | null }[]>(d.admin.from("crm_mailbox_state").select("mailbox_id,state->>lostAt").in("mailbox_id", part).gt("state->>retryAt", now.toISOString())) ?? []) waiting.set(s.mailbox_id, s.lostAt);
   }
-  // disconnected in Mail, and connected again since: the reason to wait has gone
-  for (const part of chunks([...waiting], 100)) {
-    const lost = await run<{ id: Id; user_id: Id; address: string }[]>(d.admin.from("crm_mailboxes").select("id,user_id,address").in("id", part).is("mail_account_id", null)) ?? [];
-    if (!lost.length) continue;
-    const back = await run<{ user_id: Id; account_email: string | null }[]>(d.admin.from("mail_accounts").select("user_id,account_email").eq("provider", "google").in("user_id", unique(lost.map((m) => m.user_id)))) ?? [];
-    for (const m of lost) if (back.some((a) => a.user_id === m.user_id && (a.account_email ?? "").trim().toLowerCase() === m.address.toLowerCase())) waiting.delete(m.id);
+  // disconnected in Mail or its sign-in ran out, and connected again since: the reason to wait has gone
+  for (const part of chunks([...waiting.keys()], 100)) {
+    const held = await run<{ id: Id; user_id: Id; address: string; mail_account_id: Id | null }[]>(d.admin.from("crm_mailboxes").select("id,user_id,address,mail_account_id").in("id", part)) ?? [];
+    const back = await run<{ user_id: Id; account_email: string | null; updated_at: string }[]>(d.admin.from("mail_accounts").select("user_id,account_email,updated_at").eq("provider", "google").in("user_id", unique(held.map((m) => m.user_id)))) ?? [];
+    for (const m of held) if (back.some((a) => a.user_id === m.user_id && (a.account_email ?? "").trim().toLowerCase() === m.address.toLowerCase() && (!m.mail_account_id || Date.parse(a.updated_at) > Date.parse(waiting.get(m.id) ?? "")))) waiting.delete(m.id);
   }
   const next = due.map((b) => b.id).filter((id) => !waiting.has(id)).sort((a, b) => (tried.get(a) ?? 0) - (tried.get(b) ?? 0)).slice(0, limit);
   if (!next.length) return [];
