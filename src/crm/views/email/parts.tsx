@@ -11,6 +11,7 @@ import type { Crm } from "../../contracts";
 import { useCrm, useRows, useSide } from "../../data/store";
 import { RecordAvatar } from "../../kit";
 import { CrmLink } from "../../router";
+import { setCalendarTrip } from "./calendarTrip";
 import { errorText, emailsOf, isEmail, mergeRecipients, parseRecipients, resolveTargets, SETUP_LINE, type Recipient, type Target } from "./lib";
 import { noteConnectFrom } from "../../../lib/mail/connectFrom";
 import { formatSize } from "../../../lib/mail/mailFrame";
@@ -213,33 +214,84 @@ export function SharePicker({ value, onChange, label = "What teammates see", dis
 
 /* ---------------- to Google and back ---------------- */
 const SETTING_OFF = "kanbo-crm-connecting"; // when they left for Google, so the page they come back to knows what for
-const HAD = "kanbo-crm-connecting-had"; // and the mailboxes Kanbo had by then
-export const setOff = (at: number | null, had: readonly Id[] = []) => { try { if (at) { localStorage.setItem(SETTING_OFF, String(at)); localStorage.setItem(HAD, had.join(",")); } else { localStorage.removeItem(SETTING_OFF); localStorage.removeItem(HAD); } } catch { /* private mode */ } };
-export const settingOff = (): boolean => { try { const at = Number(localStorage.getItem(SETTING_OFF)); return at > 0 && Date.now() - at < 30 * 60_000; } catch { return false; } };
-/** The mailbox they've come back from Google with: the newest that wasn't there when they left. */
-export const cameBackWith = <T extends { id: Id }>(all: readonly T[]): T | undefined => {
-  if (!settingOff()) return undefined;
-  let had: string[] = [];
-  try { had = (localStorage.getItem(HAD) ?? "").split(","); } catch { /* private mode */ }
-  return [...all].reverse().find((a) => !had.includes(a.id));
+const HAD = "kanbo-crm-connecting-had"; // the mailboxes Kanbo had by then, and whose CRM it was ("ws:" and the workspace)
+const PRESSED = "kanbo-crm-mail-for"; // and what they pressed: "Connect again" on a mailbox, or a card that adds one (its workspace)
+const GOOD_FOR = 30 * 60_000;
+export const setOff = (at: number | null, had: readonly Id[] = [], ws?: Id) => {
+  try {
+    // (the time goes in last: without what they had, every mailbox would look like one they'd come back with)
+    if (at) { localStorage.setItem(HAD, [...had, ...(ws ? [`ws:${ws}`] : [])].join(",")); localStorage.setItem(SETTING_OFF, String(at)); }
+    else [SETTING_OFF, PRESSED].forEach((k) => localStorage.removeItem(k)); // (whose it was stays: see tripOver)
+  } catch { /* private mode */ }
 };
+/** The trip noted last, if it was from this workspace's CRM. (A note that doesn't say whose, from an older page, counts for any.) `at`: 0 once it's over. */
+const noted = (ws: Id): { at: number; had: string[] } | null => {
+  try {
+    const had = (localStorage.getItem(HAD) ?? "").split(","), whose = had.find((x) => x.startsWith("ws:"));
+    return !whose || whose === `ws:${ws}` ? { at: Number(localStorage.getItem(SETTING_OFF)), had } : null;
+  } catch { return null; }
+};
+export const trip = (ws: Id): { at: number; had: string[] } | null => { const t = noted(ws); return t && t.at > 0 ? t : null; };
+/** It's been seen to, here or in another tab. Another workspace's trip takes the place of this one's, and ends in its turn, and neither says that. */
+export const tripOver = (ws: Id): boolean => noted(ws)?.at === 0;
+export const settingOff = (ws: Id): boolean => Date.now() - (trip(ws)?.at ?? 0) < GOOD_FOR;
+export const endTrip = (ws: Id): void => { if (trip(ws)) setOff(null); };
+/** How it went at Google, which App.tsx notes as it brings them back: what went wrong ("" when nothing did) and the mailbox they chose there.
+ *  Kept for half an hour, or until they press something. `pressed`: what they set off with, so it's said there and nowhere else. */
+export function howItWent(kind: "mail" | "calendar", pressed: Id, within = GOOD_FOR): { said: string; id: unknown } | undefined {
+  try {
+    const [by, at, said, id] = JSON.parse(localStorage.getItem(`kanbo-crm-${kind}-for`) ?? "[]") as unknown[];
+    return (!by || by === pressed) && typeof said === "string" && Date.now() - Number(at) < within ? { said, id } : undefined;
+  } catch { return undefined; }
+}
+/** They've been told that this mailbox's calendar comes in by itself (calendar.tsx): noted without a time, as a first read can take hours. */
+const told = (id: Id): boolean => {
+  try {
+    const [by, at] = JSON.parse(localStorage.getItem("kanbo-crm-calendar-for") ?? "[]") as [unknown, number];
+    return by === id && (at === 0 || (at < 0 && Date.now() + at < 5 * 60_000));
+  } catch { return false; }
+};
+/** It's in, as this tab sees. That's noted for a few minutes (the time, as a minus): a tab that hasn't seen it yet looks for it too, rather than offer to connect it. */
+export const calendarIn = (id: Id): void => setCalendarTrip(id, -Date.now());
+/** Kanbo has its calendar, and the mailbox takes it on by itself, at the latest once its first read is over: useMailboxSync looks for it until it has. */
+export const calendarWaits = (m: Pick<CrmMailbox, "id">): boolean => told(m.id) || howItWent("calendar", m.id)?.said === "";
+/** The mailbox they've come back from Google with: the one they chose, which Kanbo may have had already, or the newest that wasn't there when they left. */
+export const cameBackWith = <T extends { id: Id }>(all: readonly T[], ws: Id): T | undefined => {
+  const t = settingOff(ws) ? trip(ws) : null, chose = howItWent("mail", ws)?.id;
+  return t ? all.find((a) => a.id === chose) ?? [...all].reverse().find((a) => !t.had.includes(a.id)) : undefined;
+};
+/** This page, saying whose CRM it is: the tab Google comes back to would open the workspace chosen last, in any tab. */
+export const wayBack = (ws: Id): string => { const at = new URL(window.location.href); at.searchParams.set("ws", ws); return at.pathname + at.search; };
+/** Drawn again as the page is come back to, or as another tab notes something. How many times, and a way to look now. */
+export function useLooks(): [number, () => void] {
+  const [looks, setLooks] = useState(0);
+  const look = useCallback(() => { if (document.visibilityState !== "hidden") setLooks((n) => n + 1); }, []);
+  useEffect(() => {
+    window.addEventListener("focus", look); document.addEventListener("visibilitychange", look); window.addEventListener("storage", look);
+    return () => { window.removeEventListener("focus", look); document.removeEventListener("visibilitychange", look); window.removeEventListener("storage", look); };
+  }, [look]);
+  return [looks, look];
+}
 /** Google, in a tab of its own, so this page and anything half written stay where they are. With an address: straight to that one.
- *  Without: `had` is what's connected already, so the one they choose can be told from the rest. */
-export function useGmail(): { open(address?: string, had?: readonly Id[]): Promise<void>; busy: boolean; error: string | null; /** it's open in the other tab */ waiting: boolean } {
+ *  `again`: the mailbox that's being connected again. Without: `had` is what's connected already, so the one they choose can be told from the rest. */
+export function useGmail(again?: Id): { open(address?: string, had?: readonly Id[]): Promise<void>; busy: boolean; /** it didn't open, or it didn't go well there */ error: string | null; /** it's open in the other tab */ waiting: boolean } {
+  const ws = useCrm().workspaceId, pressed = again ?? ws;
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [waiting, setWaiting] = useState(false);
+  useLooks(); // (how it went is noted in the tab Google came back to)
   const open = async (address?: string, had?: readonly Id[]) => {
     if (busy) return;
     const tab = window.open("", "_blank"); // opened on the click itself: a browser blocks one that comes later
     setBusy(true); setError(null);
+    try { localStorage.setItem(PRESSED, JSON.stringify([pressed, Date.now()])); } catch { /* private mode */ }
     try {
       const { mailApi } = await import("../../../lib/mail/mailApi");
       const url = await mailApi.connectUrl("google", address);
-      noteConnectFrom(window.location.pathname + window.location.search); if (!address) setOff(Date.now(), had);
+      noteConnectFrom(wayBack(ws)); if (!again) setOff(Date.now(), had, ws);
       if (tab && !tab.closed) { tab.opener = null; tab.location.href = url; setWaiting(true); } else window.location.assign(url);
     } catch (e) { tab?.close(); setError(errorText(e, "Google didn't open. Try again.")); }
     finally { setBusy(false); }
   };
-  return { open, busy, error, waiting };
+  return { open, busy, error: error ?? (howItWent("mail", pressed)?.said || null), waiting };
 }
 
 /** One line per detail that's empty, with a box for the words to use instead. */
@@ -263,7 +315,8 @@ export function Fallbacks({ paths, label, who, onSet }: { paths: string[]; label
 /* ---------------- a mailbox being read ---------------- */
 const begun = new Set<Id>(); // first reads that began while the CRM's been open here: each says what came in, once
 export const firstReadBegun = (m: Pick<CrmMailbox, "id" | "progress" | "olderTo">): void => { if (m.progress < 100 && !m.olderTo) begun.add(m.id); };
-export const needsReconnect = (error: string | null | undefined): boolean => /connect(ed|ing)?\b.*again|reconnect|sign in|expired|revoked/i.test(error ?? "");
+/** It's Google that wants signing in to. (A laptop that wakes before its network does is told to sign in to Kanbo again, and that passes by itself.) */
+export const needsReconnect = (error: string | null | undefined): boolean => /connect(ed|ing)?\b.*again|reconnect|sign in to|expired|revoked/i.test(error ?? "");
 
 /** Moves my mailboxes' first sync along while the page is open, and says how far it has got. */
 export function useMailboxSync(): { syncing: CrmMailbox[]; failed: CrmMailbox[]; /** its first read has just finished */ done: CrmMailbox[]; retry(id: Id): void } {
@@ -272,31 +325,39 @@ export function useMailboxSync(): { syncing: CrmMailbox[]; failed: CrmMailbox[];
   const [tries, setTries] = useState<Record<Id, number>>({}); // asked for by hand: it's read again however far it had got
   const boxes = sendingMailboxes(crm);
   const mine = boxes.map((m) => { const l = live[m.id]; return l && l.progress >= m.progress ? { ...m, progress: l.progress, error: l.error, lastSyncAt: l.lastSyncAt } : m; });
-  // (one that lost its connection is looked at once: they may have just come back from connecting it)
-  const want = crm.functions ? boxes.filter((m) => m.progress < 100 || tries[m.id] || needsReconnect(m.error)).map((m) => `${m.id}/${tries[m.id] ?? 0}`).join(",") : "";
+  // (one that lost its connection is looked at once: they may have just come back from connecting it. One whose calendar's on its way, until it's there)
+  const want = crm.functions ? boxes.filter((m) => m.progress < 100 || (!m.calendarId && calendarWaits(m)) || tries[m.id] || needsReconnect(m.error)).map((m) => `${m.id}/${tries[m.id] ?? 0}`).join(",") : "";
   boxes.forEach(firstReadBegun);
   const crmRef = useRef(crm); crmRef.current = crm;
   useEffect(() => {
     if (!want) return;
     let on = true;
     const timers = new Set<number>();
-    const step = async (id: Id, last: number, stuck: number) => {
-      let next = last, error: string | null = null;
+    const step = async (id: Id, last: number, stuck: number, slips = 0) => {
+      let next = last, has = false, short = last >= 100; // of the calendar that's on its way
       try {
         const m = await crmRef.current.backend.syncMailbox(id);
         if (!on) return;
         setLive((l) => ({ ...l, [id]: m }));
-        next = m.progress; error = m.error;
+        if (m.error) return;
+        next = m.progress; slips = 0;
+        // it's taken on last of all, a moment after the email is in, or once whatever else is reading the mailbox lets go. After a minute and a half it isn't coming
+        has = !!m.calendarId; short = !has && (next > last || stuck < 8) && calendarWaits(m);
       } catch (e) {
         if (!on) return;
-        error = errorText(e, "Couldn't read that mailbox.");
-        setLive((l) => { const m = l[id] ?? crmRef.current.mailboxes.find((x) => x.id === id); return m ? { ...l, [id]: { ...m, error } } : l; });
+        const error = errorText(e, "Couldn't read that mailbox."), lost = needsReconnect(error);
+        // one look that got no answer (the wifi changed, the laptop slept) says nothing about the mailbox, which is read with or without this
+        // page. The third in a row is worth saying, and it's still looked for, so the words go by themselves
+        if (lost || ++slips > 2) setLive((l) => { const m = l[id] ?? crmRef.current.mailboxes.find((x) => x.id === id); return m ? { ...l, [id]: { ...m, error } } : l; });
+        if (lost) return;
       }
-      if (error) return;
-      if (next >= 100) { void crmRef.current.act.model(async () => undefined).catch(() => { /* it's read again as things change */ }); return; }
+      if (next >= 100 && !short) {
+        if (told(id)) { if (has) calendarIn(id); else setCalendarTrip(null); } // (else it's to be asked for again)
+        void crmRef.current.act.model(async () => undefined).catch(() => { /* it's read again as things change */ }); return;
+      }
       const idle = next > last ? 0 : stuck + 1;
       if (idle > 40) return;
-      timers.add(window.setTimeout(() => void step(id, next, idle), Math.min(15_000, 1500 * 2 ** Math.min(idle, 4))));
+      timers.add(window.setTimeout(() => void step(id, next, idle, slips), Math.min(15_000, 1500 * 2 ** Math.min(idle, 4))));
     };
     want.split(",").forEach((w) => void step(w.slice(0, w.lastIndexOf("/")), -1, 0));
     return () => { on = false; timers.forEach((t) => window.clearTimeout(t)); };
@@ -324,8 +385,8 @@ function HowMany({ object: o, link }: { object: CrmObject; link: string }) {
 }
 
 /** Google has stopped letting Kanbo in: the way back, for that address, from right here. It's looked at again when they're back. */
-export function Reconnect({ mailbox: m, onBack, link }: { mailbox: Pick<CrmMailbox, "address">; onBack(): void; /** a class, to sit among words; else a button */ link?: string }) {
-  const { open, busy, error, waiting } = useGmail();
+export function Reconnect({ mailbox: m, onBack, link, children }: { mailbox: Pick<CrmMailbox, "id" | "address">; onBack(): void; /** a class, to sit among words */ link?: string; /** else it's a notice, saying this */ children?: ReactNode }) {
+  const { open, busy, error, waiting } = useGmail(m.id);
   const back = useRef(onBack); back.current = onBack;
   useEffect(() => {
     if (!waiting) return;
@@ -333,8 +394,9 @@ export function Reconnect({ mailbox: m, onBack, link }: { mailbox: Pick<CrmMailb
     window.addEventListener("focus", on); document.addEventListener("visibilitychange", on);
     return () => { window.removeEventListener("focus", on); document.removeEventListener("visibilitychange", on); };
   }, [waiting]);
-  const go = () => { void open(m.address); };
-  return <>{link ? <button type="button" className={link} disabled={busy} onClick={go}>Connect again</button> : <Button size="sm" loading={busy} onClick={go}>Connect again</Button>}{error && <span role="alert"> {error}</span>}</>;
+  const go = () => { void open(m.address); }, why = error && <span role="alert"> {error}</span>;
+  return link ? <><button type="button" className={link} disabled={busy} onClick={go}>Connect again</button>{why}</>
+    : <Notice tone="error" action={<Button size="sm" loading={busy} onClick={go}>Connect again</Button>}>{children}{why}</Notice>;
 }
 
 /** One line per mailbox that is still catching up, has just caught up, or stopped. */
@@ -351,7 +413,7 @@ export function SyncStatus() {
         </div>
       ))}
       {failed.map((m) => (needsReconnect(m.error)
-        ? <Notice key={m.id} tone="error" action={<Reconnect mailbox={m} onBack={() => retry(m.id)} />}>Kanbo lost its connection to {m.address}, so no new email is coming in from it.</Notice>
+        ? <Reconnect key={m.id} mailbox={m} onBack={() => retry(m.id)}>Kanbo lost its connection to {m.address}, so no new email is coming in from it.</Reconnect>
         : <Notice key={m.id} tone="error" action={<Button size="sm" onClick={() => retry(m.id)}>Try again</Button>}>{m.address}: {m.error}</Notice>))}
     </div>
   );

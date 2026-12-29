@@ -17,7 +17,7 @@ import { useOverlays } from "../../shell/overlays";
 import { startedKey, usePutAway } from "../../shell/prefs";
 import { ConnectCalendar } from "../email/calendar";
 import { ASK_FIRST, mayConnect } from "../email/mayConnect";
-import { FirstRead, needsReconnect, Reconnect, useMailboxSync } from "../email/parts";
+import { calendarWaits, FirstRead, needsReconnect, Reconnect, useMailboxSync } from "../email/parts";
 
 const AttributeDialog = lazyComponent(chunk(() => import("../settings/AttributeDialog")), (m) => m.AttributeDialog, "AttributeDialog");
 const OBJECTS = ["companies", "people", "deals"] as const;
@@ -159,7 +159,7 @@ function StepRow({ id, done, waits, askFirst, first, admin }: { id: "email" | "p
 function NoCalendar() {
   const crm = useCrm();
   const own = crm.mailboxes.filter((m) => m.userId === crm.me.id && m.enabled);
-  if (!own.length || own.some((m) => m.calendarId)) return null;
+  if (!own.length || own.some((m) => m.calendarId || calendarWaits(m))) return null;
   return <p>Your calendar isn't connected yet. <ConnectCalendar mailbox={own[0]} className="kcs-textbtn" /></p>;
 }
 

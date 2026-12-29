@@ -1,0 +1,100 @@
+/* Back from Google with a mailbox or a calendar. Whoever set off from the CRM goes back there however it went, with why noted
+   for the page they left; whoever set off from Kanbo's own Mail or Calendar stays, and is told here. */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+vi.mock("./auth/AuthProvider", async (real) => ({ ...(await real<object>()), useAuth: () => ({ configured: true, loading: false, recovery: false, user: { id: "m-self", email: "you@kanbo.app" }, session: null, signOut: vi.fn() }) }));
+import App from "./App";
+import { ToastProvider } from "./components/Toast";
+import { setCalendarTrip } from "./crm/views/email/calendarTrip";
+import { endTrip, howItWent, setOff } from "./crm/views/email/parts";
+import { store } from "./data/store";
+import { loadAllChunks } from "./lib/lazyLoad";
+import { noteConnectFrom } from "./lib/mail/connectFrom";
+import { MailError, mailApi } from "./lib/mail/mailApi";
+
+const WS = "ws-foundrise", CRM = `/crm/settings/email?ws=${WS}`;
+const went = vi.fn(), real = window.location;
+beforeAll(loadAllChunks, 60_000);
+beforeEach(() => {
+  localStorage.clear(); sessionStorage.clear(); went.mockReset();
+  for (const k of ["kanbo-onboarded", "kanbo-onboarded:m-self", "kanbo-tour-done"]) localStorage.setItem(k, "1");
+  (store as unknown as { configured: boolean }).configured = true;
+  vi.stubGlobal("matchMedia", (media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })); // (the shared one goes with restoreAllMocks)
+  vi.stubGlobal("location", new Proxy({} as Location, { get: (_, k) => { if (k === "replace") return went; const v: unknown = Reflect.get(real, k); return typeof v === "function" ? v.bind(real) : v; } }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); (store as unknown as { configured: boolean }).configured = false; window.history.replaceState(null, "", "/"); });
+
+/** Google's done with them: they're at Kanbo's own address, with how it went on the end */
+const back = async (search: string) => {
+  window.history.replaceState(null, "", `/${search}`);
+  render(<ToastProvider><App /></ToastProvider>);
+  await waitFor(() => expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument(), { timeout: 15_000 });
+};
+/** left the CRM for Gmail (from a card that adds one, or "Connect again" on a mailbox), or for a mailbox's calendar */
+const leftFor = (trip: "mail" | "calendar", pressed: string) => { noteConnectFrom(CRM, undefined, trip); if (trip === "calendar") setCalendarTrip(pressed); else localStorage.setItem("kanbo-crm-mail-for", JSON.stringify([pressed, Date.now()])); };
+const TICK = "Kanbo needs permission to read and send your Gmail. Connect again and tick the Gmail box on Google's screen.", LATE = "This link has expired. Please connect again.";
+
+describe("having set off from the CRM", () => {
+  it("cancelled at Google, a mailbox or a calendar: back to where they left, and what they pressed knows why", async () => {
+    leftFor("mail", WS); await back("?mail=error");
+    await waitFor(() => expect(went).toHaveBeenCalledWith(CRM)); expect(went).toHaveBeenCalledTimes(1);
+    expect(howItWent("mail", WS)?.said).toBe("Your mailbox wasn't connected. It was cancelled at Google, or took more than 10 minutes. Try again.");
+    expect(howItWent("mail", "box-1")).toBeUndefined(); // (not beside another mailbox's Connect again)
+    expect(screen.queryByText(/Couldn't connect that mailbox/)).toBeNull();
+    cleanup(); went.mockReset();
+    leftFor("calendar", "box-1"); await back("?calendar=error");
+    await waitFor(() => expect(went).toHaveBeenCalledWith(CRM));
+    expect(howItWent("calendar", "box-1")?.said).toMatch(/^Your calendar wasn't connected\. It was cancelled at Google/);
+    expect(screen.queryByText(/Couldn't connect that calendar/)).toBeNull();
+    cleanup(); went.mockReset();
+    leftFor("calendar", "box-2"); await back("?calendar=finish"); // (nothing to finish with)
+    await waitFor(() => expect(went).toHaveBeenCalledWith(CRM)); expect(howItWent("calendar", "box-2")?.said).toMatch(/^Your calendar wasn't connected/); expect(screen.queryByText(/Couldn't connect that calendar/)).toBeNull();
+  }, 40_000);
+
+  it("a box left unticked, or too slow: the reason goes back with them", async () => {
+    vi.spyOn(mailApi, "finish").mockRejectedValue(new MailError(TICK, 400, "scope")); vi.spyOn(store, "finishCalendarConnect").mockRejectedValue(new Error(LATE));
+    leftFor("mail", "box-1"); await back("?mail=finish&mail_state=s&mail_code=c");
+    await waitFor(() => expect(went).toHaveBeenCalledWith(CRM)); expect(howItWent("mail", "box-1")?.said).toBe(TICK); expect(screen.queryByText(TICK)).toBeNull();
+    cleanup(); went.mockReset();
+    leftFor("calendar", "box-1"); await back("?calendar=finish&calendar_state=s&calendar_code=c");
+    await waitFor(() => expect(went).toHaveBeenCalledWith(CRM)); expect(howItWent("calendar", "box-1")?.said).toBe(LATE); expect(screen.queryByText(LATE)).toBeNull();
+  }, 40_000);
+
+  it("it worked: which mailbox they chose is noted, one Kanbo had already or not", async () => {
+    vi.spyOn(mailApi, "finish").mockResolvedValue({ accountEmail: "second@us.test", accountId: "acc-2" }); vi.spyOn(store, "finishCalendarConnect").mockResolvedValue({ provider: "google", accountEmail: "second@us.test" });
+    leftFor("mail", WS); await back("?mail=finish&mail_state=s&mail_code=c");
+    await waitFor(() => expect(went).toHaveBeenCalledWith(CRM)); expect(howItWent("mail", WS)).toEqual({ said: "", id: "acc-2" });
+    cleanup(); went.mockReset();
+    leftFor("calendar", "box-1"); await back("?calendar=finish&calendar_state=s&calendar_code=c");
+    await waitFor(() => expect(went).toHaveBeenCalledWith(CRM)); expect(howItWent("calendar", "box-1")?.said).toBe("");
+  }, 40_000);
+
+  it("and closed what they pressed, or finished without it, before Google was done: nothing there would say what went wrong, so it's said here", async () => {
+    const closed = () => { setOff(Date.now(), [], WS); leftFor("mail", WS); endTrip(WS); };
+    closed(); await back("?mail=error");
+    expect(await screen.findByText("Couldn't connect that mailbox. Please try again.")).toBeInTheDocument(); expect(window.location.pathname).toBe("/mail"); expect(went).not.toHaveBeenCalled(); expect(howItWent("mail", WS)).toBeUndefined();
+    cleanup(); vi.spyOn(mailApi, "finish").mockResolvedValue({ accountEmail: "second@us.test", accountId: "acc-2" });
+    closed(); await back("?mail=finish&mail_state=s&mail_code=c"); await waitFor(() => expect(went).toHaveBeenCalledWith(CRM)); // it worked: that's where they were
+  }, 40_000);
+
+  it("where the browser won't keep a note: what went wrong is said here, and what worked still takes them back", async () => {
+    const full = () => vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    leftFor("mail", WS); full(); await back("?mail=error");
+    expect(await screen.findByText("Couldn't connect that mailbox. Please try again.")).toBeInTheDocument(); expect(went).not.toHaveBeenCalled();
+    cleanup(); vi.restoreAllMocks();
+    vi.spyOn(mailApi, "finish").mockResolvedValue({ accountEmail: "second@us.test", accountId: "acc-2" });
+    leftFor("mail", WS); full(); await back("?mail=finish&mail_state=s&mail_code=c");
+    await waitFor(() => expect(went).toHaveBeenCalledWith(CRM));
+  }, 40_000);
+});
+
+describe("having set off from Kanbo's own Mail or Calendar", () => {
+  it("they stay in it, and it's said there", async () => {
+    vi.spyOn(mailApi, "finish").mockRejectedValue(new MailError(TICK, 400, "scope"));
+    await back("?mail=error"); expect(await screen.findByText("Couldn't connect that mailbox. Please try again.")).toBeInTheDocument(); expect(window.location.pathname).toBe("/mail");
+    cleanup(); await back("?mail=finish&mail_state=s&mail_code=c"); expect(await screen.findByText(TICK)).toBeInTheDocument(); expect(window.location.pathname).toBe("/mail");
+    cleanup(); await back("?calendar=error"); expect(await screen.findByText("Couldn't connect that calendar. Please try again.")).toBeInTheDocument(); expect(window.location.pathname).toBe("/calendar");
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); }); expect(went).not.toHaveBeenCalled();
+    expect(howItWent("mail", WS)).toBeUndefined(); expect(howItWent("calendar", "box-1")).toBeUndefined();
+  }, 40_000);
+});

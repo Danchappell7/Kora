@@ -2,15 +2,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CrmMailbox } from "../../../../supabase/functions/_shared/crm/types";
+import { takeConnectFrom } from "../../../lib/mail/connectFrom";
 import { mailApi } from "../../../lib/mail/mailApi";
 import { CrmError } from "../../data/backend";
 import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { OverlaysProvider } from "../../shell/overlays";
+import { ShellContext, type ShellInfo } from "../../shell/ShellContext";
 import { GetStarted, useStart } from "../home/Start";
 import { Mailbox } from "../settings/Mailbox";
 import { ConnectMailbox, NeedMailbox, NewMailbox } from "./connect";
 import { ASK_FIRST } from "./mayConnect";
-import { setOff, SyncStatus } from "./parts";
+import { endTrip, setOff, SyncStatus } from "./parts";
 import { user } from "./testUser";
 
 const boot = (t: TestCrm) => t.backend.bootSync(t.workspaceId);
@@ -24,6 +26,10 @@ const outside = (t: TestCrm, mine: (m: CrmMailbox) => CrmMailbox[] = () => []) =
   vi.spyOn(t.backend, "boot").mockImplementation(async (w) => { const b = await real(w); return { ...b, mailboxes: b.mailboxes.flatMap((m) => (m.userId === me ? mine(m) : [m])) }; });
 };
 const NEW = { id: "new-account", provider: "google", address: "new@us.test" };
+/** what the app notes as Google brings them back: what they'd pressed (a card that adds one: the workspace; "Connect again": the mailbox), what went wrong, and the one they chose */
+const cameBack = (pressed: string, said: string, id?: string, ago = 0) => localStorage.setItem("kanbo-crm-mail-for", JSON.stringify([pressed, Date.now() - ago, said, id]));
+const OLD_ONE = { id: "old-account", provider: "google", address: "old@us.test" };
+const pause = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
 let tab: { close: ReturnType<typeof vi.fn>; closed: boolean; opener: unknown; location: { href: string } };
 beforeEach(() => {
   localStorage.clear(); window.history.replaceState({}, "", "/crm/settings/email");
@@ -109,7 +115,7 @@ describe("somebody Google won't let in yet", () => {
 });
 
 describe("a different Gmail from the one Kanbo has", () => {
-  const OLD = { id: "old-account", provider: "google", address: "old@us.test" }, OTHER = { id: "other-account", provider: "google", address: "other@us.test" };
+  const OLD = OLD_ONE, OTHER = { id: "other-account", provider: "google", address: "other@us.test" };
   const use = async (t: TestCrm) => { const save = vi.spyOn(t.backend, "saveMailbox").mockResolvedValue({ ...box(t) }); await user.click(screen.getByRole("button", { name: "Use this mailbox" })); await waitFor(() => expect(save).toHaveBeenCalledTimes(1)); return save.mock.calls[0][0].mailAccountId; };
   const again = async (all: { mock: { calls: unknown[] } }) => { const n = all.mock.calls.length; fireEvent.focus(window); await waitFor(() => expect(all.mock.calls.length).toBeGreaterThan(n)); };
 
@@ -152,6 +158,135 @@ describe("a different Gmail from the one Kanbo has", () => {
     const said = await screen.findByRole("dialog", { name: "Finish connecting your email" });
     expect(await within(said).findByRole("heading", { name: `${NEW.address} is connected` })).toBeInTheDocument();
   });
+  it("starts on the newest when no trip says which: the oldest is the one whose sign-in has had longest to run out", async () => {
+    const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD, OTHER, NEW]);
+    wrap(t, <ConnectMailbox />); await ready(t);
+    expect(await screen.findByRole("combobox", { name: "Mailbox" })).toHaveValue(NEW.id); expect(await use(t)).toBe(NEW.id);
+  });
+  it("one Kanbo had already is come back with all the same, in the tab they left and the one Google came back to", async () => {
+    const t = makeTestCrm(), all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD, OTHER]); vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
+    const { unmount } = wrap(t, <ConnectMailbox />); await ready(t);
+    await user.click(await screen.findByRole("button", { name: "Connect a different Gmail" })); await screen.findByRole("button", { name: "Open Google again" });
+    cameBack(t.workspaceId, "", OLD.id); await again(all);
+    expect(await screen.findByRole("heading", { name: `${OLD.address} is connected` })).toBeInTheDocument(); expect(screen.queryByText(/Google is open in another tab/)).toBeNull();
+    unmount(); wrap(t, <NewMailbox />); await ready(t);
+    const said = await screen.findByRole("dialog", { name: "Finish connecting your email" });
+    expect(await within(said).findByRole("heading", { name: `${OLD.address} is connected` })).toBeInTheDocument();
+    expect(await use(t)).toBe(OLD.id);
+  });
+  it("one that's in this CRM too: says so, in both, but not over whatever they open later", async () => {
+    const t = makeTestCrm(), mine = { id: box(t).mailAccountId!, provider: "google", address: box(t).address }, words = `${mine.address} is connected, and in the CRM already. To add another mailbox, choose a different account at Google.`;
+    const all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD, mine]); vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
+    const { unmount } = wrap(t, <ConnectMailbox />); await ready(t);
+    await user.click(await screen.findByRole("button", { name: "Connect a different Gmail" })); await screen.findByRole("button", { name: "Open Google again" });
+    cameBack(t.workspaceId, "", mine.id); await again(all);
+    expect(await screen.findByText(words)).toBeInTheDocument(); expect(screen.queryByText(/Google is open in another tab/)).toBeNull(); expect(screen.getByRole("button", { name: "Connect a different Gmail" })).toBeInTheDocument();
+    unmount(); const other = wrap(t, <NewMailbox />); await ready(t);
+    expect(within(await screen.findByRole("dialog", { name: "Finish connecting your email" })).getByText(words)).toBeInTheDocument(); other.unmount();
+    // a page that was open before they came back, with nothing on it about mailboxes
+    localStorage.removeItem("kanbo-crm-mail-for"); wrap(t, <NewMailbox />); await ready(t); cameBack(t.workspaceId, "", mine.id); await again(all); await pause();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("one Google wants signing in to again can be, from where it says so", async () => {
+    const t = makeTestCrm(), url = vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/"), all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD]);
+    vi.spyOn(t.backend, "saveMailbox").mockRejectedValue(new CrmError("UNKNOWN", `Google wants you to sign in to ${OLD.address} again first.`));
+    wrap(t, <ConnectMailbox />); await ready(t);
+    await user.click(await screen.findByRole("button", { name: "Use this mailbox" }));
+    await user.click(await screen.findByRole("button", { name: "Sign in again" })); expect(screen.getByRole("alert")).toHaveTextContent(`Google wants you to sign in to ${OLD.address} again first.`);
+    await waitFor(() => expect(url).toHaveBeenCalledWith("google", OLD.address));
+    cameBack(t.workspaceId, "", OLD.id); await again(all);
+    expect(await screen.findByRole("heading", { name: `${OLD.address} is connected` })).toBeInTheDocument(); expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("whose CRM it's going into", () => {
+  const named = (ui: JSX.Element) => <ShellContext.Provider value={{ workspace: { name: "Foundrise" } } as ShellInfo}>{ui}</ShellContext.Provider>;
+  it("is said on the card and in the message, and goes to Google and back with them", async () => {
+    const t = makeTestCrm(), all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([]); vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
+    window.history.replaceState({}, "", "/crm/settings/email?from=home"); wrap(t, named(<ConnectMailbox />)); await ready(t);
+    expect(await screen.findByRole("heading", { name: "Connect your email to Foundrise's CRM" })).toBeInTheDocument();
+    all.mockResolvedValue([NEW]); fireEvent.focus(window); expect(await screen.findByRole("heading", { name: "Bring your email into Foundrise's CRM" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Connect a different Gmail" })); await screen.findByRole("button", { name: "Open Google again" });
+    expect(takeConnectFrom()).toBe(`/crm/settings/email?from=home&ws=${t.workspaceId}`); // (the CRM opens whichever that names)
+    const second = { ...NEW, id: "second", address: "second@us.test" }; all.mockResolvedValue([NEW, second]); fireEvent.focus(window);
+    await screen.findByRole("heading", { name: "second@us.test is connected" });
+    expect(screen.getByText("One step left.").closest("p")).toHaveTextContent("Its people and conversations come into Foundrise's CRM from then on.");
+    vi.spyOn(t.backend, "saveMailbox").mockResolvedValue({ ...box(t), address: second.address }); await user.click(screen.getByRole("button", { name: "Use this mailbox" }));
+    expect(await screen.findByText(/^second@us\.test is in Foundrise's CRM\./)).toBeInTheDocument();
+  });
+  it("another workspace's CRM doesn't take it for its own: nothing opens over it, and connecting one there leaves the trip alone", async () => {
+    const other = makeTestCrm({ workspaceId: "ws-reco" }), asked = vi.spyOn(other.backend, "mailAccounts").mockResolvedValue([NEW]); outside(other);
+    setOff(Date.now(), [], "ws-foundrise"); const { unmount } = wrap(other, <NewMailbox />); await ready(other); fireEvent.focus(window); await pause();
+    expect(asked).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).toBeNull(); unmount();
+    const page = wrap(other, <ConnectMailbox />); await ready(other); expect(await screen.findByRole("heading", { name: "Bring your email into the CRM" })).toBeInTheDocument();
+    vi.spyOn(other.backend, "saveMailbox").mockResolvedValue({ ...box(makeTestCrm()) }); await user.click(await screen.findByRole("button", { name: "Use this mailbox" })); await screen.findByText(/is in the CRM/); page.unmount();
+    const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([NEW]); wrap(t, <NewMailbox />); await ready(t);
+    expect(await screen.findByRole("dialog", { name: "Finish connecting your email" })).toHaveTextContent(NEW.address);
+  });
+  it("connecting one in this CRM is the end of the trip: nothing offers it again on the next page", async () => {
+    const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD_ONE, NEW]); vi.spyOn(t.backend, "saveMailbox").mockResolvedValue({ ...box(t) });
+    setOff(Date.now(), [OLD_ONE.id], t.workspaceId); const { unmount } = wrap(t, <ConnectMailbox />); await ready(t); await screen.findByRole("heading", { name: `${NEW.address} is connected` });
+    await user.click(screen.getByRole("button", { name: "Use this mailbox" })); await screen.findByText(/is in the CRM/); unmount();
+    wrap(t, <NewMailbox />); await ready(t); fireEvent.focus(window); await pause(); expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("when it didn't go well at Google", () => {
+  const WHY = "Your mailbox wasn't connected. It was cancelled at Google, or took more than 10 minutes. Try again.";
+  it("the card says why, until they press something", async () => {
+    const t = makeTestCrm(), all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([]), url = vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
+    const { unmount } = wrap(t, <ConnectMailbox />); await ready(t);
+    await user.click(await screen.findByRole("button", { name: "Connect Gmail" })); await screen.findByText(/Google is open in another tab/);
+    cameBack(t.workspaceId, WHY); fireEvent.focus(window);
+    expect(await screen.findByRole("alert")).toHaveTextContent(WHY); expect(screen.queryByText(/Google is open in another tab/)).toBeNull();
+    // still there for whoever looks away and back, or opens the page again
+    fireEvent.focus(window); await pause(); expect(screen.getByRole("alert")).toHaveTextContent(WHY);
+    unmount(); wrap(t, <ConnectMailbox />); await ready(t); expect(await screen.findByRole("alert")).toHaveTextContent(WHY); expect(all).toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "Connect Gmail" })); await waitFor(() => expect(url).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alert")).toBeNull(); expect(screen.getByText(/Google is open in another tab/)).toBeInTheDocument();
+  });
+  it("the card says why beside a choice of mailboxes too, for half an hour", async () => {
+    const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD_ONE, NEW]); vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
+    const { unmount } = wrap(t, <ConnectMailbox />); await ready(t);
+    await user.click(await screen.findByRole("button", { name: "Connect a different Gmail" })); await screen.findByRole("button", { name: "Open Google again" });
+    cameBack(t.workspaceId, WHY); fireEvent.focus(window);
+    expect(await screen.findByRole("alert")).toHaveTextContent(WHY); expect(screen.getByRole("combobox", { name: "Mailbox" })).toHaveValue(NEW.id); expect(screen.getByRole("button", { name: "Connect a different Gmail" })).toBeInTheDocument(); unmount();
+    cameBack(t.workspaceId, WHY, undefined, 31 * 60_000); wrap(t, <ConnectMailbox />); await ready(t); await screen.findByRole("combobox", { name: "Mailbox" }); expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("a page with no card of its own opens the window with it, once", async () => {
+    const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([]);
+    setOff(Date.now(), [], t.workspaceId); cameBack(t.workspaceId, WHY); const { unmount } = wrap(t, <NewMailbox />); await ready(t);
+    const said = await screen.findByRole("dialog", { name: "Finish connecting your email" });
+    expect(await within(said).findByRole("alert")).toHaveTextContent(WHY); expect(within(said).getByRole("button", { name: "Connect Gmail" })).toBeInTheDocument();
+    await user.click(within(said).getByRole("button", { name: "Close" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    unmount(); wrap(t, <NewMailbox />); await ready(t); await pause(); expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("read on the card, it doesn't open a window on every page they go to after, though the card still has it", async () => {
+    const t = makeTestCrm(), used = { id: box(t).mailAccountId!, provider: "google", address: box(t).address }; vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([used]);
+    for (const [said, id, words] of [[WHY, undefined, WHY], ["", used.id, `${used.address} is connected, and in the CRM already.`]] as const) {
+      setOff(Date.now() - 180_000, [used.id], t.workspaceId); cameBack(t.workspaceId, said, id, 120_000);
+      const page = wrap(t, <NewMailbox />); await ready(t); await pause(); expect(screen.queryByRole("dialog")).toBeNull(); page.unmount();
+      const card = wrap(t, <ConnectMailbox />); await ready(t); expect(await screen.findByText(words, { exact: false })).toBeInTheDocument(); card.unmount();
+    }
+  });
+  it("connecting one again: it's beside that mailbox, and nothing opens over it", async () => {
+    const t = makeTestCrm(), me = { ...box(t), error: "Kanbo lost its connection to this mailbox. Connect it again in Mail, then carry on." }, real = t.backend.boot.bind(t.backend);
+    vi.spyOn(t.backend, "boot").mockImplementation(async (w) => { const b = await real(w); return { ...b, mailboxes: b.mailboxes.map((m) => (m.id === me.id ? me : m)) }; });
+    vi.spyOn(t.backend, "syncMailbox").mockRejectedValue(new CrmError("RECONNECT" as never, me.error)); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD_ONE]);
+    cameBack(me.id, WHY); wrap(t, <><SyncStatus /><NewMailbox /></>); await ready(t);
+    const row = (await screen.findByText(/Kanbo lost its connection to/)).closest<HTMLElement>(".kce-notice")!;
+    expect(within(row).getByRole("button", { name: "Connect again" })).toBeInTheDocument(); expect(row).toHaveTextContent(WHY); expect(screen.queryByRole("dialog")).toBeNull();
+    // one from a card that adds a mailbox isn't about this one
+    cameBack(t.workspaceId, WHY); fireEvent.focus(window); await waitFor(() => expect(row).not.toHaveTextContent(WHY));
+  });
+  it("connecting one again from its row in Settings: it's said there, and the one that Kanbo has besides isn't offered", async () => {
+    const t = makeTestCrm(), me = { ...box(t), error: "Kanbo lost its connection to this mailbox. Connect it again in Mail, then carry on." }; vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
+    vi.spyOn(t.backend, "syncMailbox").mockRejectedValue(new CrmError("RECONNECT" as never, me.error)); const all = vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD_ONE]);
+    wrap(t, <><Mailbox mailbox={me} /><NewMailbox /></>); await ready(t); const row = (await screen.findByText(/Kanbo lost its connection to this mailbox/)).closest<HTMLElement>(".kcx-card")!;
+    await user.click(within(row).getByRole("button", { name: "Connect again" })); await waitFor(() => expect(tab.location.href).toBe("https://accounts.test/")); expect(row).not.toHaveTextContent(WHY);
+    cameBack(me.id, WHY); fireEvent.focus(window); await waitFor(() => expect(row).toHaveTextContent(WHY));
+    await pause(); expect(all).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });
 
 describe("a mailbox connected in the other tab", () => {
@@ -162,6 +297,31 @@ describe("a mailbox connected in the other tab", () => {
     fireEvent.focus(window); await waitFor(() => expect(all).toHaveBeenCalledTimes(2)); expect(screen.queryByRole("dialog")).toBeNull();
     all.mockResolvedValue([NEW]); fireEvent.focus(window);
     expect(await screen.findByRole("dialog", { name: "Finish connecting your email" })).toHaveTextContent(NEW.address);
+  });
+  it("and finished there: the window goes by itself, but not for having been left a while", async () => {
+    const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD_ONE, NEW]);
+    setOff(Date.now(), [OLD_ONE.id], t.workspaceId); wrap(t, <NewMailbox />); await ready(t);
+    const said = await screen.findByRole("dialog", { name: "Finish connecting your email" }), field = await within(said).findByRole("textbox");
+    fireEvent.change(field, { target: { value: "mum@home.test" } });
+    const later = Date.now() + 45 * 60_000, clock = vi.spyOn(Date, "now").mockReturnValue(later); fireEvent.focus(window); await pause();
+    expect(field).toBeInTheDocument(); expect(field).toHaveValue("mum@home.test"); clock.mockRestore();
+    setOff(null); window.dispatchEvent(new Event("storage")); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+  it("another workspace's, begun or finished meanwhile, leaves the window and what's typed in it alone", async () => {
+    const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([OLD_ONE, NEW]); const save = vi.spyOn(t.backend, "saveMailbox").mockResolvedValue({ ...box(t) });
+    setOff(Date.now(), [OLD_ONE.id], t.workspaceId); wrap(t, <NewMailbox />); await ready(t);
+    const said = await screen.findByRole("dialog", { name: "Finish connecting your email" }), field = await within(said).findByRole("textbox"); fireEvent.change(field, { target: { value: "mum@home.test" } });
+    for (const elsewhere of [() => setOff(Date.now(), [OLD_ONE.id, NEW.id], "ws-other"), () => endTrip("ws-other")]) {
+      elsewhere(); fireEvent(window, new Event("storage")); await pause(); expect(field).toBeInTheDocument(); expect(field).toHaveValue("mum@home.test");
+    }
+    await user.click(within(said).getByRole("button", { name: "Use this mailbox" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(save).toHaveBeenCalledWith({ mailAccountId: NEW.id, share: "subject", enabled: true, blockList: ["mum@home.test"] });
+  });
+  it("and a card they pressed stops saying Google is open", async () => {
+    const t = makeTestCrm(), used = { id: box(t).mailAccountId!, provider: "google", address: box(t).address }; vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([used]); vi.spyOn(mailApi, "connectUrl").mockResolvedValue("https://accounts.test/");
+    wrap(t, <ConnectMailbox />); await ready(t);
+    await user.click(await screen.findByRole("button", { name: "Connect Gmail" })); await screen.findByText(/Google is open in another tab/);
+    setOff(null); fireEvent.focus(window); await waitFor(() => expect(screen.queryByText(/Google is open in another tab/)).toBeNull()); expect(screen.getByRole("button", { name: "Connect Gmail" })).toBeInTheDocument();
   });
   it("isn't offered twice where the page has its own way to connect one", async () => {
     const t = makeTestCrm(); vi.spyOn(t.backend, "mailAccounts").mockResolvedValue([NEW]);
@@ -184,6 +344,35 @@ describe("what came in", () => {
     expect(within(line as HTMLElement).getByRole("link", { name: /companies/ })).toHaveAttribute("href", "/crm/o/companies");
     unmount();
     wrap(t, <SyncStatus />); await ready(t); expect(screen.queryByText(/Kanbo has read/)).toBeNull();
+  });
+});
+
+describe("a first read that's being followed", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  it("carries on past a look that got no answer, and says so only when that keeps happening, until one does", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const t = makeTestCrm(), me = box(t), real = t.backend.boot.bind(t.backend), lost = new CrmError("OFFLINE", "Kanbo couldn't be reached. Check your connection and try again.");
+    // (what it's told when the laptop slept past the hour a sign-in to Kanbo lasts, and wakes before its network: nothing to do with Google)
+    const asleep = new CrmError("CRM_FORBIDDEN", "You've been signed out. Reload the page and sign in again.");
+    vi.spyOn(t.backend, "boot").mockImplementation(async (w) => { const b = await real(w); return { ...b, mailboxes: b.mailboxes.map((m) => (m.id === me.id ? { ...m, progress: 10 } : m)) }; });
+    const at = (progress: number) => ({ ...me, progress, error: null }), sync = vi.spyOn(t.backend, "syncMailbox").mockResolvedValueOnce(at(40)).mockRejectedValueOnce(asleep).mockResolvedValueOnce(at(60)).mockRejectedValueOnce(lost).mockRejectedValueOnce(lost).mockRejectedValueOnce(lost).mockResolvedValue(at(80));
+    const on = async (n: number) => { while (sync.mock.calls.length < n) await act(async () => { await vi.advanceTimersByTimeAsync(500); }); await act(async () => { await vi.advanceTimersByTimeAsync(0); }); };
+    wrap(t, <SyncStatus />); await ready(t);
+    const far = () => screen.getByRole("progressbar").getAttribute("aria-valuenow");
+    await on(2); expect(far()).toBe("40"); expect(screen.queryByRole("alert")).toBeNull();
+    await on(3); expect(far()).toBe("60");
+    await on(5); expect(far()).toBe("60"); expect(screen.queryByRole("alert")).toBeNull();
+    await on(6); expect(screen.getByRole("alert")).toHaveTextContent("Kanbo couldn't be reached."); expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    await on(7); expect(screen.queryByRole("alert")).toBeNull(); expect(far()).toBe("80");
+  });
+  it("is told at once when Google wants signing in to again, and stops asking", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const t = makeTestCrm(), me = box(t), real = t.backend.boot.bind(t.backend);
+    vi.spyOn(t.backend, "boot").mockImplementation(async (w) => { const b = await real(w); return { ...b, mailboxes: b.mailboxes.map((m) => (m.id === me.id ? { ...m, progress: 10 } : m)) }; });
+    const sync = vi.spyOn(t.backend, "syncMailbox").mockRejectedValue(new CrmError("UNKNOWN", "Kanbo lost its connection to this mailbox. Connect it again in Mail, then carry on."));
+    wrap(t, <SyncStatus />); await ready(t);
+    expect(await screen.findByRole("button", { name: "Connect again" })).toBeInTheDocument(); expect(sync).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); }); expect(sync).toHaveBeenCalledTimes(1);
   });
 });
 

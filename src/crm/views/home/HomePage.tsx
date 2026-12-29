@@ -20,6 +20,7 @@ import { useHomeParts, useRecents } from "../../shell/prefs";
 import { noteHome } from "../record/activity";
 import { useWithoutGone } from "../record/around";
 import { ConnectCalendar } from "../email/calendar";
+import { calendarWaits, SyncStatus, useLooks } from "../email/parts";
 import { TaskRow, useKeepPlace, useTaskActions, type TaskPatch } from "../record/tasks";
 import { Activity } from "./Activity";
 import { latest, needsAttention, quietFor, QUIET_DAYS, type Attention } from "./attention";
@@ -44,6 +45,7 @@ export function HomePage(_: { route: Extract<CrmRoute, { page: "home" }> }) {
   const first = crm.me.name.includes("@") ? "" : crm.me.name.trim().split(/\s+/)[0]; // (an address: they've only just signed up, and haven't said their name yet)
   const ov = useOverlays();
   const start = useStart();
+  useLooks(); // (a calendar that's on its way is noted in the tab Google came back to)
   const fresh = start.showing && start.fresh;
   const canDeals = !!crm.object("deals")?.enabled && crm.level({ objectId: crm.object("deals")!.id }) >= 1;
   const [{ hidden }, keep] = useHomeParts(crm.workspaceId, crm.me.id);
@@ -67,6 +69,8 @@ export function HomePage(_: { route: Extract<CrmRoute, { page: "home" }> }) {
           <p>{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: tz }).format(now)}</p>
         </header>
         <GetStarted start={start} />
+        {/* how a mailbox is getting on, above all one Google wants signing in to again: the setup steps say it while they're here */}
+        {!start.showing && (start.gone || start.steps.length > 0) && <SyncStatus />}
         {none && <p className="kcs-part-note">Everything on Home is hidden. <button type="button" className="kcs-textbtn" onClick={() => keep({ hidden: [] })}>Show it all</button></p>}
         <div className="kcs-home-cols" data-one={(!on("meetings") && !on("tasks") && !(on("deals") && canDeals)) || (!on("news") && !on("recent") && !on("activity")) || undefined}>
           <div>
@@ -147,6 +151,7 @@ function Meetings({ now, tz, today }: { now: Date; tz: string; today: string }) 
         {shown.length === 0 ? (
           <p className="kcs-part-note">{own.some((m) => m.calendarId) ? "No meetings with your contacts in the next week."
             : !crm.functions ? "Your meetings show here once email and calendar are switched on."
+            : own.some(calendarWaits) ? "Kanbo has your calendar. Your meetings show here once it has caught up with your email."
             : own.length ? <>Connect your calendar to see who you're meeting. <ConnectCalendar mailbox={own[0]} className="kcs-textbtn" /></>
               : <>Connect your email and calendar to see who you're meeting. <CrmLink className="kcs-textbtn" to={{ page: "settings", section: "email" }}>Connect them</CrmLink></>}</p>
         ) : <ul className="kcs-rows">{list.map((m) => <Meeting key={m.id} m={m} mine={attends(m, me.id, addresses)} now={now} tz={tz} today={today} />)}</ul>}

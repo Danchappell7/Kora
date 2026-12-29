@@ -136,6 +136,21 @@ import { takeConnectFrom } from "./lib/mail/connectFrom";
 const HistoryLog = lazy<React.ComponentType<HistoryLogProps>>(() => import("./components/bin/HistoryLog").then((m) => ({ default: m.HistoryLog }), () => ({ default: () => null })));
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** Back from Google to the CRM, for whoever set off from there. How it went is noted with what they pressed (howItWent in
+ *  src/crm/views/email/parts.tsx), so it's said where they left off. False when it's to be said here: they set off from Kanbo, it can't be noted,
+ *  or what they pressed has been closed or finished with since, so nothing there would say it. */
+function backToCrm(from: string | null, trip: "mail" | "calendar", said = "", accountId?: string): boolean {
+  if (!from) return false;
+  const key = `kanbo-crm-${trip}-for`;
+  try {
+    const [pressed = ""] = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown[];
+    if (said && !pressed) return false;
+    localStorage.setItem(key, JSON.stringify([pressed, Date.now(), said, accountId]));
+  } catch { if (said) return false; }
+  window.location.replace(from);
+  return true;
+}
+const notConnected = (what: string) => `Your ${what} wasn't connected. It was cancelled at Google, or took more than 10 minutes. Try again.`;
 /** Undo from the recycle bin (lib/trash, fetched the first time it's needed). Never rejects:
  *  if that code can't be fetched, nothing came back (the bin still has it all). */
 const restoreDeletedItems = (ids: string[]): Promise<BinUndoResult> => import("./lib/trash").then((m) => m.restoreDeletedItems(ids), (e: unknown) => {
@@ -1550,9 +1565,9 @@ export default function App() {
     }
     const from = cal ? takeConnectFrom(undefined, "calendar") : null; // set off from the CRM? that's where they go back to
     if (cal === "finish") {
-      if (!state || !code) toastError("Couldn't connect that calendar. Please try again.");
+      if (!state || !code) { if (!backToCrm(from, "calendar", notConnected("calendar"))) toastError("Couldn't connect that calendar. Please try again."); }
       else store.finishCalendarConnect(state, code).then(({ provider, accountEmail, replaced }) => {
-        if (from) { window.location.replace(from); return; }
+        if (backToCrm(from, "calendar")) return;
         const kind = provider === "microsoft" ? "Outlook" : "Google";
         toastSuccess(`${kind} calendar connected${accountEmail ? ` (${accountEmail})` : ""}`);
         // (a server before Kanbo's calendar update keeps one account of each kind)
@@ -1567,12 +1582,13 @@ export default function App() {
         }
       }, (e) => {
         reportError(e, { op: "finishCalendarConnect" });
-        toastError(e instanceof Error && e.message ? e.message : "Couldn't connect that calendar. Please try again.");
+        const said = e instanceof Error && e.message ? e.message : "Couldn't connect that calendar. Please try again.";
+        if (!backToCrm(from, "calendar", said)) toastError(said);
       });
     }
     // the older hand-off, which the server still uses for legacy connections
     if (cal === "connected") { toastSuccess("Calendar connected"); setRoute({ view: "calendar" }, { replace: true }); }
-    if (cal === "error") { toastError("Couldn't connect that calendar. Please try again."); setRoute({ view: "calendar" }, { replace: true }); }
+    if (cal === "error" && !backToCrm(from, "calendar", notConnected("calendar"))) { toastError("Couldn't connect that calendar. Please try again."); setRoute({ view: "calendar" }, { replace: true }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUserId]);
 
@@ -1644,10 +1660,12 @@ export default function App() {
     const qs = params.toString();
     window.history.replaceState({}, "", window.location.pathname + (qs ? "?" + qs : ""));
     const from = takeConnectFrom(); // set off from the CRM? that's where they go back to
+    const nothing = m !== "finish" || !state || !code;
+    if (nothing && backToCrm(from, "mail", notConnected("mailbox"))) return;
     setRoute({ view: "mail" }, { replace: true });
-    if (m !== "finish" || !state || !code) { toastError("Couldn't connect that mailbox. Please try again."); return; }
-    import("./lib/mail/mailApi").then(({ mailApi }) => mailApi.finish(state, code)).then(async ({ accountEmail }) => {
-      if (from) { window.location.replace(from); return; }
+    if (nothing) { toastError("Couldn't connect that mailbox. Please try again."); return; }
+    import("./lib/mail/mailApi").then(({ mailApi }) => mailApi.finish(state, code)).then(async ({ accountEmail, accountId }) => {
+      if (backToCrm(from, "mail", "", accountId)) return;
       toastSuccess(`Gmail connected${accountEmail ? ` (${accountEmail})` : ""}`);
       setMailKey((k) => k + 1);
       setMailOn(true);
@@ -1657,7 +1675,8 @@ export default function App() {
       if (!cals.some((c) => c.provider === "google" && sameAddress(c.accountEmail, accountEmail))) setPairPrompt({ kind: "calendar", email: accountEmail });
     }, (e) => {
       reportError(e, { op: "finishMailConnect" });
-      toastError(e instanceof Error && e.message ? e.message : "Couldn't connect that mailbox. Please try again.");
+      const said = e instanceof Error && e.message ? e.message : "Couldn't connect that mailbox. Please try again.";
+      if (!backToCrm(from, "mail", said)) toastError(said);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUserId]);

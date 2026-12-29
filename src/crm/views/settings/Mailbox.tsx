@@ -7,7 +7,7 @@ import type { CrmBackend } from "../../data/backend";
 import { useCrm, useSide } from "../../data/store";
 import { MemberChip, MemberPicker, RelTime, Skeleton, TokenField, useConfirm } from "../../kit";
 import { ConnectCalendar, wantsCalendar } from "../email/calendar";
-import { FirstRead, needsReconnect, Reconnect, SharePicker, useMailboxSync } from "../email/parts";
+import { FirstRead, needsReconnect, Reconnect, SharePicker, useLooks, useMailboxSync } from "../email/parts";
 import { AddressList, KEEP_OUT, KEEP_OUT_SAYS } from "./AddressList";
 import { Check, Choices, Field, Note, count, escapeTo, useInPlace, useSave } from "./bits";
 import { signaturesOf, wordsOf } from "./signatures";
@@ -22,10 +22,19 @@ export function Mailbox({ mailbox: m }: { mailbox: CrmMailbox }) {
   const toast = useToast();
   const [busy, save] = useSave();
   const { failed, done, retry } = useMailboxSync();
+  useLooks(); // (its calendar being on its way is noted in the tab Google came back to)
   const [open, setOpen] = useState(false), [removing, setRemoving] = useState(false);
   const error = failed.find((f) => f.id === m.id)?.error ?? m.error;
   const put: Put = (patch) => save((b) => b.saveMailbox({ id: m.id, mailAccountId: m.mailAccountId ?? "", ...patch }));
-  const sync = async () => { if (await save((b) => b.syncMailbox(m.id))) toast.success(`${m.address} is up to date`); };
+  const sync = async () => {
+    // (one that got nowhere is told by when it was last checked, which hasn't moved. That's read first: this page's own copy may be from a few checks ago)
+    const read = await save(async (b) => ({ was: (await b.boot(m.workspaceId)).mailboxes.find((x) => x.id === m.id), now: await b.syncMailbox(m.id) }));
+    if (!read) return;
+    const { was, now } = read, at = (x?: CrmMailbox) => Date.parse(x?.lastSyncAt ?? "") || 0;
+    if (now.progress < 100 && !now.olderTo) toast.toast(`Kanbo is still reading ${m.address} for the first time: ${now.progress}% so far. Emails show as they're found.`, "info");
+    else if (at(now) === at(was)) toast.toast(`Kanbo couldn't finish checking ${m.address} just now. It looks again every few minutes.`, "info");
+    else toast.success(`${m.address} is up to date`);
+  };
   return (
     <div className="kcx-card">
       <div className="kcx-card-head">

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { CrmNotice, CrmRecord, Source } from "../../../../supabase/functions/_shared/crm/types";
 import { makeTestCrm, type TestCrm, type TestCrmOptions } from "../../data/testkit";
 import { CrmError } from "../../data/backend";
@@ -263,6 +263,26 @@ describe("Home", () => {
     await part(/^Latest activity/);
     await within(await part(/^Tasks due/)).findAllByRole("checkbox");
     expect(screen.queryByRole("region", { name: "Get started" })).toBeNull();
+  });
+
+  it("says when Google wants a mailbox signing in to again, with the way to do it: in the first steps, and once they've gone", async () => {
+    const lost = "Kanbo lost its connection to this mailbox. Connect it again in Mail, then carry on.";
+    const cut = (c: TestCrm) => {
+      const real = c.backend.boot.bind(c.backend), mine = makeTestCrm().backend.bootSync(c.workspaceId).mailboxes.find((m) => m.userId === c.backend.space.me.id && m.enabled)!;
+      vi.spyOn(c.backend, "boot").mockImplementation(async (w) => ({ ...(await real(w)), mailboxes: [{ ...mine, error: lost }] }));
+      vi.spyOn(c.backend, "syncMailbox").mockRejectedValue(new CrmError("UNKNOWN", lost));
+    };
+    const again = () => screen.findAllByRole("button", { name: "Connect again" }), words = /^Kanbo lost its connection to daniel@kanbo\.app, so no new email is coming in from it\.$/;
+    const { unmount } = show("home", { data: "empty" }, cut); await act(() => crm.engine().reloadModel());
+    const steps = await part(/^Get started/);
+    expect(await within(steps).findByRole("button", { name: "Connect again" })).toBeInTheDocument(); expect(await again()).toHaveLength(1); expect(screen.queryByText(words)).toBeNull();
+    fireEvent.click(within(steps).getByRole("button", { name: "Hide these steps" }));
+    expect(await screen.findByText(words)).toBeInTheDocument(); expect(await again()).toHaveLength(1); unmount();
+    // well under way, when there are no first steps at all: all of them done, and never put away. (Not before that's known: it'd move into the steps)
+    let known!: () => void; const wait = new Promise<void>((r) => { known = r; }); localStorage.clear();
+    show("home", undefined, (c) => { cut(c); const real = c.backend.changes.bind(c.backend); vi.spyOn(c.backend, "changes").mockImplementation(async (q) => { await wait; return real(q); }); }); await act(() => crm.engine().reloadModel());
+    await part(/^Next meetings/); expect(screen.queryByText(words)).toBeNull(); known();
+    expect(await screen.findByText(words)).toBeInTheDocument(); expect(await again()).toHaveLength(1);
   });
 
   it("a meeting opens itself, and notes for it are kept with it and whoever it's with", async () => {

@@ -158,6 +158,20 @@ describe("your mailbox", () => {
     expect(field.value).toBe("mum@home.example");
     expect(screen.queryByText("mum@home.example")).toBeNull();
   });
+  it("checking for new email says how that went: done, still on its first read, or Google wasn't there to ask", async () => {
+    const box = await show(), check = vi.spyOn(crm.backend, "syncMailbox"), ask = async () => { press("Check for new email now"); await settle(); };
+    check.mockResolvedValueOnce({ ...box, progress: 35, olderTo: null, lastSyncAt: null }); await ask();
+    expect(await screen.findByText(`Kanbo is still reading ${box.address} for the first time: 35% so far. Emails show as they're found.`)).toBeInTheDocument();
+    // Google wasn't there: when it was last checked hasn't moved. This page was opened a check ago, and the server writes the same moment its own way
+    const checked = "2026-12-28T09:30:00.250000Z", real = crm.backend.boot.bind(crm.backend);
+    vi.spyOn(crm.backend, "boot").mockImplementation(async (w) => { const b = await real(w); return { ...b, mailboxes: b.mailboxes.map((m) => (m.id === box.id ? { ...m, lastSyncAt: checked } : m)) }; });
+    check.mockResolvedValueOnce({ ...box, lastSyncAt: "2026-12-28T09:30:00.25+00:00" }); await ask();
+    expect(await screen.findByText(`Kanbo couldn't finish checking ${box.address} just now. It looks again every few minutes.`)).toBeInTheDocument();
+    expect(screen.queryByText(/is up to date/)).toBeNull();
+    // while older email comes in, new email does too
+    check.mockResolvedValueOnce({ ...box, progress: 60, olderTo: "2020-01-01", lastSyncAt: new Date().toISOString() }); await ask();
+    expect(await screen.findByText(`${box.address} is up to date`)).toBeInTheDocument(); expect(check).toHaveBeenCalledTimes(3);
+  });
   it("has several signatures, one of them the usual", async () => {
     const box = await show();
     fireEvent.click(await screen.findByRole("button", { name: /^(Add another|Write a signature)$/ }));

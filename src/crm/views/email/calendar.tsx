@@ -13,12 +13,12 @@ import { noteConnectFrom } from "../../../lib/mail/connectFrom";
 import { useCrm } from "../../data/store";
 import { calendarTrip, setCalendarTrip } from "./calendarTrip";
 import { errorText } from "./lib";
-import { Notice } from "./parts";
+import { calendarIn, calendarWaits, howItWent, Notice, useLooks, wayBack } from "./parts";
 
-/** A mailbox in use that has no calendar with it. */
-export const wantsCalendar = (m: Pick<CrmMailbox, "enabled" | "calendarId">): boolean => m.enabled && !m.calendarId;
+/** A mailbox in use that has no calendar with it, and none on its way. */
+export const wantsCalendar = (m: CrmMailbox): boolean => m.enabled && !m.calendarId && !calendarWaits(m);
 
-/** Straight to Google, in its own tab, so this page and anything half written stay where they are. True once it's open. */
+/** Straight to Google, in its own tab, so this page and anything half written stay where they are. True once it's open there. */
 export function useConnectCalendar(m: CrmMailbox | undefined): { connect(): Promise<boolean>; busy: boolean; error: string | null } {
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const connect = async () => {
@@ -28,9 +28,9 @@ export function useConnectCalendar(m: CrmMailbox | undefined): { connect(): Prom
     try {
       const { store } = await import("../../../data/store");
       const url = await store.getCalendarAuthUrl("google", { finishInApp: true, hint: m.address });
-      noteConnectFrom(window.location.pathname + window.location.search, undefined, "calendar"); setCalendarTrip(m.id);
-      if (tab && !tab.closed) { tab.opener = null; tab.location.href = url; } else window.location.assign(url);
-      return true;
+      noteConnectFrom(wayBack(m.workspaceId), undefined, "calendar"); setCalendarTrip(m.id);
+      if (tab && !tab.closed) { tab.opener = null; tab.location.href = url; return true; }
+      window.location.assign(url); return false; // (no tab: this page goes, and nothing over it may close meanwhile. On a phone that's a step back, which would stop it)
     } catch (e) { tab?.close(); setError(errorText(e, "Google didn't open. Try again.")); return false; }
     finally { setBusy(false); }
   };
@@ -45,21 +45,29 @@ export function ConnectCalendar({ mailbox, className, children = "Connect it" }:
 
 /** Back from Google: once the calendar's in Kanbo, the mailbox takes it on and reads its meetings, without waiting its turn. */
 function useCalendarBack(): void {
-  const crm = useCrm(), toast = useToast(), busy = useRef(false);
+  const crm = useCrm(), toast = useToast(), busy = useRef(false), asked = useRef<Id | null>(null);
   const { model } = crm.act, { mailboxes, me } = crm;
   const look = useCallback(async () => {
     const id = calendarTrip(), m = mailboxes.find((x) => x.id === id && x.userId === me.id);
     if (!m || busy.current || document.visibilityState === "hidden") return;
-    if (m.calendarId) { setCalendarTrip(null); return; }
+    const went = howItWent("calendar", m.id)?.said, back = went === "", itsOn = `${m.address}'s calendar is connected. Kanbo is reading your meetings.`;
+    if (went) return; // it didn't work out: the guide says why
+    if (m.calendarId) { calendarIn(m.id); if (back) toast.success(itsOn); return; }
+    if (!back && asked.current === m.id) return; // they may still be at Google, and the one that's in Kanbo be from before, which it can't read any more
     busy.current = true;
     try {
       const { store } = await import("../../../data/store");
       const there = (await store.listCalendarConnections()).some((c) => c.provider === "google" && c.accountEmail.trim().toLowerCase() === m.address.toLowerCase());
-      if (!there || !calendarTrip()) return; // not yet, or another tab has seen to it
-      setCalendarTrip(null);
-      toast.success(`${m.address}'s calendar is connected. Kanbo is reading your meetings.`);
-      await model((b) => b.syncMailbox(m.id));
-    } catch { /* it's looked for again when they next come back to the page, and each time the mailbox is read */ }
+      if (!calendarTrip()) return; // another tab has seen to it
+      if (!there) { if (back) setCalendarTrip(m.id); return; } // not yet, or it was another account's
+      // said now, once, and in words that are true whenever the mailbox takes it on: that may not be before its first read is over, and asking again won't hurry it
+      if (back) { setCalendarTrip(m.id, 0); toast.success(`Kanbo has ${m.address}'s calendar now. Your meetings come in by themselves.`); }
+      asked.current = m.id;
+      const has = (await model((b) => b.syncMailbox(m.id))).calendarId, trip = calendarTrip();
+      if (!has || (trip && trip !== m.id)) return;
+      calendarIn(m.id);
+      if (trip) toast.success(itsOn);
+    } catch { /* Home and Settings look for it until it's there (calendarWaits) */ }
     finally { busy.current = false; }
   }, [mailboxes, me.id, model, toast]);
   useEffect(() => {
@@ -72,18 +80,21 @@ function useCalendarBack(): void {
 
 /** In the shell, over any page: the question as a mailbox joins, and the look for its calendar when they're back. */
 export function CalendarGuide({ offer, onClose }: { /** a mailbox that has just joined */ offer: Id | null; onClose(): void }): JSX.Element | null {
-  const crm = useCrm();
+  const crm = useCrm(), [, look] = useLooks();
   useCalendarBack();
-  const m = crm.mailboxes.find((x) => x.id === offer && x.userId === crm.me.id);
+  // they went to Google for it and it didn't work out: it's asked again, with why, until they've answered
+  const trip = offer ? null : calendarTrip(), wrong = trip ? howItWent("calendar", trip)?.said : undefined;
+  const m = crm.mailboxes.find((x) => x.id === (wrong ? trip : offer) && x.userId === crm.me.id);
   const { connect, busy, error } = useConnectCalendar(m);
   if (!m || !wantsCalendar(m)) return null;
+  const done = () => { onClose(); look(); }, notNow = () => { if (wrong) setCalendarTrip(null); done(); };
   return (
-    <Sheet open onClose={onClose} width={420} label="Add its calendar too?" title="Add its calendar too?" footer={<>
-      <Button variant="ghost" onClick={onClose}>Not now</Button>
-      <Button variant="primary" icon="calendarPlus" loading={busy} onClick={() => { void connect().then((ok) => { if (ok) onClose(); }); }}>Add calendar</Button>
+    <Sheet open onClose={notNow} width={420} label="Add its calendar too?" title="Add its calendar too?" footer={<>
+      <Button variant="ghost" onClick={notNow}>Not now</Button>
+      <Button variant="primary" icon="calendarPlus" loading={busy} onClick={() => { void connect().then((ok) => { if (ok) done(); }); }}>Add calendar</Button>
     </>}>
       <p className="kce-about">Your meetings with contacts then show on their records and on Home, next to the emails. Google asks you once more, for <b>{m.address}</b>.</p>
-      {error && <Notice tone="error">{error}</Notice>}
+      {(error || wrong) && <Notice tone="error">{error || wrong}</Notice>}
     </Sheet>
   );
 }
