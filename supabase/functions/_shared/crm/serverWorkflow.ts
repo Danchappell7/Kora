@@ -24,7 +24,7 @@ import { AiError, classifyText, promptValue, summarizeText, recordSummary } from
 import { filterRows } from "./filter.ts";
 import { NetError, safeFetch } from "./net.ts";
 import {
-  allRows, chunks, CrmFail, eachPage, entriesOf, fromRows, inParts, invalid, isAdminOf, isId, levelOf, LiveCtx, loadModel, many, notFound, notice, one, readDay, recordLink, run, stableId, unique, type Model, type Sb,
+  allRows, chunks, CrmFail, eachPage, entriesOf, fromRows, inParts, invalid, isAdminOf, isId, levelOf, LiveCtx, loadModel, many, nameOf, notFound, notice, one, readDay, recordLink, run, stableId, unique, type Model, type Sb,
 } from "./serverDb.ts";
 import { aboutTeam, callerRecords, enrichOne, recordFacts, researchFor } from "./serverAi.ts";
 import { addressList, mailboxById, NO_OPT_OUT, queueEmails, refuseReason, withOptOut } from "./serverSend.ts";
@@ -116,7 +116,7 @@ async function dueInTurn<T extends { workspace_id: Id }>(ws: Id | null, asks: ((
         found.set(r.workspace_id, kinds);
       }
       // a full page may be all one workspace's: look past the ones it showed
-      if (ws || rows.length < LOOK || seen.length >= 200) return;
+      if (ws || rows.length < LOOK || seen.length >= 60) return;       // (their ids go in the request's address, which can't be long)
       seen.push(...unique(rows.map((r) => r.workspace_id)));
     }
   }));
@@ -509,7 +509,7 @@ export async function pumpRuns(d: Deps, ws: Id | null, models: Models, deadline:
         if (!mine) continue;
         taken++;
         try { await runOne(d, await models(mine.workspaceId), mine, deadline, r.status === "running", await flow(mine.workflowId)); ran++; }
-        catch (e) { d.warn("workflow run", e instanceof CrmFail ? e.code : e instanceof Error ? e.name : undefined); }       // it stays claimed, and is picked up again
+        catch (e) { d.warn("workflow run", nameOf(e)); }       // it stays claimed, and is picked up again
       }
     };
     await Promise.all(Array.from({ length: 4 }, worker));

@@ -32,7 +32,7 @@ import { dohResolver, systemResolver, type Conn, type NetApi } from "../_shared/
 import { safeEqual } from "../_shared/api/webhooks.ts";
 import { DEFAULT_CRM_MODEL } from "../_shared/crm/ai.ts";
 import { act, hook, problem, tick, TICK_PARTS, unsubscribe } from "../_shared/crm/serverActions.ts";
-import { CrmFail, invalid, type Sb } from "../_shared/crm/serverDb.ts";
+import { CrmFail, invalid, nameOf, type Sb } from "../_shared/crm/serverDb.ts";
 import type { Deps } from "../_shared/crm/server.ts";
 import { HOOK_BYTES } from "../_shared/crm/serverWorkflow.ts";
 
@@ -65,7 +65,7 @@ const deps: Deps = {
   now: () => new Date(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   background(work) {
-    const job = work.catch((e) => warn("background", e instanceof CrmFail ? e.code : e instanceof Error ? e.name : undefined));
+    const job = work.catch((e) => warn("background", nameOf(e)));
     // deno-lint-ignore no-explicit-any
     (globalThis as any).EdgeRuntime?.waitUntil?.(job);
   },
@@ -150,7 +150,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, result: await act(deps, { userId: user.id, db: mine as Sb }, object(await text(req, MAX_BODY))) ?? null });
   } catch (e) {
     const p = problem(e);
-    if (p.surprise) warn("failed", e instanceof CrmFail ? e.code : e instanceof Error ? `${e.name} at ${e.stack?.split("\n")[1]?.trim().slice(0, 160) ?? "?"}` : undefined);
+    if (p.surprise) warn("failed", e instanceof CrmFail ? nameOf(e) : e instanceof Error ? `${e.name} at ${e.stack?.split("\n")[1]?.trim().slice(0, 160) ?? "?"}` : undefined);
     return json(p.body, p.status);
   }
 });

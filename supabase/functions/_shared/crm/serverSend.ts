@@ -25,7 +25,7 @@ import { checkOutgoing, isEmail, parseAddressesStrict, replySubject, type Addr }
 import { crmMime, gmailClient, ProviderError, wellFormed, type AccountPorts, type GmailClient, type MailMeta, type OAuthAccount, type OutFile } from "./gmail.ts";
 import { cleanMailHtml, escapeHtml, MAIL_HTML_MAX, mailHtmlText, splitQuote, splitQuoteHtml, textToMailHtml } from "./mailHtml.ts";
 import { nextWindow, SEND_LIMITS } from "./sequence.ts";
-import { CrmFail, forbidden, fromRow, invalid, loadMembers, many, notice, one, run, stableId, toRow, type Sb } from "./serverDb.ts";
+import { CrmFail, forbidden, fromRow, invalid, loadMembers, many, nameOf, notice, one, run, stableId, toRow, wordChunks, type Sb } from "./serverDb.ts";
 import { unsubscribeToken, type Deps } from "./server.ts";
 
 import type { CrmMailbox, CrmSettings, Id, MailFile, OutboxItem, SequenceSettings } from "./types.ts";
@@ -159,11 +159,11 @@ export const isBounced = (reason: string | null): boolean => reason === "bounce"
 export async function blockedAddresses(admin: Sb, ws: Id, emails: string[]): Promise<Map<string, "unsubscribed" | "bounced">> {
   const out = new Map<string, "unsubscribed" | "bounced">();
   const all = [...new Set(emails.map((e) => e.toLowerCase()))];
-  for (let i = 0; i < all.length; i += 100) {
-    const rows = await run<{ email: string; reason: string | null }[]>(admin.from("crm_unsubscribes").select("email,reason").eq("workspace_id", ws).in("email", all.slice(i, i + 100))) ?? [];
+  for (const part of wordChunks(all)) {
+    const rows = await run<{ email: string; reason: string | null }[]>(admin.from("crm_unsubscribes").select("email,reason").eq("workspace_id", ws).in("email", part)) ?? [];
     for (const r of rows) out.set(r.email, isBounced(r.reason) ? "bounced" : "unsubscribed");
     // someone who opted out and was then forgotten: only a code of their address is left, and they still don't want email
-    for (const r of await run<{ email: string; opted_out: boolean }[]>(admin.rpc("crm_svc_forgotten", { p_ws: ws, p_emails: all.slice(i, i + 100) })) ?? []) if (r.opted_out) out.set(r.email, "unsubscribed");
+    for (const r of await run<{ email: string; opted_out: boolean }[]>(admin.rpc("crm_svc_forgotten", { p_ws: ws, p_emails: part })) ?? []) if (r.opted_out) out.set(r.email, "unsubscribed");
   }
   return out;
 }
@@ -562,7 +562,7 @@ export async function recoverSending(d: Deps, ws: Id | null, hooks: SendHooks = 
       const row = await outboxRow(d.admin, id);
       if (row?.status !== "sending" || !row.claimedAt || Date.parse(row.claimedAt) >= Date.parse(before)) continue;
       if (!(await recoverOne(d, row, hooks))) down.add(mailbox_id);
-    } catch (e) { d.warn("looking up a send", e instanceof CrmFail ? e.code : e instanceof Error ? e.name : undefined); down.add(mailbox_id); }
+    } catch (e) { d.warn("looking up a send", nameOf(e)); down.add(mailbox_id); }
   }
 }
 /** False when its mailbox can't be read just now. */
@@ -603,7 +603,7 @@ export async function pumpOutbox(d: Deps, ws: Id | null, deadline: Date, hooks: 
     tried.add(id);
     try { const a = await attempt(d, id, hooks); if (a.row?.status === "sent") sent++; return a.turn; }
     catch (e) {
-      d.warn("outbox", e instanceof CrmFail ? e.code : e instanceof Error ? e.name : undefined);
+      d.warn("outbox", nameOf(e));
       await d.admin.from("crm_outbox").update({ send_at: new Date(d.now().getTime() + 10 * MIN).toISOString() }).eq("id", id).eq("status", "queued");      // out of the way of the ones behind it
       return false;
     }

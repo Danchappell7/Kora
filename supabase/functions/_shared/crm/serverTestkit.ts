@@ -31,13 +31,15 @@ class Query implements PromiseLike<{ data: Any; error: Any }> {
   private cols = "*"; private wheres: string[] = []; private orders: string[] = []; private max = 1000; private skip = 0;
   private write: { kind: "insert" | "update" | "delete" | "upsert"; rows?: Any[]; conflict?: string; ignore?: boolean } | null = null;
   private returning = false; private one: "single" | "maybe" | null = null; private counted = false; private head = false;
+  /** what's asked, as supabase-js writes it in the request's address */
+  private address = new URLSearchParams();
   constructor(private table: string, private go: (sql: string) => Promise<Any[]>) {}
-  select(cols = "*", o: { count?: "exact"; head?: boolean } = {}) { this.cols = cols; this.returning = true; this.counted ||= !!o.count; this.head = !!o.head; return this; }
+  select(cols = "*", o: { count?: "exact"; head?: boolean } = {}) { this.cols = cols; this.address.set("select", cols); this.returning = true; this.counted ||= !!o.count; this.head = !!o.head; return this; }
   insert(r: Any) { this.write = { kind: "insert", rows: Array.isArray(r) ? r : [r] }; return this; }
   upsert(r: Any, o: { onConflict?: string; ignoreDuplicates?: boolean } = {}) { this.write = { kind: "upsert", rows: Array.isArray(r) ? r : [r], conflict: o.onConflict, ignore: o.ignoreDuplicates }; return this; }
   update(r: Any, o: { count?: "exact" } = {}) { this.write = { kind: "update", rows: [r] }; this.counted = !!o.count; return this; }
   delete() { this.write = { kind: "delete" }; return this; }
-  private cond(c: string, op: string, v: unknown) { this.wheres.push(`${column(c)} ${OPS[op]} ${lit(v)}`); return this; }
+  private cond(c: string, op: string, v: unknown) { this.address.append(c, `${op}.${v}`); this.wheres.push(`${column(c)} ${OPS[op]} ${lit(v)}`); return this; }
   // PostgREST takes eq(…, null) for the word "null", which matches nothing: is() is the one that finds it
   eq(c: string, v: unknown) { if (v === null || v === undefined) throw new Error(`eq(${c}, ${v}): use is()`); return this.cond(c, "eq", v); }
   neq(c: string, v: unknown) { return this.cond(c, "neq", v); }
@@ -45,11 +47,12 @@ class Query implements PromiseLike<{ data: Any; error: Any }> {
   lte(c: string, v: unknown) { return this.cond(c, "lte", v); }
   gt(c: string, v: unknown) { return this.cond(c, "gt", v); }
   gte(c: string, v: unknown) { return this.cond(c, "gte", v); }
-  in(c: string, vs: unknown[]) { this.wheres.push(vs.length ? `${column(c)} in (${vs.map(lit).join(",")})` : "false"); return this; }
+  in(c: string, vs: unknown[]) { this.address.append(c, `in.(${vs.map((v) => (/[,()]/.test(String(v)) ? `"${v}"` : v)).join(",")})`); this.wheres.push(vs.length ? `${column(c)} in (${vs.map(lit).join(",")})` : "false"); return this; }
   is(c: string, v: null | boolean) { this.wheres.push(`${column(c)} is ${v}`); return this; }
-  not(c: string, op: string, v: unknown) { if (op === "in") { this.wheres.push(`${column(c)} not in (${String(v).slice(1, -1).split(",").map(lit).join(",")})`); return this; } if (op !== "is") throw new Error(`not.${op}`); this.wheres.push(`${column(c)} is not ${v}`); return this; }
+  not(c: string, op: string, v: unknown) { this.address.append(c, `not.${op}.${v}`); if (op === "in") { this.wheres.push(`${column(c)} not in (${String(v).slice(1, -1).split(",").map(lit).join(",")})`); return this; } if (op !== "is") throw new Error(`not.${op}`); this.wheres.push(`${column(c)} is not ${v}`); return this; }
   contains(c: string, v: unknown) { this.wheres.push(`${column(c)} @> ${lit(v)}`); return this; }
   or(s: string) {
+    this.address.append("or", `(${s})`);
     this.wheres.push(`(${s.split(",").map((p) => {
       const [c, op, ...rest] = p.split("."), v = rest.join(".");
       if (op === "is") return `${column(c)} is ${v}`;
@@ -77,6 +80,8 @@ class Query implements PromiseLike<{ data: Any; error: Any }> {
     return `insert into ${t} (${names}) select ${names} from jsonb_populate_recordset(null::${t}, ${json})${conflict}${back}`;
   }
   private async run(): Promise<{ data: Any; error: Any; count?: number }> {
+    // live, the answer to an address of 15,000 characters never arrives, however often it's asked for (one of 7,200 does): see wordChunks()
+    if (this.address.toString().length > 7000) return { data: null, error: { message: "TypeError: error sending request", details: "", hint: "", code: "" } };
     try {
       if (this.counted) {
         // how many there are in all, or were changed, whatever a page holds

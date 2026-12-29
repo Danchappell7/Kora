@@ -22,8 +22,14 @@ export interface Sb { from(table: string): any; rpc(fn: string, args?: Record<st
 export type ErrorCode = CrmErrorCode | "NOT_READY" | "UNKNOWN" | "RECONNECT" | "LIMIT" | "NO_AI" | "UNAUTHORIZED" | "UNAVAILABLE";
 /** What a person is told: a code for the app and a plain sentence. */
 export class CrmFail extends Error {
+  /** the database's own code for what went wrong ("no answer" when it didn't give one): for the log, and for whether it's worth asking again */
+  why?: string;
   constructor(readonly code: ErrorCode, message: string, readonly detail?: Record<string, unknown>) { super(message); this.name = "CrmFail"; }
 }
+/** What went wrong, for the log: codes only, never anyone's words. */
+export const nameOf = (e: unknown): string | undefined => (e instanceof CrmFail ? (e.why ? `${e.code}, ${e.why}` : e.code) : e instanceof Error ? e.name : undefined);
+/** The database had it and wouldn't take it, whatever's in it: asking again won't help. (Not when it couldn't be reached, or was busy) */
+export const refused = (e: unknown): boolean => e instanceof CrmFail && e.code === "UNKNOWN" && /^(2[23]...|54...|PGRST102)$/.test(e.why ?? "");
 export const forbidden = (m = "You don't have access to that.") => new CrmFail("CRM_FORBIDDEN", m);
 export const notFound = (m = "That isn't there any more.") => new CrmFail("CRM_NOT_FOUND", m);
 export const invalid = (m: string) => new CrmFail("CRM_INVALID", m);
@@ -47,7 +53,9 @@ export function dbFail(e: DbError): CrmFail {
   }
   if (missingSchema(e)) return new CrmFail("NOT_READY", "The CRM isn't set up yet. Run Kanbo's database update 0062 first.");
   if (e?.code === "42501") return forbidden();
-  return new CrmFail("UNKNOWN", "Something went wrong. Try again.");
+  const fail = new CrmFail("UNKNOWN", "Something went wrong. Try again.");
+  fail.why = /^\w{1,30}$/.test(e?.code ?? "") ? e!.code! : "no answer";
+  return fail;
 }
 export const missingSchema = (e: DbError) => !!e && (e.code === "42P01" || e.code === "42883" || e.code === "PGRST202" || e.code === "PGRST205" || /does not exist|schema cache|could not find the function/i.test(e.message ?? ""));
 
@@ -99,6 +107,21 @@ export function chunks<T>(xs: readonly T[], size: number): T[][] {
   for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size));
   return out;
 }
+/** How many characters of a request's address a list may take. The answer to one of 15,000 never arrives (it repeats the address, and that's too much
+ *  for the way back); one of 7,000 does. */
+const ADDRESS = 6_000;
+/** The same for words, which can be long (email addresses, the ids Google and Outlook give): at most `size`, and as few as it takes to keep the address short. */
+export function wordChunks(xs: readonly string[], size = 100): string[][] {
+  const out: string[][] = [];
+  let part: string[] = [], n = 0;
+  for (const x of xs) {
+    const long = new URLSearchParams({ x }).toString().length + 9;         // as it's written there, with its comma, and quotes in case
+    if (part.length && (part.length >= size || n + long > ADDRESS)) { out.push(part); part = []; n = 0; }
+    part.push(x); n += long;
+  }
+  if (part.length) out.push(part);
+  return out;
+}
 /** Work through ids in pieces, a few pieces at a time. */
 export async function inParts<T>(xs: readonly T[], size: number, fn: (part: T[]) => Promise<void>, at = 6): Promise<void> {
   const queue = chunks(xs, size);
@@ -126,7 +149,7 @@ export async function loadMembers(admin: Sb, ws: Id): Promise<Member[]> {
   const rows = await run<Record<string, unknown>[]>(admin.from("workspace_members").select("user_id,email,name,role").eq("workspace_id", ws).eq("status", "active")) ?? [];
   const ids = rows.map((r) => r.user_id).filter(isId);
   const profiles = new Map<string, Record<string, unknown>>();
-  for (const part of chunks(ids, 200)) for (const p of await run<Record<string, unknown>[]>(admin.from("profiles").select("id,first_name,last_name,email,avatar_url,approved,suspended").in("id", part)) ?? []) profiles.set(String(p.id), p);
+  for (const part of chunks(ids, 100)) for (const p of await run<Record<string, unknown>[]>(admin.from("profiles").select("id,first_name,last_name,email,avatar_url,approved,suspended").in("id", part)) ?? []) profiles.set(String(p.id), p);
   return rows.flatMap((r) => {
     if (!isId(r.user_id)) return [];
     const p = profiles.get(r.user_id);
@@ -385,7 +408,7 @@ export const entriesOf = (db: Sb, ws: Id, listId: Id, max = POOL_MAX) =>
 export async function recordsWith(db: Sb, ws: Id, attr: Attribute, values: string[]): Promise<Map<string, CrmRecord>> {
   const out = new Map<string, CrmRecord>();
   // the unique index answers this exactly, whoever's record it is
-  for (const part of chunks(unique(values), 100)) {
+  for (const part of wordChunks(unique(values))) {
     const hits = await run<{ value: string; record_id: Id }[]>(db.from("crm_unique").select("value,record_id").eq("attribute_id", attr.id).in("value", part)) ?? [];
     if (!hits.length) continue;
     const recs = await many<CrmRecord>("crm_records", db.from("crm_records").select("*").eq("workspace_id", ws).in("id", unique(hits.map((h) => h.record_id))));

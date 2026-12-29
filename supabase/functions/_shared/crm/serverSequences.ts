@@ -9,7 +9,7 @@
 // version: the people that colleague added wait until they've agreed to it.
 // ============================================================
 import { whoIsWho } from "./serverDirectory.ts";
-import { attrOf, chunks, CrmFail, forbidden, invalid, isAdminOf, isId, levelOf, LiveCtx, loadModel, many, notFound, notice, objectBySlug, one, recordLink, run, stableId, toRow, unique, type Model } from "./serverDb.ts";
+import { attrOf, chunks, CrmFail, forbidden, invalid, isAdminOf, isId, levelOf, LiveCtx, loadModel, many, notFound, notice, objectBySlug, one, recordLink, run, stableId, toRow, unique, wordChunks, type Model } from "./serverDb.ts";
 import { blockedAddresses, CLEARED, mailboxById, queueEmails, withOptOut, type OutboxRow, type SendHooks } from "./serverSend.ts";
 import type { Caller, Deps } from "./server.ts";
 import type { MailMeta } from "./gmail.ts";
@@ -130,7 +130,7 @@ export async function endAndTell(d: Deps, model: Model, list: Enrollment[], stat
 export async function activeEnrollments(d: Deps, ws: Id, by: { emails?: string[]; recordIds?: Id[]; threadIds?: string[]; mailboxId?: Id }): Promise<Enrollment[]> {
   const out = new Map<Id, Enrollment>();
   const add = async (col: string, values: string[], mailboxId?: Id) => {
-    for (const part of chunks(unique(values), 100)) {
+    for (const part of wordChunks(unique(values))) {
       let q = d.admin.from("crm_enrollments").select("*").eq("workspace_id", ws).in("status", live).in(col, part);
       if (mailboxId) q = q.eq("mailbox_id", mailboxId);
       for (const e of await many<Enrollment>("crm_enrollments", q)) out.set(e.id, e);

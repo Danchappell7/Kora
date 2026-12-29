@@ -10,7 +10,7 @@ import { ask } from "./serverAsk.ts";
 import { AiError } from "./ai.ts";
 import { ProviderError } from "./gmail.ts";
 import { NetError } from "./net.ts";
-import { CrmFail, forbidden, inParts, invalid, isId, loadModel, many, run, unique, type ErrorCode, type Sb } from "./serverDb.ts";
+import { CrmFail, forbidden, inParts, invalid, isId, loadModel, many, nameOf, run, unique, type ErrorCode, type Sb } from "./serverDb.ts";
 import { draftEmail, enrichOne, enrichRecords, fillAttribute, followUp, forgetPerson, research, summarizeCall, summarizeRecord } from "./serverAi.ts";
 import { draftWorkflow } from "./serverDraft.ts";
 import { cacheFor, MAIL_ACTIONS, pumpMailboxes, pumpSending, step, type Handler, type Q } from "./serverMail.ts";
@@ -113,7 +113,7 @@ async function dressCompanies(d: Deps, ws: Id | null, cache: SequenceCache, dead
       if (!(await hit(d.admin as never, `crm-look-ups:${x.workspace_id}`, { windowSec: 86_400, max: LOOK_UPS_A_DAY, now: d.now().getTime() })).allowed) { full.add(x.workspace_id); taken--; continue; }
       const [r] = await many<CrmRecord>("crm_records", d.admin.from("crm_records").select("*").eq("id", x.id).limit(1));
       if (!r) continue;
-      const got = await enrichOne(d, await cache.model(x.workspace_id), r, asKanbo(d, x.workspace_id, null), null).catch((e) => { d.warn("company website", e instanceof CrmFail ? e.code : e instanceof Error ? e.name : undefined); return null; });
+      const got = await enrichOne(d, await cache.model(x.workspace_id), r, asKanbo(d, x.workspace_id, null), null).catch((e) => { d.warn("company website", nameOf(e)); return null; });
       await run(d.admin.rpc("crm_svc_looked_up", { p_record: x.id, p_found: !!got }));
       if (got) done++;
     }

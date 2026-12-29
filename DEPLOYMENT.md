@@ -1386,6 +1386,15 @@ there are no new secrets. Everything is in
    If it says `canceling statement due to lock timeout`, somebody was saving at
    that moment and nothing has changed: wait a minute and run it again. Anything
    else: nothing is broken; send me what it says. It's safe to run again.
+
+   **Then start its every-minute job.** Open
+   <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/integrations/cron/jobs>,
+   find **kanbo-crm**, and switch **Active** off and then on again. Supabase's
+   scheduler (pg_cron before 1.6.8) doesn't notice a job that arrives in an update
+   as big as this one until something small changes it. Without this, the CRM only
+   reads email and sends what's due while somebody has it open. Two minutes later,
+   click **kanbo-crm**: there's a new line every minute, each **5 rows**. Do it each
+   time you run this step.
 3. **Open <https://www.kanbo.co.uk/crm>** and follow **Set up your CRM** on Home:
    connect your email (the Gmail you use in Mail is already there to pick),
    bring in a file from Attio or a spreadsheet, and add your first company. If

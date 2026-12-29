@@ -13,7 +13,7 @@ import { AiError, callSummary, clip, emailDraft, fillValues, followUpEmail, reco
 import { betterName, enrichRecord, misnamed, nameOfHost, readSite } from "./enrich.ts";
 import { cellText } from "./filter.ts";
 import {
-  attrOf, chunks, CrmFail, forbidden, invalid, isId, levelOf, LiveCtx, many, notFound, objectBySlug, one, run, sharedTasks, TeamCtx, unique, type Model, type RowPatch, type Sb, type Writer,
+  attrOf, chunks, CrmFail, forbidden, invalid, isId, levelOf, LiveCtx, many, nameOf, notFound, objectBySlug, one, run, sharedTasks, TeamCtx, unique, type Model, type RowPatch, type Sb, type Writer,
 } from "./serverDb.ts";
 import { aiFor, asKanbo, levelOn, mustRead, mustWrite, type Caller, type Deps } from "./server.ts";
 import { workDomain } from "./sync.ts";
@@ -289,7 +289,7 @@ export async function enrichRecords(d: Deps, c: Caller, ids: unknown, deadline: 
     for (let r = queue.shift(); r; r = queue.shift()) {
       if (d.now() >= deadline) { left++; continue; }
       try { if (await enrichOne(d, c.model, r, w, ai, (id) => levelOn(c, id) >= 1)) done++; else skipped++; }
-      catch (e) { skipped++; d.warn("enrich", e instanceof CrmFail ? e.code : e instanceof Error ? e.name : undefined); }
+      catch (e) { skipped++; d.warn("enrich", nameOf(e)); }
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));

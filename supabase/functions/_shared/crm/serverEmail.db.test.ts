@@ -1401,6 +1401,72 @@ describe.skipIf(!hasPglite)("email in the crm function, on the real database", (
       expect(await titles(t)).toEqual(["odd"]);
     }, 60_000);
 
+    /** an invitation from Outlook: its id is 112 characters, and a repeating one's date comes on top */
+    const outlook = (n: number) => `040000008200E00074C5B7101A82E00800000000${n.toString(16).toUpperCase().padStart(16, "0")}0000000000000000100000009F3A61C27B4D4E0FA1B2C3D4E5${n.toString(16).toUpperCase().padStart(6, "0")}`;
+    const invitation = (w: World, n: number, more: object = {}) => {
+      const m = meeting(w, `ev${n}`, 1 + n / 10, { iCalUID: outlook(n), recurringEventId: `series${n}`, ...more });
+      return { ...m, originalStartTime: m.start };
+    };
+
+    it("a calendar full of Outlook's invitations is read to the end, looked over again and kept up with", async () => {
+      const { w, t, d, box, join } = await studio(), COLLEAGUES = { attendees: [{ email: "someone@studio.test", self: true }] };
+      for (let n = 0; n < 260; n++) box.events.push(invitation(w, n, n % 2 ? COLLEAGUES : {}));
+      const m = await join();
+      w.pass(5 * MIN); await tick(d);
+      expect((await titles(t)).length).toBe(130);
+      const first = await kept(m.id);
+      expect([first.state.phase, first.state.failures, !!first.state.calendar.sweptAt, !!first.at, w.warnings]).toEqual(["live", 0, true, true, []]);
+      // half a day later, every one of them is looked up again: one has moved, and the rest of the year has been cleared
+      w.pass(13 * HOUR); box.events[0].summary = "Moved"; box.events.splice(20); await tick(d);
+      expect([(await titles(t)).length, (await titles(t))[0], w.warnings]).toEqual([10, "Moved", []]);
+      expect(Date.parse((await kept(m.id)).state.calendar.sweptAt)).toBeGreaterThan(Date.parse(first.state.calendar.sweptAt));
+    }, 60_000);
+
+    it("a teammate's copies of the same emails are found again, however long their ids", async () => {
+      const { w, t, d, own, join, box } = await studio(), bob = await own("bob"), LONG = "x".repeat(110);
+      for (let n = 0; n < 150; n++) for (const b of [box, bob.box]) b.add({ from: "jane@acme.com", to: `${box.address}, ${bob.box.address}`, subject: `Note ${n}`, messageId: `<${LONG}.${n}@mail.example.com>`, at: new Date(w.time - (n + 1) * HOUR) });
+      box.add({ from: box.address, to: "jane@acme.com", subject: "Hello", at: new Date(w.time - 200 * HOUR) });
+      await join(); await join({}, "bob", bob.account);
+      for (let i = 0; i < 4; i++) { w.pass(5 * MIN); await tick(d); }
+      expect(await rows("select phase, n from (select s.state ->> 'phase' as phase, count(*)::int as n from crm_mailbox_state s join crm_mailboxes b on b.id = s.mailbox_id where b.workspace_id = $1::uuid group by 1) x", t.ws)).toEqual([{ phase: "live", n: 2 }]);
+      expect(await rows("select count(*)::int as n from crm_interactions where workspace_id = $1::uuid and title like 'Note %'", t.ws)).toEqual([{ n: 150 }]);
+      expect(w.warnings).toEqual([]);
+    }, 60_000);
+
+    it("one email or meeting the database won't take is left out, and the rest are kept", async () => {
+      const { w, t, d, box, join } = await studio();
+      await pg.query("alter table crm_interactions add constraint zz_odd check (title is distinct from 'Odd') not valid");
+      try {
+        box.add({ from: box.address, to: "jane@acme.com", subject: "Hello", at: new Date(w.time - 200 * HOUR) });
+        for (let n = 0; n < 40; n++) box.add({ from: "jane@acme.com", to: box.address, subject: n === 17 ? "Odd" : `Note ${n}`, at: new Date(w.time - (n + 1) * HOUR) });
+        for (let n = 0; n < 12; n++) box.events.push(meeting(w, n === 5 ? "Odd" : `Call ${n}`, n + 1));
+        const m = await join(); w.pass(5 * MIN); await tick(d);
+        expect(await rows("select kind, count(*)::int as n from crm_interactions where workspace_id = $1::uuid group by 1 order by 1", t.ws)).toEqual([{ kind: "email", n: 40 }, { kind: "meeting", n: 11 }]);
+        expect([...new Set(w.warnings)]).toEqual(["meetings left out (1, UNKNOWN, 23514)", "emails left out (1, UNKNOWN, 23514)"]);      // (come across again: again)
+        const now = await kept(m.id);
+        expect([now.state.phase, now.state.failures, !!now.at, now.error]).toEqual(["live", 0, true, null]);
+        // one on its own, as new email mostly comes, doesn't hold the next up either
+        box.add({ from: "jane@acme.com", to: box.address, subject: "Odd", at: new Date(w.time) }); w.pass(5 * MIN); await tick(d);
+        box.add({ from: "jane@acme.com", to: box.address, subject: "News", at: new Date(w.time) }); w.pass(5 * MIN); await tick(d);
+        expect(await rows("select title from crm_interactions where workspace_id = $1::uuid and kind = 'email' order by at desc limit 1", t.ws)).toEqual([{ title: "News" }]);
+      } finally { await pg.query("alter table crm_interactions drop constraint zz_odd"); }
+    }, 60_000);
+
+    it("when the database takes none of a good many, nothing is passed over: they're there once it does", async () => {
+      const { w, t, d, box, join } = await studio(), emails = async () => (await rows("select count(*)::int as n from crm_interactions where workspace_id = $1::uuid and title like 'Note %'", t.ws))[0].n;
+      box.add({ from: box.address, to: "jane@acme.com", subject: "Hello", at: new Date(w.time - 200 * HOUR) });
+      const m = await join(); w.pass(5 * MIN); await tick(d);
+      expect((await kept(m.id)).state.phase).toBe("live");
+      await pg.query("alter table crm_interactions add constraint zz_none check (title not like 'Note %') not valid");
+      try {
+        for (let n = 0; n < 20; n++) box.add({ from: "jane@acme.com", to: box.address, subject: `Note ${n}`, at: new Date(w.time - n * MIN) });
+        w.pass(5 * MIN); await tick(d);
+        expect([await emails(), (await kept(m.id)).state.failures, w.warnings]).toEqual([0, 1, ["sync (UNKNOWN, 23514)"]]);
+      } finally { await pg.query("alter table crm_interactions drop constraint zz_none"); }
+      w.pass(5 * MIN); await tick(d);
+      expect([await emails(), (await kept(m.id)).state.failures]).toEqual([20, 0]);
+    }, 60_000);
+
     it("one that was never allowed is let go too, but not because Google was busy", async () => {
       const refusal = (reason: string) => ({ error: { code: 403, errors: [{ reason }] } });
       for (const [reason, stays] of [["insufficientPermissions", false], ["userRateLimitExceeded", true], ["quotaExceeded", true]] as const) {
