@@ -194,13 +194,19 @@ describe("project identity", () => {
     expect(bodyOf(".kpcover::before")).toMatch(/opacity:\s*var\(--spec-cover-grain/);
   });
 
-  it("the tile is a rounded square at 25% of its size, for every size", () => {
-    const sizes: Array<[string, number]> = [[".kptile", 20], ...[16, 28, 44, 64].map((n) => [`.kptile[data-size="${n}"]`, n] as [string, number])];
+  it("the tile is a square with corners at a quarter of its size, for every size", () => {
+    const sizes: Array<[string, number]> = [[".kptile", 20], ...[16, 18, 28, 44, 64].map((n) => [`.kptile[data-size="${n}"]`, n] as [string, number])];
     for (const [sel, n] of sizes) {
       const body = bodyOf(sel);
       expect(body, sel).toMatch(new RegExp(`width:\\s*${n}px`));
-      expect(body, sel).toMatch(new RegExp(`border-radius:\\s*${n / 4}px`));
+      expect(body, sel).toMatch(new RegExp(`border-radius:\\s*${Math.round(n / 4)}px`));
     }
+  });
+
+  it("an emoji stands on its own, with no box round it; an initial is white on the project's solid colour", () => {
+    const boxed = all.filter(([sels, body]) => sels.some((s) => /\.kptile/.test(s)) && /(?:^|[;\s])(?:background|border|box-shadow|outline)\s*:/.test(body)).flatMap(([sels]) => sels);
+    for (const s of boxed) expect(s, s).toMatch(/\[data-glyph="initial"\]|\[data-empty="true"\]/);
+    expect(bodyOf('.kptile[data-glyph="initial"]')).toMatch(/background:\s*var\(--p-solid\);\s*color:\s*oklch\(1 0 0\)/);
   });
 
   it("only an interactive chip washes in the project's tint", () => {

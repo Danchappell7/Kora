@@ -10,7 +10,7 @@
    in `project.emoji`.
    ============================================================ */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Button, ProjectCover, Sheet, SPECTRUM, projectIdentity, projectSpectrum, spectrumColor, type SpectrumKey } from "../primitives";
+import { Button, ProjectCover, Sheet, SPECTRUM, projectSpectrum, spectrumColor, type SpectrumKey } from "../primitives";
 import { firstGrapheme, projectGlyph } from "../../lib/projectIdentity";
 import type { Project } from "../../data/types";
 import "./projects.css";
@@ -96,8 +96,7 @@ export function IdentityFields({ name, emoji, color, onEmoji, onColor }: {
             const on = s.key === current;
             return (
               <button key={s.key} ref={(el) => { swatchRefs.current[i] = el; }} type="button" role="radio" aria-checked={on}
-                tabIndex={on ? 0 : -1} aria-label={s.name} title={s.name} className="kpj-idf-hue kp"
-                style={projectIdentity({ id: s.key, color: spectrumColor(s.key) }).style}
+                tabIndex={on ? 0 : -1} aria-label={s.name} title={s.name} className="kpj-idf-hue" data-spectrum={s.key}
                 onClick={() => onColor(spectrumColor(s.key))} onKeyDown={(e) => onSwatchKey(e, i)} />
             );
           })}

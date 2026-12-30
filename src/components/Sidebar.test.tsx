@@ -148,10 +148,10 @@ describe("Sidebar project actions", () => {
     expect(screen.getByRole("button", { name: "Pin project Q4 Launch" })).toBeInTheDocument();
   });
 
-  it("wears each project's identity: a 20px tile (its emoji); the open one is grey like any page you're on", () => {
+  it("wears each project's identity: its emoji, 18px as in the CRM's sidebar; the open one is grey like any page you're on", () => {
     renderSidebar({ route: { view: "project", projectId: "p-launch" }, myRole: "owner" });
     const row = screen.getByRole("button", { name: /^Q4 Launch/ });
-    expect(row.querySelector(".kptile[data-size='20']")?.textContent).toBe("🚀");
+    expect(row.querySelector(".kptile[data-size='18']")?.textContent).toBe("🚀");
     expect(row).toHaveClass("kp");
     expect(row.style.getPropertyValue("--p-h")).toMatch(/^\d+$/);
     expect(row.querySelector(".kpdot")).toBeNull();

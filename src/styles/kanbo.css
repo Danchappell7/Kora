@@ -157,9 +157,9 @@
 
   /* project spectrum: twelve hues (lib/projectIdentity.ts SPECTRUM) at ONE lightness per
      theme; a `.kp` element sets --p-h and gets --p-fill / --p-ink / --p-tint / --p-cover */
-  --spec-fill-l: 0.62; --spec-fill-c: 0.16;    /* marks: tile rings, block edges, the Daybeam (≥ 3:1 on every surface) */
-  --spec-ink-l: 0.41;  --spec-ink-c: 0.12;     /* initials, project-coloured text (≥ 4.5:1 on its tint and every surface) */
-  --spec-tint: 14%;                            /* the fill mixed in oklab over --bg-raised: tiles, Today blocks, chip hover */
+  --spec-fill-l: 0.62; --spec-fill-c: 0.16;    /* marks: block edges, the Daybeam, active bars (≥ 3:1 on every surface) */
+  --spec-ink-l: 0.41;  --spec-ink-c: 0.12;     /* project-coloured text (≥ 4.5:1 on its tint and every surface) */
+  --spec-tint: 14%;                            /* the fill mixed in oklab over --bg-raised: Today blocks, chip hover */
   --spec-cover-a-l: 0.68; --spec-cover-a-c: 0.15;  /* cover field: the hue… */
   --spec-cover-b-l: 0.8;  --spec-cover-b-c: 0.09;  /* …into its neighbour (H+24), softer */
   --spec-cover-hi-l: 0.92; --spec-cover-hi-c: 0.05; /* top-left light */
@@ -1227,31 +1227,47 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
   --p-cover: radial-gradient(120% 160% at 0% 0%, oklch(var(--spec-cover-hi-l, 0.92) calc(var(--spec-cover-hi-c, 0.05) * var(--p-fc, 1)) var(--p-h, 270)), transparent 62%), linear-gradient(118deg, oklch(calc(var(--spec-cover-a-l, 0.68) + var(--p-cl, 0)) calc(var(--spec-cover-a-c, 0.15) * var(--p-fc, 1)) var(--p-h, 270)), oklch(calc(var(--spec-cover-b-l, 0.8) + var(--p-cl, 0)) calc(var(--spec-cover-b-c, 0.09) * var(--p-fc, 1)) calc(var(--p-h, 270) + 24)));
 }
 
-/* ProjectTile: the emoji (or initial) on the project's tint, a 35% ring of its
-   fill; radius 25% of the size */
+/* ProjectTile: the project's emoji as it is, nothing round it. Without one, its
+   initial in white on the project's own solid colour; radius 25% of the size.
+   (--kpt-e: how big the emoji looks; --kpt-l: the letter's size) */
 .kptile {
-  display: inline-grid; place-items: center; flex-shrink: 0; position: relative; overflow: hidden;
-  width: 20px; height: 20px; border-radius: 5px;
-  background: var(--p-tint);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--p-fill) 35%, transparent);
-  color: var(--p-ink);
-  font: 400 12px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--font-ui);
+  --kpt-e: 17px; --kpt-l: 12px; --kpt-s: 0.8;
+  display: inline-grid; place-items: center; flex-shrink: 0; position: relative;
+  width: 20px; height: 20px; border-radius: 5px; color: var(--p-ink);
+  font: 400 calc(var(--kpt-e) * var(--kpt-s))/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--font-ui);
   text-align: center; vertical-align: middle; user-select: none; -webkit-user-select: none;
 }
-.kptile[data-size="16"] { width: 16px; height: 16px; border-radius: 4px; font-size: 10px; }
-.kptile[data-size="28"] { width: 28px; height: 28px; border-radius: 7px; font-size: 16px; }
-.kptile[data-size="44"] { width: 44px; height: 44px; border-radius: 11px; font-size: 25px; }
-.kptile[data-size="64"] { width: 64px; height: 64px; border-radius: 16px; font-size: 36px; }
-.kptile[data-glyph="initial"] { font-family: var(--font-ui); font-weight: 600; font-size: 11px; letter-spacing: 0; }
-.kptile[data-glyph="initial"][data-size="16"] { font-size: 10px; }
-.kptile[data-glyph="initial"][data-size="28"] { font-size: 14px; }
-.kptile[data-glyph="initial"][data-size="44"] { font-size: 20px; font-family: var(--font-head); }
-.kptile[data-glyph="initial"][data-size="64"] { font-size: 28px; font-family: var(--font-head); }
-.kptile[data-empty="true"] { background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hairline); }
-/* the tile that sits on a cover's bottom edge: a 4px ring of the surface below, lifted */
-.kptile[data-ring="true"] {
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--p-fill) 35%, transparent), 0 0 0 4px var(--kpt-ring, var(--bg)), 0 6px 16px -10px oklch(0.2 0.006 265 / 0.3);
+.kptile[data-size="16"] { width: 16px; height: 16px; border-radius: 4px; --kpt-e: 14px; --kpt-l: 10px; }
+.kptile[data-size="18"] { width: 18px; height: 18px; border-radius: 5px; --kpt-e: 16px; --kpt-l: 11px; }
+.kptile[data-size="28"] { width: 28px; height: 28px; border-radius: 7px; --kpt-e: 23px; --kpt-l: 15px; }
+.kptile[data-size="44"] { width: 44px; height: 44px; border-radius: 11px; --kpt-e: 38px; --kpt-l: 22px; --kpt-s: 0.9; }
+.kptile[data-size="64"] { width: 64px; height: 64px; border-radius: 16px; --kpt-e: 56px; --kpt-l: 30px; --kpt-s: 0.9; }
+/* A small emoji is drawn a fifth bigger than its font size (hence --kpt-s), and on a sharp Apple screen to the left of
+   its own middle. A big one is neither, so on sharp screens it's set at twice the size and shown at half. (1.4em: other
+   systems' emoji are wider than they're tall) */
+@media (min-resolution: 1.5dppx) {
+  .kptile-e { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 1.4em; height: 1em; font-size: calc(var(--kpt-e) * 2); line-height: 1; translate: -50% -50%; scale: 0.5; }
 }
+.kptile[data-glyph="initial"] { background: var(--p-solid); color: oklch(1 0 0); font: 600 var(--kpt-l)/1 var(--font-ui); }
+.kptile[data-empty="true"] { background: var(--fill-2); }
+/* on a cover's bottom edge: an emoji fills its place, so it starts where the words under it do; an initial's tile gets
+   a 4px ring of the surface below */
+.kptile[data-ring="true"][data-size="44"] { --kpt-e: 44px; }
+.kptile[data-ring="true"][data-size="64"] { --kpt-e: 64px; }
+.kptile[data-glyph="initial"][data-ring="true"] { box-shadow: 0 0 0 4px var(--kpt-ring, var(--bg)); }
+/* the solid colours: white on each is 3.2:1 or better, the same in both themes. Eight are the CRM's (crm/kit/kit.css) */
+[data-spectrum="iris"] { --p-solid: oklch(0.585 0.215 272); }
+[data-spectrum="violet"] { --p-solid: oklch(0.578 0.231 286); }
+[data-spectrum="orchid"] { --p-solid: oklch(0.61 0.225 320); }
+[data-spectrum="rose"] { --p-solid: oklch(0.625 0.225 355); }
+[data-spectrum="coral"] { --p-solid: oklch(0.61 0.215 25); }
+[data-spectrum="tangerine"] { --p-solid: oklch(0.655 0.188 46); }
+[data-spectrum="amber"] { --p-solid: oklch(0.655 0.134 74); }
+[data-spectrum="citron"] { --p-solid: oklch(0.615 0.137 118); }
+[data-spectrum="jade"] { --p-solid: oklch(0.63 0.158 154); }
+[data-spectrum="lagoon"] { --p-solid: oklch(0.625 0.105 190); }
+[data-spectrum="sky"] { --p-solid: oklch(0.625 0.125 232); }
+[data-spectrum="cobalt"] { --p-solid: oklch(0.573 0.21 261); }
 
 /* ProjectChip: tile 16 + name in --ink-2; an interactive chip washes in the project's tint */
 .kpchip {

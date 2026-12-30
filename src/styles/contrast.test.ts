@@ -253,11 +253,11 @@ describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
     const ids = SPECTRUM.map((sp) => ({ sp, id: projectIdentity({ id: `p-${sp.key}`, color: spectrumColor(sp.key) }) }));
     const raised = bgs.raised;
 
-    it("the fill (tile rings, block edges, the Daybeam, active bars) is ≥ 3:1 on every surface", () => {
+    it("the fill (block edges, the Daybeam, active bars) is ≥ 3:1 on every surface", () => {
       for (const { sp, id } of ids) expect(worst(color(resolve(id.fill, t)), bgs), sp.name).toBeGreaterThanOrEqual(3);
     });
 
-    it("the ink (initials, project-coloured text) is ≥ 4.5:1 on its own tint and on every surface", () => {
+    it("the ink (project-coloured text) is ≥ 4.5:1 on its own tint and on every surface", () => {
       for (const { sp, id } of ids) {
         const ink = color(resolve(id.ink, t)), tint = color(resolve(id.tint, t));
         expect(contrast(ink, tint), `${sp.name} ink on tint`).toBeGreaterThanOrEqual(4.5);
@@ -340,6 +340,22 @@ it("the CRM's tiles: the white sign on each of the nine colours is ≥ 3:1, and 
     expect(contrast(parseColor("oklch(1 0 0)")!, parseColor(c)!), c).toBeGreaterThanOrEqual(3.2);
     expect(Math.abs(rgbToOklch(parseColor(c)!).c - +chroma), c).toBeLessThan(0.004);
   }
+});
+
+/* A project without an emoji: its initial in white on a solid colour, the same in both themes; the colours to pick from are the same twelve. */
+it("a project's initial: white on each of the twelve colours is ≥ 3:1, each stands out on every surface, and eight are the CRM's own", () => {
+  const solids = new Map([...css.matchAll(/\[data-spectrum="(\w+)"\] \{ --p-solid: (oklch\(([\d.]+) ([\d.]+) [\d.]+\)); \}/g)].map(([, key, c, , chroma]) => [key, { c, chroma: +chroma }]));
+  expect([...solids.keys()].sort()).toEqual(SPECTRUM.map((s) => s.key).sort());
+  for (const [key, { c, chroma }] of solids) {
+    expect(contrast(parseColor("oklch(1 0 0)")!, parseColor(c)!), key).toBeGreaterThanOrEqual(3.2);
+    expect(Math.abs(rgbToOklch(parseColor(c)!).c - chroma), key).toBeLessThan(0.004);
+    for (const theme of ["light", "dark"] as const) {
+      const t = tokens(theme);
+      for (const bg of ["--bg", "--bg-deep", "--surface", "--surface-raised"]) expect(contrast(parseColor(c)!, parseColor(resolve(t[bg], t))!), `${key} on ${theme} ${bg}`).toBeGreaterThanOrEqual(2.9);
+    }
+  }
+  const kit = readFileSync(`${cwd()}/src/crm/kit/kit.css`, "utf8"), theirs = new Set([...kit.matchAll(/--kck-solid: (oklch\([^)]+\));/g)].map((m) => m[1]));
+  expect([...solids.values()].filter((s) => theirs.has(s.c))).toHaveLength(8);
 });
 
 /* The amber notice in Settings › Developers: "This isn't switched on yet" (everyone sees it from the

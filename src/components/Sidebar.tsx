@@ -48,11 +48,11 @@ main[tabindex="-1"]:focus { outline: none; }
   width: var(--sidebar-w, 232px); height: 100%; background: var(--bg-deep); box-shadow: inset -1px 0 0 var(--hairline);
   color: var(--ink); font-family: var(--font-ui, var(--font-display));
 }
-.ksb-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 12px 10px 16px; }
+.ksb-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 12px 8px 16px; }
 
 /* workspace switcher (44px) */
 .ksb-ws {
-  display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 8px 0 6px;
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 8px;
   border: 0; border-radius: var(--r-md, 8px); background: transparent; color: var(--ink); cursor: pointer; text-align: left;
   transition: background-color var(--d-1, 90ms) var(--ease);
 }
@@ -98,22 +98,23 @@ main[tabindex="-1"]:focus { outline: none; }
 .ksb-search > svg { color: var(--icon-quiet, var(--ink-4)); }
 
 /* places */
-.ksb-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.ksb-nav { display: flex; flex-direction: column; gap: 1px; margin-top: 8px; }
 .ksb .ksection { min-height: 0; padding: 16px 8px 4px; }
 .ksb .ksection-action { margin: -6px -4px -6px auto; }
 .ksb .knav {
-  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 8px;
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 8px;
   border: 0; border-radius: var(--r-sm, 6px); background: transparent; box-shadow: none; cursor: pointer; text-align: left;
-  font: 500 14px/20px var(--font-ui, var(--font-display)); color: var(--ink);
+  font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
   transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
 .ksb .knav:hover { background: var(--fill-1); color: var(--ink); }
-.ksb .knav-ico { flex-shrink: 0; color: var(--ink-3); transition: color var(--d-1, 90ms) var(--ease); }
+/* every row's sign sits in the middle of 18px, so all the words start on one line, as in the CRM's sidebar */
+.ksb .knav-ico { flex-shrink: 0; margin: 0 1px; color: var(--ink-3); transition: color var(--d-1, 90ms) var(--ease); }
 .ksb .knav:hover .knav-ico { color: var(--ink-2); }
 /* the page you're on: a grey fill, flat (no card, no shadow, the same weight, so nothing shifts as you move) */
 .ksb .knav[data-active="true"], .ksb .kproj[data-active="true"] { background: var(--fill-2); color: var(--ink); }
 .ksb .knav[data-active="true"] .knav-ico { color: var(--accent-text, var(--accent)); }
-.ksb .knav[data-nested] { height: 28px; gap: 8px; padding-left: 32px; font-size: 13px; }
+.ksb .knav[data-nested] { height: 28px; gap: 8px; padding-left: 36px; }
 .knav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .knav-count { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .knav-count[data-tone="signal"] { color: var(--signal, var(--st-blocked)); font-weight: 600; }
@@ -147,13 +148,13 @@ main[tabindex="-1"]:focus { outline: none; }
 /* projects */
 .ksb-projects { margin-top: 4px; }
 .ksb .kproj {
-  display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 8px 0 6px;
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 8px;
   border: 0; border-radius: var(--r-sm, 6px); background: transparent; box-shadow: none; cursor: pointer; text-align: left;
   font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
   transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
 .ksb .kproj:hover { color: var(--ink); }
-.kproj-list { display: flex; flex-direction: column; gap: 2px; }
+.kproj-list { display: flex; flex-direction: column; gap: 1px; }
 .kproj-item { position: relative; display: flex; align-items: center; border-radius: var(--r-sm, 6px); }
 .kproj-item > .kproj { flex: 1; min-width: 0; }
 .kproj-item:hover > .kproj { padding-right: var(--kacts, 86px); }
@@ -172,22 +173,20 @@ main[tabindex="-1"]:focus { outline: none; }
 .kproj-act:hover { color: var(--ink); background: var(--fill-2, color-mix(in oklch, var(--ink) 8%, transparent)); }
 .kproj-act[data-on="true"] { color: var(--accent-text, var(--accent)); }
 .kproj-act[data-kind="delete"]:hover { color: var(--signal, var(--st-blocked)); background: color-mix(in oklch, var(--signal, var(--st-blocked)) 12%, transparent); }
+/* what follows the projects (all of them, the archived ones, the bin): rows like theirs, a little quieter */
 .ksb-quiet {
-  display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-sm, 6px);
-  background: transparent; color: var(--ink-3); cursor: pointer; text-align: left; font: 500 12px/16px var(--font-ui, var(--font-display));
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; margin-top: 1px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px);
+  background: transparent; color: var(--ink-2); cursor: pointer; text-align: left; font: 500 13px/20px var(--font-ui, var(--font-display));
   transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
-.ksb-quiet:hover { background: var(--fill-1); color: var(--ink-2); }
+.ksb-quiet:hover { background: var(--fill-1); color: var(--ink); }
 .ksb-quiet[aria-current="page"] { background: var(--fill-2); color: var(--ink); }
-.ksb-quiet > svg { flex-shrink: 0; color: var(--icon-quiet, var(--ink-4)); }
-.ksb-all { margin-top: 2px; padding-left: 12px; color: var(--accent-text, var(--accent)); }
-.ksb-all:hover { color: var(--accent-text, var(--accent)); }
-.ksb-all > svg { color: currentColor; transition: translate var(--d-1, 90ms) var(--ease); }
-.ksb-all:hover > svg { translate: 2px 0; }
-.ksb-empty { margin: 0; padding: 4px 8px 8px 12px; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.ksb-quiet > svg { flex-shrink: 0; margin: 0 1px; color: var(--ink-3); }
+.ksb-quiet > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ksb-empty { margin: 0; padding: 4px 8px 8px; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .ksb-link { padding: 0; border: 0; background: none; font: inherit; color: var(--accent-text, var(--accent)); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in oklch, currentColor 40%, transparent); text-underline-offset: 3px; }
 .ksb-link:hover { text-decoration-color: currentColor; }
-.ksb-arch-row { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 2px 0 8px; }
+.ksb-arch-row { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 2px 0 8px; }
 .ksb-arch-row > .kptile { opacity: 0.7; }
 .ksb-arch-row > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 
@@ -243,8 +242,7 @@ main[tabindex="-1"]:focus { outline: none; }
   .ksb-search { display: flex; }
   .ksb .knav { height: 40px; font-size: 15px; }
   .ksb .knav[data-nested] { height: 36px; font-size: 14px; }
-  .ksb .kproj { height: 36px; font-size: 14px; }
-  .ksb-quiet { height: 36px; }
+  .ksb .kproj, .ksb-quiet { height: 40px; font-size: 15px; }
   .ksb-foot { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
 }
 
@@ -268,8 +266,7 @@ main[tabindex="-1"]:focus { outline: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ksb-ws-chev, .ksb-all > svg, .ksb .knav, .ksb .kproj { transition: none !important; }
-  .ksb-all:hover > svg { translate: none; }
+  .ksb-ws-chev, .ksb .knav, .ksb .kproj, .ksb-quiet { transition: none !important; }
 }
 `;
 
@@ -308,7 +305,7 @@ function ProjectRow({ p, active, count, isPinned, archivable, deletable, onOpen,
     <div role="listitem" className="kproj-item" style={{ "--kacts": `${reserve}px` } as CSSProperties} {...drop.bind}
       data-drop-ready={drop.canDrop && !drop.isOver ? "" : undefined}>
       <button type="button" onClick={onOpen} {...prefetchProps({ view: "project", projectId: p.id })} className="kproj kp" style={projectIdentity(p).style} data-active={active || undefined} aria-current={active ? "page" : undefined}>
-        <ProjectTile project={p} size={20} />
+        <ProjectTile project={p} size={18} />
         <span className="truncate kproj-name">{p.name}</span>
         {/* 0058: Members only and Private, where project access is on */}
         <ProjectLock project={p} size={11} />
@@ -881,26 +878,24 @@ export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, 
             </div>
           )}
           {visibleProjects.length > 0 && (
-            <button type="button" className="ksb-quiet ksb-all" onClick={() => setRoute({ view: "projects" })} {...prefetchProps({ view: "projects" })}>
+            <button type="button" className="ksb-quiet" onClick={() => setRoute({ view: "projects" })} {...prefetchProps({ view: "projects" })}>
+              <Icon name="layers" size={16} sw={1.75} />
               <span>All projects</span>
-              <Icon name="arrowRight" size={14} sw={2} />
-              {visibleProjects.length > listedProjects.length && (
-                <span className="mono" style={{ marginLeft: "auto", fontSize: 11, fontWeight: 500, color: "var(--ink-3)" }}>{visibleProjects.length}</span>
-              )}
+              {visibleProjects.length > listedProjects.length && <span className="kproj-n">{visibleProjects.length}</span>}
             </button>
           )}
 
           {/* archived projects */}
           {archivedProjects.length > 0 && (
-            <div style={{ marginTop: 2 }}>
+            <div>
               <button type="button" className="ksb-quiet" onClick={() => setArchivedOpen((v) => !v)} aria-expanded={archivedOpen}>
-                <Icon name="chevronRight" size={14} sw={1.75} style={{ transform: archivedOpen ? "rotate(90deg)" : "none", transition: "transform var(--d-2, 160ms) var(--ease)" }} />
-                <span style={{ flex: 1 }}>Archived</span>
-                <span className="mono" style={{ fontSize: 11, fontWeight: 500 }}>{archivedProjects.length}</span>
+                <Icon name="chevronRight" size={16} sw={1.75} style={{ transform: archivedOpen ? "rotate(90deg)" : "none", transition: "transform var(--d-2, 160ms) var(--ease)" }} />
+                <span>Archived</span>
+                <span className="kproj-n">{archivedProjects.length}</span>
               </button>
               <Collapse open={archivedOpen}>{archivedProjects.map((p) => (
                 <div key={p.id} className="ksb-arch-row">
-                  <ProjectTile project={p} size={16} />
+                  <ProjectTile project={p} size={18} />
                   <span>{p.name}</span>
                   {onRestoreProject && canArchive(p) && (
                     <IconButton size="sm" icon="refresh" label={`Restore project ${p.name}`} onClick={(e) => { e.stopPropagation(); onRestoreProject(p.id); }} />
@@ -912,8 +907,8 @@ export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, 
 
           {/* 0047: deleted tasks and projects wait here for 30 days */}
           <button type="button" className="ksb-quiet" onClick={() => setRoute({ view: "bin" })} {...prefetchProps({ view: "bin" })} aria-current={route.view === "bin" ? "page" : undefined}>
-            <Icon name="trash" size={14} sw={1.75} />
-            <span style={{ flex: 1 }}>Recycle bin</span>
+            <Icon name="trash" size={16} sw={1.75} />
+            <span>Recycle bin</span>
           </button>
         </div>
       </div>

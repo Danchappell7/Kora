@@ -133,11 +133,11 @@ export interface ProjectIdentity {
   key: SpectrumKey;
   /** the spectrum colour's name ("Jade"), not the project's */
   name: string;
-  /** marks: tile rings, block edges, the Daybeam, active bars (≥ 3:1 on every surface) */
+  /** marks: block edges, the Daybeam, active bars (≥ 3:1 on every surface) */
   fill: string;
-  /** project-coloured text and tile initials (≥ 4.5:1 on its tint and on every surface) */
+  /** project-coloured text (≥ 4.5:1 on its tint and on every surface) */
   ink: string;
-  /** the project's wash: tiles, Today blocks, hovered chips (opaque, mixed over --bg-raised) */
+  /** the project's wash: Today blocks, hovered chips (opaque, mixed over --bg-raised) */
   tint: string;
   /** the cover's colour field (ProjectCover adds the light sweep, grain and scrim) */
   cover: string;

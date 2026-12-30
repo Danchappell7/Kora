@@ -12,7 +12,7 @@ import { projectGlyph, projectIdentity, type ProjectIdentityInput } from "../../
 
 /** A project, or nothing (a deleted or unknown project renders a neutral mark). */
 export type ProjectLike = ProjectIdentityInput | null | undefined;
-export type ProjectTileSize = 16 | 20 | 28 | 44 | 64;
+export type ProjectTileSize = 16 | 18 | 20 | 28 | 44 | 64;
 
 const cx = (...xs: Array<string | false | null | undefined>) => xs.filter(Boolean).join(" ");
 
@@ -20,17 +20,18 @@ const cx = (...xs: Array<string | false | null | undefined>) => xs.filter(Boolea
 
 export interface ProjectTileProps {
   project: ProjectLike;
-  /** 16 (chips, rows) · 20 (sidebar) · 28 · 44 (directory cards) · 64 (project page). Default 20. */
+  /** 16 (chips, rows) · 18 (sidebar, as in the CRM's) · 20 · 28 · 44 (directory cards) · 64 (project page). Default 20. */
   size?: ProjectTileSize;
   /** Decorative by default: the name always sits beside it. A title makes it an image named by the title. */
   title?: string;
-  /** Draws a 4px ring of the surface below (and a soft lift): for the tile that overlaps a cover's edge. */
+  /** It overlaps a cover's edge: an initial's tile gets a 4px ring of the surface below (an emoji has no edge to ring). */
   ring?: boolean;
   className?: string;
   style?: CSSProperties;
 }
 
-/** The project's emoji (or the initial of its name, in its ink) on its tint, a rounded square at 25% radius. */
+/** The project's emoji as it is, with nothing round it; without one, the initial of its name in white on its own
+ *  solid colour, a rounded square at 25% radius (the CRM's tiles are drawn the same way). */
 export function ProjectTile({ project, size = 20, title, ring, className, style }: ProjectTileProps) {
   const glyph = projectGlyph(project);
   const id = project ? projectIdentity(project) : null;
@@ -48,7 +49,7 @@ export function ProjectTile({ project, size = 20, title, ring, className, style 
       title={title}
       style={id ? { ...id.style, ...style } : style}
     >
-      {project && glyph.text}
+      {project && (glyph.kind === "emoji" ? <span className="kptile-e">{glyph.text}</span> : glyph.text)}
     </span>
   );
 }

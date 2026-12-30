@@ -19,10 +19,11 @@ describe("primitives index", () => {
 });
 
 describe("ProjectTile", () => {
-  it("shows the emoji on the project's hue, decorative by default (the name always sits beside it)", () => {
+  it("shows the project's emoji, decorative by default (the name always sits beside it)", () => {
     const { container } = render(<ProjectTile project={LAUNCH} size={28} />);
     const tile = container.querySelector(".kptile")!;
     expect(tile).toHaveTextContent("🚀");
+    expect(tile.querySelector(".kptile-e")).toHaveTextContent("🚀"); // what kanbo.css draws at twice the size on a sharp screen
     expect(tile).toHaveAttribute("aria-hidden", "true");
     expect(tile).toHaveClass("kp");
     expect(tile).toHaveAttribute("data-size", "28");
@@ -38,6 +39,8 @@ describe("ProjectTile", () => {
     expect(tile).toHaveAttribute("data-size", "20");
     expect(tile).toHaveAttribute("data-glyph", "initial");
     expect(tile).toHaveTextContent(/^Q$/);
+    expect(tile).toHaveAttribute("data-spectrum", "jade"); // its solid colour hangs on this
+    expect(tile.querySelector(".kptile-e")).toBeNull();
     expect(hueOf(tile)).toBe("158");
   });
 
