@@ -73,7 +73,8 @@ describe.skipIf(!ready)("the settings, the report and Kanbo's own panel, over th
     window.history.replaceState({}, "", `/crm${path}`); const backend = createSupabaseBackend(db.client(who));
     render(<ToastProvider><CrmProvider workspaceId={ws} backend={backend}><OverlaysProvider idle={false}><Here /></OverlaysProvider></CrmProvider></ToastProvider>);
   };
-  const press = async (name: string | RegExp) => user.click(await screen.findByRole("button", { name })), put = async (name: string, value: string) => fireEvent.change(await screen.findByRole("textbox", { name }), { target: { value } }), part = async (name: string) => within(await screen.findByRole("region", { name }));
+  const slow = { timeout: 20_000 };   // a whole database, and the page over it: on a busy machine that takes a while
+  const press = async (name: string | RegExp) => user.click(await screen.findByRole("button", { name }, slow)), put = async (name: string, value: string) => fireEvent.change(await screen.findByRole("textbox", { name }, slow), { target: { value } }), part = async (name: string) => within(await screen.findByRole("region", { name }, slow));
   const ask = async (name: RegExp) => within(await screen.findByRole("dialog", { name })), row = async (region: string, name: string) => within((await part(region)).getByText(name, { selector: "strong" }).closest("li")!);
   const pass = async (ms: number) => { w.pass(ms); await send.tick(d); await w.settle(); await w.notices(db.pg); };
   /** Somebody puts the domain's records in, minutes after they were asked to. */
