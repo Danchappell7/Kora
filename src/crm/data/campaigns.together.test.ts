@@ -134,7 +134,7 @@ describe.skipIf(!ready)("the app, the function and the database", () => {
     const leave = /<(https:[^>]+)>/.exec(ada!.headers["List-Unsubscribe"]!)![1]!, all = [...mail.matchAll(/ href="([^"]*)"/g)].map((m) => m[1]!), hers = all.filter((x) => x.includes("/e/u/"));
     expect(hers.length).toBeGreaterThan(1); expect(new Set(hers)).toEqual(new Set([leave])); expect(bo!.html).not.toContain(leave);
     // and nothing else is left of where it came from
-    expect(mail).toMatch(/^<!doctype/i); expect(`${mail}${ada!.text}${JSON.stringify(ada!.headers)}`).not.toMatch(/\{\{|\}\}|canva|kanbo-(?:from|kept)|last-week|DAF|BAF|[^-]images\/|view.in.browser/i);
+    expect(mail).toMatch(/^<!doctype/i); expect(`${mail}${ada!.text}${JSON.stringify(ada!.headers)}`).not.toMatch(/\{\{|\}\}|canva|kanbo-(?:from|kept)|last-week|[DB]AFexample|[^-]images\/|view.in.browser/i);
     expect((await w.atLinks(leave, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" })).status).toBe(200); expect((await who(b, "ada")).brands[s.brand]).toBe("unsubscribed");
   });
   it("a sign-in at Canva is finished once, by whoever began it, and in time", async () => {

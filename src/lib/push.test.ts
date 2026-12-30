@@ -281,7 +281,7 @@ describe("demo stand-in", () => {
     expect(await push.isPushOnHere()).toBe(true);
     const r = await push.sendTestPush();
     expect(r).toEqual({ ok: true, message: "Test notification sent." });
-    expect(b.reg.showNotification).toHaveBeenCalledWith("Notifications are on", expect.objectContaining({ body: expect.any(String), icon: "/icon-192.png" }));
+    expect(b.reg.showNotification).toHaveBeenCalledWith("Notifications are on", expect.objectContaining({ body: expect.any(String), icon: "/icon-192.png?2" }));
     await push.disablePush();
     expect(await push.isPushOnHere()).toBe(false);
   });

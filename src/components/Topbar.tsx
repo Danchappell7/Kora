@@ -354,7 +354,7 @@ function CreateSplit({ create }: { create: NonNullable<PageHeaderProps["create"]
         {create.onNewProject && (
           <>
             <MenuSeparator />
-            <MenuItem icon="kanbo" label="New project" onClick={pick(create.onNewProject)} />
+            <MenuItem icon="projects" label="New project" onClick={pick(create.onNewProject)} />
           </>
         )}
       </Popover>

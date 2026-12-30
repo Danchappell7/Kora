@@ -245,7 +245,9 @@ browser offers an install.
   (`/today?new=1`; opens quick capture once the app calls
   `takeNewTaskShortcut()`, see "Wiring into the app"), **Today**, **Inbox**.
   `id` stays `/` so existing installs keep working.
-- Icons, rendered from the brand app icon (navy ground, gradient mark):
+- Icons, drawn from the logo (`src/components/primitives/kanboMark.ts`),
+  white on its purple. When one changes, so does the number in its address
+  (`?2`, in `index.html`, the manifest, `sw.js` and `lib/push.ts`):
   `icon-192.png`, `icon-512.png`, `icon.svg` (any), `icon-maskable-512.png`
   (Android shapes), `apple-touch-icon.png` (180, iOS), `favicon-32.png`
   (browsers without SVG favicons), `badge-96.png` (Android's monochrome

@@ -51,7 +51,7 @@ describe("sw.js push", () => {
     const { listeners, showNotification } = boot();
     await fire(listeners.push, { data: pushData({ title: "Ana assigned you a task", body: "Write the brief", url: "/?task=t1", tag: "task-t1", kind: "assigned" }) });
     expect(showNotification).toHaveBeenCalledWith("Ana assigned you a task", expect.objectContaining({
-      body: "Write the brief", icon: "/icon-192.png", badge: "/badge-96.png", tag: "task-t1", renotify: true,
+      body: "Write the brief", icon: "/icon-192.png?2", badge: "/badge-96.png?2", tag: "task-t1", renotify: true,
       data: { url: "/?task=t1", kind: "assigned" },
     }));
   });

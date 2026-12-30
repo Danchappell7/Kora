@@ -26,7 +26,7 @@ const B = ({ children }: { children: ReactNode }) => <strong style={{ fontWeight
 const lines = (touch: boolean): { icon: IconName; text: ReactNode }[] => [
   { icon: "sun", text: <>Home and Plan my day are now <B>Today</B>.</> },
   { icon: "calendar", text: <>My week and Calendar live in <B>Today › Week</B> and <B>Month</B>.</> },
-  { icon: "kanbo", text: <>Goals, Portfolios, Rules and Requests are under <B>Projects</B>.</> },
+  { icon: "projects", text: <>Goals, Portfolios, Rules and Requests are under <B>Projects</B>.</> },
   { icon: "users", text: <>Workload and Insights are under <B>Team</B>.</> },
   touch
     ? { icon: "search", text: <>Search and Ask are behind the <B>search</B> button at the top. Type a question to ask Kanbo.</> }

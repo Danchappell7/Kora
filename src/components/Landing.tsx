@@ -3,7 +3,7 @@
    The app's own look: a white canvas, plain purple, cards with a thin line.
    Self-contained; CTAs hand off to the auth screen via props.
    ============================================================ */
-import { Icon, KanboLogo, AppBg } from "./primitives";
+import { AiMark, Icon, KanboLogo, AppBg } from "./primitives";
 import type { IconName } from "../data/types";
 import { FULL_HEIGHT } from "../lib/viewport";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -92,7 +92,7 @@ export function Landing({ onGetStarted, onSignIn, signupDisabled }: {
               {/* faux daily brief */}
               <div style={{ padding: "18px 20px", position: "relative", overflow: "hidden", borderBottom: "1px solid var(--hairline)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                  <span style={{ display: "grid", placeItems: "center", width: 24, height: 24, borderRadius: 8, background: "var(--accent-dim)", color: "var(--accent)" }}><Icon name="sparkles" size={13} /></span>
+                  <AiMark size={16} />
                   <span className="kicker" style={{ color: "var(--accent)" }}>Kanbo · Daily brief</span>
                 </div>
                 <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5, letterSpacing: "-0.01em", maxWidth: 560 }}>

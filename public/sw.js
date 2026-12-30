@@ -31,7 +31,7 @@
 // (not bumped for push: install adds the new SHELL entries to this same
 // cache, and keeping it keeps the previous deploy's chunks for open tabs)
 const CACHE = "kanbo-v1";
-const SHELL = ["/", "/favicon.svg", "/manifest.webmanifest", "/icon-192.png", "/badge-96.png"];
+const SHELL = ["/", "/favicon.svg?2", "/manifest.webmanifest", "/icon-192.png?2", "/badge-96.png?2"]; // (the numbers: index.html)
 /** dev registration: push and notification clicks only, never the fetch cache */
 const PUSH_ONLY = /[?&]push-only=1(?:&|$)/.test((self.location && self.location.search) || "");
 
@@ -233,8 +233,8 @@ function notificationFor(data) {
   const tag = str(d.tag, 120);
   const options = {
     body: str(d.body, 300),
-    icon: "/icon-192.png",
-    badge: "/badge-96.png",
+    icon: "/icon-192.png?2",
+    badge: "/badge-96.png?2",
     lang: "en-GB",
     data: { url: safePath(d.url), kind: str(d.kind, 20) },
   };

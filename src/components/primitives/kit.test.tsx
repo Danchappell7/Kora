@@ -335,9 +335,9 @@ describe("AiMark", () => {
   it("is one plain colour, its wrapper's (the accent), with no gradient", () => {
     const { container } = render(<><AiMark /><AiMark size={16} thinking /></>);
     expect(container.querySelector("linearGradient")).toBeNull();
-    const bars = [...container.querySelectorAll(".kaimark-wrap > svg rect")];
-    expect(bars).toHaveLength(6);
-    for (const bar of bars) expect(bar).toHaveAttribute("fill", "currentColor");
+    const parts = [...container.querySelectorAll(".kaimark-wrap > svg path")];
+    expect(parts).toHaveLength(6);
+    for (const part of parts) expect(part).toHaveAttribute("fill", "currentColor");
   });
 
   it("is decorative unless titled", () => {
