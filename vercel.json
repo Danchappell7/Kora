@@ -3,7 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
-  "git": { "deploymentEnabled": { "app-shell": false, "app-results": false, "app-results-ios": false, "app-results-android": false } },
+  "git": { "deploymentEnabled": { "app-shell": false, "app-results": false, "app-results-ios": false, "app-results-android": false, "app-results-android-new": false } },
   "redirects": [
     {
       "source": "/((?!e/|\\.well-known/).*)",

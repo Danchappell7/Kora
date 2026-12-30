@@ -11,6 +11,7 @@
    ============================================================ */
 import { useEffect, useRef, useState } from "react";
 import { Button, Icon, Sheet } from "../primitives";
+import { leaveFor } from "../../lib/native";
 import { photoApi } from "../../lib/profilePhoto";
 
 export interface PhotoPromptProps {
@@ -67,7 +68,7 @@ export function PhotoPrompt({ open, required, firstName, onUpload, onSet, onLate
           )}
           {options?.linkedin && (
             <Button variant="secondary" full loading={busy === "linkedin"} disabled={!!busy && busy !== "linkedin"}
-              onClick={() => run("linkedin", async () => { window.location.href = await photoApi.linkedinUrl(); })}>Use my LinkedIn photo</Button>
+              onClick={() => run("linkedin", async () => { await leaveFor(await photoApi.linkedinUrl()); })}>Use my LinkedIn photo</Button>
           )}
         </div>
         {error && <p className="kphoto-err" role="alert"><Icon name="alert" size={14} />{error}</p>}

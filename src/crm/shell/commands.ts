@@ -11,7 +11,7 @@ import type { ThemeChoice } from "../../lib/crmTheme";
 import type { Crm, CrmRoute } from "../contracts";
 import { openKanboSettings } from "./leave";
 import type { ActionTarget, ShellOverlays } from "./overlays";
-import { listsFor, objectsFor, placesFor, SETTINGS, writableObjects } from "./nav";
+import { listsFor, mayResearch, objectsFor, placesFor, SETTINGS, writableObjects } from "./nav";
 
 export interface Command {
   id: string; label: string; words: string; group: "here" | "go" | "create" | "do";
@@ -83,7 +83,7 @@ export function buildCommands(d: CommandDeps): Command[] {
       // the rest of its own More menu, on the same terms (views/record/view.tsx)
       const attrs = crm.attrsOf({ objectId: object.id });
       if (canWrite && attrs.some((a) => a.config.enrich)) add("here", "enrich", "Look up missing details", "refresh", () => d.enrich(ids), { words: "enrich fill in logo" });
-      if (object.slug === "people" || attrs.some((a) => a.type === "domain")) add("here", "research", "Research on the web", "search", () => ov.research(first), { words: "look up search internet ai" });
+      if (mayResearch(object.slug, attrs)) add("here", "research", "Research on the web", "search", () => ov.research(first), { words: "look up search internet ai" });
       // (ticked rows have Delete on their own bar, which asks first when there are many)
       if (canWrite && t.from !== "selection") add("here", "delete", `Delete ${object.singular.toLowerCase()}`, "trash", () => ov.deleteRecord(ids[0]), { words: "remove bin" });
     }

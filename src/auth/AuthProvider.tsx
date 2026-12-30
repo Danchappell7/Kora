@@ -7,7 +7,7 @@
    account's offline cache from leaking into the next (localData.ts).
    ============================================================ */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { siteOrigin } from "../lib/native";
+import { APP_FRONT, isNative, safe, signInWindow, siteOrigin } from "../lib/native";
 import type { User } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { setUserContext, reportError } from "../lib/monitoring";
@@ -51,7 +51,7 @@ interface AuthValue {
   signUp: (email: string, password: string) => Promise<{ error?: string; needsConfirmation?: boolean }>;
   resendConfirmation: (email: string) => Promise<{ error?: string }>;
   /** Google's account chooser; `hd` shows that company's accounts first (a hint, never a gate) */
-  signInWithGoogle: (opts?: { hd?: string | null }) => Promise<{ error?: string }>;
+  signInWithGoogle: (opts?: { hd?: string | null }) => Promise<{ error?: string; /** in the app: they closed Google's window */ closed?: boolean }>;
   resetPassword: (email: string) => Promise<{ error?: string }>;
   updatePassword: (password: string) => Promise<{ error?: string }>;
   /** Signs out, wipes this device's cached workspace + offline queue, and
@@ -95,6 +95,12 @@ function writePasswordReason(r: PasswordReason | null) {
 }
 const isNetworkFailure = (e: { name?: string; status?: number; message?: string }) =>
   e.name === "AuthRetryableFetchError" || e.status === 0 || /failed to fetch|network|load failed/i.test(e.message ?? "");
+/** The app only: the phone closed Kanbo while they were signing in with Google, so what Google sent back opened it afresh. */
+function lateCode(): string | null {
+  const code = isNative() ? new URLSearchParams(window.location.search).get("code") : null;
+  if (code) { try { window.history.replaceState(window.history.state, "", withoutParams(window.location.href, ["code"])); } catch { /* it works once anyway */ } }
+  return code;
+}
 /** the client's persisted-session key (GoTrueClient keeps it on a protected field) */
 const authStorageKey = () => (supabase?.auth as unknown as { storageKey?: string } | undefined)?.storageKey ?? null;
 
@@ -168,7 +174,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) return;
     let alive = true;
-    supabase.auth.getSession()
+    const auth = supabase.auth, late = lateCode();
+    (late ? auth.exchangeCodeForSession(late).then(({ error }) => { if (error && alive) setLinkError({ kind: "failed", message: friendlyAuthError(error.message) }); }) : Promise.resolve())
+      .then(() => auth.getSession())
       .then(({ data }) => { if (alive) adopt(data.session?.user ?? null); })
       .catch(() => { /* treat as signed out */ })
       .finally(() => { if (alive && !reloading.current) setLoading(false); });
@@ -213,7 +221,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // stored session ourselves.
       if (failed) {
         try { await supabase.auth.stopAutoRefresh?.(); } catch { /* ignore */ }
-        forgetStoredSession(authStorageKey());
+        const kept = authStorageKey();
+        forgetStoredSession(kept);
+        if (kept && isNative()) await Promise.all(["", "-code-verifier", "-user"].map((end) => safe.removeItem(kept + end)));
       }
     }
     clearLocalUserData();
@@ -296,11 +306,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!supabase) return {};
       // prompt=select_account: always ask which Google account (shared desks);
       // hd: the company's accounts first. Back to /admin when it started there.
-      const { error } = await supabase.auth.signInWithOAuth({
+      const app = isNative();
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: oauthRedirectTo(window.location), queryParams: googleQueryParams(opts?.hd) },
+        options: { redirectTo: app ? APP_FRONT : oauthRedirectTo(window.location), skipBrowserRedirect: app, queryParams: googleQueryParams(opts?.hd) },
       });
-      return { error: error?.message };
+      if (error || !app) return { error: error?.message };
+      try {
+        const back = await signInWindow(data.url!), code = back?.searchParams.get("code");
+        if (!back) return { closed: true };
+        if (!code) return { error: back.searchParams.get("error_description") ?? "cancelled" };
+        return { error: (await supabase.auth.exchangeCodeForSession(code)).error?.message };
+      } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; }
     },
     async resetPassword(email) {
       if (!supabase) return {};

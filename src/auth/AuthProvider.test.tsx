@@ -1,6 +1,6 @@
 /* AuthProvider in Supabase mode, against a fake client. */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
+import { cleanup, render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { useState } from "react";
 
 const h = vi.hoisted(() => {
@@ -17,6 +17,9 @@ const h = vi.hoisted(() => {
     signOut: vi.fn(async (): Promise<{ error: unknown }> => ({ error: null })),
     getUser: vi.fn(async (): Promise<{ data: { user: unknown }; error: unknown }> => ({ data: { user: state.session?.user ?? null }, error: null })),
     updateUser: vi.fn(async () => ({ data: {}, error: null })),
+    signInWithOAuth: vi.fn(async (_: unknown) => ({ data: { url: "https://x.supabase.co/auth/v1/authorize?provider=google" }, error: null })),
+    exchangeCodeForSession: vi.fn(async (_: string): Promise<{ data: unknown; error: { message: string } | null }> => ({ data: {}, error: null })),
+    storageKey: "sb-x-auth-token",
   };
   const flush = vi.fn(async (): Promise<number> => 0);
   const invoke = vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: {}, error: null }));
@@ -51,6 +54,7 @@ async function boot(url: string) {
         <button onClick={a.signOut}>sign out</button>
         <button onClick={async () => { const r = await a.resetPassword("sam@company.com"); setReset(r.error ?? "sent"); }}>reset</button>
         <span data-testid="reset">{reset}</span>
+        <button onClick={async () => { const r = await a.signInWithGoogle({ hd: "acme.co.uk" }); setReset(r.closed ? "closed" : r.error ?? "in"); }}>google</button>
       </div>
     );
   }
@@ -328,5 +332,66 @@ describe("password reset", () => {
     fireEvent.click(screen.getByText("reset"));
     await waitFor(() => expect(text("reset")).toBe("sent"));
     expect(h.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("in the iPhone and Android app", () => {
+  const w = window as { Capacitor?: unknown };
+  let back: Record<string, unknown>, asked: string[];
+  beforeEach(() => {
+    back = {}; asked = [];
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios",
+      nativePromise: async (plugin: string, method: string, o: Record<string, unknown>) => { asked.push(`${plugin}.${method} ${String(o.key ?? o.url ?? "")}`); return method === "signIn" ? back : {}; } };
+  });
+  afterEach(() => { delete w.Capacitor; });
+  const google = () => act(async () => { fireEvent.click(screen.getByText("google")); });
+
+  it("Google opens in the phone's window, and what it sends back signs them in", async () => {
+    back = { url: "uk.co.kanbo.app://open?code=abc" };
+    await boot("/");
+    await google();
+    await waitFor(() => expect(text("reset")).toBe("in"));
+    expect(h.auth.signInWithOAuth).toHaveBeenCalledWith({ provider: "google", options: { redirectTo: "uk.co.kanbo.app://open", skipBrowserRedirect: true, queryParams: { prompt: "select_account", hd: "acme.co.uk" } } });
+    expect(asked).toContain("Kanbo.signIn https://x.supabase.co/auth/v1/authorize?provider=google");
+    expect(h.auth.exchangeCodeForSession).toHaveBeenCalledWith("abc");
+  });
+
+  it("says why Google refused, and nothing when they closed the window", async () => {
+    back = { url: "uk.co.kanbo.app://open?error=access_denied&error_description=Signups+not+allowed" };
+    await boot("/");
+    await google();
+    await waitFor(() => expect(text("reset")).toBe("Signups not allowed"));
+    back = {};
+    await google();
+    await waitFor(() => expect(text("reset")).toBe("closed"), { timeout: 3000 });
+    expect(h.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
+
+  it("finishes the sign-in when the phone had closed Kanbo meanwhile, and says so when it's too late", async () => {
+    signedIn("u5");
+    await boot("/?code=abc");
+    await waitFor(() => expect(text("user")).toBe("u5"));
+    expect(h.auth.exchangeCodeForSession).toHaveBeenCalledWith("abc");
+    expect(window.location.search).toBe("");
+    cleanup(); h.state.session = null;
+    h.auth.exchangeCodeForSession.mockResolvedValueOnce({ data: {}, error: { message: "invalid flow state, no valid flow state found" } });
+    await boot("/?code=old");
+    await waitFor(() => expect(text("link-error")).toBe("failed"));
+  });
+
+  it("signing out empties the phone's safe too when the server can't be reached", async () => {
+    signedIn("u6");
+    h.auth.signOut.mockResolvedValueOnce({ error: new Error("offline") });
+    const { nav } = await boot("/");
+    await act(async () => { fireEvent.click(screen.getByText("sign out")); });
+    await waitFor(() => expect(nav.restart).toHaveBeenCalled());
+    expect(asked.filter((a) => a.startsWith("Kanbo.forget"))).toEqual(["Kanbo.forget sb-x-auth-token", "Kanbo.forget sb-x-auth-token-code-verifier", "Kanbo.forget sb-x-auth-token-user"]);
+  });
+
+  it("on the website a code in the address is left to the site", async () => {
+    delete w.Capacitor;
+    await boot("/?code=abc");
+    expect(h.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("?code=abc");
   });
 });

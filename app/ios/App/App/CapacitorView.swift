@@ -14,5 +14,6 @@ final class KanboViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         // a swipe from the left edge goes back (src/lib/backSteps.ts says what back is)
         webView?.allowsBackForwardNavigationGestures = true
+        bridge?.registerPluginInstance(KanboPlugin())
     }
 }

@@ -39,11 +39,20 @@ const see = () => ask(`(() => { const on = (e) => e.getClientRects().length && g
 const place = (name) => ask(`(() => { const e = [...document.querySelectorAll("button,a,[role=button],[role=menuitem],input,textarea,[contenteditable]")].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden" && !x.closest("[inert]"))
   .find((x) => (x.getAttribute("aria-label") || x.getAttribute("placeholder") || x.innerText || "").trim().startsWith(${JSON.stringify(name)})); if (!e) return null;
   const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + Math.min(r.height / 2, 24)) * devicePixelRatio]; })()`);
-/** Where the page starts on the screen: under the clock on older web views, at the very top on newer ones. */
-const corner = () => { const m = sh("dumpsys", "activity", id).match(/WebView\{\S+ \S+ \S+ (-?\d+),(-?\d+)-/); return m ? [+m[1], +m[2]] : [0, 0]; };
+/** Where the page starts on the screen (under the clock on older web views, at the very top on newer ones): asked with one tap that the page is told to swallow. */
+async function corner() {
+  const felt = ask(`new Promise((done) => { const kinds = ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "mouseup", "click"], stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === "pointerdown") at = [e.clientX * devicePixelRatio, e.clientY * devicePixelRatio]; };
+    let at = null; for (const k of kinds) addEventListener(k, stop, { capture: true, passive: false }); setTimeout(() => { for (const k of kinds) removeEventListener(k, stop, { capture: true }); done(at); }, 3000); })`);
+  await nap(600); sh("input", "tap", "540", "1200"); const at = await felt;
+  if (!Array.isArray(at)) { say(`the first tap wasn't felt: ${at}`); return [0, 0]; }
+  return [Math.round(540 - at[0]), Math.round(1200 - at[1])];
+}
 let at0 = [0, 0];
+const front = () => /topResumedActivity=.*uk\.co\.kanbo/.test(sh("dumpsys", "activity", "activities"));
+/** Kanbo has been left (by a Back too many, say): opened again, and said, so that what follows still tells something. */
+const inFront = async () => { if (front()) return; sh("am", "start", "-n", `${id}/.MainActivity`); await nap(1500); say(`KANBO HAD BEEN LEFT: opened again  ->  ${await see()}`); };
 async function tap(name, wait = 1800) {
-  let p = null; for (let i = 0; i < 20 && !p; i++) { p = await place(name); if (!p) await nap(400); }
+  await inFront(); let p = null; for (let i = 0; i < 20 && !p; i++) { p = await place(name); if (!p) await nap(400); }
   if (!Array.isArray(p)) { say(`NOT THERE: ${name}  |  ${await see()}`); return; }
   sh("input", "tap", String(Math.round(p[0] + at0[0])), String(Math.round(p[1] + at0[1]))); await nap(wait); say(`tap ${name}  ->  ${await see()}`);
 }
@@ -60,8 +69,9 @@ let was = ""; for (let i = 0; i < 240; i++) {
   const now = await ask(`[document.readyState, document.visibilityState, document.querySelector("h1")?.innerText ?? "no heading", document.body.innerText.replace(/\\s+/g, " ").slice(0, 50), performance.getEntriesByType("resource").length + " files"].join(" | ")`);
   if (now !== was) { say(now); was = now; } if (/\| Today \|/.test(now)) break; await nap(250);
 }
-await nap(1500); at0 = corner(); photo("1-today");
-say("the page starts at " + at0.join(",") + " of " + sh("wm", "size").trim() + "; " + await ask(`"hover " + matchMedia("(hover: hover)").matches + ", finger " + matchMedia("(pointer: coarse)").matches + ", clock " + getComputedStyle(document.body).paddingTop + ", " + innerWidth + "x" + innerHeight + ", " + navigator.userAgent.match(/Chrome\\S+/)`));
+say("busy for: " + await ask(`new Promise((done) => { new PerformanceObserver((l) => done(l.getEntries().map((e) => Math.round(e.startTime) + "+" + Math.round(e.duration)).join(" ") || "never long")).observe({ type: "longtask", buffered: true }); setTimeout(() => done("not told"), 2000); })`));
+await nap(1500); at0 = await corner(); photo("1-today");
+say("the page starts at " + at0.join(",") + " of " + sh("wm", "size").trim() + "; " + await ask(`"hover " + matchMedia("(hover: hover)").matches + ", finger " + matchMedia("(pointer: coarse)").matches + ", clock " + getComputedStyle(document.body).paddingTop + ", " + innerWidth + "x" + innerHeight + ", its bar takes " + (innerWidth - document.documentElement.clientWidth) + "px, " + navigator.userAgent.match(/Chrome\\S+/)`));
 await tap("My tasks"); photo("2-tasks");
 await tap("Finalise Q3 launch"); photo("3-task"); await back();
 await tap("Finalise Q3 launch"); await swipe(); photo("4-swiped");
@@ -71,8 +81,12 @@ await tap("CRM", 3500); photo("10-crm"); await tap("Open menu"); await tap("Comp
 await tap("Note", 2500); await type("They open in spring"); photo("13-note"); await back(); await back(); say(await see());
 await tap("Search"); await type("harbour"); photo("14-search"); await back(); await back();
 await tap("Today", 2500); photo("15-today");
-for (let i = 0; i < 25 && sh("dumpsys", "activity", "activities").match(/topResumedActivity=.*uk\.co\.kanbo/); i++) { sh("input", "keyevent", "4"); await nap(600); if (i === 24) say("still here after 25 presses of Back"); }
+for (let i = 0; i < 25 && front(); i++) { sh("input", "keyevent", "4"); await nap(600); if (i === 24) say("still here after 25 presses of Back"); }
 photo("16-left"); say("left with Back");
 film.kill("SIGINT"); await nap(2500); try { sh("pkill", "-2", "screenrecord"); } catch { /* it had stopped */ } await nap(1500);
 try { adb("pull", "/sdcard/kanbo.mp4", `${out}/android-film.mp4`); } catch { say("no film"); }
+// and how long an ordinary start takes, now that the phone has settled and has run it before
+sh("am", "force-stop", id); const t1 = Date.now(); sh("am", "start", "-n", `${id}/.MainActivity`); await attach();
+for (let i = 0; i < 120 && !/^Today/.test(await ask(`document.querySelector("h1")?.innerText ?? ""`)); i++) await nap(100);
+say(`a second start: Today after ${((Date.now() - t1) / 1000).toFixed(1)} s`);
 process.exit(0);

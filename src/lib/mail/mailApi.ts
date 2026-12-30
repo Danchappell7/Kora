@@ -6,6 +6,7 @@
    plain strings and numbers before a component sees it.
    Demo mode (no backend): two example mailboxes, kept in memory.
    ============================================================ */
+import { fromPhone } from "../native";
 import { supabase } from "../supabase";
 import { demoMail } from "./demoMail";
 
@@ -133,7 +134,7 @@ export const mailApi = {
   /** Google's consent screen. `hint`: go straight to that address (adding its mail after its calendar). */
   async connectUrl(provider: MailProvider, hint?: string): Promise<string> {
     if (!supabase) throw new MailError("The demo shows example mailboxes. Sign in to Kanbo to connect your own.");
-    const b = await call({ action: "connect", provider, ...(hint ? { hint } : {}) });
+    const b = await call({ action: "connect", provider, ...(hint ? { hint } : {}), ...fromPhone() });
     if (typeof b.url !== "string" || !/^https:\/\/accounts\.google\.com\//.test(b.url)) throw new MailError("Couldn't start the connection.");
     return b.url;
   },

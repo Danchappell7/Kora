@@ -6,6 +6,7 @@
    Components depend only on the domain types, never the adapter.
    ============================================================ */
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from "@supabase/supabase-js";
+import { isNative } from "../lib/native";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { offlineQueue, LEGACY_QUEUE_KEY, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
@@ -3863,6 +3864,7 @@ export const store = {
     if (!supabase) throw new CalendarError("The demo shows example calendars. Sign in to Kanbo to connect your own.");
     const qs = new URLSearchParams({ action: "connect", provider });
     if (opts.finishInApp) qs.set("finish", "app");
+    if (isNative()) qs.set("from", "phone");
     // 0061: straight to this account (adding its calendar after its mail)
     if (opts.hint) qs.set("hint", opts.hint);
     const b = await callCalendarFn(`?${qs}`);

@@ -11,6 +11,7 @@
    ============================================================ */
 
 import { toTop } from "./appBar";
+import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
 
 type Data = Record<string, unknown>;
 interface Shell {
@@ -48,7 +49,10 @@ export const isOurs = (u: URL): boolean => (u.protocol === window.location.proto
 /** The website's own pages: opened there, in the phone's browser. */
 const OUTSIDE = /^\/(privacy|terms|unsubscribe|admin|oauth|f|e|mcp)(\/|$)/i;
 /** Read only while the page loads, so these need a fresh one. */
-const AFRESH = ["token_hash", "error", "email_confirm", "calendar", "mail", "photo", "settings", "workspace"];
+const AFRESH = ["token_hash", "error", "code", "email_confirm", "calendar", "mail", "photo", "settings", "workspace"];
+
+/** An address sent to the app, as one of the website's. (Swapped by hand: older Android web views read an address with a front of its own differently.) */
+const asOurs = (raw: string): string => (raw.toLowerCase().startsWith(APP_FRONT) ? SITE + "/" + raw.slice(APP_FRONT.length).replace(/^\/+/, "") : raw);
 
 let ready: ((path: string) => void) | null = null, held: string | null = null;
 /** Kanbo and the CRM say how to go somewhere in place. Whatever came before they were there is handed over at once. */
@@ -61,9 +65,9 @@ export function onArrive(go: (path: string) => void): () => void {
 /** Somebody opened a link to Kanbo: from another app, a notification, or one of our own pages. Anything that isn't ours is left alone. */
 export function arrive(raw: string): void {
   let u: URL;
-  // (swapped by hand: older Android web views read an address with a front of its own differently)
-  try { u = new URL(raw.toLowerCase().startsWith(APP_FRONT) ? SITE + "/" + raw.slice(APP_FRONT.length).replace(/^\/+/, "") : raw, SITE); } catch { return; }
+  try { u = new URL(asOurs(raw), SITE); } catch { return; }
   if (!isOurs(u)) return;
+  if (away && raw !== asOurs(raw)) { away(u); return; }   // (what they went to sign in for)
   const path = u.pathname.replace(/^\/{2,}/, "/") + u.search + u.hash;
   if (OUTSIDE.test(u.pathname)) openOutside(SITE + path);
   else if (AFRESH.some((k) => u.searchParams.has(k)) || u.pathname === "/link/slack") load(path);
@@ -98,6 +102,38 @@ function guardWindows(): void {
     if (isOurs(u) && (a.target === "_blank" || u.host !== window.location.host || OUTSIDE.test(u.pathname))) { e.preventDefault(); arrive(u.pathname + u.search + u.hash); }
   }, true);
 }
+
+/* ---------------- signing in, and what's kept on the phone ---------------- */
+
+let away: ((back: URL) => void) | null = null;
+/** Signing in somewhere else (Google, a calendar) in the phone's own window: they refuse a page inside an app. The address it
+ *  came back with, or null when the person closed it. */
+export async function signInWindow(url: string): Promise<URL | null> {
+  const byLink = new Promise<URL>((done) => { away = done; });
+  try {
+    const { url: back } = await phone("Kanbo", "signIn", { url });
+    if (typeof back === "string") return new URL(asOurs(back));
+    // an older browser opens a tab instead. Then the address comes as a link to the app, about when the tab goes
+    return await Promise.race([byLink, new Promise<null>((done) => { setTimeout(done, 1000, null); })]);
+  } finally { away = null; }
+}
+/** Off to another site to allow something (a calendar, a mailbox, a photo). On the website this page goes there and comes back
+ *  to an address that's read as it loads; the app opens a window over this page. False: they closed it, and nothing has changed. */
+export async function leaveFor(url: string): Promise<boolean> {
+  if (!isNative()) { load(url); return true; }
+  const back = await signInWindow(url);
+  if (back) load(back.pathname + back.search);
+  return !!back;
+}
+/** …and says so to the server, which then sends them back to the app instead of the website. */
+export const fromPhone = (): { from?: "phone" } => (isNative() ? { from: "phone" } : {});
+
+/** The phone's own safe, for the sign-in: a web view's storage may be cleared when the phone runs low, and is copied into backups. */
+export const safe = {
+  getItem: async (key: string): Promise<string | null> => { try { const { value } = await phone("Kanbo", "kept", { key }); return typeof value === "string" ? value : null; } catch { return null; } },
+  setItem: async (key: string, value: string): Promise<void> => { try { await phone("Kanbo", "keep", { key, value }); } catch { /* signed in until the app is closed */ } },
+  removeItem: async (key: string): Promise<void> => { try { await phone("Kanbo", "forget", { key }); } catch { /* it wasn't there */ } },
+};
 
 /* ---------------- Back ---------------- */
 
@@ -173,8 +209,13 @@ export function startNative(): void {
     } });
   } catch { /* it stays as it is */ }
 
-  // the clock and the battery: dark on a light page, light on a dark one
-  const paint = () => ask("SystemBars", "setStyle", { style: page.dataset.theme === "dark" ? "DARK" : "LIGHT" });
+  // the clock and the battery: dark on a light page, light on a dark one. The keyboard, the date pickers and the phone's own
+  // menus go by what's chosen in this area, so "the same as my phone" still changes when the phone does
+  const paint = () => {
+    const dark = page.dataset.theme === "dark";
+    ask("SystemBars", "setStyle", { style: dark ? "DARK" : "LIGHT" });
+    ask("Kanbo", "look", { theme: /^\/crm(\/|$)/.test(window.location.pathname) ? crmThemeChoice() : kanboThemeChoice(), paper: dark ? "#18191b" : "#ffffff" });
+  };
   paint();
   new MutationObserver(paint).observe(page, { attributes: true, attributeFilter: ["data-theme"] });
 
@@ -197,5 +238,5 @@ export function startNative(): void {
 /** Tests only. */
 export function __resetNativeForTests(loads?: (path: string) => void): void {
   uncount(); uncount = () => {}; step = 0;
-  ready = null; held = null; realOpen = null; load = loads ?? ((path) => window.location.assign(path));
+  ready = null; held = null; away = null; realOpen = null; load = loads ?? ((path) => window.location.assign(path));
 }

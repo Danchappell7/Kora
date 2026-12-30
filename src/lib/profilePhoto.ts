@@ -4,6 +4,7 @@
    A Kanbo without the function says nothing is on offer (upload still
    works: that's the app's own storage).
    ============================================================ */
+import { isNative } from "./native";
 import { supabase } from "./supabase";
 
 const FN = (import.meta.env.VITE_SUPABASE_URL || "") + "/functions/v1/profile-photo";
@@ -48,7 +49,7 @@ export const photoApi = {
   },
   /** LinkedIn's sign-in page (it comes back to Kanbo as ?photo=finish…) */
   async linkedinUrl(): Promise<string> {
-    const u = (await call("?action=linkedin")).url;
+    const u = (await call(isNative() ? "?action=linkedin&from=phone" : "?action=linkedin")).url;
     if (typeof u !== "string" || !u.startsWith("https://www.linkedin.com/oauth/")) throw new Error("Couldn't start LinkedIn. Upload a photo instead.");
     return u;
   },

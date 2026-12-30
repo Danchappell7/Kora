@@ -13,6 +13,8 @@ import type {
 } from "../../../supabase/functions/_shared/crm/types";
 import type { EvalCtx as FullCtx } from "../../../supabase/functions/_shared/crm/evalTypes";
 import { addMove } from "../../../supabase/functions/_shared/crm/time";
+import { loadAppearance } from "../../lib/appearance";
+import { isNative } from "../../lib/native";
 import { pushUndo, undoPlace } from "../../lib/undoStack";
 import type { Crm, CrmActions, EvalCtx, LoadState, OneChange, Src } from "../contracts";
 import { CrmError, newUuid, type Boot, type CrmBackend, type EntryPatch, type LiveEvent, type RecordPatch } from "./backend";
@@ -397,8 +399,9 @@ export class CrmEngine {
   private recordLayer(): Layer<CrmRecord> { return new Layer<CrmRecord>((id, before, after) => this.recordShown(id, before, after), (before, after) => this.learnHistory(before, after, null)); }
   private entryLayer(): Layer<CrmEntry> { return new Layer<CrmEntry>((id, before, after) => this.entryShown(id, before, after), (before, after) => this.learnHistory(before, after, after.listId)); }
 
-  private setBoot(next: Boot): void {
-    const prev = this.boot;
+  private setBoot(came: Boot): void {
+    // in the phone app: no Campaigns (that's work for a large screen), and the AI only after their yes
+    const next = isNative() ? { ...came, campaigns: false, ai: came.ai && loadAppearance().ai !== false } : came, prev = this.boot;
     // parts that didn't change keep their identity
     const boot = { ...next };
     let changed = !prev;

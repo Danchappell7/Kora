@@ -5,6 +5,7 @@
    ============================================================ */
 import type { IconName } from "../../data/types";
 import type { CrmObject } from "../../../supabase/functions/_shared/crm/types";
+import { isNative } from "../../lib/native";
 import type { Crm, CrmRoute } from "../contracts";
 
 export interface Place { id: string; label: string; icon: IconName; route: CrmRoute; g?: string; words: string; /** only where this is on */ when?(crm: Pick<Crm, "campaigns">): boolean }
@@ -152,3 +153,6 @@ export function keysFor(crm: Pick<Crm, "campaigns">): KeyGroup[] {
   const usual = goRows(PLACES.filter((p) => !p.when)).length;
   return KEYS.map((g) => (g.group === "Go to" ? { ...g, rows: [...goRows(placesFor(crm)), ...g.rows.slice(usual)] } : g));
 }
+/** Can the web be asked about this one? It needs a name the web might know. (Not about people in the phone app: Apple allows no app
+ *  that gathers what others wrote about somebody.) */
+export const mayResearch = (slug: string, attrs: readonly { type: string }[]): boolean => (slug === "people" ? !isNative() : attrs.some((a) => a.type === "domain"));

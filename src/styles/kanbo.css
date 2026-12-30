@@ -335,15 +335,13 @@ p { text-wrap: pretty; }
 
 ::selection { background: var(--accent-glow); color: var(--ink); }
 
-/* thin scrollbars */
-*::-webkit-scrollbar { width: 9px; height: 9px; }
-*::-webkit-scrollbar-thumb { background: var(--hairline-strong); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
-*::-webkit-scrollbar-thumb:hover { background: var(--icon-quiet); background-clip: padding-box; }
-* { scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
-/* Android would draw that bar beside the page and take its room, where a finger scrolls the page itself. (iPhones, the only ones
-   with a touch callout, lay their own over the page.) */
-@supports not (-webkit-touch-callout: none) {
-  @media (pointer: coarse) { * { scrollbar-width: none; } }
+/* Thin scroll bars, for a mouse. A phone keeps its own, which lies over the page and fades: given these, Android draws a bar beside
+   the page that takes its room and never goes (and inside an app it knows only the older rules, not scrollbar-width). */
+@media not all and (pointer: coarse) {
+  *::-webkit-scrollbar { width: 9px; height: 9px; }
+  *::-webkit-scrollbar-thumb { background: var(--hairline-strong); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+  *::-webkit-scrollbar-thumb:hover { background: var(--icon-quiet); background-clip: padding-box; }
+  * { scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
 }
 
 /* ---- the backdrop: plain in both themes (--halo is there for a look that wants one). .app-grid is retired. ---- */

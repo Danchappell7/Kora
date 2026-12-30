@@ -14,6 +14,7 @@ import { CrmLink } from "../../router";
 import { setCalendarTrip } from "./calendarTrip";
 import { errorText, emailsOf, isEmail, mergeRecipients, parseRecipients, resolveTargets, SETUP_LINE, type Recipient, type Target } from "./lib";
 import { noteConnectFrom } from "../../../lib/mail/connectFrom";
+import { leaveFor } from "../../../lib/native";
 import { formatSize } from "../../../lib/mail/mailFrame";
 import { isFormatted, RichView } from "./rich";
 import { fillParts, tokenLabel, type TokenScope } from "./tokens";
@@ -290,7 +291,7 @@ export function useGmail(again?: Id): { open(address?: string, had?: readonly Id
       const { mailApi } = await import("../../../lib/mail/mailApi");
       const url = await mailApi.connectUrl("google", address);
       noteConnectFrom(wayBack(ws)); if (!again) setOff(Date.now(), had, ws);
-      if (tab && !tab.closed) { tab.opener = null; tab.location.href = url; setWaiting(true); } else window.location.assign(url);
+      if (tab && !tab.closed) { tab.opener = null; tab.location.href = url; setWaiting(true); } else await leaveFor(url);
     } catch (e) { tab?.close(); setError(errorText(e, "Google didn't open. Try again.")); }
     finally { setBusy(false); }
   };

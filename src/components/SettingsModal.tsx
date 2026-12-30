@@ -777,7 +777,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
             </div>
             <div className="kset-row">
               <Toggle checked={appearance.ai !== false} onChange={(v) => setLook({ ai: v })}
-                label="Use Kanbo AI" description="When off, Kanbo uses on-device rules only and sends nothing to the AI service." />
+                label="Use Kanbo AI" description={isNative() ? "The AI is Claude, made by Anthropic. When it’s on, they’re sent the tasks, notes, emails and records each answer needs. When it’s off, nothing is sent." : "When off, Kanbo uses on-device rules only and sends nothing to the AI service."} />
             </div>
           </Group>
           {momentum && (

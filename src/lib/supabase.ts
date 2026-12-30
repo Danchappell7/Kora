@@ -6,6 +6,7 @@
    ============================================================ */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "./backend";
+import { isNative, safe } from "./native";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -13,5 +14,7 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export { isSupabaseConfigured };
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(url!, anonKey!, { auth: { persistSession: true, autoRefreshToken: true } })
+  ? createClient(url!, anonKey!, { auth: { persistSession: true, autoRefreshToken: true,
+      // in the app: what comes back from Google is a code only this phone can use, and the sign-in is kept in the phone's safe
+      ...(isNative() ? { flowType: "pkce" as const, detectSessionInUrl: false, storage: safe } : {}) } })
   : null;

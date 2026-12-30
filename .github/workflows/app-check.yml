@@ -1,9 +1,9 @@
 name: App
 
 # Builds the iPhone and Android apps on GitHub's machines, opens them with made-up
-# data, and leaves pictures and logs on the branches app-results-ios and
-# app-results-android (one commit each, always the last run's). Nothing is signed
-# and nothing goes to a store from here.
+# data, and leaves pictures and logs on the branches app-results-ios,
+# app-results-android and app-results-android-new (one commit each, always the
+# last run's). Nothing is signed and nothing goes to a store from here.
 
 on:
   push:
@@ -86,6 +86,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - phone: android # as Android 16 came, with the web view of that day
+            system: "36"
+          - phone: android-new # the newest there is
+            system: "37.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,15 +130,18 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
+          system-image-api-level: ${{ matrix.system }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           script: bash app/ci/pictures-android.sh app/android/app/build/outputs/apk/debug/app-debug.apk out/pictures
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: result-android
+          name: result-${{ matrix.phone }}
           path: out
           retention-days: 7
 
@@ -167,6 +178,10 @@ jobs:
     continue-on-error: true
     permissions:
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [android, android-new]
     env:
-      PHONE: android
+      PHONE: ${{ matrix.phone }}
     steps: *results

@@ -18,7 +18,7 @@ import { hasAccess, BILLING_ENABLED } from "./lib/billing";
 import { crmLeftAt, inboxSeen } from "./lib/appBar";
 import { useBackCloses } from "./lib/backCloses";
 import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
-import { isNative } from "./lib/native";
+import { isNative, leaveFor } from "./lib/native";
 import type { ImportRow } from "./components/ImportTasksModal";
 import { TAG_COLORS, resolveTagId } from "./lib/tags";
 import { TodayView } from "./components/views/TodayView";
@@ -36,7 +36,7 @@ import {
   ImportTasksModal, OnboardingModal, WelcomeModal, QuickCapture, ExtractTasksSheet, ShutdownSheet, WeeklyReview,
   FocusMode, PlannerHost, TrialBanner, UpgradeModal, Paywall, likelyNext, everyScreen, prefetchRoute,
   TourHost, SetupChecklist, HelpMenu, QuickAddSheet, prefetchQuickAdd, TemplateLibrary, SaveAsTemplate, TodayStreak, TodayWins,
-  SlackLinkPage, EmailConfirmCard, PhotoPrompt, GroupView, GoalPanelHost, MeetingsHost,
+  SlackLinkPage, EmailConfirmCard, PhotoPrompt, AiAsk, GroupView, GoalPanelHost, MeetingsHost,
 } from "./lazyViews";
 // 0056 meetings: "Run meeting" and the Inbox's recaps ask the host (mounted the first time one's wanted)
 import { requestMeetingOpen, useMeetingRequest } from "./components/meetings/meetingBus";
@@ -109,7 +109,7 @@ import { PortfolioScope, setInsightsPortfolio } from "./components/portfolios/Po
 import type { DocMakeTask } from "./components/docs/DocEditor";
 import type { HistoryLogProps } from "./components/bin/HistoryLog";
 import type { InsightsNavProps } from "./components/views/InsightsSummary";
-import { loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
+import { aiUnasked, answerAi, loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
 import { SMART_LISTS, smartListQuery } from "./lib/smartLists";
 import { useGoalWrites } from "./components/goals/useGoalWrites";
 // 0052 in the day's work: the goal panel (anywhere), "Serves" chips, the brief's goal line, Kanbo noticed, the Team place
@@ -1356,6 +1356,7 @@ export default function App() {
 
   /* ---- your photo: everyone has a face (upload, or bring it from Google or LinkedIn) ---- */
   const [photoLater, setPhotoLater] = useState(false);
+  const [aiAnswered, setAiAnswered] = useState(false), greeted = useRef(false);
   /** show a new photo everywhere. `save`: write it to your profile too (Google and LinkedIn
    *  photos are already saved by the server). Only the photo changes, never your name. */
   const setPhoto = useCallback(async (avatarUrl: string, save: boolean) => {
@@ -1448,7 +1449,7 @@ export default function App() {
     try {
       // the provider sends the browser back here (?calendar=finish) and the app finishes the connection
       const url = await store.getCalendarAuthUrl(provider, { finishInApp: true });
-      window.location.href = url; // full redirect to the provider's consent screen
+      await leaveFor(url); // the provider's consent screen
     } catch (e) {
       reportError(e);
       toastError(e instanceof Error ? e.message : "Couldn't start the connection.");
@@ -1471,7 +1472,7 @@ export default function App() {
     takeConnectFrom(); // this trip starts here: a note the CRM left on an unfinished one doesn't count
     try {
       const { mailApi } = await import("./lib/mail/mailApi");
-      window.location.href = await mailApi.connectUrl("google", hint);
+      await leaveFor(await mailApi.connectUrl("google", hint));
     } catch (e) {
       reportError(e, { op: "connectMail" });
       toastError(e instanceof Error && e.message ? e.message : "Couldn't start connecting Gmail.");
@@ -1480,7 +1481,7 @@ export default function App() {
   /** This address's Google calendar, straight to that account (after adding its mail). */
   const connectCalendarFor = useCallback(async (email: string) => {
     takeConnectFrom(undefined, "calendar");
-    try { window.location.href = await store.getCalendarAuthUrl("google", { finishInApp: true, hint: email }); }
+    try { await leaveFor(await store.getCalendarAuthUrl("google", { finishInApp: true, hint: email })); }
     catch (e) { reportError(e); toastError(e instanceof Error ? e.message : "Couldn't start the connection."); }
   }, [toastError]);
   const sameAddress = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase() && a.trim() !== "";
@@ -4589,13 +4590,17 @@ export default function App() {
   const isAdmin = myRole === "owner" || myRole === "admin";
   const personal = workspace === null;
   // "Add your photo": anyone signed in without one, once nothing else is open; a new account can't put it off
-  const photoRequired = photoNewAccount(auth.user?.createdAt);
+  // (in the app everyone can: Apple lets nobody be made to give more than the app needs)
+  const photoRequired = !isNative() && photoNewAccount(auth.user?.createdAt);
   // (here from the CRM to make a workspace: nothing that greets a new account gets in the way of that)
   const forCrm = newWorkspaceOpen === "crm";
-  const photoOpen = store.configured && !!authUserId && !!profile && !profile.avatarUrl && !gated && !forCrm
+  const clear = store.configured && !!authUserId && !!profile && !gated && !forCrm
     && !welcomeOpen && !onboardOpen && !settingsOpen && !pairPrompt && !slackLinkToken && !emailConfirm && !detailId
-    && !tourWanted && !(shouldAutoStartTour(onboarding, { isNewAccount }) && !onboarding.tour?.done && !onboarding.tour?.skipped)
-    && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
+    && !tourWanted && !(shouldAutoStartTour(onboarding, { isNewAccount }) && !onboarding.tour?.done && !onboarding.tour?.skipped);
+  const photoOpen = clear && !profile?.avatarUrl && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
+  // the app asks about the AI once, and never straight after something else that greeted them: then it waits for the next time
+  if (welcomeOpen || onboardOpen || photoOpen || tourWanted) greeted.current = true;
+  const aiAskOpen = clear && !greeted.current && !aiAnswered && aiUnasked();
   const navCtx: NavCtx = { personal, guest: activeReadOnly, admin: isAdmin, group: biz.group };
   guestKeysRef.current = activeReadOnly;
   const aiOn = appearance.ai !== false;
@@ -5548,6 +5553,7 @@ export default function App() {
         onUpload={uploadPhoto} onSet={async (url) => { await setPhoto(url, false); toastSuccess("Photo added"); }}
         onSignOut={auth.configured ? () => { void auth.signOut(); } : undefined}
         onLater={() => { snoozePhoto(currentUserId); setPhotoLater(true); }} /></Deferred>
+      <Deferred when={aiAskOpen}><AiAsk open={aiAskOpen} onAnswer={(yes) => { answerAi(yes); setAiAnswered(true); setAppearance((a) => ({ ...a, ai: yes })); }} /></Deferred>
       {/* 0061: adding a mailbox offers its calendar, adding a calendar offers its mail */}
       <Sheet open={!!pairPrompt} onClose={() => setPairPrompt(null)} width={420}
         label={pairPrompt?.kind === "calendar" ? "Add this calendar too?" : "Add this email too?"}

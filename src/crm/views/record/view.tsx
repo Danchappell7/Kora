@@ -14,6 +14,7 @@ import { useCrm, useLookups, useRows } from "../../data/store";
 import { Menu, RecordAvatar, ValueEditor, type MenuItem } from "../../kit";
 import { useCoarse } from "../../kit/base";
 import { crmPath, go } from "../../router";
+import { mayResearch } from "../../shell/nav";
 import { useOverlays } from "../../shell/overlays";
 import { RecordEmails } from "../email/RecordEmails";
 import { useAround, useWithoutGone } from "./around";
@@ -114,7 +115,7 @@ export function RecordActions({ record, setup, room, onCustomise, onDeleted, ext
   const { object, page, canWrite, attrs } = setup;
   // only what this kind of record can have: a lookup needs somewhere to put what it finds, the web needs a name it might know
   const enrichable = canWrite && attrs.some((a) => a.config.enrich);
-  const searchable = object.slug === "people" || attrs.some((a) => a.type === "domain");
+  const searchable = mayResearch(object.slug, attrs);
   const run: Record<PageAction, () => void> = {
     compose: () => overlays.compose({ recordIds: [record.id] }),
     note: () => overlays.newNote({ recordId: record.id }),

@@ -13,6 +13,8 @@ import type {
 } from "../../../supabase/functions/_shared/crm/types";
 import type { Campaigns } from "./campaigns";
 import type { AskOptions, CallMore, Everything, LogMore, TaskMore, Wave3 } from "./wave3";
+import { loadAppearance } from "../../lib/appearance";
+import { isNative } from "../../lib/native";
 
 export class CrmError extends Error {
   /** CRM_CONFLICT (Campaigns): somebody else changed it since the copy this was made on, and nothing was saved */
@@ -60,7 +62,7 @@ export interface Boot {
 }
 /** Why AI can't be used here yet, so a screen can say so before anybody types a question. Null when it can. */
 export const aiOff = (crm: Pick<Boot, "functions" | "ai">): string | null =>
-  !crm.functions ? "Email, AI and automations switch on once setup is finished." : crm.ai ? null : "AI isn't set up for this workspace yet. Kanbo needs an Anthropic key first.";
+  !crm.functions ? "Email, AI and automations switch on once setup is finished." : crm.ai ? null : isNative() && loadAppearance().ai === false ? "Kanbo’s AI is off in this app. You can switch it on in Kanbo: Settings › Appearance." : "AI isn't set up for this workspace yet. Kanbo needs an Anthropic key first.";
 
 /** `create` with an id: a new one, to be made under that id (so sending it twice can't make two).
  *  `from`: what a cell that holds several (several.ts) said when the change to it was made. What was added and taken away then

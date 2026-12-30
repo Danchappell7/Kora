@@ -254,7 +254,8 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
       return;
     }
     const res = await signInWithGoogle({ hd: withHint ? hd : null });
-    if (res.error) { setGoogleBusy(false); setGoogleError(friendlyGoogleError(res.error, friendlyAuthError)); }
+    if (res.error || res.closed) setGoogleBusy(false);
+    if (res.error) setGoogleError(friendlyGoogleError(res.error, friendlyAuthError));
   };
 
   const subtitle = mode === "signin" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password";

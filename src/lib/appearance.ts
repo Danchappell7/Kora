@@ -12,6 +12,8 @@
    that has to convert getBoundingClientRect() pixels back to CSS pixels.)
    ============================================================ */
 
+import { isNative } from "./native";
+
 export type AccentId = "violet" | "blue" | "teal" | "green" | "amber" | "rose" | "magenta";
 export type TextSize = "small" | "normal" | "large";
 export type ThemeName = "light" | "dark";
@@ -63,9 +65,13 @@ export function loadAppearance(): Appearance {
     ambient: get("kanbo-ambient", "off") === "on",
     density: get("kanbo-density", "comfortable") === "compact" ? "compact" : "comfortable",
     suggestions: get("kanbo-suggestions", "on") !== "off",
-    ai: get("kanbo-ai", "on") !== "off",
+    ai: get("kanbo-ai", isNative() ? "off" : "on") !== "off",
   };
 }
+/** The iPhone and Android app uses the AI only once the person has said yes to who it is and what it's sent (Apple 5.1.2, and
+ *  Google's rule on people's data): off until then, and asked once (components/AiAsk). The website's stays on unless switched off. */
+export const answerAi = (yes: boolean): void => { try { localStorage.setItem("kanbo-ai", yes ? "on" : "off"); } catch { /* asked again next time */ } };
+export const aiUnasked = (): boolean => { try { return isNative() && localStorage.getItem("kanbo-ai") === null; } catch { return false; } };
 
 export function applyAppearance(a: Appearance, root: HTMLElement = document.documentElement) {
   const accent = ACCENTS.find((x) => x.id === a.accent);
@@ -85,7 +91,7 @@ export function saveAppearance(a: Appearance) {
     localStorage.setItem("kanbo-ambient", a.ambient ? "on" : "off");
     localStorage.setItem("kanbo-density", a.density === "compact" ? "compact" : "comfortable");
     localStorage.setItem("kanbo-suggestions", a.suggestions === false ? "off" : "on");
-    localStorage.setItem("kanbo-ai", a.ai === false ? "off" : "on");
+    if (a.ai !== false || !aiUnasked()) localStorage.setItem("kanbo-ai", a.ai === false ? "off" : "on"); // (a larger text size isn't an answer)
   } catch { /* private mode */ }
   applyAppearance(a);
 }

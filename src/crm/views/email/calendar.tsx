@@ -10,6 +10,7 @@ import { Button, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { CrmMailbox, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { noteConnectFrom } from "../../../lib/mail/connectFrom";
+import { leaveFor } from "../../../lib/native";
 import { useCrm } from "../../data/store";
 import { calendarTrip, setCalendarTrip } from "./calendarTrip";
 import { errorText } from "./lib";
@@ -30,7 +31,7 @@ export function useConnectCalendar(m: CrmMailbox | undefined): { connect(): Prom
       const url = await store.getCalendarAuthUrl("google", { finishInApp: true, hint: m.address });
       noteConnectFrom(wayBack(m.workspaceId), undefined, "calendar"); setCalendarTrip(m.id);
       if (tab && !tab.closed) { tab.opener = null; tab.location.href = url; return true; }
-      window.location.assign(url); return false; // (no tab: this page goes, and nothing over it may close meanwhile. On a phone that's a step back, which would stop it)
+      void leaveFor(url); return false; // (no tab: this page goes, and nothing over it may close meanwhile. On a phone that's a step back, which would stop it)
     } catch (e) { tab?.close(); setError(errorText(e, "Google didn't open. Try again.")); return false; }
     finally { setBusy(false); }
   };

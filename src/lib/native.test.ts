@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { __resetNativeForTests, APP_FRONT, arrive, canPrint, isNative, isOurs, onArrive, openOutside, phone, platform, saveFile, SITE, siteOrigin, startNative } from "./native";
+import { __resetNativeForTests, APP_FRONT, arrive, canPrint, fromPhone, isNative, isOurs, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, signInWindow, SITE, siteOrigin, startNative } from "./native";
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
 const g = globalThis as { Capacitor?: unknown };
@@ -54,6 +54,11 @@ describe("on the website", () => {
     expect(document.documentElement.dataset.native).toBeUndefined();
     const go = vi.fn(); onArrive(go)(); expect(go).not.toHaveBeenCalled();
     await expect(phone("Share", "share")).rejects.toThrow("Only in the app");
+  });
+  it("connecting an account leaves this page", async () => {
+    expect(await leaveFor("https://accounts.google.com/x")).toBe(true);
+    expect(loads).toEqual(["https://accounts.google.com/x"]);
+    expect(fromPhone()).toEqual({});
   });
   it("the website's address is somebody else's on a copy of it", () => { expect(isOurs(new URL(SITE + "/tasks"))).toBe(false); });
 });
@@ -115,6 +120,52 @@ describe("in the app", () => {
       expect(click('<a href="https://meet.example/abc" target="_blank">x</a>').defaultPrevented).toBe(false);
       expect(go.mock.calls.flat()).toEqual(["/crm/tasks", "/?task=9"]); expect(opened).toEqual([`${SITE}/privacy`]);
     });
+  });
+
+  describe("signing in somewhere else", () => {
+    const google = "https://accounts.google.com/x";
+    it("opens the phone's own window and hears the address it came back with", async () => {
+      inApp("ios", () => ({ url: APP_FRONT + "?code=abc" }));
+      expect((await signInWindow(google))!.searchParams.get("code")).toBe("abc");
+      expect(calls).toEqual([["Kanbo", "signIn", { url: google }]]);
+    });
+    it("a calendar or a mailbox is finished by the page, read afresh; closing the window changes nothing", async () => {
+      let back: unknown = { url: APP_FRONT + "/?calendar=finish&calendar_state=app.phone.1&calendar_code=4%2F0A" };
+      inApp("ios", () => back);
+      expect(await leaveFor(google)).toBe(true);
+      expect(loads).toEqual(["/?calendar=finish&calendar_state=app.phone.1&calendar_code=4%2F0A"]);
+      expect(fromPhone()).toEqual({ from: "phone" });
+      vi.useFakeTimers();
+      try {
+        back = {};
+        const closed = leaveFor(google);
+        await vi.advanceTimersByTimeAsync(1100);
+        expect(await closed).toBe(false);
+        expect(loads).toHaveLength(1);
+      } finally { vi.useRealTimers(); }
+    });
+    it("where the browser opens a tab instead, the answer is the link that comes to the app", async () => {
+      let close = (_: unknown) => {}; inApp("android", () => new Promise((done) => { close = done; }));
+      const go = vi.fn(); onArrive(go);
+      const back = signInWindow(google);
+      arrive(APP_FRONT + "?code=abc"); close({});
+      expect((await back)!.searchParams.get("code")).toBe("abc");
+      expect([go.mock.calls.length, loads.length]).toEqual([0, 0]);          // (…and it isn't taken for a page)
+      arrive(APP_FRONT + "/tasks"); expect(go).toHaveBeenCalledWith("/tasks");
+    });
+    it("a phone that closed Kanbo meanwhile finishes when it opens again", () => { inApp("android"); arrive(APP_FRONT + "?code=abc"); expect(loads).toEqual(["/?code=abc"]); });
+  });
+
+  it("the sign-in is kept in the phone's safe, and a safe that can't be opened is an empty one", async () => {
+    const kept = new Map<string, string>();
+    inApp("ios", ([, method, o]) => { const k = String(o.key); if (method === "keep") kept.set(k, String(o.value)); if (method === "forget") kept.delete(k); return method === "kept" && kept.has(k) ? { value: kept.get(k) } : {}; });
+    expect(await safe.getItem("sb-x-auth-token")).toBeNull();
+    await safe.setItem("sb-x-auth-token", "secret"); expect(await safe.getItem("sb-x-auth-token")).toBe("secret");
+    expect(localStorage.getItem("sb-x-auth-token")).toBeNull();
+    await safe.removeItem("sb-x-auth-token"); expect(await safe.getItem("sb-x-auth-token")).toBeNull();
+    inApp("ios", () => Promise.reject(new Error("The Keychain said -25308")));
+    expect(await safe.getItem("sb-x-auth-token")).toBeNull();
+    await expect(Promise.all([safe.setItem("a", "b"), safe.removeItem("a")])).resolves.toBeDefined();
   });
 
   describe("files", () => {
