@@ -35,26 +35,27 @@ final class Touch: XCTestCase {
     func swipeBack(hold: TimeInterval = 0.05) {
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 1, dy: 0))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: .default, thenHoldForDuration: hold)
-        sleep(2); say("swipe from the edge  ->  \(see())")
+        sleep(5); say("swipe from the edge  ->  \(see())")   // 5: the app may have to play it itself (SwipeProbe)
     }
     func type(_ words: String) { app.typeText(words); sleep(1); say("type \"\(words)\"  ->  \(see())") }
 
     func testKanbo() {
         continueAfterFailure = true
+        app.launchEnvironment["KANBO_SWIPE_LOG"] = out + "/iphone-swipe.txt"
         app.launch()
         _ = thing("My tasks").waitForExistence(timeout: 60); say("the first page is there"); sleep(2); photo("1-today")
         tap("My tasks"); photo("2-tasks")
         tap("Finalise Q3 launch"); photo("3-task")
         swipeBack(hold: 1.2); photo("4-swiped")
         tap("Open menu"); photo("5-menu"); tap("Projects"); photo("6-projects"); swipeBack(hold: 1.2)
-        tap("New"); photo("7-new")
+        tap("Add a task"); photo("7-new")
         if app.keyboards.count > 0 { type("Call the printer tomorrow"); photo("8-typed") }
         swipeBack(); photo("9-after")
         tap("CRM", wait: 4); photo("10-crm"); tap("Open menu"); tap("Companies", wait: 3); photo("11-companies")
         tap("Gantry Works", wait: 3); photo("12-company")
         tap("Note", wait: 3); photo("13-note"); if app.keyboards.count > 0 { type("They open in spring"); photo("13-note-typed") }
         swipeBack(); photo("14-after-note"); swipeBack(); photo("15-back")
-        tap("Search"); if app.keyboards.count > 0 { type("harbour") }; photo("16-search"); swipeBack()
+        tap("CRM"); tap("Search"); if app.keyboards.count > 0 { type("harbour") }; photo("16-search"); swipeBack()
         tap("Today", wait: 3); app.swipeUp(); sleep(1); photo("17-down")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap(); sleep(2); photo("18-clock-tapped"); say("tapped the clock")
     }
