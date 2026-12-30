@@ -97,6 +97,25 @@ function guardWindows(): void {
   }, true);
 }
 
+/* ---------------- Back ---------------- */
+
+/** How many steps back there are. Counted here: what Android says leaves out every page reached without a touch (a link, a
+ *  notification), and then Back would leave Kanbo from the middle of it. */
+let step = 0;
+function countSteps(): void {
+  const h = window.history, push = h.pushState.bind(h), swap = h.replaceState.bind(h);
+  const here = () => (h.state as { kStep?: number } | null)?.kStep, marked = (state: unknown) => ({ ...(state as object | null), kStep: step });
+  step = here() ?? h.length - 1;
+  h.pushState = (state, unused, url) => { step++; try { push(marked(state), unused, url); } catch (e) { step--; throw e; } };
+  h.replaceState = (state, unused, url) => swap(marked(state), unused, url);
+  swap(marked(h.state), "");
+  // (a step without a number is a new one: a link to a place further down the same page)
+  const heard = () => { const at = here(); if (at === undefined) { step++; swap(marked(h.state), ""); } else step = at; };
+  window.addEventListener("popstate", heard, true);
+  uncount = () => { window.removeEventListener("popstate", heard, true); h.pushState = push; h.replaceState = swap; };
+}
+let uncount = (): void => {};
+
 /* ---------------- files, and paper ---------------- */
 
 /** Printing goes through a window of its own, which the app doesn't have. */
@@ -142,6 +161,7 @@ export function startNative(): void {
   page.dataset.native = platform();
   rememberBlobs();
   guardWindows();
+  countSteps();
 
   // vibration: iPhones have none for pages, and Android's is coarse. Every place in Kanbo asks through this.
   try {
@@ -162,7 +182,7 @@ export function startNative(): void {
 
   hear("App", "appUrlOpen", (d) => { if (typeof d.url === "string") arrive(d.url); });
   // Android's Back: a step back, and from the first page out of the app as in every other
-  hear("App", "backButton", (d) => { if (d.canGoBack) window.history.back(); else ask("App", "minimizeApp"); });
+  hear("App", "backButton", () => { if (step > 0) window.history.back(); else ask("App", "minimizeApp"); });
 
   // the start picture goes once there's something to see (and by itself after six seconds, whatever happens here)
   const root = document.getElementById("root"), shown = () => requestAnimationFrame(() => requestAnimationFrame(() => ask("SplashScreen", "hide", { fadeOutDuration: 200 })));
@@ -172,5 +192,6 @@ export function startNative(): void {
 
 /** Tests only. */
 export function __resetNativeForTests(loads?: (path: string) => void): void {
+  uncount(); uncount = () => {}; step = 0;
   ready = null; held = null; realOpen = null; load = loads ?? ((path) => window.location.assign(path));
 }

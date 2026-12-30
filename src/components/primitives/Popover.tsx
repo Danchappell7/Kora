@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { useBackCloses } from "../../lib/backCloses";
-import { seenBottom } from "../../lib/seen";
+import { seenBottom, seenTop } from "../../lib/seen";
 
 export type PopoverSide = "bottom" | "top";
 export type PopoverAlign = "start" | "end";
@@ -31,29 +31,29 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Ma
 export function computePopoverPosition(
   anchor: PopoverRect,
   panel: { width: number; height: number },
-  viewport: { width: number; height: number },
+  viewport: { width: number; height: number; /** where it can be seen from: under the clock, in the app */ top?: number },
   opts: { side?: PopoverSide; align?: PopoverAlign; offset?: number; edge?: number } = {},
 ): PopoverPlacement {
-  const gap = opts.offset ?? 6, edge = opts.edge ?? EDGE;
+  const gap = opts.offset ?? 6, edge = opts.edge ?? EDGE, first = (viewport.top ?? 0) + edge;
   const below = viewport.height - anchor.bottom - gap - edge;
-  const above = anchor.top - gap - edge;
+  const above = anchor.top - gap - first;
   const prefer = opts.side ?? "bottom";
   const preferRoom = prefer === "bottom" ? below : above;
   const otherRoom = prefer === "bottom" ? above : below;
   const side: PopoverSide = panel.height > preferRoom && otherRoom > preferRoom ? (prefer === "bottom" ? "top" : "bottom") : prefer;
   const room = Math.max(0, side === "bottom" ? below : above);
-  const fullRoom = Math.max(0, viewport.height - 2 * edge);
+  const fullRoom = Math.max(0, viewport.height - first - edge);
   let top: number, maxHeight: number;
   if (panel.height <= room || room >= MIN_USEFUL) {
     maxHeight = room;
     const h = Math.min(panel.height, room);
     // (clamped too, in case the trigger itself is partly off-screen)
-    top = clamp(side === "bottom" ? anchor.bottom + gap : anchor.top - gap - h, edge, viewport.height - edge - h);
+    top = clamp(side === "bottom" ? anchor.bottom + gap : anchor.top - gap - h, first, viewport.height - edge - h);
   } else {
     // cramped both ways (tiny/landscape phone): overlap the trigger rather than squash the menu
     maxHeight = fullRoom;
     const h = Math.min(panel.height, fullRoom);
-    top = clamp(side === "bottom" ? anchor.bottom + gap : anchor.top - gap - h, edge, viewport.height - edge - h);
+    top = clamp(side === "bottom" ? anchor.bottom + gap : anchor.top - gap - h, first, viewport.height - edge - h);
   }
   const maxWidth = Math.max(0, viewport.width - 2 * edge);
   const w = Math.min(panel.width, maxWidth);
@@ -177,7 +177,7 @@ export function Popover({ open, anchorRef, onClose, children, side = "bottom", a
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = seenBottom();
     const natural = { width: p.offsetWidth, height: Math.min(p.scrollHeight + (p.offsetHeight - p.clientHeight), maxHeight ?? Infinity) };
-    const next = computePopoverPosition(r, natural, { width: vw, height: vh }, { side, align, offset });
+    const next = computePopoverPosition(r, natural, { width: vw, height: vh, top: seenTop() }, { side, align, offset });
     setPlace((cur) => cur && cur.top === next.top && cur.left === next.left && cur.side === next.side && cur.maxHeight === next.maxHeight && cur.maxWidth === next.maxWidth ? cur : next);
   }, [anchorRef, close, maxHeight, side, align, offset]);
 

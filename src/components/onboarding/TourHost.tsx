@@ -290,7 +290,7 @@ export function TourHost({ role, onboarding, onChange, isNewAccount, onNavigate,
   const spot = phase === "running" && anchor ? spotlightBox(anchor, viewport) : null;
   const place = placeCoachCard(phase === "running" ? anchor : null, cardSize, viewport);
   const cardStyle: CSSProperties = place.mode === "dock"
-    ? { left: 8, right: 8, ...(place.side === "top" ? { top: 8 } : { bottom: "calc(8px + env(safe-area-inset-bottom, 0px))" }) }
+    ? { left: 8, right: 8, ...(place.side === "top" ? { top: "calc(8px + env(safe-area-inset-top, 0px))" } : { bottom: "calc(8px + env(safe-area-inset-bottom, 0px))" }) }
     : { top: place.top, left: place.left };
 
   const n = steps.length;

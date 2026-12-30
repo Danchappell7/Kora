@@ -17,7 +17,7 @@ const fmtBanked = (m: number) => fmtDuration(m);
 const FOCUS_CSS = `
 /* the canvas at 96% (never blurred), and fully opaque in the middle, where the
    timer and its controls sit: the page recedes at the edges, nothing reads through */
-.kfocus { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column;
+.kfocus { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   background: radial-gradient(closest-side at 50% 50%, var(--bg) 62%, transparent),
     color-mix(in oklch, var(--bg) 96%, transparent);
   --kf-ui: var(--font-ui, var(--font-display)); }

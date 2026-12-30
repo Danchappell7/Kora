@@ -12,6 +12,7 @@ import { Icon } from "../../components/primitives/Icon";
 import { Pop, fold, rank, stop, useCoarse, useEscape } from "./base";
 import { AnyIcon } from "./glyphs";
 import type { MenuProps } from "./types";
+import { seenTop } from "../../lib/seen";
 
 type Shown = MenuItem & { path?: string };
 const usable = (i: MenuItem) => !i.disabled && !!i.label;
@@ -170,9 +171,9 @@ function SubMenu({ itemId, item, byKey, rootRef, onDone, onBack, onEnter }: { it
   const place = useCallback(() => {
     const a = document.getElementById(itemId)?.getBoundingClientRect(), el = box.current;
     if (!a || !el) return;
-    const vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight, w = el.offsetWidth, h = el.scrollHeight;
+    const vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight, from = seenTop() + 8, w = el.offsetWidth, h = el.scrollHeight;
     const right = a.right + 2 + w <= vw - 8;
-    setAt({ left: Math.round(right ? a.right + 2 : Math.max(8, a.left - w - 2)), top: Math.round(Math.max(8, Math.min(a.top - 4, vh - 8 - Math.min(h, vh - 16)))), max: vh - 16 });
+    setAt({ left: Math.round(right ? a.right + 2 : Math.max(8, a.left - w - 2)), top: Math.round(Math.max(from, Math.min(a.top - 4, vh - 8 - Math.min(h, vh - 8 - from)))), max: vh - 8 - from });
   }, [itemId]);
   useLayoutEffect(place, [place, item]);
   const layer = rootRef.current?.closest<HTMLElement>("[data-kpop]") ?? document.body;

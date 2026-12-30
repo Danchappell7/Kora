@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { createPortal } from "react-dom";
 import { Icon } from "../primitives";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { seenTop } from "../../lib/seen";
 
 export function Popover({ anchor, onClose, label, role = "menu", align = "start", minWidth = 160, maxWidth, children }: {
   anchor: HTMLElement | null; onClose: () => void; label: string;
@@ -34,7 +35,7 @@ export function Popover({ anchor, onClose, label, role = "menu", align = "start"
     const k = (box.getBoundingClientRect().left - r0.left) / 100 || 1;
     const view = bd.getBoundingClientRect(), a = anchor.getBoundingClientRect();
     const gap = 6 * k, pad = 8 * k;
-    const below = view.bottom - a.bottom - gap - pad, above = a.top - view.top - gap - pad;
+    const below = view.bottom - a.bottom - gap - pad, above = a.top - view.top - seenTop() - gap - pad;
     const flip = r0.height > below && above > below;
     const room = Math.max(120 * k, flip ? above : below);
     let x = align === "end" ? a.right - r0.width : a.left;

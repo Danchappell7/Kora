@@ -17,7 +17,7 @@ photo 0-home
 xcrun simctl launch "$u" "$id"
 sleep 1; photo 1-start
 sleep 14; photo 2-today
-for page in 3-tasks=tasks 4-calendar=calendar 5-task='?task=t-nl-2' 6-crm=crm 7-people=crm/o/people; do
+for page in 3-tasks=tasks 4-calendar=calendar 5-task='?task=t-1' 6-crm=crm 7-people=crm/o/people; do
   xcrun simctl openurl "$u" "$id://open/${page#*=}"
   sleep 8; photo "${page%%=*}"
 done

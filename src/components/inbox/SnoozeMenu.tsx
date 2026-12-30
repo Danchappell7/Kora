@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { Button, Icon } from "../primitives";
 import { addDays } from "../../../supabase/functions/_shared/notifyTiming.ts";
 import { customSnoozeUntil, localParts, snoozeChoices } from "../../lib/notifyPrefs";
+import { seenTop } from "../../lib/seen";
 
 export interface SnoozeMenuProps {
   anchor: HTMLElement;
@@ -52,7 +53,8 @@ export function SnoozeMenu({ anchor, itemTitle, thread, timeZone, onPick, onClos
     const vh = window.innerHeight, vw = window.innerWidth;
     const below = vh - r.bottom;
     const up = below < mh + gap + edge && r.top > below;
-    const top = up ? Math.max(edge, r.top - gap - mh) : Math.max(edge, Math.min(vh - edge - mh, r.bottom + gap));
+    const from = seenTop() + edge;
+    const top = up ? Math.max(from, r.top - gap - mh) : Math.max(from, Math.min(vh - edge - mh, r.bottom + gap));
     const left = Math.max(edge, Math.min(vw - edge - mw, r.right - mw));
     setPos({ top, left, up });
   }, [anchor, mode]);

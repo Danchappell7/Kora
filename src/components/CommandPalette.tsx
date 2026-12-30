@@ -229,8 +229,8 @@ const PALETTE_CSS = `
 .kcmd-usage { margin-left: auto; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (max-width: 859px) {
-  .kcmd-layer { padding: 8px 8px 16px; }
-  .kcmd { max-height: calc(100dvh - 24px); }
+  .kcmd-layer { padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 16px; }
+  .kcmd { max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px)); }
   .kcmd-list { max-height: none; }
   .kcmd-foot .kcmd-hint { display: none; }
   .kcmd-foot:not(:has(.kcmd-usage)) { display: none; }

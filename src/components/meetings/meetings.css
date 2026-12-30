@@ -57,7 +57,7 @@
   font: 500 10px/1 var(--font-ui, var(--font-display)); }
 
 /* ---------- the room ---------- */
-.kmtg-room { position: fixed; inset: 0; z-index: calc(var(--z-panel, 60) - 2); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+.kmtg-room { position: fixed; inset: 0; z-index: calc(var(--z-panel, 60) - 2); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding-top: env(safe-area-inset-top, 0px);
   background: var(--bg); color: var(--ink); animation: kmtgIn var(--d-3, 240ms) var(--ease-out, ease-out); }
 .kmtg-room[data-ended] { grid-template-rows: auto minmax(0, 1fr); }
 @keyframes kmtgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

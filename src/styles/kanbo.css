@@ -340,6 +340,11 @@ p { text-wrap: pretty; }
 *::-webkit-scrollbar-thumb { background: var(--hairline-strong); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
 *::-webkit-scrollbar-thumb:hover { background: var(--icon-quiet); background-clip: padding-box; }
 * { scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
+/* Android would draw that bar beside the page and take its room, where a finger scrolls the page itself. (iPhones, the only ones
+   with a touch callout, lay their own over the page.) */
+@supports not (-webkit-touch-callout: none) {
+  @media (hover: none) and (pointer: coarse) { * { scrollbar-width: none; } }
+}
 
 /* ---- the backdrop: plain in both themes (--halo is there for a look that wants one). .app-grid is retired. ---- */
 .app-bg {

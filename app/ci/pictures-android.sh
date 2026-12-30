@@ -11,8 +11,8 @@ adb install -r "$apk"
 adb logcat -c
 adb shell am start -n "$id/.MainActivity"
 sleep 1; photo 1-start
-sleep 15; photo 2-today
-for page in 3-tasks=tasks 4-calendar=calendar 5-task='?task=t-nl-2' 6-crm=crm 7-people=crm/o/people; do go "${page#*=}"; sleep 8; photo "${page%%=*}"; done
+sleep 25; photo 2-today
+for page in 3-tasks=tasks 4-calendar=calendar 5-task='?task=t-1' 6-crm=crm 7-people=crm/o/people; do go "${page#*=}"; sleep 8; photo "${page%%=*}"; done
 # Back twice: to the page before, and to the one before that
 adb shell input keyevent BACK; sleep 3; photo 8-back
 # opened by a link while it wasn't running

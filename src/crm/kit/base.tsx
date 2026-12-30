@@ -11,7 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal, flushSync } from "react-dom";
 import { computePopoverPosition, Popover, type PopoverProps } from "../../components/primitives/Popover";
 import { Icon } from "../../components/primitives/Icon";
-import { seenBottom } from "../../lib/seen";
+import { seenBottom, seenTop } from "../../lib/seen";
 import { fold } from "../../../supabase/functions/_shared/crm/values";
 import "./kit.css";
 
@@ -169,7 +169,7 @@ export function FieldBubble({ anchorRef, children, id, tone = "error" }: { ancho
     const a = anchorRef.current, p = box.current;
     if (!a || !p) return;
     const r = a.getBoundingClientRect();
-    const next = computePopoverPosition(r, { width: p.offsetWidth, height: p.offsetHeight }, { width: document.documentElement.clientWidth || window.innerWidth, height: seenBottom() }, { offset: 4 });
+    const next = computePopoverPosition(r, { width: p.offsetWidth, height: p.offsetHeight }, { width: document.documentElement.clientWidth || window.innerWidth, height: seenBottom(), top: seenTop() }, { offset: 4 });
     setAt((c) => c && c.top === next.top && c.left === next.left ? c : { top: next.top, left: next.left });
   }, [anchorRef]);
   useLayoutEffect(place);

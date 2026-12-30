@@ -165,17 +165,25 @@ describe("in the app", () => {
       document.getElementById("root")!.append("x", document.createElement("div")); await settle(); await settle();
       expect(calls.filter((c) => c[0] === "SplashScreen")).toHaveLength(1);
     });
-    it("Android's Back goes a step back, and from the first page out of the app", () => {
-      inApp("android"); startNative(); const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
-      heard.get("App.backButton")!({ canGoBack: true }); expect(back).toHaveBeenCalledTimes(1);
-      heard.get("App.backButton")!({ canGoBack: false }); expect(back).toHaveBeenCalledTimes(1); expect(calls[calls.length - 1]).toEqual(["App", "minimizeApp", {}]);
-      back.mockRestore();
-    });
     it("a link from another app goes to its place; the keyboard is written on the page", () => {
       inApp(); startNative(); const go = vi.fn(); onArrive(go);
       heard.get("App.appUrlOpen")!({ url: `${APP_FRONT}/tasks` }); heard.get("App.appUrlOpen")!({}); expect(go.mock.calls).toEqual([["/tasks"]]);
       heard.get("Keyboard.keyboardWillShow")!({}); expect(document.documentElement.dataset.keyboard).toBe("");
       heard.get("Keyboard.keyboardWillHide")!({}); expect(document.documentElement.dataset.keyboard).toBeUndefined();
+    });
+    it("Back goes back inside Kanbo while there's somewhere to go, even from a page a link opened, and then out of the app", async () => {
+      window.history.replaceState({ kStep: 0, kScroll: 40 }, "", "/today");                       // (tests share one history: this is its start)
+      inApp("android"); startNative(); const back = heard.get("App.backButton")!, left = () => calls.some((c) => c[1] === "minimizeApp");
+      window.history.pushState({ mine: 1 }, "", "/crm"); window.history.replaceState({ mine: 2 }, "", "/crm?x=1"); window.history.pushState(null, "", "/crm/o/people");
+      expect(window.history.state).toEqual({ kStep: 2 });
+      back({ canGoBack: false }); await settle(); expect([window.location.pathname + window.location.search, window.history.state]).toEqual(["/crm?x=1", { mine: 2, kStep: 1 }]);
+      back({ canGoBack: false }); await settle(); expect([window.location.pathname, window.history.state, left()]).toEqual(["/today", { kStep: 0, kScroll: 40 }, false]);
+      back({ canGoBack: true }); expect(left()).toBe(true);
+    });
+    it("a link to a place further down the page is a step too", async () => {
+      window.history.replaceState({ kStep: 0 }, "", "/today"); inApp("android"); startNative();
+      window.location.hash = "notes"; await settle(); expect(window.history.state).toEqual({ kStep: 1 });
+      heard.get("App.backButton")!({}); await settle(); expect([window.location.hash, calls.some((c) => c[1] === "minimizeApp")]).toEqual(["", false]);
     });
     it("vibrates through the phone, which iPhones don't offer a page", () => {
       inApp(); startNative();

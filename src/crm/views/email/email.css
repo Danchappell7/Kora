@@ -369,7 +369,7 @@ button.kce-out-main:focus-visible { outline: 2px solid var(--accent); outline-of
 @media (max-width: 859px) {
   .kce-dock { left: 0; right: 0; max-width: none; flex-direction: column; align-items: stretch; gap: 0; }
   .kce-win, .kce-win[data-side]:not([data-big]), .kce-win[data-big] {
-    position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; padding-bottom: env(safe-area-inset-bottom);
+    position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   }
   .kce-win[data-min] { position: static; width: auto; height: auto; margin: 0 8px; border-radius: var(--r-md) var(--r-md) 0 0; }
   .kce-two { grid-template-columns: minmax(0, 1fr); gap: 14px; }
