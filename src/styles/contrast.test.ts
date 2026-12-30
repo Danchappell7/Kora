@@ -4,7 +4,7 @@
    every accent colour. */
 import { describe, it, expect } from "vitest";
 import { contrast, mixOklab, over, oklchToRgb, parseColor, rgbToOklch, type RGBA } from "../lib/contrast";
-import { ACCENTS, applyAppearance, accentTheme, LIGHT_CANVAS, LIGHT_PANEL, LIGHT_WELL } from "../lib/appearance";
+import { ACCENTS, applyAppearance } from "../lib/appearance";
 import { projectPaint } from "../components/primitives/kit";
 import { MEMBERS, PROJECTS, TAGS } from "../data/data";
 import { SPECTRUM, projectIdentity, spectrumColor } from "../lib/projectIdentity";
@@ -162,7 +162,8 @@ describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
   });
 
   it("white text on the destructive fill ≥ 4.5:1", () => {
-    expect(contrast(parseColor("oklch(0.99 0.01 20)")!, tok("--danger-fill", t))).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(/\.kbtn\[data-variant="danger"\] \{ background: var\(--danger-fill\);[^}]* color: oklch\(1 0 0\)/);
+    expect(contrast(parseColor("oklch(1 0 0)")!, tok("--danger-fill", t))).toBeGreaterThanOrEqual(4.5);
   });
 
   it("status fills (glyphs, bars, charts) are ≥ 3:1 on the canvas and on cards", () => {
@@ -303,32 +304,42 @@ describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
   });
 });
 
-describe("accent model (appearance.ts ↔ kanbo.css)", () => {
-  it("CSS violet defaults match what appearance.ts would derive", () => {
-    const light = tokens("light"), dark = tokens("dark");
-    expect(resolve("var(--accent-l)", light)).toBe("0.54");
-    expect(resolve("var(--accent-l)", dark)).toBe("0.605");
-    expect(accentTheme("violet", "light")).toMatchObject({ l: 0.54, ink: "light", shade: 0 });
-    // dark violet buttons sit 4.5% deeper so white text passes
-    expect(accentTheme("violet", "dark")).toMatchObject({ l: 0.605, ink: "light", shade: 0.045 });
-    expect(resolve("var(--accent-fill)", dark)).toContain("black 4.5%");
+describe("the accents (appearance.ts ↔ kanbo.css)", () => {
+  it("violet's in the list is the styles' own, and it leaves nothing on <html>", () => {
+    expect(resolve("var(--accent)", tokens("light"))).toBe(ACCENTS[0].color);
+    expect(resolve("var(--accent)", tokens("dark"))).toBe(ACCENTS[0].color);
+    expect(resolve("var(--accent-text)", tokens("dark"))).toBe(ACCENTS[0].onDark);
+    expect(accentInline("violet")).toEqual({});
+    expect(accentInline("teal")).toEqual({ "--accent": ACCENTS[2].color, "--accent-on-dark": ACCENTS[2].onDark });
   });
 
-  it("LIGHT_PANEL mirrors the light --bg-deep (and LIGHT_CANVAS --bg, LIGHT_WELL --surface-2)", () => {
-    expect(resolve("var(--bg-deep)", tokens("light"))).toBe(LIGHT_PANEL);
-    expect(resolve("var(--bg)", tokens("light"))).toBe(LIGHT_CANVAS);
-    expect(resolve("var(--surface-2)", tokens("light"))).toBe(LIGHT_WELL);
+  it("each is as bright as white words allow, and pure: vivid, or at the edge of what a screen shows, and never past it (what's drawn is what's measured here)", () => {
+    for (const a of ACCENTS) {
+      const [L, C, H] = a.color.match(/[\d.]+/g)!.map(Number), white = contrast(parseColor("oklch(1 0 0)")!, parseColor(a.color)!);
+      expect(white, a.id).toBeGreaterThanOrEqual(4.6); expect(white, a.id).toBeLessThan(4.9);
+      const drawn = rgbToOklch(oklchToRgb(L, C, H)), purer = rgbToOklch(oklchToRgb(L, C * 1.12, H));
+      expect(Math.abs(drawn.c - C), a.id).toBeLessThan(0.003);
+      expect(C >= 0.22 || Math.abs(purer.c - C * 1.12) > 0.003, `${a.id} could be purer`).toBe(true);
+    }
   });
 
-  it("teal, green and amber carry deep ink in dark; every accent keeps white text in light", () => {
-    for (const id of ["teal", "green", "amber"] as const) expect(accentTheme(id, "dark").ink).toBe("dark");
-    for (const a of ACCENTS) expect(accentTheme(a.id, "light").ink).toBe("light");
+  it("a filled button has a line round it that's a little darker than it is, under the pointer too", () => {
+    for (const a of ACCENTS) {
+      const t = tokens("light", accentInline(a.id)), [fill, hover, edge] = ["--accent-fill", "--accent-hover", "--accent-edge"].map((n) => contrast(parseColor("oklch(1 0 0)")!, tok(n, t)));
+      expect(hover, a.id).toBeGreaterThan(fill); expect(edge, a.id).toBeGreaterThan(hover); expect(edge / fill, a.id).toBeLessThan(1.45);
+    }
   });
+});
 
-  it("switching back to violet clears every inline accent override", () => {
-    expect(Object.keys(accentInline("violet"))).toEqual([]);
-    expect(Object.keys(accentInline("teal"))).toContain("--on-accent-dark");
-  });
+/* A record's or a list's tile in the CRM: plain colour, its sign in white, the same in both themes. */
+it("the CRM's tiles: the white sign on each of the nine colours is ≥ 3:1, and each is a colour a screen can show", () => {
+  const kit = readFileSync(`${cwd()}/src/crm/kit/kit.css`, "utf8"), solids = [...kit.matchAll(/--kck-solid: (oklch\(([\d.]+) ([\d.]+) [\d.]+\));/g)];
+  expect(kit).toMatch(/\.kck-obj \{[^}]*background: var\(--kck-solid\); color: oklch\(1 0 0\);/);
+  expect(solids).toHaveLength(9);
+  for (const [, c, , chroma] of solids) {
+    expect(contrast(parseColor("oklch(1 0 0)")!, parseColor(c)!), c).toBeGreaterThanOrEqual(3.2);
+    expect(Math.abs(rgbToOklch(parseColor(c)!).c - +chroma), c).toBeLessThan(0.004);
+  }
 });
 
 /* The amber notice in Settings › Developers: "This isn't switched on yet" (everyone sees it from the

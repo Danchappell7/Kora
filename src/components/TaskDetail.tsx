@@ -337,7 +337,7 @@ button.ktd-row-title:focus-visible::after { outline: 2px solid var(--accent); ou
 .ktd-field textarea::placeholder { color: var(--ink-4); }
 .ktd-field .kkbd { align-self: center; margin-right: 2px; }
 .ktd-send[data-ready="true"] { background: var(--accent-fill, var(--accent)); color: var(--on-accent); }
-.ktd-send[data-ready="true"]:hover:not(:disabled) { background: var(--accent-hover, var(--accent-strong)); color: var(--on-accent); }
+.ktd-send[data-ready="true"]:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
 .ktd-mention { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 6; }
 .ktd-mention[data-down="true"] { bottom: auto; top: calc(100% + 6px); }
 .ktd-mention .ktd-pop-note { padding: 6px 8px 4px; margin-top: 4px; border-top: 1px solid var(--hairline); font: 500 12px/16px ${UI}; color: var(--ink-3); }

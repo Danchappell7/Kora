@@ -237,7 +237,7 @@ export function Landing({ onGetStarted, onSignIn, signupDisabled }: {
             <p style={{ fontSize: 16.5, lineHeight: 1.55, color: "rgba(255,255,255,0.92)", margin: "0 auto 28px", maxWidth: 480 }}>
               Set up your space in under a minute and let Kanbo run the rest of your day.
             </p>
-            <button onClick={onPrimary} style={{ border: "none", cursor: "pointer", background: "#fff", color: "var(--accent-strong)", fontFamily: "var(--font-display)", fontWeight: 500, fontSize: 15, padding: "12px 24px", borderRadius: 10, display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <button onClick={onPrimary} style={{ border: "none", cursor: "pointer", background: "#fff", color: "var(--accent-text)", fontFamily: "var(--font-display)", fontWeight: 500, fontSize: 15, padding: "12px 24px", borderRadius: 10, display: "inline-flex", alignItems: "center", gap: 8 }}>
               {primaryLabel} <Icon name="arrowRight" size={17} />
             </button>
           </div>

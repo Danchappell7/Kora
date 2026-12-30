@@ -348,7 +348,7 @@ const RADAR_CSS = `
 /* the popover's menu-item highlight (hover and keyboard focus) would repaint these
    buttons as grey menu rows: keep the kit's look, and its focus ring */
 .knudge .kbtn[data-variant="primary"]:not(:disabled) { background: var(--accent-fill, var(--accent)) !important; color: var(--on-accent) !important; }
-.knudge .kbtn[data-variant="primary"]:not(:disabled):hover { background: var(--accent-hover, var(--accent-strong)) !important; }
+.knudge .kbtn[data-variant="primary"]:not(:disabled):hover { background: var(--accent-hover) !important; }
 .knudge .kbtn[data-variant="ghost"]:not(:disabled) { background: transparent !important; color: var(--ink-2) !important; }
 .knudge .kbtn[data-variant="ghost"]:not(:disabled):hover { background: var(--fill-1) !important; color: var(--ink) !important; }
 .knudge .kbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

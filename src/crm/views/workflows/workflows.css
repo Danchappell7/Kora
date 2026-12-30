@@ -29,7 +29,7 @@
 .kcw-spark i[data-on] { background: var(--accent); }
 .kcw-switch { position: relative; width: 32px; height: 18px; padding: 0; border: 0; border-radius: 9px; background: var(--control-border); cursor: pointer; transition: background var(--d-2) var(--ease); flex: none; }
 .kcw-switch::before { content: ""; position: absolute; inset: -11px -4px; }
-.kcw-switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface-solid); box-shadow: var(--e1-drop); transition: translate var(--d-2) var(--ease); }
+.kcw-switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--on-accent); box-shadow: 0 1px 2px oklch(0.2 0.006 265 / 0.2); transition: translate var(--d-2) var(--ease); }
 .kcw-switch[aria-checked="true"] { background: var(--accent-fill, var(--accent)); }
 .kcw-switch[aria-checked="true"] span { translate: 14px 0; }
 .kcw-switch:disabled { opacity: 0.45; cursor: not-allowed; }

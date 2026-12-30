@@ -42,12 +42,20 @@ export const BUSINESS_CSS = `
 .kallbiz > svg { color: var(--icon-quiet, var(--ink-4)); }
 .kallbiz[aria-pressed="true"] { background: var(--bg-selected, var(--accent-dim)); box-shadow: inset 0 0 0 1px var(--accent-line, var(--accent)); color: var(--ink); }
 .kallbiz[aria-pressed="true"] > svg { color: var(--accent-text, var(--accent)); }
-.kallbiz-sw { position: relative; width: 22px; height: 12px; border-radius: 999px; background: var(--fill-3, var(--hairline-strong)); transition: background var(--d-1, 90ms) var(--ease); }
-.kallbiz-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--bg-raised, #fff); box-shadow: 0 1px 1px oklch(0.2 0.006 265 / 0.25); transition: transform var(--d-2, 160ms) var(--ease); }
+.kallbiz-sw { position: relative; width: 22px; height: 12px; border-radius: 999px; background: var(--control-border); transition: background var(--d-1, 90ms) var(--ease); }
+.kallbiz-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--on-accent); box-shadow: 0 1px 1px oklch(0.2 0.006 265 / 0.25); transition: transform var(--d-2, 160ms) var(--ease); }
 .kallbiz[aria-pressed="true"] .kallbiz-sw { background: var(--accent-fill, var(--accent)); }
 .kallbiz[aria-pressed="true"] .kallbiz-sw::after { transform: translateX(10px); }
 @media (max-width: 859px) { .kallbiz { height: 32px; } }
 @media (prefers-reduced-motion: reduce) { .kallbiz-sw::after { transition: none; } }
+/* high contrast takes every colour away: draw the button and its switch with lines */
+@media (forced-colors: active) {
+  .kallbiz { border: 1px solid ButtonText; }
+  .kallbiz-sw { outline: 1px solid ButtonText; outline-offset: -1px; }
+  .kallbiz-sw::after { background: ButtonText; }
+  .kallbiz[aria-pressed="true"] .kallbiz-sw { background: Highlight; }
+  .kallbiz[aria-pressed="true"] .kallbiz-sw::after { background: HighlightText; }
+}
 /* Today's brief, across businesses: one sentence under the brief's words (who needs you most), the rest on a
    quieter line; no box, so the headline and Plan my day keep their place */
 .kbizlead { display: flex; flex-direction: column; gap: 4px; margin: 14px 0 0; max-width: 760px; }

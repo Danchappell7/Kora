@@ -41,13 +41,13 @@
 @supports not (color: oklch(0 0 0)) {
   .kunsub {
     --bg-deep: #fbfbfc; --surface: #fff; --surface-raised: #fff; --ink: #232529; --ink-2: #44464c; --ink-3: #5c5e63;
-    --hairline: rgba(35, 37, 41, 0.08); --hairline-strong: rgba(35, 37, 41, 0.14); --field-border-hover: rgba(35, 37, 41, 0.28); --control-border: #888b91; --fill-1: rgba(35, 37, 41, 0.05); --fill-2: rgba(35, 37, 41, 0.08);
-    --accent: #6f4be1; --accent-fill: #6f4be1; --accent-hover: #6636d1; --accent-dim: rgba(111, 75, 225, 0.1); --accent-text: #6f4be1; --on-accent: #fbfbff; --ok: #007448; --signal: #be222a;
+    --hairline: rgba(35, 37, 41, 0.08); --hairline-strong: rgba(35, 37, 41, 0.11); --field-border-hover: rgba(35, 37, 41, 0.28); --control-border: #888b91; --fill-1: rgba(35, 37, 41, 0.05); --fill-2: rgba(35, 37, 41, 0.08);
+    --accent: #7655f8; --accent-fill: #7655f8; --accent-hover: #694bde; --accent-edge: #6246d2; --on-accent: #fff; --accent-dim: rgba(118, 85, 248, 0.1); --accent-text: #694bde; --ok: #007448; --signal: #be222a;
   }
   [data-theme="dark"] .kunsub {
     --bg-deep: #121315; --surface: #1d1e21; --surface-raised: #222326; --ink: #f2f3f5; --ink-2: #c8cacf; --ink-3: #abaeb4;
     --hairline: rgba(255, 255, 255, 0.08); --hairline-strong: rgba(255, 255, 255, 0.14); --field-border-hover: rgba(255, 255, 255, 0.24); --control-border: #808389; --fill-1: rgba(255, 255, 255, 0.05); --fill-2: rgba(255, 255, 255, 0.08);
-    --accent: #7e64f3; --accent-fill: #775ee5; --accent-hover: #7649e8; --accent-dim: rgba(126, 100, 243, 0.12); --accent-text: #9f94fd; --ok: #4fcc92; --signal: #fc7a73;
+    --accent-dim: rgba(118, 85, 248, 0.14); --accent-text: #9f94fd; --ok: #4fcc92; --signal: #fc7a73;
   }
   .kunsub .ktoggle-switch[aria-checked="true"] .ktoggle-thumb { translate: none; transform: translateX(12px); }   /* nor can some of them read the kit's way of moving the knob */
 }

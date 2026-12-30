@@ -86,7 +86,7 @@
 .kcx-note[data-tone="error"] > svg { color: var(--signal); }
 
 .kcx-switch { flex: none; position: relative; width: 32px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: var(--control-border); cursor: pointer; transition: background var(--d-2) var(--ease); }
-.kcx-switch > span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface-solid); box-shadow: var(--e1); transition: transform var(--d-2) var(--ease); }
+.kcx-switch > span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--on-accent); box-shadow: 0 1px 2px oklch(0.2 0.006 265 / 0.2); transition: transform var(--d-2) var(--ease); }
 .kcx-switch[aria-checked="true"] { background: var(--accent-fill); }
 .kcx-switch[aria-checked="true"] > span { transform: translateX(12px); }
 .kcx-switch:disabled { opacity: 0.45; cursor: default; }

@@ -265,7 +265,7 @@ select.kpj-field { cursor: pointer; }
    buttons, so the primary keeps its fill (and an outside focus ring) however it's reached */
 [data-kpop-panel].kpj-pop .kbtn[data-variant="primary"]:disabled,
 [data-kpop-panel].kpj-pop .kbtn[data-variant="primary"]:focus-visible:not(:disabled) { background: var(--accent-fill, var(--accent)) !important; color: var(--on-accent) !important; }
-[data-kpop-panel].kpj-pop .kbtn[data-variant="primary"]:hover:not(:disabled) { background: var(--accent-hover, var(--accent-strong)) !important; color: var(--on-accent) !important; }
+[data-kpop-panel].kpj-pop .kbtn[data-variant="primary"]:hover:not(:disabled) { background: var(--accent-hover) !important; color: var(--on-accent) !important; }
 [data-kpop-panel].kpj-pop .kbtn[data-variant="primary"]:focus-visible { outline-offset: 2px; }
 [data-kpop-panel].kpj-pop .kseg-btn[data-active="true"] { background: var(--surface-raised) !important; color: var(--ink) !important; }
 [data-kpop-panel].kpj-pop .kseg-btn:not([data-active="true"]):hover { background: transparent !important; color: var(--ink) !important; }

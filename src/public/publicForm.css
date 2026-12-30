@@ -21,7 +21,7 @@
 /* ---- the "this is a preview" strip (/f/demo) ---- */
 .kpub-preview {
   display: flex; align-items: flex-start; gap: 8px; margin: 0 0 16px; padding: 10px 14px;
-  border-radius: var(--r-md, 8px); background: var(--accent-dim, oklch(0.54 0.215 288 / 0.1));
+  border-radius: var(--r-md, 8px); background: var(--accent-dim);
   font: 500 13px/20px var(--kpub-font); color: var(--ink-2); text-wrap: pretty;
 }
 .kpub-preview > svg { flex-shrink: 0; margin-top: 3px; color: var(--accent-text, var(--accent)); }

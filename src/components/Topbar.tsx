@@ -80,12 +80,12 @@ const HEADER_CSS = `
 
 /* New task: a primary split button */
 .kph-create { display: inline-flex; align-items: stretch; flex-shrink: 0; }
-.kph .kph-create-main { position: relative; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.kph .kph-create-main { position: relative; border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.kph .kph-create-main:focus-visible { z-index: 1; }
 /* (its tooltip only appears once its words have gone) */
 .kph .kph-create-main::after { content: none; }
 .kph .kph-create-more {
   width: 28px; padding: 0; border-top-left-radius: 0; border-bottom-left-radius: 0;
-  box-shadow: inset 1px 0 0 color-mix(in oklch, var(--on-accent) 26%, transparent);
 }
 .kph .kph-create-more svg { transition: transform var(--d-2, 160ms) var(--ease); }
 .kph .kph-create-more[aria-expanded="true"] svg { transform: rotate(180deg); }

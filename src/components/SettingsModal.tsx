@@ -25,7 +25,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useAuth } from "../auth/AuthProvider";
 import { supabase } from "../lib/supabase";
-import { ACCENTS, accentSwatch, type Appearance, type Density, type TextSize } from "../lib/appearance";
+import { ACCENTS, type Appearance, type Density, type TextSize } from "../lib/appearance";
 import type { ThemeChoice } from "../lib/crmTheme";
 import { AVATAR_ACCEPT, avatarObjectPath, prepareAvatarFile, removeAvatarObjects } from "../lib/avatarUpload";
 import { PASSWORD_MIN, passwordIssue, friendlyPasswordError, friendlySignOutError } from "../lib/accountSecurity";
@@ -748,7 +748,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
                   const on = appearance.accent === a.id;
                   return (
                     <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={a.label} title={a.label} tabIndex={on ? 0 : -1}
-                      className="kset-swatch" style={{ "--sw": accentSwatch(a.id) } as CSSProperties}
+                      className="kset-swatch" style={{ "--sw": a.color } as CSSProperties}
                       onClick={() => { if (!on) setLook({ accent: a.id }); }}>
                       {on && <Icon name="check" size={14} sw={2.5} />}
                     </button>

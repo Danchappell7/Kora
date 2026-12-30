@@ -36,11 +36,11 @@ const MOBILE_CSS = `
 }
 /* a plain primary fill: the glow belongs to the one hero action on the page */
 .kmnav-plus {
-  display: grid; place-items: center; width: 48px; height: 40px; border-radius: var(--r-md, 8px);
-  background: var(--accent-fill, var(--accent)); color: var(--on-accent);
+  display: grid; place-items: center; box-sizing: border-box; width: 48px; height: 40px; border: 1px solid var(--accent-edge); border-radius: var(--r-md, 8px);
+  background: var(--accent-fill); color: var(--on-accent);
   transition: background-color var(--d-1, 90ms) var(--ease), transform var(--d-1, 90ms) var(--ease);
 }
-.kmnav-slot:active .kmnav-plus { background: var(--accent-hover, var(--accent-strong)); transform: translateY(0.5px); }
+.kmnav-slot:active .kmnav-plus { background: var(--accent-hover); transform: translateY(0.5px); }
 @media (prefers-reduced-motion: reduce) { .kmnav-slot:active .kmnav-plus { transform: none; } }
 `;
 

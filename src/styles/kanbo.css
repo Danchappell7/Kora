@@ -44,6 +44,14 @@
   /* brand (the logo's own three; nothing else in the app wears them) */
   --brand-blue: #5B7CFA; --brand-violet: #8B5CF6; --brand-magenta: #C24BE0;
 
+  /* the accent: one colour, the same in both themes, as bright and as pure as white words still read on (4.8:1). Filled buttons, switches, ticks,
+     marks, bars and the focus ring wear it. The rest is worked out from it, so another accent (appearance.ts has six) is this one line */
+  --accent: oklch(0.578 0.231 286);
+  --accent-fill: var(--accent); --on-accent: oklch(1 0 0);
+  --accent-hover: color-mix(in oklch, var(--accent), black 8%);
+  --accent-edge: color-mix(in oklch, var(--accent), black 12%);                  /* the fine darker line round a filled button */
+  --danger-fill: oklch(0.585 0.218 25);                                          /* the red one, made the same way: white words 4.7:1 */
+
   /* space (4px base) + layout */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
   --gutter: 32px;            /* 16px under 860px (below) */
@@ -92,7 +100,7 @@
   --surface-solid: oklch(1 0 0);
   --surface-raised: oklch(1 0 0);          /* popovers, panels, dialogs, task blocks */
   --bg-raised: var(--surface-raised);
-  --bg-selected: color-mix(in oklch, var(--accent) 8%, transparent);   /* violet: oklch(0.54 0.215 288 / 0.08); follows the chosen accent */
+  --bg-selected: color-mix(in oklch, var(--accent) 8%, transparent);   /* follows the chosen accent */
   --fill-1: oklch(0.263 0.008 265 / 0.05);   /* hover */
   --fill-2: oklch(0.263 0.008 265 / 0.08);   /* pressed, the page you're on, skeleton */
   --bg-hover: var(--fill-1);
@@ -108,7 +116,7 @@
 
   /* lines */
   --hairline: oklch(0.263 0.008 265 / 0.08);          /* #EDEEEE on white */
-  --hairline-strong: oklch(0.263 0.008 265 / 0.14);   /* #E0E0E1 on white */
+  --hairline-strong: oklch(0.263 0.008 265 / 0.11);   /* #E7E7E8 on white: a white button's outline, chips */
   --line: var(--hairline); --line-strong: var(--hairline-strong);
   --edge-light: transparent;                /* the glass top edge is retired */
   --control-border: oklch(0.635 0.01 265);  /* 3.1:1: empty checkbox, radio, switch */
@@ -118,20 +126,12 @@
   --scrim: oklch(0.2 0.006 265 / 0.24);      /* dialogs, palette; NO blur */
   --scrim-soft: oklch(0.2 0.006 265 / 0.12); /* task panel overlay under 1280px */
 
-  /* accent: model and values unchanged (appearance.ts derives the other six accents) */
-  --accent-l: var(--accent-l-light, 0.54);
-  --accent-strong-l: var(--accent-strong-l-light, 0.49);
-  --accent-dim-a: 0.10; --accent-glow-a: 0.22;
-  --accent: oklch(0.54 0.215 288);                  /* 5.0:1 as text; the focus ring */
-  --accent-strong: oklch(0.49 0.22 290);
-  --accent-dim: oklch(0.54 0.215 288 / 0.10);
-  --accent-glow: oklch(0.54 0.215 288 / 0.22);
-  --accent-text: var(--accent);
+  /* the accent, in words and washes */
+  --accent-text: color-mix(in oklch, var(--accent), black 8%);          /* 5.0:1 on its own tint */
+  --accent-dim: color-mix(in oklch, var(--accent) 10%, transparent);
+  --accent-glow: color-mix(in oklch, var(--accent) 22%, transparent);
   --accent-tint: var(--accent-dim);
   --accent-line: color-mix(in oklch, var(--accent) 45%, transparent);   /* ghost-block dashes, selected rings */
-  --on-accent: var(--on-accent-light, oklch(0.99 0.01 287));
-  --accent-fill: color-mix(in oklch, var(--accent), black var(--accent-shade-light, 0%));
-  --accent-hover: var(--accent-hover-light, var(--accent-strong));
 
   /* status: the plain token is text-safe ink (≥ 4.5:1, also on its own 14% tint);
      -fill is for glyphs, bars and charts (≥ 3:1) */
@@ -147,7 +147,6 @@
   --signal: oklch(0.52 0.19 25);   --signal-tint: oklch(0.52 0.19 25 / 0.08);   /* overdue, blocked, over capacity, errors */
   --warn: oklch(0.52 0.12 65);     --warn-fill: var(--st-review-fill);           /* at risk, ≥ 90% load, stale */
   --ok: oklch(0.49 0.12 160);                                                    /* on track, success */
-  --danger-fill: var(--st-blocked);                                              /* white text 6.3:1 */
 
   /* identity */
   --pl: 0.62;  --pc-min: 0.08; --pc-max: 0.16;       /* project/tag dot lightness + chroma clamp */
@@ -233,19 +232,11 @@
   --scrim: oklch(0.1 0.004 265 / 0.62);
   --scrim-soft: oklch(0.1 0.004 265 / 0.35);
 
-  --accent-l: var(--accent-l-dark, 0.605);
-  --accent-strong-l: var(--accent-strong-l-dark, 0.55);
-  --accent-dim-a: 0.12; --accent-glow-a: 0.32;
-  --accent: oklch(0.605 0.205 287);        /* focus ring 4.0:1 on the canvas */
-  --accent-strong: oklch(0.55 0.225 290);
-  --accent-dim: oklch(0.605 0.205 287 / 0.12);
-  --accent-glow: oklch(0.605 0.205 287 / 0.32);
-  --accent-text: var(--accent-text-dark, oklch(0.72 0.15 287));   /* 6.5:1 */
+  --accent-text: var(--accent-on-dark, oklch(0.72 0.15 287));   /* 6.5:1 */
+  --accent-dim: color-mix(in oklch, var(--accent) 14%, transparent);
+  --accent-glow: color-mix(in oklch, var(--accent) 34%, transparent);
   --accent-tint: var(--accent-dim);
   --accent-line: color-mix(in oklch, var(--accent-text) 45%, transparent);
-  --on-accent: var(--on-accent-dark, oklch(0.99 0.01 287));
-  --accent-fill: color-mix(in oklch, var(--accent), black var(--accent-shade-dark, 4.5%));   /* white text 4.5:1 */
-  --accent-hover: var(--accent-hover-dark, var(--accent-strong));
 
   --st-todo: oklch(0.72 0.02 260);     --st-todo-fill: oklch(0.60 0.02 268);
   --st-progress: oklch(0.72 0.15 256); --st-progress-fill: oklch(0.68 0.17 258);
@@ -259,7 +250,6 @@
   --signal: oklch(0.73 0.16 25);   --signal-tint: oklch(0.73 0.16 25 / 0.10);
   --warn: oklch(0.80 0.13 75);     --warn-fill: var(--st-review-fill);
   --ok: oklch(0.76 0.14 160);
-  --danger-fill: oklch(0.57 0.2 20);  /* white 4.8:1 */
 
   --pl: 0.74;  --pc-min: 0.08; --pc-max: 0.15;
   --av-bg-l: 0.35; --av-bg-c: 0.06; --av-fg-l: 0.90; --av-fg-c: 0.07;
@@ -420,29 +410,29 @@ p { text-wrap: pretty; }
 .kbtn[data-variant="ghost"]:hover:not(:disabled) { background: var(--fill-1); color: var(--ink); }
 .kbtn[data-variant="ghost"]:active:not(:disabled) { background: var(--fill-2); color: var(--ink); }
 
-/* primary: the accent's solid signal */
+/* primary: the accent, plain, with a fine line of itself a little darker round it */
 .btn-accent, .kbtn[data-variant="primary"] {
-  background: var(--accent-fill, var(--accent)); border-color: transparent; color: var(--on-accent);
+  background: var(--accent-fill); border-color: var(--accent-edge); color: var(--on-accent);
   box-shadow: var(--e1-drop);
 }
 .btn-accent:hover:not(:disabled), .kbtn[data-variant="primary"]:hover:not(:disabled) {
-  background: var(--accent-hover, var(--accent-strong)); border-color: transparent;
+  background: var(--accent-hover); border-color: var(--accent-edge);
 }
 .btn-accent:active:not(:disabled), .kbtn[data-variant="primary"]:active:not(:disabled) {
-  background: var(--accent-hover, var(--accent-strong)); box-shadow: none;
+  background: var(--accent-hover); box-shadow: none;
 }
 
 /* hero: the ONE big action on a screen */
 .kbtn[data-variant="hero"] {
-  color: var(--on-accent); border-color: transparent;
+  color: var(--on-accent); border-color: var(--accent-edge);
   background: var(--grad-action);
   box-shadow: var(--hero-glow);
 }
 .kbtn[data-variant="hero"]:hover:not(:disabled) { background: var(--grad-action-hover); }
 
-/* danger: destructive fill carrying white text */
-.kbtn[data-variant="danger"] { background: var(--danger-fill); border-color: transparent; color: oklch(1 0 0); }
-.kbtn[data-variant="danger"]:hover:not(:disabled) { background: color-mix(in oklch, var(--danger-fill), black 10%); }
+/* danger: the same button in red */
+.kbtn[data-variant="danger"] { background: var(--danger-fill); border-color: color-mix(in oklch, var(--danger-fill), black 12%); color: oklch(1 0 0); box-shadow: var(--e1-drop); }
+.kbtn[data-variant="danger"]:hover:not(:disabled) { background: color-mix(in oklch, var(--danger-fill), black 8%); }
 
 /* sizes: sm 28 · md 32 · lg 40 */
 .kbtn[data-size="sm"] { height: var(--h-sm); padding: 0 10px; gap: 5px; font-size: 12px; }
@@ -1329,17 +1319,17 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 .ktoggle-desc { font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
 .ktoggle-switch {
   position: relative; flex-shrink: 0; width: 32px; height: 20px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
-  background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--control-border);
-  transition: background var(--d-2) var(--ease), box-shadow var(--d-2) var(--ease);
+  background: var(--control-border);
+  transition: background var(--d-2) var(--ease);
 }
 .ktoggle-thumb {
-  position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--control-border);
-  transition: translate var(--d-2) var(--ease), background var(--d-2) var(--ease);
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--on-accent); box-shadow: 0 1px 2px oklch(0.2 0.006 265 / 0.2);
+  transition: translate var(--d-2) var(--ease);
 }
-.ktoggle-switch:hover:not(:disabled) .ktoggle-thumb { background: var(--ink-3); }
-.ktoggle-switch[aria-checked="true"] { background: var(--accent-fill, var(--accent)); box-shadow: none; }
-.ktoggle-switch[aria-checked="true"] .ktoggle-thumb { translate: 12px 0; background: var(--on-accent); box-shadow: 0 1px 2px oklch(0.2 0.006 265 / 0.2); }
+.ktoggle-switch:hover:not(:disabled) { background: var(--ink-3); }
+.ktoggle-switch[aria-checked="true"], .ktoggle-switch[aria-checked="true"]:hover:not(:disabled) { background: var(--accent-fill); }
+.ktoggle-switch[aria-checked="true"] .ktoggle-thumb { translate: 12px 0; }
 .ktoggle[data-disabled="true"] { opacity: 0.45; }
 .ktoggle[data-disabled="true"] :is(.ktoggle-label, .ktoggle-switch) { cursor: not-allowed; }
 

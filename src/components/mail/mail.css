@@ -170,7 +170,7 @@
 .kmail-x { margin-left: auto; align-self: center; display: inline-flex; padding: 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
 .kmail-x:hover { background: var(--fill-1); color: var(--ink); }
 .kmail-fab {
-  position: absolute; right: 18px; bottom: 18px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px;
+  position: absolute; right: 18px; bottom: 18px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--accent-edge); border-radius: 999px;
   background: var(--accent-fill); color: var(--on-accent); cursor: pointer; box-shadow: var(--e2-drop);
   transition: background-color var(--d-1, 90ms) var(--ease, ease);
 }

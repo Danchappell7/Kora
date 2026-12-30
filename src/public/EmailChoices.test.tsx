@@ -478,11 +478,11 @@ describe("on anybody's phone", () => {
   it("an old one's browser can't read the app's colours, so every one the page uses is there in a form it can, light and dark", async () => {
     const app = await read("src/styles/kanbo.css"), [page, old] = (await read("src/public/unsubscribe.css")).split("@supports not (color: oklch(0 0 0))");
     const rules = [page, ...app.match(/[^{}]*(\.kbtn\[data-variant="(primary|secondary)"\]|\.ktoggle)[^{}]*\{[^}]*\}/g)!].join("\n"), [light, dark] = old!.split('[data-theme="dark"] .kunsub {');
-    // (a shadow it can't draw is only a shadow; the darker accent is for a colour the owner chose, and nobody chose one here)
-    const used = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]!))].filter((v) => !/^--(e\d|font|accent-strong$)/.test(v) && new RegExp(`\\n\\s*(--[^\\n]*; *)?${v}: [^;]*(oklch\\(|color-mix\\(|var\\(--)`).test(app));
-    expect(used).toEqual(expect.arrayContaining(["--accent-fill", "--on-accent", "--control-border", "--ink", "--surface"]));
+    // (a shadow it can't draw is only a shadow)
+    const used = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]!))].filter((v) => !/^--(e\d|font)/.test(v) && new RegExp(`\\n\\s*(--[^\\n]*; *)?${v}: [^;]*(oklch\\(|color-mix\\(|var\\(--)`).test(app));
+    expect(used).toEqual(expect.arrayContaining(["--accent-fill", "--accent-edge", "--on-accent", "--control-border", "--ink", "--surface"]));
     expect(used.filter((v) => !light!.includes(` ${v}: `))).toEqual([]);
-    expect(used.filter((v) => !dark!.includes(` ${v}: `))).toEqual(["--on-accent"]);   // the same in both
+    expect(used.filter((v) => !dark!.includes(` ${v}: `)).filter((v) => !/^--(accent(-fill|-hover|-edge)?|on-accent)$/.test(v))).toEqual([]);   // (those are the same in both)
     expect(page).not.toMatch(/oklch|color-mix/); expect(old).not.toMatch(/: (oklch|color-mix)/);
   });
 });

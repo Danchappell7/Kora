@@ -251,8 +251,8 @@
 .kmtg-compose-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .kmtg-compose-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .kmtg-compose-row .kmtg-select { height: 28px; flex: 1 1 140px; font-size: 13px; padding-left: 8px; }
-.kmtg-compose-go { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: var(--r-sm, 6px); cursor: pointer;
-  background: var(--accent); color: var(--on-accent, #fff); font: 500 12px/28px var(--font-ui, var(--font-display)); }
+.kmtg-compose-go { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--accent-edge); border-radius: var(--r-sm, 6px); cursor: pointer;
+  background: var(--accent-fill); color: var(--on-accent); font: 500 12px/26px var(--font-ui, var(--font-display)); }
 .kmtg-compose-go:disabled { opacity: .45; cursor: default; }
 
 /* narrower screens: the notes column goes first, then the rail */

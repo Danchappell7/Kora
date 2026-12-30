@@ -143,6 +143,7 @@ describe("New task from a template", () => {
     const onApplyTemplate = vi.fn();
     render(<Harness onApplyTemplate={onApplyTemplate} />);
     await waitFor(() => expect(title()).toHaveFocus());       // the form has opened: a click any sooner would have the focus taken back
+    await new Promise((r) => setTimeout(r, 40));              // (it takes it a second time, 30 ms after opening: on a busy computer that can come later than the click)
     fireEvent.click(screen.getByRole("button", { name: "Template" }));
     const search = await screen.findByRole("textbox", { name: "Find a template" });
     await waitFor(() => expect(search).toHaveFocus());
