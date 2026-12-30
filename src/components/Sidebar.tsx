@@ -247,6 +247,7 @@ main[tabindex="-1"]:focus { outline: none; }
 }
 
 @media (hover: none), (pointer: coarse) {
+  .ksb-focus .kkbd { display: none; }   /* no keyboard, no shortcut hint */
   /* no hover on touch: the actions sit in the row, always reachable */
   .kproj-acts { position: static; transform: none; opacity: 1; pointer-events: auto; padding-right: 2px; }
   .kproj-item:hover > .kproj { padding-right: 8px; }
@@ -427,9 +428,6 @@ function FocusPill({ focus, onOpen, taskTitle }: { focus: FocusTimer; onOpen: ()
 }
 
 /* ---------------- place rows ---------------- */
-
-/** A place's icon: nav.ts names them; Projects wears the Kanbo mark. */
-const PLACE_ICON: Partial<Record<NavItem["id"], IconName>> = { projects: "kanbo" };
 
 export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, focus, openFocus, tasks, projects, inboxCount, currentUserId, currentUser, onSignOut, onOpenSettings, onNewProject, onDeleteProject, onArchiveProject, onRestoreProject, onNewWorkspace, subscription, onUpgrade, onManageBilling, savedSearches = [], savedSearchCounts, onDeleteSavedSearch, myRole, guardRoute = true, theme, onToggleTheme, teamBadge, onOpenSearch, onOpenShortcuts,
   views, viewCounts, onOpenView, onEditView, onReorderViews, onDropTasksOnProject, onDropTasksOnToday, help, wsSignals, viewOnlyProjects, mailOn, crmOn, crmUnread = 0 }: {
@@ -720,7 +718,7 @@ export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, 
       <button key={n.id} type="button" className="knav" data-active={active || undefined} aria-current={active ? "page" : undefined}
         aria-label={name} onClick={() => setRoute(n.route)} {...prefetchProps(n.route)}
         {...(n.id === "today" ? { ...todayDrop.bind, "data-kdnd-spring": "" } : {})}>
-        <Icon name={PLACE_ICON[n.id] ?? n.icon} size={16} sw={1.75} className="knav-ico" />
+        <Icon name={n.icon} size={16} sw={1.75} className="knav-ico" />
         <span className="knav-label">{n.label}</span>
         {trailing}
       </button>

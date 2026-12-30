@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { Check, Segmented, avatarPaint, chipInk, Icon, StatusDot, PriorityFlag, Avatar, AvatarStack, Tag, AiScore, AppBg, EmptyArt, KanboGlyph, KanboLogo } from "./index";
+import { kanboMark } from "./kanboMark";
 import { MEMBERS } from "../../data/data";
 import type { Status, Priority } from "../../data/types";
 import { contrast, legibleFill, parseColor, oklchToRgb, DARK_INK, LIGHT_INK } from "../../lib/contrast";
@@ -180,14 +181,25 @@ describe("Paper & Navy restyle (same props, same names)", () => {
     }
   });
 
-  it("KanboGlyph is decorative by default and takes the text colour; only the logo wears the gradient, each with its own id", () => {
-    const { container } = render(<><KanboGlyph /><KanboGlyph title="Kanbo" /><KanboLogo /><KanboLogo /></>);
+  it("KanboGlyph is decorative by default and takes the text colour; the logo keeps the brand's own", () => {
+    const { container } = render(<><KanboGlyph /><KanboGlyph title="Kanbo" /><KanboLogo /></>);
     const svgs = container.querySelectorAll("svg");
     expect(svgs[0]).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("img", { name: "Kanbo" })).toBe(svgs[1]);
-    for (const svg of [svgs[0], svgs[1]]) for (const bar of svg.querySelectorAll("rect")) expect(bar).toHaveAttribute("fill", "currentColor");
-    const ids = Array.from(container.querySelectorAll("linearGradient")).map((g) => g.id);
-    expect(ids).toHaveLength(2); expect(new Set(ids).size).toBe(2);
+    for (const svg of [svgs[0], svgs[1]]) { const parts = svg.querySelectorAll("path"); expect(parts).toHaveLength(3); for (const part of parts) expect(part).toHaveAttribute("fill", "currentColor"); }
+    expect(screen.getByRole("img", { name: "KANBO" }).querySelector("path")).toHaveAttribute("fill", "#7655F8");
+  });
+
+  it("the logo's upright and level edges are on whole pixels at every size it's used at, so it's sharp", () => {
+    for (const h of [16, 20, 22, 24, 26, 28, 30]) {
+      const { width, d } = kanboMark(h), points = d.split(/[MLZ]/).filter(Boolean).map((p) => p.split(" ").map(Number));
+      expect(points).toHaveLength(14); expect(points.flat().every(Number.isInteger), `${h}px`).toBe(true);
+      expect(Math.abs(width / h - 7 / 8), `${h}px`).toBeLessThan(0.05);
+      // the gap beside the stem (points 1 and 4) and the one between the cards (8 and 9) are equally wide
+      expect(points[4][0] - points[1][0], `${h}px`).toBeGreaterThan(1); expect(points[9][1] - points[8][1], `${h}px`).toBe(points[4][0] - points[1][0]);
+    }
+    // from 32px its corners are a touch round, and the drawing is the brand's own
+    expect(kanboMark(64)).toMatchObject({ width: 56, d: expect.stringMatching(/^M0 2A2 2 0 0 1 2 0L14 0A2 2 0 0 1 16 2L16 62.*M24 2A2 2.*M24 34A2 2.*Z$/) });
   });
 });
 

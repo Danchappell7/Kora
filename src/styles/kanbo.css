@@ -1099,10 +1099,10 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 /* ---- AiMark: Kanbo's three-block glyph ---- */
 .kaimark-wrap { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; vertical-align: middle; color: var(--accent-text); }
 .kaimark { display: block; flex-shrink: 0; overflow: visible; }
-@keyframes kaiBar { 0%, 100% { transform: scaleY(1); } 45% { transform: scaleY(0.45); } }
-.kaimark[data-thinking="true"] rect { transform-box: fill-box; transform-origin: 50% 0; animation: kaiBar 0.9s var(--ease) infinite; }
-.kaimark[data-thinking="true"] rect:nth-of-type(2) { animation-delay: 0.15s; }
-.kaimark[data-thinking="true"] rect:nth-of-type(3) { animation-delay: 0.3s; }
+@keyframes kaiPart { 0%, 100% { opacity: 1; } 45% { opacity: 0.25; } }
+.kaimark[data-thinking="true"] path { animation: kaiPart 0.9s var(--ease) infinite; }
+.kaimark[data-thinking="true"] path:nth-of-type(2) { animation-delay: 0.15s; }
+.kaimark[data-thinking="true"] path:nth-of-type(3) { animation-delay: 0.3s; }
 .kaimark-dots { display: none; font: 500 12px/1 var(--font-ui); color: var(--ink-3); }
 
 /* ---- Provenance + Vellum (model-written text only) ---- */
@@ -1415,7 +1415,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 /* ---- reduced motion: no transforms, no loops ---- */
 @media (prefers-reduced-motion: reduce) {
   .kstagger > *, .kroute, .kbackdrop::before, .kland, .kland-row, .kcheck-pop, .kstrike-anim, .anim-fadeup, .anim-scalein,
-  .kglyph-pop, .kglyph-draw, .kspin, .ksheet, .ksheet-layer::before, .ktoast, .kaimark[data-thinking="true"] rect, .ai-think, .skel::after, .kskel::after, .kpskel, .kpanel-skel { animation: none !important; }
+  .kglyph-pop, .kglyph-draw, .kspin, .ksheet, .ksheet-layer::before, .ktoast, .kaimark[data-thinking="true"] path, .ai-think, .skel::after, .kskel::after, .kpskel, .kpanel-skel { animation: none !important; }
   .btn:active:not(:disabled), .kbtn:active:not(:disabled) { transform: none; }
   .kcheck-draw, .kglyph-draw { stroke-dashoffset: 0; }
   .ai-think { color: var(--accent-text); background: none; }

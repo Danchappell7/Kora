@@ -856,7 +856,7 @@ function DatePicker({ anchorRef, label, value, time, withTime, parse, onChange, 
 
 /* ============================== AiMark ============================== */
 
-/** Kanbo's AI mark (never a generic sparkle). `thinking` animates the columns
+/** Kanbo's AI mark (never a generic sparkle). `thinking` animates its parts
  *  only while a request is in flight; under reduced motion it holds still and
  *  shows "…" instead. Decorative unless `title` names it. */
 export function AiMark({ size = 14, thinking, title }: { size?: 12 | 14 | 16; thinking?: boolean; title?: string }) {

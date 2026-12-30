@@ -234,7 +234,7 @@ let demoOn = false;
 
 async function showLocalNotification(): Promise<boolean> {
   if (notifPermission() !== "granted") return false;
-  const opts: NotificationOptions = { body: TEST_NOTIFICATION.body, icon: "/icon-192.png", badge: "/badge-96.png", tag: "kanbo-test", lang: "en-GB" };
+  const opts: NotificationOptions = { body: TEST_NOTIFICATION.body, icon: "/icon-192.png?2", badge: "/badge-96.png?2", tag: "kanbo-test", lang: "en-GB" };
   try {
     const reg = "serviceWorker" in navigator ? await withTimeout(navigator.serviceWorker.getRegistration("/"), 1500, undefined) : undefined;
     if (reg) { await reg.showNotification(TEST_NOTIFICATION.title, opts); return true; }
