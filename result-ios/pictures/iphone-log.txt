@@ -1,0 +1,1 @@
+2026-12-30 21:37:45.793 E  App[6280:6244] [com.apple.BoardServices:XPCErrors] <compose failure [shared UUID]>

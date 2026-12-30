@@ -1,0 +1,36 @@
+
+added 101 packages in 6s
+✔ Adding native Xcode project in ios in 43.14ms
+✔ add in 43.75ms
+✔ Copying web assets from www to ios/App/App/public in 134.71ms
+✔ Creating capacitor.config.json in ios/App/App in 564.29μs
+✔ copy ios in 156.85ms
+✔ Updating iOS plugins in 635.92μs
+[info] All Capacitor plugins have a Package.swift file and will be included in Package.swift
+[info] Writing Package.swift
+[info] Found 6 Capacitor plugins for ios:
+       @capacitor/app@9.0.3
+       @capacitor/filesystem@9.0.0
+       @capacitor/haptics@9.0.0
+       @capacitor/keyboard@9.0.0
+       @capacitor/share@9.0.3
+       @capacitor/splash-screen@9.0.3
+✔ update ios in 35.95ms
+[success] ios platform added!
+Follow the Developer Workflow guide to get building:
+https://capacitorjs.com/docs/basics/workflow
+✔ Copying web assets from www to ios/App/App/public in 171.37ms
+✔ Creating capacitor.config.json in ios/App/App in 562.04μs
+✔ copy ios in 183.46ms
+✔ Updating iOS plugins in 935.58μs
+[info] All Capacitor plugins have a Package.swift file and will be included in Package.swift
+[info] Writing Package.swift
+[info] Found 6 Capacitor plugins for ios:
+       @capacitor/app@9.0.3
+       @capacitor/filesystem@9.0.0
+       @capacitor/haptics@9.0.0
+       @capacitor/keyboard@9.0.0
+       @capacitor/share@9.0.3
+       @capacitor/splash-screen@9.0.3
+✔ update ios in 35.13ms
+[info] Sync finished in 0.241s

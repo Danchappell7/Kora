@@ -1,0 +1,33 @@
+
+added 101 packages in 4s
+✔ Adding native android project in android in 31.52ms
+✔ add in 31.77ms
+✔ Copying web assets from www to android/app/src/main/assets/public in 163.32ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 776.74μs
+✔ copy android in 170.13ms
+✔ Updating Android plugins in 706.44μs
+[info] Found 6 Capacitor plugins for android:
+       @capacitor/app@9.0.3
+       @capacitor/filesystem@9.0.0
+       @capacitor/haptics@9.0.0
+       @capacitor/keyboard@9.0.0
+       @capacitor/share@9.0.3
+       @capacitor/splash-screen@9.0.3
+✔ update android in 15.17ms
+✔ Syncing Gradle in 178.02μs
+[success] android platform added!
+Follow the Developer Workflow guide to get building:
+https://capacitorjs.com/docs/basics/workflow
+✔ Copying web assets from www to android/app/src/main/assets/public in 123.49ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 511.69μs
+✔ copy android in 129.90ms
+✔ Updating Android plugins in 845.37μs
+[info] Found 6 Capacitor plugins for android:
+       @capacitor/app@9.0.3
+       @capacitor/filesystem@9.0.0
+       @capacitor/haptics@9.0.0
+       @capacitor/keyboard@9.0.0
+       @capacitor/share@9.0.3
+       @capacitor/splash-screen@9.0.3
+✔ update android in 24.64ms
+[info] Sync finished in 0.17s

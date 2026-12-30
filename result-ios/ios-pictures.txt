@@ -1,0 +1,5 @@
+system: com.apple.CoreSimulator.SimRuntime.iOS-27-2
+uk.co.kanbo.app: 6280
+uk.co.kanbo.app: 7267
+uk.co.kanbo.app: 8402
+uk.co.kanbo.app: 8505
