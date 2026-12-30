@@ -7,7 +7,7 @@ import type { Id } from "../../../supabase/functions/_shared/crm/types";
 import { entries } from "../lib/zip";
 import type { CrmBackend } from "./backend";
 import { describeSending, DESIGN, type SendingSubject } from "./campaignsSendingSuite";
-import { bringInEmail, finish, openMail, toFinish, withFrom } from "../views/campaigns/mailFile";
+import { asItCame, bringInEmail, carryOver, finish, openMail, toFinish, withFrom } from "../views/campaigns/mailFile";
 import { createDemoBackend } from "./demoBackend";
 import { bytesOf, drawPictures, servePictures } from "./demoPictures.testkit";
 import { havePglite, localDb, type LocalDb, type Pg } from "./localPostgres";
@@ -116,7 +116,9 @@ describe.skipIf(!ready)("the app, the function and the database", () => {
     // what the sheet does with it: a file, its pictures, and a note of where it's from
     const design = (await b.mktCanvaDesigns({ find: "welcome" })).rows[0]!, o = await openMail([{ file: new File([await made(b, design.id)], "design.zip"), path: "design.zip" }]); if (o.kind !== "email") throw new Error(o.kind); expect(o.lost).toEqual([]);
     const up = vi.fn((x: Blob, name: string) => b.mktUploadPicture(x, name, true)), brought = await bringInEmail(o, up); if ("failed" in brought) throw new Error(brought.failed[0]!.why);
-    let html = withFrom(brought.html, { by: "canva", id: design.id, page: 2, at: design.changedAt, title: design.title }); const save = async () => { ask.basedOn = (await b.mktSaveCampaign(id, { design: null, html }, ask.basedOn)).updatedAt; return (await b.mktCheck(id)).problems.filter((p) => p.level === "stop").map((p) => p.message); };
+    const came = (code: string) => asItCame(withFrom(code, { by: "canva", id: design.id, page: 2, at: design.changedAt, title: design.title }));
+    // (there was another version of it before, with its button's address: that's kept with it, and where it goes is asked again)
+    const last = came(`${brought.html}<p>Last week</p>`); let html = carryOver(finish(last, { links: new Map([[toFinish(last).links[0]!.n, "https://northwind.example/last-week"]]) }), came(brought.html)); expect(toFinish(html, true).links[0]!.again?.to).toEqual(["https://northwind.example/last-week"]); const save = async () => { ask.basedOn = (await b.mktSaveCampaign(id, { design: null, html }, ask.basedOn)).updatedAt; return (await b.mktCheck(id)).problems.filter((p) => p.level === "stop").map((p) => p.message); };
     expect(await save()).toEqual(["The link “Tell us how it went” doesn’t go anywhere yet. Give it an address."]);
     const todo = toFinish(html); html = finish(html, { links: new Map([[todo.links[0]!.n, "https://northwind.example/tell-us"]]), pictures: new Map(todo.pictures.map((p, i) => [p.n, `Picture ${i + 1}`])) }); expect(await save()).toEqual([]);
     await b.mktSchedule(ask); await pass(121_000); const [ada] = to("ada"), [bo] = to("bo"), mail = ada!.html; expect(inbox()).toHaveLength(5);
@@ -132,7 +134,7 @@ describe.skipIf(!ready)("the app, the function and the database", () => {
     const leave = /<(https:[^>]+)>/.exec(ada!.headers["List-Unsubscribe"]!)![1]!, all = [...mail.matchAll(/ href="([^"]*)"/g)].map((m) => m[1]!), hers = all.filter((x) => x.includes("/e/u/"));
     expect(hers.length).toBeGreaterThan(1); expect(new Set(hers)).toEqual(new Set([leave])); expect(bo!.html).not.toContain(leave);
     // and nothing else is left of where it came from
-    expect(mail).toMatch(/^<!doctype/i); expect(`${mail}${ada!.text}${JSON.stringify(ada!.headers)}`).not.toMatch(/\{\{|\}\}|canva|kanbo-from|DAF|BAF|[^-]images\/|view.in.browser/i);
+    expect(mail).toMatch(/^<!doctype/i); expect(`${mail}${ada!.text}${JSON.stringify(ada!.headers)}`).not.toMatch(/\{\{|\}\}|canva|kanbo-(?:from|kept)|last-week|DAF|BAF|[^-]images\/|view.in.browser/i);
     expect((await w.atLinks(leave, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" })).status).toBe(200); expect((await who(b, "ada")).brands[s.brand]).toBe("unsubscribed");
   });
   it("a sign-in at Canva is finished once, by whoever began it, and in time", async () => {

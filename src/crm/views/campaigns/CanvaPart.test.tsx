@@ -1,24 +1,26 @@
 /* Beside an email that was made somewhere else: which design it is and how to change it, and what's left before it can go out. What's typed is kept, and nothing moves under the cursor. */
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CanvaState } from "../../../../supabase/functions/_shared/campaigns/types";
+import type { CanvaState, Problem } from "../../../../supabase/functions/_shared/campaigns/types";
 import { CrmError } from "../../data/backend";
 import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { user } from "../email/testUser";
 import { CanvaPart, ToFinish } from "./CanvaPart";
-import type { From } from "./mailFile";
+import { asItCame, carryOver, codeOf, type From } from "./mailFile";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const MAIL = '<p>Mugs, half price</p><a href="#">Read more</a><a href="https://acme.example/times">See the times</a><p>Supper on Thursday</p><a href="">Read more</a><a href="#">Book a place</a>'
   + '<img src="https://pictures.example/mugs.png"><img src="https://pictures.example/supper.png" alt="Image"><img src="https://pictures.example/logo.png" alt="Acme">';
-/** The list over an email that keeps what's put in, as the designer does. */
-function open(first: string, canva = false) {
-  const steps: string[] = [], held = { html: first, set: (_: string) => {} };
-  const All = () => { const [html, set] = useState(first); held.html = html; held.set = set; return <><ToFinish html={html} canva={canva} onHtml={(h, what) => { steps.push(what); set(h); }} /><button>Elsewhere</button></>; };
-  render(<All />, { wrapper: makeTestCrm().Wrapper });
-  return { steps, now: () => held.html, /** an undo, or a newer one */ change: (h: string) => act(() => held.set(h)) };
+/** The list over an email that keeps what's put in, as the designer does. `was`: the versions it came in after, the last one first. */
+function open(first: string, canva = false, was: string[] = []) {
+  const came = was.length ? carryOver(was.reduceRight((html, now) => (html ? carryOver(html, asItCame(now)) : asItCame(now)), ""), asItCame(first)) : first, notes = came.slice(0, came.length - codeOf(came).length);
+  const steps: string[] = [], held = { html: came, set: (_: string) => {} };
+  const All = () => { const [html, set] = useState(came); held.html = html; held.set = set; return <><ToFinish html={html} canva={canva} onHtml={(h, what) => { steps.push(what); set(h); }} /><button>Elsewhere</button></>; };
+  // (drawn twice, as while it's being built: what only one of the two knows is lost)
+  render(<StrictMode><All /></StrictMode>, { wrapper: makeTestCrm().Wrapper });
+  return { steps, now: () => codeOf(held.html), /** an undo, or a newer one */ change: (h: string) => act(() => held.set(notes + h)) };
 }
 const box = (name: string | RegExp) => screen.getByRole("textbox", { name });
 const names = () => screen.queryAllByRole("textbox").map((x) => (x as HTMLInputElement).labels![0].textContent);
@@ -53,6 +55,15 @@ describe("what's left to do", () => {
   it("passing by an empty one changes nothing. One that's emptied again is to do again", () => {
     const p = open(MAIL); for (const x of screen.getAllByRole("textbox")) act(() => x.focus()); expect(p.steps).toEqual([]);
     const at = box("Where “Book a place” goes"); type(at, "acme.example/book"); act(() => box(/^Picture 1/).focus()); expect(left()).toBe("4 left"); type(at, ""); act(() => box(/^Picture 1/).focus()); expect(left()).toBe("5 left"); expect(done(at)).toBe(false); expect(p.now()).not.toContain("acme.example/book");
+    // a picture has its words back: that it needs none is only said with the button
+    const pic = box(/^Picture 1/); type(pic, "Four mugs"); enter(pic); type(pic, ""); act(() => at.focus()); expect(pic).toHaveValue("Four mugs"); expect(pic.closest("li")).toHaveTextContent("The old words are back. If it needs none, press “It’s only there to look nice”."); expect(done(pic)).toBe(true); expect(p.now()).toContain('alt="Four mugs"'); expect(left()).toBe("4 left");
+  });
+  it("one that's done and then changed to what isn't an address isn't done: it stays, it's counted, and it says why", () => {
+    const p = open('<a href="#">Yoga</a><a href="#">Spin</a>'), at = box("Where “Yoga” goes"), other = box("Where “Spin” goes"), elsewhere = () => act(() => screen.getByRole("button", { name: "Elsewhere" }).focus()); type(at, "acme.example/monday"); enter(at); expect(done(at)).toBe(true); expect(at.closest("li")).not.toHaveAttribute("data-draft");
+    // (an undo in the box is the box's own, as long as it holds something else)
+    type(at, "https://acme.example/mondays"); expect(at.closest("li")).toHaveAttribute("data-draft"); type(at, "acme,example/friday"); act(() => other.focus()); expect(done(at)).toBe(false); expect(left()).toBe("2 left"); type(other, "acme.example/spin"); elsewhere();
+    expect(names()).toEqual(["Where “Yoga” goes"]); expect(box("Where “Yoga” goes")).toHaveValue("acme,example/friday"); expect(screen.getByRole("alert")).toHaveTextContent("That isn’t an address."); expect(left()).toBe("1 left"); expect(p.now()).toContain("acme.example/monday");
+    type(box("Where “Yoga” goes"), "acme.example/friday"); elsewhere(); expect(left()).toBe("Nothing left to finish."); expect(names()).toEqual([]); expect(p.now()).toBe('<a href="https://acme.example/friday">Yoga</a><a href="https://acme.example/spin">Spin</a>');
   });
   it("what's done goes once they've left the list, by the keys and with the pointer", () => {
     open(MAIL); const at = box("Where “Book a place” goes"), list = at.closest("ul")!; fireEvent.pointerEnter(list); type(at, "acme.example/book"); act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
@@ -87,7 +98,10 @@ describe("what's been filled in already", () => {
     expect(p.now()).not.toContain("wrnog"); expect(p.now().match(/https:\/\/acme\.example\/right/g)).toHaveLength(2); expect(at).toHaveFocus(); expect(at).toHaveValue("https://acme.example/right"); expect(p.steps).toEqual(["changing a link"]);
   });
   it("one that isn't an address is refused in the same words, and the old one stays in the email", async () => {
-    const p = open(FULL); await user.click(line()!); type(boxes()[0], "our website"); elsewhere(); expect(had().getByRole("alert")).toHaveTextContent("That isn’t an address. It should look like yourname.com/page."); expect(boxes()[0]).toHaveValue("our website"); expect(p.now()).toBe(FULL);
+    const p = open(FULL); await user.click(line()!); type(boxes()[0], "our website"); act(() => boxes()[1].focus()); expect(had().getByRole("alert")).toHaveTextContent("That isn’t an address. It should look like yourname.com/page."); expect(boxes()[0]).toHaveValue("our website"); expect(left()).toBe("2 left"); expect(p.now()).toBe(FULL);
+    // it isn't done, so once they've left it's with what's to do, and counted. Put right there, or emptied, it's as good as before
+    elsewhere(); expect(boxes()).toHaveLength(3); const at = screen.getAllByRole("textbox", { name: "Where “Read more” goes" })[0]; expect(at).toHaveValue("our website"); expect(at.closest("ul")).not.toHaveAccessibleName(); expect(done(at)).toBe(false); expect(at.closest("li")!.querySelector("[role=alert]")).toHaveTextContent("That isn’t an address."); expect(left()).toBe("2 left");
+    type(at, ""); act(() => boxes()[0].focus()); expect(at).toHaveValue("https://acme.example/mugs"); expect(at.closest("li")).toHaveTextContent("It has to go somewhere, so the old address is back."); expect(done(at)).toBe(true); expect(left()).toBe("1 left"); type(at, "acme.example/cups"); elsewhere(); expect(p.now()).toBe(FULL.replace("/mugs\"", "/cups\"")); expect(p.steps).toEqual(["changing a link"]); expect(boxes()).toHaveLength(4); expect(left()).toBe("1 left");
   });
   it("left empty, an address or a picture's words are as they were, and that's said. Only passing by changes nothing", async () => {
     const p = open(FULL); await user.click(line()!); type(boxes()[0], ""); act(() => boxes()[1].focus()); expect(boxes()[0]).toHaveValue("https://acme.example/mugs"); expect(had().getByRole("alert")).toHaveTextContent("It has to go somewhere, so the old address is back."); type(boxes()[0], "a"); expect(had().queryByRole("alert")).toBeNull(); type(boxes()[0], "https://acme.example/mugs");
@@ -104,11 +118,38 @@ describe("what's been filled in already", () => {
     const book = box("Where “Book a place” goes"); type(book, "acme.example/book"); act(() => boxes()[0].focus()); expect(book.closest("li")).toHaveAttribute("data-done"); expect(boxes()).toHaveLength(3); elsewhere(); expect(boxes().map((x) => x.value)).toContain("https://acme.example/book");
   });
   it("all of an address that's longer than its box is under it, and an undo shows what's there then", async () => {
-    const to = `https://acme.example/${"evening-".repeat(20)}classes`, p = open(`<a href="${to}">Book</a>`); await user.click(line()!); expect(says(boxes()[0])).toBe(to.replace("https://", "")); type(boxes()[0], "acme.example/x"); elsewhere(); expect(document.querySelector(".kcm-cv-to")).toBeNull(); p.change(`<a href="${to}">Book</a>`); expect(boxes()[0]).toHaveValue(to);
+    const to = `https://acme.example/${"evening-".repeat(20)}classes`, p = open(`<a href="${to}">Book</a>`); await user.click(line()!); expect(says(boxes()[0])).toBe(to.replace("https://", "")); type(boxes()[0], ""); expect(says(boxes()[0])).toBe(to.replace("https://", "")); type(boxes()[0], "acme.example/x"); expect(document.querySelector(".kcm-cv-to")).toBeNull(); elsewhere(); expect(document.querySelector(".kcm-cv-to")).toBeNull(); p.change(`<a href="${to}">Book</a>`); expect(boxes()[0]).toHaveValue(to);
   });
   it("says that what's in the design itself comes back with the next version, when there can be one", async () => {
     const all = (whole: boolean, canva: boolean) => { render(<ToFinish html={FULL} onHtml={() => {}} whole={whole} canva={canva} />, { wrapper: makeTestCrm().Wrapper }); fireEvent.click(line()!); const x = screen.queryByText(/^What’s in the design itself comes back/)?.textContent; cleanup(); return x; };
     expect(all(true, true)).toMatch(/change it in Canva too\.$/); expect(all(true, false)).toMatch(/change it where it was made too\.$/); expect(all(false, false)).toBeUndefined();
+  });
+});
+
+describe("a press on something further down", () => {
+  /** As the browser does it: the box is left as the button goes down, and the click only comes when it's let go of. */
+  const down = (el: HTMLElement) => { fireEvent.mouseDown(el); act(() => el.focus()); }, up = async (el: HTMLElement) => { fireEvent.mouseUp(el); fireEvent.click(el); await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); }); };
+  const elsewhere = () => screen.getByRole("button", { name: "Elsewhere" }), FULL = '<a href="https://acme.example/mugs">Read more</a><a href="#">Book a place</a><a href="#">Prices</a>';
+  it("isn't lost: why an address isn't one is only said once it's been let go of", async () => {
+    open(FULL); const line = screen.getByRole("button", { name: /^Already filled in/ }); type(box("Where “Prices” goes"), "our prices"); down(line); expect(screen.queryByRole("alert")).toBeNull(); await up(line); expect(line).toHaveAttribute("aria-expanded", "true"); expect(screen.getByRole("alert")).toHaveTextContent("That isn’t an address.");
+    // back in the box by then: they're still typing
+    const at = box("Where “Prices” goes"); type(at, "our price"); expect(screen.queryByRole("alert")).toBeNull(); fireEvent.mouseDown(line); act(() => line.focus()); act(() => at.focus()); await up(line); expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("what's done goes, and “Nothing left to finish.” comes, once it's been let go of", async () => {
+    const p = open(FULL); type(box("Where “Book a place” goes"), "acme.example/book"); down(elsewhere()); expect(p.now()).toContain("acme.example/book"); expect(names()).toHaveLength(2); await up(elsewhere()); expect(names()).toEqual(["Where “Prices” goes"]);
+    type(box("Where “Prices” goes"), "acme.example/prices"); down(elsewhere()); const said = within(screen.getByRole("region", { name: "To finish" })).getByRole("status"); expect(said).toHaveTextContent("Nothing left to finish."); expect(said).toHaveClass("sr-only"); await up(elsewhere()); expect(said).toHaveClass("kcm-cv-ok"); expect(names()).toEqual([]);
+  });
+  it("nor is one in the list below, when the old address comes back", async () => {
+    open(FULL); await user.click(screen.getByRole("button", { name: /^Already filled in/ })); type(box("Where “Read more” goes"), ""); down(elsewhere()); expect(screen.queryByRole("alert")).toBeNull(); await up(elsewhere()); expect(screen.getByRole("alert")).toHaveTextContent("It has to go somewhere, so the old address is back.");
+  });
+  it("what the checks say above the list waits for it too, and “Nothing left to finish.” doesn't come when there's something left by then", async () => {
+    const stop: Problem[] = [{ level: "stop", part: "design", message: "“Prices” goes to bit.ly/abc." }], held = { set: (_: Problem[]) => {} }, All = () => { const [rest, set] = useState<Problem[]>([]); held.set = set; return <><ToFinish html="<p>Hi</p>" onHtml={() => {}} rest={rest} /><button>Elsewhere</button></>; };
+    render(<StrictMode><All /></StrictMode>, { wrapper: makeTestCrm().Wrapper }); expect(left()).toBe("Nothing left to finish."); down(elsewhere()); act(() => held.set(stop)); expect(screen.queryByText(stop[0].message)).toBeNull(); await up(elsewhere()); expect(screen.getByText(stop[0].message)).toBeInTheDocument(); expect(left()).toBe("1 left"); act(() => held.set([])); expect(screen.queryByText(stop[0].message)).toBeNull(); expect(left()).toBe("Nothing left to finish."); cleanup();
+    const two = '<a href="#">Yoga</a><a href="#">Spin</a>', p = open(two), one = two.replace("#", "https://acme.example/yoga"); type(box("Where “Yoga” goes"), "acme.example/yoga"); enter(box("Where “Yoga” goes")); type(box("Where “Spin” goes"), "acme.example/spin"); down(elsewhere()); expect(p.now()).toContain("acme.example/spin"); p.change(one); await up(elsewhere());
+    const said = within(screen.getByRole("region", { name: "To finish" })).getByRole("status"); expect(said).toHaveTextContent("1 left"); expect(said).toHaveClass("sr-only"); type(box("Where “Spin” goes"), "acme.example/spin"); down(elsewhere()); expect(said).toHaveClass("sr-only"); await up(elsewhere()); expect(said).toHaveClass("kcm-cv-ok");
+  });
+  it("let go of outside the window, or dragged away, it's over as well", async () => {
+    for (const over of [() => fireEvent(window, new Event("blur")), () => fireEvent.dragEnd(document.body), () => fireEvent.keyDown(document.body, { key: "Escape" })]) { open(FULL); type(box("Where “Prices” goes"), "our prices"); down(elsewhere()); expect(screen.queryByRole("alert")).toBeNull(); over(); await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); }); expect(screen.getByRole("alert")).toBeInTheDocument(); cleanup(); }
   });
 });
 
@@ -121,6 +162,77 @@ describe("buttons with the same words", () => {
     // filled in, it's in the other list, and still the same one of the six
     type(rows[0], "acme.example/one"); act(() => screen.getByRole("button", { name: "Elsewhere" }).focus()); const now = screen.getAllByRole("textbox", { name: "Where “Book now” goes" }); expect(now).toHaveLength(5); expect(says(now[0])).toMatch(/Number 2 of 6 with these words\.$/);
   });
+});
+
+describe("where they went before", () => {
+  const card = (t: string, to = "#", says = "Book now") => `<h2>${t}</h2><a href="${to}">${says}</a>`, T = "https://acme.example/times", again = () => screen.queryAllByRole("button", { name: /^Use / }).map((x) => x.textContent), li = (el: HTMLElement) => el.closest("li")!;
+  it("is one press away under the box: it's in the email and ticked, and the keys stay there without opening the box", async () => {
+    const p = open(card("Yoga") + card("Pilates") + card("Prices", "", "See the prices"), false, [card("Yoga", `${T}/yoga`) + card("Barre", `${T}/barre/`) + card("Old", "mailto:ada@acme.example", "Write to us")]);
+    expect(again()).toEqual(["Use acme.example/times/yoga again", "Use acme.example/times/barre again", "Use acme.example/times/barre again", "Use acme.example/times/yoga again"]);
+    const first = screen.getAllByRole("button", { name: "Use acme.example/times/barre again" })[0], row = li(first); await user.click(first);
+    expect(p.now()).toBe(card("Yoga", `${T}/barre/`) + card("Pilates") + card("Prices", "", "See the prices")); expect(p.steps).toEqual(["filling in a link"]); expect(row).toHaveAttribute("data-done"); expect(within(row).getByRole("textbox")).toHaveValue(`${T}/barre/`); expect(document.activeElement).toBe(row); expect(left()).toBe("2 left");
+    // nothing's offered where it's done, nor for other words. They went to several pages, so it isn't said that the others go there too
+    expect(again()).toEqual(["Use acme.example/times/barre again", "Use acme.example/times/yoga again"]); await user.click(screen.getByRole("button", { name: "Use acme.example/times/yoga again" })); expect(p.now()).toContain(card("Pilates", `${T}/yoga`)); expect(again()).toEqual([]);
+    // taken out of the box again, they're offered again there and then, before it's left
+    type(within(row).getByRole("textbox"), ""); expect(again()).toEqual(["Use acme.example/times/yoga again", "Use acme.example/times/barre again"]); expect(row).not.toHaveAttribute("data-done"); act(() => screen.getAllByRole("textbox")[1].focus()); expect(again()).toHaveLength(2); expect(row).not.toHaveAttribute("data-done"); expect(left()).toBe("2 left");
+  });
+  it("when they all went to one page, the first one that has it again has it for the others in one press, and that's one step", async () => {
+    const now = card("Yoga", T) + card("Barre") + card("More", "#", "Read more") + card("Boxing") + card("Pilates"), p = open(now, false, [card("Yoga", T) + card("Spin", T) + card("More", `${T}/more`, "Read more")]);
+    expect(again()).toEqual(["Use acme.example/times again", "Use acme.example/times/more again", "Use acme.example/times again", "Use acme.example/times again"]); const second = screen.getAllByRole("button", { name: "Use acme.example/times again" })[1], row = li(second); await user.click(second);
+    expect(again()).toEqual(["Use acme.example/times again", "Use acme.example/times/more again", "Use it for the other 2 empty “Book now” buttons too", "Use acme.example/times again"]); const all = within(row).getByRole("button", { name: /^Use it for/ }); await user.click(all);
+    expect(p.now()).toBe(card("Yoga", T) + card("Barre", T) + card("More", "#", "Read more") + card("Boxing", T) + card("Pilates", T)); expect(p.steps).toEqual(["filling in a link", "filling in links"]); expect(document.activeElement).toBe(row); expect(left()).toBe("1 left"); expect(screen.getAllByRole("textbox").map((x) => (x as HTMLInputElement).value)).toEqual([T, "", T, T]); expect(again()).toEqual(["Use acme.example/times/more again"]);
+    // an undo has them all back
+    p.change(now); expect(left()).toBe("4 left"); expect(again()).toHaveLength(4);
+  });
+  it("on the first time too: what's typed in one is there for the others like it, not for those that have something in them", async () => {
+    const p = open(card("Yoga") + card("Barre") + card("Prices", "#", "See the prices") + card("Boxing")), boxes = screen.getAllByRole("textbox"), offer = () => again()[0]; expect(offer()).toBeUndefined();
+    type(boxes[0], "acme"); expect(offer()).toBeUndefined(); type(boxes[0], "acme.example/times"); expect(again()).toEqual(["Use it for the other 2 empty “Book now” buttons too"]); type(boxes[3], "acme.example/box"); expect(again()).toEqual(["Use it for the other empty “Book now” button too"]); expect(within(li(boxes[0])).getByRole("button")).toBeInTheDocument();
+    // (nothing moves when there are none left: the line stays, empty)
+    type(boxes[1], "acme.example/barre"); expect(again()).toEqual([]); expect(li(boxes[0]).querySelector(".kcm-cv-again")).toHaveTextContent(/^\s*$/); type(boxes[1], ""); await user.click(within(li(boxes[0])).getByRole("button", { name: /^Use it for/ }));
+    expect(p.now()).toBe(card("Yoga", T) + card("Barre", T) + card("Prices", "#", "See the prices") + card("Boxing", "https://acme.example/box")); expect(p.steps).toEqual(Array(3).fill("filling in a link"));
+    // emptied again, another one that's filled in has it
+    type(boxes[0], ""); type(boxes[1], ""); type(boxes[1], "acme.example/barre"); expect(within(li(boxes[1])).getByRole("button", { name: "Use it for the other empty “Book now” button too" })).toBeInTheDocument();
+    // left and come back to: what's filled in by now is nobody's to pass on
+    act(() => screen.getByRole("button", { name: "Elsewhere" }).focus()); await user.click(screen.getByRole("button", { name: /^Already filled in/ })); expect(again()).toEqual([]); expect(document.querySelectorAll(".kcm-cv-had .kcm-cv-again")).toHaveLength(0); cleanup();
+    // straight from the box it's typed in: that's one step, and the others are the next
+    const q = open(card("Yoga") + card("Barre") + card("Boxing")); type(screen.getAllByRole("textbox")[0], "acme.example/times"); await user.click(screen.getByRole("button", { name: /^Use it for/ })); expect(q.steps).toEqual(["filling in a link", "filling in links"]); expect(q.now()).toBe(card("Yoga", T) + card("Barre", T) + card("Boxing", T));
+  });
+  it("those that look as they did have theirs back in one press. Which ones is said beside each, and the question with the button that answers it", async () => {
+    const day = (d: string, to = "") => `<p>${d}</p><p>7 pm</p><a href="${to || "#"}">Book now</a>`, week = (t: string, to = "") => `<h2>${t}</h2>` + ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map((d) => day(d, to && `${to}/${d}`)).join(""), now = week("February") + day("Sunday"), p = open(now, false, [week("January", T)]), boxes = () => screen.getAllByRole("textbox"), marked = () => boxes().map((x) => /It looks the same as before\.$/.test(document.getElementById(x.getAttribute("aria-describedby")!)!.textContent!));
+    expect(screen.getByText("3 of these links look the same as before. Do they still go to the same pages?")).toBeInTheDocument(); expect(marked()).toEqual([false, true, true, true, false, false]); expect(boxes()[1]).toHaveAccessibleDescription("The one after “Tuesday 7 pm”. It looks the same as before."); type(boxes()[1], "acme.exam"); expect(marked()).toEqual([false, false, true, true, false, false]);
+    expect(screen.getByText(/^2 of these links look the same as before/)).toBeInTheDocument(); type(boxes()[1], ""); const all = screen.getByRole("button", { name: "Yes, use their old addresses" }), place = all.parentElement!; expect(all).toHaveAccessibleDescription("3 of these links look the same as before. Do they still go to the same pages?"); await user.click(all);
+    expect(p.now()).toBe(["Tuesday", "Wednesday", "Thursday"].reduce((x, d) => x.replace(day(d), day(d, `${T}/${d}`)), now)); expect(p.steps).toEqual(["filling in links"]); expect(document.activeElement).toBe(place); expect(place).toHaveTextContent("Filled in"); expect(within(place).queryByRole("button")).toBeNull(); expect(marked()).not.toContain(true); expect(left()).toBe("3 left");
+    p.change(now); expect(screen.getByRole("button", { name: "Yes, use their old addresses" })).toBeInTheDocument(); type(boxes()[1], "acme.example/a"); type(boxes()[2], "acme.example/b"); expect(screen.getByText("One of these links looks the same as before. Does it still go to the same page?")).toBeInTheDocument(); expect(screen.getByRole("button", { name: "Yes, use its old address" })).toBeInTheDocument(); cleanup();
+    // one by itself has its own under the box, and that's enough
+    const three = (t: string, to = "") => `<h2>${t}</h2>${["Monday", "Tuesday", "Friday"].map((d) => day(d, to)).join("")}`; open(three("February") + day("Sunday"), false, [three("January", T)]); expect(screen.queryByText(/^One of these/)).toBeNull(); expect(marked()).toEqual([false, true, false, false]); expect(again()).toEqual(Array(4).fill("Use acme.example/times again"));
+  });
+  it("after an undo, what's half typed in another box is still there. In another email it's nobody's", async () => {
+    const two = card("Yoga") + card("Pilates") + card("Barre"), p = open(two, false, [card("Yoga", `${T}/yoga`) + card("Spin", `${T}/spin`)]), boxes = () => screen.getAllByRole("textbox").map((x) => (x as HTMLInputElement).value);
+    type(screen.getAllByRole("textbox")[0], "northwind"); await user.click(within(li(screen.getAllByRole("textbox")[2])).getByRole("button", { name: /yoga again$/ })); expect(boxes()).toEqual(["northwind", "", `${T}/yoga`]); p.change(two); expect(boxes()).toEqual(["northwind", "", ""]); expect(left()).toBe("3 left");
+    p.change(card("Dance") + card("Pilates") + card("Barre")); expect(boxes()).toEqual(["", "", ""]);
+  });
+  it("one press is one press: the second half of a double click does nothing, and what's half typed in another box is a step of its own before it", async () => {
+    const pic = '<img src="https://pictures.example/mugs.png">', p = open(card("Yoga") + card("Pilates") + pic, false, [card("Yoga", `${T}/yoga`) + card("Barre", `${T}/barre`)]);
+    // (by then something else is under it)
+    fireEvent.click(screen.getAllByRole("button", { name: /yoga again$/ })[0], { detail: 1 }); fireEvent.click(screen.getAllByRole("button", { name: /yoga again$/ })[0], { detail: 2 }); fireEvent.click(screen.getByRole("button", { name: "It’s only there to look nice" }), { detail: 2 }); expect(p.now()).toBe(card("Yoga", `${T}/yoga`) + card("Pilates") + pic); expect(p.steps).toEqual(["filling in a link"]);
+    type(box("What this picture shows"), "Four mugs"); await user.click(screen.getByRole("button", { name: /barre again$/ })); expect(p.steps).toEqual(["filling in a link", "describing a picture", "filling in a link"]); expect(p.now()).toContain(`${T}/barre`); expect(p.now()).toContain("Four mugs");
+  });
+  it("one that's a picture says so, and what was half typed in the box gives way", async () => {
+    const pic = (to: string, alt = "") => `<a href="${to}"><img src="https://pictures.example/book.png" alt="${alt}"></a>`, three = (to: string) => `<p>Hi</p>${pic(to)}<p>You</p>${pic("")}<p>There</p>${pic("")}`, p = open(three("#"), false, [pic(T)]), first = screen.getAllByRole("button", { name: "Use acme.example/times again" })[0], row = li(first);
+    type(within(row).getByRole("textbox"), "acme.exam ple"); await user.click(first); expect(p.steps).toEqual(["filling in a link"]); expect(p.now()).toBe(three(T)); expect(screen.getAllByRole("textbox")[0]).toHaveValue(T);
+    expect(within(row).getByRole("button")).toHaveTextContent("Use it for the other 2 like it too"); type(screen.getAllByRole("textbox")[1], "acme.example/x"); expect(within(row).getByRole("button")).toHaveTextContent("Use it for the other one like it too");
+  });
+  it("a long address is told without what follows its “?”, or by its start and its end. By all of it when another one would read the same, and once it's in all of it is under the box", async () => {
+    const long = (end: string) => `https://acme.example/${"a".repeat(80)}/${end}${"b".repeat(80)}`, said = (to: string) => to.slice(8), cut = (to: string) => `${said(to).slice(0, 30)}…${to.slice(-30)}`, news = "?utm_source=news&utm_medium=email&utm_campaign=january";
+    open(card("Yoga"), false, [card("Spin", `${T}/spin${news}`) + card("Barre", `${T}/barre${news}`) + card("Old", `${T}?page=2`)]); expect(again()).toEqual(["Use acme.example/times?page=2 again", "Use acme.example/times/spin?… again", "Use acme.example/times/barre?… again"]); cleanup();
+    open(card("Yoga"), false, [card("Spin", `${T}${news}1`) + card("Barre", `${T}${news}2`)]); expect(again()).toEqual([`Use acme.example/times${news}2 again`, `Use acme.example/times${news}1 again`]); cleanup();
+    open(card("Yoga"), false, [card("Spin", long("1")) + card("Barre", `${T}/barre`)]); expect(again()).toEqual(["Use acme.example/times/barre again", `Use ${cut(long("1"))} again`]); expect(screen.getAllByRole("button", { name: /again$/ })[1]).toHaveAttribute("title", long("1")); cleanup();
+    open(card("Yoga"), false, [card("Spin", long("1")) + card("Barre", long("2"))]); expect(cut(long("1"))).toBe(cut(long("2"))); expect(again()).toEqual([`Use ${said(long("2"))} again`, `Use ${said(long("1"))} again`]);
+    await user.click(screen.getAllByRole("button", { name: /again$/ })[0]); const full = document.querySelector("li[data-done] .kcm-cv-to")!; expect(full).toHaveTextContent(said(long("2"))); expect(full).toHaveAttribute("data-long"); cleanup();
+    // (one that fits where there's more room isn't said twice there)
+    open(card("Yoga")); type(screen.getByRole("textbox"), `${T}/a-class-on-monday-at-seven`); expect(document.querySelector(".kcm-cv-to")).not.toHaveAttribute("data-long");
+  });
+  it("isn't there without an earlier version, or when that has none", () => { for (const was of [undefined, [], [card("Pilates")], ["<"]]) { open(card("Yoga"), false, was); expect(again()).toEqual([]); cleanup(); } });
 });
 
 describe("the design it was made as", () => {
@@ -166,9 +278,9 @@ describe("the design it was made as", () => {
     state = ON; await back(); expect(await screen.findByRole("button", { name: "Bring in the latest" })).toHaveFocus(); expect(screen.queryByText(/open in another tab/)).toBeNull();
   });
   it("says where its words are changed and what's added at the bottom, and the code and blocks are there for whoever asks", async () => {
-    const p = beside(CANVA, { state: ON }); expect(screen.getByText("Its words are changed in Canva. Then bring it in again: what you filled in here comes along.")).toBeInTheDocument(); expect(screen.getByText("Your address and the unsubscribe link are added at the bottom, so Canva’s footer can go.")).toBeInTheDocument();
+    const p = beside(CANVA, { state: ON }); expect(screen.getByText("Its words are changed in Canva. Then bring it in again. If anything in it has changed, Kanbo asks again where its buttons go, with the old addresses one press away. An address you put on a button in Canva comes along by itself.")).toBeInTheDocument(); expect(screen.getByText("Your address and the unsubscribe link are added at the bottom, so Canva’s footer can go.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show the code" })); await user.click(screen.getByRole("button", { name: "Use blocks instead" })); expect(p.onCode).toHaveBeenCalledTimes(1); expect(p.onBlocks).toHaveBeenCalledTimes(1); cleanup();
-    beside(FILE, { state: ON }); expect(screen.getByText("Its words are changed where it was made. Then press “Bring in a new file”: what you filled in here comes along.")).toBeInTheDocument(); await act(async () => {});
+    beside(FILE, { state: ON }); expect(screen.getByText("Its words are changed where it was made. Then press “Bring in a new file”. If anything in it has changed, Kanbo asks again where its buttons go, with the old addresses one press away.")).toBeInTheDocument(); await act(async () => {});
   });
   it("only to look at: which design it is, and nothing to press or fill in", async () => { beside(CANVA, { state: ON, readOnly: true }); await act(async () => {}); expect(screen.getByRole("heading", { name: "January news" })).toBeInTheDocument(); expect(screen.queryByRole("button")).toBeNull(); expect(screen.queryByRole("textbox")).toBeNull(); expect(screen.queryByRole("link")).toBeNull(); });
   it("has nothing left of what was typed for another design", async () => { const t = makeTestCrm(); const { rerender } = render(<CanvaPart from={FILE} html={MAIL} onHtml={() => {}} onBring={() => {}} onCode={() => {}} onBlocks={() => {}} />, { wrapper: t.Wrapper }); type(box("Where “Book a place” goes"), "acme.exam"); rerender(<CanvaPart from={CANVA} html='<a href="#">Book a place</a>' onHtml={() => {}} onBring={() => {}} onCode={() => {}} onBlocks={() => {}} />); await waitFor(() => expect(box("Where “Book a place” goes")).toHaveValue("")); });

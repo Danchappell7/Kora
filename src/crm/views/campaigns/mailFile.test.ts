@@ -5,7 +5,7 @@ import { drawEmail } from "../../../../supabase/functions/_shared/campaigns/rend
 import { DEFAULT_THEME } from "../../../../supabase/functions/_shared/campaigns/types";
 import { zip } from "../../lib/xlsx";
 import { HTML_MOST } from "./DesignerHtml";
-import { type Dropped, type From, MAIL_FILES, type Opened, type Up, bringInEmail, bringInPictures, canvaTrouble, carryOver, dropped, filledIn, finish, fromOf, isMailFile, openMail, toFinish, withFrom, without } from "./mailFile";
+import { type Dropped, type From, MAIL_FILES, type Opened, type Up, asItCame, bringInEmail, bringInPictures, canvaTrouble, carryOver, codeOf, dropped, filledIn, finish, fromOf, isMailFile, openMail, sameCode, toFinish, withCode, withFrom, without } from "./mailFile";
 import { preparePicture, preparePieces } from "./PictureField";
 import { frameDoc } from "./Preview";
 
@@ -528,84 +528,154 @@ describe("filling it in", () => {
 
 describe("a newer version comes in", () => {
   const P = "https://pictures.example", N = "https://northwind.example";
-  it("what was filled in is kept: links by their words, pictures by their address", () => {
-    const was = `<a href="${N}/book">Book now</a><img src="${P}/a.png" alt="Ada on her mat"><img src="${P}/b.png" alt=""><a href="${N}/hall"><img src="${P}/c.png" alt="Our hall"></a>`;
-    const now = `<h1>New!</h1><a href="${N}/hall-2"><img src="${P}/c.png" alt="Image"></a><img src="${P}/b.png" alt="Image"><a href="">Prices</a><a href="#">BOOK <b>now</b></a><img src="${P}/a.png"><img src="${P}/d.png" alt="Image">`;
-    const kept = carryOver(was, now);
-    expect(kept).toBe(`<h1>New!</h1><a href="${N}/hall-2"><img src="${P}/c.png" alt="Our hall"></a><img src="${P}/b.png" alt=""><a href="">Prices</a><a href="${N}/book">BOOK <b>now</b></a><img alt="Ada on her mat" src="${P}/a.png"><img src="${P}/d.png" alt="Image">`);
-    expect(toFinish(kept)).toMatchObject({ links: [{ words: "Prices" }], pictures: [{ src: `${P}/d.png` }] });
+  const both = (to: string) => `<!--[if mso]><v:roundrect href="${to}"><center>Book now</center></v:roundrect><![endif]--><a href="${to}"><b>Bo</b>ok now</a>`, link = (page: string, words: string) => `<a href="${page && `${N}/${page}`}">${words}</a>`;
+  /** An email, one row after the other, and " | " between two beside each other: "#yoga" is a picture ("#yoga[ada]": it leads to /ada), "[ada]" the button "Book now" that leads there ("[ada Details]": with words of its own), anything else a line ("With [ada Ada]": there's a link in it). */
+  const email = (all: string) => `<table>${all.split(" / ").map((row) => `<tr>${row.split(" | ").map((x) => {
+    const pic = /^#([\w-]+)(?:\[(\w*)\])?$/.exec(x), button = /^\[(\w*)(?: (.+))?\]$/.exec(x), img = pic && `<img src="${P}/${pic[1]}.png" alt="x">`;
+    return `<td>${pic ? (pic[2] === undefined ? img : link(pic[2], img!)) : button ? (button[2] ? link(button[1], button[2]) : both(button[1] && `${N}/${button[1]}`)) : `<p>${x.replace(/\[(\w*) ([^\]]+)\]/g, (_, page, words) => link(page, words))}</p>`}</td>`;
+  }).join("")}</tr>`).join("")}</table>`;
+  const empty = (html: string) => html.replace(/"https:\/\/northwind\.example\/[^"]*"/g, '""'), pages = (html: string) => [...html.matchAll(/<a href="([^"]*)"/g)].map((m) => m[1].replace(`${N}/`, "")), short = (to: string) => to.replace(`${N}/`, "");
+  const note = (html: string) => /^(?:<!-- kanbo-from [^\n]* -->\n)?(<!-- kanbo-kept [\w+/=]+ -->\n)/.exec(html)?.[1] ?? "", kept = (html: string) => JSON.parse(atob(note(html).split(" ")[2])) as { as: string; before: { things: string; went: [number, string][] }[] };
+  /** As the file comes in, the next one after it, and with its addresses filled in. */
+  const file = (all: string) => asItCame(empty(email(all))), next = (was: string, all: string) => carryOver(was, file(all)), put = (html: string, all: string) => note(html) + email(all), filled = (all: string) => put(file(all), all);
+  /** What becomes of each link when `now` comes in after `was`. `now` says where each should lead, and nothing else may ever be filled in or said to be the same. A page: it's still there. "?" and a page: it's asked again, and looks the same as the one that led there. "?": it's asked again. */
+  const after = (was: string, now: string) => {
+    const html = next(filled(was), now), right = pages(email(now)), left = toFinish(html, true).links; let n = 0;
+    return pages(html).map((x, i) => { const same = x ? "" : short(left[n++].again?.same ?? ""); if (x || same) expect(x || same, `link ${i + 1} of ${now}`).toBe(right[i]); return x || `?${same}`; }).join(" ");
+  };
+  const YOGA = "#yoga / Yoga / [yoga]", PILATES = "#pilates / Pilates / [pilates]", BARRE = "#barre / Barre / [barre]", BOXING = "#boxing / Boxing / [boxing]", WEEK = `January / ${YOGA} / ${PILATES} / ${BARRE} / Bye`;
+
+  it("the same file once more changes nothing: all that was filled in and put right here stays", () => {
+    const code = `<style>p{color:red}</style><p>Come in</p>${both("")}<a href="${N}/from-canva">Prices</a><img src="${P}/a.png"><img src="${P}/b.png" alt="Follow us">`, from = (at: string): From => ({ by: "canva", id: "DAFexample01", page: 1, at, title: "News" }), came = (at: string) => asItCame(withFrom(code, from(at)));
+    const mine = finish(came("2026-12-29T10:00:00Z"), { links: new Map([[1, `${N}/book`], [2, `${N}/prices`]]), pictures: new Map([[0, "Ada on her mat"], [1, "Follow Ada"]]) }), again = carryOver(mine, came("2026-12-30T10:00:00Z"));
+    expect(again).toBe(mine.replace("2026-12-29", "2026-12-30")); expect(pages(again)).toEqual(["book", "prices"]); expect(toFinish(again, true)).toEqual({ links: [], pictures: [], sample: [] }); expect(sameCode(again, mine)).toBe(true);
+    // but what was changed in the code here isn't in that file: it's another one, and that's what they said they want
+    const other = carryOver(withCode(mine, codeOf(mine).replace("Come in", "Come over")), came("2026-12-30T10:00:00Z")); expect(sameCode(other, mine)).toBe(false); expect(other).toContain("Come in"); expect(pages(other)).toEqual(["", "from-canva"]); expect(toFinish(other, true).links[0].again).toEqual({ to: [`${N}/book`], one: true });
   });
-  it("never puts it over what the newer one has itself", () => {
-    const now = `<a href="${N}/new">Book now</a><img src="${P}/a.png" alt="Ada in January"><img src="${P}/b.png" alt="">`;
-    expect(carryOver(`<a href="${N}/old">Book now</a><img src="${P}/a.png" alt="Ada"><img src="${P}/b.png" alt="The hall">`, now)).toBe(now);
+  it("when anything in it is another, where every button goes is asked again: nobody can tell what else that's about", () => {
+    const was = `<p>Come in</p>${both(`${N}/book`)}<a href="${N}/more">More</a><a href="">Prices</a>`, mine = asItCame(was);
+    for (const now of [`<p>Come on in</p>${both("")}<a href="">More</a>`, `<h1>Come in</h1>${both("")}<a href="">More</a>`, `<p>Come in</p>${both("")}<a href="">More</a><img src="${P}/a.png" alt="x">`, `<p>Come in</p>${both("")}<a>More</a><a href="">Prices</a>`, `<style>p{background:url(${P}/x.png)}</style><p>Come in</p>${both("")}<a href="">More</a>`]) expect(codeOf(carryOver(mine, asItCame(now)))).toBe(now);
+    // also an address that was taken off in the design, or that it has now. And what it has itself is never written over, whatever it is
+    for (const now of [was.replace(`"${N}/more"`, '"#"'), was.replace(`href="">Prices`, `href="${N}/prices">Prices`), was.replace(`"${N}/more"`, '"northwind.example/more b"'), was.replace(`${N}/more`, `${N}/less`)]) expect(codeOf(carryOver(mine, asItCame(now)))).toBe(now);
   });
-  it("nothing was filled in: every letter of the newer one stays", () => {
-    const now = `<a>Book now</a><a href="">Prices</a><img src="${P}/a.png">`; expect(carryOver(`<a href="#">Book now</a><a href="#">Prices</a><img src="${P}/a.png" alt="Image">`, now)).toBe(now); expect(carryOver("", now)).toBe(now);
+  it("pictures keep their words, wherever they stand now: the same picture shows the same", () => {
+    const was = `<p>Come in</p><a href="${N}/book">Book now</a><img src="${P}/a.png" alt="Ada on her mat"><img src="${P}/b.png" alt=""><a href="${N}/hall"><img src="${P}/c.png" alt="Our hall"></a><img src="images/image.png" alt="Another one altogether">`;
+    const now = `<h1>New!</h1><a href=""><img src="${P}/c.png" alt="Image"></a><p>Come in</p><a href="#">Book now</a><img src="${P}/a.png"><img src="${P}/b.png" alt="Image"><img src="${P}/d.png" alt="Image"><img src="images/image.png">`, html = carryOver(was, now);
+    expect(codeOf(html)).toBe(`<h1>New!</h1><a href=""><img src="${P}/c.png" alt="Our hall"></a><p>Come in</p><a href="#">Book now</a><img alt="Ada on her mat" src="${P}/a.png"><img src="${P}/b.png" alt=""><img src="${P}/d.png" alt="Image"><img src="images/image.png">`);
+    // never over what the newer one says itself, and one that was called two things is asked again
+    const own = `<img src="${P}/a.png" alt="Ada in January"><img src="${P}/b.png" alt="">`; expect(codeOf(carryOver(`<img src="${P}/a.png" alt="Ada"><img src="${P}/b.png" alt="The hall">`, own))).toBe(own);
+    const one = `<img src="${P}/a.png">`; expect(codeOf(carryOver(`<img src="${P}/a.png" alt="Ada"><img src="${P}/a.png" alt="Follow us">`, one))).toBe(one); expect(codeOf(carryOver(`<img src="${P}/a.png" alt="Ada"><img src="${P}/a.png" alt="Image">`, one))).toBe(`<img alt="Ada" src="${P}/a.png">`);
   });
-  it("never on another button, or another picture", () => {
-    const now = `<a href="">Book a call</a><a href=""><img src="${P}/new.png"></a><img src="images/image.png"><a href=""><img src="images/image.png"></a>`;
-    expect(carryOver(`<a href="${N}">Book now</a><a href="${N}/2"><img src="${P}/old.png" alt="Old"></a><img src="images/image.png" alt="Another one altogether"><a href="${N}/3"><img src="images/image.png" alt="Another one altogether"></a>`, now)).toBe(now);
+  it.each([
+    ["nothing: it's still there", WEEK, "yoga pilates barre"],
+    ["what stands at the very end", WEEK.replace("Bye", "See you"), "?yoga ?pilates ?"],
+    ["the last card", `January / ${YOGA} / ${PILATES} / ${BOXING} / Bye`, "?yoga ? ?"],
+    ["the one in the middle", `January / ${YOGA} / ${BOXING} / ${BARRE} / Bye`, "? ? ?barre"],
+    ["the first one", `January / ${BOXING} / ${PILATES} / ${BARRE} / Bye`, "? ?pilates ?barre"],
+    ["what stands over all of them", WEEK.replace("January", "February"), "? ?pilates ?barre"],
+    ["one more on top", `January / ${BOXING} / ${YOGA} / ${PILATES} / ${BARRE} / Bye`, "? ? ?pilates ?barre"],
+    ["one more at the end", `January / ${YOGA} / ${PILATES} / ${BARRE} / ${BOXING} / Bye`, "?yoga ?pilates ? ?"],
+    ["the last one gone", `January / ${YOGA} / ${PILATES} / Bye`, "?yoga ?"],
+    ["two that changed places", `January / ${PILATES} / ${YOGA} / ${BARRE} / Bye`, "? ? ?barre"],
+    ["only a picture", WEEK.replace("#pilates", "#mats"), "? ? ?barre"],
+    ["only a word", WEEK.replace("Pilates", "Pilates 2"), "? ? ?barre"],
+  ])("a card looks the same when all of it is as it was, and so is what's beside it: %s", (_what, now, then) => expect(after(WEEK, now)).toBe(then));
+  it.each([
+    ["a card with two buttons is one card", "Yoga / [a More] / 45 minutes / All levels / [b] / Spin / [c More] / 45 minutes / All levels / [d]", "Boxing / [x More] / 45 minutes / All levels / [y] / Spin / [c More] / 45 minutes / All levels / [d]", "? ? ?c ?d"],
+    ["its photo may stand under its buttons", "Class of the week / [about Details] / 45 minutes / All levels / [yoga] / #yoga / Bye", "Class of the week / [x Details] / 45 minutes / All levels / [y] / #boxing / Bye", "? ?"],
+    ["its title may be a link", "#yoga / [a Yoga] / 45 minutes / [b] / #spin / [c Spin] / 45 minutes / [d]", "#mats / [x Boxing] / 45 minutes / [y] / #spin / [c Spin] / 45 minutes / [d]", "? ? ? ?d"],
+    ["also over the same photo everywhere", "#studio / [a Mug] / £12 / [b] / #studio / [c Cup] / £12 / [d]", "#studio / [x Plate] / £12 / [y] / #studio / [c Cup] / £12 / [d]", "? ? ? ?"],
+    ["the photo itself may be pressed", "#mug[a] / [b] / #cup[c] / [d] / Bye", "#plate[x] / [y] / #cup[c] / [d] / Bye", "? ? ? ?d"],
+    ["one has a line more than the others", "Yoga / With Ada / 45 minutes / [a] / Pilates / 45 minutes / [b] / Barre / 45 minutes / [c] / Bye", "Boxing / With Ada / 45 minutes / [x] / Pilates / 45 minutes / [b] / Barre / 45 minutes / [c] / Bye", "? ?b ?c"],
+    ["buttons that are pictures", "Yoga / 45 minutes / #book[a] / Pilates / 45 minutes / #book[b] / Bye", "Boxing / 45 minutes / #book[x] / Pilates / 45 minutes / #book[b] / Bye", "? ?b"],
+    ["a link in a line that's on every card", "Yoga / 45 minutes / Want to know more? [a Read on]. / Pilates / 45 minutes / Want to know more? [b Read on]. / Bye", "Boxing / 45 minutes / Want to know more? [x Read on]. / Pilates / 45 minutes / Want to know more? [b Read on]. / Bye", "? ?b"],
+    ["“or” is on every card", "#yoga / [a] / or / [b] / #spin / [c] / or / [d] / Bye", "#mats / [x] / or / [y] / #spin / [c] / or / [d] / Bye", "? ? ?c ?d"],
+    ["a line over each and nothing else", "January / Monday / [a] / Tuesday / [b] / Friday / [c]", "February / Monday / [a] / Tuesday / [b] / Friday / [c]", "? ? ?"],
+    ["a class that moved to another day stands in another column", "Monday | Tuesday | Friday / #yoga |  |  / Yoga |  |  / [monday] |  |  / Bye", "Monday | Tuesday | Friday /  | #yoga |  /  | Yoga |  /  | [tuesday] |  / Bye", "?"],
+    ["names in the row under their photos", "#a[yoga] | #b[spin] / Yoga | Spin / 45 minutes | 45 minutes / Bye", "#a[boxing] | #b[spin] / Boxing | Spin / 45 minutes | 45 minutes / Bye", "? ?"],
+    ["several that look alike and led to several pages: nobody knows", "Hi / 45 minutes / With Ada / [a] / 45 minutes / With Ada / [b] / 45 minutes / With Ada / [c] / Bye", "Hi / 45 minutes / With Ada / [c] / 45 minutes / With Ada / [b] / 45 minutes / With Ada / [a] / Bye, all", "?c ? ?"],
+  ])("what's said to look the same leads where it led: %s", (_what, was, now, then) => { if (_what.startsWith("several")) expect(() => after(was, now)).toThrow(); else expect(after(was, now)).toBe(then); });
+  it("what the design says by itself counts as well: an address of its own, a picture in its styles, a sign, and what a picture is called", () => {
+    const same = (was: string, now: string) => toFinish(carryOver(asItCame(was), asItCame(now)), true).links.map((l) => short(l.again?.same ?? "?")), card = (x: string, to = "", more = "") => `<img src="${P}/studio.png" alt="x">${more}<h2>Class of the week</h2><p>${x}</p>${both(to && `${N}/${to}`)}<p>Bye</p><p>Ada</p>`, end = "<p>See you</p>";
+    expect(same(card("Now", "yoga"), card("Now") + end)).toEqual(["?"]); expect(same(card("Now", "yoga") + both(`${N}/z`) + end, card("Now") + both("") + "<p>Hey</p>")).toEqual(["yoga", "?"]);
+    // the photo's own address, in the design
+    const own = (x: string) => `<a href="${N}/class/${x}">Photo</a>`, two = (x: string, to = "") => card("Now", to, own(x)) + both(to && `${N}/z`); expect(same(two("yoga", "yoga") + end, two("yoga") + "<p>Hey</p>")).toEqual(["yoga", "?"]); expect(same(two("yoga", "yoga") + end, two("boxing") + end)).toEqual(["?", "z"]);
+    // half an address in it can't be compared, and what's in its styles isn't known by where it stands
+    expect(same(two("yoga", "yoga") + end, `${two("yoga").replace('href=""><b>', 'href="northwind.example/a b"><b>')}<p>Hey</p>`)[0]).toBe("?"); const hero = (x: string) => `<style>.h{background:url('${P}/${x}.png')}</style>`; expect(same(hero("yoga") + two("yoga", "yoga") + end, hero("boxing") + two("yoga") + end)).toEqual(["?", "?"]);
+    for (const [a, b] of [["★", "☆"], ["£12", "€12"], ["🧘", "🥊"], ["7 pm →", "7 pm ←"], ["Learn C", "Learn C#"], ["Grade A", "Grade A*"], ["🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}", "🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}"]]) { expect(same(two("x", "x").replace("Now", a) + end, two("x").replace("Now", b) + end)[0], a).toBe("?"); expect(same(two("x", "x").replace("Now", a) + end, two("x").replace("Now", a) + "<p>Hey</p>")[0], a).toBe("x"); }
+    // dots, dashes and what can't be seen don't
+    expect(same(two("x", "x").replace("Now", "Yoga — with Ada.") + end, two("x").replace("Now", "Yo&#173;ga&#8203; with Ada") + "<p>Hey</p>")[0]).toBe("x");
+    // a picture is one to look at even when it's called "…-transparent.png". One that isn't on the web may be another one by now, whatever it's called
+    const shoe = (x: string, to = "") => `<img src="${P}/${x}-transparent.png" width="280" alt="x"><p>New in</p>${both(to && `${N}/${to}`)}`; expect(same(shoe("red", "red") + shoe("z", "z"), shoe("blue") + shoe("z"))).toEqual(["?", "z"]);
+    const near = (n: number, to = "") => `<img src="images/image${n}.png" alt="x"><p>New</p><p>In</p>${both(to && `${N}/${to}`)}`; expect(same(near(1, "a") + near(2, "b") + end, near(1) + near(2) + "<p>Hey</p>")).toEqual(["?", "?"]);
   });
-  it("the same words that lead to different places go by what's said before them, and are asked again when that has changed", () => {
-    const card = (title: string, to: string) => `<h2>${title}</h2><p>45 minutes</p><a href="${to}">Book now</a>`, was = card("Morning flow", `${N}/1`) + card("Evening stretch", `${N}/2`) + card("Lunch hour", `${N}/3`);
-    expect(carryOver(was, card("Evening  stretch", "") + card("Pilates", "") + card("Morning flow", ""))).toBe(card("Evening  stretch", `${N}/2`) + card("Pilates", "") + card("Morning flow", `${N}/1`));
-    // all to one page: another one in their place goes there as well. But they say nothing about one more
-    expect(carryOver(card("Morning flow", N) + card("Evening stretch", N), card("Pilates", ""))).toBe(card("Pilates", N));
-    expect(carryOver(card("Morning flow", N), card("Pilates", "") + card("Morning flow", ""))).toBe(card("Pilates", "") + card("Morning flow", N));
-    // and one that wasn't filled in yet doesn't get its neighbour's
-    expect(carryOver(card("Morning flow", N) + card("Evening stretch", ""), card("Evening stretch", "") + card("Morning flow", ""))).toBe(card("Evening stretch", "") + card("Morning flow", N));
-  });
-  describe("cards that are pictures, each with the same button", () => {
-    const both = (to: string) => `<!--[if mso]><v:roundrect href="${to}"><center>Book now</center></v:roundrect><![endif]--><a href="${to}"><b>Bo</b>ok now</a>`, INTRO = "<p>Our classes this January</p>";
-    const plain = (pic: string, to = "") => `<tr><td><img src="${P}/${pic}.png" alt="x"></td></tr><tr><td>${both(to)}</td></tr>`, pressed = (pic: string, to = "") => plain(pic, to).replace(/<img[^>]*>/, `<a href="${N}/pictures/${pic}">$&</a>`), said = (pic: string, to = "") => pressed(pic, to).replace("</td>", "<p>45 minutes</p></td>");
-    const behind = (pic: string, to = "") => `<table background="${P}/${pic}.png"><tr><td>${both(to)}</td></tr></table>`, styled = (pic: string, to = "") => `<div style="background:#fff url('${P}/${pic}.png')">${both(to)}</div>`;
-    it.each([["a picture and a button", plain], ["a picture that's a link itself", pressed], ["and the same words under each", said], ["the button on the picture", behind], ["in a style", styled]])("never gets another one's address: %s", (_how, card) => {
-      const was = INTRO + card("yoga", `${N}/yoga`) + card("pilates", `${N}/pilates`) + card("barre", `${N}/barre`);
-      expect(carryOver(was, INTRO + card("yoga") + card("pilates") + card("barre"))).toBe(was);
-      // one on top, the first one gone, two that changed places. (What stands above all of them is above the first one)
-      expect(carryOver(was, INTRO + card("boxing") + card("yoga") + card("pilates") + card("barre"))).toBe(INTRO + card("boxing") + card("yoga") + card("pilates", `${N}/pilates`) + card("barre", `${N}/barre`));
-      expect(carryOver(was, INTRO + card("pilates") + card("barre"))).toBe(INTRO + card("pilates") + card("barre", `${N}/barre`));
-      expect(carryOver(was, INTRO + card("pilates") + card("yoga") + card("barre"))).toBe(INTRO + card("pilates") + card("yoga") + card("barre", `${N}/barre`));
-      expect(carryOver(was, INTRO + card("yoga") + card("pilates") + card("barre") + card("boxing"))).toBe(INTRO + card("yoga", `${N}/yoga`) + card("pilates", `${N}/pilates`) + card("barre") + card("boxing"));
-      // another picture in the same place is another card, and the one before it might have been this one's
-      expect(carryOver(was, INTRO + card("yoga") + card("boxing") + card("barre"))).toBe(INTRO + card("yoga") + card("boxing") + card("barre", `${N}/barre`));
+  describe("never another one's page, however it's built, whatever has changed", () => {
+    const LAYOUTS: Record<string, (x: string) => string> = {
+      "a picture and a button": (x) => `#${x} / [${x}]`, "a picture and words": (x) => `#${x} / ${x} / 45 minutes / [${x}]`, "words": (x) => `${x} / 45 minutes / All levels / [${x}]`, "a title that's a link": (x) => `[${x} ${x}] / 45 minutes / [${x}]`,
+      "a picture that's a link": (x) => `#${x}[${x}] / ${x} / [${x}]`, "one photo for all of them": (x) => `#studio[${x}] / ${x} / With Ada / [${x}]`, "its picture under the button": (x) => `New in / [${x}] / #${x}`, "its words under the button": (x) => `#studio / [${x}] / ${x} / 45 minutes`,
+      "two buttons with words between them": (x) => `${x} / [${x}More Details] / 45 minutes / All levels / [${x}]`, "two of the same": (x) => `#${x} / ${x} / [${x}] / or / [${x}Online]`, "a link in the words": (x) => `${x} / With [${x}Who Ada], 45 minutes / [${x}]`,
+      "beside its picture": (x) => `#${x} | ${x} / 45 minutes / [${x}]`, "in two columns": (x) => `${x} | 45 minutes / [${x}] | #${x}`,
+    };
+    const NAMES = ["yoga", "pilates", "barre", "boxing", "spin", "dance"], all = (card: (x: string) => string, names: string[], over = "January") => `${over} / ${names.map(card).join(" / ")} / Bye`;
+    it.each(Object.entries(LAYOUTS))("%s", (_how, card) => {
+      const [a, b, c, d] = NAMES, was = all(card, [a, b, c]); expect(after(was, was)).toBe(pages(email(was)).join(" "));
+      for (const now of [[d, a, b, c], [b, c], [b, a, c], [a, d, c], [a, b, d], [a, b, c, d], [d, b, c], [a, c], [c, b, a], [a], [d]]) { const got = after(was, all(card, now)).split(" "), n = got.length / now.length; expect(got.every((x) => x.startsWith("?")), now.join()).toBe(true); now.forEach((x, i) => { if (x === d) expect(got.slice(i * n, (i + 1) * n).join(""), now.join()).toMatch(/^\?+$/); }); }
+      expect(after(was, all(card, [a, b, c], "February"))).toMatch(/^(?:\?\w* ?)+$/);
     });
-    it("nor when a button stands over its picture, or beside it on either side", () => {
-      const img = (pic: string) => `<td><img src="${P}/${pic}.png" alt="x"></td>`, under = (pic: string, to = "") => `<tr><td>${both(to)}</td></tr><tr>${img(pic)}</tr>`, right = (pic: string, to = "") => `<tr><td>${both(to)}</td>${img(pic)}</tr>`, left = (pic: string, to = "") => `<tr>${img(pic)}<td>${both(to)}</td></tr>`;
-      for (const [a, b, c] of [[under, under, under], [left, right, left], [right, left, right]]) {
-        const was = INTRO + a("yoga", `${N}/yoga`) + b("pilates", `${N}/pilates`) + c("barre", `${N}/barre`); expect(carryOver(was, INTRO + a("yoga") + b("pilates") + c("barre"))).toBe(was);
-        for (const [x, y, z] of [["yoga", "boxing", "barre"], ["pilates", "yoga", "barre"], ["boxing", "pilates", "barre"], ["yoga", "pilates", "boxing"]]) {
-          const now = carryOver(was, INTRO + a(x) + b(y) + c(z)), got = [...now.matchAll(/<a href="([^"]*)"/g)].map((m) => m[1]); [x, y, z].forEach((pic, i) => expect(["", `${N}/${pic}`], `${x} ${y} ${z}`).toContain(got[i]));
-        }
+    it("in rows of pictures over rows of buttons, and under headings", () => {
+      const row = (...x: string[]) => `${x.map((y) => `#${y}`).join(" | ")} / ${x.map((y) => `[${y}]`).join(" | ")}`, was = `January / ${row("yoga", "pilates")} / ${row("barre", "spin")} / Bye`; expect(after(was, was)).toBe("yoga pilates barre spin");
+      for (const now of [[row("pilates", "yoga"), row("barre", "spin")], [row("yoga", "boxing"), row("barre", "spin")], [row("barre", "spin"), row("yoga", "pilates")], [row("yoga", "pilates"), row("spin", "barre")]]) after(was, `January / ${now.join(" / ")} / Bye`);
+    });
+    it("in any order, with anything added, taken out or put in another's place", () => {
+      let seed = 7, said = 0; const any = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; }, one = <T,>(x: T[]) => x[any(x.length)];
+      for (let round = 0; round < 400; round++) {
+        const card = one(Object.values(LAYOUTS)), was = Array.from({ length: 1 + any(5) }, () => ({ x: one(NAMES), day: one(["Monday", "Tuesday"]) })), now = was.map((c) => ({ ...c })), names = (c: typeof was) => c.map(({ x, day }) => `${x}${day}`);
+        for (let n = 1 + any(3); n--; ) { const i = any(now.length), what = any(5); if (what === 0) now.splice(i, 0, { x: one(NAMES), day: "Friday" }); else if (what === 1 && now.length > 1) now.splice(i, 1); else if (what === 2) now[i].x = one(NAMES); else if (what === 3) now[i].day = one(["Monday", "Friday"]); else now.push(now.splice(i, 1)[0]); }
+        const got = after(all(card, names(was)), all(card, names(now))).split(" "); if (names(was).join() !== names(now).join()) expect(got.filter((x) => !x.startsWith("?"))).toEqual([]); said += got.filter((x) => x.length > 1 && x.startsWith("?")).length;
       }
+      expect(said).toBeGreaterThan(150);
     });
-    it("nor when there are several buttons under one picture", () => {
-      const card = (pic: string, a = "", b = "") => `<img src="${P}/${pic}.png" alt="x"><p>Leeds</p>${both(a)}<p>York</p>${both(b)}`, was = INTRO + card("yoga", `${N}/leeds`, `${N}/york`);
-      expect(carryOver(was, INTRO + card("yoga"))).toBe(was); expect(carryOver(was, INTRO + card("pilates"))).toBe(INTRO + card("pilates")); expect(carryOver(was, INTRO + card("pilates") + card("yoga"))).toBe(INTRO + card("pilates") + card("yoga"));
-    });
-    it("nor when all of them went to one page and now there's one more", () => {
-      const was = INTRO + plain("yoga", N) + plain("pilates", N); expect(carryOver(was, INTRO + plain("yoga") + plain("pilates"))).toBe(was); expect(carryOver(was, INTRO + plain("yoga") + plain("pilates") + plain("boxing"))).toBe(INTRO + plain("yoga", N) + plain("pilates") + plain("boxing"));
-    });
-    it.each([["nothing over them", ["", ""]], ["words that don't say which", ["45 minutes", "60 minutes"]]])("nor in a row of buttons under a row of pictures: %s", (_how, words) => {
-      const rows = (pics: string[], to: string[]) => `${INTRO}<tr>${pics.map((x) => `<td><img src="${P}/${x}.png" alt="x"></td>`).join("")}</tr><tr>${to.map((x, i) => `<td>${words[i]}${both(x)}</td>`).join("")}</tr>`, was = rows(["yoga", "pilates"], [`${N}/yoga`, `${N}/pilates`]);
-      expect(carryOver(was, rows(["yoga", "pilates"], ["", ""]))).toBe(was);
-      for (const pics of [["pilates", "yoga"], ["boxing", "pilates"], ["yoga", "boxing"]]) expect(carryOver(was, rows(pics, ["", ""])), pics.join()).toBe(rows(pics, ["", ""]));
-    });
-    it("nor by what stands before more than one of them", () => {
-      const card = (words: string, to = "") => `<p>${words}</p>${both(to)}`, was = INTRO + card("45 minutes", `${N}/1`) + card("60 minutes", `${N}/2`) + card("45 minutes", `${N}/3`);
-      expect(carryOver(was, INTRO + card("45 minutes") + card("60 minutes") + card("45 minutes"))).toBe(was);
-      expect(carryOver(was, INTRO + card("30 minutes") + card("45 minutes") + card("60 minutes"))).toBe(INTRO + card("30 minutes") + card("45 minutes") + card("60 minutes", `${N}/2`));
-    });
-    it("a picture that isn't on the web may be another one by now, whatever it's called", () => {
-      const card = (n: number, to = "") => `<img src="images/image${n}.png" alt="x">${both(to)}`; expect(carryOver(card(1, `${N}/1`) + card(2, `${N}/2`), card(1) + card(2))).toBe(card(1) + card(2));
-    });
-    it("one button by itself keeps its address, whatever picture stands there now", () => { expect(carryOver(INTRO + plain("yoga", `${N}/book`), INTRO + plain("boxing"))).toBe(INTRO + plain("boxing", `${N}/book`)); });
   });
-  it("what Outlook has of it comes along, and a picture that was called two things is asked again", () => {
-    const both = (to: string) => `<!--[if mso]><v:rect href="${to}">Book</v:rect><![endif]--><a href="${to}">Book</a>`;
-    expect(carryOver(both(N), both(""))).toBe(both(N)); expect(carryOver(`<p>Old</p><a href="${N}">Book</a>`, `<p>New</p>${both("")}`)).toBe(`<p>New</p>${both(N)}`);
-    const now = `<img src="${P}/a.png">`; expect(carryOver(`<img src="${P}/a.png" alt="Ada"><img src="${P}/a.png" alt="Follow us">`, now)).toBe(now);
-    expect(carryOver(`<img src="${P}/a.png" alt="Ada"><img src="${P}/a.png" alt="Image">`, now)).toBe(`<img alt="Ada" src="${P}/a.png">`);
+  it("where they went before is offered for those that are asked again: the likeliest first, and never for other words", () => {
+    const again = (now: string, ...was: string[]) => toFinish(next(was.reduceRight((html, all) => put(html ? next(html, all) : file(all), all), ""), now), true).links.map((l) => l.again && { ...l.again, to: l.again.to.map(short), ...(l.again.same && { same: short(l.again.same) }) });
+    expect(again("January / #boxing / [x] / #yoga / [yoga] / #pilates / [pilates] / [x What it costs]", "January / #yoga / [yoga] / #pilates / [pilates] / [prices Prices]")).toEqual([{ to: ["yoga", "pilates"] }, { to: ["yoga", "pilates"] }, { to: ["pilates", "yoga"] }, undefined]);
+    // they all went to one page
+    expect(again("Hi / #yoga / [a] / #boxing / [a]", "Hi / #yoga / [a] / #pilates / [a]")).toEqual([{ to: ["a"], one: true }, { to: ["a"], one: true }]);
+    // nothing around them is as it was: the last one goes by the last one, and else where the most went comes first
+    expect(again("A / [x] / B / [x] / C / [x] / D / [x]", "1 / [a] / 2 / [b] / 3 / [c] / 4 / [foot]").map((x) => x!.to[0])).toEqual(["a", "b", "c", "foot"]); expect(again("A / [x]", "1 / [a] / 2 / [b] / 3 / [b] / 4 / [c] / 5 / [d]")).toEqual([{ to: ["d", "b", "a"] }]);
+    // three at most, the last version's before older ones, each once. And one that was there two versions ago looks the same as that
+    expect(again("#new / [x]", "#yoga / Yoga / [ Book now]", "#yoga / [b]", "#yoga / [a] / #x / [b]")).toEqual([{ to: ["b", "a"], one: true }]); expect(again("#new / [x]", "#4 / [d]", "#3 / [c]", "#2 / [b]", "#1 / [a]")).toEqual([{ to: ["d", "c", "b"], one: true }]);
+    expect(again("Hi / #yoga / Yoga / [a]", "Hi / #boxing / Boxing / [b]", "Hi / #yoga / Yoga / [a]")).toEqual([{ to: ["a", "b"], same: "a", one: true }]);
+    const raw = (now: string, was: string) => toFinish(carryOver(asItCame(was), asItCame(now)), true).links.map((l) => l.again), card = (to = "") => `<img src="${P}/x.png" alt="x">${both(to)}`;
+    // the same page written two ways is one page. What Outlook alone has, our own fields and what went nowhere aren't offered
+    expect(raw(`<p>New</p>${both("")}`, card(`${N}/a`) + card(`${N.replace("https", "http")}/a/`))).toEqual([{ to: [`${N}/a`], one: true }]);
+    expect(raw(`<a href="#">Unsubscribe me</a>${both("")}`, `<a href="{{view_in_browser}}">Book now</a><a href="#">Book now</a><!--[if mso]><v:rect href="${N}/o">Book now</v:rect><![endif]-->`)).toEqual([undefined, undefined]);
+    // only where it's asked for, and only when there was one before
+    const html = next(filled(WEEK), "Hi / [x]"); expect(toFinish(html).links[0]).not.toHaveProperty("again"); expect(toFinish(html, true).links[0]).toHaveProperty("again"); expect(toFinish(file(WEEK), true).links[0]).not.toHaveProperty("again"); expect(toFinish(both(""), true).links[0]).not.toHaveProperty("again");
+  });
+  it("that goes along with the email itself: there after a reload, on another computer and in a copy of it. Three versions, the last one first", () => {
+    const from: From = { by: "file", title: "News" }, at = (n: number, to = "") => `<p>${n}</p><a href="${to && `${N}/${to}`}">Go</a>`, came = (n: number) => asItCame(withFrom(at(n), from)), offered = (html: string) => toFinish(html, true).links[0].again?.to.map(short);
+    let html = came(1); expect(fromOf(html)).toEqual(from); expect(codeOf(html)).toBe(withFrom(at(1), from)); expect(html).toBe(`${withFrom("", from)}${note(html)}${at(1)}`); expect(kept(html).before).toEqual([]);
+    for (const n of [2, 3, 4, 5]) html = carryOver(finish(html, { links: new Map([[0, `${N}/${n - 1}`]]) }), came(n)); expect(offered(html)).toEqual(["4", "3", "2"]); expect(kept(html).before).toHaveLength(3); expect(kept(html).before[0].went).toEqual([[1, `${N}/4`]]);
+    // one where nothing went anywhere isn't remembered: there's nothing to offer from it
+    expect(offered(carryOver(html, came(6)))).toEqual(["4", "3", "2"]);
+    // changed in the code, it's kept. What's something else by now, or says nothing of where it came from, has nothing of it
+    const other = withCode(html, codeOf(html).replace("<p>5</p>", "<p>Five</p>")); expect(other).toBe(html.replace("<p>5</p>", "<p>Five</p>")); expect(withCode(html, "<p>Mine</p>")).toBe("<p>Mine</p>"); expect(withCode(at(1), at(2))).toBe(at(2)); expect(withCode(html, html)).toBe(html); expect(withFrom(html, null)).toBe(at(5)); expect(withFrom(at(1), null)).toBe(at(1));
+  });
+  it("what's kept is never more than a small part of it, and in code that anybody can change nothing goes wrong with it", () => {
+    // sixty thousand letters at most: the versions longest ago go first. One of thousands of things isn't remembered
+    const long = (n: number, to = "") => Array.from({ length: 320 }, (_, i) => `<p>${n}, ${i}</p><a href="${to && `${N}/${to}/${"x".repeat(40)}/${i}`}">Go ${i}</a>`).join(""); let html = asItCame(long(1));
+    for (const n of [2, 3, 4]) { html = carryOver(note(html) + long(n - 1, String(n - 1)), asItCame(long(n))); expect(note(html).length).toBeLessThan(60_000); expect(toFinish(html, true).links[5].again!.to[0]).toMatch(new RegExp(`/${n - 1}/x+/5$`)); } expect(kept(html).before.length).toBeLessThan(3);
+    const huge = (to = "") => Array.from({ length: 800 }, (_, i) => `<p>${i}</p><a href="${to}">Go</a>`).join(""); expect(kept(carryOver(asItCame(huge(N)), asItCame("<p>Hi</p>"))).before).toEqual([]);
+    // no room for it at all: the email is what counts
+    const full = "x".repeat(HTML_MOST - 10); expect(asItCame(full)).toBe(full); expect(carryOver(asItCame(`<a href="${N}">Go</a>`), `<a href="">Go</a>${"x".repeat(HTML_MOST - 17)}`)).toBe(`<a href="">Go</a>${"x".repeat(HTML_MOST - 17)}`);
+    const now = `<p>2</p><a href="">Go</a>`, odd = (x: unknown) => `<!-- kanbo-kept ${typeof x === "string" ? x : btoa(JSON.stringify(x))} -->\n`, good = { things: "aaaaaaabbbbbbb", sheet: "", went: [[1, N]] };
+    for (const x of ["AAAA", "e30=", null, 1, [], {}, { as: 1, before: [] }, { as: "x", before: "y" }, { as: "x", before: [null, 1, {}, { things: 1 }, { ...good, went: [[0]] }, { ...good, went: [["0", N]] }, { ...good, went: [[0, "javascript:alert(1)"]] }, { ...good, went: [[0, "x"]] }, { ...good, sheet: 1 }] }, { as: "x", before: [{ ...good, went: [[99, N], [-1, N]] }] }]) { const html = odd(x) + now; expect(toFinish(html, true).links, String(JSON.stringify(x))).toEqual([{ n: 0, words: "Go" }]); expect(codeOf(carryOver(html, now))).toBe(now); expect(codeOf(html)).toBe(now); }
+  });
+  it("what Outlook has of a button comes along with it", () => {
+    const html = next(filled("Hi / [a] / Bye"), "Hello / [a] / Bye"), [l] = toFinish(html, true).links; expect(toFinish(html).links).toHaveLength(1); expect(codeOf(finish(html, { links: new Map([[l.n, l.again!.to[0]]]) }))).toBe(email("Hello / [a] / Bye"));
+    // its words may be a little different there: then it goes by where it stands
+    const drawn = (to: string, says: string) => `<!--[if mso]><v:rect href="${to}">${says}</v:rect><![endif]--><a href="${to}">Book now</a>`, two = drawn("", "Book now ›") + drawn("", "Book now"), all = toFinish(two).links; expect(all).toHaveLength(2); expect(finish(two, { links: new Map([[all[0].n, `${N}/a`], [all[1].n, `${N}/b`]]) })).toBe(drawn(`${N}/a`, "Book now ›") + drawn(`${N}/b`, "Book now"));
   });
 });
 
@@ -613,11 +683,11 @@ describe("whatever is in it", () => {
   it("a lot of anything takes no more than a moment", async () => {
     for (const s of ["<a>x", "<a href=''>x</a>", "<!--[if mso]><a href=''>x</a><![endif]-->", "<!--[if mso]>", "<!--[if mso]><v:rect>x<![endif]-->", "<img src=a.png>", `<a href="#${"x"}">y</a>`, "url(", `<b style="a:url(&quot;`, "<style>url('", "<td style='x:url(\"a'>", "&#39;", "<title", "123 Anywhere St, ", "<p>reallygreatsite", "a", "a.", "123 ", "<a ", "<a target=", " target", "<a title=\"' ", " href", "<script", "<form ", "<meta http-equiv ", "<style>@media (", "<style>:not(,", "<style>a{b:rgb(/"]) {
       const html = `<img src="images/a.png"><b title="${s.replace(/"/g, "")}">reallygreatsite ${s.repeat(Math.floor(300_000 / s.length))}`, from = performance.now();
-      const now = finish(html, { links: new Map([[0, "https://northwind.example"]]) }); toFinish(now); carryOver(now, html);
+      const now = finish(html, { links: new Map([[0, "https://northwind.example"]]) }); toFinish(carryOver(asItCame(now), asItCame(html)), true);
       await broughtIn(await zipped({ "email.html": html, "images/a.png": "a" })); filledIn(now); said(html); frameDoc(html);
       expect(performance.now() - from, s).toBeLessThan(10_000);
     }
-    const one = `<img ${"a".repeat(900_000)}><p>${" ".repeat(50_000)}</p>`, from = performance.now(); toFinish(one); await opens(loose({ "a.html": one })); expect(performance.now() - from).toBeLessThan(5_000);
+    const one = `<img ${"a".repeat(900_000)}><p>${" ".repeat(50_000)}</p>`, many = `<a${" b=c".repeat(200_000)}>x</a>`, from = performance.now(); toFinish(one); toFinish(many); await opens(loose({ "a.html": one })); expect(performance.now() - from).toBeLessThan(5_000);
   }, 120_000);
   it("nor does one thing that goes on and on, when it's shown or looked through", async () => {
     const N = 300_000, on = (s: string) => s.repeat(N / s.length), sheet = (s: string) => `<style>${s}</style><p>Hi</p>`;
@@ -626,8 +696,12 @@ describe("whatever is in it", () => {
     }
   }, 120_000);
   it("nor do thousands of buttons, each with its own words and picture, when it's brought in again", () => {
-    const all = (to: string) => Array.from({ length: 20_000 }, (_, i) => `<img src="https://p.example/${i}.png"><a href="${to}">w${i}</a>`).join(""), was = all("https://n.example"), now = all(""), from = performance.now();
+    const all = (to: string) => Array.from({ length: 12_000 }, (_, i) => `<img src="https://p.example/${i}.png"><a href="${to}">w${i}</a>`).join(""), now = asItCame(all("")), was = now.slice(0, -all("").length) + all("https://n.example"), from = performance.now();
     expect(carryOver(was, now)).toBe(was); expect(performance.now() - from).toBeLessThan(5_000);
+    // (and every picture is a new one: a hundred buttons, two hundred of each, or none with anything in between)
+    for (const one of [(i: number, w: string, to: string) => `<img src="https://p.example/${w}${i}.png"><a href="${to}">w${i % 100}</a>`, (i: number, w: string, to: string) => `${i ? "" : `<p>${w}</p>`}<a href="${to}">w${i % 125}</a>`]) {
+      for (const many of [700, 20_000]) { const mail = (w: string, to: string) => Array.from({ length: many }, (_, i) => one(i, w, to)).join(""), start = performance.now(), next = carryOver(asItCame(mail("a", "https://n.example")), asItCame(mail("b", ""))); expect(next).toContain('href=""'); expect(toFinish(next, true).links).toHaveLength(many); expect(performance.now() - start).toBeLessThan(10_000); }
+    }
   }, 60_000);
   it("a list in a list, thousands deep, isn't let go out, and nobody is told that there's nothing left", () => {
     for (const n of [20_000, 100_000]) expect(said(`<p>Come in, all of you</p>${"<ol><li>".repeat(n)}x`).filter((p) => p.level === "stop"), String(n)).not.toEqual([]);

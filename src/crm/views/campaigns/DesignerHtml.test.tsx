@@ -8,7 +8,7 @@ import { makeTestCrm } from "../../data/testkit";
 import { user } from "../email/testUser";
 import { HTML_MOST, isPage, looksLikeHtml, readPage, tooLong } from "./DesignerHtml";
 import { HtmlMode } from "./HtmlMode";
-import { withFrom } from "./mailFile";
+import { asItCame, withFrom } from "./mailFile";
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const brand = { id: 1, name: "Northwind Studio", logoUrl: null, theme: DEFAULT_THEME, company: "Northwind Studio Ltd", companyNo: "", registeredOffice: "", postalAddress: "1 Example Street", privacyUrl: null } as unknown as Brand;
@@ -113,9 +113,18 @@ describe("one that came in whole", () => {
   const made = (html = '<p>Come in</p><a href="#">Book</a>') => withFrom(html, { by: "canva", id: "DAFexample01", page: 1, at: "2026-12-20T09:00:00.000Z", title: "January news" });
   it("is the email, with what's left beside it. The code is there for whoever asks for it, and goes again", async () => {
     open(made()); const beside = await screen.findByRole("region", { name: "The design" }); expect(within(beside).getByRole("heading", { name: "January news" })).toBeInTheDocument(); expect(within(beside).getByRole("textbox", { name: "Where “Book” goes" })).toBeInTheDocument(); expect(within(beside).getByRole("heading", { name: "To finish" })).not.toHaveFocus(); expect(screen.queryByRole("region", { name: "The code" })).toBeNull(); expect(screen.queryByText(/kanbo-from|HTML/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Show the code" })); expect(code()).toHaveValue(made()); expect(screen.queryByRole("region", { name: "The design" })).toBeNull(); expect(screen.getByText("What you change in the code doesn’t come along when it’s brought in again. What you fill in under “To finish” does.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show the code" })); expect(code()).toHaveValue(made()); expect(screen.queryByRole("region", { name: "The design" })).toBeNull(); expect(screen.getByText("What you change in the code doesn’t come along when it’s brought in again. If anything in it has changed by then, Kanbo asks again where its buttons go, with the old addresses one press away.")).toBeInTheDocument();
     // its ways on are beside the email, not twice
     expect(screen.queryByRole("button", { name: /^(?:Open a file|Choose from Canva|Use blocks instead)$/ })).toBeNull(); await user.click(screen.getByRole("button", { name: "Hide the code" })); expect(await screen.findByRole("region", { name: "The design" })).toBeInTheDocument();
+  });
+  it("what's kept with it isn't in the code they see, and stays with it whatever they change there", async () => {
+    const html = asItCame(made()), p = open(html); expect(html).not.toBe(made()); await user.click(await screen.findByRole("button", { name: "Show the code" })); expect(code()).toHaveValue(made()); fireEvent.change(code(), { target: { value: made().replace("Come in", "Come over") } }); expect(p.onHtml).toHaveBeenLastCalledWith(html.replace("Come in", "Come over"), "changing the HTML", "html");
+    fireEvent.change(code(), { target: { value: "<p>Mine</p>" } }); expect(p.onHtml).toHaveBeenLastCalledWith("<p>Mine</p>", "changing the HTML", "html");
+  });
+  it("what's half typed is still there after a look at the code, or on a phone at the email. Not in another email", async () => {
+    const at = () => screen.findByRole("textbox", { name: "Where “Book” goes" }), p = open(made()); fireEvent.change(await at(), { target: { value: "northwind studio/book" } }); await user.click(screen.getByRole("button", { name: "Show the code" })); await user.click(screen.getByRole("button", { name: "To finish 1" })); expect(await at()).toHaveValue("northwind studio/book"); await user.click(screen.getByRole("button", { name: "Hide the code" })); expect(await at()).toHaveValue("northwind studio/book"); expect(screen.getByRole("alert")).toHaveTextContent("That isn’t an address.");
+    await user.click(screen.getByRole("button", { name: "Show the code" })); p.again(made('<p>Come in</p><a href="#">Join</a><a href="#">Book</a>')); await user.click(screen.getByRole("button", { name: "Hide the code" })); expect(await at()).toHaveValue(""); cleanup();
+    open(made(), { narrow: true }); await user.click(await screen.findByRole("button", { name: "To finish (1)" })); fireEvent.change(await at(), { target: { value: "northwind studio/book" } }); await user.click(screen.getByRole("button", { name: "The email" })); expect(screen.queryByRole("region", { name: "The design" })).toBeNull(); await user.click(screen.getByRole("button", { name: "To finish (1)" })); expect(await at()).toHaveValue("northwind studio/book");
   });
   it("never says there's nothing left while something else in it is in the way of sending", async () => {
     open(made("<p>Come in</p>"), { problems: [LEAVES, PICTURES] }); const list = await screen.findByRole("region", { name: "To finish" }); expect(list).toHaveTextContent(LEAVES.message); expect(within(list).getByRole("status")).toHaveTextContent("1 left"); expect(screen.queryByText("Nothing left to finish.")).toBeNull();

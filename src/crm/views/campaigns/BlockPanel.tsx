@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { addressOf, contrast, inkOn } from "../../../../supabase/functions/_shared/campaigns/render";
 import type { Align, Block, BrandLook, ButtonBlock, CanvaPlace, ColumnsBlock, HeadingBlock, ImageBlock, Problem, SocialBlock, TextBlock } from "../../../../supabase/functions/_shared/campaigns/types";
 import { Button, Icon, IconButton, Segmented, Toggle } from "../../../components/primitives";
+import { afterPress } from "./afterPress";
 import { Glyph, nameOf, rove, SOCIAL } from "./blocks";
 import { ColourField, legible, mixed, toHex } from "./ColourField";
 import { InCanva } from "./InCanva";
@@ -26,7 +27,7 @@ export function LinkField({ label, value, onChange, onDone, placeholder = "yourn
       <label htmlFor={id} className="kcm-d-label">{label}</label>
       <div className="kcm-d-link">
         <input ref={inputRef} id={id} className="kfield" type="text" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={2000} value={value} placeholder={placeholder} disabled={disabled} aria-invalid={bad || undefined} aria-describedby={bad || hint ? `${id}-n` : undefined}
-          onFocus={() => setLeft(false)} onChange={(e) => { setLeft(false); onChange(e.target.value); }} onBlur={() => { setLeft(true); if (to && to !== value) onChange(to); if (to || !value.trim()) onDone?.(to ?? ""); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; if (value.trim() && !to) setLeft(true); else e.currentTarget.blur(); }} />
+          onFocus={() => setLeft(false)} onChange={(e) => { setLeft(false); onChange(e.target.value); }} onBlur={(e) => { const box = e.currentTarget; afterPress((later) => { if (!later || document.activeElement !== box) setLeft(true); }); if (to && to !== value) onChange(to); if (to || !value.trim()) onDone?.(to ?? ""); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; if (value.trim() && !to) setLeft(true); else e.currentTarget.blur(); }} />
         {to && <a className="kcm-d-open" href={to} target="_blank" rel="noopener noreferrer" title="Try it in a new tab" aria-label={`Try the link: ${to}`}><Icon name="arrowUpRight" size={14} sw={1.75} /></a>}
       </div>
       {bad ? <p id={`${id}-n`} className="kcm-d-bad" role="alert">{value.includes("{{") ? "A link is the same for everybody, so it can’t have a field in it." : "That isn’t an address. It should look like yourname.com/page."}</p> : hint && <p id={`${id}-n`} className="kcm-d-hint">{hint}</p>}
@@ -80,8 +81,8 @@ function SocialField({ block, onChange }: { block: SocialBlock; onChange(links: 
   const now = useRef(block.links);
   now.current = block.links;
   const say = (i: number, p: Partial<SocialBlock["links"][number]>) => { now.current = now.current.map((l, n) => (n === i ? { ...l, ...p } : l)); onChange(now.current, `social-${i}`); };
-  /** "tiktok.com/@us" put in the wrong line is still TikTok (once it's all there: a line that changes its name under the cursor is worse). */
-  const done = (i: number, to: string) => { let host = ""; try { host = new URL(to).hostname.replace(/^www\./, ""); } catch { /* an email address */ } const kind = left.find((s) => s.host.test(host))?.kind; if (kind) say(i, { kind }); };
+  /** "tiktok.com/@us" put in the wrong line is still TikTok (once it's all there: a line that changes its name under the cursor is worse, or one to add that moves from under a press). */
+  const done = (i: number, to: string) => { let host = ""; try { host = new URL(to).hostname.replace(/^www\./, ""); } catch { /* nothing, or an email address */ } const kind = host && left.find((s) => s.host.test(host))?.kind; if (kind) afterPress(() => { if (now.current[i]?.url === to && !now.current.some((l) => l.kind === kind)) say(i, { kind }); }); };
   return (
     <div ref={box} className="kcm-d-social">
       {block.links.map((l, i) => {

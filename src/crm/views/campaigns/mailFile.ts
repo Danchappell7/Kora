@@ -4,8 +4,8 @@
    page of code with its pictures. The pictures go up to us, and then their
    addresses go in, wherever the code names them. Everything else in it stays
    letter for letter: it's cleaned wherever it's used, like all other code.
-   And what's still to fill in before it can go out, and how that's kept when
-   a newer version of it comes in.
+   And what's still to fill in before it can go out, and what's kept of that
+   when a newer version of it comes in.
    ============================================================ */
 import { linkTrouble, samplesIn, unsaid, wantsOut } from "../../../../supabase/functions/_shared/campaigns/checks";
 import { type Bit, attrOf, attrWords, bitsOf } from "../../../../supabase/functions/_shared/campaigns/clean";
@@ -16,7 +16,7 @@ import type { Piece } from "../../../../supabase/functions/_shared/campaigns/typ
 import { decodeHtml, escapeHtml } from "../../../../supabase/functions/_shared/crm/mailHtml";
 import { ZipError, entries, pieces } from "../../lib/zip";
 import { errorText } from "../email/lib";
-import { isPage, readPage } from "./DesignerHtml";
+import { HTML_MOST, isPage, readPage } from "./DesignerHtml";
 import { ADRIFT, FINE, PICTURE_TYPES, type Picture, type Ready, TALLEST, isPicture, preparePicture, preparePieces } from "./PictureField";
 
 /* ---------- what was dropped ---------- */
@@ -320,24 +320,70 @@ export function fromOf(html: string): From | null {
   const title = decoded(m[5]);
   return m[1] ? { by: "canva", id: m[1], page: Number(m[2]), at: m[3], title } : { by: "file", title, ...(m[4] && { id: m[4] }) };
 }
-/** The code with that note, in place of the one it had. Null: without one. */
+/** The code with that note, in place of the one it had. Null: without any. */
 export function withFrom(html: string, from: From | null): string {
   const code = html.replace(NOTE, "");
-  if (!from) return code;
+  if (!from) return code.replace(KEPT, "");
   // (nothing in it can end the comment: a title may be anything. Half an emoji can't be written)
   const plain = (s: string) => s.replace(/[^\w:.+-]/g, ""), title = encodeURIComponent(from.title.slice(0, 200).replace(/\p{Cs}/gu, ""));
   return `<!-- kanbo-from ${from.by === "canva" ? `canva ${plain(from.id)} ${from.page} ${plain(from.at)}` : /^[\w-]{5,40}$/.test(from.id ?? "") ? `file ${from.id}` : "file"} ${title} -->\n${code}`;
 }
+/** What goes with it from version to version: what it was as it came in, in short, and the versions before it, the last one first. A second note, under the first, so it's there on another day, on another computer and in a copy of the campaign. Nobody who gets the email sees that either. */
+interface Kept { as: string; before: Version[] }
+/** A version as it's remembered: seven letters for each thing that's seen in it (the last two for the cell it's in), the pictures its styles name, and where its links went, by their place among those things. */
+interface Version { things: string; sheet: string; went: [number, string][] }
+const KEPT = /^<!-- kanbo-kept ([\w+/]+={0,2}) -->\n?/, KEPT_MOST = 60_000;
+/** The notes at the top of it, and the code itself. */
+function parted(html: string): { from: string; kept: string; code: string } {
+  const from = NOTE.exec(html)?.[0] ?? "", rest = html.slice(from.length), kept = KEPT.exec(rest)?.[0] ?? "";
+  return { from, kept, code: rest.slice(kept.length) };
+}
+function keptIn(html: string): Kept | null {
+  try {
+    const { as, before } = JSON.parse(atob(KEPT.exec(parted(html).kept)![1])) as Kept;
+    // (it's in code that anybody can change)
+    return typeof as !== "string" || !Array.isArray(before) ? null : { as, before: before.filter((v) => typeof v?.things === "string" && typeof v.sheet === "string" && Array.isArray(v.went) && v.went.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && typeof x[1] === "string" && addressOf(x[1]) !== null)).slice(0, 3) };
+  } catch { return null; }
+}
+/** (the versions longest ago go first when it's too much) */
+function withKept(html: string, { as, before }: Kept): string {
+  const { from, code } = parted(html);
+  for (let n = Math.min(before.length, 3); n >= 0; n--) {
+    const note = `<!-- kanbo-kept ${btoa(JSON.stringify({ as, before: before.slice(0, n) }).replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`))} -->\n`;
+    if (note.length < KEPT_MOST && from.length + note.length + code.length <= HTML_MOST) return from + note + code;
+  }
+  return from + code;
+}
+/** As it comes in, before anything is filled in: known again when the same file comes in once more. */
+export const asItCame = (html: string): string => withKept(html, { as: whole(parted(html).code), before: [] });
+/** The code as it's shown to be changed: without what's kept with it. */
+export const codeOf = (html: string): string => { const { from, code } = parted(html); return from + code; };
+/** That code once it's been changed, with what's kept. (What's something else by now has nothing of it) */
+export const withCode = (html: string, to: string): string => { const x = parted(to), kept = x.from && !x.kept && keptIn(html); return kept ? withKept(to, kept) : to; };
+/** Two of the same email, whatever is kept with them. */
+export const sameCode = (a: string, b: string): boolean => parted(a).code === parted(b).code;
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+/** A text in five letters, to know it again by. */
+function five(x: string, seed = 0): string {
+  let h = 0xdeadbeef ^ seed;
+  for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x.charCodeAt(i), 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h ^= h >>> 13;
+  let out = ""; for (let i = 0; i < 30; i += 6) out += LETTERS[(h >>> i) & 63];
+  return out;
+}
+const whole = (x: string): string => [1, 2, 3, 4].map((n) => five(x, n)).join("") + x.length.toString(36);
 
 /* ---------- what's left to fill in ---------- */
+/** Where the ones with its words went in the versions before this one, the likeliest first, three at most. `same`: it looks the same as one that went there. `one`: in the last version they all went to one page. */
+export interface Again { to: string[]; same?: string; one?: true }
 /** `n`: the how-manieth it is, which stays the same when something is filled in. */
 export interface ToFinish {
-  links: { n: number; words: string; /** the picture to press, when there are no words */ src?: string; /** what's said just before it, when another one has the same words */ near?: string; /** and the picture that stands just before it */ pic?: string }[];
+  links: { n: number; words: string; /** the picture to press, when there are no words */ src?: string; /** what's said just before it, when another one has the same words */ near?: string; /** and the picture that stands just before it */ pic?: string; /** where it may have gone before */ again?: Again }[];
   pictures: { n: number; src: string }[]; /** Canva's sample details still in it, as they stand there */ sample: string[];
 }
 interface Link {
   n: number; at: number; was: string; outlook: boolean; name: string; to: string | null; /** it needn't go anywhere: a place to jump to, or a shape of Outlook's */ still: boolean; /** Outlook's: the one everybody else sees, when that comes right after it in the same cell */ next: Link | null;
-  words: string; /** the picture in it, and what's said of that */ src: string; alt: string; /** what's said since the link before it */ before: string; /** the last picture that's shown since that one begins */ pic: string; /** what it's known by */ key: string; /** where in the story it begins and ends */ from: number; end: number;
+  words: string; /** the picture in it, and what's said of that */ src: string; alt: string; /** what's said since the link before it */ before: string; /** the last picture that's shown since that one begins */ pic: string; /** what it's known by */ key: string;
 }
 interface Pic { n: number; at: number; was: string; src: string; alt: string | null; /** nobody looks at it: it holds a space open, or only Outlook has it */ spare: boolean }
 
@@ -346,7 +392,7 @@ const theEnd = (s: string): string => (s.length > 60 ? `…${s.slice(-61).replac
 const ON_THE_WEB = /^(?:https?:)?\/\//i, UNKNOWN = "[?]";
 /** What Outlook draws a button with, and what it shows a picture with. */
 const SHAPE = /^v:(?:roundrect|rect|shape|oval|image)$/, SHAPES = /^v:(?:image|imagedata|fill)$/, INLINE = /^(?:span|b|strong|i|em|u|font|a|sup|sub|small|big)$/;
-const SPACER = /(?:^|[/_-])(?:spacer|blank|clear|transparent|pixel)[\dx_-]*\.(?:gif|png)(?:[?#]|$)/i, THIN = /(?:^|;)\s*(?:(?:width|height)\s*:\s*[0-8](?:\.\d+)?(?:px)?\s*(?:;|!|$)|display\s*:\s*none)/i;
+const SPACER = /(?:^|\/)(?:spacer|blank|clear|transparent|pixel)[\dx_-]*\.(?:gif|png)(?:[?#]|$)/i, THIN = /(?:^|;)\s*(?:(?:width|height)\s*:\s*[0-8](?:\.\d+)?(?:px)?\s*(?:;|!|$)|display\s*:\s*none)/i;
 /** Something that's filled in later, in anybody's way of writing it. (As in an address: "%7B%7B" is one too) */
 const IN_IT = /\{\{|%7B%7B|\*\||%%|\$\{|\{%|<%|\[%/i;
 /** What the checks stop an address for, when a better one puts it right (their `box`): it's missing, it isn't one, it's on somebody's own computer, it's an example, or it belongs to another platform or to one person. */
@@ -359,25 +405,44 @@ function leadsNowhere(to: string): boolean {
   return a?.t === "open" && linkTrouble(attrOf(a.attrs, "href") ?? "", "") === "field";
 }
 
-type Shown = { at: number; is: string };
-interface Seen { links: Link[]; pics: Pic[]; text: string; /** all that's said and shown, one after the other: what everybody sees, and the same with what only Outlook has */ story: [string, string]; /** the pictures in each, and where they stand */ shown: [Shown[], Shown[]]; nowhere(l: Link): boolean; /** the button people see, for the same one again that only Outlook has */ twin: Map<Link, Link>; /** the links to ask for */ todo: Link[] }
+/** The things people see, one after the other: a line of words (`own`: some of those are no link), a picture (`in`: the link it's in), or a link. */
+type Sight = { cell: Cell | null } & ({ line: string; own: boolean } | { pic: string; in: Link | null } | { link: Link });
+/** A cell of a table. `path`: which one of its row it is, and so is the one around it, where a row has several. */
+interface Cell { row: { cells: number }; n: number; up: Cell | null; path: string }
+interface Seen { links: Link[]; pics: Pic[]; text: string; things: Sight[]; /** the pictures its styles name, in short ("?": one that isn't on the web) */ sheet: string; nowhere(l: Link): boolean; /** the button people see, for the same one again that only Outlook has */ twin: Map<Link, Link>; /** the links to ask for */ todo: Link[] }
+const TELLS = /[\p{L}\p{N}]/u;
+/** Words to be compared: however they're written, and whatever stands between them. A sign tells one from another as well: "C#", "A*", an emoji, the flag of Wales (which is written in letters nobody sees). */
+const plainly = (x: string): string => (x.normalize("NFC").replace(/[|\u00ad\u200b-\u200d\u2060\ufeff]/g, (c) => (c === "|" ? " " : "")).toLowerCase().match(/[\p{L}\p{M}\p{N}\p{S}#*%&@\u{E0020}-\u{E007F}]+/gu) ?? []).join(" ");
 function look(html: string): Seen {
-  const links: Link[] = [], pics: Pic[] = [], text: string[] = [], story: Seen["story"] = ["", ""], shown: Seen["shown"] = [[], []], gap = [false, false];
-  let open: Link[] = [], before = "", pic = "", just: Link[] = [];           // (`just`: drawn by Outlook, and nothing's been seen since)
-  const tell = (x: string, outlook: boolean, inside: Link[]) => {
-    for (const i of outlook ? [1] : [0, 1]) if (x !== " " || !gap[i]) { story[i] += x; gap[i] = x === " "; }
-    for (const l of inside) l.end = story[+l.outlook].length;
+  const links: Link[] = [], pics: Pic[] = [], text: string[] = [], things: Sight[] = [], sheet: string[] = [], cells: Cell[] = [], tables: { up: Cell | null; row: Cell["row"] | null }[] = [];
+  let open: Link[] = [], before = "", pic = "", just: Link[] = [], cell: Cell | null = null;           // (`just`: drawn by Outlook, and nothing's been seen since)
+  // the block that's being read: all it says, what of that is no link, and the links
+  let all = "", own = "", begun: Link[] = [];
+  const turn = () => {
+    const told = TELLS.test(own), lines = (told ? all : own).split("\n").map(plainly).filter(Boolean);
+    for (const line of lines) things.push({ line, own: told, cell });
+    for (const link of begun) things.push({ link, cell });
+    all = own = ""; begun = [];
   };
-  // (one that isn't on the web is a different one every time)
-  const show = (address: string, outlook: boolean, inside: Link[]) => { const is = ON_THE_WEB.test(address) ? `[${address}]` : UNKNOWN; for (const i of outlook ? [1] : [0, 1]) shown[i].push({ at: story[i].length, is }); tell(is, outlook, inside); };
+  const show = (address: string, inside: Link[]) => { turn(); things.push({ pic: ON_THE_WEB.test(address) ? address : UNKNOWN, in: inside[0] ?? null, cell }); };
   for (const b of partsIn(html)) {
     const outlook = !!b.outlook;
+    if (b.t === "whole" && b.name === "style" && !outlook) for (const m of b.inner.matchAll(URLS)) sheet.push(m[2] ?? m[3]);
     if (b.t !== "text" && b.t !== "open" && b.t !== "close") continue;
     // (a word can be broken up, "<span>U</span><span>pdate</span>": only what isn't part of a line is a gap)
     // (what only Outlook has isn't part of what everybody presses, and a shape of its own that only stands behind that, or behind its own button, has no words)
     const said = b.t === "text" ? b.raw : INLINE.test(b.name) ? "" : " ", inside = open.filter((l, i) => (outlook ? l.outlook && (!l.still || i === open.length - 1) : !l.still));
     if (said) for (const l of inside) l.words += said;
-    if (said) tell(b.t === "text" ? decodeHtml(said).replace(/\s+/g, " ") : said, outlook, inside);
+    if (!outlook) {
+      if (b.t === "text") { const x = decodeHtml(b.raw).replace(/\s+/g, " "); all += x; if (!inside.length) own += x; }
+      else if (b.name === "br") { all += "\n"; own += "\n"; }
+      else if (said && b.name !== "img") turn();
+      const table = tables[tables.length - 1];
+      if (b.t === "text") { /* it's in the cell it's in */ }
+      else if (b.name === "table") { if (b.t === "open") tables.push({ up: cell, row: null }); else if (table) { cell = table.up; tables.pop(); } }
+      else if (table && b.name === "tr") { cell = table.up; table.row = b.t === "open" ? { cells: 0 } : null; }
+      else if (table && b.t === "open" && (b.name === "td" || b.name === "th")) { table.row ??= { cells: 0 }; cells.push(cell = { row: table.row, n: table.row.cells++, up: table.up, path: "" }); }
+    }
     if (said && !outlook) { text.push(said); if (!inside.length) before += said; }
     if (just.length && !outlook && (b.t === "text" ? b.raw.trim() : b.name === "img" || (b.t === "close" && b.name === "td"))) just = [];
     if (b.t === "text") continue;
@@ -386,20 +451,21 @@ function look(html: string): Seen {
     if (b.t === "close") continue;
     const has = (name: string) => attrOf(b.attrs, name);
     // (a picture can lie behind the words as well)
-    for (const x of [has("background"), ...Array.from((has("style") ?? "").matchAll(URLS), (m) => m[2] ?? m[3]), outlook && SHAPES.test(b.name) ? has("src") : null]) if (x) show(x.trim(), outlook, inside);
+    if (!outlook) for (const x of [has("background"), ...Array.from((has("style") ?? "").matchAll(URLS), (m) => m[2] ?? m[3])]) if (x) show(x.trim(), inside);
     if (b.name === "img") {
       const src = has("src") ?? "", alt = has("alt"), thin = (side: string) => /^\s*[0-8](?:px)?\s*$/.test(has(side) ?? ""), space = !src || thin("width") || thin("height") || SPACER.test(src) || THIN.test(has("style") ?? "");
       pics.push({ n: pics.length, at: b.at, was: b.raw, src, alt, spare: outlook || space });
-      if (!space) show(src, outlook, inside);
-      if (!space && !outlook) pic = src;
+      if (!space && !outlook) { show(src, inside); pic = src; }
       for (const l of inside) if (!l.src) { l.src = src; l.alt = unsaid(alt) ? "" : alt!; }
     } else if (b.name === "a" || b.name === "area" || (outlook && SHAPE.test(b.name))) {
-      const to = has("href"), l: Link = { n: links.length, at: b.at, was: b.raw, outlook, name: b.name, to, still: to === null && (b.name !== "a" || has("name") !== null || has("id") !== null), next: null, words: "", src: b.name === "v:image" ? has("src") ?? "" : "", alt: has("alt") ?? "", before: "", pic: "", key: "", from: story[+outlook].length, end: story[+outlook].length };
-      links.push(l);
+      const to = has("href"), l: Link = { n: links.length, at: b.at, was: b.raw, outlook, name: b.name, to, still: to === null && (b.name !== "a" || has("name") !== null || has("id") !== null), next: null, words: "", src: b.name === "v:image" ? has("src") ?? "" : "", alt: has("alt") ?? "", before: "", pic: "", key: "" };
+      links.push(l); if (!l.still && !outlook) begun.push(l);
       if (!outlook) { l.before = before; before = ""; l.pic = pic; pic = ""; if (just.length === 1) just[0].next = l; just = []; } else if (to !== null) just.push(l);
       if (b.name === "a" || (b.name !== "area" && !/\/>$/.test(b.raw))) open = [...open.slice(-3), l];
     }
   }
+  turn();
+  for (const c of cells) c.path = ((c.row.cells > 1 ? `${c.n}.` : "") + (c.up?.path ?? "")).slice(0, 40);
   for (const l of links) { l.words = wordsOf(l.words); l.key = l.words.toLowerCase() || (l.src && `\n${l.src}`); }
   let places: Set<string> | null = null;
   const jump = (to: string) => (places ??= new Set(Array.from(html.matchAll(/\b(?:id|name)\s*=\s*["']?([^"'\s>]+)/gi), (m) => m[1]))).has(to);
@@ -408,33 +474,101 @@ function look(html: string): Seen {
   const nowhere = (l: Link) => !l.still && !(/^\s*[^\s#]/.test(l.to ?? "") && wantsOut(l.words || l.alt)) && (l.to === null || (l.name === "a" && !l.outlook && /^\s*#?\s*$/.test(l.to)) ? !!l.key : /^\s*#/.test(l.to) ? !jump(l.to.trim().slice(1)) : leadsNowhere(l.to));
   const twin = new Map<Link, Link>(), alike = new Map<string, { seen: Link[]; drawn: Link[] }>();
   for (const l of links) { const by = alike.get(l.key) ?? { seen: [], drawn: [] }; alike.set(l.key, by); (l.outlook ? by.drawn : by.seen).push(l); }
-  // (by their words: the first for the first, when there are as many. Else by where it stands)
-  for (const [key, { seen, drawn }] of alike) drawn.forEach((l, i) => { const t = (key && (seen.length === 1 ? seen[0] : seen.length === drawn.length && seen[i])) || l.next; if (t) twin.set(l, t); });
-  return { links, pics, text: text.join(""), story, shown, nowhere, twin, todo: links.filter((l) => { const t = twin.get(l); return nowhere(l) && !(t && nowhere(t)); }) };
+  // (by their words: the first for the first, when there are as many. Else by where it stands, or by the only one with those words)
+  for (const [key, { seen, drawn }] of alike) drawn.forEach((l, i) => { const t = (key && seen.length === drawn.length && seen[i]) || l.next || (key && seen.length === 1 && seen[0]); if (t) twin.set(l, t); });
+  return { links, pics, text: text.join(""), things, sheet: sheet.every((x) => ON_THE_WEB.test(x)) ? sheet.join("\n") && five(sheet.join("\n")) : "?", nowhere, twin, todo: links.filter((l) => { const t = twin.get(l); return nowhere(l) && !(t && nowhere(t)); }) };
 }
 
-/** Links as people know them. Of two with the same words, what each stands behind is said as well. */
-function named(links: Link[]): ToFinish["links"] {
+/** Links as people know them. Where the email has more with the same words, what each stands behind is said as well. */
+function named(links: Link[], all: Link[]): ToFinish["links"] {
   const same = new Map<string, number>();
-  for (const l of links) same.set(l.key, (same.get(l.key) ?? 0) + 1);
+  for (const l of all) if (!l.still && (!l.outlook || links.includes(l))) same.set(l.key, (same.get(l.key) ?? 0) + 1);
   return links.map((l) => { const more = same.get(l.key)! > 1, near = more ? theEnd(wordsOf(l.before)) : ""; return { n: l.n, words: l.words || l.alt, ...(!l.words && l.src ? { src: l.src } : {}), ...(near ? { near } : {}), ...(more && l.pic ? { pic: l.pic } : {}) }; });
 }
-/** What stops it from going out, or some people from knowing what's there. Nothing that's fine as it is. */
-export function toFinish(html: string): ToFinish {
-  const { pics, text, todo } = look(html), once = new Set<string>();
+/** What stops it from going out, or some people from knowing what's there. Nothing that's fine as it is. `offers`: with where those buttons went in the versions before this one. */
+export function toFinish(html: string, offers = false): ToFinish {
+  const seen = look(html), { pics, text, todo } = seen, once = new Set<string>(), before = offers && todo.length ? keptIn(html)?.before : null, again = before?.length ? offersIn(seen, before) : null;
   return {
-    links: named(todo),
+    links: named(todo, seen.links).map((l, i) => { const x = again?.(todo[i]); return x ? { ...l, again: x } : l; }),
     // (a picture that's there ten times is asked for once)
     pictures: pics.filter((p) => !p.spare && unsaid(p.alt) && !once.has(p.src) && !!once.add(p.src)).map((p) => ({ n: p.n, src: p.src })),
     sample: samplesIn(wordsOf(text)),
   };
 }
+/** The links people press that lead somewhere. */
+const leading = ({ links, nowhere }: Seen): Link[] => links.filter((l) => !l.outlook && !l.still && !!l.to?.trim() && (!!l.key || l.name === "area") && !/^\s*#/.test(l.to) && !IN_IT.test(l.to) && !nowhere(l));
+/** An address as it's read: "https://www" or "http://" or a "/" at its end make it no other one. */
+export const readAs = (to: string): string => to.trim().replace(/^(?:https?:\/\/|mailto:|tel:)/i, "").replace(/\/$/, "");
+/** (nobody's own email has more in it than this) */
+const THINGS_MOST = 1500;
+const tokenOf = (t: Sight): string => five("link" in t ? `0${t.link.key}` : "pic" in t ? `2${t.in ? "-" : ""}${t.pic}` : `1${t.own ? "" : "-"}${t.line}`) + five(t.cell?.path ?? "").slice(0, 2);
+function remembered(seen: Seen): Version | null {
+  const { things, sheet } = seen, at = new Map<Link, number>(), went: Version["went"] = [];
+  if (things.length > THINGS_MOST) return null;
+  things.forEach((t, i) => { if ("link" in t) at.set(t.link, i); });
+  for (const l of leading(seen)) if (l.key && at.has(l)) went.push([at.get(l)!, l.to!.trim()]);
+  return went.length ? { things: things.map(tokenOf).join(""), sheet, went } : null;
+}
+/** What's offered for one that's asked again: the page of the one that looks the same, then of those that had the most beside them that it has too, of the one that stood last when it does, and where the most went. */
+function offersIn(seen: Seen, before: readonly Version[]): (l: Link) => Again | undefined {
+  interface Page { as: string; to: string; at: number[] }
+  const { things, todo } = seen, is = things.map(tokenOf), place = new Map<Link, number>(), times = new Map<string, number>(), asked = new Set(todo), there = new Set(leading(seen)), used = new Set(Array.from(there, (l) => `${l.key}\n${readAs(l.to!)}`));
+  things.forEach((t, i) => { if ("link" in t) place.set(t.link, i); else if ("pic" in t) times.set(t.pic, (times.get(t.pic) ?? 0) + 1); });
+  const empty = (l: Link) => /^(?:#|https?:\/*)?$/i.test((l.to ?? "").trim());
+  /** how many with the same words come after each */
+  const endsOf = (all: readonly string[]) => { const n = new Map<string, number>(), out: number[] = []; for (let i = all.length; i--; ) { const x = all[i].slice(0, 5), k = n.get(x) ?? 0; out[i] = k; n.set(x, k + 1); } return out; };
+  /** what's over it, and under it, as far as the next one with the same words. (Several in a row have the same things over them) */
+  const besides = (all: readonly string[]) => { const known = new Map<number, Set<string>[]>(); return (i: number) => { let x = known.get(i); if (!x) known.set(i, (x = [-1, 1].map((step) => { const out = new Set<string>(); for (let n = i + step; n >= 0 && n < all.length && out.size < 12; n += step) { const one = all[n].slice(0, 5); if (one !== all[i].slice(0, 5)) out.add(one); else if (out.size) break; } return out; }))); return x; }; };
+  const versions = before.map((v) => {
+    const all = v.things.match(/.{7}/g) ?? [], to = new Map(v.went.filter(([n]) => n in all)), by = new Map<string, Map<string, Page>>();
+    for (const [n, x] of to) { const key = all[n].slice(0, 5), as = readAs(x), pages = by.get(key) ?? new Map<string, Page>(), p = pages.get(as); by.set(key, pages); if (!p) pages.set(as, { as, to: x, at: [n] }); else { p.at.push(n); if (/^https:/i.test(x) && !/^https:/i.test(p.to)) p.to = x; } }
+    return { all, to, by, sheet: v.sheet, ends: endsOf(all), beside: besides(all) };
+  });
+  const ends = endsOf(is), beside = besides(is);
+  const rowsOf = (t: Sight): object[] => { const out: object[] = []; for (let c = t.cell; c; c = c.up) if (c.row.cells > 1) out.push(c.row); return out; };
+  /** Whether it looks as that one did: everything around it, up and down, as far as the next one with the same words. Not before something was passed that tells one card from another, which may stand over its buttons, between them or under them: a picture that's there only once (an icon is everywhere), or two lines, if the two don't stand side by side. Past others as well: two after such a picture, three after such lines, where there's something in between. (A heading over several cards can be another one by now. That's why it's a question) */
+  const looksAs = (i: number, own: Link, v: (typeof versions)[number], j: number): boolean => {
+    const rows = rowsOf(things[i]);
+    if (is[i] !== v.all[j]) return false;                                       // (its own column: a class can move to another day)
+    for (const step of [-1, 1]) for (let n = 1, pic = false, told = false, lines = 0, others = 0, since = false; n < 120; n++) {
+      const t = things[i + n * step], were = v.all[j + n * step];
+      if (!t && !were) break;
+      if (!t || is[i + n * step] !== were) return false;
+      if ("pic" in t) { if (t.pic === UNKNOWN) return false; pic ||= t.in !== own && times.get(t.pic) === 1; since ||= !t.in; }
+      else if ("line" in t) { if (t.own) { since = true; told ||= ++lines > 1; } }
+      else {
+        // (one that has its address from the design says something by that too. And what's only half an address can't be compared)
+        if (there.has(t.link) ? readAs(t.link.to!) !== readAs(v.to.get(j + n * step) ?? "") : asked.has(t.link) && !empty(t.link)) return false;
+        const apart = told && !rowsOf(t).some((r) => rows.includes(r));
+        if (since) others++;
+        if (t.link.key === own.key ? pic || apart : (pic && others > 1) || (apart && others > 2)) break;
+        since = false; lines = 0;
+      }
+    }
+    return true;
+  };
+  return (l) => {
+    const i = place.get(l), key = five(`0${l.key}`), had = l.key ? versions.filter((v) => v.by.has(key)) : [], [last] = had, to = new Map<string, string>();
+    if (!last) return undefined;
+    const pages = (v: typeof last) => [...v.by.get(key)!.values()].map((p) => ({ ...p, free: !used.has(`${l.key}\n${p.as}`) })).sort((a, b) => b.at.length - a.at.length || +b.free - +a.free), first = pages(last);
+    let same: string | undefined;
+    // (thousands aren't compared with thousands)
+    if (i !== undefined && todo.length * first.reduce((n, p) => n + p.at.length, 0) < 100_000) {
+      if (empty(l) && seen.sheet !== "?") for (const v of had) { const like = v.sheet === seen.sheet ? [...v.by.get(key)!.values()].filter((p) => p.at.some((j) => looksAs(i, l, v, j))) : []; if (like.length === 1) same = like[0].to; if (like.length) break; }
+      if (same) to.set(readAs(same), same);
+      const mine = beside(i), alike = (p: Page) => Math.max(...p.at.map((j) => last.beside(j).reduce((n, its, k) => { for (const x of its) if (mine[k].has(x)) n++; return n; }, 0)));
+      for (const { p } of first.map((p) => ({ p, n: alike(p), end: p.at.some((j) => last.ends[j] === ends[i]) })).sort((a, b) => b.n - a.n || +b.end - +a.end)) if (to.size < 3) to.set(p.as, p.to);
+    }
+    for (const v of had) for (const p of (v === last ? first : pages(v)).slice(0, 3)) if (to.size < 3 && !to.has(p.as)) to.set(p.as, p.to);
+    return { to: [...to.values()], ...(same ? { same } : {}), ...(first.length === 1 ? { one: true } : {}) };
+  };
+}
 /** What's been filled in already, in the order of the email, so that it can be put right. Only what people press and see; not our own fields, nor a place to jump to. */
 export interface FilledIn { links: { n: number; words: string; src?: string; near?: string; pic?: string; to: string }[]; pictures: { n: number; src: string; /** "": it's only there to look nice */ alt: string }[] }
 export function filledIn(html: string): FilledIn {
-  const { links, pics, nowhere } = look(html), once = new Set<string>(), there = links.filter((l) => !l.outlook && !l.still && !!l.to?.trim() && (!!l.key || l.name === "area") && !/^\s*#/.test(l.to) && !IN_IT.test(l.to) && !nowhere(l));
+  const seen = look(html), { pics } = seen, once = new Set<string>(), there = leading(seen);
   return {
-    links: named(there).map((l, i) => ({ ...l, to: there[i].to!.trim() })),
+    links: named(there, seen.links).map((l, i) => ({ ...l, to: there[i].to!.trim() })),
     pictures: pics.flatMap((p) => (p.spare || p.alt === null || unsaid(p.alt) || once.has(p.src) ? [] : (once.add(p.src), [{ n: p.n, src: p.src, alt: p.alt }]))),
   };
 }
@@ -455,52 +589,17 @@ export function finish(html: string, put: { links?: ReadonlyMap<number, string>;
   for (const p of pics) { const own = put.pictures?.get(p.n), s = said.get(p.src); if (s && (own !== undefined || unsaid(p.alt) || p.alt === s.was)) edits.push({ at: p.at, was: p.was, now: putIn(p.was, "alt", own ?? s.now) }); }
   return edited(html, edits);
 }
-/** Where each link stands: all that's said and shown before it, since the last one with the same words, and the pictures nearest to it on either side. (One over a button is as likely its own as one under it or beside it, so both have to be the same) Null when that doesn't tell it from the others, so it's never taken for the same place. (`FAR`, `MANY`: it's not looked at for ever) */
-const TELLS = /[\p{L}\p{N}]/u, SHOWN = /\[(?:https?:)?\/\//i, FAR = 10_000, MANY = 200, BACK = 20;
-function placeIn({ links, story, shown }: Seen, keyOf: (l: Link) => string | null): (l: Link) => string | null {
-  const alike = new Map<string, Link[]>();
-  for (const l of links) { const key = keyOf(l), all = key && alike.get(key); if (all) all.push(l); else if (key) alike.set(key, [l]); }
-  // (a row of pictures, and under it a row of buttons: the words over one of those don't say which picture is its own)
-  const inRow = new Set<Link>(), beside = new Map<Link, { over: string; under: string; /** how many more of them there are until then */ more: number }>();
-  for (const all of alike.values()) {
-    const pics = shown[+all[0].outlook], first = (at: number) => { let a = 0, z = pics.length; while (a < z) { const m = (a + z) >> 1; if (pics[m].at < at) a = m + 1; else z = m; } return a; };
-    // (what's shown before each of them, and after the last)
-    const gaps = Array.from({ length: all.length + 1 }, (_, i) => [i ? first(all[i - 1].end) : 0, i < all.length ? first(all[i].from) : pics.length]), some = (i: number) => gaps[i][1] > gaps[i][0], said = (from: number, to: number) => pics.slice(from, to).map((p) => p.is).join("");
-    for (let i = 0, to = 0; i < all.length; i = to) { for (to = i + 1; to < all.length && !some(to);) to++; if (gaps[i][1] - gaps[i][0] >= to - i) for (const l of all.slice(i + 1, to)) inRow.add(l); }
-    let over = "", under = "", more = 0;
-    all.forEach((l, i) => { const [a, z] = gaps[i]; if (some(i)) over = said(Math.max(a, z - BACK), z); beside.set(l, { over, under, more }); });
-    for (let i = all.length - 1; i >= 0; i--, more++) { const [a, z] = gaps[i + 1]; if (some(i + 1)) { under = said(a, Math.min(z, a + BACK)); more = 0; } Object.assign(beside.get(all[i])!, { under, more }); }
-  }
-  return (l) => {
-    const all = alike.get(keyOf(l) ?? "") ?? [], own = story[+l.outlook], near = beside.get(l);
-    if (!near || all.length > MANY || near.over.includes(UNKNOWN) || near.under.includes(UNKNOWN)) return null;
-    // (what stands before another one of them too, "45 minutes" or nothing at all, says no more than which of them it is: then it's what stands before that one as well)
-    for (let i = all.indexOf(l) - 1, n = 0; n < BACK; i--, n++) {
-      const s = own.slice(i < 0 ? 0 : all[i].end, l.from).trim();
-      if (s.length > FAR || s.includes(UNKNOWN)) return null;
-      if (TELLS.test(s) && (!inRow.has(l) || SHOWN.test(s)) && !all.some((x) => x !== l && own.slice(0, x.from).trimEnd().endsWith(s))) return `${n}${n ? `-${near.more}` : ""} ${oneLine(s.replace(/\s+/g, " "))}\n${near.over}\n${near.under}`;
-      if (i < 0) return null;
-    }
-    return null;
-  };
+/** The code with nothing filled in: no link leads anywhere, and no picture has words. */
+function unfilled(html: string): string {
+  const { code } = parted(html), { links, pics } = look(code);
+  return edited(code, [...links.map((l) => ({ at: l.at, was: l.was, now: putIn(l.was, "href", "") })), ...pics.map((p) => ({ at: p.at, was: p.was, now: putIn(p.was, "alt", "") }))]);
 }
-/** What was filled in here, put into the newer version where that has nothing: links by their words, pictures by their address. Where the same words lead to more than one place, what stands before them has to be the same as well, and the pictures on either side. Else it's asked again. */
+/** A newer version comes in, in the place of `was`. The same file once more changes nothing: all that was filled in and put right here stays. When anything in it is another, nobody can tell what else that's about, a date over all of them or a photo two buttons further down. So where every button goes is asked again, with where it went kept for that. Pictures keep their words: the same picture shows the same. */
 export function carryOver(was: string, now: string): string {
-  const old = look(was), fresh = look(now), links = new Map<number, string>(), pictures = new Map<number, string>();
-  // (null: it isn't the same everywhere)
-  const to = new Map<string, { to: string | null; of: number }>(), said = new Map<string, string | null>(), count = new Map<string, number>();
-  const tell = (key: string, x: string | null) => { const had = to.get(key); to.set(key, { to: had && had.to !== x ? null : x, of: (had?.of ?? 0) + 1 }); };
-  // (a picture is only the same one when it's on the web: "images/image.png" is a different one every time)
-  const keyOf = (l: Link) => (!l.still && (l.words || /^https?:/i.test(l.src)) ? `${l.outlook}\n${l.key}` : null), wasAt = placeIn(old, keyOf), isAt = placeIn(fresh, keyOf), placeOf = (key: string, at: string | null) => (at === null ? null : `${key}\n\n${at}`);
-  for (const l of old.links) { const key = keyOf(l), x = old.nowhere(l) ? null : l.to, place = key && placeOf(key, wasAt(l)); if (key) tell(key, x); if (place) tell(place, x); }
-  for (const l of fresh.links) { const key = keyOf(l); if (key) count.set(key, (count.get(key) ?? 0) + 1); }
-  for (const l of fresh.todo) {
-    const key = keyOf(l), all = key ? to.get(key) : undefined;
-    // (one more button with those words may well be for something else)
-    const place = key && placeOf(key, isAt(l)), x = key && all && ((place && to.get(place)?.to) || (all.of >= count.get(key)! ? all.to : null));
-    if (x) links.set(l.n, x);
-  }
-  for (const p of old.pics) if (/^https?:/i.test(p.src) && !unsaid(p.alt)) said.set(p.src, said.has(p.src) && said.get(p.src) !== p.alt ? null : p.alt);
-  for (const p of fresh.pics) { const x = said.get(p.src); if (typeof x === "string" && unsaid(p.alt)) pictures.set(p.n, x); }
-  return finish(now, { links, pictures });
+  const old = keptIn(was), as = keptIn(now)?.as ?? whole(parted(now).code);
+  if (old?.as === as && unfilled(was) === unfilled(now)) { const { kept, code } = parted(was); return parted(now).from + kept + code; }
+  const seen = look(was), it = remembered(seen), pictures = new Map<number, string>(), said = new Map<string, string | null>();
+  for (const p of seen.pics) if (/^https?:/i.test(p.src) && !unsaid(p.alt)) said.set(p.src, said.has(p.src) && said.get(p.src) !== p.alt ? null : p.alt);
+  for (const p of look(now).pics) { const x = said.get(p.src); if (typeof x === "string" && unsaid(p.alt)) pictures.set(p.n, x); }
+  return withKept(finish(now, { pictures }), { as, before: [...(it ? [it] : []), ...(old?.before ?? [])] });
 }

@@ -13,10 +13,10 @@ import { Button, Icon, Segmented } from "../../../components/primitives";
 import { useDebounced } from "../../kit/base";
 import { tokenParts, tokenWords } from "../../kit/tokens";
 import { tokensOf } from "./blocks";
-import { CanvaPart, howMany, ToFinish } from "./CanvaPart";
+import { CanvaPart, type Half, howMany, ToFinish } from "./CanvaPart";
 import type { CanvaPickerProps } from "./CanvaPicker";
 import { tooLong } from "./DesignerHtml";
-import { canvaTrouble, fromOf, MAIL_FILES, toFinish, type ToFinish as Todo } from "./mailFile";
+import { canvaTrouble, codeOf, fromOf, MAIL_FILES, toFinish, type ToFinish as Todo, withCode } from "./mailFile";
 import { EmailPreview } from "./Preview";
 
 /** How another one comes in: what was dropped or chosen, the latest of this one, or a newer file of it. Nothing: they choose. */
@@ -28,7 +28,7 @@ export function HtmlMode({ content, brand, fields, onHtml, onBack, onBring, codi
 }) {
   const html = content.html ?? "", settled = useDebounced(content, 300), from = fromOf(html), made = from && !coding ? from : null;
   const [bad, setBad] = useState<string | null>(null), [side, setSide] = useState<"code" | "look">("code"), [part, setPart] = useState<"todo" | "look">("look"), [todo, setTodo] = useState(false), [led, setLed] = useState(false), [live, setLive] = useState(false);
-  const root = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), had = useRef(false);
+  const root = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), had = useRef(false), half: Half = useRef(null);
   const { removed, swapped, left, still } = useMemo(() => { const h = settled.html ?? ""; try { return h.trim() ? { ...cleanEmailHtml(h), left: toFinish(h), still: canvaTrouble(h) } : NOTHING; } catch { return NOTHING; } }, [settled.html]);
   // what has no box to put it right in. (The checklist says all of it, but on a phone that's another page. What's still at Canva has to come in again, whatever else there is)
   const rest = still || !(from || narrow) ? NONE : problems.filter((p) => !p.box && (narrow || p.level === "stop"));
@@ -44,7 +44,7 @@ export function HtmlMode({ content, brand, fields, onHtml, onBack, onBring, codi
     const at = root.current?.querySelector(".kcm-cv-todo"), box = narrow ? null : at?.querySelector<HTMLElement>("li:not([data-done]) input");
     (box ?? at?.querySelector<HTMLElement>("h3"))?.focus(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [led]);
-  const write = (v: string) => { const bad = tooLong(v); setBad(bad && `${bad} Nothing was changed.`); if (!bad) onHtml(v, "changing the HTML", "html"); };
+  const write = (v: string) => { const bad = tooLong(v); setBad(bad && `${bad} Nothing was changed.`); if (!bad) onHtml(withCode(html, v), "changing the HTML", "html"); };
   const canvas = from && (from.by === "canva" || !!from.id), note = <div role="status">{removed.length > 0 && (
     <div className="kcm-d-out"><p><Icon name="alert" size={14} sw={1.75} /><b>Taken out before it’s sent</b></p><ul>{removed.map((r) => <li key={r}>{canvas ? r.replace(/the old platform’s/i, "Canva’s") : r}</li>)}</ul><Names swapped={swapped} fields={fields} /></div>
   )}</div>;
@@ -61,11 +61,11 @@ export function HtmlMode({ content, brand, fields, onHtml, onBack, onBring, codi
       {!readOnly && had.current && (
         <div className="kcm-cv-bar">
           <button type="button" aria-expanded={todo} onClick={() => setTodo(!todo)}>To finish{many > 0 && <span className="kcm-cv-count">{many}</span>}<Icon name="chevronDown" size={16} sw={1.75} /></button>
-          {todo && <ToFinish {...{ html, onHtml, rest }} canva={!!canvas} whole={!!from} />}
+          {todo && <ToFinish {...{ html, onHtml, rest, half }} canva={!!canvas} whole={!!from} />}
         </div>
       )}
-      {from && !readOnly && <p className="kcm-d-hint">What you change in the code doesn’t come along when it’s brought in again. What you fill in under “To finish” does.</p>}
-      <textarea className="kfield" aria-label="The email’s HTML" spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" placeholder={"Paste the email’s HTML here, or drop the file.\n\nUse {{first_name|there}} for a name. Kanbo adds the unsubscribe links at the bottom."} readOnly={readOnly} value={html} onChange={(e) => write(e.target.value)} />
+      {from && !readOnly && <p className="kcm-d-hint">What you change in the code doesn’t come along when it’s brought in again. If anything in it has changed by then, Kanbo asks again where its buttons go, with the old addresses one press away.</p>}
+      <textarea className="kfield" aria-label="The email’s HTML" spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" placeholder={"Paste the email’s HTML here, or drop the file.\n\nUse {{first_name|there}} for a name. Kanbo adds the unsubscribe links at the bottom."} readOnly={readOnly} value={codeOf(html)} onChange={(e) => write(e.target.value)} />
       {bad && <p className="kcm-d-problem" data-level="stop" role="alert"><Icon name="alert" size={14} sw={1.75} /><span>{bad}</span></p>}
     </section>
   );
@@ -77,7 +77,7 @@ export function HtmlMode({ content, brand, fields, onHtml, onBack, onBring, codi
         : <Segmented ariaLabel="Show" value={side} onChange={setSide} options={[{ value: "code", label: "Code" }, { value: "look", label: "What people get" }]} />}</div>}
       {narrow && !made && note}
       {code}
-      {made && (!narrow || away) && <CanvaPart {...{ from: made, html, note, rest, onHtml, onBring, onBlocks: onBack, readOnly }} onCode={() => onCoding(true)} />}
+      {made && (!narrow || away) && <CanvaPart {...{ from: made, html, note, rest, half, onHtml, onBring, onBlocks: onBack, readOnly }} onCode={() => onCoding(true)} />}
       <section className="kcm-d-look" aria-label="What people get" hidden={away}>
         {!narrow && <header><h3>What people get</h3><Segmented ariaLabel="Look at it on" value={device} onChange={onDevice} options={[{ value: "desktop", label: "Computer" }, { value: "phone", label: "Phone" }]} /></header>}
         {!narrow && !made && note}

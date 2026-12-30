@@ -36,7 +36,7 @@ export const SOCIAL: { kind: SocialKind; name: string; like: string; host: RegEx
   { kind: "youtube", name: "YouTube", like: "youtube.com/@yourname", host: /(^|\.)(youtube\.com|youtu\.be)$/ },
   { kind: "linkedin", name: "LinkedIn", like: "linkedin.com/company/yourname", host: /(^|\.)linkedin\.com$/ },
   { kind: "x", name: "X", like: "x.com/yourname", host: /(^|\.)(x|twitter)\.com$/ },
-  { kind: "website", name: "Website", like: "yourname.com", host: /$^/ },
+  { kind: "website", name: "Website", like: "yourname.com", host: /(?!)/ },
 ];
 
 /* ------------------------------------------------------------ whose email it is */

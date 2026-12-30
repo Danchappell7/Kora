@@ -11,7 +11,7 @@ import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { user } from "../email/testUser";
 import { Designer, type DesignerProps } from "./Designer";
 import { HTML_MOST } from "./DesignerHtml";
-import { fromOf, withFrom } from "./mailFile";
+import { fromOf, sameCode, withFrom } from "./mailFile";
 import { asked, choose, connected, file, PAGE, png, WHOLE, zipped } from "./testCanva";
 import { wait } from "./testPage";
 
@@ -28,13 +28,13 @@ const holding = (design: Design | null, html: string | null = null): Content => 
 
 /** The designer over a page that keeps the email and its steps, as the editor does. */
 function open(first: Content, o: Partial<DesignerProps> = {}, before: (t: TestCrm) => void = connected) {
-  const steps: string[] = [], past: Content[] = [], held = { now: first }, t = makeTestCrm(); before(t);
+  const steps: string[] = [], past: Content[] = [], held = { now: first, off: (_: boolean) => {} }, t = makeTestCrm(); before(t);
   const All = () => {
-    const [content, set] = useState(first); held.now = content;
-    return <Designer content={content} brand={brand} setup={setup} {...o} onChange={(to, what) => { past.push(held.now); steps.push(what); held.now = to; set(to); }} undo={() => { steps.push("undo"); const p = past.pop(); if (p) set(p); }} redo={() => { steps.push("redo"); }} />;
+    const [content, set] = useState(first), [off, setOff] = useState(false); held.now = content; held.off = setOff;
+    return off ? null : <Designer content={content} brand={brand} setup={setup} {...o} onChange={(to, what) => { past.push(held.now); steps.push(what); held.now = to; set(to); }} undo={() => { steps.push("undo"); const p = past.pop(); if (p) set(p); }} redo={() => { steps.push("redo"); }} />;
   };
   render(<All />, { wrapper: t.Wrapper });
-  return { t, steps, now: () => held.now, blocks: () => held.now.design!.blocks };
+  return { t, steps, now: () => held.now, blocks: () => held.now.design!.blocks, /** out of the campaign, or back */ leave: (off = true) => act(() => held.off(off)) };
 }
 const at = (id: string) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
 const pick = (id: string) => { fireEvent.pointerDown(at(id), { button: 0, pointerId: 1, pointerType: "mouse", clientX: 5, clientY: 5 }); fireEvent.pointerUp(at(id), { pointerId: 1 }); fireEvent.click(at(id)); };
@@ -101,23 +101,69 @@ describe("chosen from Canva", () => {
 });
 
 describe("the latest of it", () => {
-  it("has what was filled in here, says what it did, and the one before can be had back", async () => {
-    const p = open(holding(null, theirs('<a href="https://acme.example/free">Book your free week</a>'))), was = p.now(); await press("Bring in the latest"); await gone();
-    expect(p.steps).toEqual(["bringing in the latest"]); expect(p.now().html).toMatch(/<a href="https:\/\/acme\.example\/free"[^>]*>(?:<[^>]*>)*Book your free week/); expect(Date.parse((fromOf(p.now().html!) as { at: string }).at)).toBeGreaterThan(Date.parse("2026-12-20T09:00:00.000Z"));
+  const LONGER = `${PAGE}<p>In the shop</p><p>Four mugs</p><a href="https://acme.example/shop">Shop</a>`;
+  const page = (words = "Spring is here", id = "DAFexample01") => zipped({ ...WHOLE, "email.html": LONGER.replace("<title>x</title>", `<title>x</title>${id && `<meta name="keywords" content="${id}, BAFexample01">`}`).replace("Spring is here", words) }), on = async (f: File) => letGo(document.querySelector(".kcm-d")!, [f]), use = () => screen.queryByRole("button", { name: "Use acme.example/book again" }), box = () => screen.findByRole("textbox", { name: "Where “Book a place” goes" });
+  /** The page as it came in, with the first button's address filled in. */
+  const filled = async () => { const p = open(holding({ v: 1, blocks: [] })); await on(await page()); await waitFor(() => expect(p.now().html).toContain("Spring is here")); const html = p.now().html!.replace('<a href="#">', '<a href="https://acme.example/book">'); cleanup(); return html; };
+  it("has what was said of its pictures, asks again where its buttons go, says what it did, and the one before can be had back", async () => {
+    const first = open(holding({ v: 1, blocks: [] })); await user.click(within(document.querySelector<HTMLElement>(".kcm-d-start")!).getByRole("button", { name: "Choose from Canva" })); await press(/^January news/); await gone();
+    const older = first.now().html!.replace(/^<!--.*?-->\s*/, "").replace("A gentler January", "A quiet January").replace(/href="#"/g, 'href="https://acme.example/free"').replace(/<img (?=[^>]*width="176")/, '<img alt="Northwind Studio" '); expect(older).toContain("A quiet January"); expect(older).toContain('alt="Northwind Studio"'); cleanup();
+    const p = open(holding(null, theirs(older))), was = p.now(); await press("Bring in the latest"); await gone(); expect(p.now().html).toContain("A gentler January");
+    expect(p.steps).toEqual(["bringing in the latest"]); expect(p.now().html).toMatch(/<a href="#"[^>]*>(?:<[^>]*>)*Book your free week/); expect(p.now().html).toContain('alt="Northwind Studio"'); expect(await screen.findByRole("button", { name: "Use acme.example/free again" })).toBeInTheDocument(); expect(Date.parse((fromOf(p.now().html!) as { at: string }).at)).toBeGreaterThan(Date.parse("2026-12-20T09:00:00.000Z"));
     expect(await screen.findByText("The latest “January news” is the email now.")).toBeInTheDocument(); await press("Undo"); expect(p.now()).toEqual(was);
   });
-  it("its file let go of on it is the latest too: what was filled in comes along, for the same design only", async () => {
-    const page = (id: string) => PAGE.replace("<title>x</title>", `<title>x</title>${id && `<meta name="keywords" content="${id}, BAFexample01">`}`), drop = async (id: string) => letGo(document.querySelector(".kcm-d")!, [await zipped({ ...WHOLE, "email.html": page(id) })]);
-    for (const was of [theirs('<a href="https://acme.example/book">Book a place</a>'), withFrom('<a href="https://acme.example/book">Book a place</a>', { by: "file", id: "DAFexample01", title: "Spring news" })]) {
-      const p = open(holding(null, was)); await drop("DAFexample01"); expect(await screen.findByText("The latest “Spring news” is the email now.")).toBeInTheDocument(); expect(p.now().html).toContain('<a href="https://acme.example/book">Book a place</a>'); expect(p.now().html).toContain("Spring is here"); expect(p.steps).toEqual(["bringing in the latest"]); await press("Undo"); expect(p.now().html).toBe(was); cleanup();
+  it("its file let go of on it is the latest too, for the same design only. When it's the same file nothing at all changes, else the old address is ready", async () => {
+    const mine = await filled();
+    for (const was of [theirs(mine), withFrom(mine, { by: "file", id: "DAFexample01", title: "Spring news" })]) {
+      const q = open(holding(null, was)); await on(await page()); expect(await screen.findByText("Nothing has changed: “Spring news” is the same as what’s here.")).toBeInTheDocument(); expect(q.now().html).toBe(was); expect(q.steps).toEqual([]); cleanup();
+      const p = open(holding(null, was)); await on(await page("Summer is here")); expect(await screen.findByText("The latest “Spring news” is the email now.")).toBeInTheDocument(); expect(p.now().html).toContain('<a href="#">Book a place</a>'); expect(await box()).toHaveValue(""); expect(use()).toBeInTheDocument(); expect(p.steps).toEqual(["bringing in the latest"]); await press("Undo"); expect(p.now().html).toBe(was); cleanup();
     }
-    for (const id of ["DAFexample02", ""]) { const p = open(holding(null, theirs('<a href="https://acme.example/book">Book a place</a>'))); await drop(id); expect(await screen.findByText("“Spring news” is the email now.")).toBeInTheDocument(); expect(p.now().html).toContain('<a href="#">Book a place</a>'); cleanup(); }
+    for (const id of ["DAFexample02", ""]) { const p = open(holding(null, theirs(mine))); await on(await page("Summer is here", id)); expect(await screen.findByText("“Spring news” is the email now.")).toBeInTheDocument(); expect(p.now().html).toContain('<a href="#">Book a place</a>'); expect(await box()).toHaveValue(""); expect(use()).toBeNull(); cleanup(); }
     // (neither says which it is: that's no reason to take them for the same)
-    const p = open(holding(null, withFrom('<a href="https://acme.example/book">Book a place</a>', { by: "file", title: "Spring news" }))); await drop(""); expect(await screen.findByText("“Spring news” is the email now.")).toBeInTheDocument(); expect(p.now().html).toContain('<a href="#">Book a place</a>');
+    const p = open(holding(null, withFrom(mine, { by: "file", title: "Spring news" }))); await on(await page("Summer is here", "")); expect(await screen.findByText("“Spring news” is the email now.")).toBeInTheDocument(); expect(p.now().html).toContain('<a href="#">Book a place</a>'); expect(use()).toBeNull();
   });
   it("a newer file does the same for one that came as a file", async () => {
-    const p = open(holding(null, withFrom('<a href="https://acme.example/book">Book a place</a>', { by: "file", title: "Spring news" }))); await press("Bring in a new file"); await screen.findByRole("button", { name: "Choose a file" }); choose(await zipped(WHOLE)); await gone();
-    expect(p.steps).toEqual(["putting in a file"]); expect(p.now().html).toContain('<a href="https://acme.example/book">Book a place</a>'); expect(p.now().html).toContain("Spring is here");
+    const was = withFrom(await filled(), { by: "file", title: "Spring news" }), p = open(holding(null, was)), bringIn = async (f: File) => { await press("Bring in a new file"); await screen.findByRole("button", { name: "Choose a file" }); choose(f); await gone(); };
+    await bringIn(await page()); expect(await screen.findByText(/^Nothing has changed/)).toBeInTheDocument(); expect(p.now().html).toBe(was); await bringIn(await page("Summer is here")); expect(p.steps).toEqual(["putting in a file"]); expect(p.now().html).toContain('<a href="#">Book a place</a>'); expect(await screen.findByRole("button", { name: "Use acme.example/book again" })).toBeInTheDocument();
+  });
+  it("the same design with another date in Canva: that's all that's new, and it isn't said to have changed again", async () => {
+    const p = open(holding({ v: 1, blocks: [] })); await user.click(within(document.querySelector<HTMLElement>(".kcm-d-start")!).getByRole("button", { name: "Choose from Canva" })); await press(/^Welcome, in two emails/); await press("Page 2"); await gone(); const there = p.now().html!, older = there.replace(/ 20\d\d-/, " 2019-"); expect(older).not.toBe(there); cleanup();
+    const q = open(holding(null, older)); await press("Bring in the latest"); await gone(); expect(await screen.findByText(/^Nothing has changed/)).toBeInTheDocument(); expect(sameCode(q.now().html!, there)).toBe(true); expect((fromOf(q.now().html!) as { at: string }).at).not.toMatch(/^2019/); expect(q.steps).toEqual(["bringing in the latest"]);
+  });
+  it("asks again where a button goes when anything in it has changed, and has the old address ready, after several rounds too. Not once it's undone, nor for another design", async () => {
+    const p = open(holding(null, theirs(await filled()))); expect(use()).toBeNull(); await on(await page("Summer is here")); expect(await box()).toHaveValue(""); expect(use()).toBeInTheDocument(); expect(p.now().html).toContain('<a href="#">Book a place</a>');
+    await on(await page("Autumn is here")); await waitFor(() => expect(p.now().html).toContain("Autumn")); expect(use()).toBeInTheDocument();
+    await user.click(use()!); expect(p.now().html).toContain('<a href="https://acme.example/book">Book a place</a>'); expect(await box()).toHaveValue("https://acme.example/book"); expect(use()).toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: "z", metaKey: true }); expect(p.now().html).toContain('<a href="#">Book a place</a>'); expect(await screen.findByRole("button", { name: "Use acme.example/book again" })).toBeInTheDocument();
+    await on(await page("Another one", "DAFexample02")); await waitFor(() => expect(p.now().html).toContain("Another one")); expect(await box()).toHaveValue(""); expect(use()).toBeNull(); cleanup();
+    const first = theirs(`${await filled()}<a href="#">Book a place</a>`), q = open(holding(null, first)); await on(await page("Summer is here")); await press("Undo"); expect(q.now().html).toBe(first); expect(await box()).toHaveValue(""); expect(use()).toBeNull();
+  });
+  it("the old addresses are still there when they come back to it, and when another design came in by mistake. That one's are never mixed with these", async () => {
+    const p = open(holding(null, theirs(await filled()))); await on(await page("Summer is here")); expect(await box()).toHaveValue(""); expect(use()).toBeInTheDocument(); const held = p.now(); cleanup();
+    const q = open(held), offers = () => screen.queryAllByRole("button", { name: /again$/ }).map((x) => x.textContent), goBack = () => fireEvent.keyDown(document.querySelector(".kcm-d")!, { key: "z", metaKey: true }); expect(await box()).toHaveValue(""); expect(use()).toBeInTheDocument();
+    await on(await page("Another one", "DAFexample02")); await waitFor(() => expect(q.now().html).toContain("Another one")); expect(offers()).toEqual([]); const at = await box(); act(() => at.focus()); fireEvent.change(at, { target: { value: "acme.example/other" } }); act(() => at.blur());
+    await on(await page("Another one, changed", "DAFexample02")); await waitFor(() => expect(q.now().html).toContain("Another one, changed")); expect(offers()).toEqual(["Use acme.example/other again"]);
+    for (let i = 0; i < 3; i++) act(goBack); expect(q.now()).toEqual(held); await waitFor(() => expect(offers()).toEqual(["Use acme.example/book again"]));
+  });
+  it("the message about it goes once anything else has changed: its Undo would take that back as well. The keys do it step by step", async () => {
+    const said = () => screen.queryByText("The latest “Spring news” is the email now."), undo = () => fireEvent.keyDown(document.querySelector(".kcm-d")!, { key: "z", metaKey: true });
+    const p = open(holding(null, theirs(await filled()))), was = p.now(); await on(await page("Summer is here")); expect(await box()).toHaveValue(""); expect(said()).toBeInTheDocument();
+    await user.click(use()!); expect(p.now().html).toContain("https://acme.example/book"); expect(said()).toBeNull(); act(undo); expect(p.now().html).toContain("Summer"); expect(p.now().html).toContain('<a href="#">Book a place</a>'); act(undo); expect(p.now()).toEqual(was); cleanup();
+    // taken back by the keys, there's nothing left of it to take back
+    const q = open(holding(null, theirs(await filled()))); await on(await page("Summer is here")); expect(await box()).toHaveValue(""); expect(said()).toBeInTheDocument(); act(undo); expect(q.now().html).toContain("Spring"); expect(said()).toBeNull(); cleanup();
+    // and with the email itself: once that's closed there's nothing here to undo
+    const r = open(holding(null, theirs(await filled()))); await on(await page("Summer is here")); expect(await box()).toHaveValue(""); expect(said()).toBeInTheDocument(); r.leave(); expect(said()).toBeNull(); r.leave(false); expect(said()).toBeNull(); expect(r.now().html).toContain("Summer");
+  });
+  it("its Undo is heard when it's pressed straight from a box, and a press never takes the message with it that it has just brought", async () => {
+    const wake = () => act(async () => { await new Promise((ok) => { setTimeout(ok, 0); }); }), press = async (el: HTMLElement) => { fireEvent.mouseDown(el); act(() => el.focus()); expect(el).toBeInTheDocument(); fireEvent.mouseUp(el); fireEvent.click(el); await wake(); }, type = async () => { const at = await box(); act(() => at.focus()); fireEvent.change(at, { target: { value: "acme.example/new" } }); };
+    const p = open(holding(null, theirs(await filled()))), was = p.now(); await on(await page("Summer is here")); await type(); await press(await screen.findByRole("button", { name: "Undo" })); expect(p.now()).toEqual(was); expect(screen.queryByText(/is the email now/)).toBeNull(); cleanup();
+    const q = open(holding(null, theirs(await filled()))); await on(await page("Summer is here")); await type(); await press(screen.getByRole("button", { name: "Use blocks instead" })); expect(q.steps.slice(-2)).toEqual(["filling in a link", "switching to blocks"]); expect(screen.getByText("The email is made of blocks again.")).toBeInTheDocument(); expect(screen.queryByText(/is the email now/)).toBeNull();
+  });
+  it("pressed with the keys, that Undo leaves them at the design's name, and by hand they're left alone", async () => {
+    for (const keys of [true, false]) {
+      const p = open(holding(null, theirs(await filled()))), was = p.now(); await on(await page("Summer is here")); const undo = await screen.findByRole("button", { name: "Undo" }), real = Element.prototype.matches; vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, what: string) { return what === ":focus-visible" ? keys : real.call(this, what); });
+      act(() => undo.focus()); fireEvent.click(undo, { detail: 0 }); await act(async () => { await new Promise((ok) => { setTimeout(ok, 0); }); }); expect(p.now()).toEqual(was); if (keys) expect(screen.getByRole("heading", { name: "January news" })).toHaveFocus(); else expect(document.body).toHaveFocus(); vi.restoreAllMocks(); cleanup();
+    }
   });
   it("when it's the same as what's here it says so, and there's nothing to undo", async () => {
     const words = (name: string) => screen.findByText(`Nothing has changed: “${name}” is the same as what’s here.`);

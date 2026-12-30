@@ -62,6 +62,8 @@ interface ToastApi {
   success: (message: string) => void;
   /** toast with an action button (e.g. Undo). See ToastActionOptions. */
   action: (message: string, label: string, run: () => void, opts?: number | ToastActionOptions) => void;
+  /** take away the one with this key: what it says, or its Undo, isn't so any more (its onExpire runs, as if it had been closed) */
+  dismiss: (key: string) => void;
   /** commit every pending managed toast now (runs their onExpire) — e.g. before signing out */
   flush: () => void;
 }
@@ -240,6 +242,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [push, start]);
 
+  const dismiss = useCallback((key: string) => { for (const [id, e] of [...entries.current]) if (e.key === key) close(id, "dismiss"); }, [close]);
+
   // pause while the tab is in the background
   useEffect(() => {
     const onVis = () => { hidden.current = document.visibilityState === "hidden"; syncPaused(); };
@@ -288,7 +292,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const error = useCallback((m: string) => toast(m, "error"), [toast]);
   const success = useCallback((m: string) => toast(m, "success"), [toast]);
-  const api = useMemo<ToastApi>(() => ({ toast, error, success, action, flush }), [toast, error, success, action, flush]);
+  const api = useMemo<ToastApi>(() => ({ toast, error, success, action, dismiss, flush }), [toast, error, success, action, dismiss, flush]);
 
   return (
     <ToastContext.Provider value={api}>

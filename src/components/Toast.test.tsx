@@ -157,6 +157,20 @@ describe("Toast", () => {
     expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(3);
   });
 
+  it("dismiss() takes away the one with that key and its Undo with it, as if it had been closed, also while it waits for a slot. No other", () => {
+    setup();
+    const undo = vi.fn(), expire = vi.fn();
+    act(() => { api.action("Yours", "Undo", undo, { key: "mode", onExpire: expire }); api.action("Mine", "Undo", () => {}, { key: "other" }); });
+    act(() => api.dismiss("mode"));
+    expect(screen.queryByText("Yours")).not.toBeInTheDocument(); expect(screen.getByText("Mine")).toBeInTheDocument();
+    expect(expire).toHaveBeenCalledTimes(1); expect(undo).not.toHaveBeenCalled();
+    act(() => { api.dismiss("mode"); api.dismiss("nothing"); });
+    expect(expire).toHaveBeenCalledTimes(1); expect(screen.getByText("Mine")).toBeInTheDocument();
+    act(() => { for (let i = 0; i < MAX_VISIBLE_TOASTS; i++) api.action(`Full ${i}`, "Undo", () => {}, {}); api.action("Waiting", "Undo", undo, { key: "mode" }); api.dismiss("mode"); });
+    act(() => { vi.advanceTimersByTime(ACTION_TOAST_MIN_MS * 3); });
+    expect(screen.queryByText("Waiting")).not.toBeInTheDocument(); expect(undoLast()).toBeNull(); expect(undo).not.toHaveBeenCalled();
+  });
+
   it("undoLast() runs a renewed toast's Undo when it is the newest, even though it keeps its slot", () => {
     setup();
     const older = vi.fn(); const other = vi.fn(); const renewed = vi.fn();

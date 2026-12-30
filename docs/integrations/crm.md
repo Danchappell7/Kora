@@ -155,12 +155,17 @@ big enough. If a picture looks soft, make the design 1,200 px wide.
 **Changing it later.** You change a design in Canva, not here. Press **Edit in Canva**,
 beside the email or the picture, and afterwards **Bring in the latest**. With a file,
 download it again and drop it on the campaign, or press **Bring in a new file**. When a
-colleague made it in their own Canva, ask them to download it for you. The addresses and
-the words you filled in here are kept, and Undo brings back the one before. When several
-buttons say the same, such as **Book now**, those next to what you changed are asked for
-again, so none of them leads to the wrong page. An address that's in the design itself
-comes from Canva each time, so change it there. While you're connected, Kanbo says when a
-design has changed in Canva. It never brings anything in by itself.
+colleague made it in their own Canva, ask them to download it for you. Undo brings back
+the one before.
+
+What you said a picture shows is kept. When nothing in the design has changed, nothing
+changes here either. When anything has, Kanbo asks again where its buttons go, so this
+week's class doesn't open last week's page. The old address is under each box, one press
+away, and one press at the top of the list gives all those that look the same as before
+their old addresses back. When several buttons with the same words go to one page, fill in
+the first: under it, one press does the others. An address you put on a button in Canva
+itself comes along each time, and Kanbo doesn't ask about it. While you're connected, Kanbo
+says when a design has changed in Canva. It never brings anything in by itself.
 
 ## The connector and the API
 

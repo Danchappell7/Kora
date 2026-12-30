@@ -242,6 +242,10 @@ describe("hostile HTML", () => {
     frozenOf(deep);
     expect(performance.now() - from).toBeLessThan(5_000);
   }, 120_000);
+  it("nor does one tag with more said of it than anybody means: what it says first is kept, and it still leads where it did", () => {
+    const from = performance.now(), many = Array.from({ length: 60_000 }, (_, i) => `a${i}=1`).join(" "), out = previewEmail({ content: { subject: "", preview: "", design: null, html: `<a href="https://northwind.example/book" ${many} onclick="x()">Book</a>` }, look: LOOK, fields: [] }, ADA, AT).html;
+    expect(performance.now() - from).toBeLessThan(5_000); expect(out).toMatch(/<a href="https:\/\/northwind\.example\/book"[^>]*>Book</); expect(out).not.toMatch(/onclick|a59999/);
+  }, 60_000);
 });
 
 /* ---------- broken ---------- */

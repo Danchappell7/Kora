@@ -100,12 +100,14 @@ describe("the demo’s pretend Canva", () => {
       const filled = finish(html, { links: new Map([[left.links[0].n, "https://northwind.example/free-week"]]), pictures: new Map(left.pictures.map((p, i) => [p.n, ["Northwind Studio", "Morning sun in the main studio", "Ten classes for the price of eight"][i]])) }); expect((await said(filled)).filter(([level]) => level === "stop")).toEqual([]); expect(toFinish(filled)).toMatchObject({ links: [], pictures: [] });
       // (in Outlook the button is another one, and it has to go there as well)
       const goes = (html: string) => ["a", "v:roundrect"].map((tag) => new RegExp(`<${tag} [^>]*href="https://northwind\\.example/free-week"`).test(html)); expect([goes(html), goes(filled)]).toEqual([[false, false], [true, true]]);
-      t += 10_000; const newer = carryOver(filled, await comesIn()); expect(newer).toContain("January, at your own pace"); expect(goes(newer)).toEqual([true, true]); expect(newer).toContain("Morning sun in the main studio"); const still = toFinish(newer); expect([still.links, still.pictures.length]).toEqual([[], 1]);
+      t += 10_000; const newer = carryOver(filled, await comesIn()); expect(newer).toContain("January, at your own pace"); expect(newer).toContain("Morning sun in the main studio");
+      // (it's another version, so where the button goes is asked again, with the old address ready)
+      const still = toFinish(newer, true); expect([still.links.map((l) => [l.words, l.again?.to]), still.pictures.length]).toEqual([[["Book your free week", ["https://northwind.example/free-week"]]], 1]); const ready = finish(newer, { links: new Map([[still.links[0].n, still.links[0].again!.to[0]]]) }); expect(goes(ready)).toEqual([true, true]);
       // and it can be looked at: every picture is there, and nothing’s left of where they were in the ZIP, nor of what stands in for them in the demo
-      const seen = shown(previewEmail({ content: { subject: "News", preview: "", design: null, html: newer }, look: { name: "Northwind Studio", logoUrl: null, theme: DEFAULT_THEME, company: "", companyNo: "", registeredOffice: "", postalAddress: "", privacyUrl: null }, fields: [] }, null).html);
+      const seen = shown(previewEmail({ content: { subject: "News", preview: "", design: null, html: ready }, look: { name: "Northwind Studio", logoUrl: null, theme: DEFAULT_THEME, company: "", companyNo: "", registeredOffice: "", postalAddress: "", privacyUrl: null }, fields: [] }, null).html);
       expect(seen).not.toMatch(/images\/|pictures\.kanbo\.example/); expect(new Set([...seen.matchAll(/(?:src="|url\(')(data:image\/png;base64,[^"']+)/g)].map((m) => m[1])).size).toBe(4);
       // and it goes out
-      await b.mktSaveCampaign(saved, { design: null, html: newer }, null); const c = await b.mktCampaign(saved), { get } = await b.mktCount(c.brandId!, c.audience); await b.mktSchedule({ id: saved, basedOn: c.updatedAt, sendAt: null, stopAt: null, expected: get });
+      await b.mktSaveCampaign(saved, { design: null, html: ready }, null); const c = await b.mktCampaign(saved), { get } = await b.mktCount(c.brandId!, c.audience); await b.mktSchedule({ id: saved, basedOn: c.updatedAt, sendAt: null, stopAt: null, expected: get });
       t += 121_000; await b.tick(); expect((await b.mktReport(saved)).campaign).toMatchObject({ status: "sent", totals: { sent: get } }); expect(get).toBeGreaterThan(100);
     });
     it("one its team hasn’t approved is refused, once it has been asked for", async () => {

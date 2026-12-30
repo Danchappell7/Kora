@@ -18,6 +18,7 @@ import { Menu, Pop, type MenuItem } from "../../kit";
 import { isTyping } from "../../shell/keys";
 import { useDragSession } from "../table/useDragSession";
 import { useNarrow } from "../workflows/hooks";
+import { afterPress } from "./afterPress";
 import { BlockPanel, ofPicture } from "./BlockPanel";
 import { allOf, blockAt, blocksIn, change, changedBlock, copyOf, EMPTY, fresh, Glyph, hasSomething, insert, isBlank, isWordy, KEYS, lookOf, move, nameOf, Palette, pictureBlock, readBlock, remove, sameList, saysWhat, spotOf, step, tokensOf, ways, type Kind, type Spot } from "./blocks";
 import type { Brought } from "./CanvaPicker";
@@ -26,8 +27,9 @@ import { Blocks, cursorBack, cursorIn, dragWords, Foot, spaces, spotAt, useRevea
 import { looksLikeHtml, tooLong } from "./DesignerHtml";
 import { PhoneList } from "./DesignerPhone";
 import { HtmlMode, type Bring } from "./HtmlMode";
-import { carryOver, dropped, fromOf } from "./mailFile";
+import { carryOver, dropped, fromOf, sameCode } from "./mailFile";
 import { isPicture, useUploads, type Picture } from "./PictureField";
+import { byKeyboard } from "./Rules";
 import { hasFiles, holdsWhole, isWhole, kindsOver, pictureKind, useLetGo } from "./useLetGo";
 import "./designer.css";
 import "./canva.css";
@@ -171,19 +173,28 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
   }, [redesign]);
 
   /* ---------- blocks or HTML ---------- */
-  useEffect(() => { if (turned.current) (coded ? root.current?.querySelector<HTMLElement>("[data-turned], textarea") : stage.current ?? root.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true }); turned.current = false; }, [view, coding]);
-  /** The Undo of a message: it goes once it's pressed, and the keys with it. */
-  const goBack = (to: Partial<Content>, what: string) => { turned.current = viewOf({ html: null, ...to }) !== viewOf(now.current); send(to, what); };
+  const takeKeys = () => (now.current.html !== null ? root.current?.querySelector<HTMLElement>("[data-turned], textarea") : stage.current ?? root.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+  useEffect(() => { if (turned.current) takeKeys(); turned.current = false; }, [view, coding]);
+  /** The Undo of a message: it goes once it's pressed, and the keys with it, so they come here. (Only from who has them there: on a phone a box would open its keyboard) */
+  const goBack = (to: Partial<Content>, what: string) => {
+    const at = document.activeElement, keys = !!at?.closest(".ktoast") && byKeyboard(at);
+    turned.current = viewOf({ html: null, ...to }) !== viewOf(now.current); send(to, what);
+    if (keys) setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) takeKeys(); });
+  };
+  /** What the message was said of. Once anything else has changed, its Undo would take that back as well: the message goes, and the keys do it step by step. (Not from under a press: it may be that Undo that's being pressed. Nor the next one, if that's what the press brought.) And it goes when the email is closed: there's nothing here to undo by then. */
+  const told = useRef<Content | null>(null), tell = (words: string, back: () => void) => { told.current = now.current; toast.action(words, "Undo", back, { key: "kcm-d-mode" }); };
+  useEffect(() => { const x = told.current; if (x && (x.html !== content.html || (x.design !== content.design && JSON.stringify(x.design) !== JSON.stringify(content.design)))) { told.current = null; afterPress(() => { if (!told.current) toast.dismiss("kcm-d-mode"); }); } }, [content, toast]);
+  useEffect(() => () => toast.dismiss("kcm-d-mode"), [toast]);
   const toHtml = useCallback((html = "", what = "switching to HTML") => {
     const was = now.current.design, bad = tooLong(html);
     if (bad) { toast.error(bad); return; }
     turned.current = true; setSel(null); setWriting(null); send({ design: null, html }, what);
-    if (was?.blocks.length) toast.action(html ? "That HTML is the email now. Your blocks are kept." : "Paste your HTML. Your blocks are kept.", "Undo", () => goBack({ design: was, html: null }, "going back to blocks"), { key: "kcm-d-mode" });
+    if (was?.blocks.length) tell(html ? "That HTML is the email now. Your blocks are kept." : "Paste your HTML. Your blocks are kept.", () => goBack({ design: was, html: null }, "going back to blocks"));
   }, [send, toast]);
   const toBlocks = () => {
     const was = now.current.html;
     turned.current = true; setCoding(false); send({ design: blocksKept.current ?? EMPTY, html: null }, "switching to blocks");
-    if (was?.trim()) toast.action("The email is made of blocks again.", "Undo", () => goBack({ design: null, html: was }, "going back to HTML"), { key: "kcm-d-mode" });
+    if (was?.trim()) tell("The email is made of blocks again.", () => goBack({ design: null, html: was }, "going back to HTML"));
   };
 
   /* ---------- a design from Canva, or from a file ---------- */
@@ -199,11 +210,15 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
     const newest = !!latest || (!!id && b.kind === "email" && fromOf(b.html)?.id === id && !byFile), again = newest || !!byFile, what = newest ? "bringing in the latest" : again ? "putting in a file" : "bringing in a design";
     /** what's gone back to. (An empty place for code is nothing: before it were the blocks) */
     const before = was.html?.trim() || !kept ? { design: was.design, html: was.html } : { design: kept, html: null }, had = before.html?.trim() || before.design?.blocks.length;
-    const say = (words: string) => toast.action(words, "Undo", () => { goBack(before, "going back to what it was"); blocksKept.current = kept; }, { key: "kcm-d-mode" }), same = () => toast.success(`Nothing has changed: “${b.name}” is the same as what’s here.`);
+    const say = (words: string) => tell(words, () => { goBack(before, "going back to what it was"); blocksKept.current = kept; }), same = () => toast.success(`Nothing has changed: “${b.name}” is the same as what’s here.`);
     if (b.kind === "email") {
-      const html = again && was.html ? carryOver(was.html, b.html) : b.html, bad = tooLong(html);
+      let html = b.html;
+      // (if ever it can't be: then what goes where is only asked for)
+      if (again && was.html) try { html = carryOver(was.html, b.html); } catch { /* as it came */ }
+      const bad = tooLong(html);
       if (bad) throw new CrmError("CRM_INVALID", bad);
-      if (html === was.html) return same();
+      // (its date in Canva can be another one all the same)
+      if (again && was.html && sameCode(html, was.html)) { if (html !== was.html && fromOf(html)?.by === "canva") send({ design: null, html }, what); return same(); }
       turned.current = viewOf(was) !== "made" || coding; setCoding(false); setSel(null); setWriting(null);
       send({ design: null, html }, what);
       if (had) say(before.html === null ? `“${b.name}” is the email now. Your blocks are kept.` : again ? `The latest “${b.name}” is the email now.` : `“${b.name}” is the email now.`);

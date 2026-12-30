@@ -303,7 +303,7 @@ describe("a file from it", () => {
   });
   it("a newer one: it's said what stays, only a file is asked for, and a picture of the email isn't one", async () => {
     const { got } = open({ byFile: true }, connected), box = within(await sheet()); expect(box.getByRole("heading", { name: "Bring in a new file" })).toBeInTheDocument(); expect(await here()).toHaveFocus();
-    expect(box.getByText("It takes the place of the version that’s here now. What you filled in comes along, and you can undo it.")).toBeInTheDocument(); expect(box.getByText("Choose HTML and images.")).toBeInTheDocument(); expect(box.queryByRole("list", { name: "Your designs" })).toBeNull(); expect(box.queryByRole("button", { name: /onnect/ })).toBeNull();
+    expect(box.getByText("It takes the place of the version that’s here now, and you can undo it. If anything in it has changed, Kanbo asks again where its buttons go, with the old addresses one press away.")).toBeInTheDocument(); expect(box.getByText("Choose HTML and images.")).toBeInTheDocument(); expect(box.queryByRole("list", { name: "Your designs" })).toBeNull(); expect(box.queryByRole("button", { name: /onnect/ })).toBeNull();
     choose(file("news.png")); expect(await box.findByRole("alert")).toHaveTextContent("That’s only a picture of it. Choose HTML and images in Canva, so its words stay words and its buttons work."); expect(got).toEqual([]); choose(await zipped(WHOLE)); await came(got);
   });
   it("dropped on the page: a small one is in before a sheet would be worth showing, one with something wrong shows it", async () => {
@@ -316,7 +316,7 @@ describe("the latest of one that's here", () => {
   const latest = { id: "DAFexample01", page: 1, title: "January news" };
   it("comes by itself, and says what it takes the place of", async () => {
     let making!: ReturnType<TestCrm["backend"]["hold"]>; const { t, got } = open({ latest }, (t) => { connected(t); making = t.backend.hold("mktCanvaExport"); }); await waitFor(async () => expect(await status()).toBe("Canva is making the file…"));
-    expect(screen.getByRole("heading", { name: "Bring in the latest" })).toBeInTheDocument(); expect(screen.getByText(/^It takes the place of the version that’s here now\./)).toBeInTheDocument(); making.release(); await came(got); expect(got[0]).toMatchObject({ kind: "email", name: "January news" }); expect(asked(t)).toEqual([{ design: "DAFexample01", pages: [1] }]);
+    expect(screen.getByRole("heading", { name: "Bring in the latest" })).toBeInTheDocument(); expect(screen.getByText(/^It takes the place of the version that’s here now, and you can undo it\./)).toBeInTheDocument(); making.release(); await came(got); expect(got[0]).toMatchObject({ kind: "email", name: "January news" }); expect(asked(t)).toEqual([{ design: "DAFexample01", pages: [1] }]);
     expect(fromOf((got[0] as { html: string }).html)).toMatchObject({ at: (await t.backend.mktCanvaDesign("DAFexample01")).changedAt });
   });
   it("a file doesn't say which page it was: of a design with several it asks, as each is an email of its own", async () => {

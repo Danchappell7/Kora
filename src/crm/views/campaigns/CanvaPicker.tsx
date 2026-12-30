@@ -18,7 +18,7 @@ import { Button, EmptyState, Icon, Meter, Segmented, Sheet } from "../email/ui";
 import { useNarrow } from "../workflows/hooks";
 import { Glyph } from "./blocks";
 import { ASK_MS, QUICK_MS, within } from "./campaignModel";
-import { bringInEmail, bringInPictures, dropped, MAIL_FILES, openMail, withFrom, without, type Dropped, type Going, type Opened, type Up } from "./mailFile";
+import { asItCame, bringInEmail, bringInPictures, dropped, MAIL_FILES, openMail, withFrom, without, type Dropped, type Going, type Opened, type Up } from "./mailFile";
 import type { Picture } from "./PictureField";
 import { CANVA, useCanva } from "./useCanva";
 import "./designer.css";
@@ -49,7 +49,7 @@ type Say = (words: string, going?: Going) => void;
 /** How long one picture, or one file of Canva's, may take on a slow line. */
 const FILE_MS = 120_000;
 const NOT_THEIRS = "It isn’t in the Canva you’re connected to: it may be somebody else’s, or gone. Download it where it is, and bring in the new file.";
-const INSTEAD = "It takes the place of the version that’s here now. What you filled in comes along, and you can undo it.";
+const INSTEAD = "It takes the place of the version that’s here now, and you can undo it. If anything in it has changed, Kanbo asks again where its buttons go, with the old addresses one press away.";
 const UNTITLED = "Untitled design", WHOLE = "This one is a whole email. Bring it in from Add, or start a new campaign with it.", FLAT = "That’s only a picture of it. Choose HTML and images in Canva, so its words stay words and its buttons work.";
 const nf = (n: number) => n.toLocaleString("en-GB");
 const notAll = (failed: { path: string; why: string }[]) => `${failed.length === 1 ? `“${failed[0].path}” didn’t come in.` : `${nf(failed.length)} of its pictures didn’t come in.`} ${failed[0].why}`;
@@ -137,7 +137,7 @@ export function CanvaPicker(props: CanvaPickerProps): JSX.Element {
         if (signal.aborted) return;
         if ("failed" in r && o.kind === "email" && r.failed.every((f) => f.refused)) return setStep({ at: "trouble", w, words: notAll(r.failed), out: r.failed.map((f) => f.path) });
         if ("failed" in r) throw new CrmError("UNKNOWN", notAll(r.failed));
-        w.brought = "html" in r ? { kind: "email", name: name(), html: withFrom(r.html, d ? { by: "canva", ...place(d.pages[0]) } : { by: "file", title: name(), id: o.kind === "email" ? o.id : undefined }) }
+        w.brought = "html" in r ? { kind: "email", name: name(), html: asItCame(withFrom(r.html, d ? { by: "canva", ...place(d.pages[0]) } : { by: "file", title: name(), id: o.kind === "email" ? o.id : undefined })) }
           : { kind: "pictures", name: name(), pictures: d ? r.pictures.map((p, i) => ({ ...p, canva: place(d.pages[i]) })) : r.pictures };
       }
       const put = host.current.onBrought(w.brought, signal);

@@ -160,6 +160,22 @@ describe("the rest of a block", () => {
     fireEvent.blur(el); expect(p.now().links).toEqual([{ kind: "tiktok", url: "https://tiktok.com/@northwind" }]);
     await user.click(screen.getByRole("button", { name: "Take off TikTok" })); expect(p.now().links).toEqual([]);
   });
+  it("one that's left empty, or only looked at, stays the one it is", async () => {
+    const p = open<SocialBlock>({ id: "s", type: "social", links: [{ kind: "x", url: "" }, { kind: "instagram", url: "https://instagram.com/northwind" }] });
+    for (const name of ["X", "Instagram"]) { const el = screen.getByRole("textbox", { name }); act(() => el.focus()); act(() => el.blur()); } expect(p.steps).toEqual([]);
+    // nor does it become a second one of a kind that's there
+    const x = typeIn("X", "instagram.com/other"); act(() => x.blur()); expect(p.now().links.map((l) => l.kind)).toEqual(["x", "instagram"]);
+  });
+  it("it changes its name after the press that left it: what was pressed is still there, and hears of it", async () => {
+    const wake = () => act(async () => { await new Promise((ok) => { setTimeout(ok, 0); }); }), p = open<SocialBlock>({ id: "s", type: "social", links: [{ kind: "facebook", url: "" }] }), add = screen.getByRole("button", { name: "TikTok" });
+    typeIn("Facebook", "youtube.com/@northwind"); fireEvent.mouseDown(add); act(() => add.focus()); expect(p.now().links[0].kind).toBe("facebook"); fireEvent.mouseUp(add); fireEvent.click(add); await wake();
+    expect(p.now().links).toEqual([{ kind: "youtube", url: "https://youtube.com/@northwind" }, { kind: "tiktok", url: "" }]); cleanup();
+    // and not when that press was for the same kind, or to take it off
+    const q = open<SocialBlock>({ id: "s", type: "social", links: [{ kind: "facebook", url: "" }] }), same = screen.getByRole("button", { name: "YouTube" });
+    typeIn("Facebook", "youtube.com/@northwind"); fireEvent.mouseDown(same); act(() => same.focus()); fireEvent.mouseUp(same); fireEvent.click(same); await wake(); expect(q.now().links.map((l) => l.kind)).toEqual(["facebook", "youtube"]); cleanup();
+    const r = open<SocialBlock>({ id: "s", type: "social", links: [{ kind: "facebook", url: "" }, { kind: "x", url: "https://x.com/northwind" }] }), off = screen.getByRole("button", { name: "Take off Facebook" });
+    typeIn("Facebook", "youtube.com/@northwind"); fireEvent.mouseDown(off); act(() => off.focus()); fireEvent.mouseUp(off); fireEvent.click(off); await wake(); expect(r.now().links).toEqual([{ kind: "x", url: "https://x.com/northwind" }]);
+  });
   it("space above and below: what the email has until somebody says, and back again", async () => {
     const p = open<HeadingBlock>({ id: "h", type: "heading", text: "Hello", size: "m" }), above = screen.getByRole("slider", { name: "Space above" });
     expect(above).toHaveValue("16"); fireEvent.change(above, { target: { value: "40" } }); expect(p.now().top).toBe(40);

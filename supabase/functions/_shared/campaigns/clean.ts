@@ -60,8 +60,8 @@ function readTag(s: string, at: number): { name: string; attrs: Attr[]; plain: b
         if (!a.value || /["'`=<]/.test(a.value)) plain = false;
       }
     }
-    // (a browser reads the first of two with one name, and some mail apps the last: only one stays)
-    if (/^[a-z_][\w:.-]*$/i.test(a.name) && !attrs.some((x) => x.name.toLowerCase() === a.name.toLowerCase())) attrs.push(a); else plain = false;
+    // (a browser reads the first of two with one name, and some mail apps the last: only one stays. And nobody means more than two hundred)
+    if (attrs.length < 200 && /^[a-z_][\w:.-]*$/i.test(a.name) && !attrs.some((x) => x.name.toLowerCase() === a.name.toLowerCase())) attrs.push(a); else plain = false;
   }
 }
 /** The text as tags, words and comments, by HTML's own rules. */

@@ -84,7 +84,7 @@
 .kcm-cv-of > p { margin: 0; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); overflow-wrap: anywhere; }
 
 /* ---------- to finish ---------- */
-.kcm-cv-todo { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 16px; border-bottom: 1px solid var(--hairline); }
+.kcm-cv-todo { container-type: inline-size; display: grid; align-content: start; gap: 12px; min-width: 0; padding: 16px; border-bottom: 1px solid var(--hairline); }
 .kcm-cv-todo > :is(h3, p) { margin: 0; }
 .kcm-cv-todo > h3 { display: flex; align-items: center; gap: 8px; font: 600 var(--t-row)/20px var(--font-ui); }
 .kcm-cv-count { min-width: 20px; padding: 0 6px; border-radius: var(--r-full); background: color-mix(in oklab, var(--warn) 14%, transparent); color: var(--warn); font: 600 var(--t-meta)/20px var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; }
@@ -97,7 +97,9 @@
 .kcm-cv-lists { display: contents; }
 .kcm-cv-todo li { position: relative; min-width: 0; }
 .kcm-cv-todo li > svg { position: absolute; top: 3px; right: 2px; }
-.kcm-cv-todo li[data-done] .kcm-d-label { padding-right: 20px; color: var(--ink-3); }
+/* (the tick's place is kept from the start: a line that wraps as it comes would move what's being pressed) */
+.kcm-cv-lists > ul .kcm-d-label { padding-right: 20px; }
+.kcm-cv-todo li[data-done] .kcm-d-label { color: var(--ink-3); }
 .kcm-cv-todo li :is(.kcm-d-label, .kcm-d-hint) { overflow-wrap: anywhere; }
 .kcm-cv-words { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 6px 12px; min-width: 0; }
 /* (on white, as in the email: a dark logo would be lost on a dark page) */
@@ -107,8 +109,21 @@
 .kcm-cv-words > .kfield, .kcm-cv-words > label > .kfield { width: 100%; min-width: 0; }
 .kcm-cv-words > .kcm-link { grid-column: 2; justify-self: start; font-size: var(--t-meta); font-weight: 500; line-height: 18px; }
 .kcm-cv-words > .kcm-d-hint { grid-column: 2; margin: 0; }
+/* all that look as they did, in one press */
+.kcm-cv-back { display: grid; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--fill-1); color: var(--ink-2); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-cv-back > p { margin: 0; }
+.kcm-cv-back > .kcm-link { justify-self: start; text-align: left; }
+.kcm-cv-back > span { display: flex; align-items: center; gap: 6px; color: var(--ink-3); }
+.kcm-cv-back svg { color: var(--ok); }
+/* where it went before */
+.kcm-cv-again { display: block; margin-top: 6px; font-size: var(--t-meta); line-height: 18px; text-align: left; overflow-wrap: anywhere; }
+.kcm-cv-words > .kcm-cv-again { margin-top: 0; }
+.kcm-cv-todo :is(li, .kcm-cv-back):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-xs); }
+.kcm-cv-todo .kcm-cv-back:focus-visible { outline-offset: 0; border-radius: var(--r-md); }
 .kcm-cv-words > .kcm-link[aria-pressed] { display: flex; align-items: center; gap: 5px; color: var(--ink-3); text-decoration: none; cursor: default; }
 .kcm-cv-to { display: -webkit-box; overflow: hidden; color: var(--ink-2); font-weight: 400; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+/* (where the box is wide enough for it, it's in there) */
+@container (min-width: 620px) { .kcm-cv-to:not([data-long]) { display: none; } }
 .kcm-cv-had { display: grid; gap: 14px; min-width: 0; }
 .kcm-cv-had > button { display: flex; align-items: center; gap: 6px; justify-self: start; min-height: 28px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-md); background: none; color: var(--ink-2); font: 500 var(--t-ui)/20px var(--font-ui); text-align: left; cursor: pointer; }
 .kcm-cv-had > button > span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -130,7 +145,7 @@
 .kcm-cv-bar > button[aria-expanded="true"] > svg { rotate: 180deg; }
 .kcm-cv-bar > button:hover { background: var(--fill-1); }
 .kcm-cv-bar > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.kcm-cv-bar > .kcm-cv-todo { max-height: min(340px, 40vh); overflow-y: auto; padding-top: 4px; border: 0; }
+.kcm-cv-bar > .kcm-cv-todo { max-height: min(340px, 40vh); overflow-y: auto; padding-top: 8px; border: 0; }
 /* (its name is on the bar) */
 .kcm-cv-bar h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* (three ways on don't always fit beside its name) */
@@ -146,7 +161,7 @@
 }
 @media (pointer: coarse) {
   .kcm-cv-add, .kcm-cv-foot > .kbtn, .kcm-cv-in .kbtn, .kcm-cv-side > footer .kbtn, .kcm-cv .kbtn, .kcm-cv-bar > button, .kcm-cv-had > button { min-height: 44px; }
-  .kcm-cv .kcm-link, .kcm-cv-foot .kcm-link, .kcm-cv-words > .kcm-link { min-height: 44px; }
+  .kcm-cv .kcm-link, .kcm-cv-foot .kcm-link, .kcm-cv-words > .kcm-link, .kcm-cv-again, .kcm-cv-back > :is(.kcm-link, span) { min-height: 44px; }
 }
 @media (hover: none) { .kcm-cv-touch { display: inline; } }
 @media (prefers-reduced-motion: reduce) { .kcm-cv-add, .kcm-cv-drop, .kcm-cv-list, .kcm-cv-look, .kcm-cv-bar > button > svg, .kcm-cv-had > button > svg { transition: none; } }

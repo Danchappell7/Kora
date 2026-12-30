@@ -13,7 +13,8 @@ export const user = {
   /** Everything in a message box, as if it had been typed; or as formatted HTML. */
   write(el: Element, text: string, html = textToMailHtml(text)) { act(() => { (el as HTMLElement).focus(); el.innerHTML = html; }); fireEvent.input(el); },
   async click(el: Element) {
-    if (el instanceof HTMLElement) { fireEvent.mouseDown(el); if (!(el as HTMLButtonElement).disabled) act(() => el.focus()); fireEvent.mouseUp(el); }
+    // (a press that's kept from it doesn't take the focus)
+    if (el instanceof HTMLElement) { if (fireEvent.mouseDown(el) && !(el as HTMLButtonElement).disabled) act(() => el.focus()); fireEvent.mouseUp(el); }
     fireEvent.click(el);
     await settle();
   },
