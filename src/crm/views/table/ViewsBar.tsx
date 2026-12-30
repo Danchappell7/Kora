@@ -11,7 +11,7 @@ import { Segmented } from "../../../components/primitives";
 import { Button, IconButton, Toggle } from "../../../components/primitives/kit";
 import type { CrmRoute, MenuItem } from "../../contracts";
 import { Menu, useConfirm } from "../../kit";
-import { Pop } from "../../kit/base";
+import { Pop, useFontsIn } from "../../kit/base";
 import { CrmLink, crmPath, plainClick } from "../../router";
 import { canBoard, type BoardConfig } from "./boardModel";
 import { NAME } from "./columns";
@@ -45,7 +45,7 @@ export function ViewsBar({ c, views, view, draft, provisional, routeOf, onOpen }
   useLayoutEffect(() => { bar.current?.querySelector<HTMLElement>("[data-on]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [view.id, views.length]);
 
   // more tabs than fit: a menu of them all, so none has to be scrolled for
-  const allAt = useRef<HTMLButtonElement>(null), [listing, setListing] = useState(false), [crowded, setCrowded] = useState(false);
+  const allAt = useRef<HTMLButtonElement>(null), [listing, setListing] = useState(false), [crowded, setCrowded] = useState(false), fonts = useFontsIn();
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
@@ -55,7 +55,7 @@ export function ViewsBar({ c, views, view, draft, provisional, routeOf, onOpen }
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [views, draft.dirty, renaming]);
+  }, [views, draft.dirty, renaming, fonts]);
 
   const save = (v: Partial<CrmView> & { id?: Id }) => crm.act.model((b) => b.saveView(v)).catch(() => null);
   const place = (id: Id, to: number) => { const p = viewPosition(views, to, id); void save({ id, position: p }); };

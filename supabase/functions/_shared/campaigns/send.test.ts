@@ -317,7 +317,8 @@ describe.runIf(hasPglite)("sending", () => {
     });
     it("whoever scheduled it hears of it, and the owners and admins: once each time it stops. And Kanbo's own, when only they can let it go on", async () => {
       const ann = (await s.rows("select email from profiles where id = $1::uuid", s.people.ann))[0].email, sue = ann.replace("ann@", "sue@"), told = () => w.emails.splice(0).map((e) => [e.to, e.subject]);
-      await s.bring(1000); const c = await s.campaign(); await s.rows("update mkt_campaigns set scheduled_by = $2::uuid, name = 'Autumn <b>offer</b>' where id = $1", c, s.people.sue);
+      await s.bring(1000); const c = await s.campaign({ stopAt: "2099-01-01T00:00:00Z" });     // (mkt_stop goes by the real clock, not this one)
+      await s.rows("update mkt_campaigns set scheduled_by = $2::uuid, name = 'Autumn <b>offer</b>' where id = $1", c, s.people.sue);
       for (let i = 0; i < 1000; i += 20) w.amazon.bounces.set(`p${i}@acme.example`, "dead");
       w.amazon.during = async () => { await w.hear(pg); };
       await minutes(1); expect(await s.row(c)).toMatchObject({ status: "paused", paused_why: "BOUNCES" });

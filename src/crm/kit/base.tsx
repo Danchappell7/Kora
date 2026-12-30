@@ -206,12 +206,26 @@ function watch(el: Element, fn: () => void): () => void {
   watched.set(el, fn); watcher.observe(el);
   return () => { watched.delete(el); watcher?.unobserve(el); };
 }
-/** All `count` chips are drawn and measured, then as many as fit stay. `words` is what they say: when a name arrives or changes, they're measured again. */
-export function useClip(count: number, on: boolean, words = ""): { ref: RefObject<HTMLSpanElement>; shown: number } {
+/** Counts the times a font has arrived: what was measured in the stand-in font before it is measured again. */
+let fontsIn = 0, hearing = false;
+const onFont = new Set<() => void>();
+function hearFonts(fn: () => void): () => void {
+  if (!hearing && document.fonts?.addEventListener) {
+    hearing = true;
+    document.fonts.addEventListener("loadingdone", () => { fontsIn++; for (const f of [...onFont]) f(); });
+  }
+  onFont.add(fn);
+  return () => { onFont.delete(fn); };
+}
+export const useFontsIn = (): number => useSyncExternalStore(hearFonts, () => fontsIn, () => 0);
+
+/** All `count` chips are drawn and measured, then as many as fit stay. `names` is what they say: when a name arrives or changes, or the font does, they're measured again. */
+export function useClip(count: number, on: boolean, names = ""): { ref: RefObject<HTMLSpanElement>; shown: number } {
   const ref = useRef<HTMLSpanElement>(null);
-  const [at, setAt] = useState({ words, shown: count });
-  if (at.words !== words) setAt({ words, shown: count });      // draw them all once more, before this paint
-  const setShown = (n: number) => setAt((c) => (c.shown === n ? c : { ...c, shown: n }));
+  const words = `${count} ${useFontsIn()}\n${names}`;
+  // How many fit is kept with the words it was measured for. Other words: all of them are drawn once more, before this paint.
+  // (never set while drawing: React can forget that, and the count with it)
+  const [at, setAt] = useState<{ words: string; shown: number } | null>(null);
   const widths = useRef<number[]>([]);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -226,12 +240,13 @@ export function useClip(count: number, on: boolean, words = ""): { ref: RefObjec
         if (next + (n < w.length - 1 ? 34 : 0) > room + 1) break;   // 34: the gap and the "+n"
         used = next;
       }
-      setShown(Math.max(1, n));
+      const shown = Math.max(1, n);
+      setAt((c) => (c?.words === words && c.shown === shown ? c : { words, shown }));
     };
     measure();
     return watch(el, measure);
   }, [count, on, words]);
-  return { ref, shown: at.words === words ? at.shown : count };
+  return { ref, shown: at?.words === words ? at.shown : count };
 }
 
 /** Reordering by a grip, with a mouse or a finger. The window listens and not the grip: a new order moves the grip's own row in
