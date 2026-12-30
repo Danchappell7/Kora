@@ -32,6 +32,8 @@ describe("when", () => {
     expect([clockWords(120_000), clockWords(61_001), clockWords(9_000), clockWords(-5)]).toEqual(["2:00", "1:02", "0:09", "0:00"]);
     expect([zoneWords("Europe/London"), zoneWords("America/New_York")]).toEqual(["London time", "New York time"]);
     expect(newName("Newsletter", LONDON, at)).toBe("Newsletter, 29 Dec");
+    // from one that has its day in its name already, there's only the new one
+    expect([newName(newName("Newsletter", LONDON, at), LONDON, new Date("2027-01-05T12:00:00Z")), newName("Newsletter, 9 Sept", LONDON, at), newName("Open day, 10 June 2026", LONDON, at), newName("5 Nov", LONDON, at)]).toEqual(["Newsletter, 5 Jan", "Newsletter, 29 Dec", "Open day, 10 June 2026, 29 Dec", "5 Nov, 29 Dec"]);
   });
 });
 

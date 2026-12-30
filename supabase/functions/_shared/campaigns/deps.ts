@@ -7,6 +7,8 @@
 import { rationed as rationedCrm, WORK, type Deps as CrmDeps } from "../crm/server.ts";
 import type { Sb } from "../crm/serverDb.ts";
 import { renderEmail, sendEmail, type Layout } from "../email.ts";
+import { hit, KEY_PREFIX } from "../limits.ts";
+import type { CanvaEnv } from "./canva.ts";
 import { sesApi, type Mailer, type SesEnv } from "./ses.ts";
 import type { Uuid } from "./types.ts";
 
@@ -17,6 +19,7 @@ export interface CampaignEnv {
   /** Kanbo's own email, as its reminders use it */ mail: { key: string; from: string };
   /** who hears that Amazon has stopped us, besides Kanbo's admins */ adminEmails: string;
   /** the `campaign-events` function's own address */ eventsUrl: string;
+  /** null: Canva doesn't know Kanbo yet, so nobody can connect theirs. Everything else works without it */ canva: CanvaEnv | null;
 }
 export type DnsType = "CNAME" | "MX" | "TXT";
 export interface CampaignDeps {
@@ -105,6 +108,28 @@ export async function askAgain<T>(d: Pick<CampaignDeps, "sleep">, q: () => Promi
 export function problem(e: unknown): { status: number; body: { error: Code; message: string }; surprise: boolean } {
   if (e instanceof Fail) return { status: STATUS[e.code], body: { error: e.code, message: e.message }, surprise: e.code === "UNKNOWN" };
   return { status: 500, body: { error: "UNKNOWN", message: "Something went wrong on Kanbo’s side. Try again in a moment." }, surprise: true };
+}
+
+// ---------- so often, and so much ----------
+/** How often something may be done in so many seconds, and what's said past that. */
+export interface Often { most: number; seconds: number; words(minutes: string): string }
+/** One more of `what` ("change:<workspace>"); throws when that's one too many. */
+export async function atMost(d: Pick<CampaignDeps, "admin" | "now">, what: string, { most, seconds, words }: Often): Promise<void> {
+  const go = await hit(d.admin, `${KEY_PREFIX}mkt-${what}`, { max: most, windowSec: seconds, now: d.now().getTime() }), n = Math.ceil(go.retryAfter / 60);
+  if (!go.allowed) throw new Fail("CRM_LIMIT", words(n === 1 ? "a minute" : `${n} minutes`));
+}
+/** The body as text; null when it's too big, whatever its header says. */
+export async function text(from: { headers: Headers; body: ReadableStream<Uint8Array> | null }, most: number): Promise<string | null> {
+  if (Number(from.headers.get("content-length") ?? 0) > most) return null;
+  const reader = from.body?.getReader(), read = new TextDecoder();
+  if (!reader) return "";
+  let all = "", n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return all + read.decode();
+    if ((n += value.byteLength) > most) { await reader.cancel().catch(() => {}); return null; }
+    all += read.decode(value, { stream: true });
+  }
 }
 
 // ---------- the worker's one row ----------

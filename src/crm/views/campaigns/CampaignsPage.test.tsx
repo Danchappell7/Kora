@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAllChunks } from "../../../lib/lazyLoad";
 import { CrmError } from "../../data/backend";
+import { servePictures } from "../../data/demoPictures.testkit";
 import { user } from "../email/testUser";
 import { imports } from "./importJob";
 import { openPage, wait } from "./testPage";
@@ -16,11 +17,13 @@ vi.mock("./Contacts", () => ({ Contacts: ({ openId }: { openId?: number }) => <p
 vi.mock("./Audiences", () => ({ Audiences: ({ openId }: { openId?: number }) => { if (openId === 666) throw new Error("broken"); return <p>Audiences part {openId ?? ""}</p>; } }));
 vi.mock("./Settings", () => ({ CampaignSettings: ({ openId }: { openId?: number }) => <p>Settings part {openId ?? ""}</p> }));
 vi.mock("./Preview", async (real) => ({ ...(await real<object>()), EmailThumb: () => <i data-testid="thumb" />, EmailPreview: () => <i data-testid="preview" />, PreviewSheet: () => null }));
+// (this pretend browser has no pictures: they go up as they are)
+vi.mock("./PictureField", async (real) => ({ ...(await real<typeof import("./PictureField")>()), preparePicture: async (f: File) => ({ blob: f, name: f.name, w: 600, h: 400 }), preparePieces: async (f: File) => [{ blob: f, name: f.name, w: 1200, h: 800 }] }));
 vi.mock("./Designer", () => ({ Designer: ({ aside }: { aside?: React.ReactNode }) => <div data-testid="designer">{aside}</div> }));
 
 beforeAll(loadAllChunks, 60_000);
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); admin.is = false; left.mockClear(); });
-afterEach(() => { vi.restoreAllMocks(); window.history.replaceState({}, "", "/"); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); window.history.replaceState({}, "", "/"); });
 const at = () => window.location.pathname;
 const rowOf = async (name: string) => (await screen.findByRole("link", { name })).closest("tr")!;
 const cells = (tr: HTMLElement) => [...tr.querySelectorAll("td")].map((x) => x.textContent!.trim());
@@ -278,6 +281,26 @@ describe("New campaign", () => {
     await waitFor(() => expect(st.campaigns.get(9)?.c.html).toBe(""));
     const line = await screen.findByRole("button", { name: /^Design/ }); expect(line).toHaveTextContent(/no code here yet/); expect(line).not.toHaveTextContent(/was pasted in/);
   });
+  it("from Canva: an email comes in whole, called what it's called there, and anything else as a picture for each page", async () => {
+    await servePictures(); const { t, st } = openPage("/campaigns/new"), choose = async (name: RegExp) => { await user.click(await screen.findByRole("button", { name: "Choose from Canva" })); await user.click(await screen.findByRole("button", { name })); };
+    void t.backend.mktCanvaStart(); await choose(/^January news/); await waitFor(() => expect(at()).toBe("/crm/campaigns/9"), { timeout: 4_000 });
+    const { c } = st.campaigns.get(9)!; expect(c).toMatchObject({ status: "draft", name: expect.stringMatching(/^January news, \d+ \w+$/), design: null }); expect(c.html).toMatch(/^<!-- kanbo-from canva DAFexample01 1 /); expect(await screen.findByRole("button", { name: /^Design/ })).toHaveTextContent("“January news”, made in Canva");
+    cleanup(); openPage("/campaigns/new", {}, (_, t) => { void t.backend.mktCanvaStart(); }); await choose(/^Open weekend poster/); await user.click(await screen.findByRole("button", { name: "Page 1" })); await user.click(screen.getByRole("button", { name: "Page 3" })); await user.click(screen.getByRole("button", { name: "Bring in 2 pages" })); await waitFor(() => expect(at()).toBe("/crm/campaigns/9"), { timeout: 4_000 });
+  }, 12_000);
+  it("one with a very long name there is a draft here all the same", async () => {
+    await servePictures(); const { t, st } = openPage("/campaigns/new"); void t.backend.mktCanvaStart(); vi.spyOn(t.backend, "mktCanvaDesigns").mockResolvedValue({ rows: [{ id: "DAFexample02", title: `A${"🍵".repeat(100)}`, kind: "picture", pages: 1, look: null, changedAt: "2026-12-01T10:00:00Z" }], next: null }); vi.spyOn(t.backend, "mktCanvaDesign").mockRejectedValue(new Error("not now"));
+    await user.click(await screen.findByRole("button", { name: "Choose from Canva" })); await user.click(await screen.findByRole("button", { name: /^A🍵/ })); await waitFor(() => expect(at()).toBe("/crm/campaigns/9"), { timeout: 4_000 }); expect(st.campaigns.get(9)!.c.name).toMatch(/^A🍵{89}, \d+ \w+$/u);
+  }, 8_000);
+  it("stopped, or closed, while the draft is being saved: there's no campaign afterwards, and nobody is taken to one", async () => {
+    for (const how of ["Stop", "Close"]) {
+      await servePictures(); const { t, st } = openPage("/campaigns/new"); void t.backend.mktCanvaStart(); await user.click(await screen.findByRole("button", { name: "Choose from Canva" })); const held = t.backend.hold("mktSaveCampaign"); await user.click(await screen.findByRole("button", { name: /^New year offer/ })); await act(async () => { await held.reached; });
+      await user.click(within(screen.getByRole("dialog", { name: "Choose from Canva" })).getByRole("button", { name: how })); await act(async () => { held.release(); }); await wait(60); expect(at(), how).toBe("/crm/campaigns/new"); expect(st.campaigns.has(9), how).toBe(false); cleanup();
+    }
+  }, 12_000);
+  it("a design that came in but couldn't be saved is still there: Try again doesn't ask Canva once more", async () => {
+    await servePictures(); const { t, st } = openPage("/campaigns/new"); void t.backend.mktCanvaStart(); await user.click(await screen.findByRole("button", { name: "Choose from Canva" })); t.backend.failNext("mktSaveCampaign", new CrmError("OFFLINE", "You’re offline.")); const file = vi.spyOn(t.backend, "mktCanvaFile");
+    await user.click(await screen.findByRole("button", { name: /^New year offer/ })); expect(await screen.findByRole("heading", { name: "“New year offer” didn’t come in" }, { timeout: 4_000 })).toBeInTheDocument(); expect(st.campaigns.has(9)).toBe(false); await user.click(screen.getByRole("button", { name: "Try again" })); await waitFor(() => expect(at()).toBe("/crm/campaigns/9")); expect(file).toHaveBeenCalledTimes(1); expect(st.campaigns.get(9)!.c.design!.blocks).toMatchObject([{ type: "image", canva: { id: "DAFexample02", page: 1, title: "New year offer" } }]);
+  }, 12_000);
   it("from a template: a draft with a name of its own; the template stays as it was", async () => {
     const { st } = openPage("/campaigns/new"), was = structuredClone(st.campaigns.get(3)!.c);
     await user.click(await screen.findByRole("button", { name: /^Monthly letter/ }));

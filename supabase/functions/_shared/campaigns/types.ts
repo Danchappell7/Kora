@@ -17,7 +17,9 @@ export interface HeadingBlock extends BlockBase { type: "heading"; text: string;
 /** `html`: words as the CRM's RichField makes them (p br b strong i em u ul ol li blockquote a), with merge fields in them. */
 export interface TextBlock extends BlockBase { type: "text"; html: string; size?: "s" | "m" | "l"; align?: Align; color?: string }
 export interface ButtonBlock extends BlockBase { type: "button"; label: string; url: string; align?: Align; color?: string; /** the words on it */ ink?: string; /** as wide as the email */ wide?: boolean }
-export interface ImageBlock extends BlockBase { type: "image"; url: string; /** the words that stand in for it */ alt: string; link?: string; /** per cent of the column, 10 to 100 */ width?: number; align?: Align; /** its own size in px, so a mail app keeps its place */ w?: number; h?: number }
+export interface ImageBlock extends BlockBase { type: "image"; url: string; /** the words that stand in for it */ alt: string; link?: string; /** per cent of the column, 10 to 100 */ width?: number; align?: Align; /** its own size in px, so a mail app keeps its place */ w?: number; h?: number;
+  /** the rest of a tall one, from the top down, each touching the one above: Outlook on Windows cuts off what's taller than 1,728 px */ more?: Piece[]; /** the Canva design it came from */ canva?: CanvaPlace }
+export interface Piece { url: string; w: number; h: number }
 /** The brand's logo (its name in words while there's none). `width` in px, 40 to 320. */
 export interface LogoBlock extends BlockBase { type: "logo"; align?: Align; width?: number; link?: string }
 export interface DividerBlock extends BlockBase { type: "divider"; color?: string }
@@ -36,6 +38,18 @@ export const DEFAULT_THEME: Theme = { accent: "#1f2937", ink: "#1f2328", back: "
 
 /** One or the other: a design made of blocks, or HTML that was pasted in. Both null: nothing yet. */
 export interface Content { subject: string; /** the grey line after the subject in an inbox */ preview: string; design: Design | null; html: string | null }
+
+/* ---------------- Canva ---------------- */
+/** Somebody's own Canva, for one workspace. `ready`: Canva knows Kanbo, so people can connect at all (without it a file from Canva still comes in). `name`: what they're called there. */
+export interface CanvaState { ready: boolean; connected: boolean; name: string | null }
+/** email: comes in as a real email · picture: its pages come in as pictures · no: Canva gives neither (a Doc, a Sheet) */
+export type CanvaKind = "email" | "picture" | "no";
+/** `look`: a small picture of it, which works for a quarter of an hour. `pages`: null when Canva doesn't say. */
+export interface CanvaDesign { id: string; title: string; kind: CanvaKind; pages: number | null; look: string | null; changedAt: IsoTime }
+/** Canva is making the file. Until it's `ready`, ask again with `job`. `looks`: small pictures of the pages, when that's what was asked for (`kind` is null when Canva can't make those). */
+export interface CanvaJob { job: string; ready: boolean; kind: "email" | "picture" | null; files: number; looks?: string[] }
+/** Which design, which page of it, and how old it was when it was brought in (its `changedAt`). */
+export interface CanvaPlace { id: string; page: number; at: IsoTime; title: string }
 
 /* ---------------- brands and domains ---------------- */
 export interface BrandLook { name: string; logoUrl: string | null; theme: Theme; company: string; companyNo: string; registeredOffice: string; postalAddress: string; privacyUrl: string | null }
@@ -104,8 +118,8 @@ export interface CampaignRow { id: number; kind: CampaignKind; name: string; bra
 export interface Campaign extends CampaignRow, Content { audience: AudiencePick; /** at most this many, the most engaged first */ most: number | null; stopAt: IsoTime | null; /** today's limit is used up: it goes on then */ waitUntil: IsoTime | null; letGo: 0 | 1 | 2; /** left out as it started, by why */ counts: Partial<Record<LeftOut | "ok", number>>; scheduledBy: Uuid | null }
 export type CampaignPatch = Partial<Pick<Campaign, "name" | "brandId" | "subject" | "preview" | "design" | "html" | "audience" | "most">>;
 
-/** `stop`: it can't be sent like this. `blockId`: where to look. */
-export interface Problem { level: "stop" | "warn"; part: "from" | "to" | "subject" | "design" | "when" | "setup"; message: string; blockId?: string }
+/** `stop`: it can't be sent like this. `blockId`: where to look. `box`: the email is made of code, and "To finish" beside it asks for this. */
+export interface Problem { level: "stop" | "warn"; part: "from" | "to" | "subject" | "design" | "when" | "setup"; message: string; blockId?: string; box?: true }
 export interface CheckAnswer { problems: Problem[]; count: CountAnswer | null; /** how long it takes once it starts, at Amazon's speed and today's limit */ minutes: number | null; /** more than one: today's limit is smaller than the audience */ days: number | null }
 export interface ScheduleAsk { id: number; basedOn: IsoTime; /** null: now (it leaves two minutes later, with time to stop it) */ sendAt: IsoTime | null; /** what hasn't gone by then never goes; null: a day after it starts for each day it needs */ stopAt: IsoTime | null; /** the number the person was shown */ expected: number }
 export interface TestAnswer { sent: string[]; refused: { to: string; why: string }[] }
@@ -137,4 +151,4 @@ export interface AdminWorkspace { workspaceId: Uuid | null; name: string; enable
 export interface AdminState { workspaces: AdminWorkspace[]; tickedAt: IsoTime | null; lastEventAt: IsoTime | null; waitUntil: IsoTime | null; waitWhy: string | null }
 /** `ok` null: not known, or not needed yet. */
 export interface AdminLine { ok: boolean | null; what: string; detail: string }
-export interface AdminStatus { lines: AdminLine[]; /** where Amazon sends what happened to each email */ eventsUrl: string }
+export interface AdminStatus { lines: AdminLine[]; /** where Amazon sends what happened to each email */ eventsUrl: string; /** can people connect their Canva? Nothing that's sent needs it, so it's never one of the lines */ canva?: AdminLine }

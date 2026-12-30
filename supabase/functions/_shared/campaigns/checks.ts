@@ -30,7 +30,9 @@ const quote = (s: string, n = 60): string => `“${cut(oneLine(s), n)}”`;
 const FIELD = /\{\{|\}\}|\*\||\|\*|%%|\{%|\$\{/;
 /** Only there on the computer it was made on. */
 const HERE = /^(?:https?:\/\/)?(?:localhost|127\.\d|0\.0\.0\.0|10\.\d+\.\d|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\[::1\])|^(?:file|blob|about|content):|^[a-z]:\\|^https?:\/\/[^/?#]*\.local(?:[:/?#]|$)/i;
-const MADE_UP = /(?:^|\.)(?:example\.(?:com|org|net)|your-?(?:domain|web-?site|site|company|brand|business|store|shop|name|link|url|page)\.(?:com|co|co\.uk|org|net|io)|(?:via\.)?placeholder\.com|placehold\.(?:co|it)|dummyimage\.com|picsum\.photos)$/i;
+const MADE_UP = /(?:^|\.)(?:example\.(?:com|org|net)|your-?(?:domain|web-?site|site|company|brand|business|store|shop|name|link|url|page)\.(?:com|co|co\.uk|org|net|io)|(?:via\.)?placeholder\.com|placehold\.(?:co|it)|dummyimage\.com|picsum\.photos|reallygreatsite\.com)$/i;
+/** Canva's own names, and any other that begins with it: nobody says how long a picture stays there. (Not "canvases", which people sell, nor a name that only has those letters in the middle.) */
+const CANVA = /(?:^|[.-])canva(?!s)/i;
 const SHORT = /^(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|ow\.ly|is\.gd|buff\.ly|rebrand\.ly|cutt\.ly|shorturl\.at|rb\.gy|tiny\.cc|t\.ly)$/i;
 /** How other email tools send a click through their own counter: by the way the address is made, or a counter's name and a long code. */
 const COUNTED = [/\/(?:ls|wf|u|a|track|trk|tracking)\/click\/?\?/i, /\/(?:lt\.php|tn\.jsp)\?/i, /\/C?L0\/https?(?::|%3A)/i, /\/(?:e3t|e2t|Ctc)\/[\w*+-]{8,}/, /\/(?:tr|mk)\/cl\//i, /\/c\/eJ[\w-]{40,}/, /\/e\/c\/eyJ[\w-]{20,}/, /^https?:\/\/click\.[^/]+\/\?qs=/i, /^https?:\/\/(?:[\w-]+\.)*(?:clicks?|c?trk|tracking|email-?links?)\.[^/]+\/.*[\w~%*+-]{40,}/i];
@@ -41,56 +43,78 @@ const LEAVES = /\bunsub(?:scri|s?\b|[^a-z])|\bopt(?:ing|ed)?[\s_-]?(?:me[\s_-])?
 const ONE_THING = /\bopt(?:ing|ed)?[\s_-]?out of (?!(?:all|any|every|our|your|these|this|the|future|further|more|marketing|promotional|receiving|getting|hearing|being|e-?mails?|mail|news|newsletters?|updates|messages|communications?)\b)/i;
 /** "Test email", "[DRAFT] January", "Testing 2"; not "Test-drive our classes". */
 const UNFINISHED = /^\W*(?:this is a )?(?:test(?:ing)?|draft)(?:\s+(?:e-?mail|campaign|newsletter|\d+))*\s*(?:[:\])]|[-–](?!\w)|$)|^\W*copy of\b|lorem ipsum/i;
+/** What people read says that this is the way to stop getting these. */
+export const wantsOut = (words: string): boolean => LEAVES.test(words.replace(ONE_THING, ""));
 
 type LinkKind = "nowhere" | "field" | "here" | "bad" | "made_up" | "counted" | "somebodys" | "leaves" | "one_thing" | "plain" | "short";
 /** What's wrong with a link, if anything. `words`: what people see it as. */
-function linkTrouble(raw: string, words: string): LinkKind | null {
+export function linkTrouble(raw: string, words: string): LinkKind | null {
   const s = raw.trim();
   if (!s || s === "#") return "nowhere";
-  if (LEAVES.test(words.replace(ONE_THING, "")) || LEAVES.test(s)) return "leaves";
+  if (wantsOut(words) || LEAVES.test(s)) return "leaves";
   if (FIELD.test(s)) return "field";
   if (HERE.test(s)) return "here";
   const to = addressOf(s);
   if (!to) return "bad";
-  if (!/^https?:/i.test(to)) return null;
+  if (!/^https?:/i.test(to)) return /@reallygreatsite\.com\b/i.test(to) ? "made_up" : null;
   const u = new URL(to), host = u.hostname.replace(/^www\./, "");
   return SOMEBODYS.test(to) ? "somebodys" : COUNTED.some((x) => x.test(to)) ? "counted" : MADE_UP.test(host) ? "made_up" : ONE_THING.test(words) ? "one_thing" : SHORT.test(host) ? "short" : u.protocol === "http:" ? "plain" : null;
 }
-type PicKind = "missing" | "inside" | "pic_field" | "away" | "pic_made_up" | "drawing" | "webp" | "odd";
+type PicKind = "missing" | "inside" | "pic_field" | "away" | "canva" | "pic_made_up" | "drawing" | "webp" | "odd";
 function pictureTrouble(raw: string): PicKind | null {
   const s = raw.trim(), kind = /\.(svgz?|webp|avif|heic|tiff?|bmp)(?:[?#]|$)/i.exec(s)?.[1].toLowerCase();
   if (!s) return "missing";
   if (/^data:/i.test(s)) return "inside";
   if (FIELD.test(s)) return "pic_field";
   if (HERE.test(s) || !/^(?:https?:)?\/\/[^/]+\.[^/]/i.test(s)) return "away";
-  try { if (MADE_UP.test(new URL(s, "https://a.example").hostname)) return "pic_made_up"; } catch { return "away"; }
+  try { const { hostname } = new URL(s, "https://a.example"); if (CANVA.test(hostname)) return "canva"; if (MADE_UP.test(hostname)) return "pic_made_up"; } catch { return "away"; }
   return !kind ? null : kind.startsWith("svg") ? "drawing" : kind === "webp" ? "webp" : "odd";
 }
-/** One of a kind, by name; or several at once. `it`: "The link “Prices” (line 40)"; `x`: its address; `at`: " (lines 12, 40 and 3 more)". */
-interface Say { level: Level; one(it: string, x: string): string; many(n: string, at: string): string }
+/** One of a kind, by name; or several at once. `it`: "The link “Prices” (line 40)"; `x`: its address; `at`: " (lines 12, 40 and 3 more)". `box`: "To finish" asks for it (`toFinish` in mailFile.ts lists the same ones). */
+interface Say { level: Level; box?: true; one(it: string, x: string): string; many(n: string, at: string): string }
 const LINKS: Record<LinkKind, Say> = {
-  nowhere: { level: "stop", one: (it) => `${it} doesn’t go anywhere yet. Give it an address.`, many: (n, at) => `${n} links don’t go anywhere yet${at}. Give each of them an address.` },
-  field: { level: "stop", one: (it, x) => `${it} has a field in its address, ${x}. An address has to be the same for everybody, so write it out in full.`, many: (n, at) => `${n} links have a field in their address${at}. An address has to be the same for everybody, so write each out in full.` },
-  here: { level: "stop", one: (it, x) => `${it} goes to ${x}, which only works on the computer it was made on. Put in the page’s address on the web.`, many: (n, at) => `${n} links only work on the computer they were made on${at}. Put in each page’s address on the web.` },
-  bad: { level: "stop", one: (it, x) => `${it} goes to ${x}, which isn’t a whole address. It should start with https://.`, many: (n, at) => `${n} links aren’t whole addresses${at}. Each should start with https://.` },
-  made_up: { level: "stop", one: (it, x) => `${it} goes to ${x}, which is only an example. Put the real address in.`, many: (n, at) => `${n} links go to example addresses${at}. Put the real ones in.` },
-  counted: { level: "stop", one: (it) => `${it} still goes through the platform this was made in, which counts who presses it and can stop working at any time. Put in the page’s own address.`, many: (n, at) => `${n} links still go through the platform this was made in${at}, and stop working when that does. Put in each page’s own address.` },
-  somebodys: { level: "stop", one: (it) => `${it} was copied out of an email that somebody got, so it’s tied to that person. Put in the page’s own address.`, many: (n, at) => `${n} links were copied out of an email that somebody got${at}, so they’re tied to that person. Put in each page’s own address.` },
+  nowhere: { level: "stop", box: true, one: (it) => `${it} doesn’t go anywhere yet. Give it an address.`, many: (n, at) => `${n} links don’t go anywhere yet${at}. Give each of them an address.` },
+  field: { level: "stop", box: true, one: (it, x) => `${it} has a field in its address, ${x}. An address has to be the same for everybody, so write it out in full.`, many: (n, at) => `${n} links have a field in their address${at}. An address has to be the same for everybody, so write each out in full.` },
+  here: { level: "stop", box: true, one: (it, x) => `${it} goes to ${x}, which only works on the computer it was made on. Put in the page’s address on the web.`, many: (n, at) => `${n} links only work on the computer they were made on${at}. Put in each page’s address on the web.` },
+  bad: { level: "stop", box: true, one: (it, x) => `${it} goes to ${x}, which isn’t a whole address. It should start with https://.`, many: (n, at) => `${n} links aren’t whole addresses${at}. Each should start with https://.` },
+  made_up: { level: "stop", box: true, one: (it, x) => `${it} goes to ${x}, which is only an example. Put the real address in.`, many: (n, at) => `${n} links go to example addresses${at}. Put the real ones in.` },
+  counted: { level: "stop", box: true, one: (it) => `${it} still goes through the platform this was made in, which counts who presses it and can stop working at any time. Put in the page’s own address.`, many: (n, at) => `${n} links still go through the platform this was made in${at}, and stop working when that does. Put in each page’s own address.` },
+  somebodys: { level: "stop", box: true, one: (it) => `${it} was copied out of an email that somebody got, so it’s tied to that person. Put in the page’s own address.`, many: (n, at) => `${n} links were copied out of an email that somebody got${at}, so they’re tied to that person. Put in each page’s own address.` },
   leaves: { level: "stop", one: (it) => `${it} isn’t our way to unsubscribe, so nobody who used it would be taken off. Take it out: there’s one at the bottom of every email.`, many: (n, at) => `${n} links to unsubscribe aren’t ours${at}, so nobody who used them would be taken off. Take them out: there’s one at the bottom of every email.` },
   one_thing: { level: "warn", one: (it) => `${it} goes to a page of your own, so nobody who uses it is taken off anything here. Make sure somebody does that, or take it out.`, many: (n, at) => `${n} links to opt out go to pages of your own${at}, so nobody who uses them is taken off anything here. Make sure somebody does that, or take them out.` },
   plain: { level: "warn", one: (it) => `${it} goes to an address that starts http://, and browsers warn people off those. Use https:// if the page has it.`, many: (n, at) => `${n} links start http://${at}, and browsers warn people off those. Use https:// where the page has it.` },
   short: { level: "warn", one: (it, x) => `${it} goes through a short address, ${x}, which hides where it leads. Spam filters mistrust those, so use the whole one.`, many: (n, at) => `${n} links go through short addresses${at}, which hide where they lead. Spam filters mistrust those, so use the whole ones.` },
 };
+const FROM_CANVA = "In Canva, choose Share, then Download, then HTML and images, and drop that file in here.";
+const atCanva = (instead: string): Say => ({ level: "stop", one: (it) => `${it} is still at Canva, and may not stay there for long. ${instead}`, many: (n, at) => `${n} pictures are still at Canva${at}, and may not stay there for long. ${instead}` });
 const PICTURES: Record<PicKind | "words", Say> = {
   missing: { level: "warn", one: (it) => `${it} has no address, so nothing shows there. Give it one, or take it out.`, many: (n, at) => `${n} pictures have no address${at}, so nothing shows there. Give each one, or take them out.` },
   inside: { level: "stop", one: (it) => `${it} is written into the email itself, and most mail apps don’t show those. Put it on the web and use its address.`, many: (n, at) => `${n} pictures are written into the email itself${at}, and most mail apps don’t show those. Put them on the web and use their addresses.` },
   pic_field: { level: "stop", one: (it, x) => `${it} has a field in its address, ${x}. A picture has to be the same for everybody, so write its address in full.`, many: (n, at) => `${n} pictures have a field in their address${at}. A picture has to be the same for everybody, so write each address in full.` },
   away: { level: "stop", one: (it, x) => `${it} is at ${x}, which is only there on the computer it was made on. Put it on the web and use its whole address.`, many: (n, at) => `${n} pictures are only there on the computer they were made on${at}. Put them on the web and use their whole addresses.` },
+  canva: atCanva(FROM_CANVA),
   pic_made_up: { level: "stop", one: (it, x) => `${it} is only a stand-in, from ${x}. Put the real one in.`, many: (n, at) => `${n} pictures are only stand-ins${at}. Put the real ones in.` },
   drawing: { level: "warn", one: (it) => `${it} is an SVG, which Gmail and Outlook don’t show. Use a PNG instead.`, many: (n, at) => `${n} pictures are SVGs${at}, which Gmail and Outlook don’t show. Use PNGs instead.` },
   webp: { level: "warn", one: (it) => `${it} is a WebP, which Outlook on Windows doesn’t show. Use a JPEG or a PNG instead.`, many: (n, at) => `${n} pictures are WebPs${at}, which Outlook on Windows doesn’t show. Use JPEGs or PNGs instead.` },
   odd: { level: "warn", one: (it) => `${it} is of a kind that many mail apps don’t show. Use a JPEG or a PNG instead.`, many: (n, at) => `${n} pictures are of a kind that many mail apps don’t show${at}. Use JPEGs or PNGs instead.` },
-  words: { level: "warn", one: (it) => `${it} has no words to stand in for it. Many mail apps hide pictures at first, and not everybody can see them, so say what it shows.`, many: (n, at) => `${n} pictures have no words to stand in for them${at}. Many mail apps hide pictures at first, and not everybody can see them, so say what each shows.` },
+  words: { level: "warn", box: true, one: (it) => `${it} has no words to stand in for it. Many mail apps hide pictures at first, and not everybody can see them, so say what it shows.`, many: (n, at) => `${n} pictures have no words to stand in for them${at}. Many mail apps hide pictures at first, and not everybody can see them, so say what each shows.` },
+};
+/** One that's only behind something: the email can do without it. */
+const behind = (s: Say): Say => ({ ...s, level: "warn", many: (n, at) => s.many(`${n} background`, at) });
+/** Nothing's been said of a picture: no words, or only what Canva and others put there by themselves, "Image" or the file's name. (`alt=""` says it's there to look nice.) */
+export const unsaid = (alt: string | null): boolean => alt === null || /^(?:image|img|picture|photo)[\s_-]*\d*$|^\S.*\.(?:png|jpe?g|gif|webp)$/i.test(alt.trim());
+
+/** What stands in Canva's templates for people to write over: an address, a phone number, a website. */
+const SAMPLES = /\b123 Anywhere\b(?: (?:St(?:reet)?|R(?:oa)?d|Ave(?:nue)?)\b\.?)?(?:,? Any City\b)?(?:,? (?:ST|State)\b)?(?:,? 12345\b)?|\bAny City,? (?:ST|State),? 12345\b|(?:\+1[ .-]?)?(?:\(|\+|\b)123\)?[ .-]{1,2}456[ .-]7890\b|(?:www\.|[\w.+-]{1,64}@|@)??reallygreatsite(?:\.com)?/gi;
+/** Those that are in some words, as they stand there, each once. */
+export function samplesIn(words: string): string[] {
+  const once = new Map<string, string>();
+  for (const [x] of words.replace(/\s+/g, " ").matchAll(SAMPLES)) { const key = x.toLowerCase().replace(/[^a-z\d]/g, ""); if (!once.has(key)) once.set(key, x); }
+  return [...once.values()];
+}
+const sampleWords = (all: string[]): string => {
+  const rest = all.map((x) => quote(x)), last = rest.pop();
+  return rest.length ? `${rest.join(", ")} and ${last} are samples that came with the template. Put your own there, or take them out.` : `${last} is a sample that came with the template. Put your own there, or take it out.`;
 };
 
 /** Which line something is on, in what was pasted. The clean copy has the same things in the same order, so each is looked for after the last. */
@@ -99,7 +123,7 @@ function linesOf(source: string): (...looks: string[]) => number | null {
   for (let i = s.indexOf("\n"); i >= 0; i = s.indexOf("\n", i + 1)) starts.push(i + 1);
   let from = 0;
   return (...looks) => {
-    if (starts.length < 4) return null;                                       // (all on one line: saying which is no help)
+    if (starts.length < 4 || s.startsWith("<!-- kanbo-from ")) return null;   // (all on one line, or an email that came in whole, which they see as an email and not as code: saying which is no help)
     for (const x of looks) {
       if (!x) continue;
       let at = s.indexOf(x, from);
@@ -119,16 +143,18 @@ function placesOf(lines: (number | null)[]): string {
   const shown = all.slice(0, all.length > 4 ? 3 : 4), last = all.length > shown.length ? `${num(all.length - shown.length)} more` : shown.length > 1 ? String(shown.pop()) : "";
   return ` (line${all.length > 1 ? "s" : ""} ${shown.join(", ")}${last ? ` and ${last}` : ""})`;
 }
-/** Things that are wrong in the same way, said once. */
+/** Things that are wrong in the same way, said once. `x`: its address, all of it (what's shown is cut, and long ones start alike). */
 class Found {
-  private all = new Map<string, { say: Say; blockId?: string; list: { it: string; x: string; line: number | null }[] }>();
+  private all = new Map<string, { say: Say; blockId?: string; list: { it: string; x: string; line: number | null }[] }>(); private told = new Set<string>();
   add(key: string, say: Say, it: string, x = "", o: { blockId?: string; line?: number | null } = {}): void {
     const k = `${key} ${o.blockId ?? ""}`, was = this.all.get(k) ?? { say, blockId: o.blockId, list: [] };
-    was.list.push({ it, x, line: o.line ?? null }); this.all.set(k, was);
+    was.list.push({ it, x, line: o.line ?? null }); this.all.set(k, was); this.told.add(k + x);
   }
-  has = (key: string, x: string): boolean => !!this.all.get(`${key} `)?.list.some((y) => y.x === x);
+  has = (key: string, x?: string): boolean => (x === undefined ? this.all.has(`${key} `) : this.told.has(`${key} ${x}`));
+  /** Whether these words have been named already, as those of the one thing that's wrong in this way. */
+  names = (key: string, x: string, blockId?: string): boolean => { const list = this.all.get(`${key} ${blockId ?? ""}`)?.list; return list?.length === 1 && list[0].it.toLowerCase().includes(x.toLowerCase()); };
   problems(): Problem[] {
-    return [...this.all.values()].map(({ say, blockId, list }) => ({ level: say.level, part: "design" as const, message: list.length === 1 ? say.one(`${list[0].it}${placesOf([list[0].line])}`, list[0].x) : say.many(num(list.length), placesOf(list.map((y) => y.line))), ...(blockId ? { blockId } : {}) }));
+    return [...this.all.values()].map(({ say, blockId, list }) => ({ level: say.level, part: "design" as const, message: list.length === 1 ? say.one(`${list[0].it}${placesOf([list[0].line])}`, quote(list[0].x)) : say.many(num(list.length), placesOf(list.map((y) => y.line))), ...(blockId ? { blockId } : say.box && { box: true }) }));
   }
 }
 
@@ -170,8 +196,9 @@ function designProblems(i: ContentIn): Problem[] {
   for (const { b, bg } of cellsOf(blocks, t.paper)) {
     const at = { blockId: b.id }, say = (level: Level, message: string) => out.push({ level, part: "design", message, ...at });
     const fields = (s: string | undefined, html = false) => { for (const x of fieldTrouble(s ?? "", i.fields, { html })) say("stop", x.say()); const open = leftOpen(html ? mailHtmlText(s ?? "") : s ?? "", i.fields); if (open) say("warn", open); };
-    const link = (to: string | undefined, words: string, it: string) => { const wrong = linkTrouble(to ?? "", words); if (wrong) found.add(wrong, LINKS[wrong], it, quote(to ?? ""), at); };
+    const link = (to: string | undefined, words: string, it: string) => { const wrong = linkTrouble(to ?? "", words); if (wrong) found.add(wrong, LINKS[wrong], it, to, at); };
     const madeUp = (words: string) => { const it = READY_MADE.exec(words)?.[0]; if (it) say("warn", `${quote(it, 40)} came with the ready-made email. Put your own there, or leave it if it’s right.`); };
+    const samples = (words: string) => { const all = samplesIn(words).filter((x) => !found.names("made_up", x, b.id)); if (all.length) say("warn", sampleWords(all)); };
     const faint = (ink: string | null, least: number) => { if (ink && contrast(ink, bg) < least) say("warn", `These words are hard to read on that colour. Choose a ${contrast("#ffffff", bg) > contrast("#000000", bg) ? "lighter" : "darker"} one for them.`); };
     switch (b.type) {
       case "heading": case "text": {
@@ -182,13 +209,14 @@ function designProblems(i: ContentIn): Problem[] {
         if (FILLER.test(words)) say("warn", "There’s still filler text here. Write your own words, or delete it.");
         madeUp(words); faint(hexOr(b.color, null), b.type === "heading" && b.size !== "s" ? 3 : 4.5);
         if (b.type === "text") for (const a of linksIn([...bitsOf(b.html ?? "")])) link(a.to, a.words, a.words ? `The link ${quote(a.words, 40)}` : "A link");
+        samples(words);
         break;
       }
       case "button": {
         const label = oneLine(b.label);
         if (!label) { say("warn", "This button has no words on it, so it won’t show. Say what happens when it’s pressed, or delete it."); break; }
         letters += label.length;
-        fields(b.label); madeUp(label); link(b.url, label, `The button ${quote(label, 40)}`);
+        fields(b.label); madeUp(label); link(b.url, label, `The button ${quote(label, 40)}`); samples(label);
         const color = hexOr(b.color, null), ink = hexOr(b.ink, null);
         if (ink && contrast(ink, color ?? t.accent) < 3) say("warn", "The words on this button are hard to read. Choose another colour for them, or for the button.");
         else if (color && contrast(color, bg) < 1.15) say("warn", "This button is the same colour as what’s behind it, so it doesn’t look like one. Choose another colour.");
@@ -196,10 +224,11 @@ function designProblems(i: ContentIn): Problem[] {
       }
       case "image": {
         if (!b.url?.trim()) { say("warn", "There’s no picture here yet, so nothing shows. Add one, or delete this."); break; }
-        const wrong = pictureTrouble(b.url), inside = wrong === "inside" && i.demo && pictureOf(b.url);
+        // (a tall one is several, and one that's wrong is enough)
+        const trouble = (x: string) => { const is = pictureTrouble(x); return is === "inside" && i.demo && pictureOf(x) ? null : is; }, bad = [b.url, ...(Array.isArray(b.more) ? b.more.map((m) => String(m?.url ?? "")) : [])].find(trouble), wrong = bad === undefined ? null : trouble(bad);
         pictures++;
-        if (wrong && !inside) found.add(wrong, PICTURES[wrong], "This picture", quote(b.url), at);
-        else if (!oneLine(b.alt)) found.add("words", PICTURES.words, "This picture", "", at);
+        if (wrong) found.add(wrong, wrong === "canva" ? atCanva("In Canva, choose Share, then Download, and put that file here instead.") : PICTURES[wrong], "This picture", bad, at);
+        else if (!oneLine(b.alt) || unsaid(b.alt)) found.add("words", PICTURES.words, "This picture", "", at);
         fields(b.alt);
         if (b.link?.trim()) link(b.link, "", "This picture’s link");
         break;
@@ -221,30 +250,33 @@ function designProblems(i: ContentIn): Problem[] {
   return [...out, ...found.problems()];
 }
 
-/** The links in some code, each with its words. Those with no address at all have been cleaned of one, unless they're a place to jump to. */
-function* linksIn(bits: readonly Bit[]): Generator<{ to: string; words: string; picture: boolean; bit: Bit }> {
+type Open = Extract<Bit, { t: "open" }>;
+/** The links in some code, each with its words. Those with no address at all have been cleaned of one, unless they're a place to jump to; and in one with nothing in it there's nothing to press. `outlook`: in a part only Outlook reads, where any tag can be one. */
+function* linksIn(bits: readonly Bit[], outlook = false): Generator<{ to: string; words: string; picture: boolean; bit: Open }> {
+  const isLink = (b: Bit): b is Open => b.t === "open" && (outlook ? attrOf(b.attrs, "href") !== null : b.name === "a" || b.name === "area");
   for (let i = 0; i < bits.length; i++) {
     const b = bits[i];
-    if (b.t !== "open" || (b.name !== "a" && b.name !== "area")) continue;
+    if (!isLink(b)) continue;
     const to = attrOf(b.attrs, "href");
     let words = "", picture = false;
-    if (b.name === "a") for (let j = i + 1; j < bits.length; j++) {
+    if (b.name !== "area") for (let j = i + 1; j < bits.length; j++) {
       const x = bits[j];
-      if ((x.t === "close" || x.t === "open") && x.name === "a") break;
-      if (x.t === "text") words += decodeHtml(x.raw); else if (x.t === "open" && x.name === "img") { picture = true; words += ` ${attrOf(x.attrs, "alt") ?? ""} `; }
+      if ((x.t === "close" && x.name === b.name) || (isLink(x) && x.name !== "area")) break;
+      if (x.t === "text") words += decodeHtml(x.raw); else if (x.t === "open" && x.name === "img") { const alt = attrOf(x.attrs, "alt"); picture = true; if (!unsaid(alt)) words += ` ${alt} `; }
     }
     words = oneLine(words);
-    if (to === null && (attrOf(b.attrs, "name") !== null || attrOf(b.attrs, "id") !== null || (!words && !picture))) continue;
+    if (to === null && (attrOf(b.attrs, "name") !== null || attrOf(b.attrs, "id") !== null)) continue;
+    if (!words && !picture && (to === null || (b.name === "a" && !outlook && /^\s*#?\s*$/.test(to)))) continue;
     yield { to: to ?? "", words, picture, bit: b };
   }
 }
-/** What makes Gmail throw a whole style sheet away, and what to write instead. */
-const SHEET: [RegExp, string][] = [
-  [/@media[^{]*\([^()]*[<>][^()]*\)/i, "Write the width the old way, as in (min-width: 500px)."],
-  [/\b(?:rgb|hsl)a?\([^(){};]*\/[^(){};]*\)/i, "Write its colours with commas, as in rgba(0, 0, 0, 0.5)."],
+/** What makes Gmail throw a whole style sheet away, and what to write instead. (Nothing here goes over the same letters twice: a sheet can be a million of them) */
+const SHEET: [{ test(css: string): boolean }, string][] = [
+  [{ test: (css) => (css.match(/@media[^{]*/gi) ?? []).some((x) => /\([^()<>]*[<>][^()]*\)/.test(x)) }, "Write the width the old way, as in (min-width: 500px)."],
+  [/\b(?:rgb|hsl)a?\([^(){};/]*\/[^(){};]*\)/i, "Write its colours with commas, as in rgba(0, 0, 0, 0.5)."],
   [/\b(?:ok)?l(?:ab|ch)\(|\bcolor-mix\(/i, "Write its colours as numbers, as in #1d4ed8."],
   [/:(?:is|where)\(/i, "Write each selector out, without :is()."],
-  [/:not\([^()]*,[^()]*\)/i, "Write :not(.a):not(.b), with one in each."],
+  [/:not\([^(),]*,[^()]*\)/i, "Write :not(.a):not(.b), with one in each."],
 ];
 function sheetTrouble(css: string): string | null {
   const s = css.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, " ").replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
@@ -253,35 +285,56 @@ function sheetTrouble(css: string): string | null {
   return SHEET.find(([x]) => x.test(s))?.[1] ?? (deep ? "There’s a { or a } missing in it." : null);
 }
 const SHEETS_MOST = 16_384;
+/** What's in a part that only Outlook reads. */
+const outlookBits = (b: Extract<Bit, { t: "comment" }>): Bit[] => [...bitsOf(b.inner.replace(/^\[if [^\]]*\]>/i, ""))];
+/** The pictures a style names, and those a `srcset` offers. */
+const urlsIn = (css: string): string[] => Array.from(css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"')]*))/gi), (m) => (m[1] ?? m[2] ?? m[3]).trim()).filter((x) => x && !x.startsWith("#"));
+const offered = (srcset: string): string[] => Array.from(srcset.matchAll(/(?:^|,)\s*([^\s,](?:\S*[^\s,])?)/g), (m) => m[1]);
+/** It isn't on the web, or isn't theirs. */
+const NOT_THERE = new Set<PicKind | null>(["away", "canva", "pic_made_up"]);
 function htmlProblems(i: ContentIn): Problem[] {
   const source = i.content.html ?? "", clean = cleanEmailHtml(source), html = clean.html, found = new Found(), out: Problem[] = [], line = linesOf(source), warn = (message: string) => out.push({ level: "warn", part: "design", message });
   const bits = [...bitsOf(html)], ids = new Set(bits.flatMap((b) => (b.t === "open" ? ["id", "name"].map((k) => attrOf(b.attrs, k)).filter((x) => x !== null) : [])));
   const nothing: Problem = { level: "stop", part: "design", message: "There’s nothing to read in that code. Paste the whole of the email’s HTML." };
   if (!source.trim()) return [{ ...nothing, message: "There’s no code here yet. Paste the email’s HTML, or go back to blocks." }];
   const raw = (b: Bit): string => (b.t === "whole" ? b.head : b.raw);
-  // links, and those only Outlook reads (they're the same ones again, unless they're wrong by themselves)
-  const link = (to: string, words: string, picture: boolean, b: Bit, again = false) => {
+  // links, and those only Outlook reads: they're the same ones again, by their words or their address, unless they're wrong by themselves
+  const inOutlook = linesOf(source);
+  const link = (to: string, words: string, picture: boolean, b: Bit, outlook = false) => {
     if (to.trim() === "{{unsubscribe}}" || (/^#./.test(to.trim()) && ids.has(to.trim().slice(1)))) return;
-    const wrong = /^#/.test(to.trim()) ? "nowhere" : linkTrouble(to, words), x = quote(to);
-    if (!wrong || (again && found.has(wrong, x))) return;
+    const wrong = /^#/.test(to.trim()) ? "nowhere" : linkTrouble(to, words), x = wrong === "nowhere" ? words.toLowerCase() : to;
+    if (!wrong || (outlook && (found.has(wrong, x) || (wrong === "nowhere" && !words && found.has(wrong))))) return;
     const say: Say = wrong === "leaves" ? { ...LINKS.leaves, one: (it) => `${it} isn’t our way to unsubscribe, so nobody who used it would be taken off. Make its address {{unsubscribe}}, or take it out: there’s one at the bottom of every email.` } : LINKS[wrong];
-    found.add(wrong, say, words ? `The link ${picture ? "on the picture " : ""}${quote(words, 40)}` : picture ? "The link on a picture" : "A link", x, { line: again ? null : line(raw(b), to && `"${to}"`, to.replace(/&/g, "&amp;")) });
+    // (one that has an address can be found by that)
+    const it = outlook ? (wrong === "nowhere" && words ? `The button ${quote(words, 40)} for Outlook on Windows` : "A link") : words ? `The link ${picture ? "on the picture " : ""}${quote(words, 40)}` : picture ? "The link on a picture" : "A link";
+    found.add(wrong, say, it, x, { line: (outlook ? inOutlook : line)(raw(b), to && `"${to}"`, to.replace(/&/g, "&amp;")) });
   };
   for (const a of linksIn(bits)) link(a.to, a.words, a.picture, a.bit);
-  for (const b of bits) if (b.t === "comment") for (const x of bitsOf(b.inner.replace(/^\[if [^\]]*\]>/i, ""))) if (x.t === "open") { const to = attrOf(x.attrs, "href"); if (to !== null) link(to, "", false, x, true); }
-  // pictures
-  const seen = linesOf(source);
+  for (const b of bits) if (b.t === "comment") for (const a of linksIn(outlookBits(b), true)) link(a.to, a.words, a.picture, a.bit, true);
+  // pictures, wherever a mail app looks for one. The same one is often there once for each kind of app: in a style, a `srcset` or a part for Outlook it's said only when it isn't on the web, and hasn't been said
+  const seen = linesOf(source), seenInOutlook = linesOf(source), BEHIND = "The picture behind part of it";
   let pictures = 0;
-  for (const b of bits) {
-    if (b.t !== "open") continue;
-    const back = attrOf(b.attrs, "background"), backWrong = back ? pictureTrouble(back) : null;
-    if (backWrong) found.add(backWrong, { ...PICTURES[backWrong], level: "warn" }, "The picture behind part of it", quote(back!), { line: seen(raw(b), back!) });
-    if (b.name !== "img") continue;
-    const src = attrOf(b.attrs, "src") ?? "", alt = attrOf(b.attrs, "alt"), wrong = pictureTrouble(src), it = alt?.trim() ? `The picture ${quote(alt, 40)}` : "A picture", where = { line: seen(raw(b), src) };
-    pictures++;
-    if (wrong) found.add(wrong, PICTURES[wrong], it, quote(src), where);
-    if (alt === null) found.add("words", PICTURES.words, "A picture", "", where);
-  }
+  const picturesOf = (b: Open, outlook: boolean) => {
+    const of = (name: string) => attrOf(b.attrs, name), src = of("src") ?? "", alt = of("alt"), isPicture = b.name === "img" && !outlook;
+    let at: number | null | undefined;
+    const line = (to: string) => (at === undefined ? (at = (outlook ? seenInOutlook : seen)(raw(b), to)) : at);
+    const picture = (to: string, it: string, back: boolean, again: boolean): PicKind | null => {
+      const wrong = pictureTrouble(to);
+      if (!wrong || (again && (!NOT_THERE.has(wrong) || found.has(wrong, to) || found.has(`behind ${wrong}`, to)))) return wrong;
+      if (back && wrong !== "canva") found.add(`behind ${wrong}`, behind(PICTURES[wrong]), it, to, { line: line(to) }); else found.add(wrong, PICTURES[wrong], it, to, { line: line(to) });
+      return wrong;
+    };
+    if (isPicture) { pictures++; line(src); }
+    const back = of("background");
+    if (back) picture(back, BEHIND, true, outlook);
+    for (const to of [...(outlook && b.name === "v:fill" && src ? [src] : []), ...urlsIn(of("style") ?? "")]) picture(to, BEHIND, true, true);
+    if (outlook) { if (src && /^(?:img|v:image|v:imagedata)$/.test(b.name)) picture(src, "A picture for Outlook on Windows", false, true); return; }
+    const it = alt?.trim() && !unsaid(alt) ? `The picture ${quote(alt, 40)}` : "A picture", wrong = isPicture ? picture(src, it, false, false) : null;
+    if (!wrong && (isPicture || b.name === "source")) offered(of("srcset") ?? "").some((to) => NOT_THERE.has(picture(to, it, false, true)));
+    // (what's at Canva has to come in again anyway: it's asked then)
+    if (isPicture && unsaid(alt) && wrong !== "canva") found.add("words", PICTURES.words, "A picture", "", { line: line(src) });
+  };
+  for (const b of bits) { if (b.t === "open") picturesOf(b, false); else if (b.t === "comment") for (const x of outlookBits(b)) if (x.t === "open") picturesOf(x, true); }
   // fields: ours without words for when they're empty, unknown ones, and what another tool would have filled in
   const troubles = new Map<string, { what: string; say: (it: string) => string; lines: (number | null)[] }>(), spot = linesOf(source);
   const trouble = (key: string, what: string, say: (it: string) => string, line: number | null) => { const at = troubles.get(key) ?? { what, say, lines: [] }; at.lines.push(line); troubles.set(key, at); };
@@ -312,16 +365,22 @@ function htmlProblems(i: ContentIn): Problem[] {
     if (fix) warn(`Gmail throws away the whole style sheet${where}, because of something in it that it can’t read. ${fix}`);
     else if (body >= 0 && bits.indexOf(b) > body) warn(`The style sheet${where} is in the body, and Gmail only reads those in the <head>. Move it up there.`);
     if (/url\(\s*["']?(?!https?:|\/\/|data:|["')\s])/i.test(b.inner)) warn(`The style sheet${where} uses a picture that isn’t on the web, so it won’t show. Put it there and use its whole address.`);
+    for (const to of urlsIn(b.inner)) if (pictureTrouble(to) === "canva" && !/\.(?:woff2?|[ot]tf|eot)(?:[?#]|$)/i.test(to) && !found.has("canva", to)) found.add("canva", PICTURES.canva, "A picture in a style sheet", to, { line: sheetLine(to) });
   }
   if (long > SHEETS_MOST) warn(`Its style sheets are ${num(long)} letters long, and Gmail reads ${num(SHEETS_MOST)}. What’s after that is ignored, so take out what isn’t used.`);
   // code that was cut off
   const last = bitsOfSource(source);
   if (last) out.push({ level: "stop", part: "design", message: last });
+  // Canva's code for showing a design on a website: the cleaner takes the frame out, and a gap is left
+  const frame = /canva/i.test(source) && [...bitsOf(source)].find((b) => b.t === "whole" && b.name === "iframe" && pictureTrouble(attrOf(b.attrs, "src") ?? "") === "canva");
+  if (frame) out.push({ level: "stop", part: "design", message: `That’s Canva’s code for websites${placesOf([linesOf(source)(raw(frame))])}, and an email can’t show it. ${FROM_CANVA}` });
   const words = textOf(html, true).replace(/\s+/g, " ").trim();
   if (FILLER.test(words)) warn("There’s still filler text in it (“Lorem ipsum”). Put your own words there.");
   const open = leftOpen(words, i.fields, true);
   if (open) warn(open);
-  if (!words && !pictures) return [nothing, ...out];
+  const samples = samplesIn(words).filter((x) => !found.names("made_up", x));
+  if (samples.length) out.push({ level: "warn", part: "design", message: sampleWords(samples), box: true });
+  if (!words && !pictures && !frame) return [nothing, ...out];
   if (pictures && words.length < FEW) warn("It’s nearly all pictures, and many mail apps hide those until they’re asked for. Write the main thing in words as well.");
   return [...out, ...found.problems()];
 }
@@ -352,12 +411,15 @@ function sizeProblems(i: ContentIn): Problem[] {
   return size > 85 * KB ? say("warn", `It’s ${kb} KB. Gmail hides what comes after about 102, so there isn’t much room left.`) : [];
 }
 
+const UNREAD = "Kanbo can’t look through this email, so it can’t go out as it is. Take some of it out, or make it again more simply.";
 const kept: { key: string; out: Problem[] }[] = [];
 function insides(i: ContentIn): Problem[] {
   // (the page asks again whenever somebody is counted, and half a megabyte of code takes a moment)
   const key = i.content.html === null ? "" : JSON.stringify([i.content.html, i.look, i.fields]), was = key && kept.find((k) => k.key === key);
   if (was) return was.out;
-  const out = i.content.html !== null && i.content.html !== undefined ? htmlProblems(i) : designProblems(i), all = [...out, ...sizeProblems(i)];
+  let all: Problem[];
+  // (what can't be looked through can't be sent either: no answer isn't a yes)
+  try { all = [...(i.content.html !== null && i.content.html !== undefined ? htmlProblems(i) : designProblems(i)), ...sizeProblems(i)]; } catch (e) { console.error("campaigns: an email couldn't be looked through", e instanceof Error ? e.name : ""); all = [{ level: "stop", part: "design", message: UNREAD }]; }
   if (key) { kept.unshift({ key, out: all }); kept.length = Math.min(kept.length, 2); }
   return all;
 }

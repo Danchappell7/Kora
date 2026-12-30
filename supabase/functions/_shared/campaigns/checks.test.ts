@@ -18,6 +18,11 @@ const FULL = "<p>Three new classes start on Monday, and there’s room in all of
 const pasted = (html: string): Problem[] => check({ campaign: { design: null, html } });
 
 it("says nothing about one that's ready, made of blocks or pasted in", () => { expect(check()).toEqual([]); expect(pasted(`${FULL}<a href="https://northwind.co.uk/x">See it</a><img src="${PIC}" alt="">`)).toEqual([]); });
+it("one that can't be looked through is stopped: no answer isn't a yes", () => {
+  const broken = { v: 1 as const, get blocks(): Block[] { throw new RangeError("Invalid string length"); } };
+  expect(said(check({ campaign: { design: broken } }))).toEqual(["stop design: Kanbo can’t look through this email, so it can’t go out as it is. Take some of it out, or make it again more simply."]);
+  expect(said(pasted(`${FULL}${"<ol><li>".repeat(100_000)}x`))).toEqual([expect.stringMatching(/^stop design: It’s [\d,]+ KB, which is more than can be sent\./)]);
+});
 it("says nothing about how many while that isn't known", () => { expect(check({ count: null })).toEqual([]); });
 
 describe("who it's from", () => {
@@ -135,11 +140,121 @@ describe("pasted HTML", () => {
   });
   it("a tag of theirs that was turned into ours is named as they wrote it, or they'd never find it", () => { expect(said(pasted(`${FULL}<p>Dear *|LNAME|*</p>`))).toEqual(["stop design: “*|LNAME|*” leaves a gap for anybody who hasn’t got one. Say what to write instead, as in {{last_name|your words}}."]); });
   it("our own unsubscribe link, a jump inside the email and one to write or ring are links like any other", () => { expect(pasted(`${FULL}<a href="{{unsubscribe}}">Unsubscribe</a><a href="*|UNSUB|*">Unsubscribe here</a><a href="#top">Up</a><a name="top"></a><a href="mailto:a@b.co.uk">Ask</a><a href="tel:+441234567890">Ring</a>`)).toEqual([]); expect(pasted(`${FULL}<a href="#gone">Up</a>`)[0].message).toContain("doesn’t go anywhere yet"); });
+  it("in a link with nothing in it there's nothing to press, so it can go nowhere", () => {
+    expect(pasted(`${FULL}<a href=""></a><a href="#"> &nbsp;<b></b></a>`)).toEqual([]);
+    // (a picture is something, and so is an area of one, and what Outlook draws)
+    for (const x of [`<a href="#"><img src="${PIC}" alt="Our hall"></a>`, '<map><area href="#"></map>', '<!--[if mso]><v:rect href="#"/><![endif]-->']) expect(said(pasted(FULL + x)), x).toEqual([expect.stringMatching(/^stop design: .* doesn’t go anywhere yet/)]);
+  });
   it("what only Outlook reads is looked at too, and not said twice", () => {
     const pair = (a: string, b: string) => `${FULL}<!--[if mso]><v:rect href="${a}"><center>Go</center></v:rect><![endif]--><!--[if !mso]><!--><a href="${b}">Go</a><!--<![endif]-->`;
     expect(pasted(pair("https://northwind.co.uk/x", "https://northwind.co.uk/x"))).toEqual([]); expect(pasted(pair("book.html", "book.html"))).toHaveLength(1); expect(said(pasted(pair("book.html", "https://northwind.co.uk/x")))).toEqual(["stop design: A link goes to “book.html”, which isn’t a whole address. It should start with https://."]);
   });
   it("a style sheet full of comments that never end takes a moment, not minutes", () => { const from = performance.now(); pasted(`${FULL}<style>${"/* x ".repeat(100_000)}</style>`); expect(performance.now() - from).toBeLessThan(5_000); });
+});
+
+describe("a picture that isn't on the web", () => {
+  const ON_IT = "which is only there on the computer it was made on. Put it on the web and use its whole address.";
+  const behind = (x: string) => `warn design: The picture behind part of it is at “${x}”, ${ON_IT}`, cell = (attrs: string, inside = "x") => `${FULL}<table><tr><td ${attrs}>${inside}</td></tr></table>`;
+  it("stops it when it's there to be seen, whatever's wrong behind something before it", () => {
+    expect(said(pasted(cell('background="bg.png"', '<img src="img/p.png" alt="Ada">')))).toEqual([`stop design: The picture “Ada” is at “img/p.png”, ${ON_IT}`, behind("bg.png")]);
+    expect(said(pasted(cell('background="one.png"', '<b style="background:url(two.png)">x</b>')))).toEqual(["warn design: 2 background pictures are only there on the computer they were made on. Put them on the web and use their whole addresses."]);
+  });
+  it.each([
+    [cell("style=\"color:red;background:#fff url('bg.png') no-repeat\""), behind("bg.png")], [cell('style="background-image:url(&quot;images/a b.png&quot;)"'), behind("images/a b.png")],
+    [`${FULL}<!--[if gte mso 9]><v:rect fill="true"><v:fill type="tile" src="bg.png"/></v:rect><![endif]-->`, behind("bg.png")], [`${FULL}<!--[if mso]><table background="bg.png"><tr><td></td></tr></table><![endif]-->`, behind("bg.png")],
+    [`${FULL}<img src="${PIC}" srcset="${PIC} 1x, img/p@2x.png 2x" alt="Ada">`, `stop design: The picture “Ada” is at “img/p@2x.png”, ${ON_IT}`], [`${FULL}<picture><source srcset="img/small.png" media="(max-width:600px)"><img src="${PIC}" alt="Ada"></picture>`, `stop design: A picture is at “img/small.png”, ${ON_IT}`],
+    ...['<v:image src="img/p.png"/>', '<v:shape><v:imagedata src="img/p.png"/></v:shape>', '<img src="img/p.png">'].map((x) => [`${FULL}<!--[if mso]>${x}<![endif]-->`, `stop design: A picture for Outlook on Windows is at “img/p.png”, ${ON_IT}`]),
+  ])("is noticed wherever a mail app looks for one: %s", (html, words) => { expect(said(pasted(html))).toEqual([words]); });
+  it("is said once, however many times it's there for different mail apps", () => {
+    expect(said(pasted(cell('background="bg.png" style="background-image:url(bg.png)"', '<!--[if mso]><v:rect fill="true"><v:fill src="bg.png"/></v:rect><![endif]-->x')))).toEqual([behind("bg.png")]);
+    expect(said(pasted(`${FULL}<img src="p.png" srcset="p.png 1x, p2.png 2x" alt="Ada"><!--[if mso]><v:image src="p.png"/><![endif]-->`))).toEqual([`stop design: The picture “Ada” is at “p.png”, ${ON_IT}`]);
+  });
+  it("two whose long addresses only differ at the end are two", () => {
+    const long = (n: number) => `pictures/${"of-the-big-studio-".repeat(6)}${n}.png`;
+    expect(said(pasted(`${FULL}<b style="background:url(${long(1)})">x</b><b style="background:url(${long(2)})">x</b><b style="background:url(${long(1)})">x</b>`))).toEqual(["warn design: 2 background pictures are only there on the computer they were made on. Put them on the web and use their whole addresses."]);
+    expect(said(pasted(cell(`background="${long(1)}"`)))).toEqual([behind("pictures/of-the-big-studio-of-the-big-studio-of-the-big-stu…")]);
+  });
+  it("says which line it's on in Outlook's part too", () => { expect(said(pasted(`${FULL}\n<!--[if mso]>\n<v:rect>\n<v:fill src="bg.png"/>\n</v:rect>\n<![endif]-->`))).toEqual([behind("bg.png").replace("part of it", "part of it (line 4)")]); });
+  it("one that is on the web is fine in all of those places, and so is a style that names none", () => {
+    expect(pasted(cell(`background="${PIC}" style="background:url(${PIC});filter:url(#soft)"`, `<!--[if mso]><v:rect><v:fill src="${PIC}"/></v:rect><v:image src="${PIC}"/><![endif]--><img src="${PIC}" srcset="${PIC}?w=1,h=2 1x,${PIC}?w=2 2x, //pics.northwind.co.uk/3.jpg 3x" alt="Ada">`))).toEqual([]);
+    expect(pasted(cell('style="background:url(data:image/png;base64,iVBORw0KGgo=)"'))).toEqual([]);
+  });
+});
+
+describe("what comes from Canva", () => {
+  const FILE = "In Canva, choose Share, then Download, then HTML and images, and drop that file in here.", STILL = (it: string) => `stop design: ${it} still at Canva, and may not stay there for long. ${FILE}`;
+  it.each(["https://media.canva.com/x/p.png", "https://export-download.canva.com/p.png?X=1", "//document-export.canva.com/p.png", "https://northwind.my.canva.site/p.png", "https://canva-mail.s3.amazonaws.com/p.png"])("a picture that's still there stops it, and says what to do instead: %s", (at) => {
+    expect(said(pasted(`${FULL}<img src="${at}" alt="Ada">`))).toEqual([STILL("The picture “Ada” is")]); expect(said(pasted(`${FULL}<img src="${at}">`))).toEqual([STILL("A picture is")]);
+  });
+  it("and so it does behind something, in a style sheet and for Outlook, all in one line", () => {
+    const at = (n: number) => `https://media.canva.com/${n}.png`;
+    expect(said(pasted(`${FULL}<table background="${at(1)}"><tr><td style="background:url(${at(2)})"><img src="${PIC}" srcset="${at(3)} 2x" alt="Ada"><!--[if mso]><v:fill src="${at(4)}"/><![endif]--></td></tr></table>`))).toEqual([STILL("4 pictures are")]);
+    expect(said(pasted(`<style>@font-face{font-family:x;src:url(https://font-public.canva.com/x.woff2)} .a{background:url(${at(5)})}</style>${FULL}`))).toEqual([STILL("A picture in a style sheet is")]);
+  });
+  it("in a picture block it says what to do with one picture, also when it's the rest of a tall one", () => {
+    const words = "stop design: This picture is still at Canva, and may not stay there for long. In Canva, choose Share, then Download, and put that file here instead.", pic = (url: string, more?: string): Block => ({ id: "p", type: "image", url, alt: "Ada", ...(more !== undefined ? { more: [{ url: PIC, w: 1200, h: 900 }, { url: more, w: 1200, h: 900 }] } : {}) });
+    for (const b of [pic("https://media.canva.com/p.png"), pic(PIC, "https://media.canva.com/p.png")]) { const all = blocks(TEXT, b); expect(said(all)).toEqual([words]); expect(all[0].blockId).toBe("p"); }
+    expect(blocks(TEXT, pic(PIC, PIC))).toEqual([]); expect(said(blocks(TEXT, pic(PIC, "")))).toEqual(["warn design: This picture has no address, so nothing shows there. Give it one, or take it out."]);
+  });
+  it("in the demo a tall picture's pieces are inside their own addresses, and that's fine there", () => {
+    const content = { ...GOOD.campaign, design: { v: 1 as const, blocks: [TEXT, { id: "p", type: "image", url: "data:image/png;base64,iVBORw0KGgo=", alt: "Ada", more: [{ url: "data:image/jpeg;base64,/9j/4AAQSkY=", w: 1200, h: 900 }] } as Block] } };
+    expect(checkContent({ content, look: BRAND, fields: FIELDS, demo: true })).toEqual([]); expect(checkContent({ content, look: BRAND, fields: FIELDS })).toHaveLength(1);
+  });
+  it("a link to a design or a website there is a link like any other, and other names with those letters in them aren't Canva", () => {
+    expect(pasted(`${FULL}<a href="https://www.canva.com/design/DAFexample01/x/view">The programme</a><a href="https://northwind.my.canva.site/menu">The menu</a><img src="https://www.canvasprints.example/p.png" alt="Ada"><img src="https://americanvalues.example/p.png" alt="Ada">`)).toEqual([]);
+  });
+  it("its code for websites is no email: it says so, and what to do instead", () => {
+    const frame = '<div style="position:relative">\n<iframe loading="lazy"\n src="https://www.canva.com/design/DAFexample01/x/view?embed" allowfullscreen></iframe>\n</div>', words = (at = "") => `stop design: That’s Canva’s code for websites${at}, and an email can’t show it. ${FILE}`;
+    expect(said(pasted(`${frame}\n<a href="https://www.canva.com/design/DAFexample01/x/view">January news</a> by Ada`))).toEqual([words(" (line 2)")]); expect(said(pasted(frame.replace(/\n/g, " ")))).toEqual([words()]); expect(said(pasted(`${FULL}${frame.replace(/\n/g, " ")}`))).toEqual([words()]);
+    expect(pasted(`${FULL}<iframe src="https://film.northwind.co.uk/x"></iframe><a href="https://www.canva.com/x">Canva</a>`)).toEqual([]);
+  });
+  it.each(["Image", " image ", "IMAGE 2", "img_1", "Photo", "january-news.png"])("%j says nothing of a picture, so it counts as no words", (alt) => {
+    const words = "has no words to stand in for it. Many mail apps hide pictures at first, and not everybody can see them, so say what it shows.";
+    expect(said(pasted(`${FULL}<img src="${PIC}" alt="${alt}">`))).toEqual([`warn design: A picture ${words}`]); expect(said(blocks(TEXT, { id: "p", type: "image", url: PIC, alt }))).toEqual([`warn design: This picture ${words}`]);
+    // (nor is it a name to find one by)
+    expect(said(pasted(`${FULL}<a href="#"><img src="${PIC}" alt="${alt}"></a>`))[0]).toBe("stop design: The link on a picture doesn’t go anywhere yet. Give it an address."); expect(said(pasted(`${FULL}<img src="p.png" alt="${alt}">`))[0]).toMatch(/^stop design: A picture is at “p\.png”/);
+  });
+  it.each(["Image of Ada at the barre", "Images from January", "Photo: Ada", "Picture this"])("%j does say something", (alt) => { expect(pasted(`${FULL}<img src="${PIC}" alt="${alt}">`)).toEqual([]); expect(blocks(TEXT, { id: "p", type: "image", url: PIC, alt })).toEqual([]); });
+
+  it.each(["123 Anywhere St., Any City, ST 12345", "123 ANYWHERE ST., ANY CITY", "123 Anywhere Street, Any City 12345", "123 Anywhere St", "Any City, ST 12345", "123-456-7890", "+123-456-7890", "(123) 456-7890", "+1 123 456 7890", "123.456.7890", "www.reallygreatsite.com", "hello@reallygreatsite.com", "@reallygreatsite"])("%j came with a template, and is pointed out by name", (x) => {
+    const words = `warn design: “${x}” is a sample that came with the template. Put your own there, or take it out.`;
+    expect(said(pasted(`${FULL}<p>Find us: ${x.replace(" ", " <b></b>")}, or not.</p><p>${x.toUpperCase()}.</p>`))).toEqual([words]); expect(said(blocks(TEXT, { id: "x", type: "text", html: `<p>${x}, and more</p>` }))).toEqual([words]); for (const b of [{ id: "x", type: "heading", text: x, size: "s" }, { ...BUTTON, label: x }] as Block[]) expect(said(blocks(TEXT, b))).toEqual([words]);
+  });
+  it("several are said together", () => { expect(said(pasted(`${FULL}<p>123 Anywhere St., Any City, ST 12345<br>+123-456-7890<br>www.reallygreatsite.com</p>`))).toEqual(["warn design: “123 Anywhere St., Any City, ST 12345”, “+123-456-7890” and “www.reallygreatsite.com” are samples that came with the template. Put your own there, or take them out."]); });
+  it.each(["We deliver to any city, state or county", "Ring 0123 456 7890", "Ring 01234 567890", "Order 1234567890", "123 456 people came", "At 123 Any Street", "A really great site"])("%j didn't", (x) => { expect(pasted(`${FULL}<p>${x}</p>`)).toEqual([]); expect(blocks(TEXT, { id: "x", type: "text", html: `<p>${x}</p>` })).toEqual([]); });
+  it("a link to its made-up website, or to an address there, is only an example, and isn't said again as a sample", () => {
+    const link = '<a href="https://www.reallygreatsite.com">www.reallygreatsite.com</a>', words = "stop design: The link “www.reallygreatsite.com” goes to “https://www.reallygreatsite.com”, which is only an example. Put the real address in.";
+    expect(said(pasted(FULL + link))).toEqual([words]); expect(said(blocks(TEXT, { id: "x", type: "text", html: `<p>${link}</p>` }))).toEqual([words]);
+    expect(said(blocks(TEXT, { ...BUTTON, url: "mailto:hello@reallygreatsite.com?subject=Hi" }))).toEqual(["stop design: The button “Book your place” goes to “mailto:hello@reallygreatsite.com?subject=Hi”, which is only an example. Put the real address in."]);
+    // (in the words of a link and in those beside it: two places to change)
+    expect(said(pasted(`${FULL}<a href="https://www.reallygreatsite.com">Visit us</a><p>www.reallygreatsite.com</p>`))).toEqual([words.replace("www.reallygreatsite.com", "Visit us"), "warn design: “www.reallygreatsite.com” is a sample that came with the template. Put your own there, or take it out."]);
+    // (several links are only counted, so there the names are what's left to find them by)
+    expect(said(pasted(`${FULL}${link}<a href="mailto:hello@reallygreatsite.com">hello@reallygreatsite.com</a>`))).toEqual(["stop design: 2 links go to example addresses. Put the real ones in.", "warn design: “www.reallygreatsite.com” and “hello@reallygreatsite.com” are samples that came with the template. Put your own there, or take them out."]);
+  });
+
+  /** As Canva writes a button: once for Outlook on Windows, and once for everybody else. */
+  const button = (words: string, outlook: string, rest: string) => `<table><tr><td>\n<!--[if mso]><v:roundrect href="${outlook}" style="height:54px;width:202px"><v:textbox><center>${words}</center></v:textbox></v:roundrect><![endif]-->\n<!--[if !mso]><!--><a href="${rest}"><span>${words[0]}</span><span>${words.slice(1)}</span></a><!--<![endif]-->\n</td></tr></table>\n`, TO = "https://northwind.co.uk/book";
+  it("a button that's there twice is one button", () => {
+    expect(said(pasted(FULL + button("Book now", "#", "#")))).toEqual(["stop design: The link “Book now” (line 3) doesn’t go anywhere yet. Give it an address."]); expect(pasted(FULL + button("Book now", TO, TO))).toEqual([]);
+    expect(said(pasted(FULL + button("Book now", "#", "#") + button("Our prices", "#", "#")))[0]).toBe("stop design: 2 links don’t go anywhere yet (lines 3 and 7). Give each of them an address.");
+  });
+  it("one that's dead only in Outlook on Windows is named, whatever else goes nowhere: nobody else would ever tell", () => {
+    const words = "stop design: The button “Book now” for Outlook on Windows (line 2) doesn’t go anywhere yet. Give it an address.";
+    expect(said(pasted(FULL + button("Book now", "#", TO)))).toEqual([words]); expect(said(pasted(FULL + button("Book now", "", TO)))).toEqual([words]);
+    expect(said(pasted(FULL + button("Book now", "#", TO) + button("Our prices", "#", "#")))[0]).toBe("stop design: 2 links don’t go anywhere yet (lines 2 and 7). Give each of them an address.");
+    // (a shape without words can't be told from the others)
+    expect(said(pasted(`${FULL}<!--[if mso]><v:rect href="#"></v:rect><![endif]--><a href="#">Book now</a>`))).toEqual(["stop design: The link “Book now” doesn’t go anywhere yet. Give it an address."]);
+  });
+  it("a whole email of its own kind: what's still to finish, each once, and no lines of code for somebody who only sees the email", () => {
+    const html = `<!-- kanbo-from file January%20news -->\n<!DOCTYPE html><html><head><link rel="preload" as="image" href="images/a.jpg"><meta name="keywords" content="DAFexample01, BAFexample01"></head><body style="margin:0">\n<table><tr><td><img src="https://pics.northwind.co.uk/a.jpg" width="600" height="850"></td></tr></table>\n${FULL}\n${button("Book now", "#", "#")}<p><a href="{{ view_in_browser }}"><span>View email in browser<br></span></a><a href="{{ update_preferences }}"><span>U</span><span>pdate your preferences</span></a> or <a href="{{ unsubscribe }}">unsubscribe</a>.<br>123 Anywhere St., Any City, ST 12345<br>Company number: <a href="tel:01234567">01234567</a></p>\n</body></html>`;
+    expect(said(pasted(html))).toEqual([
+      "stop design: The link “Book now” doesn’t go anywhere yet. Give it an address.",
+      "warn design: “123 Anywhere St., Any City, ST 12345” is a sample that came with the template. Put your own there, or take it out.",
+      "warn design: A picture has no words to stand in for it. Many mail apps hide pictures at first, and not everybody can see them, so say what it shows.",
+    ]);
+    // (pasted by hand, it's code: there the line is a help)
+    expect(said(pasted(html.slice(html.indexOf("\n") + 1)))[0]).toBe("stop design: The link “Book now” (line 6) doesn’t go anywhere yet. Give it an address.");
+  });
 });
 
 describe("its size", () => {

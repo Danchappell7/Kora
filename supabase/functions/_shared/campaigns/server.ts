@@ -18,8 +18,9 @@ import { loadMembers, type Sb } from "../crm/serverDb.ts";
 import { esc, isEmail } from "../email.ts";
 import { hit, KEY_PREFIX } from "../limits.ts";
 import { constantTimeEqual } from "../slackAppVerify.ts";
+import { canvaBack, canvaDesign, canvaDesigns, canvaExport, canvaFile, canvaFinish, canvaFor, canvaLeave, canvaLine, canvaStart, canvaState, type Whose } from "./canva.ts";
 import { checkCampaign } from "./checks.ts";
-import { ask, Fail, forbidden, invalid, isNumber, isUuid, kanboEmail, mailer, nameOf, NO_AMAZON, noted, notFound, problem, rationed, unavailable, when, worker, type CampaignDeps, type Worker } from "./deps.ts";
+import { ask, atMost, Fail, forbidden, invalid, isNumber, isUuid, kanboEmail, mailer, nameOf, NO_AMAZON, noted, notFound, problem, rationed, text, unavailable, when, worker, type CampaignDeps, type Often, type Worker } from "./deps.ts";
 import { addDomain, checkDomain, removeDomain } from "./domains.ts";
 import { freezeEmail, untracked } from "./email.ts";
 import { cut, sound } from "./fields.ts";
@@ -317,9 +318,8 @@ async function preferencesLink(d: CampaignDeps, c: Caller, q: Q): Promise<{ url:
   return { url };
 }
 const domainId = (q: Q): number => { if (!isNumber(q.id)) throw invalid("Say which domain."); return q.id; };
-/** How often a whole workspace may, in so many seconds. Looking at a domain, and changing one, take from the one call a second that everybody's sending shares; and whoever has the link to somebody's
+/** How often a whole workspace may. Looking at a domain, and changing one, take from the one call a second that everybody's sending shares; and whoever has the link to somebody's
  *  choices can say yes for them, so it's for the few who ring up. */
-interface Often { most: number; seconds: number; words(minutes: string): string }
 const LOOKS: Often = { most: 150, seconds: 600, words: (m) => `That’s a lot of looks in a few minutes, and a change to the DNS can take an hour to show. Try again in ${m}.` };
 const CHANGES: Often = { most: 20, seconds: 600, words: (m) => `That’s a lot of changes in a few minutes. Try again in ${m}.` };
 const LINKS: Often = { most: 30, seconds: 86_400, words: () => "That’s 30 of these links today, the most there are in a day. The same page opens from the bottom of every email they’ve had." };
@@ -332,23 +332,24 @@ const ACTIONS: Record<string, { need: Can; often?: [string, Often]; run(d: Campa
   domain_check: { need: "admin", often: ["look", LOOKS], run: (d, c, q) => checkDomain(d, c.ws, domainId(q), 10_000) },
   domain_remove: { need: "admin", often: ["change", CHANGES], run: (d, c, q) => removeDomain(d, c.ws, c.userId, domainId(q)) },
 };
+/** Somebody's own Canva: nobody else's is ever reached, so all that's asked first is whether they may write here. */
+const CANVA: Record<string, (d: CampaignDeps, w: Whose, q: Q) => Promise<unknown>> = { canva: canvaState, canva_start: canvaStart, canva_finish: canvaFinish, canva_designs: canvaDesigns, canva_design: canvaDesign, canva_export: canvaExport, canva_file: canvaFile };
+/** The workspace, when they may write in it. For what's asked every few seconds: it doesn't read everything mkt_setup does. */
+async function mayWrite(who: Who, ws: unknown): Promise<Uuid> {
+  if (!isUuid(ws)) throw invalid("Say which workspace.");
+  const open = await ask<unknown[]>(who.db.rpc("mkt_my_workspaces"));
+  if (!open?.some((x) => (x && typeof x === "object" ? Object.values(x)[0] : x) === ws)) throw forbidden("Campaigns isn’t switched on here.");
+  return ws;
+}
 export async function act(all: CampaignDeps, who: Who, q: Q): Promise<unknown> {
   const name = String(q.action ?? ""), d = rationed(all, 1.5 * WORK);
   if (name === "status" || name === "try") { await kanbosOwn(d, who.userId); return await status(d, name === "try"); }
-  if (name === "pump") {
-    // asked every five seconds by whoever is watching one go out, so it doesn't read everything mkt_setup does
-    if (!isUuid(q.workspaceId)) throw invalid("Say which workspace.");
-    const open = await ask<unknown[]>(who.db.rpc("mkt_my_workspaces"));
-    if (!open?.some((x) => (x && typeof x === "object" ? Object.values(x)[0] : x) === q.workspaceId)) throw forbidden("Campaigns isn’t switched on here.");
-    all.background(pump(all));
-    return null;
-  }
+  if (name === "pump") { await mayWrite(who, q.workspaceId); all.background(pump(all)); return null; }
+  if (name === "canva_leave") return await canvaLeave(d, who.userId, q.workspaceId);      // (somebody who may not write here any more can still take their own away)
+  if (Object.prototype.hasOwnProperty.call(CANVA, name)) { const w = { ws: await mayWrite(who, q.workspaceId), userId: who.userId }; return await CANVA[name](await canvaFor(d, w.userId), w, q); }
   if (!Object.prototype.hasOwnProperty.call(ACTIONS, name)) throw invalid("Kanbo doesn’t know that action.");
   const { need, often, run } = ACTIONS[name], c = await enter(d, who, q.workspaceId, need);
-  if (often) {
-    const [what, { most, seconds, words }] = often, go = await hit(d.admin, `${KEY_PREFIX}mkt-${what}:${c.ws}`, { max: most, windowSec: seconds, now: d.now().getTime() }), n = Math.ceil(go.retryAfter / 60);
-    if (!go.allowed) throw new Fail("CRM_LIMIT", words(n === 1 ? "a minute" : `${n} minutes`));
-  }
+  if (often) await atMost(d, `${often[0]}:${c.ws}`, often[1]);
   return await run(d, c, q);
 }
 
@@ -356,8 +357,9 @@ export async function act(all: CampaignDeps, who: Who, q: Q): Promise<unknown> {
 const REGIONS: Record<string, string> = { "eu-west-2": "London", "eu-west-1": "Ireland" };
 const PLANS: Record<string, string> = { NONE: "pay as you go", ESSENTIALS: "on the Essentials plan. That’s about half as much again as paying as you go: cancel it on the SES console’s “Pricing plan” page", PRO: "on the Pro plan", ENTERPRISE: "on the Enterprise plan" };
 const HEARD = "Amazon tells us what bounces";
-/** Is everything there? A line for each thing, with what to do when it isn't. `trying`: also send Amazon's test address one, and wait for its bounce. */
+/** Is everything there? A line for each thing, with what to do when it isn't. `trying`: also send Amazon's test address one, and wait for its bounce. Canva's stands apart: nothing that's sent needs it. */
 async function status(d: CampaignDeps, trying: boolean): Promise<AdminStatus> {
+  const canva = canvaLine(d);
   const began = d.now().getTime(), w = await worker(d), post = mailer(d), lines: AdminLine[] = [], line = (ok: boolean | null, what: string, detail: string) => { lines.push({ ok, what, detail }); };
   const a: Reply<Account> | null = post && await accountNow(d, post, w, 0), s = a?.ok ? await setupNow(d, post!, w, 0) : null, unknown = "Not known until the key works.", busy = "Amazon didn’t answer. Try again in a minute.";
   const no = (r: { code: string }) => `Amazon turned it away (${r.code}). If the key was changed or deleted, put the new one in Supabase’s secrets, as SES_ACCESS_KEY_ID and SES_SECRET_ACCESS_KEY.`;
@@ -392,7 +394,7 @@ async function status(d: CampaignDeps, trying: boolean): Promise<AdminStatus> {
   else line(d.now().getTime() - heard < 30 * DAY ? true : null, HEARD, `The last we heard was on ${dayOf(heard)} at ${timeOf(heard)}.${d.now().getTime() - heard < 30 * DAY ? "" : " Press “Try everything”."}`);
   // whatever nobody was being sent to for is over
   if (trying && lines.every((l) => l.ok) && Date.parse((await worker(d)).wait_until ?? "") > d.now().getTime()) { await ask(d.admin.rpc("mkt_svc_wait", { p_until: null, p_why: null })); line(true, "Sending goes on", "It was waiting, and everything works again."); }
-  return { lines, eventsUrl: `${d.env.eventsUrl}/sns/${w.events_key}` };
+  return { lines, eventsUrl: `${d.env.eventsUrl}/sns/${w.events_key}`, canva: await canva };
 }
 /** One to an address of Amazon's that always bounces, which costs our good name nothing, and then wait until its bounce is here (the answer has to be back in two and a half minutes, or nobody gets it). */
 async function bounceComes(d: CampaignDeps, post: Mailer, w: Worker, until: number): Promise<AdminLine> {
@@ -468,23 +470,10 @@ export async function door(d: CampaignDeps, authorization: string | null, read: 
 // ---------- who's let in ----------
 export interface Front { deps: CampaignDeps; /** what the clock has to bring; empty lets nobody in */ cronSecret: string; /** who's signed in with this, and the database as they see it */ person(authorization: string): Promise<Who | null> }
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
-/** The body as text; null when it's too big, whatever its header says. */
-async function text(req: Request, most: number): Promise<string | null> {
-  if (Number(req.headers.get("content-length") ?? 0) > most) return null;
-  const reader = req.body?.getReader(), read = new TextDecoder();
-  if (!reader) return "";
-  let all = "", n = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return all + read.decode();
-    if ((n += value.byteLength) > most) { await reader.cancel().catch(() => {}); return null; }
-    all += read.decode(value, { stream: true });
-  }
-}
 export function front(f: Front): (req: Request) => Promise<Response> {
   const d = f.deps, plain = (b: unknown, status: number, more: Record<string, string> = {}) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...more } }), json = (b: unknown, status = 200) => plain(b, status, CORS);
   return async (req) => {
-    const action = new URL(req.url).searchParams.get("action");
+    const url = new URL(req.url), action = url.searchParams.get("action");
     try {
       if (action === "in") {
         // no word to browsers here, not even to say no: a key that's in a web page is everybody's
@@ -499,13 +488,18 @@ export function front(f: Front): (req: Request) => Promise<Response> {
         d.background(tick(d));
         return json({ ok: true }, 202);
       }
+      // Canva sends people's browsers back here, and they bring nothing that says who they are
+      if (req.method === "GET" && d.env.canva && url.pathname.endsWith("/callback")) return await canvaBack(d, url.searchParams);
       if (req.method !== "POST") return json({ error: "METHOD", message: "Not found." }, 404);
       const authorization = req.headers.get("authorization") ?? "", who = authorization ? await f.person(authorization) : null;
       if (!who) return json({ error: "UNAUTHORIZED", message: "You’ve been signed out. Reload the page and sign in again." }, 401);
       let q: unknown = null;
       try { q = JSON.parse(await text(req, 100_000) ?? ""); } catch { /* below */ }
       if (!q || typeof q !== "object" || Array.isArray(q)) throw invalid("That request couldn’t be read.");
-      return json({ ok: true, result: await act(d, who, q as Q) ?? null });
+      const said = await act(d, who, q as Q);
+      if (!(said instanceof Response)) return json({ ok: true, result: said ?? null });
+      for (const [k, v] of Object.entries(CORS)) said.headers.set(k, v);      // (a file, on its way through)
+      return said;
     } catch (e) {
       const p = problem(e);
       // (where it happened, and what kind of thing: never its words, which can have somebody's address in them)

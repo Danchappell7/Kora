@@ -6,21 +6,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkContent } from "../../../../supabase/functions/_shared/campaigns/checks";
 import { blockHtml } from "../../../../supabase/functions/_shared/campaigns/email";
 import { addressOf, contrast } from "../../../../supabase/functions/_shared/campaigns/render";
-import { DEFAULT_THEME, type Block, type Brand, type ButtonBlock, type ColumnsBlock, type HeadingBlock, type ImageBlock, type Problem, type SocialBlock } from "../../../../supabase/functions/_shared/campaigns/types";
+import { DEFAULT_THEME, type Block, type Brand, type ButtonBlock, type CanvaPlace, type ColumnsBlock, type HeadingBlock, type ImageBlock, type Problem, type SocialBlock } from "../../../../supabase/functions/_shared/campaigns/types";
 import { makeTestCrm } from "../../data/testkit";
 import { user } from "../email/testUser";
-import { BlockPanel } from "./BlockPanel";
+import { BlockPanel, ofPicture } from "./BlockPanel";
 import { lookOf } from "./blocks";
 import { apart, ColourField, inkOn, legible, mixed, toHex } from "./ColourField";
+import { connected } from "./testCanva";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const theme = { ...DEFAULT_THEME, accent: "#0f766e", ink: "#1c2b29", paper: "#ffffff" }, brand = { id: 1, name: "Northwind Studio", logoUrl: null, theme, company: "", companyNo: "", registeredOffice: "", postalAddress: "", privacyUrl: null } as unknown as Brand;
 const none = { up: undefined, start() {}, again() {}, drop() {} };
 /** The panel over one block that keeps what's changed, and the steps it named. */
-function open<T extends Block>(first: T, behind = "#ffffff", b = brand, problems: Problem[] = []) {
+function open<T extends Block>(first: T, behind = "#ffffff", b = brand, problems: Problem[] = [], onCanva?: (latest?: CanvaPlace) => void) {
   const steps: [string, string | undefined][] = [], held = { b: first };
-  const All = () => { const [block, set] = useState<Block>(first); held.b = block as T; return <BlockPanel block={block} look={lookOf(b)} behind={behind} room={{ top: 16, bottom: 12 }} problems={problems} uploads={none} onChange={(to, what, tag) => { steps.push([what, tag]); set(to); }} />; };
-  render(<All />, { wrapper: makeTestCrm().Wrapper });
+  const All = () => { const [block, set] = useState<Block>(first); held.b = block as T; return <BlockPanel block={block} look={lookOf(b)} behind={behind} room={{ top: 16, bottom: 12 }} problems={problems} uploads={none} onCanva={onCanva} onChange={(to, what, tag) => { steps.push([what, tag]); set(to); }} />; };
+  const t = makeTestCrm(); if (onCanva) connected(t);
+  render(<All />, { wrapper: t.Wrapper });
   return { steps, now: () => held.b };
 }
 const typeIn = (label: string, words: string) => { const el = screen.getByLabelText(label); act(() => el.focus()); fireEvent.change(el, { target: { value: words } }); return el; };
@@ -135,6 +137,15 @@ describe("the rest of a block", () => {
     await user.click(screen.getByRole("button", { name: "Right" })); expect(p.now()).toMatchObject({ width: 60, align: "right" });
     // the number is the way back
     await user.click(screen.getByRole("button", { name: "Width: 60. Back to 100" })); expect(p.now().width).toBeUndefined();
+  });
+  it("a picture can be chosen from Canva, and one that was says which design it is, with the way there and to its latest", async () => {
+    const onCanva = vi.fn(), at: CanvaPlace = { id: "DAFexample04", page: 1, at: "2026-12-20T09:00:00.000Z", title: "Open weekend poster" }, poster: ImageBlock = { id: "i", type: "image", url: "https://pictures.example/a.png", alt: "The poster", canva: at };
+    open(poster, undefined, undefined, undefined, onCanva); expect(screen.getByText("“Open weekend poster” in Canva")).toBeInTheDocument(); expect(screen.getByRole("link", { name: /^Edit in Canva/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Choose from Canva" })); await user.click(await screen.findByRole("button", { name: "Bring in the latest" })); expect(onCanva.mock.calls).toEqual([[], [at]]); cleanup();
+    open({ ...poster, canva: { ...at, page: 3 } }, undefined, undefined, undefined, onCanva); expect(screen.getByText("“Open weekend poster”, page 3, in Canva")).toBeInTheDocument(); cleanup();
+    // another picture in its place isn't that design any more, and neither is none. A file of theirs never was one
+    for (const other of [{ url: "https://pictures.example/b.png", w: 600, h: 400 }, null]) expect({ ...poster, more: [{ url: "https://pictures.example/a2.png", w: 1200, h: 90 }], ...ofPicture(other) }).toMatchObject({ canva: undefined, more: undefined, alt: "The poster" });
+    open({ ...poster, canva: undefined }, undefined, undefined, undefined, onCanva); expect(screen.queryByText(/in Canva$/)).toBeNull(); expect(screen.getByRole("button", { name: "Choose from Canva" })).toBeInTheDocument();
   });
   it("two columns change places, words, widths and all", async () => {
     const p = open<ColumnsBlock>({ id: "c", type: "columns", split: "left", left: [{ id: "l", type: "divider" }], right: [{ id: "r", type: "divider" }] });

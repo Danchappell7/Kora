@@ -97,7 +97,8 @@ function Said({ tone, action, seen, children }: { tone: "warn" | "info"; action?
 
 /* ------------------------------ is it all set up ------------------------------ */
 function SetUp({ answer, stopped, trying, tried, onAgain, onTry }: { answer: { data: AdminStatus | "off" | null; error: string | null; busy: boolean }; /** the every-minute job: with everything else right, nothing goes out without it, so nothing is called working before it's been looked at */ stopped: boolean | null; trying: boolean; tried: boolean; onAgain(): void; onTry(): void }) {
-  const toast = useToast(), { data, error, busy } = answer, lines = data && data !== "off" ? [...data.lines, ...(stopped ? [{ ok: false, what: "The job that runs every minute", detail: "It isn’t running. What to do is just below." }] : [])] : null, todo = lines?.filter((l) => l.ok === false).length ?? 0;
+  // (Canva stands in the same list and is never counted: nothing that's sent needs it)
+  const toast = useToast(), { data, error, busy } = answer, canva = data && data !== "off" ? data.canva : undefined, lines = data && data !== "off" ? [...data.lines, ...(stopped ? [{ ok: false, what: "The job that runs every minute", detail: "It isn’t running. What to do is just below." }] : [])] : null, todo = lines?.filter((l) => l.ok === false).length ?? 0;
   const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast.success("The address is copied."); } catch { toast.error("It couldn’t be copied. Select it and copy it yourself."); } };
   return (
     <div className="kcm-s-adm-part">
@@ -113,10 +114,10 @@ function SetUp({ answer, stopped, trying, tried, onAgain, onTry }: { answer: { d
       {data === "off" ? <Said tone="warn">Its database is ready, and the part that sends isn’t there yet. Put its two functions in, as <Guide>Step 25 of DEPLOYMENT.md</Guide> says, then check again.</Said>
         : lines ? (
           <ul className="kcm-s-adm-list" aria-busy={busy || undefined}>
-            {lines.map((l) => (
+            {[...lines, ...(canva ? [canva] : [])].map((l) => (
               <li key={l.what} data-ok={String(l.ok)}>
                 <span className="kcm-s-adm-mark" aria-hidden="true"><Icon name={l.ok ? "check" : l.ok === false ? "alert" : "clock"} size={12} sw={2.25} /></span>
-                <span><strong>{l.what}<span className="sr-only">: {l.ok ? "done" : l.ok === false ? "to do" : "not known yet"}</span></strong>{l.detail && <span>{l.detail}</span>}</span>
+                <span><strong>{l.what}<span className="sr-only">: {l.ok ? "done" : l.ok === false ? "to do" : l === canva ? "optional" : "not known yet"}</span></strong>{l.detail && <span>{l.detail}</span>}</span>
               </li>
             ))}
           </ul>

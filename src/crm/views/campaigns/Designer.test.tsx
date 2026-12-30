@@ -216,7 +216,7 @@ describe("adding", () => {
     const p = open(holding(sample()));
     await user.click(screen.getAllByRole("button", { name: "Add a block here" })[1]);
     const all = within(screen.getByRole("dialog", { name: "Add a block" })).getAllByRole("button");
-    expect(all.map((b) => b.textContent)).toEqual(["Heading", "Text", "Picture", "Button", "Two columns", "Line", "Space", "Logo", "Social links"]);
+    expect(all.map((b) => b.textContent)).toEqual(["Heading", "Text", "Picture", "Button", "Two columns", "Line", "Space", "Logo", "Social links", "Choose from Canva"]);
     await user.click(all[0]);
     expect(p.blocks().map((b) => b.type)).toEqual(["heading", "heading", "text", "image", "columns", "button"]); expect(p.steps).toEqual([["adding a heading", undefined]]);
     expect(box()).toHaveFocus();

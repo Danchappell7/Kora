@@ -1,7 +1,7 @@
 /* What an email is made of: nothing is lost or doubled however it's moved about, and a block from outside brings nothing with it. */
 import { describe, expect, it } from "vitest";
 import { blockHtml } from "../../../../supabase/functions/_shared/campaigns/email";
-import type { Block, Cell, ColumnsBlock, Design } from "../../../../supabase/functions/_shared/campaigns/types";
+import type { Block, Cell, ColumnsBlock, Design, ImageBlock } from "../../../../supabase/functions/_shared/campaigns/types";
 import { allOf, blockAt, blocksIn, change, changedBlock, copyOf, EMPTY, fresh, insert, isBlank, KINDS, lookOf, move, readBlock, remove, spotOf, step, ways, type Spot } from "./blocks";
 
 const text = (id: string, html = `<p>${id}</p>`): Cell => ({ id, type: "text", html });
@@ -92,6 +92,20 @@ describe("a block from the clipboard, which anybody can have put there", () => {
     expect(readBlock({ type: "social", links: [{ kind: "instagram", url: "instagram.com/a" }, { kind: "evil", url: "x" }, null] })).toMatchObject({ links: [{ kind: "instagram", url: "instagram.com/a" }] });
     expect((readBlock({ type: "columns", split: "odd", left: [{ type: "columns", left: [], right: [] }, { type: "divider" }], right: "no" }) as ColumnsBlock)).toMatchObject({ split: "half", left: [{ type: "divider" }], right: [] });
     expect((readBlock({ type: "columns", left: Array.from({ length: 5000 }, () => ({ type: "divider" })) }) as ColumnsBlock).left).toHaveLength(40);
+  });
+  it("a tall picture brings the rest of it, and one from Canva still knows its design", () => {
+    const P = "https://pictures.example/", more = [{ url: `${P}2.png`, w: 1200, h: 1600 }, { url: `${P}3.png`, w: 1200, h: 400 }], canva = { id: "DAFexample-_01", page: 2, at: "2026-12-29T10:00:00Z", title: "January news" };
+    const b = { type: "image", url: `${P}1.png`, alt: "January", w: 1200, h: 1696, more, canva };
+    expect(readBlock(b)).toEqual({ ...b, id: expect.any(String) }); expect((drawn(readBlock(b)).match(/<img /g) ?? [])).toHaveLength(3);
+    // nothing but pictures, in sizes there are, and not without end
+    const odd = readBlock({ ...b, more: [null, "x", { url: "javascript:alert(1)", w: 1, h: 1 }, { url: `${P}4.png` }, { url: `${P}5.png`, w: 1e9, h: 5, onload: "x" }] });
+    expect(odd).toMatchObject({ more: [{ url: `${P}5.png`, w: 10_000, h: 5 }] }); expect(Object.keys((odd as ImageBlock).more![0])).toEqual(["url", "w", "h"]);
+    expect((readBlock({ ...b, more: Array.from({ length: 5000 }, () => more[0]) }) as ImageBlock).more).toHaveLength(100);
+    for (const none of ["x", {}, [], [null]]) expect(readBlock({ ...b, more: none })).not.toHaveProperty("more");
+    for (const none of [null, "x", {}, { ...canva, id: "../x" }, { ...canva, id: 7 }, { ...canva, page: 0 }, { ...canva, page: 1.5 }, { ...canva, at: "yesterday" }, { ...canva, at: "2026-13-45T10:00:00Z" }]) expect(readBlock({ ...b, canva: none }), JSON.stringify(none)).not.toHaveProperty("canva");
+    expect(readBlock({ ...b, canva: { ...canva, title: "x".repeat(5000), token: "secret" } })).toMatchObject({ canva: { ...canva, title: "x".repeat(200) } }); expect(JSON.stringify(readBlock({ ...b, canva: { ...canva, token: "secret" } }))).not.toContain("secret");
+    // no picture, no rest of it
+    expect(readBlock({ ...b, url: "javascript:alert(1)" })).toEqual({ id: expect.any(String), type: "image", url: "", alt: "January", w: 1200, h: 1696 });
   });
   it("has nothing in its words or links that could run", () => {
     const b = readBlock({ type: "text", html: `<p onclick="x()">Hello <script>steal()</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">press</a><iframe src="https://bad.example"></iframe></p>` });

@@ -60,7 +60,7 @@ export const BUSINESS_CSS = `
    quieter line; no box, so the headline and Plan my day keep their place */
 .kbizlead { display: flex; flex-direction: column; gap: 4px; margin: 14px 0 0; max-width: 760px; }
 .kbizlead-lead { margin: 0; font: 400 15px/24px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
-.kbizlead-lead > .kwsmark { margin-right: 7px; vertical-align: -3px; }
+.kbizlead-lead > .kwsmark { position: relative; top: -1px; margin-right: 7px; vertical-align: middle; }   /* (by its middle: a letter and a logo stand on different lines) */
 .kbizlead-lead b { font-weight: 500; color: var(--ink); }
 .kbizlead-task { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--accent-text, var(--accent)); cursor: pointer; text-align: left;
   text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 2px; }

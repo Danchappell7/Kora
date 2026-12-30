@@ -1,33 +1,43 @@
 /* ============================================================
    KANBO CRM — Campaigns: what a new one starts from. One press makes a
    draft and opens it: an email that's nearly done, a template of your
-   own, an earlier campaign, an empty page, or HTML from elsewhere.
+   own, an earlier campaign, an empty page, a design from Canva, or HTML
+   from elsewhere.
    ============================================================ */
 import { useRef, useState, type ReactNode } from "react";
 import type { Brand, CampaignPatch, CampaignRow, CampaignSetup, Content } from "../../../../supabase/functions/_shared/campaigns/types";
 import { useToast } from "../../../components/Toast";
+import { prefetch } from "../../../lib/lazyLoad";
 import { useCrm, useSide } from "../../data/store";
 import { Choice, Menu, PickList, Pop, RelTime } from "../../kit";
 import { go } from "../../router";
 import { errorText } from "../email/lib";
 import { Button, IconButton, Sheet } from "../email/ui";
+import { pictureBlock } from "./blocks";
 import { ASK_MS, brandOf, contentOf, everyCampaign, firstBrand, liveBrands, newName, within } from "./campaignModel";
 import { EmailThumb } from "./Preview";
 import { STARTERS } from "./starters";
 import { useCampaignActions } from "./useCampaignActions";
+import { ChooseFromCanva, pickerChunk } from "./ChooseFromCanva";
 import { useAgain, useTemplates } from "./useSetup";
 
 const FEW = 8;
 export function NewCampaign({ setup, onClose }: { setup: CampaignSetup; onClose(): void }): JSX.Element {
   const crm = useCrm(), { backend } = crm, { tz } = crm.evalCtx(), toast = useToast(), act = useCampaignActions();
   const brands = liveBrands(setup), [brandId, setBrandId] = useState<number | null>(() => firstBrand(setup)?.id ?? null), brand = brandOf(setup, brandId);
-  const [busy, setBusy] = useState<string | null>(null), [all, setAll] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null), [all, setAll] = useState(false), [canva, setCanva] = useState(false);
   const own = useTemplates(), mine = own.data ?? [];
   // (who it's for is left empty: that's for a person to choose, every time)
-  const make = async (what: string, name: string, content: Partial<Pick<CampaignPatch, "subject" | "preview" | "design" | "html">>) => {
+  const draft = async (name: string, content: Partial<Pick<CampaignPatch, "subject" | "preview" | "design" | "html">>, off?: AbortSignal) => {
+    const { id } = await within(ASK_MS, backend.mktSaveCampaign(null, { kind: "once", name: newName(name, tz), brandId, ...content }, null));
+    // (they stopped it while this was on its way: nobody wants it, or to be taken to it)
+    if (off?.aborted) return void backend.mktDeleteCampaign(id).catch(() => { /* a draft too many in the list, then */ });
+    go({ page: "campaigns", id: String(id) }, { replace: true });
+  };
+  const make = async (what: string, ...as: Parameters<typeof draft>) => {
     if (busy) return;
     setBusy(what);
-    try { const { id } = await within(ASK_MS, backend.mktSaveCampaign(null, { kind: "once", name: newName(name, tz), brandId, ...content }, null)); go({ page: "campaigns", id: String(id) }, { replace: true }); }
+    try { await draft(...as); }
     catch (e) { toast.error(errorText(e, "That draft wasn’t made. Try again.")); setBusy(null); }
   };
   const begin = async (t: CampaignRow) => { if (busy) return; setBusy(`t${t.id}`); if (!(await act.start(t, brandId))) setBusy(null); };
@@ -36,6 +46,7 @@ export function NewCampaign({ setup, onClose }: { setup: CampaignSetup; onClose(
       <div className="kcm-new">
         <div className="kcm-new-ways">
           <Button icon="plus" loading={busy === "nothing"} disabled={!!busy} onClick={() => void make("nothing", "Campaign", { design: null, html: null })}>Start from scratch</Button>
+          <Button disabled={!!busy} aria-haspopup="dialog" onPointerEnter={() => prefetch(pickerChunk)} onFocus={() => prefetch(pickerChunk)} onClick={() => setCanva(true)}>Choose from Canva</Button>
           <Button loading={busy === "html"} disabled={!!busy} onClick={() => void make("html", "Campaign", { design: null, html: "" })}>Paste HTML</Button>
           <Earlier disabled={!!busy} onPick={(c) => { setBusy("copy"); void act.copy(c).then((id) => { if (!id) setBusy(null); }); }} />
           {brands.length > 1 && <span className="kcm-new-brand"><span className="kcm-quiet">From</span><Choice label="Brand" value={String(brandId)} onChange={(v) => setBrandId(Number(v))} options={brands.map((b) => ({ id: String(b.id), label: b.name }))} /></span>}
@@ -51,6 +62,7 @@ export function NewCampaign({ setup, onClose }: { setup: CampaignSetup; onClose(
           <div className="kcm-cards">{STARTERS.map((s) => <Starting key={s.id} name={s.name} about={s.about} content={() => s.content(brand)} mark={`${s.id}.${brandId}`} brand={brand} setup={setup} busy={busy === s.id} off={!!busy} onPick={(c) => void make(s.id, s.name, c)} />)}</div>
         </section>
       </div>
+      {canva && <ChooseFromCanva onClose={() => setCanva(false)} onBrought={(b, off) => draft(b.name.slice(0, 180).replace(/\p{Cs}/gu, "") /* (ours may be 200 letters, with the day, and no half of an emoji) */, b.kind === "email" ? { design: null, html: b.html } : { design: { v: 1, blocks: b.pictures.map((p) => pictureBlock(p)) }, html: null }, off)} />}
     </Sheet>
   );
 }

@@ -7,6 +7,7 @@ import { CrmError } from "../../data/backend";
 import { makeTestCrm } from "../../data/testkit";
 import { user } from "../email/testUser";
 import { EmailPreview, EmailThumb, frameDoc, PreviewSheet, SANDBOX } from "./Preview";
+import { file } from "./testCanva";
 
 const brand = { id: 4, name: "Northwind Studio", fromName: "Ada at Northwind", logoUrl: null, theme: DEFAULT_THEME, company: "Northwind Studio Ltd", companyNo: "", registeredOffice: "", postalAddress: "1 Example Street", privacyUrl: null } as unknown as Brand;
 const letter = (html = "<p>Hello {{first_name|there}}</p>"): Content => ({ subject: "For {{first_name|you}}", preview: "A line", design: { v: 1, blocks: [{ id: "a", type: "text", html }] }, html: null });
@@ -43,7 +44,7 @@ describe("nothing can run", () => {
     for (const c of [letter(), pasted(HOSTILE)]) {
       const shown = render(<><EmailPreview content={c} brand={brand} fields={[]} /><EmailPreview content={c} brand={brand} fields={[]} device="phone" /><EmailThumb content={c} brand={brand} fields={[]} width={200} /><EmailThumb content={c} brand={brand} fields={[]} /><PreviewSheet content={c} brand={brand} fields={[]} onClose={() => {}} /></>, { wrapper: Wrapper });
       await screen.findByRole("button", { name: /Shown as Ada/ });
-      expect(frames()).toHaveLength(5);
+      await waitFor(() => expect(frames()).toHaveLength(5));      // (six for a moment: the sheet's, for nobody and then for Ada)
       for (const f of frames()) {
         // (an iframe with no sandbox attribute at all, or with a source of its own, would be a hole)
         expect(f.getAttribute("sandbox")).toBe(SANDBOX);
@@ -72,6 +73,9 @@ describe("nothing can run", () => {
     // a link opens beside Kanbo, not in the frame, whatever the email says about it
     expect(new DOMParser().parseFromString(frameDoc(HOSTILE), "text/html").querySelector("base")!.outerHTML).toBe('<base target="_blank">');
   });
+  it("made smaller, the pieces of a tall picture lie over each other, or a line would show between them; as big as it is nothing is moved", () => {
+    expect(frameDoc("<p>Hi</p>", true)).toContain("td.k-more>*{position:relative;top:-3px;margin-bottom:-3px!important}"); expect(frameDoc("<p>Hi</p>")).not.toContain("k-more");
+  });
   it("a person's own name can't bring anything in with it", () => {
     render(<EmailPreview content={letter()} brand={brand} fields={[]} person={person(1, `<img src=x onerror=steal()>`)} />);
     expect(runs(inside())).toEqual([]);
@@ -81,13 +85,23 @@ describe("nothing can run", () => {
 });
 
 describe("the email", () => {
-  it("is this person's, or has the stand-in where nobody's named", () => {
+  it("is this person's, or has the stand-in where nobody's named", async () => {
     const { rerender } = render(<EmailPreview content={letter()} brand={brand} fields={[]} person={person(1, "Ada")} />);
     expect(inside().body.textContent).toContain("Hello Ada");
     rerender(<EmailPreview content={letter()} brand={brand} fields={[]} />);
     expect(inside().body.textContent).toContain("Hello there");
     // and what Kanbo adds to every one is there
     expect(inside().body.textContent).toMatch(/Unsubscribe/);
+    await waitFor(() => expect(frames()).toHaveLength(1));
+  });
+  it("another email comes in a frame of its own, under the one that's there until it's drawn: a frame that's given another page leaves a step in the browser's history, and Back would go through every change they made", async () => {
+    const See = ({ html }: { html: string }) => <EmailPreview content={pasted(html)} brand={brand} fields={[]} />, says = () => frames().map((f) => inside(f).querySelector("i")!.textContent), { rerender } = render(<See html="<i>One</i>" />), [first] = frames();
+    rerender(<See html="<i>Two</i>" />); expect(says()).toEqual(["Two", "One"]); expect(frames()[1]).toBe(first); expect(screen.getAllByTitle("The email")).toEqual([first]); const [second] = frames();
+    // (only the newest waits)
+    rerender(<See html="<i>Three</i>" />); expect(says()).toEqual(["Three", "One"]); expect(second.isConnected).toBe(false); const [third] = frames();
+    fireEvent.load(third); expect(frames()).toEqual([third]); expect(screen.getByTitle("The email")).toBe(third);
+    // a picture in it that takes for ever doesn't keep it away
+    rerender(<See html='<i>Four</i><img src="https://pictures.example/slow.png">' />); expect(says()).toEqual(["Four", "Three"]); await waitFor(() => expect(says()).toEqual(["Four"]));
   });
   it("says what it is to somebody who can't see it, and the little one says nothing: its name is beside it", () => {
     render(<><EmailPreview content={letter()} brand={brand} fields={[]} device="phone" title="Spring" /><EmailThumb content={letter()} brand={brand} fields={[]} /></>);
@@ -103,6 +117,10 @@ describe("the email", () => {
     expect(dead.map((a) => a.getAttribute("tabindex"))).toEqual(dead.map(() => "-1"));
     expect(all.find((a) => a.textContent === "Real")!.getAttribute("tabindex")).toBeNull();
     expect(inside().querySelector("style")!.textContent).toContain('a[href^="#"]{pointer-events:none!important}');
+  });
+  it("a picture brought in with the code is seen in the demo too, where its address leads nowhere", async () => {
+    const { backend } = makeTestCrm(), url = await backend.mktUploadPicture(file("mugs.png"), "mugs.png", true); expect(url).toMatch(/^https:/);
+    render(<EmailPreview content={pasted(`<p>Mugs</p><img src="${url}" alt="Mugs">`)} brand={brand} fields={[]} />); expect(inside().querySelector("img")!.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
   });
   it("in less room than it needs it's the computer's one made smaller, never the phone's", () => {
     const wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(324);

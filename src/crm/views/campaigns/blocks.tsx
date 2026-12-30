@@ -8,7 +8,7 @@ import { useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } fr
 import { cleanMailHtml, mailHtmlText } from "../../../../supabase/functions/_shared/crm/mailHtml";
 import { allFields } from "../../../../supabase/functions/_shared/campaigns/fields";
 import { pictureOf, themeOf } from "../../../../supabase/functions/_shared/campaigns/render";
-import { DEFAULT_THEME, type Align, type Block, type Brand, type BrandLook, type Cell, type ContactField, type Design, type ImageBlock, type SocialKind } from "../../../../supabase/functions/_shared/campaigns/types";
+import { DEFAULT_THEME, type Align, type Block, type Brand, type BrandLook, type CanvaPlace, type Cell, type ContactField, type Design, type ImageBlock, type Piece, type SocialKind } from "../../../../supabase/functions/_shared/campaigns/types";
 import { newBlockId } from "../../../lib/docBlocks";
 import { tokenParts, tokenWords } from "../../kit/tokens";
 import type { TokenDef } from "../../kit";
@@ -187,6 +187,13 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const num = (x: unknown, lo: number, hi: number): number | undefined => (typeof x === "number" && Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : undefined);
 const str = (x: unknown, max = 100_000): string => (typeof x === "string" ? x.slice(0, max) : "");
 const made = (o: Block): Block => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as unknown as Block;
+/** The rest of a tall picture. */
+const readMore = (x: unknown): Piece[] | undefined => { const all = (Array.isArray(x) ? x.slice(0, 100) : []).flatMap((m): Piece[] => { const url = pictureOf(m?.url), w = num(m?.w, 1, 10_000), h = num(m?.h, 1, 10_000); return url && w && h ? [{ url, w, h }] : []; }); return all.length ? all : undefined; };
+/** The Canva design it's from: a copy of the block still knows. */
+const readCanva = (x: unknown): CanvaPlace | undefined => {
+  const { id, page, at, title } = (x ?? {}) as Record<string, unknown>;
+  return /^[\w-]{1,50}$/.test(str(id)) && Number.isInteger(page) && (page as number) > 0 && /^\d{4}-\d\d-\d\dT[\d:.]{5,16}(?:Z|[+-]\d\d:\d\d)$/.test(str(at)) && Date.parse(str(at)) ? { id: str(id), page: page as number, at: str(at), title: str(title, 200) } : undefined;
+};
 /** A block from outside (the clipboard), with only what a block may have. Null: it isn't one. */
 export function readBlock(x: unknown): Block | null {
   if (!x || typeof x !== "object") return null;
@@ -197,7 +204,7 @@ export function readBlock(x: unknown): Block | null {
     case "heading": return made({ ...base, type: "heading", text: str(o.text, 1000), size: o.size === "l" || o.size === "s" ? o.size : "m", ...align, color: hex(o.color) } as Block);
     case "text": return made({ ...base, type: "text", html: cleanMailHtml(str(o.html)), ...(o.size === "s" || o.size === "l" ? { size: o.size as "s" | "l" } : {}), ...align, color: hex(o.color) } as Block);
     case "button": return made({ ...base, type: "button", label: str(o.label, 200), url: str(o.url, 2000), ...align, color: hex(o.color), ink: hex(o.ink), ...(o.wide === true ? { wide: true } : {}) } as Block);
-    case "image": return made({ ...base, type: "image", url: pictureOf(o.url) ?? "", alt: str(o.alt, 1000), link: str(o.link, 2000) || undefined, width: num(o.width, 10, 100), ...align, w: num(o.w, 1, 10_000), h: num(o.h, 1, 10_000) } as Block);
+    case "image": { const url = pictureOf(o.url) ?? ""; return made({ ...base, type: "image", url, alt: str(o.alt, 1000), link: str(o.link, 2000) || undefined, width: num(o.width, 10, 100), ...align, w: num(o.w, 1, 10_000), h: num(o.h, 1, 10_000), ...(url && { more: readMore(o.more), canva: readCanva(o.canva) }) } as Block); }
     case "logo": return made({ ...base, type: "logo", ...align, width: num(o.width, 40, 320), link: str(o.link, 2000) || undefined } as Block);
     case "divider": return made({ ...base, type: "divider", color: hex(o.color) } as Block);
     case "space": return made({ ...base, type: "space", height: num(o.height, 4, 120) ?? 32 } as Block);

@@ -8,9 +8,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
 import { CrmError } from "./backend";
 import { timeZone } from "./engine";
-import { cantReach, isCrmCode } from "./remoteRows";
+import { cantReach, isCrmCode, offline } from "./remoteRows";
 
 export const NEEDS_SETUP = "Email, AI and automations switch on once setup is finished.";
+interface Said { ok?: boolean; result?: unknown; error?: string; message?: string; detail?: { attributeId?: Id; recordId?: Id; row?: number } }
 /** How long "it isn't there" is believed before asking again. */
 const ASK_AGAIN_MS = 5 * 60_000;
 /** A function that hasn't said it's there by now is taken as not there, and asked again at the next look. */
@@ -51,27 +52,41 @@ export class CrmFunction {
     ).finally(() => clearTimeout(timer));
   }
 
-  async call<T>(workspaceId: Id | null, action: string, args: object = {}): Promise<T> {
+  /** Asked as whoever's signed in. */
+  private async send(workspaceId: Id | null, action: string, args: object): Promise<Response> {
     if (!(await this.ready())) throw typeof navigator !== "undefined" && navigator.onLine === false ? cantReach() : new CrmError("NOT_READY", this.notThere);
     const { data } = await this.client.auth.getSession();
     const token = data.session?.access_token;
     if (!token) throw new CrmError("CRM_FORBIDDEN", "You've been signed out. Reload the page and sign in again.");
-    let res: Response;
     try {
-      res = await fetch(this.url, {
+      return await fetch(this.url, {
         method: "POST",
         headers: { apikey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || "", Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ ...args, action, workspaceId, timeZone: timeZone() }),       // "today" is the day it is here
       });
     } catch { throw cantReach(); }
+  }
+  /** Why it said no, in words that can be shown. */
+  private no(res: Response, out: Said): CrmError {
+    if (res.status === 404 && !out.message) return new CrmError("NOT_READY", this.notThere);
+    const message = out.message || (res.status === 429 ? "That's a lot at once. Wait a minute, then try again." : "That didn't work. Try again in a moment.");
+    const code = isCrmCode(out.error) || out.error === "NOT_READY" ? out.error : out.error === "LIMIT" || res.status === 429 ? "CRM_LIMIT" : res.status === 401 ? "CRM_FORBIDDEN" : "UNKNOWN";
+    return new CrmError(code, message, out.detail);
+  }
+
+  async call<T>(workspaceId: Id | null, action: string, args: object = {}): Promise<T> {
+    const res = await this.send(workspaceId, action, args);
     let whole = true;
-    const out = await res.json().catch(() => { whole = false; return {}; }) as { ok?: boolean; result?: unknown; error?: string; message?: string; detail?: { attributeId?: Id; recordId?: Id; row?: number } };
+    const out = await res.json().catch(() => { whole = false; return {}; }) as Said;
     // (half a yes isn't one: 50,000 people may have been sent something, or nobody)
     if (res.ok && !whole) throw new CrmError("UNKNOWN", "Only part of an answer came back, so we can’t say whether that worked. Look before you try again.");
     if (res.ok && !out.error) return ("result" in out ? out.result : out) as T;
-    if (res.status === 404 && !out.message) throw new CrmError("NOT_READY", this.notThere);
-    const message = out.message || (res.status === 429 ? "That's a lot at once. Wait a minute, then try again." : "That didn't work. Try again in a moment.");
-    const code = isCrmCode(out.error) || out.error === "NOT_READY" ? out.error : out.error === "LIMIT" || res.status === 429 ? "CRM_LIMIT" : res.status === 401 ? "CRM_FORBIDDEN" : "UNKNOWN";
-    throw new CrmError(code, message, out.detail);
+    throw this.no(res, out);
+  }
+  /** What answers with a file: the file, all of it. `half`: what's said when it breaks off on the way. */
+  async file(workspaceId: Id | null, action: string, args: object, half: string): Promise<Blob> {
+    const res = await this.send(workspaceId, action, args);
+    if (!res.ok) throw this.no(res, await res.json().catch(() => ({})) as Said);
+    try { return await res.blob(); } catch { throw offline() ? cantReach() : new CrmError("UNKNOWN", half); }
   }
 }

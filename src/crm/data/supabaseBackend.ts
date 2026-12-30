@@ -480,7 +480,7 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
 
   const backend: CrmBackend = {
     ...remoteWave3({ db, here, me: () => me!, ask, read, rpc, call, put, drop, lasting: (path) => (closing() ? lasting("DELETE", path) : undefined), side, automation }),
-    ...remoteCampaigns({ db, here, read, rpc, call: (action, args) => campaignsFn.call(here(), action, args) }),
+    ...remoteCampaigns({ db, here, read, rpc, call: (action, args) => campaignsFn.call(here(), action, args), file: (action, args, half) => campaignsFn.file(here(), action, args, half) }),
     kind: "supabase",
     async boot(workspaceId) {
       const b = await boot(workspaceId);

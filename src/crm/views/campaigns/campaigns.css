@@ -106,7 +106,7 @@
 .kcm-saved[data-tone="bad"] { color: var(--signal); }
 .kcm-steps { display: inline-flex; align-items: center; }
 .kcm-redo svg { transform: scaleX(-1); }
-.kcm-ed { flex: 1; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--hairline); }
+.kcm-ed { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--hairline); }
 .kcm-notes { display: grid; gap: var(--s-2); padding: var(--s-2) var(--gutter); }
 .kcm-notes:empty { display: none; }
 .kcm-notes > :is(.kce-notice, .kcm-p-strip) { margin: 0; }

@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { by } from "../crm/server.ts";
-import { ask, askAgain, dbFail, Fail, isNumber, isUuid, kanboEmail, mailer, nameOf, noted, problem, rationed, worker, type CampaignDeps } from "./deps.ts";
+import { ask, askAgain, atMost, dbFail, Fail, isNumber, isUuid, kanboEmail, mailer, nameOf, noted, problem, rationed, text, worker, type CampaignDeps } from "./deps.ts";
 
 const deps = (o: Partial<CampaignDeps> = {}): CampaignDeps => ({
   admin: null as never, now: () => new Date(0), fetch: (async () => new Response("{}")) as typeof fetch, sleep: async () => {}, background: () => {}, warn: () => {}, dns: async () => [],
-  env: { appUrl: "https://www.kanbo.test", ses: { region: "eu-west-2", accessKeyId: "AKIDTEST", secretAccessKey: "x" }, linkHost: null, mail: { key: "re_test", from: "Kanbo <hello@kanbo.test>" }, adminEmails: "", eventsUrl: "" }, ...o,
+  env: { appUrl: "https://www.kanbo.test", ses: { region: "eu-west-2", accessKeyId: "AKIDTEST", secretAccessKey: "x" }, linkHost: null, mail: { key: "re_test", from: "Kanbo <hello@kanbo.test>" }, adminEmails: "", eventsUrl: "", canva: null }, ...o,
 });
 const no = { message: "TypeError: error sending request for url (https://db.example) ada@acme.example", code: "" };
 
@@ -62,6 +62,26 @@ describe("Kanbo's own email", () => {
       expect(await kanboEmail(d, ["ann@acme.example", "bob@acme.example"], "Hello", layout)).toBe(false); expect(n).toBe(2);
       expect(JSON.stringify(log.map((x) => x.mock.calls))).not.toMatch(/ann@|re_test/);
     } finally { log.forEach((x) => x.mockRestore()); }
+  });
+});
+
+describe("so often, and so much", () => {
+  it("past what's allowed it says when there'll be room again, in minutes a person can read", async () => {
+    /** the counter's row, as it stands: `ago` seconds old and full */
+    const full = (ago: number) => ({ from: () => ({ upsert: () => ({ select: async () => ({ data: [], error: null }) }), select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { count: 3, last_at: new Date(-ago * 1000).toISOString() }, error: null }) }) }) }) }) as never;
+    const often = { most: 3, seconds: 600, words: (m: string) => `That’s often. Try again in ${m}.` };
+    for (const [ago, m] of [[0, "10 minutes"], [470, "3 minutes"], [540, "a minute"], [599, "a minute"]] as const) await expect(atMost(deps({ admin: full(ago) }), "canva:ann", often), m).rejects.toMatchObject({ code: "CRM_LIMIT", message: `That’s often. Try again in ${m}.` });
+  });
+  it("the first one goes through, counted under its own name", async () => {
+    const keys: string[] = [], d = deps({ admin: { from: () => ({ upsert: (row: { key: string }) => { keys.push(row.key); return { select: async () => ({ data: [row], error: null }) }; } }) } as never });
+    await atMost(d, "canva:ann", { most: 1, seconds: 60, words: String }); expect(keys).toEqual([expect.stringMatching(/mkt-canva:ann$/)]);
+  });
+  it("what's sent is counted while it's read: too big is nothing at all, whatever its header says, and it isn't read to its end", async () => {
+    let read = 0, left = false; const endless = () => new ReadableStream<Uint8Array>({ pull(c) { read++; c.enqueue(new TextEncoder().encode("0123456789")); }, cancel() { left = true; } });
+    expect(await text({ headers: new Headers({ "content-length": "5" }), body: endless() }, 45)).toBeNull(); expect([read <= 7, left]).toEqual([true, true]);
+    expect(await text({ headers: new Headers({ "content-length": "46" }), body: endless() }, 45)).toBeNull();
+    // (a letter cut in two between two parts is still that letter)
+    const parts = [[0xc2], [0xa3, 0x35]]; expect(await text({ headers: new Headers(), body: new ReadableStream({ pull(c) { const p = parts.shift(); if (p) c.enqueue(new Uint8Array(p)); else c.close(); } }) }, 3)).toBe("£5"); expect(await text({ headers: new Headers(), body: null }, 3)).toBe("");
   });
 });
 

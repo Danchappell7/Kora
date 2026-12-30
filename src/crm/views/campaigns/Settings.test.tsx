@@ -115,6 +115,27 @@ describe("this month", () => {
   it("reads right at one, and when it stops at exactly what's included", async () => { page(1, 50_000, 50_000); const t = await says(); expect(t).toContain("1 email sent"); expect(t).toContain("Sending stops there."); });
 });
 
+describe("their own Canva", () => {
+  const block = () => part("Canva");
+  it("is everybody's own: connected and disconnected here, also by somebody who can't change anything else", async () => {
+    for (const as of [{}, { campaigns: "write", role: "member" } as const]) {
+      const { t } = openPage("/campaigns/settings", as), leave = vi.spyOn(t.backend, "mktCanvaLeave"); expect((await block()).getByText(/Kanbo can look at them, and can’t change anything there\.$/)).toBeInTheDocument(); expect((await block()).getByText("Only you can see your designs here: everybody connects their own. Powered by Canva.")).toBeInTheDocument();
+      await user.click((await block()).getByRole("button", { name: "Connect to Canva" })); expect(await (await block()).findByText(`Connected as ${t.backend.space.me.name}. Your designs are under “Choose from Canva”, in a new campaign and in the designer.`)).toBeInTheDocument();
+      await user.click((await block()).getByRole("button", { name: "Disconnect" })); const ask = within(await screen.findByRole("dialog", { name: "Disconnect Canva?" })); expect(leave).not.toHaveBeenCalled(); await user.click(ask.getByRole("button", { name: "Disconnect" }));
+      expect(await (await block()).findByRole("button", { name: "Connect to Canva" })).toBeInTheDocument(); expect(leave).toHaveBeenCalledTimes(1); cleanup();
+    }
+  });
+  it("says that Canva is open in the other tab, and why when it didn't open", async () => {
+    const tab = { close: vi.fn(), closed: false, opener: {}, location: { href: "" } }; vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const { t } = openPage("/campaigns/settings", {}, (_, t) => { Object.defineProperty(t.backend, "kind", { value: "supabase" }); }), start = vi.spyOn(t.backend, "mktCanvaStart").mockRejectedValueOnce(new CrmError("OFFLINE", "You’re offline.")).mockResolvedValue("https://www.canva.com/api/oauth/authorize?state=a");
+    await user.click((await block()).getByRole("button", { name: "Connect to Canva" })); expect(await (await block()).findByText("You’re offline.")).toBeInTheDocument(); expect(start).toHaveBeenCalledTimes(1);
+    await user.click((await block()).getByRole("button", { name: "Connect to Canva" })); expect(await (await block()).findByRole("button", { name: "Open Canva again" })).toBeInTheDocument(); expect((await block()).getByRole("status")).toHaveTextContent("Canva is open in another tab. Connect it there and this page carries on by itself."); expect(tab.location.href).toContain("https://www.canva.com/");
+  });
+  it("isn't there, and isn't mentioned, where it can't be connected", async () => {
+    openPage("/campaigns/settings", {}, (_, t) => { vi.spyOn(t.backend, "mktCanva").mockResolvedValue({ ready: false, connected: false, name: null }); }); await part("This month"); await act(async () => {}); expect(screen.queryByText(/canva/i)).toBeNull();
+  });
+});
+
 describe("the page", () => {
   it("opens the brand its address names, and goes back to the page when that's closed", async () => {
     openPage("/campaigns/settings/2"); expect(await screen.findByRole("dialog", { name: "Northwind Clay" })).toBeInTheDocument(); await press("Cancel"); await waitFor(() => expect(at()).toBe("/crm/campaigns/settings")); expect(screen.queryByRole("dialog")).toBeNull(); cleanup();

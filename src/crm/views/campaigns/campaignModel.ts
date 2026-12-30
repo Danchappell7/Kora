@@ -113,8 +113,8 @@ export function howLong(minutes: number): string {
 export const clockWords = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 /* ---------- names ---------- */
-/** "Newsletter, 29 Dec" */
-export const newName = (what: string, tz: string, now = new Date()): string => `${what}, ${noon(wallClock(now, tz).day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
+/** "Newsletter, 29 Dec". (The day an earlier one was made on goes: what's made from that is new today) */
+export const newName = (what: string, tz: string, now = new Date()): string => `${what.replace(/, \d{1,2} [A-Z][a-z]{2,3}$/, "")}, ${noon(wallClock(now, tz).day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
 
 /* ---------- what this person chose, and did, on this computer ---------- */
 const store = <T,>(name: string) => {

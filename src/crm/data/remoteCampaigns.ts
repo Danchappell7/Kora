@@ -6,8 +6,8 @@
    ============================================================ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
-import { CrmError, newUuid } from "./backend";
-import { pictureKind } from "./campaignPicture";
+import { CrmError } from "./backend";
+import { pictureKind, pictureName } from "./campaignPicture";
 import type { Campaigns } from "./campaigns";
 import type { RemoteParts } from "./remoteWave3";
 import { toError } from "./remoteRows";
@@ -22,9 +22,13 @@ export interface CampaignParts extends Pick<RemoteParts, "here" | "read" | "rpc"
   db: SupabaseClient;
   /** the `campaigns` function */
   call<T>(action: string, args?: object): Promise<T>;
+  /** the same, where the answer is a file. `half`: what's said when it breaks off on the way */
+  file(action: string, args: object, half: string): Promise<Blob>;
 }
+/** Nobody's sent to an address that isn't Canva's, whoever says it is. */
+const atCanva = (url: string | null): string | null => (url && /^https:\/\/(?:[a-z0-9-]+\.)*canva\.com\//.test(url) ? url : null);
 
-export function remoteCampaigns({ db, here, read, rpc, call }: CampaignParts): Campaigns {
+export function remoteCampaigns({ db, here, read, rpc, call, file }: CampaignParts): Campaigns {
   /** A database without 0063 isn't a CRM that's switched off, which is what the ordinary words say. */
   const fits = (e: unknown): unknown => (e instanceof CrmError && e.code === "NOT_READY" ? new CrmError("NOT_READY", CAMPAIGNS_NOT_READY) : e);
   /** a look: asked once more if the answer got lost on the way */
@@ -84,12 +88,24 @@ export function remoteCampaigns({ db, here, read, rpc, call }: CampaignParts): C
     mktReport: (id) => look("mkt_report", { p_id: id }),
     mktReportPeople: (id, what, after, limit = 100) => look("mkt_report_people", { p_id: id, p_what: what, p_after: after, p_limit: limit }),
 
-    async mktUploadPicture(file, _name) {
-      const { ext, mime } = await pictureKind(file), path = `${here()}/${newUuid()}.${ext}`;       // (its own name may say something, and anybody who gets the email can read the address)
+    /* ---------- their own Canva ---------- */
+    mktCanva: () => call("canva"),
+    async mktCanvaStart() { const url = atCanva((await call<{ url: string }>("canva_start")).url); if (!url) throw new CrmError("UNKNOWN", "Canva couldn’t be opened. Try again."); return url; },
+    mktCanvaFinish: (state, code) => call("canva_finish", { state, code }),
+    mktCanvaDesigns: ({ find = "", after = null }) => call("canva_designs", { find, after }),
+    mktCanvaDesign: (id) => call("canva_design", { design: id }),
+    mktCanvaExport: (ask) => call("canva_export", ask),
+    // (one that turns out too big on its way is cut off there, and nobody can say so any more)
+    mktCanvaFile: (job, n) => file("canva_file", { job, n }, "Only part of Canva’s file arrived. Try again. If it happens again, make the design smaller in Canva first."),
+    async mktCanvaLeave() { await call("canva_leave"); },
+
+    async mktUploadPicture(picture, _name) {
+      const ws = here(), { ext, mime } = await pictureKind(picture), path = `${ws}/${await pictureName(picture)}.${ext}`;       // (its own name may say something, and anybody who gets the email can read the address)
       // a picture that's been sent never changes, so a mail app may keep it for as long as it likes. (Storage goes by what the file calls itself, whatever it's told beside it)
-      const { error } = await db.storage.from(PICTURES).upload(path, file.type === mime ? file : file.slice(0, file.size, mime), { contentType: mime, cacheControl: "31536000" }).catch((e: unknown) => ({ error: e }));
-      if (error) {
-        const said = String((error as { message?: string }).message ?? "");
+      const { error } = await db.storage.from(PICTURES).upload(path, picture.type === mime ? picture : picture.slice(0, picture.size, mime), { contentType: mime, cacheControl: "31536000" }).catch((e: unknown) => ({ error: e }));
+      const said = String((error as { message?: string } | null)?.message ?? "");
+      // (what's there by that name is this very picture, so there's nothing left to do)
+      if (error && !/already exists/i.test(said)) {
         if (/bucket not found/i.test(said)) throw new CrmError("NOT_READY", CAMPAIGNS_NOT_READY);
         if (/security|unauthorized/i.test(said)) throw new CrmError("CRM_FORBIDDEN", "Campaigns isn’t open to you in this workspace. Ask an owner or admin.");
         if (/exceeded|too large/i.test(said)) throw new CrmError("CRM_LIMIT", "That picture is over 5 MB. Make it smaller, or save it as a JPEG, and try again.");

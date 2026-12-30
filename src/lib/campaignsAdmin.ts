@@ -117,6 +117,7 @@ const DEMO_STATUS: AdminStatus = {
     { ok: true, what: "The address for links answers", detail: "links.kanbo.example" },
     { ok: null, what: "Amazon tells us what bounces", detail: "Not tried yet. Press “Try everything”." },
   ],
+  canva: { ok: true, what: "People can connect their Canva", detail: "Canva knows our keys. Until it has approved Kanbo, it may only let people from our own Canva team in." },
 };
 interface Demo { state: AdminState; set(ws: string, to: { enabled: boolean; allowance: number; stopsAt: number }): void; go(id: number): void; floor(id: number, floor: number): void; letGo(id: number): void }
 let made: Demo | null = null;

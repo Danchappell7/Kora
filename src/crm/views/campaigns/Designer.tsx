@@ -5,36 +5,52 @@
    beside it. What's here is only what's being looked at; the email belongs
    to the page, which keeps every step for Undo.
    ============================================================ */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { Block, Brand, CampaignSetup, Content, Design, Problem } from "../../../../supabase/functions/_shared/campaigns/types";
 import { textToMailHtml } from "../../../../supabase/functions/_shared/crm/mailHtml";
 import { useToast } from "../../../components/Toast";
 import { Button, IconButton, Segmented } from "../../../components/primitives";
 import { Sheet } from "../../../components/primitives/kit";
+import { prefetchWhenIdle } from "../../../lib/lazyLoad";
+import { CrmError } from "../../data/backend";
 import { Menu, Pop, type MenuItem } from "../../kit";
 import { isTyping } from "../../shell/keys";
 import { useDragSession } from "../table/useDragSession";
 import { useNarrow } from "../workflows/hooks";
-import { BlockPanel } from "./BlockPanel";
+import { BlockPanel, ofPicture } from "./BlockPanel";
 import { allOf, blockAt, blocksIn, change, changedBlock, copyOf, EMPTY, fresh, Glyph, hasSomething, insert, isBlank, isWordy, KEYS, lookOf, move, nameOf, Palette, pictureBlock, readBlock, remove, sameList, saysWhat, spotOf, step, tokensOf, ways, type Kind, type Spot } from "./blocks";
+import type { Brought } from "./CanvaPicker";
+import { ChooseFromCanva, pickerChunk } from "./ChooseFromCanva";
 import { Blocks, cursorBack, cursorIn, dragWords, Foot, spaces, spotAt, useReveal, Words, type CanvasApi, type CursorAt, type Writing } from "./DesignerCanvas";
-import { HtmlMode, isPage, looksLikeHtml, readPage, tooLong } from "./DesignerHtml";
+import { looksLikeHtml, tooLong } from "./DesignerHtml";
 import { PhoneList } from "./DesignerPhone";
+import { HtmlMode, type Bring } from "./HtmlMode";
+import { carryOver, dropped, fromOf } from "./mailFile";
 import { isPicture, useUploads, type Picture } from "./PictureField";
+import { hasFiles, holdsWhole, isWhole, kindsOver, pictureKind, useLetGo } from "./useLetGo";
 import "./designer.css";
+import "./canva.css";
 
 export interface DesignerProps {
   content: Content; brand: Brand | null; setup: CampaignSetup;
   /** the whole content as it is now; `what` names the step for Undo ("moving a block"), and changes with the same `tag` close together are one step */
   onChange(next: Content, what: string, tag?: string): void;
   undo?(): void; redo?(): void; undoLabel?: string | null; redoLabel?: string | null;
-  readOnly?: boolean; problems?: Problem[]; /** open on this block; "" lets go of the one that's chosen */ focusBlock?: string | null;
+  readOnly?: boolean; problems?: Problem[]; /** open on this block; "" lets go of the one that's chosen, and in an email made of code it's what's to finish */ focusBlock?: string | null;
   /** What stands beside the email while no block is chosen (the campaign's checklist), so the page never needs a third column. Without it: the blocks to add. */
   aside?: ReactNode;
+  /** The page takes what's let go of anywhere on it, and hands it on through this. (Without it: only what's let go of on the designer) */ letGo?: MutableRefObject<((e: DragEvent<HTMLElement>) => void) | null>;
+  /** let go of on the page before the email was open: it comes in now */ given?: Bring["files"] | null;
 }
 
 const NONE: Problem[] = [], BLOCK = "application/x-kanbo-block";
+/** What the sheet "Choose from Canva" is open for: its pictures go to this place, or into this picture. */
+type Picking = Bring & { spot?: Spot; into?: string };
+/** What they see of it: blocks, code, or an email that came in whole. */
+const viewOf = (c: Pick<Content, "html">): "blocks" | "code" | "made" => (c.html === null ? "blocks" : fromOf(c.html) ? "made" : "code");
+/** The picture itself, whatever is known of where it's from. */
+const drawnIn = (b: Block | null): string | null => (b?.type === "image" ? JSON.stringify([b.url, b.more]) : null);
 /** The email's own width, and a phone's. */
 const PAPER = { desktop: 600, phone: 375 } as const;
 /** Room either side of the email for the grip and the block's own buttons; and where there's none to spare for them (they're in the panel's menu too). */
@@ -60,7 +76,7 @@ function useWidth(ref: RefObject<HTMLElement>, on: unknown): number {
   return w;
 }
 
-export function Designer({ content, brand, setup, onChange, undo, redo, readOnly, problems = NONE, focusBlock, aside }: DesignerProps) {
+export function Designer({ content, brand, setup, onChange, undo, redo, readOnly, problems = NONE, focusBlock, aside, letGo, given }: DesignerProps) {
   const toast = useToast(), drag = useDragSession(), phone = useNarrow();
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), mail = useRef<HTMLDivElement>(null), side = useRef<HTMLElement>(null), ghost = useRef<HTMLDivElement>(null);
   const look = useSame(lookOf(brand)), fields = useSame(setup.fields), tokens = useMemo(() => tokensOf(fields), [fields]);
@@ -69,6 +85,9 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
   const [sel, setSel] = useState<string | null>(null), [writing, setWriting] = useState<Writing | null>(null);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop"), [show, setShow] = useState<{ id: string; focus: boolean; still?: boolean } | null>(null);
   const [adding, setAdding] = useState<{ spot: Spot } | null>(null), [more, setMore] = useState(false);
+  const [picking, setPicking] = useState<Picking | null>(null), [coding, setCoding] = useState(false);
+  // (a file that's dropped can't wait for it, nor for a page that has to load anew)
+  useEffect(() => (readOnly ? undefined : prefetchWhenIdle([pickerChunk])), [readOnly]);
   const [drop, setDrop] = useState<Spot | null>(null), [lifted, setLifted] = useState<{ id: string | null; type: Kind } | null>(null), [said, setSaid] = useState("");
   /** what was pressed to add one, and the mark on it that the choices open at */
   const from = useRef<HTMLElement | null>(null), by = useRef<HTMLElement | null>(null), moreBtn = useRef<HTMLButtonElement>(null);
@@ -89,10 +108,14 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
 
   // Undo, redo, or a colleague: show what it changed, with the keys still in the email if that's where they were.
   const before = useRef<ReturnType<typeof cursorIn> & { id: string } | null>(null), box = () => root.current?.querySelector<HTMLElement>('.kcm-d-write [contenteditable="true"]') ?? null;
+  /** switched just now, so the keys go to what took the place of the button that did it: ready to paste, or to choose a block */
+  const turned = useRef(false), view = viewOf(content);
   useLayoutEffect(() => {
     const was = now.current;
     now.current = content;
     if (content.design) blocksKept.current = content.design;
+    // (what had the keys may have gone with the view it was in)
+    if (viewOf(was) !== viewOf(content) && (!document.activeElement || document.activeElement === document.body)) turned.current = true;
     if (was.design === content.design || !was.design || !content.design) return;
     const id = changedBlock(was.design, content.design), here = document.activeElement, inEmail = !here || here === document.body || !!stage.current?.contains(here);
     // (on a phone to choose one is to open it: there it's only brought into sight)
@@ -112,7 +135,7 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
   const add = useCallback((spot: Spot, el: HTMLElement) => { from.current = el; by.current = (el.closest(".kcm-d-gap") && (el.firstElementChild as HTMLElement | null)) || el; setAdding({ spot }); }, []);
   useEffect(() => { if (!adding) return; return () => { const at = document.activeElement; if (!at || at === document.body) from.current?.focus({ preventScroll: true }); }; }, [adding]);
 
-  const landed = useCallback((id: string, p: Picture) => { redesign((d) => (blockAt(d, id)?.type === "image" ? change(d, id, (b) => ({ ...b, url: p.url, w: p.w, h: p.h }) as Block) : d), "adding a picture", `picture-${id}`); }, [redesign]);
+  const landed = useCallback((id: string, p: Picture) => { redesign((d) => (blockAt(d, id)?.type === "image" ? change(d, id, (b) => ({ ...b, ...ofPicture(p) }) as Block) : d), "adding a picture", `picture-${id}`); }, [redesign]);
   const uploads = useUploads(landed), { start: upload, again, drop: forget } = uploads;
 
   /* ---------- what can be done to a block ---------- */
@@ -148,25 +171,62 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
   }, [redesign]);
 
   /* ---------- blocks or HTML ---------- */
-  /** switched just now, so the keys go to what took the place of the button that did it: ready to paste, or to choose a block */
-  const turned = useRef(false);
-  useEffect(() => { if (turned.current) (coded ? root.current?.querySelector<HTMLElement>("textarea") : stage.current ?? root.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true }); turned.current = false; }, [coded]);
+  useEffect(() => { if (turned.current) (coded ? root.current?.querySelector<HTMLElement>("[data-turned], textarea") : stage.current ?? root.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true }); turned.current = false; }, [view, coding]);
+  /** The Undo of a message: it goes once it's pressed, and the keys with it. */
+  const goBack = (to: Partial<Content>, what: string) => { turned.current = viewOf({ html: null, ...to }) !== viewOf(now.current); send(to, what); };
   const toHtml = useCallback((html = "", what = "switching to HTML") => {
     const was = now.current.design, bad = tooLong(html);
     if (bad) { toast.error(bad); return; }
     turned.current = true; setSel(null); setWriting(null); send({ design: null, html }, what);
-    if (was?.blocks.length) toast.action(html ? "That HTML is the email now. Your blocks are kept." : "Paste your HTML. Your blocks are kept.", "Undo", () => send({ design: was, html: null }, "going back to blocks"), { key: "kcm-d-mode" });
+    if (was?.blocks.length) toast.action(html ? "That HTML is the email now. Your blocks are kept." : "Paste your HTML. Your blocks are kept.", "Undo", () => goBack({ design: was, html: null }, "going back to blocks"), { key: "kcm-d-mode" });
   }, [send, toast]);
   const toBlocks = () => {
     const was = now.current.html;
-    turned.current = true; send({ design: blocksKept.current ?? EMPTY, html: null }, "switching to blocks");
-    if (was?.trim()) toast.action("The email is made of blocks again.", "Undo", () => send({ design: null, html: was }, "going back to HTML"), { key: "kcm-d-mode" });
+    turned.current = true; setCoding(false); send({ design: blocksKept.current ?? EMPTY, html: null }, "switching to blocks");
+    if (was?.trim()) toast.action("The email is made of blocks again.", "Undo", () => goBack({ design: null, html: was }, "going back to HTML"), { key: "kcm-d-mode" });
   };
 
-  /* ---------- pictures and files that arrive from outside ---------- */
+  /* ---------- a design from Canva, or from a file ---------- */
+  /** What it takes the place of, for whoever chose it from a list. (Whoever dropped a file, or asked for the latest, knows) */
+  const instead = (kind: Brought["kind"]): string | null => {
+    const { design: d, html } = now.current;
+    if (html?.trim()) return kind === "email" ? "It takes the place of the email that’s here now. You can undo it." : "It comes in as pictures, in an email made of blocks, and takes the place of the email that’s here now. You can undo it.";
+    return kind === "email" && d?.blocks.length ? "It takes the place of everything in this email. Your blocks are kept, and you can undo it." : null;
+  };
+  const brought = (b: Brought, { spot, into, latest, byFile }: Picking) => {
+    const was = now.current, kept = blocksKept.current, id = b.kind === "email" && was.html ? fromOf(was.html)?.id : undefined;
+    /** a newer one of the design that's here, however it came: asked for, or its file let go of on it */
+    const newest = !!latest || (!!id && b.kind === "email" && fromOf(b.html)?.id === id && !byFile), again = newest || !!byFile, what = newest ? "bringing in the latest" : again ? "putting in a file" : "bringing in a design";
+    /** what's gone back to. (An empty place for code is nothing: before it were the blocks) */
+    const before = was.html?.trim() || !kept ? { design: was.design, html: was.html } : { design: kept, html: null }, had = before.html?.trim() || before.design?.blocks.length;
+    const say = (words: string) => toast.action(words, "Undo", () => { goBack(before, "going back to what it was"); blocksKept.current = kept; }, { key: "kcm-d-mode" }), same = () => toast.success(`Nothing has changed: “${b.name}” is the same as what’s here.`);
+    if (b.kind === "email") {
+      const html = again && was.html ? carryOver(was.html, b.html) : b.html, bad = tooLong(html);
+      if (bad) throw new CrmError("CRM_INVALID", bad);
+      if (html === was.html) return same();
+      turned.current = viewOf(was) !== "made" || coding; setCoding(false); setSel(null); setWriting(null);
+      send({ design: null, html }, what);
+      if (had) say(before.html === null ? `“${b.name}” is the email now. Your blocks are kept.` : again ? `The latest “${b.name}” is the email now.` : `“${b.name}” is the email now.`);
+      return;
+    }
+    const blocks = b.pictures.map((p) => pictureBlock(p)), first = blocks[0]!, held = into ? blockAt(was.design ?? EMPTY, into) : null, there = held?.type === "image" ? held : null, place = first.canva;
+    /** the same page of the same design keeps what was said of it. What was said of another picture would be wrong of this one, and nobody would notice */
+    const newer = !!place && there?.canva?.id === place.id && there.canva.page === place.page, unsaid = !!place && !newer && !!there?.url;
+    redesign((d) => {
+      const own = into && blockAt(d, into)?.type === "image" ? into : null, s = own ? spotOf(d, own)! : spot && (!spot.list || blockAt(d, spot.list.id)) ? spot : after(d, st.current.at);
+      if (!own) return insert(d, s, ...blocks);
+      first.id = own;
+      return insert(change(d, own, (x) => ({ ...x, ...ofPicture(b.pictures[0]!), ...(unsaid && { alt: "" }) }) as Block), { ...s, at: s.at + 1 }, ...blocks.slice(1));
+    }, what);
+    if (newer) { if (drawnIn(blockAt(now.current.design!, there!.id)) === drawnIn(there)) same(); else toast.success(`The latest “${b.name}” is in.${there!.alt.trim() ? " Check that “What it shows” still fits it." : ""}`); }
+    if (was.html !== null) { turned.current = true; setCoding(false); if (had) say(`“${b.name}” is the email now, as ${blocks.length > 1 ? "pictures" : "a picture"}.`); }
+    choose(first.id, null, true); if (!newer) setSaid(blocks.length > 1 ? `${blocks.length} pictures added` : "Picture added");
+  };
+  const bring = (p: Picking = {}) => { setAdding(null); setPicking(p); };
+  useEffect(() => { if (given) setPicking({ files: given }); }, [given]);
+
+  /* ---------- pictures that arrive from outside ---------- */
   const files = useCallback((list: File[], to?: Spot, into?: string) => {
-    const page = list.find(isPage);
-    if (page) { void readPage(page).then((r) => { if (r.trouble !== undefined) toast.error(r.trouble); else toHtml(r.html, "putting in a file"); }); return; }
     const pics = list.filter(isPicture);
     if (!pics.length) { if (list.length) toast.error("Only pictures can go in an email. Put anything else on your website and link to it."); return; }
     let spot = to ?? after(now.current.design ?? EMPTY, st.current.at);
@@ -177,7 +237,7 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
       spot = { ...spot, at: spot.at + 1 };
       upload(b.id, f); choose(b.id, null, true);
     });
-  }, [redesign, upload, choose, toHtml, toast]);
+  }, [redesign, upload, choose, toast]);
 
   /* ---------- moved by hand ---------- */
   const carry = useCallback((e: ReactPointerEvent<HTMLElement>, what: { id: string | null; type: Kind }) => {
@@ -227,7 +287,7 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
       grab: (id, e) => { const b = blockAt(now.current.design ?? EMPTY, id); if (b) { choose(id, null, true, true); carry(e, { id, type: b.type }); } },
       add,
       tool: (id, what) => { if (what === "twice") twice(id); else if (what === "gone") erase(id); else shift(id, (d) => step(d, id, what === "up" ? -1 : 1)); },
-      file: (id, f) => { choose(id); upload(id, f); }, again: (id) => { void again(id); }, drop: forget,
+      file: (id, f) => { choose(id); upload(id, f); }, again: (id) => { void again(id); }, drop: forget, canva: (id) => setPicking({ into: id }),
     };
   }, [choose, redesign, carry, add, twice, erase, shift, upload, again, forget]);
 
@@ -236,7 +296,8 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
     const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
     if (!mod || e.altKey || (k !== "z" && k !== "y")) return;
     const run = k === "y" || e.shiftKey ? redo : undo;
-    if (!run || readOnly) return;
+    // (an answer that's half typed isn't in the email yet: that's the box's own to undo)
+    if (!run || readOnly || (e.target as HTMLElement).closest("[data-draft]")) return;
     e.preventDefault(); e.stopPropagation();
     const el = box();
     before.current = writing && el ? { id: writing.id, ...cursorIn(el) } : null;
@@ -300,7 +361,9 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
     else if (looksLikeHtml(words)) toHtml(words, "pasting HTML"); else place({ ...fresh("text"), html: textToMailHtml(words) } as Block, undefined, false);
   };
   const onDrag = (e: DragEvent) => {
-    if (readOnly || ![...(e.dataTransfer?.types ?? [])].includes("Files")) return;
+    if (readOnly || !hasFiles(e)) return;
+    // (more than pictures: it doesn't go to a place in the email, it becomes the email)
+    if (!kindsOver(e).every(pictureKind)) { setDrop(null); return; }
     // (an empty picture under it would take it: no line beside it then)
     const to = mail.current && !e.defaultPrevented ? spotAt(mail.current, e.clientX, e.clientY, true) : null;
     e.preventDefault(); e.dataTransfer.dropEffect = "copy";
@@ -310,12 +373,20 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
     if (readOnly || !e.dataTransfer?.files.length) return;
     e.preventDefault(); setDrop(null);
     const on = (e.target as HTMLElement).closest<HTMLElement>("[data-item]")?.dataset.item, b = blockAt(design, on ?? null);
-    files([...e.dataTransfer.files], mail.current ? spotAt(mail.current, e.clientX, e.clientY, true) : undefined, b?.type === "image" && isBlank(b) ? b.id : undefined);
+    const spot = mail.current ? spotAt(mail.current, e.clientX, e.clientY, true) ?? undefined : undefined, into = b?.type === "image" && isBlank(b) ? b.id : undefined;
+    if (holdsWhole(e.dataTransfer)) bring({ files: dropped(e.dataTransfer), spot, into }); else files([...e.dataTransfer.files], spot, into);
   };
 
-  /** A file let go beside the email: not taken, and the browser mustn't open it over the page either. */
-  const beside = (e: DragEvent) => { if (e.defaultPrevented || ![...(e.dataTransfer?.types ?? [])].includes("Files")) return; e.preventDefault(); if (e.type === "dragover") e.dataTransfer.dropEffect = "none"; };
-  const outer = { ref: root, onKeyDownCapture: undoKeys, onDragOver: beside, onDrop: beside };
+  /** Let go of beside the email. */
+  const beside = (e: DragEvent<HTMLElement>) => {
+    const list = [...e.dataTransfer.files];
+    if (holdsWhole(e.dataTransfer)) bring({ files: dropped(e.dataTransfer) });
+    else if (coded && list.length) toast.error(list.every(isPicture) ? "A picture can’t go into this one by itself. Drop Canva’s ZIP or an HTML file, or use blocks instead." : "That can’t go in an email. Drop Canva’s ZIP, or an HTML file with its pictures.");
+    else if (!list.every(isPicture)) files(list.filter((f) => !isPicture(f)));
+  };
+  const own = useLetGo(beside, readOnly);
+  useLayoutEffect(() => { if (!letGo) return; letGo.current = beside; return () => { letGo.current = null; }; });
+  const outer = { ref: root, "data-over": own.over || undefined, onKeyDownCapture: undoKeys, ...(!letGo && own.on) };
 
   /* ---------- the page ---------- */
   const paper = PAPER[device], fit = stageWide ? Math.max(0.4, Math.min(1, (stageWide - (tight ? TIGHT : MARGIN) * 2) / paper)) : 1;
@@ -331,18 +402,22 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
   const panel = (b: Block, words?: ReactNode) => (
     <BlockPanel key={b.id} block={b} look={look} behind={behind(design, b.id, look.theme.paper)} room={roomOf(design, b)} words={words} problems={problem.filter((p) => p.blockId === b.id)}
       onChange={(to, what, tag) => { redesign((d) => change(d, b.id, () => to), what, tag); }}
-      uploads={{ up: uploads.all[b.id], start: (f) => upload(b.id, f), again: () => { void again(b.id); }, drop: () => forget(b.id) }}
+      onCanva={(latest) => bring({ into: b.id, latest })}
+      uploads={{ up: uploads.all[b.id], start: (f) => { if (isWhole(f)) bring({ files: [{ file: f, path: f.name }], into: b.id }); else upload(b.id, f); }, again: () => { void again(b.id); }, drop: () => forget(b.id) }}
       actions={<><IconButton ref={moreBtn} size="sm" icon="more" label={`More for this ${nameOf(b.type).toLowerCase()}`} aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(true)} /><Menu anchorRef={moreBtn} open={more} onClose={() => setMore(false)} items={menu(b)} align="end" />
         {narrow ? <Button size="sm" variant="ghost" onClick={() => choose(null)}>Done</Button> : <IconButton size="sm" icon="x" label="Done with this block" onClick={() => { choose(null); stage.current?.focus({ preventScroll: true }); }} />}</>} />
   );
+  const canva = (spot?: Spot) => <button type="button" className="kcm-cv-add" title="A whole email, or a picture of each page" onClick={() => bring({ spot })}>Choose from Canva</button>;
   const palette = adding && (
-    <Pop open anchorRef={by} onClose={() => setAdding(null)} label="Add a block" width={288}><div className="kcm-d-pop"><Palette first inColumn={!!adding.spot.list} onPick={(type) => place(fresh(type), adding.spot)} /></div></Pop>
+    <Pop open anchorRef={by} onClose={() => setAdding(null)} label="Add a block" width={288}><div className="kcm-d-pop"><Palette first inColumn={!!adding.spot.list} onPick={(type) => place(fresh(type), adding.spot)} />{canva(adding.spot)}</div></Pop>
   );
   const addHere = (e: { currentTarget: HTMLElement }) => add(after(design, at), e.currentTarget);
   const swap = !readOnly && <Button size="sm" variant="ghost" onClick={() => toHtml()}>Paste HTML instead</Button>;
 
-  if (coded) return <div {...outer} className="kcm-d" data-mode="html"><HtmlMode content={content} brand={brand} fields={fields} readOnly={readOnly} device={device} onDevice={setDevice} narrow={narrow} onBack={toBlocks} onHtml={(html, what, tag) => send({ html, design: null }, what, tag)} /></div>;
-  const start = <div className="kcm-d-start" onPointerDown={(e) => e.stopPropagation()} data-list="top"><h3>Start with a block</h3><p>{narrow ? "Press one to add it." : "Press one, or drop a picture here."}</p><Palette onPick={(type) => place(fresh(type), { list: null, at: 0 })} /></div>;
+  // (the sheet stands beside the designer, not in it: what's typed and dropped there isn't the email's)
+  const page = (view: JSX.Element) => <>{view}{picking && <ChooseFromCanva files={picking.files} latest={picking.latest} byFile={picking.byFile} only={picking.into && !picking.files ? "pictures" : undefined} instead={picking.files || picking.latest || picking.byFile || picking.into ? undefined : instead} onBrought={(b) => brought(b, picking)} onClose={() => setPicking(null)} />}</>;
+  if (coded) return page(<div {...outer} className="kcm-d" data-mode="html"><HtmlMode content={content} brand={brand} fields={fields} readOnly={readOnly} device={device} onDevice={setDevice} narrow={narrow} onBack={toBlocks} onBring={bring} coding={coding} onCoding={(on) => { turned.current = true; setCoding(on); }} toDo={focusBlock === ""} problems={problems} onHtml={(html, what, tag) => send({ html, design: null }, what, tag)} /></div>);
+  const start = <div className="kcm-d-start" onPointerDown={(e) => e.stopPropagation()} data-list="top"><h3>Start with a block</h3><p>{narrow ? "Press one to add it." : "Press one, or drop a picture or Canva’s ZIP here."}</p><Palette onPick={(type) => place(fresh(type), { list: null, at: 0 })} />{canva()}</div>;
   const sheet = (wide: number) => (
     <div ref={mail} className="kcm-d-mail" style={{ background: look.theme.paper }}>
       {!design.blocks.length && !readOnly ? start
@@ -351,7 +426,7 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
   );
   // nothing to change, so no list of what could be: the email, as a phone shows it
   if (narrow && readOnly) return <div {...outer} className="kcm-d" data-mode="look"><div className="kcm-d-page" data-device="phone" style={{ width: PAPER.phone, zoom: width ? Math.min(1, width / PAPER.phone) : 1, background: look.theme.back }}>{sheet(PAPER.phone)}<Foot look={look} /></div></div>;
-  if (narrow) return (
+  if (narrow) return page(
     <div {...outer} className="kcm-d" data-mode="list">
       {design.blocks.length ? <PhoneList design={design} tokens={tokens} problems={marks} uploads={uploads.all} onOpen={choose} onMove={(id, to) => { shift(id, (d) => move(d, id, to)); }} onAdd={add} /> : start}
       <div className="kcm-d-pfoot">{design.blocks.length > 0 && <Button icon="plus" onClick={(e) => addHere(e)}>Add a block</Button>}{swap}</div>
@@ -362,7 +437,7 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
       <span className="sr-only" aria-live="polite">{said}</span>
     </div>
   );
-  return (
+  return page(
     <div {...outer} className="kcm-d" data-mode="blocks" data-tight={tight || undefined} data-readonly={readOnly || undefined} onMouseDownCapture={(e) => { if (began.current) e.preventDefault(); began.current = false; }} onKeyDown={keys} onCopy={(e) => copy(e, false)} onCut={(e) => copy(e, true)} onPasteCapture={paste}>
       <div className="kcm-d-main">
         <div className="kcm-d-top">
@@ -380,7 +455,7 @@ export function Designer({ content, brand, setup, onChange, undo, redo, readOnly
       </div>
       {!readOnly && (chosen || aside || design.blocks.length > 0) && (
         <aside ref={side} className="kcm-d-side" aria-label={chosen ? "The chosen block" : "Beside the email"}>
-          {chosen ? panel(chosen) : aside ?? <div className="kcm-d-props"><header className="kcm-d-head"><h3>Add a block</h3></header><Palette onPick={(type) => place(fresh(type))} onGrab={(type, e) => carry(e, { id: null, type })} /><p className="kcm-d-hint">Press one to put it at the end, or drag it to where you want it. Press anything in the email to change it.</p></div>}
+          {chosen ? panel(chosen) : aside ?? <div className="kcm-d-props"><header className="kcm-d-head"><h3>Add a block</h3></header><Palette onPick={(type) => place(fresh(type))} onGrab={(type, e) => carry(e, { id: null, type })} />{canva()}<p className="kcm-d-hint">Press one to put it at the end, or drag it to where you want it. Press anything in the email to change it.</p></div>}
         </aside>
       )}
       {palette}

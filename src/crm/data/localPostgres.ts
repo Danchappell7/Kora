@@ -168,7 +168,11 @@ export async function localDb(): Promise<LocalDb> {
       removeChannel: async (ch: { drop(): void }) => { ch.drop(); return "ok"; },
       storage: {
         from: (bucket: string) => ({
-          upload: async (path: string) => { const r = await ask(userId, "upload", `with r as (insert into storage.objects (bucket_id, name) values (${lit(bucket)}, ${lit(path)}) returning name) select json_agg(r)::text as j from r`); return { data: r.data, error: r.error }; },
+          // (as the real one does it: whoever may only add one never gets it back, and a second by that name is refused)
+          upload: async (path: string) => {
+            const there = await pg.query(`select 1 from storage.objects where bucket_id = ${lit(bucket)} and name = ${lit(path)}`), { error } = there.rows.length ? { error: { message: "The resource already exists" } } : await ask(userId, "upload", `insert into storage.objects (bucket_id, name) values (${lit(bucket)}, ${lit(path)})`);
+            return { data: error ? null : { path }, error };
+          },
           remove: async (paths: string[]) => { const r = await ask(userId, "remove", `with r as (delete from storage.objects where bucket_id = ${lit(bucket)} and name in (${paths.map(lit).join(", ")}) returning name) select coalesce(json_agg(r), '[]')::text as j from r`); return { data: r.data, error: r.error }; },
           createSignedUrl: async (path: string) => { const r = await ask(userId, "sign", `select json_agg(name)::text as j from storage.objects where bucket_id = ${lit(bucket)} and name = ${lit(path)}`); return r.data ? { data: { signedUrl: `https://files.example/${path}` }, error: null } : { data: null, error: { message: "Object not found" } }; },
           getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files.example/public/${bucket}/${path}` } }),

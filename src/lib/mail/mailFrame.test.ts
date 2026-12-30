@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayGroup, emailSrcDoc, hasRemoteContent, listTime, otherPerson, replyTargets, stripActive, textToHtml } from "./mailFrame";
+import { dayGroup, emailSrcDoc, foldsQuotes, hasQuotedHtml, hasRemoteContent, listTime, otherPerson, replyTargets, stripActive, textToHtml } from "./mailFrame";
 import { toAccount, toMessage, toThreadRow } from "./mailApi";
 
 describe("showing an email", () => {
@@ -33,7 +33,22 @@ describe("showing an email", () => {
     expect(hasRemoteContent('<img src="https://t.co/p.gif">')).toBe(true);
     expect(hasRemoteContent('<div style="background:url(//t.co/p.gif)">')).toBe(true);
     expect(hasRemoteContent('<img src="data:image/png;base64,AA">')).toBe(false);
+    for (const x of ["<img alt=a\nsrc = ' http://t.co/p.gif'>", "<img src=//t.co/p.gif>", `<table background=" https://t.co/p.gif">`, `<b style="background:url( ' https://t.co/p.gif')">`]) expect(hasRemoteContent(x), x).toBe(true);
+    for (const x of ['<img alt="a"> src="https://t.co"', "<img data-src=https://t.co/p.gif>", '<a href="https://t.co">x</a>', "<b background=blue>"]) expect(hasRemoteContent(x), x).toBe(false);
   });
+  it("takes out only what's whole, up to its own first end, and leaves half a tag alone", () => {
+    expect(stripActive("a<script>b</style>c</SCRIPT\n>d</script>e<form>f<iframe>g</form>h<template>i")).toBe("ad</script>eh<template>i");
+    expect(stripActive("<a-b target=x>a</a-b><abbr target=x>b</abbr><meta name=x><metahttp-equiv><formula><a title=x> target=y</a>")).toBe("<a-b>a</a-b><abbr target=x>b</abbr><meta name=x><metahttp-equiv><formula><a title=x> target=y</a>");
+    expect(stripActive(`<a  \n target = "a>b" href=x>a</a><a href=x target='_top>b</a><script src=x`)).toBe("<a href=x>a</a><a href=x>b</a><script src=x");
+  });
+  it("whatever a stranger repeats in one, it's shown in a moment", () => {
+    const N = 400_000, on = (s: string) => s.repeat(N / s.length);
+    for (const x of [`<a${on(" ")}>x</a>`, on("<a "), on("<a target="), `<a ${on(" target ")}>`, `<a target=${on(" ")}>`, on(`<a title="' `), on("<a>"), on("<script"), on("<script>"), `<script>${on("</script ")}`, on("<form "), on("<meta "), on("<meta http-equiv "), `<meta ${on("http-equiv ")}`,
+      on("<img "), `<img ${on(" src")}`, `<img src=${on(" ")}>`, `<b style="url(${on(" ")}">`, on("url( "), `<b background=${on(" ")}>`, on("<blockquote "), `<blockquote ${on("type ")}`, on(`class="`), on("-"), on("--- "), on("https://"), `https://${on(".")}`]) {
+      const from = performance.now(); emailSrcDoc({ html: x, text: "" }, { images: false, dark: false }); textToHtml(x); hasRemoteContent(x); hasQuotedHtml(x); foldsQuotes({ html: `<p class="gmail_quote">${x}`, text: "" }, 1); foldsQuotes({ html: "", text: x }, 1);
+      expect(performance.now() - from, x.slice(0, 40)).toBeLessThan(5_000);
+    }
+  }, 60_000);
 });
 
 describe("replying", () => {

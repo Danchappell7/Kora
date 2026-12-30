@@ -4,7 +4,7 @@
    itself; nothing goes to anybody until the last step.
    On a phone the list comes first and the email is a page of its own.
    ============================================================ */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { checkCampaign } from "../../../../supabase/functions/_shared/campaigns/checks";
 import type { Campaign, CampaignSetup, IsoTime, Problem } from "../../../../supabase/functions/_shared/campaigns/types";
 import { useToast } from "../../../components/Toast";
@@ -19,12 +19,15 @@ import { Button, IconButton, Pill } from "../email/ui";
 import { useNarrow } from "../workflows/hooks";
 import { brandOf, contentOf, domainOf, maySend, tooSoon, whenKept, whoSends } from "./campaignModel";
 import { Checklist, useCount, type RowId } from "./Checklist";
-import { Designer } from "./Designer";
+import { Designer, type DesignerProps } from "./Designer";
+import { dropped } from "./mailFile";
+import { isPicture } from "./PictureField";
 import { PreviewSheet } from "./Preview";
 import { LostNotice, SendDialog, useLostPress } from "./SendDialog";
 import { TestEmail } from "./TestEmail";
 import { useCampaign, type CampaignDraft } from "./useCampaign";
 import { useCampaignActions } from "./useCampaignActions";
+import { useLetGo } from "./useLetGo";
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -35,7 +38,7 @@ export interface CampaignEditorProps {
 export function CampaignEditor({ first, view, setup, reload, notice, stopped, onMoved, onSent }: CampaignEditorProps): JSX.Element {
   const crm = useCrm(), toast = useToast(), act = useCampaignActions(), { tz } = crm.evalCtx(), now = useNow(30_000), phone = useNarrow();
   const id = first.id, template = first.kind === "template", may = maySend(setup), key = `${crm.me.id}.${id}`, here = { page: "campaigns", id: String(id) } as const;
-  const draft = useCampaign(first, { onMoved }), w = draft.work, lost = useLostPress(key, draft, may && !template);
+  const draft = useCampaign(first, { onMoved }), w = draft.work, coded = w.html !== null, lost = useLostPress(key, draft, may && !template);
   const [open, setOpen] = useState<RowId | null>(null), [sheet, setSheet] = useState<"preview" | "test" | "send" | null>(null), [focus, setFocus] = useState<string | null>(null);
   const [when, setWhenOnly] = useState<string | null>(() => { const k = whenKept.get(key); return k && !tooSoon(k) ? k : null; });
   const setWhen = useCallback((v: string | null) => { setWhenOnly(v); whenKept.set(key, v); }, [key]);
@@ -49,7 +52,7 @@ export function CampaignEditor({ first, view, setup, reload, notice, stopped, on
     const b = brandOf(setup, still.brandId), n = counted.count, count = n && still.most !== null && still.most < n.get ? { ...n, get: still.most } : n;
     let all: Problem[] = [];
     // (the server asks the same question again before anything goes)
-    try { all = checkCampaign({ campaign: still, brand: b, domain: domainOf(setup, b), fields: setup.fields, count, now: new Date() }); } catch (e) { console.error(e); }
+    try { all = checkCampaign({ campaign: still, brand: b, domain: domainOf(setup, b), fields: setup.fields, count, now: new Date() }); } catch (e) { console.error(e); all = [{ level: "stop", part: "design", message: "Kanbo can’t look through this campaign, so it can’t go out as it is. Load the page again to try once more." }]; }
     if (template) return all.filter((p) => p.part === "design" || p.part === "subject").map((p) => ({ ...p, level: p.blockId ? p.level : "warn" }));
     return when && tooSoon(when) ? [...all, { level: "stop", part: "when", message: "That time has gone. Pick a later one." }] : all;
   }, [still, setup, counted.count, when, template, minute]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,17 +62,20 @@ export function CampaignEditor({ first, view, setup, reload, notice, stopped, on
   const toDesign = () => { came.current = true; go({ ...here, view: "design" }); };
   const back = () => { if (came.current) { came.current = false; window.history.back(); } else go(here, { replace: true }); };
   // (on a phone: a block that was shown once doesn't open by itself the next time they come to the email)
-  useEffect(() => { if (view !== "design") setFocus(null); }, [view]);
-  /** To where it's put right: its block, or its line in the list. */
+  useEffect(() => { if (view !== "design") { setFocus(null); setGiven(null); } }, [view]);
+  // (on a phone's width the list is a page of its own: what's let go of there comes in on the email's)
+  const letGo = useRef<((e: DragEvent<HTMLElement>) => void) | null>(null), [given, setGiven] = useState<DesignerProps["given"]>(null);
+  const drop = useLetGo((e) => { if (letGo.current) letGo.current(e); else if (![...e.dataTransfer.files].every(isPicture)) { setGiven(dropped(e.dataTransfer)); toDesign(); } });
+  /** To where it's put right: its block, its line in the list, or what's to finish beside an email made of code. */
   const jump = (p: Problem) => {
-    const row = p.blockId || p.part === "setup" || (phone && p.part === "design") ? null : p.part;
+    const row = p.blockId || p.part === "setup" || (phone && p.part === "design") ? null : p.part, todo = coded && (!row || !!p.box);
     setSheet(null); setFocus(null);
     if (phone && p.part === "design" && view !== "design") toDesign();
     // (while a block is chosen its own panel stands where the list does: that's let go of first)
-    window.setTimeout(() => setFocus(p.blockId ?? ""), 40);
+    window.setTimeout(() => setFocus(p.blockId ?? (coded && !todo ? null : "")), 40);
     if (!row) return;
     setOpen(row); if (view === "design") back();
-    window.setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${row}"]`)?.focus(), 80);
+    if (!todo) window.setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${row}"]`)?.focus(), 80);
   };
 
   /* ---------- keys: this page's undo is its own, not the CRM's ---------- */
@@ -107,14 +113,14 @@ export function CampaignEditor({ first, view, setup, reload, notice, stopped, on
     : <Button size="sm" variant={lead} icon="send" disabled={!may || draft.gone} title={who ? `Only ${who} can send it` : undefined} aria-describedby={who ? "kcm-maynot" : undefined} onClick={() => setSheet("send")}>Send…</Button>;
   const says = <Saved draft={draft} />;
 
-  const designing = phone && view === "design", coded = w.html !== null;
+  const designing = phone && view === "design";
   const list = (
     <>
       <Checklist {...{ draft, setup, template, problems, counted, tz, now, open, when }} onWhen={setWhen} onOpen={setOpen} onJump={jump} onDesign={phone ? toDesign : undefined} />
       {who && <p id="kcm-maynot" className="kcm-maynot">You can write it and send tests. {cap(who)} can send it: <button type="button" className="kcm-link" onClick={() => void link()}>copy its link</button> for them.</p>}
     </>
   );
-  const designer = <Designer content={email} brand={brand} setup={setup} problems={problems.filter((p) => p.part === "design")} focusBlock={focus} undo={undo} redo={redo} undoLabel={draft.undoLabel} redoLabel={draft.redoLabel} aside={phone || coded ? undefined : list}
+  const designer = <Designer content={email} brand={brand} setup={setup} problems={problems.filter((p) => p.part === "design")} focusBlock={focus} letGo={letGo} given={given} undo={undo} redo={redo} undoLabel={draft.undoLabel} redoLabel={draft.redoLabel} aside={phone || coded ? undefined : list}
     onChange={(next, what, tag) => draft.put(contentOf(next), what, tag)} />;
   const notes = <Notes {...{ draft, notice, name: w.name }} lost={<LostNotice lost={lost} tz={tz} onAgain={() => { lost.done(); setSheet("send"); }} />} />;
   return (
@@ -126,7 +132,7 @@ export function CampaignEditor({ first, view, setup, reload, notice, stopped, on
         {send}
         <IconButton ref={anchor} size="sm" icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} /><Menu anchorRef={anchor} open={menu} onClose={() => setMenu(false)} align="end" label={template ? "Template" : "Campaign"} items={items} />
       </>}>
-      <div className="kcm-ed">
+      <div className="kcm-ed" data-over={drop.over || undefined} {...drop.on}>
         {notes}
         {phone && !designing ? <div className="kcm-ed-list">{list}</div> : (
           <div className="kcm-ed-work" data-html={coded || undefined}><div className="kcm-ed-mail">{designer}</div>{coded && !phone && <aside className="kcm-ed-side" aria-label="Checklist">{list}</aside>}</div>

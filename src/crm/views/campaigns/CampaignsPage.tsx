@@ -18,7 +18,9 @@ import { leaveForKanbo } from "../../shell/leave";
 import { Notice } from "../email/parts";
 import { Button, EmptyState, Icon, Tabs } from "../email/ui";
 import { CampaignList } from "./CampaignList";
+import { CanvaBack } from "./CanvaBack";
 import { heldBy, hourWords, waitReason, whoSends } from "./campaignModel";
+import { canvaTrip } from "./useCanva";
 import { useSetup, useStopped, type NoSetup } from "./useSetup";
 import type { CampaignSetup } from "../../../../supabase/functions/_shared/campaigns/types";
 import "../email/email.css";
@@ -37,10 +39,12 @@ const icon = <Icon name="megaphone" size={16} sw={1.75} />;
 const numberOf = (id: string | undefined): number | undefined => (id && /^[1-9]\d{0,14}$/.test(id) ? Number(id) : undefined);
 
 export function CampaignsPage({ route }: { route: CampaignsRoute }): JSX.Element {
-  const s = useSetup(), setup = s.data;
+  // (first of all, before anything can go wrong: an error report carries the address)
+  const [trip, setTrip] = useState(canvaTrip), s = useSetup(), setup = s.data;
   const stopped = useStopped(setup, s.readAt, s.reload);
   const there = !!setup, [none, setNone] = useState(false);
   useEffect(() => (there ? prefetchWhenIdle([view, starting, contacts, audiences, settings]) : undefined), [there]);
+  if (trip) return <CrmPage title="Campaigns" icon={icon}><CanvaBack trip={trip} onDone={() => setTrip(null)} /></CrmPage>;
   if (s.no) return <NotHere why={s.no} retry={s.reload} />;
   const said = setup && <Held setup={setup} stopped={stopped} importing={route.tab === "contacts" && route.id === "import"} />, coming = setup && <Importing reload={s.reload} />;
   if (route.id && !route.tab && route.id !== "new") {

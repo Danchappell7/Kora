@@ -4,10 +4,13 @@
 // migrations in PGlite, and a pretend Amazon that's as strict as the real
 // one: it checks each signature, fills the {{keys}} in itself, says SUCCESS
 // to an email it then never delivers when one is missing, and answers one
-// call a second to everything but sending. Tests only; never deployed.
+// call a second to everything but sending. And a pretend Canva, where codes
+// and refresh tokens work once. Tests only; never deployed.
 // ============================================================
+import { zip } from "../../../../src/crm/lib/xlsx.ts";
 import { freshDatabase, migrationFiles, type Pg } from "../../../tests/pglite/harness.ts";
 import { client, hasPglite, team, World, type Team } from "../crm/serverTestkit.ts";
+import type { CanvaEnv } from "./canva.ts";
 import type { CampaignDeps, CampaignEnv, DnsType } from "./deps.ts";
 import { linkDoor } from "./linkDoor.ts";
 import { CONFIGURATION_SET, signAws } from "./ses.ts";
@@ -206,6 +209,159 @@ export class FakeAmazon {
   }
 }
 
+/** A design in somebody's Canva. `types`: an "email" can be had as code and never as a picture, a "doc" as neither, anything else as a picture and never as code */
+export interface Drawing { id: string; title: string; types: string[]; pages: number; /** when it was last changed */ at: number; /** as wide as it was made, in px */ wide: number; /** only these pages can be had as pictures */ only?: number[] }
+/** What Canva does with the next call, instead of working: says no · "lost": it never got there · "vanish": it did, and the answer never came · "page": somebody's error page */
+export type CanvaNext = { status: number; code: string; message?: string } | "lost" | "vanish" | "page";
+const CANVA_ID = /^[A-Za-z0-9_-]{1,50}$/, CANVA_SCOPES = ["design:meta:read", "design:content:read", "profile:read"];
+/** what may be said about each kind of file, besides its type */
+const FORMATS: Record<string, string[]> = { png: ["width", "height", "lossless", "transparent_background", "as_single_image", "export_quality", "pages"], jpg: ["quality", "width", "height", "export_quality", "pages"], html_bundle: ["pages"], pdf: ["size", "export_quality", "pages"] };
+const inUrl = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+
+/** A pretend Canva: the page where people say yes, its API, and where its files are. Everybody in it is of one team and sees the same designs. */
+export class FakeCanva {
+  readonly env: CanvaEnv = { id: "OC-test", secret: "canva-secret-for-tests-only", back: "https://ref.supabase.test/functions/v1/campaigns/callback" };
+  /** every call, "POST /oauth/token refresh_token" */ calls: string[] = []; /** what each export was asked for as */ formats: any[] = []; /** where files were fetched from */ fetched: string[] = [];
+  /** who's at the browser: an account of their own for each name */ who = "ada";
+  /** the next call with this in it */ next: [at: string, does: CanvaNext][] = [];
+  /** while it has a call: let time pass, let somebody else in */ during: ((call: string) => Promise<void> | void) | null = null;
+  /** how long it takes to make a file */ slow = 1_200;
+  /** it never makes this design, and says why */ fails = new Map<string, string>();
+  /** a free account's designs aren't made much bigger than they are. How it says so isn't written anywhere */ free: "refused" | "failed" | "smaller" | null = null;
+  /** what's fetched in place of a file */ file: ((url: URL) => Response) | null = null;
+  designs: Drawing[];
+  private codes = new Map<string, { user: string; challenge: string; until: number }>(); private refresh = new Map<string, string>(); private access = new Map<string, { user: string; until: number; over?: boolean }>();
+  private jobs = new Map<string, { user: string; d: Drawing; f: any; pages: number[]; at: number; error?: string }>(); private n = 0;
+  constructor(readonly clock: () => number) {
+    const day = (n: number) => clock() - n * 86_400_000, one = (id: string, title: string, types: string[], pages: number, at: number, wide = 1080): Drawing => ({ id, title, types, pages, at: day(at), wide });
+    this.designs = [one("DAFnews", "January news", ["email"], 1, 0.1, 600), one("DAFposter", "Open weekend poster", ["custom"], 3, 1), one("DAFtwo", "Welcome, in two emails", ["email"], 2, 2, 600), one("DAFdoc", "What to say on the phone", ["doc"], 1, 3), one("DAFslides", "Members’ evening", ["presentation"], 4, 4, 1920),
+      ...Array.from({ length: 55 }, (_, i) => one(`DAFweek${i + 1}`, `Timetable, week ${i + 1}`, ["custom"], 1, 5 + i))];
+  }
+
+  /** They sign in there and say yes: where their browser is sent. */
+  yes(url: string, who = this.who): string {
+    const u = new URL(url), q = u.searchParams, bad = (what: string): never => { throw new Error(`Canva wouldn't have opened that: ${what}`); }, code = `canva-code-${++this.n}`;
+    if (`${u.origin}${u.pathname}` !== "https://www.canva.com/api/oauth/authorize" || q.get("response_type") !== "code") bad("address");
+    if (q.get("client_id") !== this.env.id || q.get("redirect_uri") !== this.env.back) bad("client or redirect_uri");
+    if (!/^[A-Za-z0-9_-]{43}$/.test(q.get("code_challenge") ?? "") || q.get("code_challenge_method") !== "S256" || !q.get("state")) bad("challenge or state");
+    if (u.search.includes("+") || !q.get("scope") || q.get("scope")!.split(" ").some((s) => !CANVA_SCOPES.includes(s))) bad("scopes");
+    this.codes.set(code, { user: who, challenge: q.get("code_challenge")!, until: this.clock() + 10 * 60_000 });
+    return `${this.env.back}?${new URLSearchParams({ code, state: q.get("state")! })}`;
+  }
+  /** … or they press Cancel. */
+  no(url: string): string { return `${this.env.back}?${new URLSearchParams({ error: "access_denied", error_description: "The user has denied access", state: new URL(url).searchParams.get("state")! })}`; }
+  /** They take it back, in Canva's own settings. */
+  forget(who = this.who): void { for (const [t, user] of this.refresh) if (user === who) this.refresh.delete(t); for (const a of this.access.values()) if (a.user === who) a.over = true; }
+  /** Is Kanbo still let in as them? */
+  knows(who = this.who): boolean { return [...this.refresh.values()].includes(who); }
+
+  /** What can be read twice is asked twice when a line goes dead (see FakeAmazon). A redirect is followed for whoever doesn't say they'd rather do that themselves. */
+  wrap = (rest: typeof fetch): typeof fetch => (async (input: any, init: any = {}) => {
+    if (!/(^|\.)canva\.com$/.test(new URL(String(input)).hostname)) return await rest(input, init);
+    let r: Response;
+    try { r = await this.hears(input, init); } catch (e) { if (typeof init.body !== "string") throw e; r = await this.hears(input, init); }
+    const to = r.headers.get("location");
+    return to && init.redirect !== "manual" ? await this.wrap(rest)(to, init) : r;
+  }) as typeof fetch;
+  private async hears(input: any, init: any): Promise<Response> {
+    const url = new URL(String(input)), h = new Headers(init.headers), said = await words(init.body), form = new URLSearchParams(said), path = url.pathname.replace("/rest/v1", ""), call = `${init.method ?? "GET"} ${path}${form.has("grant_type") ? ` ${form.get("grant_type")}` : ""}`;
+    if (url.hostname === "export-download.canva.com") return await this.download(url, h);
+    if (url.hostname !== "api.canva.com" || !url.pathname.startsWith("/rest/v1/")) return new Response("<html>Nothing here</html>", { status: 404 });
+    this.calls.push(call);
+    await this.during?.(call);
+    const i = this.next.findIndex(([at]) => call.includes(at)), does = i < 0 ? null : this.next.splice(i, 1)[0][1];
+    if (does === "lost") throw new TypeError(`connection reset by ${url.href}`);
+    if (does === "page") return new Response("<html>502 Bad Gateway</html>", { status: 502 });
+    if (does && does !== "vanish") return this.nope(does.status, does.code, does.message);
+    const out = path.startsWith("/oauth/") ? await this.tokens(path, h, form) : this.api(call, path, url.searchParams, h, said);
+    if (does === "vanish") throw new TypeError(`connection reset by ${url.href}`);
+    return out;
+  }
+  private yep = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+  private nope = (status: number, code: string, message = "No.") => new Response(JSON.stringify({ code, message }), { status, headers: { "Content-Type": "application/json" } });
+
+  private async tokens(path: string, h: Headers, q: URLSearchParams): Promise<Response> {
+    if (!h.get("content-type")?.startsWith("application/x-www-form-urlencoded")) return this.nope(400, "invalid_request", "Invalid request");
+    if (h.get("authorization") !== `Basic ${btoa(`${this.env.id}:${this.env.secret}`)}`) return this.nope(401, "invalid_access_token", `Client secret is invalid for ${this.env.id}`);
+    const token = q.get("token") ?? "", user = this.refresh.get(token) ?? this.access.get(token)?.user;
+    if (path === "/oauth/introspect") return this.yep({ active: !!user });
+    // (every token of theirs, and their yes)
+    if (path === "/oauth/revoke") { if (!user) return this.nope(400, "bad_request_params", "Token is neither an access or refresh token"); this.forget(user); return this.yep({}); }
+    let who: string | undefined;
+    if (q.get("grant_type") === "authorization_code") {
+      const c = this.codes.get(q.get("code") ?? ""), proof = q.get("code_verifier") ?? "";
+      this.codes.delete(q.get("code") ?? "");
+      if (c && c.until > this.clock() && q.get("redirect_uri") === this.env.back && /^[\w.~-]{43,128}$/.test(proof) && inUrl(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(proof)))) === c.challenge) who = c.user;
+    } else if (q.get("grant_type") === "refresh_token") { who = this.refresh.get(q.get("refresh_token") ?? ""); this.refresh.delete(q.get("refresh_token") ?? ""); } else return this.nope(400, "unsupported_grant_type");
+    if (!who) return this.nope(400, "invalid_grant", "Invalid refresh token");
+    // (an access token of theirs is up to 4 KB)
+    const n = ++this.n, access_token = `canva-access-${n}-`.padEnd(3_500, "x"), refresh_token = `canva-refresh-${n}`;
+    this.access.set(access_token, { user: who, until: this.clock() + 14_400_000 }); this.refresh.set(refresh_token, who);
+    return this.yep({ access_token, refresh_token, token_type: "Bearer", expires_in: 14_400, scope: CANVA_SCOPES.join(" ") });
+  }
+
+  private shape = (d: Drawing) => ({
+    id: d.id, title: d.title, owner: { user_id: "u-owner", team_id: "t-northwind" }, design_types: d.types, page_count: d.pages, created_at: Math.floor(d.at / 1000) - 60, updated_at: Math.floor(d.at / 1000),
+    thumbnail: { width: 595, height: 335, url: `https://document-export.canva.com/${d.id}/thumbnail/0001.png?X-Amz-Date=${this.clock()}` }, urls: { edit_url: `https://www.canva.com/api/design/${d.id}-${this.clock()}/edit`, view_url: `https://www.canva.com/api/design/${d.id}-${this.clock()}/view` },
+  });
+  private can = (d: Drawing): Record<string, { page_numbers?: number[] }> => { const p = d.only ? { page_numbers: d.only } : {}; return d.types.includes("email") ? { pdf: {}, html_bundle: {}, html_standalone: {} } : d.types.includes("doc") ? { pdf: {} } : { pdf: {}, png: p, jpg: p }; };
+  private api(call: string, path: string, q: URLSearchParams, h: Headers, said: string): Response {
+    const a = this.access.get((h.get("authorization") ?? "").replace(/^Bearer /, "")), id = path.split("/")[2] ?? "";
+    if (!a || a.until <= this.clock()) return this.nope(401, "invalid_access_token", "Access token is invalid");
+    if (a.over) return this.nope(401, "revoked_access_token", "Access token has been revoked");
+    if (call === "GET /users/me") return this.yep({ team_user: { user_id: `u-${a.user}`, team_id: "t-northwind" } });
+    if (call === "GET /users/me/profile") return this.yep({ profile: { display_name: `${a.user[0].toUpperCase()}${a.user.slice(1)} at Northwind` } });
+    if (call === "GET /designs") {
+      const { query = "", continuation, ownership = "any", sort_by = "relevance", limit = "25", ...other } = Object.fromEntries(q), at = Number(continuation?.split(" ")[0] ?? 0), n = Number(limit), same = `${query} ${sort_by}`;
+      if (Object.keys(other).length || query.length > 255 || ownership !== "any" || !["relevance", "modified_descending"].includes(sort_by) || !(n >= 1 && n <= 100) || (continuation && continuation !== `${at} ${same}`)) return this.nope(400, "bad_query_params", "Invalid query");
+      const all = this.designs.filter((d) => d.title.toLowerCase().includes(query.toLowerCase())).sort((x, y) => (sort_by === "relevance" ? 0 : y.at - x.at));
+      return this.yep({ items: all.slice(at, at + n).map(this.shape), ...(all.length > at + n ? { continuation: `${at + n} ${same}` } : {}) });
+    }
+    if (call.startsWith("GET /exports/")) {
+      const j = this.jobs.get(id);
+      if (!j || this.clock() > j.at + this.slow + 86_400_000) return this.nope(404, "not_found", "export job result has expired");
+      if (j.user !== a.user) return this.nope(403, "permission_denied", "Not allowed to access export job");
+      return this.yep({ job: this.now(id) });
+    }
+    if (call === "POST /exports") return h.get("content-type") === "application/json" ? this.begin(a.user, JSON.parse(said)) : this.nope(400, "bad_request_body");
+    if (!CANVA_ID.test(id)) return this.nope(400, "invalid_request", `${id} does not match expected format for designId`);
+    const d = this.designs.find((x) => x.id === id);
+    if (!d || !call.startsWith("GET /designs/")) return this.nope(404, "design_not_found", `Design with id '${id}' not found`);
+    return this.yep(path.endsWith("/export-formats") ? { formats: this.can(d) } : { design: this.shape(d) });
+  }
+  private begin(user: string, { design_id, format: f, ...other }: any): Response {
+    const bad = (m: string) => this.nope(400, "bad_request_body", m), d = this.designs.find((x) => x.id === design_id), known = FORMATS[f?.type];
+    if (Object.keys(other).length || !known || Object.keys(f).some((k) => k !== "type" && !known.includes(k))) return bad("Unknown field");
+    if (!d) return this.nope(404, "design_not_found", `Design with id '${design_id}' not found`);
+    const can = this.can(d)[f.type], pages: number[] = f.pages ?? Array.from({ length: f.type === "html_bundle" ? 1 : d.pages }, (_, i) => i + 1), none = pages.filter((n) => n > d.pages);
+    if (!can) return bad(`${f.type} export not supported for this design type`);
+    if (!pages.length || pages.some((n) => !(Number.isInteger(n) && n > 0)) || (f.type === "html_bundle" && pages.length > 1)) return bad("Invalid pages");
+    if (none.length) return bad(`Requested page(s) [${none.join(", ")}] of a design with ${d.pages} page(s)`);
+    if (can.page_numbers && pages.some((n) => !can.page_numbers!.includes(n))) return bad(`${f.type} export not supported for requested page(s) [${pages.join(", ")}]`);
+    if ((f.type === "jpg" && !(f.quality >= 1 && f.quality <= 100)) || (f.width !== undefined && !(f.width >= 40 && f.width <= 25_000)) || !["regular", "pro", undefined].includes(f.export_quality)) return bad("Invalid format");
+    const large = f.width > d.wide * 1.125 ? this.free : null, id = `job-${++this.n}`;
+    if (large === "refused") return bad("Requested dimensions exceed expected bounds");
+    this.formats.push(f); this.jobs.set(id, { user, d, f, pages, at: this.clock(), error: this.fails.get(d.id) ?? (large === "failed" ? "license_required" : undefined) });
+    return this.yep({ job: this.now(id) });
+  }
+  private now(id: string) {
+    const j = this.jobs.get(id)!;
+    if (this.clock() < j.at + this.slow) return { id, status: "in_progress" };
+    return j.error ? { id, status: "failed", error: { code: j.error, message: "It didn't work." } } : { id, status: "success", urls: j.pages.map((n) => `https://export-download.canva.com/${id}/${n}?X-Amz-Signature=canva-address-${id}`) };
+  }
+  private async download(url: URL, h: Headers): Promise<Response> {
+    const [, id, page] = url.pathname.split("/"), j = this.jobs.get(id);
+    this.fetched.push(url.href);
+    if (h.has("authorization")) return new Response("<Error>Only one auth mechanism allowed</Error>", { status: 400 });
+    if (this.file) return this.file(url);
+    if (!j || this.clock() > j.at + this.slow + 86_400_000 || !url.search.endsWith(`canva-address-${id}`)) return new Response("<Error>Request has expired</Error>", { status: 403 });
+    const wide = Math.min(j.f.width ?? j.d.wide, this.free === "smaller" ? j.d.wide : Infinity), png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, wide >> 8, wide & 255, 0, 0, 2, 0, 8, 2, 0, 0, 0, Number(page)]);
+    if (j.f.type !== "html_bundle") return new Response(png);
+    const html = `<!DOCTYPE html><html><head><title>${j.d.title}</title></head><body><table role="presentation"><tr><td><h1>${j.d.title}, ${page}</h1><img src="images/morning.png" alt="Image" width="600"><a href="https://northwind.example/book">Book now</a></td></tr></table></body></html>`;
+    return new Response(await zip([{ name: "images/morning.png", data: png }, { name: "email.html", data: html }, { name: "email.txt", data: `${j.d.title}, ${page}` }]) as BlobPart);
+  }
+}
+
 /** Amazon's own words for each, for the parts we read. */
 const WORDS: Record<Event["kind"], (detail: string) => object> = {
   dead: () => ({ eventType: "Bounce", bounce: { bounceType: "Permanent", bounceSubType: "General", bouncedRecipients: [{ status: "5.1.1", diagnosticCode: "smtp; 550 5.1.1 user unknown" }] } }),
@@ -233,9 +389,9 @@ export async function snsNotice(e: Event, at: number, n = 1): Promise<{ body: st
   return { body: JSON.stringify(m), certificate };
 }
 
-/** The CRM's pretend world, with Amazon in it, and Kanbo's own public door (linkDoor.ts, the real one) where links lead. Time only passes when it's told to, or when somebody sleeps. */
+/** The CRM's pretend world, with Amazon and Canva in it, and Kanbo's own public door (linkDoor.ts, the real one) where links lead. Time only passes when it's told to, or when somebody sleeps. */
 export class CampaignsWorld extends World {
-  amazon = new FakeAmazon(() => this.time);
+  amazon = new FakeAmazon(() => this.time); canva: FakeCanva;
   /** Kanbo's own email is refused, by somebody who says to whom */ noKanboEmail = false;
   /** Where links lead: Kanbo's door · nobody's there · a website with a page for everything · everything's sent on to another address · a wall that only lets browsers past */
   links: "door" | "nobody" | "website" | "elsewhere" | "wall" = "door"; linkHosts = ["links.kanbo.test"];
@@ -251,7 +407,8 @@ export class CampaignsWorld extends World {
       if (this.noKanboEmail) return new Response(JSON.stringify({ message: `Can't send to ${JSON.parse(init.body).to}` }), { status: 422 });
       this.emails.push(JSON.parse(init.body)); return new Response('{"id":"re_1"}');
     }) as typeof fetch;
-    this.fetch = this.amazon.wrap(kanbo);
+    this.canva = new FakeCanva(() => this.time);
+    this.fetch = this.canva.wrap(this.amazon.wrap(kanbo));
   }
   /** Somebody presses a link, or a mail app its own button. */
   async atLinks(url: string, init: any = {}): Promise<Response> {
@@ -273,7 +430,7 @@ export class CampaignsWorld extends World {
     return {
       admin: d.admin, now: d.now, clock: () => new Date(this.time).toISOString(), background: d.background, warn: d.warn, fetch: this.fetch, sleep: (ms) => { this.pass(ms); return Promise.resolve(); },
       dns: (name: string, type: DnsType) => Promise.resolve(this.amazon.noDns ? null : this.amazon.dns.get(`${type} ${name}`) ?? []),
-      env: { appUrl: "https://www.kanbo.test", ses: this.amazon.env, linkHost: "links.kanbo.test", mail: { key: "re_test", from: "Kanbo <hello@kanbo.test>" }, adminEmails: "admin@kanbo.test", eventsUrl: "https://ref.supabase.test/functions/v1/campaign-events", ...env },
+      env: { appUrl: "https://www.kanbo.test", ses: this.amazon.env, linkHost: "links.kanbo.test", mail: { key: "re_test", from: "Kanbo <hello@kanbo.test>" }, adminEmails: "admin@kanbo.test", eventsUrl: "https://ref.supabase.test/functions/v1/campaign-events", canva: this.canva.env, ...env },
     };
   }
   /** Everything that has happened since, the whole way round: signed by Amazon, brought to Kanbo's own door. What the door answered. */

@@ -11,7 +11,7 @@ import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { blockHtml, previewEmail, spaceOf } from "../../../../supabase/functions/_shared/campaigns/email";
 import type { Block, BrandLook, ButtonBlock, Cell, ColumnsBlock, HeadingBlock, Problem, TextBlock } from "../../../../supabase/functions/_shared/campaigns/types";
 import { mailHtmlText } from "../../../../supabase/functions/_shared/crm/mailHtml";
-import { Icon } from "../../../components/primitives";
+import { Button, Icon } from "../../../components/primitives";
 import { TokenField, type TokenDef } from "../../kit";
 import { tokenParts, tokenWords } from "../../kit/tokens";
 import { EMPTY, Glyph, isBlank, isWordy, KEYS, nameOf, titleOf, type List, type Spot } from "./blocks";
@@ -26,7 +26,7 @@ export interface CanvasApi {
   change(id: string, to: (b: Block) => Block, what: string, tag?: string): void;
   grab(id: string, e: ReactPointerEvent<HTMLElement>): void; add(s: Spot, by: HTMLElement): void;
   tool(id: string, what: "up" | "down" | "twice" | "gone"): void;
-  file(id: string, f: File): void; again(id: string): void; drop(id: string): void;
+  file(id: string, f: File): void; again(id: string): void; drop(id: string): void; /** a picture for it out of Canva */ canva?(id: string): void;
 }
 
 /* ------------------------------------------------------------ drawing one */
@@ -262,7 +262,7 @@ function Blank({ block, look, place, up, api, readOnly }: { block: Block; look: 
     <div className="kcm-d-blank" data-for={block.type} data-in={place.side && ""} data-edge={edge || undefined} data-over={over || undefined} style={{ color: look.theme.ink, background: block.fill }}
       {...(picture && !readOnly ? { onDragOver: (e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); setOver(true); } }, onDragLeave: (e: DragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }, onDrop: () => setOver(false) } : {})}>
       {up?.look ? <div className="kcm-d-coming" style={{ textAlign: picture ? block.align ?? "center" : "center" }}><img src={up.look} alt="" style={{ width: `${(picture && block.width) || 100}%` }} /></div>
-        : <div className="kcm-d-blank-in"><Glyph name={block.type} size={24} /><p>{picture ? "Drop a picture here" : "Your links go here"}</p>{picture && !up && !readOnly && <span {...quiet}><ChooseFile onFile={(f) => api.file(block.id, f)}>Choose one</ChooseFile></span>}</div>}
+        : <div className="kcm-d-blank-in"><Glyph name={block.type} size={24} /><p>{picture ? "Drop a picture here" : "Your links go here"}</p>{picture && !up && !readOnly && <span className="kcm-d-frame-acts" {...quiet}><ChooseFile onFile={(f) => api.file(block.id, f)}>Choose one</ChooseFile>{api.canva && <Button size="sm" onClick={() => api.canva!(block.id)}>Choose from Canva</Button>}</span>}</div>}
       {up && <span className="kcm-d-over" {...quiet}><Progress up={up} onFile={(f) => api.file(block.id, f)} onAgain={() => api.again(block.id)} onDrop={() => api.drop(block.id)} /></span>}
     </div>
   );

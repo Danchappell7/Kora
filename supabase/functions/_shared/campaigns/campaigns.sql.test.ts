@@ -266,7 +266,7 @@ describe("who may", () => {
     expect([(await ask("ann")).data?.get, (await ask("bob")).data?.get, (await ask("cat")).error?.code, (await ask("gus")).error?.code]).toEqual([2, 2, "42501", "42501"]);
     const on = async (who: string) => (await s.as(who).from("mkt_settings").select("enabled")).data;
     expect([await on("cat"), await on("gus"), await on("bob"), await on("ann")]).toEqual([[], [], [{ enabled: true }], [{ enabled: true }]]);
-    const tables = (await rows("select c.relname as t from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'mkt\\_%'")).map((r) => r.t as string); expect(tables).toHaveLength(17);
+    const tables = (await rows("select c.relname as t from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'mkt\\_%'")).map((r) => r.t as string); expect(tables).toHaveLength(18);
     for (const t of tables.filter((x) => x !== "mkt_settings")) expect([t, (await s.as("ann").from(t).select("*")).error?.code]).toEqual([t, "42501"]);
     expect((await rows("select bool_or(has_table_privilege(r, 'public.' || t, 'insert,update,delete,truncate')) as may from unnest($1::text[]) t, unnest('{anon,authenticated}'::text[]) r", tables))[0].may).toBe(false);
     const [c] = await rows("insert into mkt_campaigns (workspace_id, brand_id, name) values ($1::uuid, $2, 'News') returning id, updated_at::text", s.t.ws, s.brands[0].id);

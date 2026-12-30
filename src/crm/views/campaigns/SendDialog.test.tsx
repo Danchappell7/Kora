@@ -65,6 +65,13 @@ describe("what it says first", () => {
     await user.click(screen.getByRole("button", { name: "Send…" })); await user.click(await box().findByRole("button", { name: "Show me: Write a subject." }));
     await waitFor(() => expect(row("subject")).toHaveFocus()); expect(screen.getByTestId("designer")).toHaveAttribute("data-focus", "");
   });
+  it("in an email made of code it's for “To finish” to take the keys, when that has a box for it; anything else is said in its line", async () => {
+    openPage("/campaigns/8", {}, (st) => { Object.assign(st.campaigns.get(8)!.c, { design: null, html: '<p>Come in, all of you, on Friday from ten until late</p><a href="#">Book a class</a><a href="https://northwind.example/unsubscribe">Leave</a>' }); }); await last();
+    await user.click(await box().findByRole("button", { name: /^Show me: The link “Book a class” doesn’t go anywhere yet/ })); await waitFor(() => expect(screen.getByTestId("designer")).toHaveAttribute("data-focus", "")); await act(() => wait(80));
+    expect(row("design")).toHaveAttribute("aria-expanded", "true"); expect(row("design")).not.toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Send…" })); await user.click(await box().findByRole("button", { name: /^Show me: The link “Leave” isn’t our way/ }));
+    await waitFor(() => expect(row("design")).toHaveFocus()); expect(screen.getByTestId("designer")).toHaveAttribute("data-focus", "null");
+  });
   it("nobody would get it", async () => {
     const p = openPage("/campaigns/8"); p.one(8).c.audience = { include: [{ rules: { join: "and", items: [{ field: "city", op: "is", value: "Nowhere at all" }] } }], exclude: [] }; p.again(); await last();
     expect(await box().findByText(/in the way\. Nothing has been sent\./)).toBeInTheDocument(); expect(box().getByText(/nobody/i)).toBeInTheDocument();

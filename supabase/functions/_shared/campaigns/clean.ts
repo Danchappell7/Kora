@@ -281,7 +281,7 @@ type Sort = "unsubscribe" | "browser" | "forward" | "company" | "pixel" | null;
 const squash = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 /** Our own way of writing a field: only these whole names are a link of the old platform's, for a brand may well have a field called "food_preferences". */
 const OURS = /^\{\{\s*([a-z][a-z0-9_]*)\s*(?:\|(?!\s*default\b)[^{}]*)?\}\}$/;
-const OUR_LEAVE = /^(?:(?:hosted_?)?unsubscribe(?:_?(?:url|link))?|(?:email_?)?preferences?_?(?:url|link|center|centre|page)|manage_?preferences(?:_?(?:url|link))?)$/, OUR_BROWSER = /^(?:view_?(?:in_?)?(?:browser|online)|web_?(?:version|view))(?:_?(?:url|link))?$/, OUR_FORWARD = /^forward(?:_?to_?(?:a_?)?friend)?(?:_?(?:url|link))?$/, OUR_PIXEL = /^(?:open_?(?:tracking|tracker|pixel)|tracking_?pixel)(?:_?(?:url|link|image))?$/;
+const OUR_LEAVE = /^(?:(?:hosted_?)?unsubscribe(?:_?(?:url|link))?|(?:email_?)?preferences?_?(?:url|link|center|centre|page)|(?:manage|update)_?preferences(?:_?(?:url|link))?)$/, OUR_BROWSER = /^(?:view_?(?:in_?)?(?:browser|online)|web_?(?:version|view))(?:_?(?:url|link))?$/, OUR_FORWARD = /^forward(?:_?to_?(?:a_?)?friend)?(?:_?(?:url|link))?$/, OUR_PIXEL = /^(?:open_?(?:tracking|tracker|pixel)|tracking_?pixel)(?:_?(?:url|link|image))?$/;
 /** What a tag is there for, when it isn't somebody's name. */
 function sortOf(all: string, inside: string): Sort {
   const mine = OURS.exec(decodeHtml(all));
@@ -378,6 +378,13 @@ function ours(html: string, note: Note): string {
       // (between two other links one bar has to stay)
       if (led && rest.length <= 60 && (quiet(rest) ? !about || !quiet(about) || !rest : TROUBLE.test(rest) || /browser|online/i.test(rest))) for (const j of after) { out[j] = ""; bits[j] = { ...bits[j], raw: "" } as Bit; }
       inLink = false; note(sort); i = end - 1;
+      continue;
+    }
+    if (sort === "browser" || sort === "forward") {
+      // Outlook's copy of that button goes too, with the words inside it. (One that ends somewhere else stays, and goes nowhere)
+      const end = bits.slice(i, i + 60).findIndex((x) => x.t === "close" && x.name === b.name);
+      if (end > 0) out.fill("", i, i + end + 1); else out[i] = tagOf(b.name, b.attrs.filter((a) => a.name.toLowerCase() !== "href"), /\/>$/.test(b.raw));
+      note(sort); i += Math.max(0, end);
       continue;
     }
     if (sort === "unsubscribe" && to !== "{{unsubscribe}}") { note("unsubscribe"); out[i] = tagOf(b.name, b.attrs.map((a) => (a.name.toLowerCase() === "href" ? { ...a, value: "{{unsubscribe}}" } : a)), /\/>$/.test(b.raw)); continue; }

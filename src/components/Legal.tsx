@@ -6,7 +6,7 @@
 import { KanboLogo, AppBg } from "./primitives";
 import { FULL_HEIGHT } from "../lib/viewport";
 
-const UPDATED = "27 December 2026";
+const UPDATED = "30 December 2026";
 const CONTACT = "hello@kanbo.co.uk";
 
 // its own scroll container: body is overflow:hidden for the app shell
@@ -63,6 +63,7 @@ export function PrivacyPolicy() {
         <LI><strong>Calendar data (only if you connect it):</strong> we request <strong>read-only</strong> access to your Google or Microsoft calendar so Kanbo can plan around your meetings. We never edit or delete calendar events.</LI>
         <LI><strong>Email (only if you connect Gmail):</strong> Kanbo shows your mail inside the app, sends what you write, and makes the changes you ask for, such as archiving. Messages are read from Google when you open them. We don’t keep a copy of their text.</LI>
         <LI><strong>The CRM (only if your team uses it):</strong> the companies, people, deals, notes, files and calls you and your team add or import. You decide what to keep about other people, and need a good reason to keep it; we store it on your behalf. If you add your mailbox or calendar to the CRM, Kanbo also keeps who you were in touch with, when, and the subject or meeting title, so there’s a history for each contact. It never stores what an email you’ve received says. An email you write to go later, and any files attached to it, wait with us only until it’s sent. You choose whether teammates see only who and when, the subject too, or can open the email itself, and you can take a mailbox and its history out at any time.</LI>
+        <LI><strong>Canva (only if you connect it):</strong> we request <strong>read-only</strong> access, so you can bring your own designs into a campaign. Kanbo reads the name on your Canva account, the list of your designs, and the design you choose. We keep which account it is, the permission Canva gives us, and what you bring in. We don’t keep the list, and we can’t change anything in your Canva. You can disconnect it at any time in the settings of Campaigns. We then delete the permission and the name of the account; what you’ve brought in stays in your campaigns.</LI>
         <LI><strong>Basic usage &amp; diagnostics:</strong> limited technical data (e.g. error reports and session activity) to keep Kanbo reliable.</LI>
       </ul>
 
@@ -72,15 +73,15 @@ export function PrivacyPolicy() {
       <P>When you use an AI feature (asking a question, a summary, a draft, or sorting records), what it needs to answer is sent to our AI provider and comes back to you. The CRM may also read a company’s public website to fill in its details when you ask it to, or when a new company is added. To show a company’s logo, our server asks a public icon service (Google’s or DuckDuckGo’s) for the one that goes with its web address, and never says who is asking. If an admin turns on web research, asking about a company or person sends their public name, their web address and your question to our AI provider, which searches the public web. Their email, phone number and your notes are never part of it.</P>
 
       <H>Service providers we rely on</H>
-      <P>We use a small set of trusted processors to run Kanbo: <strong>Supabase</strong> (database, authentication and file storage), <strong>Vercel</strong> (hosting), <strong>Resend</strong> (transactional email), and, where you opt in, <strong>Google</strong> (calendar and Gmail) or <strong>Microsoft</strong> (calendar), and <strong>Anthropic</strong> (AI features). Billing, when introduced, will use <strong>Stripe</strong>. Each only processes the data needed for its function.</P>
+      <P>We use a small set of trusted processors to run Kanbo: <strong>Supabase</strong> (database, authentication and file storage), <strong>Vercel</strong> (hosting), <strong>Resend</strong> (transactional email), and, where you opt in, <strong>Google</strong> (calendar and Gmail), <strong>Microsoft</strong> (calendar), <strong>Canva</strong> (your designs), <strong>Amazon Web Services</strong> (sending your team’s campaigns, and telling us which ones arrived) and <strong>Anthropic</strong> (AI features). Billing, when introduced, will use <strong>Stripe</strong>. Each only processes the data needed for its function.</P>
 
       <H>Where your data lives &amp; how it’s protected</H>
-      <P>Your data is stored on managed cloud infrastructure and protected in transit and at rest. Access between workspaces is isolated by row-level security, so people can only see data in workspaces they’ve been given access to. Calendar and mailbox tokens are stored server-side and are never exposed to other users.</P>
+      <P>Your data is stored on managed cloud infrastructure and protected in transit and at rest. Access between workspaces is isolated by row-level security, so people can only see data in workspaces they’ve been given access to. Calendar, mailbox and Canva tokens are stored server-side and are never exposed to other users.</P>
 
       <H>Your rights</H>
       <ul style={{ paddingLeft: 20, margin: "0 0 12px" }}>
         <LI><strong>Export:</strong> download your data at any time from your account settings, and the CRM’s from its own settings.</LI>
-        <LI><strong>Delete:</strong> delete your account and its data at any time; you can also disconnect a calendar or a mailbox to remove its tokens.</LI>
+        <LI><strong>Delete:</strong> delete your account and its data at any time; you can also disconnect a calendar, a mailbox or Canva to remove its tokens.</LI>
         <LI><strong>Access &amp; correction:</strong> you can view and edit your information in the app, or contact us for help.</LI>
       </ul>
 

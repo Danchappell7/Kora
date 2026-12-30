@@ -40,7 +40,7 @@
 .kcm-d-stage[data-dragging] :is(.kcm-d-grip, .kcm-d-tools) { visibility: hidden; }
 .kcm-d-item[data-on] { z-index: 2; }
 
-.kcm-d-grip { position: absolute; top: 50%; right: calc(100% + 7px); z-index: 3; display: grid; place-items: center; width: 22px; height: 30px; margin-top: -15px; border-radius: var(--r-sm); background: #fff; color: #4b5563; box-shadow: 0 0 0 1px rgb(17 24 39 / 0.12), 0 2px 6px rgb(17 24 39 / 0.14); opacity: 0; cursor: grab; touch-action: none; transition: opacity var(--d-1) var(--ease); }
+.kcm-d-grip { position: absolute; top: 50%; right: calc(100% + 7px); z-index: 3; display: grid; place-items: center; width: 22px; height: 30px; margin-top: -15px; border-radius: var(--r-sm); background: #fff; color: #5c5e63; box-shadow: 0 0 0 1px rgb(17 24 39 / 0.12), 0 2px 6px rgb(17 24 39 / 0.14); opacity: 0; cursor: grab; touch-action: none; transition: opacity var(--d-1) var(--ease); }
 .kcm-d-item:hover:not(:has(.kcm-d-item:hover)) > .kcm-d-grip, .kcm-d-item[data-on] > .kcm-d-grip { opacity: 1; }
 .kcm-d-grip:hover { color: #111827; }
 /* (it stands clear of the email's edge, so the pointer has a bridge to it) */
@@ -55,7 +55,7 @@
 /* (which is where the grip of the columns themselves would be: Escape chooses those) */
 .kcm-d-item[data-type="columns"]:has(.kcm-d-tools[data-side="left"]) > .kcm-d-grip { display: none; }
 .kcm-d-tools > span { position: sticky; top: -40px; display: grid; gap: 1px; padding: 2px; border-radius: var(--r-md); background: #fff; box-shadow: 0 0 0 1px rgb(17 24 39 / 0.12), 0 2px 8px rgb(17 24 39 / 0.16); pointer-events: auto; }
-.kcm-d-tools button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: #4b5563; cursor: pointer; }
+.kcm-d-tools button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: #5c5e63; cursor: pointer; }
 .kcm-d-tools button:hover { background: #f0f1f4; color: #111827; }
 .kcm-d-tools button:disabled { opacity: 0.3; background: none; cursor: default; }
 .kcm-d-tools button:focus-visible { outline: 2px solid var(--accent-fill); outline-offset: -2px; }
@@ -89,7 +89,7 @@
 .kcm-d-gap[data-slot] { height: auto; padding: 8px 0; }
 .kcm-d-gap[data-slot] > button { position: relative; top: 0; width: 100%; height: 64px; border: 1px dashed rgb(107 114 128 / 0.65); border-radius: var(--r-md); background: rgb(255 255 255 / 0.55); opacity: 1; }
 .kcm-d-gap[data-slot] > button::before { display: none; }
-.kcm-d-gap[data-slot] > button > span { display: inline-flex; align-items: center; gap: 5px; width: auto; height: auto; background: none; box-shadow: none; color: #4b5563; font: 600 var(--t-ui)/20px var(--font-ui); }
+.kcm-d-gap[data-slot] > button > span { display: inline-flex; align-items: center; gap: 5px; width: auto; height: auto; background: none; box-shadow: none; color: #5c5e63; font: 600 var(--t-ui)/20px var(--font-ui); }
 .kcm-d-gap[data-slot] > button:hover, .kcm-d-gap[data-slot]:is([data-drop], [data-open]) > button { border-color: var(--accent-fill); background: rgb(255 255 255 / 0.9); }
 
 /* ---------- writing where it stands: the box is dressed as the words will be ---------- */
@@ -117,7 +117,7 @@
    inside the stage's own 56px of padding, so this is 50px from its edge) */
 .kcm-d-write .kck-rich-bar { grid-area: 1 / 1; align-self: start; justify-self: start; position: sticky; top: -6px; z-index: 6; box-sizing: content-box; width: max-content; height: 0; margin: -10px 0 0 -6px; align-items: flex-end; overflow: visible; text-align: left; font: 500 var(--t-ui)/20px var(--font-ui); letter-spacing: normal; }
 .kcm-d-write .kck-rich-bar::before { content: ""; position: absolute; left: -3px; right: -3px; bottom: -3px; height: 34px; border-radius: var(--r-md); background: #fff; box-shadow: 0 0 0 1px rgb(17 24 39 / 0.12), 0 4px 14px rgb(17 24 39 / 0.18); }
-.kcm-d-write .kck-rich-tool { position: relative; color: #374151; }
+.kcm-d-write .kck-rich-tool { position: relative; color: #44464c; }
 .kcm-d-write .kck-rich-tool:hover { background: #f0f1f4; color: #111827; }
 .kcm-d-write .kck-rich-tool:is([aria-pressed="true"], [aria-expanded="true"]) { background: #e4e8f7; color: #1e3a8a; }
 /* a heading's words and a button's are plain: a name can go in them, and nothing else */
@@ -125,7 +125,7 @@
 .kcm-d-words .kck-rich-tool:not(.kck-rich-values) { display: none; }
 .kcm-d-words .kck-rich-values { margin-left: 0; }
 .kcm-d-face .kck-rich-bar { justify-self: center; margin: -22px 0 0; }
-.kcm-d-write .kck-tok-note { margin-top: 6px; padding: 6px 8px; border-radius: var(--r-sm); background: #fff; color: #4b5563; text-align: left; letter-spacing: normal; }
+.kcm-d-write .kck-tok-note { margin-top: 6px; padding: 6px 8px; border-radius: var(--r-sm); background: #fff; color: #5c5e63; text-align: left; letter-spacing: normal; }
 
 /* ---------- nothing in it yet ---------- */
 .kcm-d-blank { position: relative; padding: 16px 40px; }
@@ -144,11 +144,11 @@
 .kcm-d-start > h3 { margin: 0; font: 600 var(--t-title)/28px var(--font-head); letter-spacing: -0.01em; }
 .kcm-d-start > p { margin: 4px 0 20px; color: var(--ink-2); font: 500 var(--t-row)/20px var(--font-ui); }
 /* (in the middle of the page it stands where the email will, on white whatever the app's colours are) */
-.kcm-d-mail > .kcm-d-start { padding: 40px 40px 48px; border-radius: 0; box-shadow: none; color: #1f2328; background: #fff; }
-.kcm-d-mail > .kcm-d-start > p { color: #5b6170; }
-.kcm-d-mail > .kcm-d-start .kcm-d-palette > button { color: #1f2328; background: #f6f7f9; }
-.kcm-d-mail > .kcm-d-start .kcm-d-palette > button > svg { color: #5b6170; }
-.kcm-d-mail > .kcm-d-start .kcm-d-palette > button:hover { background: #eceef3; }
+.kcm-d-mail > .kcm-d-start { padding: 40px 40px 48px; border-radius: 0; box-shadow: none; color: #232529; background: #fff; }
+.kcm-d-mail > .kcm-d-start > p { color: #5c5e63; }
+.kcm-d-mail > .kcm-d-start .kcm-d-palette > button { color: #232529; background: #f4f5f6; }
+.kcm-d-mail > .kcm-d-start .kcm-d-palette > button > svg { color: #5c5e63; }
+.kcm-d-mail > .kcm-d-start .kcm-d-palette > button:hover { background: #ebecee; }
 .kcm-d-ghost { position: fixed; top: 0; left: 0; z-index: 80; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 10px; border-radius: var(--r-md); background: var(--surface-raised); color: var(--ink); box-shadow: var(--e3); font: 600 var(--t-ui)/20px var(--font-ui); pointer-events: none; will-change: transform; }
 
 /* ---------- the blocks to choose from ---------- */
@@ -275,7 +275,6 @@
 .kcm-d-html header > h3 { flex: 1; margin: 0; font: 600 var(--t-row)/20px var(--font-ui); white-space: nowrap; }
 .kcm-d-code > textarea.kfield { flex: 1; min-height: 120px; padding: 14px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-family: var(--font-code); line-height: 19px; resize: none; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kcm-d-code > textarea.kfield:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.kcm-d-code[data-over] { background: var(--accent-tint); }
 .kcm-d-out { max-height: 200px; overflow-y: auto; padding: 10px 16px 12px; border-bottom: 1px solid var(--hairline); color: var(--ink-2); font: 500 var(--t-meta)/18px var(--font-ui); }
 .kcm-d-out > p { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--warn); }
 .kcm-d-out > ul { margin: 0; padding: 0 0 0 22px; }
@@ -284,8 +283,8 @@
 .kcm-d-html-side { flex: none; padding: 8px 16px; border-bottom: 1px solid var(--hairline); }
 
 /* ---------- the email in its frame ---------- */
-.kcm-d-preview { position: relative; flex: 1; display: flex; justify-content: center; width: 100%; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-deep); }
-.kcm-d-iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; color-scheme: light; }
+.kcm-d-preview { position: relative; flex: 1; display: grid; grid-template: 100% / 100%; justify-items: center; width: 100%; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-deep); }
+.kcm-d-iframe { grid-area: 1 / 1; display: block; width: 100%; height: 100%; border: 0; background: #fff; color-scheme: light; }
 .kcm-d-preview[data-device="phone"] { padding: 20px 0; box-sizing: border-box; }
 .kcm-d-preview[data-device="phone"] > .kcm-d-iframe { width: 375px; max-width: calc(100% - 24px); border-radius: 28px; box-shadow: 0 0 0 8px #1b1e27, 0 0 0 9px rgb(255 255 255 / 0.14), 0 16px 40px rgb(17 24 39 / 0.24); }
 .kcm-d-nothing { margin: auto; padding: var(--s-8) var(--s-4); color: var(--ink-3); font: 500 var(--t-ui)/20px var(--font-ui); text-align: center; }

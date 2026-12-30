@@ -225,6 +225,32 @@ describe("Campaigns", () => {
       { action: "domain_add", domain: "news.northwind.example", ...all }, { action: "domain_check", id: 1, ...all }, { action: "domain_remove", id: 1, ...all }, { action: "preferences_link", contactId: 5, ...all }, { action: "pump", ...all },
     ]);
   });
+  it("somebody's own Canva goes through it too, and only an address at Canva is ever opened", async () => {
+    const said: Record<string, unknown>[] = []; let url: unknown = "https://www.canva.com/api/oauth/authorize?state=x";
+    up((body) => { said.push(body); return json({ ok: true, result: body.action === "canva_start" ? { url } : body.action === "canva_leave" ? null : { did: body.action } }); });
+    const t = fake(HOME); await t.b.boot(WS);
+    expect(await t.b.mktCanva()).toEqual({ did: "canva" }); expect(await t.b.mktCanvaStart()).toBe(url); expect(await t.b.mktCanvaFinish("s", "c")).toEqual({ did: "canva_finish" });
+    await t.b.mktCanvaDesigns({}); await t.b.mktCanvaDesigns({ find: "news", after: "RkFG" }); expect(await t.b.mktCanvaDesign("DAFexample01")).toEqual({ did: "canva_design" });
+    await t.b.mktCanvaExport({ design: "DAFexample01", pages: [1, 3], small: true }); await t.b.mktCanvaExport({ job: "j" }); expect(await t.b.mktCanvaLeave()).toBeUndefined();
+    const all = { workspaceId: WS, timeZone: timeZone() };
+    expect(said).toEqual([
+      { action: "canva", ...all }, { action: "canva_start", ...all }, { action: "canva_finish", state: "s", code: "c", ...all }, { action: "canva_designs", find: "", after: null, ...all }, { action: "canva_designs", find: "news", after: "RkFG", ...all },
+      { action: "canva_design", design: "DAFexample01", ...all }, { action: "canva_export", design: "DAFexample01", pages: [1, 3], small: true, ...all }, { action: "canva_export", job: "j", ...all }, { action: "canva_leave", ...all },
+    ]);
+    for (url of ["javascript:alert(1)", "https://www.canva.com.evil.example/", "https://evil.example/https://www.canva.com/", "https://notcanva.com/", "https://www.canva.com@evil.example/", "http://www.canva.com/", null, undefined]) {
+      await expect(t.b.mktCanvaStart()).rejects.toMatchObject({ code: "UNKNOWN", message: "Canva couldn’t be opened. Try again." });
+    }
+  });
+  it("a file comes through as it is, or why not in words, and half of one is none", async () => {
+    const t = fake(HOME); await t.b.boot(WS);
+    const zip = new Uint8Array([0x50, 0x4b, 3, 4, 255, 0, 10]), asked: Record<string, unknown>[] = [];
+    up((body) => { asked.push(body); return new Response(zip, { headers: { "Content-Type": "application/octet-stream" } }); });
+    const got = await t.b.mktCanvaFile("job-1", 2); expect([got.size, got.type, new Uint8Array(await got.arrayBuffer())]).toEqual([7, "application/octet-stream", zip]); expect(asked).toEqual([{ action: "canva_file", job: "job-1", n: 2, workspaceId: WS, timeZone: timeZone() }]);
+    up(() => json({ error: "CRM_NOT_FOUND", message: "That file isn’t there any more." }, 404)); await expect(t.b.mktCanvaFile("j", 0)).rejects.toMatchObject({ code: "CRM_NOT_FOUND", message: "That file isn’t there any more." });
+    up(() => new Response("<html>", { status: 502 })); await expect(t.b.mktCanvaFile("j", 0)).rejects.toMatchObject({ code: "UNKNOWN", message: "That didn't work. Try again in a moment." });
+    up(() => new Response(new ReadableStream({ start(c) { c.enqueue(zip); }, pull(c) { c.error(new TypeError("terminated")); } }))); await expect(t.b.mktCanvaFile("j", 0)).rejects.toMatchObject({ code: "UNKNOWN", message: "Only part of Canva’s file arrived. Try again. If it happens again, make the design smaller in Canva first." });
+    const away = fake(HOME); answerFetch = () => json({}, 404); await away.b.boot(WS); await expect(away.b.mktCanvaFile("j", 0)).rejects.toMatchObject({ code: "NOT_READY" });
+  });
   it("half an answer isn't a yes: nobody's told that it was sent when we can't know", async () => {
     const t = fake(HOME); await t.b.boot(WS);
     for (const cut of ['{"ok":true,"result":{"send', "", "<html>"]) { up(() => new Response(cut, { status: 200 })); await expect(t.b.mktSchedule({ id: 7, basedOn: "x", sendAt: null, stopAt: null, expected: 120 })).rejects.toMatchObject({ code: "UNKNOWN", message: "Only part of an answer came back, so we can’t say whether that worked. Look before you try again." }); }
@@ -251,6 +277,14 @@ describe("Campaigns", () => {
         expect(how).toEqual({ contentType: mime, cacheControl: "31536000" });
         expect(url).toBe(`https://db.example/public/campaign-images/${path}`);
       }
+    });
+    it("the same picture is the same address each time, whatever it's called, and that it's there already is no trouble", async () => {
+      let there = false; const t = fake({ ...HOME, [BUCKET]: () => (there ? { data: null, error: { message: "The resource already exists", statusCode: "409" } } : { data: { path: "x" }, error: null }) });
+      await t.b.boot(WS); const first = await t.b.mktUploadPicture(file(PNG, "image/png"), "hero.png"); there = true;
+      expect(await t.b.mktUploadPicture(file(PNG, ""), "other.png", true)).toBe(first); expect(first).toBe(`https://db.example/public/campaign-images/${WS}/a41fe4cc-4412-07c8-a9e5-0956119f2f26.png`);         // (its SHA-256, the first half)
+      expect(await t.b.mktUploadPicture(file(PNG, "image/png", 101), "hero.png")).not.toBe(first);
+      // (it goes where they were, though they've opened another workspace since)
+      const going = t.b.mktUploadPicture(file(PNG, "image/png"), "hero.png"), gone = t.b.boot(OBJ).catch(() => {}); expect(await going).toBe(first); await gone;
     });
     it("no other kind, whatever it's called, and none over 5 MB; nothing is sent to find out", async () => {
       const t = fake(HOME);

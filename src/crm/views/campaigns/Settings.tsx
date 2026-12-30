@@ -3,7 +3,8 @@
    sending domains, who may write and send, what unsubscribing stops, where
    people came in, and this month's emails. What's still to do before the first
    campaign comes first, until it's done. Owners and admins change things
-   here; anybody else who's in Campaigns can look.
+   here; anybody else who's in Campaigns can look. Only their own Canva is
+   everybody's to connect.
    ============================================================ */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CampaignSetup, SendingDomain, Uuid } from "../../../../supabase/functions/_shared/campaigns/types";
@@ -20,6 +21,7 @@ import { AddDomain, Domains } from "./Domains";
 import { Doors, Files, NewDoor } from "./Doors";
 import { halfIn } from "./campaignModel";
 import { brandNeeds, listed, liveBrands, useChosen, type PartProps } from "./Settings.bits";
+import { useCanva } from "./useCanva";
 import "./settings.css";
 
 type Open = { what: "brand"; id: number | null } | { what: "domain" } | { what: "door" };
@@ -44,7 +46,7 @@ export function CampaignSettings({ setup, reload, openId }: { setup: CampaignSet
   const part: PartProps = { setup, reload, admin }, brand = now?.what === "brand" ? setup.brands.find((b) => b.id === now.id) ?? null : null;
   return (
     <div className="kcm-s kcx-main">
-      {!admin && <Note>Only an owner or admin can change these.</Note>}
+      {!admin && <><Canva /><Note>Only an owner or admin can change these.</Note></>}
       {admin && <Ready {...part} onOpen={setOpen} />}
       {/* while there's none of them, the steps above say it all */}
       {(setup.brands.length > 0 || !admin) && <Brands {...part} onOpen={(id) => setOpen({ what: "brand", id })} />}
@@ -52,6 +54,7 @@ export function CampaignSettings({ setup, reload, openId }: { setup: CampaignSet
       <People {...part} />
       <Files {...part} />
       <Doors {...part} onAdd={() => setOpen({ what: "door" })} />
+      {admin && <Canva />}
       <Month {...part} />
       {now?.what === "brand" && (now.id === null || brand) && <BrandSheet key={now.id ?? "new"} brand={brand} setup={setup} admin={admin} typed={typed} onClose={shut} onSaved={reload} onAddDomain={() => setOpen({ what: "domain" })} />}
       {now?.what === "domain" && admin && <AddDomain onClose={shut} onAdded={added} onRefused={reload} />}
@@ -139,6 +142,20 @@ function People({ setup, reload, admin }: PartProps) {
         <p className="kcx-hint">Either way they can choose “all emails” instead, and then your sales emails stop too. Those have <CrmLink className="kcx-link" to={{ page: "settings", section: "email" }}>a list of their own</CrmLink>.</p>
       </Block>}
     </>
+  );
+}
+
+/* ------------------------------ their own Canva ------------------------------ */
+/** Nothing at all where it can't be connected. */
+function Canva() {
+  const canva = useCanva(), { data, connected, waiting } = canva;
+  if (!data?.ready) return null;
+  return (
+    <Block id="canva" title="Canva" body={connected ? `Connected${data.name ? ` as ${data.name}` : ""}. Your designs are under “Choose from Canva”, in a new campaign and in the designer.` : "Connect your own, and choose from your designs in a new campaign or in the designer. Kanbo can look at them, and can’t change anything there."}
+      action={connected ? <Button size="sm" onClick={() => void canva.leave()}>Disconnect</Button> : <Button size="sm" loading={canva.busy} onClick={() => void canva.connect()}>{waiting ? "Open Canva again" : "Connect to Canva"}</Button>}>
+      {waiting ? <p className="kcx-hint" role="status">Canva is open in another tab. Connect it there and this page carries on by itself.</p> : canva.error && !connected && <Note tone="error">{canva.error}</Note>}
+      <p className="kcx-hint">Only you can see your designs here: everybody connects their own. Powered by Canva.</p>
+    </Block>
   );
 }
 

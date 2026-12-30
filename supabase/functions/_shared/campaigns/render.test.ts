@@ -203,6 +203,43 @@ describe("on the designer's page, and narrow", () => {
     const cell = d.querySelector("td.k-side")!; for (const x of d.querySelectorAll(".k-in")) expect(parseInt(styleOf(cell).padding.split(" ")[1]) + parseInt(styleOf(x).padding.split(" ")[1])).toBe(40); });
 });
 
+describe("a tall picture, in pieces", () => {
+  // (Outlook on Windows cuts off what's taller than 1,728 px, so it's stored as several)
+  const more = [{ url: "https://northwind.example/2.png", w: 1200, h: 1648 }, { url: "https://northwind.example/3.png", w: 1200, h: 700 }], to = "https://a.example/programme";
+  const tall: Extract<Block, { type: "image" }> = { id: "t", type: "image", url: PIC, alt: "The whole programme", link: to, w: 1200, h: 1696, more }, one: Block = { ...tall, more: undefined };
+  const canvas = (b: Block, width?: number) => drawBlock(b, { look: LOOK, h: String, to: String, canvas: true }, width, { before: null, after: null });
+  const table = (html: string) => doc(html).querySelector(`img[src="${PIC}"]`)!.closest("table")!, cells = (html: string) => [...table(html).rows].map((r) => { expect(r.cells).toHaveLength(1); return r.cells[0]; }), imgs = (html: string) => cells(html).map((c) => c.querySelector("img")!);
+  it("is pictures that touch, from the top down: a row for each, with nothing else in it and no height of its own", () => {
+    for (const html of [draw([tall]).html, outlook(draw([tall]).html), canvas(tall), canvas(tall, 375), draw([{ ...tall, link: undefined }]).html]) {
+      expect(imgs(html).map((x) => x.getAttribute("src"))).toEqual([PIC, ...more.map((m) => m.url)]);
+      expect(table(html).textContent).toBe("");
+      for (const c of cells(html)) { expect(styleOf(c)).toMatchObject({ padding: "0", "font-size": "0", "line-height": "0" }); expect(c.querySelectorAll("img")).toHaveLength(1); for (const x of c.querySelectorAll("*")) expect(styleOf(x).display).toBe("block"); }
+    }
+  });
+  it("each says its own size, which is all Outlook goes by", () => {
+    const sizes = (b: Block) => imgs(draw([b]).html).map((x) => [x.getAttribute("width"), x.getAttribute("height")].join(" x "));
+    expect(sizes(tall)).toEqual(["600 x 848", "600 x 824", "600 x 350"]); expect(sizes({ ...tall, width: 50 })).toEqual(["260 x 367", "260 x 357", "260 x 152"]);
+  });
+  it("they're as wide as one another and on the same side, whatever was chosen: just as the one picture would be", () => {
+    for (const w of [300, 1200]) for (const width of [undefined, 40]) for (const align of [undefined, "left", "right"] as const) for (const inColumn of [false, true]) {
+      const at = (b: Block): Block => (inColumn ? { id: "c", type: "columns", left: [b as Cell], right: [] } : b), pieces = cells(draw([at({ ...tall, w, width, align })]).html), look = (c: Element) => { const { width: wide, "max-width": most, margin } = styleOf(c.querySelector("img")!); return [wide, most, margin, c.getAttribute("align")].join(); };
+      expect(draw([at({ ...one, w, width, align })]).html).toContain(pieces[0].innerHTML); expect(new Set(pieces.map(look)).size, look(pieces[1])).toBe(1); expect(pieces[1].getAttribute("align")).toBe(align === "left" ? null : align ?? "center");
+    }
+  });
+  it("each goes where the block does; what it shows is said by the first, and whoever has it read out isn't told three times", () => {
+    const { html } = draw([tall]);
+    expect(cells(html).map((c) => ["href", "aria-hidden", "tabindex"].map((k) => c.querySelector("a")!.getAttribute(k)))).toEqual([[to, null, null], [to, "true", "-1"], [to, "true", "-1"]]);
+    expect(imgs(html).map((x) => x.getAttribute("alt"))).toEqual(["The whole programme", "", ""]); expect(canvas(tall)).not.toContain("href");
+  });
+  it("in plain words it's there once, and so is where it goes", () => { for (const x of [tall, { ...tall, link: undefined }, { ...tall, alt: "" }]) expect(draw([EVERY[2], x, EVERY[3]]).text).toBe(draw([EVERY[2], { ...x, more: undefined }, EVERY[3]]).text); expect(draw([tall]).text).toMatch(/^The whole programme: https:\/\/a\.example\/programme\n/); });
+  it("what isn't a picture is left out of it, and with no pieces it's drawn as it always was", () => {
+    for (const odd of [[], "x", 1, {}, [null, 1, {}, { url: "javascript:alert(1)" }, { url: {} }]]) expect(draw([{ ...tall, more: odd as never }]).html).toBe(draw([one]).html);
+    expect(imgs(draw([{ ...tall, more: [{ url: "p.jpg" }, more[1]] as never }]).html)).toHaveLength(2);
+    // (one that isn't tall stands right in its block's own cell)
+    expect(styleOf(table(draw([one]).html).rows[0].cells[0])).toHaveProperty("word-break");
+  });
+});
+
 describe("the end of every email", () => {
   const line = (x: Partial<BrandLook>) => companyLine({ ...LOOK, ...x });
   it.each([

@@ -58,7 +58,7 @@ describe.runIf(hasPglite)("what the app asks for", () => {
     await s.rows("update mkt_domains set state = 'waiting' where id <> $1", s.domain); await pg.query("delete from rate_limits");
   }
   beforeEach(() => fresh());
-  afterEach(() => { for (const words of w.warnings) expect(words).not.toMatch(/@|AKID|secret|(?<!ws-)\b\d{12}\b|arn:|kmk_/i); });
+  afterEach(() => { for (const words of w.warnings) expect(words).not.toMatch(/@|AKID|secret|(?<!ws-)\b\d{12}\b|arn:|kmk_|canva-/i); });
 
   const ask = <T = any>(who: string, action: string, more: object = {}, dd = d) => act(dd, { userId: s.people[who], db: client(pg, s.people[who]) }, { action, workspaceId: s.ws, timeZone: "Europe/London", ...more }) as Promise<T>;
   async function draft(p: object = {}, who = "bob"): Promise<Campaign> {
@@ -664,6 +664,12 @@ describe.runIf(hasPglite)("what the app asks for", () => {
     });
     /** Amazon's notices take a while */
     const hears = (after: number) => { const began = w.time; d = { ...d, sleep: async (ms) => { w.pass(ms); if (w.time - began >= after) await w.hear(pg); } }; };
+    it("Canva's keys are looked at too, and stand apart: whatever comes of that, nothing that's sent waits for it", async () => {
+      const a = await look(); expect(a.canva).toMatchObject({ ok: true, what: "People can connect their Canva" }); expect(a.lines.some((l) => /canva/i.test(l.what))).toBe(false); expect(w.canva.calls).toEqual(["POST /oauth/introspect"]);
+      await s.rows("update mkt_worker set wait_until = $1::timestamptz, wait_why = 'ACCOUNT_SENDING_PAUSED'", new Date(w.time + HOUR).toISOString()); hears(0); w.canva.next = [["introspect", { status: 401, code: "invalid_client" }]];
+      const b = await look("try"); expect(b.canva).toMatchObject({ ok: false }); expect(b.lines.at(-1)).toMatchObject({ ok: true, what: "Sending goes on" }); expect(JSON.stringify([a, b])).not.toMatch(/canva-secret|OC-test/);
+      w.pass(MINUTE); w.canva.next = [["introspect", "lost"]]; const c = await look(); expect([c.canva?.ok, c.lines.map((l) => l.ok)]).toEqual([null, [true, true, true, true, true]]); await fresh({}, { canva: null }); await s.rows("update profiles set is_admin = true where id = $1::uuid", s.people.gus); expect([(await look()).canva?.ok, w.canva.calls]).toEqual([null, []]);
+    });
     it("tries everything: one to an address that always bounces, and its bounce", async () => {
       hears(5_000); const a = await look("try");
       expect(a.by[HEARD]).toMatchObject({ ok: true }); expect(a.by[HEARD].detail).toMatch(/^The test bounce came back in \d seconds\.$/);

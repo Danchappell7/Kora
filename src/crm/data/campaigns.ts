@@ -4,7 +4,7 @@
    Each throws a CrmError whose message can be shown as it is.
    ============================================================ */
 import type {
-  AudiencePick, Audience, Basis, Brand, Campaign, CampaignPatch, CampaignRow, CampaignSetup, CampaignStatus, CheckAnswer, ContactDetail, ContactField, ContactRow, ContactsAsk, ContactsPage, CountAnswer,
+  AudiencePick, Audience, Basis, Brand, Campaign, CanvaDesign, CanvaJob, CanvaState, CampaignPatch, CampaignRow, CampaignSetup, CampaignStatus, CheckAnswer, ContactDetail, ContactField, ContactRow, ContactsAsk, ContactsPage, CountAnswer,
   ImportAnswer, ImportRow, IsoTime, NewSource, Report, ReportPerson, ReportWhat, ScheduleAsk, SendingDomain, TestAnswer, Uuid,
 } from "../../../supabase/functions/_shared/campaigns/types";
 
@@ -77,6 +77,22 @@ export interface Campaigns {
   mktReport(id: number): Promise<Report>;
   /** 100 at a time, `after` the last row's contactId; more than 100 at once (a download, 5,000 at most) is for people who may send, and is written down */
   mktReportPeople(id: number, what: ReportWhat, after: number | null, limit?: number): Promise<ReportPerson[]>;
-  /** a picture for an email: its public address */
-  mktUploadPicture(file: Blob, name: string): Promise<string>;
+  /** a picture for an email: its public address. The same picture twice is the same address. `forCode`: it goes into an email's code, not into a block (the demo has to know) */
+  mktUploadPicture(file: Blob, name: string, forCode?: boolean): Promise<string>;
+
+  // ---- their own Canva (each person's own, in each workspace) ----
+  mktCanva(): Promise<CanvaState>;
+  /** the address at Canva where they say yes. Null: there's nowhere to go, it's connected (the demo). */
+  mktCanvaStart(): Promise<string | null>;
+  /** they came back from there */
+  mktCanvaFinish(state: string, code: string): Promise<CanvaState>;
+  /** newest first, 50 at a time; `after` is the last answer's `next` */
+  mktCanvaDesigns(ask: { find?: string; after?: string | null }): Promise<{ rows: CanvaDesign[]; next: string | null }>;
+  /** one of them as it is now */
+  mktCanvaDesign(id: string): Promise<CanvaDesign>;
+  /** Canva makes the file: an email's one page, or the pictures of the pages asked for. `small`: little ones, to choose a page by. Then again with `job`, until it's ready. */
+  mktCanvaExport(ask: { design: string; pages: number[]; small?: boolean } | { job: string }): Promise<CanvaJob>;
+  /** the file itself, 0 being the first: an email's ZIP, or one page's picture */
+  mktCanvaFile(job: string, n: number): Promise<Blob>;
+  mktCanvaLeave(): Promise<void>;
 }

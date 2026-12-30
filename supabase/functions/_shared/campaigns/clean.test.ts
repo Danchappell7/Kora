@@ -380,6 +380,8 @@ describe("the old platform's tags", () => {
     ['<a href="*|UNSUB|*">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a class="x" href="{{ unsubscribe_url }}" style="color:red">Stop</a>', '<a class="x" href="{{unsubscribe}}" style="color:red">Stop</a>'], ['<a href="http://*|UNSUB|*">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a href="%7B%7Bunsubscribe%7D%7D">Stop</a>', `${LEAVE_IT}Stop</a>`],
     ['<a href="{{hostedUnsubscribeUrl}}">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a href="{{{ UNSUBSCRIBE_URL }}}">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a href="%unsubscribe_url%">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a href="%%unsub_center_url%%">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a href="[[unsubscribe]]">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a href="[unsubscribe]">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a href="{$unsubscribe}">Stop</a>', `${LEAVE_IT}Stop</a>`], ['<a href="{unsubscribe}">Stop</a>', `${LEAVE_IT}Stop</a>`],
     ['<a href="*|UPDATE_PROFILE|*">Change what you get</a>', `${LEAVE_IT}Change what you get</a>`], ['<a href="{% manage_preferences_url %}">Change</a>', `${LEAVE_IT}Change</a>`], ["<unsubscribe>Stop</unsubscribe>", `${LEAVE_IT}Stop</a>`],
+    // (Canva's, which breaks a link's words up)
+    ['<a href="{{ update_preferences }}"><span>C</span><span>hange</span></a> or <a href="{{ unsubscribe }}">stop</a>', `${LEAVE_IT}<span>C</span><span>hange</span></a> or ${LEAVE_IT}stop</a>`], ['<a href="{{update_preferences_url}}">Change</a>', `${LEAVE_IT}Change</a>`],
     ["{% unsubscribe 'Stop these' %}", `${LEAVE_IT}Stop these</a>`], ["{{ unsubscribe_link }}", `${LEAVE_IT}Unsubscribe</a>`], ["%unsubscribe_link%", `${LEAVE_IT}Unsubscribe</a>`],
     // its company's details: ours are in the footer
     ["*|LIST:COMPANY|* *|HTML:LIST_ADDRESS_HTML|*", ""], ["{{ organization.name }}, {{ organization.full_address }}", ","], ["%%Member_Busname%% %%Member_Addr%%", ""], ["[Sender_Name] [Sender_Address]", ""], ["{accountcontactinfo}", ""],
@@ -387,6 +389,9 @@ describe("the old platform's tags", () => {
     ['<p>Can’t see this email? <a href="*|ARCHIVE|*">View it in your browser</a></p>', "<p></p>"], ['<td>Trouble reading this? <a href="{{ web_version_url }}">Read it online</a>.</td>', "<td></td>"], ['<webversion>View online</webversion> | <a href="https://a.example/shop">Shop</a>', '<a href="https://a.example/shop">Shop</a>'],
     ['<p><a href="{{viewInBrowserUrl}}">View in browser</a></p>', "<p></p>"], ['<p>We’ve moved. <a href="[webversion]">See it online</a></p>', "<p>We’ve moved. </p>"], ['<a href="https://a.example/1">One</a> | <a href="{{browser_url}}">Online</a> | <a href="https://a.example/2">Two</a>', '<a href="https://a.example/1">One</a> | <a href="https://a.example/2">Two</a>'],
     ['<p>Know somebody who’d like this? <a href="*|FORWARD|*">Forward it</a></p>', "<p>Know somebody who’d like this? </p>"],
+    // and so does Outlook's copy of it, when it's a button
+    ['Hi<!--[if mso]><v:roundrect href="{{ view_in_browser }}"><v:textbox><center>View online</center></v:textbox></v:roundrect><![endif]--><!--[if !mso]><!--><a href="{{ view_in_browser }}">View online</a><!--<![endif]-->', "Hi<!--[if mso]><![endif]--><!--[if !mso]><!--><!--<![endif]-->"],
+    ['<!--[if mso]><v:rect href="{{ view_in_browser }}" fill="true"><v:textbox><![endif]-->Hi<!--[if mso]></v:textbox></v:rect><![endif]-->', '<!--[if mso]><v:rect fill="true"><v:textbox><![endif]-->Hi<!--[if mso]></v:textbox></v:rect><![endif]-->'],
     // its open counter
     ['Hi<img src="https://open.tracker.example/o.gif?u=1" width="1" height="1" alt="">', "Hi"], ['Hi<img src="https://t.example/o" style="width:1px;height:1px">', "Hi"], ['Hi<img src="https://t.example/o" style="display:none">', "Hi"], ['Hi<img src="{{ open_tracking_url }}">', "Hi"],
   ])("%s", (html, out) => {
@@ -396,6 +401,10 @@ describe("the old platform's tags", () => {
   });
   it.each(["Hi {{first_name|there}}", "{{ first_name | there }}", "{{city}} {{city|your town}}", "{{joined_on|date:long|default:\"soon\"}}", "{{food_preferences|anything}}", '<a href="{{unsubscribe}}">Stop</a>', "Tom {Jerry} [sic] 50% off, 100% yours", "[Name] of the game", "{{ sender.first_name }}", "*|LIST:RECENT|*", '<img class="phone" src="https://a.example/p.png" style="display:none" alt="">', '<img src="https://a.example/p.png" style="display:none" width="320" alt="Shown on phones by a sheet">', "Hi {{firstname|a <b>b</b>}}", '<img src="https://a.example/line.png" width="600" height="1" alt="">', "{{{{first_name}}}}"])("%s is left alone", (html) => {
     expect(cleanEmailHtml(html)).toEqual({ html, removed: [], swapped: [] });
+  });
+  it("which design it came from is nobody's business: neither our note of it nor what Canva puts in the head goes out", () => {
+    const got = cleanEmailHtml('<!-- kanbo-from canva DAFexample01 1 2026-12-29T10:00:00Z January%20news -->\n<!DOCTYPE html><html><head><link rel="preload" as="image" href="images/a.png"><meta name="keywords" content="DAFexample01, BAFexample01"></head><body><p>Hi</p></body></html>');
+    expect(got.html).not.toMatch(/kanbo|example01|preload|images|January/); expect(got.html).toContain("<p>Hi</p>"); expect(got.removed).toEqual([]);
   });
   it("our link takes its place in the email too, and a person's name can hold anything", () => {
     const { frozen } = frozenOf('<p>Hi *|FNAME|*</p><a href="*|UNSUB|*">Stop these</a>');

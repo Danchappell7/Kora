@@ -2,6 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import * as checks from "../../../../supabase/functions/_shared/campaigns/checks";
 import type { Content } from "../../../../supabase/functions/_shared/campaigns/types";
 import { loadAllChunks } from "../../../lib/lazyLoad";
 import { CrmError } from "../../data/backend";
@@ -244,6 +245,10 @@ describe("the checklist", () => {
     expect(row("to")).toHaveTextContent("Choose who gets it"); expect(row("to")).toHaveAccessibleName(/still to do/);
     expect(row("when")).toHaveTextContent("As soon as you press Send");
   });
+  it("one that can't be looked through isn't called ready", async () => {
+    vi.spyOn(checks, "checkCampaign").mockImplementation(() => { throw new RangeError("Invalid string length"); }); const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    openPage("/campaigns/8"); await ready(); expect(row("design")).toHaveTextContent("Kanbo can’t look through this campaign"); expect(said).toHaveBeenCalled();
+  });
   it("a finished one is ticked, with how many get it, and 'at most' is taken into account", async () => {
     const p = openPage("/campaigns/8"); await ready();
     await waitFor(() => expect(row("to")).toHaveTextContent(new RegExp(`${N} people$`)));
@@ -307,6 +312,11 @@ describe("the checklist", () => {
     p.again(); await ready(); expect(row("when")).not.toHaveTextContent("As soon as you press Send");
     localStorage.setItem(`kanbo.crm.campaign-when.${p.me}.8`, JSON.stringify("2020-01-01T09:00:00.000Z"));
     p.again(); await ready(); expect(row("when")).toHaveTextContent("As soon as you press Send");
+  });
+  it("an email that came in whole is called what its design is, and says where its words are changed", async () => {
+    for (const [note, called, hint] of [["canva DAFexample01 1 2026-12-20T09:00:00.000Z Spring%20news", "“Spring news”, made in Canva", "Its words are changed where it was made. Then bring it in again, beside this."], ["file Spring%20news", "“Spring news”, from a file", "Its words are changed where it was made. Then bring it in again, beside this."], [null, "HTML that was pasted in", "Change it in the code, beside this."]] as const) {
+      openPage("/campaigns/8", {}, (st) => { Object.assign(st.campaigns.get(8)!.c, { design: null, html: `${note ? `<!-- kanbo-from ${note} -->\n` : ""}<p>Come in, the kettle’s on.</p>` }); }); await ready(); expect(row("design")).toHaveTextContent(called); await openRow("design"); expect(await screen.findByText(hint)).toBeInTheDocument(); cleanup();
+    }
   });
 });
 

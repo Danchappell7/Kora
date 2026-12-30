@@ -1,12 +1,13 @@
 /* The demo's Campaigns: the promises it shares with the real thing (campaignsSuite.ts), its example, and a sending that's acted out. */
 import { createClient } from "@supabase/supabase-js";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { previewEmail } from "../../../supabase/functions/_shared/campaigns/email";
-import { pictureKind } from "./campaignPicture";
+import { pictureKind, shown } from "./campaignPicture";
 import { describeSending } from "./campaignsSendingSuite";
 import { describeCampaigns, type CampaignSubject } from "./campaignsSuite";
 import { createDemoBackend, type DemoBackend, type DemoOptions } from "./demoBackend";
 import { campaignsState, demoRecords, freeze, happens, workCampaigns, type Act } from "./demoCampaigns";
+import { servePictures } from "./demoPictures.testkit";
 import { wave3State } from "./demoWave3";
 import { remoteCampaigns, SENDING_NOT_READY } from "./remoteCampaigns";
 
@@ -33,12 +34,13 @@ const subject = (o: DemoOptions): CampaignSubject => {
   };
 };
 describeCampaigns("demo, a new workspace", () => subject({ data: "empty" }));
+afterEach(() => { vi.unstubAllGlobals(); });
 describeSending("demo, a new workspace", async () => {
-  let t = Date.now(); const { seenBy, campaigns, mate, ...at } = subject({ data: "empty", now: () => new Date(t) }), backend = at.backend as DemoBackend, domainId = await campaigns.domain("news.northwind.example"), nobody = backend.space.members.find((m) => m.role === "member" && m.id !== mate)!.id;
+  await servePictures(); let t = Date.now(); const { seenBy, campaigns, mate, ...at } = subject({ data: "empty", now: () => new Date(t) }), backend = at.backend as DemoBackend, domainId = await campaigns.domain("news.northwind.example"), nobody = backend.space.members.find((m) => m.role === "member" && m.id !== mate)!.id;
   await backend.mktSaveBrand(null, { name: "Northwind Studio", fromName: "Northwind Studio", domainId, fromEmail: "hello@news.northwind.example", company: "Northwind Studio Ltd", companyNo: "01234567", registeredOffice: "1 Mill Lane, Leeds", postalAddress: "1 Mill Lane, Leeds", noneSaidNo: true });
   await backend.mktSavePeople({ writers: [mate], senders: [], oneCompany: true });
   const dead = new Set<string>(), st = campaignsState(backend.space), back = () => { for (const k of st.campaigns.values()) for (const x of k.sends.values()) if (x.status === "sent" && dead.has(st.contacts.get(x.contactId)!.email)) happens(backend.space, st, k, x, { at: t, what: "dead" }); };
-  return { backend, workspaceId: WS, seenBy, writer: mate, nobody, now: () => t, pass: async (ms) => { t += ms; await backend.tick(); back(); }, published: () => { /* the demo's web person is quick */ }, dies: (email) => { dead.add(email); } };
+  return { backend, workspaceId: WS, seenBy, writer: mate, nobody, now: () => t, pass: async (ms) => { t += ms; await backend.tick(); back(); }, published: () => { /* the demo's web person is quick */ }, dies: (email) => { dead.add(email); }, saysYes: () => { throw new Error("The demo sends nobody anywhere."); } };
 });
 
 
@@ -125,7 +127,7 @@ describe("who the demo says you are", () => {
   it("without the edge functions everything but sending still works, and sending says what’s wrong", async () => {
     const b = await open({ functions: false });
     await b.mktSaveCampaign(8, { subject: "Changed" }, null);
-    for (const call of [() => b.mktCheck(8), () => b.mktTest(8, ["ada@acme.example"], null), () => b.mktSchedule({ id: 8, basedOn: "", sendAt: null, stopAt: null, expected: 1 }), () => b.mktAddDomain("news.acme.example"), () => b.mktPreferencesLink(1)]) await expect(call()).rejects.toMatchObject({ code: "NOT_READY", message: SENDING_NOT_READY });
+    for (const call of [() => b.mktCheck(8), () => b.mktTest(8, ["ada@acme.example"], null), () => b.mktSchedule({ id: 8, basedOn: "", sendAt: null, stopAt: null, expected: 1 }), () => b.mktAddDomain("news.acme.example"), () => b.mktPreferencesLink(1), () => b.mktCanva(), () => b.mktCanvaStart(), () => b.mktCanvaDesigns({}), () => b.mktCanvaLeave()]) await expect(call()).rejects.toMatchObject({ code: "NOT_READY", message: SENDING_NOT_READY });
   });
 });
 
@@ -298,6 +300,15 @@ describe("a sending, acted out", () => {
     expect((await b.mktCheckDomain(d.id)).state).toBe("waiting"); expect((await b.mktCheckDomain(d.id)).state).toBe("ready");
     await expect(b.mktRemoveDomain(1)).rejects.toMatchObject({ code: "CRM_INVALID" }); await b.mktRemoveDomain(d.id);
     expect((await b.mktSetup()).domains.map((x) => x.id)).toEqual([1, 2]);
+  });
+  it("a picture in an email’s code gets a short address that stands in for it, until somebody looks", async () => {
+    const { b } = await start(), png = (n: number) => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n])]), code = (at: string) => `<table background="${at}"><td style="background-image:url('${at}')"><img src="${at}"><!--[if mso]><v:fill src="${at}"/><![endif]--></td></table>`;
+    const [at, other] = [await b.mktUploadPicture(png(1), "a.png", true), await b.mktUploadPicture(png(2), "a.png", true)], [itself, its] = [await b.mktUploadPicture(png(1), "a.png"), await b.mktUploadPicture(png(2), "a.png")];
+    expect(at).toMatch(/^https:\/\/pictures\.kanbo\.example\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$/); expect(other).not.toBe(at); expect(await b.mktUploadPicture(png(1), "b.png", true)).toBe(at);
+    expect(shown(at)).toBe(itself); expect(shown(code(at) + code(other))).toBe(code(itself) + code(its)); expect(itself).toMatch(/^data:image\/png;base64,/); const lost = at.replace(/[^/]{36}(?=\.png$)/, "0".repeat(36)); expect(lost).not.toBe(at); expect(shown(code(lost))).toBe(code(lost));
+    // the checks have nothing against one, and it's as short as a real one
+    const id = await b.mktCopyCampaign(8, "once"); await b.mktSaveCampaign(id, { design: null, html: `<p>${"Come and try a class with us in the new year. ".repeat(4)}</p><a href="https://northwind.example/book"><img src="${at}" alt="A mat by the window"></a>` }, null);
+    expect((await b.mktCheck(id)).problems.filter((p) => p.part === "design")).toEqual([]);
   });
   it("a picture is judged by what’s in it, whatever it’s called", async () => {
     const { b } = await start(), png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]), svg = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>");

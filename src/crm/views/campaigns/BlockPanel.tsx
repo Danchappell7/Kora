@@ -5,16 +5,17 @@
    ============================================================ */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { addressOf, contrast, inkOn } from "../../../../supabase/functions/_shared/campaigns/render";
-import type { Align, Block, BrandLook, ButtonBlock, ColumnsBlock, HeadingBlock, ImageBlock, Problem, SocialBlock, TextBlock } from "../../../../supabase/functions/_shared/campaigns/types";
-import { Icon, IconButton, Segmented, Toggle } from "../../../components/primitives";
+import type { Align, Block, BrandLook, ButtonBlock, CanvaPlace, ColumnsBlock, HeadingBlock, ImageBlock, Problem, SocialBlock, TextBlock } from "../../../../supabase/functions/_shared/campaigns/types";
+import { Button, Icon, IconButton, Segmented, Toggle } from "../../../components/primitives";
 import { Glyph, nameOf, rove, SOCIAL } from "./blocks";
 import { ColourField, legible, mixed, toHex } from "./ColourField";
+import { InCanva } from "./InCanva";
 import { PictureField, type Picture, type Upload } from "./PictureField";
 import "./designer.css";
 
 /* ------------------------------------------------------------ links */
 
-export function LinkField({ label, value, onChange, onDone, placeholder = "yourname.com/page", hint, disabled, inputRef }: { label: string; value: string; onChange(v: string): void; /** they've finished with it: the address as it's sent */ onDone?(to: string): void; placeholder?: string; hint?: ReactNode; disabled?: boolean; inputRef?: React.RefObject<HTMLInputElement> }) {
+export function LinkField({ label, value, onChange, onDone, placeholder = "yourname.com/page", hint, disabled, inputRef }: { label: string; value: string; onChange(v: string): void; /** they've finished with it: the address as it's sent, or "" */ onDone?(to: string): void; placeholder?: string; hint?: ReactNode; disabled?: boolean; inputRef?: React.RefObject<HTMLInputElement> }) {
   const id = useId(), [left, setLeft] = useState(true);
   /** as it's sent: "acme.com/times" gets its https, an email address its mailto (null: it wouldn't be sent) */
   const to = addressOf(value);
@@ -25,7 +26,7 @@ export function LinkField({ label, value, onChange, onDone, placeholder = "yourn
       <label htmlFor={id} className="kcm-d-label">{label}</label>
       <div className="kcm-d-link">
         <input ref={inputRef} id={id} className="kfield" type="text" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={2000} value={value} placeholder={placeholder} disabled={disabled} aria-invalid={bad || undefined} aria-describedby={bad || hint ? `${id}-n` : undefined}
-          onFocus={() => setLeft(false)} onChange={(e) => onChange(e.target.value)} onBlur={() => { setLeft(true); if (to && to !== value) onChange(to); if (to) onDone?.(to); }} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
+          onFocus={() => setLeft(false)} onChange={(e) => { setLeft(false); onChange(e.target.value); }} onBlur={() => { setLeft(true); if (to && to !== value) onChange(to); if (to || !value.trim()) onDone?.(to ?? ""); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; if (value.trim() && !to) setLeft(true); else e.currentTarget.blur(); }} />
         {to && <a className="kcm-d-open" href={to} target="_blank" rel="noopener noreferrer" title="Try it in a new tab" aria-label={`Try the link: ${to}`}><Icon name="arrowUpRight" size={14} sw={1.75} /></a>}
       </div>
       {bad ? <p id={`${id}-n`} className="kcm-d-bad" role="alert">{value.includes("{{") ? "A link is the same for everybody, so it can’t have a field in it." : "That isn’t an address. It should look like yourname.com/page."}</p> : hint && <p id={`${id}-n`} className="kcm-d-hint">{hint}</p>}
@@ -103,6 +104,9 @@ function SocialField({ block, onChange }: { block: SocialBlock; onChange(links: 
 
 /* ------------------------------------------------------------ the panel */
 
+/** What a block holds of a picture, all of it: another one takes the whole place of the one before, pieces, design and all. */
+export const ofPicture = (p: (Picture & { canva?: CanvaPlace }) | null): Pick<ImageBlock, "url" | "w" | "h" | "more" | "canva"> => ({ url: p?.url ?? "", w: p?.w, h: p?.h, more: p?.more, canva: p?.canva });
+
 /** The space above and below each block, as the email draws it when nobody has said (email.ts). */
 export type Room = { top: number; bottom: number };
 
@@ -111,12 +115,13 @@ export interface BlockPanelProps {
   onChange(to: Block, /** in words, for Undo */ what: string, tag?: string): void;
   problems: Problem[];
   uploads: { up: Upload | undefined; start(f: File): void; again(): void; drop(): void };
+  /** choose one out of Canva: a picture for this block, or the latest of the one that's in it */ onCanva?(latest?: CanvaPlace): void;
   /** the words themselves, where they can't be written in the email (a phone) */ words?: ReactNode;
   /** duplicate, delete and the rest */ actions?: ReactNode;
 }
 const SIZES = { heading: [{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }], text: [{ value: "s", label: "Small" }, { value: "m", label: "Normal" }, { value: "l", label: "Large" }] } as const;
 
-export function BlockPanel({ block, look, behind, room, onChange, problems, uploads, words, actions }: BlockPanelProps) {
+export function BlockPanel({ block, look, behind, room, onChange, problems, uploads, onCanva, words, actions }: BlockPanelProps) {
   // (the same sums the email is drawn with, so what's said here is what's there)
   const t = look.theme, id = block.id, on = toHex(block.fill ?? "") ?? behind, usual = inkOn(on, t.ink);
   const set = <T extends Block>(b: T, p: Partial<T>, what: string, tag?: string) => onChange({ ...b, ...p }, what, tag ? `${id}-${tag}` : undefined);
@@ -148,7 +153,9 @@ export function BlockPanel({ block, look, behind, room, onChange, problems, uplo
   };
   const picture = (b: ImageBlock) => (<>
     <PictureField label="The picture" url={b.url || null} paper={on} alt={b.alt} told={problems.some((p) => /words to stand in/.test(p.message))} uploads={uploads} onAlt={(alt) => set(b, { alt }, "describing a picture", "alt")}
-      onPicture={(p: Picture | null) => set(b, p ? { url: p.url, w: p.w, h: p.h } : { url: "", w: undefined, h: undefined }, p ? "adding a picture" : "taking off a picture")} />
+      beside={onCanva && <Button size="sm" disabled={!!uploads.up} onClick={() => onCanva()}>Choose from Canva</Button>}
+      onPicture={(p: Picture | null) => set(b, ofPicture(p), p ? "adding a picture" : "taking off a picture")} />
+    {b.canva && <div className="kcm-cv-of"><p>“{b.canva.title}”{b.canva.page > 1 ? `, page ${b.canva.page},` : ""} in Canva</p>{onCanva && <InCanva design={b.canva} onLatest={() => onCanva(b.canva)} />}</div>}
     <LinkField label="Where it goes when pressed" placeholder="Nowhere" value={b.link ?? ""} onChange={(link) => set(b, { link: link || undefined }, "changing a link", "link")} />
     <Slide label="Width" unit="%" min={10} max={100} step={5} own={100} value={b.width} onChange={(width) => set(b, { width: width === 100 ? undefined : width }, "resizing a picture", "width")} />
     {(b.width ?? 100) < 100 && <AlignField value={b.align ?? "center"} onChange={(align) => set(b, { align }, "moving a picture across")} />}

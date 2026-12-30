@@ -10,6 +10,7 @@ import { previewEmail } from "../../../../supabase/functions/_shared/campaigns/e
 import type { Brand, ContactField, ContactRow, Content, Person } from "../../../../supabase/functions/_shared/campaigns/types";
 import { Button, Icon, IconButton, Segmented, Sheet } from "../../../components/primitives";
 import { stripActive } from "../../../lib/mail/mailFrame";
+import { shown } from "../../data/campaignPicture";
 import { useCrm } from "../../data/store";
 import { PickList, Pop } from "../../kit";
 import { cx, useDebounced } from "../../kit/base";
@@ -22,13 +23,13 @@ const POLICY = "default-src 'none'; img-src https: http: data:; style-src 'unsaf
 /** Never `allow-scripts`, and never `allow-same-origin`: a pasted email is somebody else's page. */
 export const SANDBOX = "allow-popups allow-popups-to-escape-sandbox";
 
-/** Made smaller, two blocks of one colour part by half a pixel and a line shows between them: each reaches under the next. */
-const CLOSER = 'td.k-side[bgcolor]{position:relative}td.k-side[bgcolor]::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:5px;background:inherit}';
+/** Made smaller, two blocks of one colour part by half a pixel and a line shows between them: each reaches under the next. So do the pieces of a tall picture: each lies a little over the one before. */
+const CLOSER = 'td.k-side[bgcolor]{position:relative}td.k-side[bgcolor]::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:5px;background:inherit}td.k-more>*{position:relative;top:-3px;margin-bottom:-3px!important}';
 /** A link that goes nowhere until the email is sent ("Unsubscribe"). In a frame "#" means the page around it: pressed, it would open a second Kanbo. */
-const DEAD = 'a[href^="#"]{pointer-events:none!important}', deaf = (html: string) => html.replace(/<a\b(?=[^>]*\shref\s*=\s*["']?#)/gi, '<a tabindex="-1"');
+const DEAD = 'a[href^="#"]{pointer-events:none!important}', deaf = (html: string) => html.replace(/<a\b([^>]*)/gi, (tag, rest: string) => (/\shref\s*=\s*["']?#/i.test(rest) ? `<a tabindex="-1"${rest}` : tag));
 /** An email as a whole page for the frame. The policy comes first, before anything in the email can. */
 export function frameDoc(html: string, small = false): string {
-  const safe = deaf(stripActive(html)), type = /^\s*<!doctype[^>]*>/i.exec(safe)?.[0] ?? "<!doctype html>";
+  const safe = deaf(stripActive(shown(html))), type = /^\s*<!doctype[^>]*>/i.exec(safe)?.[0] ?? "<!doctype html>";
   return `${type.trim()}<meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="referrer" content="no-referrer"><base target="_blank"><style>${DEAD}${small ? CLOSER : ""}</style>${safe}`;
 }
 /** The email for one person, or null while it can't be put together. */
@@ -40,9 +41,15 @@ function useEmail(content: Content, brand: Brand | null, fields: ContactField[],
 const SHEET = 648;
 /** (`still`: a picture of it, which doesn't scroll. `by`: made smaller, so it needs more of itself to fill the same box) */
 function Frame({ html, title, still, by = 1 }: { html: string; title: string; still?: boolean; by?: number }) {
-  const small = by < 1, doc = useMemo(() => frameDoc(html, small), [html, small]);
-  return <iframe className="kcm-d-iframe" title={still ? undefined : title} srcDoc={doc} sandbox={SANDBOX} referrerPolicy="no-referrer" scrolling={still ? "no" : undefined} tabIndex={still ? -1 : 0} aria-hidden={still || undefined}
-    style={by < 1 ? { position: "absolute", top: 0, left: 0, width: SHEET, height: `${100 / by}%`, transform: `scale(${by})`, transformOrigin: "0 0" } : undefined} />;
+  const small = by < 1, doc = useMemo(() => frameDoc(html, small), [html, small]), [seen, setSeen] = useState(doc);
+  // (its pictures can take their time)
+  useEffect(() => { if (seen === doc) return; const t = window.setTimeout(() => setSeen(doc), 500); return () => window.clearTimeout(t); }, [seen, doc]);
+  // Given another page, a frame leaves a step in the browser's history, and Back would go through every change they made. So each is a new frame, under the one that's there until it's drawn.
+  return <>{[...new Set([doc, seen])].map((d) => {
+    const off = still || d !== seen;
+    return <iframe key={d} className="kcm-d-iframe" title={off ? undefined : title} srcDoc={d} sandbox={SANDBOX} referrerPolicy="no-referrer" scrolling={still ? "no" : undefined} tabIndex={off ? -1 : 0} aria-hidden={off || undefined} onLoad={d === seen ? undefined : () => setSeen(d)}
+      style={small ? { position: "absolute", top: 0, left: 0, width: SHEET, height: `${100 / by}%`, transform: `scale(${by})`, transformOrigin: "0 0" } : undefined} />;
+  })}</>;
 }
 /** How wide the box is, or 0 while nobody knows. */
 function useWide(box: RefObject<HTMLElement>, fixed?: number): number {

@@ -1605,6 +1605,77 @@ own every-minute job. Keep to this order, because each step needs the one before
     every good day. Only if it has already sent more than that from somewhere else,
     raise it in `/admin`, with **Daily limit** beside the domain.
 
+**Canva, if you want it**
+
+People who design their emails in Canva can bring them in from the first day, with a
+file, and nothing has to be set up for that. In Canva they open the design › **Share** ›
+**Download** › **HTML and images** (for a picture, **PNG**), and drop the file into a
+campaign. A free Canva account is enough. The steps below add a shorter way: each person
+connects their own Canva, chooses a design from a list in Kanbo, and gets its latest
+version with one press after changing it. Kanbo only asks to look, so it can't change
+anything in their Canva. You can do this at any time after step 8 above, and nothing
+else waits for it.
+
+1. **Make the app at Canva.** Use a Canva account whose email address belongs to Kanbo,
+   because Canva looks at that later. Switch on two-step sign-in there first
+   (<https://www.canva.com/help/login-verification/>): without it Canva doesn't let you.
+   Then open <https://www.canva.com/developers/apps> › **Create an app** › **Anyone on
+   Canva** (that can't be changed later) › name it `Kanbo`.
+2. **Say what it may do.** In the app open **Outside Canva** › **Start integrating**. You
+   come to **Configuration**:
+   - **Integration methods**: switch on **Canva REST APIs**, and nothing else.
+   - **Scopes**: tick **Read** beside `design:meta`, `design:content` and `profile`. Leave
+     every **Write** empty.
+   - **Return navigation**: leave it off.
+3. **Give it the way back to Kanbo.** Open **Outside Canva** › **Redirect URLs**, and paste
+   this into **URL 1**. It has to be the same to the letter:
+
+   ```
+   https://htnchiljplrnjkwimgla.supabase.co/functions/v1/campaigns/callback
+   ```
+
+4. **Put three secrets into Supabase**, at
+   <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/functions/secrets> ›
+   **Add new secret**, in this order:
+   - `CANVA_ONLY_FOR`: the email address you sign in to Kanbo with. For more people, put
+     commas between. Until Canva has approved Kanbo it may turn away everybody who isn't
+     in your own Canva team, so until then nobody else is offered it.
+   - `CANVA_CLIENT_ID`: the **Client ID** in Canva, under **Outside Canva** ›
+     **Configuration** › **Credentials**. It starts with `OC-`.
+   - `CANVA_CLIENT_SECRET`: press **Generate secret** in the same place. Canva shows it
+     only once. Copy it straight across, and never into a chat, an email or a file.
+
+   Nothing has to be deployed again. Press **Check again** in `/admin`: "People can connect
+   their Canva" is green. It stands in the same list and isn't counted, because nothing
+   that's sent needs it.
+5. **Try it.** Open <https://www.kanbo.co.uk/crm/campaigns> › **New campaign** › **Choose
+   from Canva** › **Connect to Canva**. Canva opens in a tab of its own and asks whether
+   Kanbo may look at your designs. Say yes, and the first tab shows them. Choose one, and
+   it's in your campaign. If Canva shows an error instead, look again at the address you
+   pasted in number 3, letter by letter, and then at the scopes in number 2.
+6. **Send it to Canva for approval.** In the app fill in the pages under **Release**, then
+   press **Submit** under **Release** › **App status**. Canva wants to see:
+   - a listing: a sentence and a short description, an icon (512 x 512, not see-through), a
+     picture (2400 x 1800), and links to Kanbo's terms, its privacy page and a page with
+     help that opens without signing in. Under **Behavior** choose **Outside Canva** ›
+     **Start on a page**, and give it that page with help. Not "Start with Canva
+     authorization": Kanbo turns away whoever doesn't start at its own button.
+   - a login to Kanbo to test with, in a workspace of its own that has Campaigns and
+     nobody's real contacts. Add its email address to `CANVA_ONLY_FOR`.
+   - a short video of it, and answers to some questions. Canva asks for both in the ticket
+     that it opens.
+   - who's behind Kanbo. Everybody can see the name, email address, phone number and address
+     you give there.
+
+   While they look, nothing in the app can be changed. Count on six to ten weeks.
+   Meanwhile customers bring their designs in as files.
+7. **When Canva has said yes**, press **Release app** under **Release** › **App status**, and
+   delete the secret `CANVA_ONLY_FOR`. From then on everybody who has Campaigns can connect
+   their own Canva.
+
+To take it away again, delete `CANVA_CLIENT_ID` and `CANVA_CLIENT_SECRET`. Nobody is offered
+it any more, what they've brought in stays, and files still come in.
+
 **What can go wrong without a sound**
 
 | What happens | Where you see it |
@@ -1617,6 +1688,10 @@ own every-minute job. Keep to this order, because each step needs the one before
 | A campaign stops by itself: too many bounces or spam reports, or the month is used up | Whoever scheduled it gets an email, and so do the owners and admins there. When only you can let it go on, you get one too. It's also on its own page, and in `/admin` under that workspace |
 | Amazon's Essentials plan is on, which costs more | "Amazon's key works" in `/admin` names the plan |
 | The database has filled 8 GB with the Spend Cap on | Nothing in Kanbo tells you before it happens. So keep the Spend Cap off |
+| Canva doesn't take our keys any more: a new secret was made there, or Canva found the old one in a public place and switched it off | "People can connect their Canva" in `/admin`. "Everything works" stays, because sending goes on. Files from Canva still come in. After a new secret everybody connects their Canva once more |
+| The address in Canva's **Redirect URLs**, or a scope, isn't quite right | Nowhere in Kanbo: `/admin` stays green, and it's Canva's own page that shows an error to whoever connects. So try it yourself after every change there |
+| All of Kanbo together has had 4,500 files from Canva in a day (Canva stops at 5,000) | Nothing tells you. People read that they can bring in a file instead, or go on the next day |
+| Canva has said yes, and `CANVA_ONLY_FOR` is still there, so nobody else is offered it | "People can connect their Canva" in `/admin` says so |
 
 **After Supabase has been down**, check that nobody's unsubscribe was lost. Kanbo
 keeps trying for almost two minutes, and then only writes it in its log, which
@@ -1718,7 +1793,7 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 | `public-form` | no | signed-out visitors to a public request form (token, honeypot and limits) |
 | `calendar` | no | Google/Microsoft redirect back without a JWT. Every other action checks the user itself |
 | `crm` | no | the signed-in app (it checks the person's own token and that they're on the workspace's team), pg_cron every minute with `x-cron-secret`, webhook addresses with a secret in them, and unsubscribe links (needs 0062) |
-| `campaigns` | no | the signed-in app and `/admin` (it checks the person's own token and what they may do there), pg_cron every minute with `x-cron-secret`, and another system that brings people in, with a key of its own (`kmk_…`, checked against its SHA-256) (needs 0063) |
+| `campaigns` | no | the signed-in app and `/admin` (it checks the person's own token and what they may do there), pg_cron every minute with `x-cron-secret`, Canva's redirect back without a JWT, and another system that brings people in, with a key of its own (`kmk_…`, checked against its SHA-256) (needs 0063) |
 | `campaign-events` | no | whoever gets a campaign: every link in it comes here through `/e/` (`vercel.json`), signed, and so does a mail app's own Unsubscribe button. Also Amazon's bounces and spam reports, checked by a secret address, the topic and Amazon's signature (needs 0063) |
 | `stripe-webhook` | no | Stripe, checked by signature |
 | `metrics` | no | an external dashboard with `METRICS_TOKEN` |

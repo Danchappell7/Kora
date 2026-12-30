@@ -113,8 +113,8 @@ export function scrubCapabilityUrls(text: string): string {
     .replace(/([?&][tm]=)[^&#\s"'\\]+/g, "$1:token");
 }
 
-// auth redirects (#access_token=…&refresh_token=…, ?code=… for PKCE), email links (?token_hash=)
-const AUTH_PARAM = /([?&#](?:access_token|refresh_token|provider_token|provider_refresh_token|id_token|token_hash|token|code|code_challenge|code_verifier|state|apikey|api_key|key|secret)=)[^&#\s"'\\]+/gi;
+// auth redirects (#access_token=…&refresh_token=…, ?code=… for PKCE, and by the name of whose it is: ?canva_code=, ?mail_state=), email links (?token_hash=)
+const AUTH_PARAM = /([?&#](?:[a-z]{1,20}_)?(?:access_token|refresh_token|provider_token|provider_refresh_token|id_token|token_hash|token|code|code_challenge|code_verifier|state|apikey|api_key|key|secret)=)[^&#\s"'\\]+/gi;
 // (bounded repeats: linear time on long runs of word characters)
 const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,8}\.[A-Z]{2,24}\b/gi;
 const JWT = /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}/g;

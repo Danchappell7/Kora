@@ -20,8 +20,9 @@ import { isPublicDomain } from "../../../supabase/functions/_shared/crm/sync";
 import type { Id, IsoTime, OptOut } from "../../../supabase/functions/_shared/crm/types";
 import { fold, parseUrl } from "../../../supabase/functions/_shared/crm/values";
 import { CrmError } from "./backend";
-import { pictureKind } from "./campaignPicture";
+import { keepPicture } from "./campaignPicture";
 import type { BrandPatch, Campaigns } from "./campaigns";
+import { demoCanva } from "./demoCanva";
 import type { DemoDb } from "./demoDb";
 import { demoId, demoPick, newId, type Space } from "./demoState";
 import { wave3State } from "./demoWave3";
@@ -950,12 +951,8 @@ export function demoCampaigns({ here, fill, as, needFunctions, clock }: Campaign
       }
       return plain(rows);
     },
-    /** kept in the page itself, since there's nowhere to put it */
-    async mktUploadPicture(file, _name) {
-      gate();
-      const { mime } = await pictureKind(file);
-      return new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^;,]*/, `data:${mime}`)); r.onerror = () => bad(new CrmError("UNKNOWN", "That picture couldn’t be read. Try choosing it again.")); r.readAsDataURL(file); });
-    },
+    ...demoCanva({ asked, leaving: () => { needFunctions(SENDING_NOT_READY); return here(); }, clock }),
+    async mktUploadPicture(file, _name, forCode) { gate(); return keepPicture(file, forCode); },
   };
 }
 /** Did this person do that with it? When, and what there is to say about it. */

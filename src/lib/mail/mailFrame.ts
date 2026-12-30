@@ -13,19 +13,60 @@ import type { MailAddr } from "./mailApi";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/* An email is a stranger's, and one letter can be repeated a million times. So
+   nothing here looks at the same letters again for every tag that begins: what's
+   looked for further on is found once, and kept until it's been passed. */
+/** Tags that run something or hold another page, with all that's in them, up to the first end of the same name. */
+function withoutWhole(html: string): string {
+  const start = /<(script|iframe|object|embed|form|template|noscript)\b/gi, ends = new Map<string, { at: number; to: number }>();
+  let out = "", from = 0;
+  for (let m = start.exec(html); m; m = start.exec(html)) {
+    const name = m[1].toLowerCase(), at = start.lastIndex;
+    let end = ends.get(name);
+    if (!end || end.at < at) {
+      const close = new RegExp(`</${name}\\s*>`, "gi");
+      close.lastIndex = at;
+      const c = close.exec(html);
+      ends.set(name, (end = c ? { at: c.index, to: close.lastIndex } : { at: Infinity, to: Infinity }));
+    }
+    if (end.to === Infinity) continue;
+    out += html.slice(from, m.index);
+    from = start.lastIndex = end.to;
+  }
+  return out + html.slice(from);
+}
+/** Links without the "target" they came with. */
+function withoutTargets(html: string): string {
+  const tag = /<(?:a|area)\b/gi, target = /\starget\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
+  let out = "", from = 0, close = -1, next: RegExpExecArray | null = null;
+  for (let m = tag.exec(html); m; m = tag.exec(html)) {
+    const at = tag.lastIndex;
+    if (!next || next.index < at) { target.lastIndex = at; next = target.exec(html); if (!next) break; }
+    if (close < at) { close = html.indexOf(">", at); if (close < 0) close = html.length; }
+    if (next.index > close) continue;
+    let gap = next.index;
+    while (gap > at && /\s/.test(html[gap - 1])) gap--;
+    out += html.slice(from, gap);
+    from = tag.lastIndex = next.index + next[0].length;
+  }
+  return out + html.slice(from);
+}
 /** Strip what never belongs in a shown email (the CSP blocks it too). */
 export function stripActive(html: string): string {
-  return html
-    .replace(/<(script|iframe|object|embed|form|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<(script|iframe|object|embed|form|base|link|frame|frameset|applet)\b[^>]*>/gi, "")
-    .replace(/<meta\b[^>]*http-equiv[^>]*>/gi, "")
-    // every link opens a new tab (the base's _blank): none may load a page into the reading pane
-    .replace(/(<(?:a|area)\b[^>]*?)\s+target\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "$1");
+  // (a tag that never ends isn't one: it's left as it is)
+  const ended = (tag: string) => tag.endsWith(">");
+  const safe = withoutWhole(html)
+    .replace(/<(script|iframe|object|embed|form|base|link|frame|frameset|applet)\b[^>]*(?:>|$)/gi, (tag) => (ended(tag) ? "" : tag))
+    .replace(/<meta\b[^>]*(?:>|$)/gi, (tag) => (ended(tag) && /http-equiv/i.test(tag) ? "" : tag));
+  // every link opens a new tab (the base's _blank): none may load a page into the reading pane
+  return withoutTargets(safe);
 }
+/** Is there a tag of this kind that has this in it? */
+const hasTag = (html: string, tag: RegExp, inIt: RegExp): boolean => { for (const [x] of html.matchAll(tag)) if (inIt.test(x)) return true; return false; };
 
 /** Does the email load images (or styles) from the internet? */
 export const hasRemoteContent = (html: string): boolean =>
-  /<img\b[^>]*\ssrc\s*=\s*["']?\s*(https?:)?\/\//i.test(html) || /url\(\s*["']?\s*(https?:)?\/\//i.test(html) || /\sbackground\s*=\s*["']?\s*https?:/i.test(html);
+  hasTag(html, /<img\b[^>]*/gi, /\ssrc\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i) || /url\(\s*(?:["']\s*)?(?:https?:)?\/\//i.test(html) || /\sbackground\s*=\s*(?:["']\s*)?https?:/i.test(html);
 
 /** Plain text → HTML: escaped, line breaks kept, links clickable. */
 export function textToHtml(text: string): string {
@@ -39,9 +80,9 @@ export function textToHtml(text: string): string {
    text", as in Gmail. Not in a thread's first message, and never in a forward
    (Gmail wraps a forwarded email in the same quote block). */
 const QUOTE_SEL = '.gmail_quote,.gmail_quote_container,blockquote[type="cite"],.yahoo_quoted,.moz-cite-prefix,.moz-cite-prefix~blockquote,#divRplyFwdMsg,#divRplyFwdMsg~*,#appendonsend~*';
-const FORWARD = /-{3,}\s*Forwarded message|Begin forwarded message/i;
+const FORWARD = /---\s*Forwarded message|Begin forwarded message/i;
 export const hasQuotedHtml = (html: string): boolean =>
-  /class\s*=\s*["'][^"']*\b(gmail_quote|yahoo_quoted|moz-cite-prefix)\b/i.test(html) || /<blockquote\b[^>]*type\s*=\s*["']?cite/i.test(html) || /id\s*=\s*["']?(divRplyFwdMsg|appendonsend)\b/i.test(html);
+  /class\s*=\s*["'][^"']*\b(gmail_quote|yahoo_quoted|moz-cite-prefix)\b/i.test(html) || hasTag(html, /<blockquote\b[^>]*/gi, /type\s*=\s*["']?cite/i) || /id\s*=\s*["']?(divRplyFwdMsg|appendonsend)\b/i.test(html);
 
 /** Plain text split at its quoted history: "On … wrote:", the first "> " line, or
  *  Outlook's "-----Original Message-----". The whole text when nothing new is above it. */

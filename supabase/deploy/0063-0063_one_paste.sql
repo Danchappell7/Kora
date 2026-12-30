@@ -15,9 +15,9 @@
 --
 -- Marketing email to many people, inside the CRM at /crm/campaigns: brands
 -- and the domains they send from, people and what each has agreed to, files
--- and other systems that bring them in, audiences, campaigns, and what
--- happened to every email. The shapes the app gets are
--- supabase/functions/_shared/campaigns/types.ts.
+-- and other systems that bring them in, audiences, campaigns, what
+-- happened to every email, and people's own Canva, to bring designs from.
+-- The shapes the app gets are supabase/functions/_shared/campaigns/types.ts.
 --
 -- The rules this file keeps, whoever writes (a person, a file, another
 -- system, the every-minute job, two of them at once):
@@ -205,6 +205,13 @@ create table if not exists public.mkt_log (                                     
   what text not null check (length(what) <= 40), contact_id bigint, brand_id integer, campaign_id integer, detail jsonb not null default '{}');
 create index if not exists mkt_log_ws on public.mkt_log (workspace_id, at desc);
 create index if not exists mkt_log_contact on public.mkt_log (contact_id) where contact_id is not null;
+create table if not exists public.mkt_canva (                                    -- somebody's own Canva, in one workspace: what it lets us in with, and the sign-in that's under way. The function locks both tokens with a key the database hasn't got
+  workspace_id uuid not null references public.workspaces (id) on delete cascade, user_id uuid not null references auth.users (id) on delete cascade,
+  state text unique, verifier text, asked_at timestamptz,                         -- the sign-in: used once, within ten minutes, by whoever began it
+  access_token text, refresh_token text, expires_at timestamptz, canva_user text, name text,
+  pair uuid not null default gen_random_uuid(), lease_until timestamptz,          -- pair: another one with every new pair of tokens, so nothing that's saved late undoes what somebody else has done since. The lease: whoever's renewing them, because a refresh token works once
+  updated_at timestamptz not null default now(), primary key (workspace_id, user_id));
+create index if not exists mkt_canva_user on public.mkt_canva (user_id);
 
 -- ============================================================ 2. who may
 create or replace function public.mkt_can(p_ws uuid) returns text language sql stable security definer set search_path = public as $$
@@ -1616,10 +1623,13 @@ begin
 end; $$;
 
 -- ---------- the clock, and tidying up ----------
-/* Two years after a campaign finished, who got it goes, 5,000 people at a time. What it came to stays. Gives back how many went. */
+/* Two years after a campaign finished, who got it goes, 5,000 people at a time. What it came to stays. Gives back how many went.
+   And every time: the Canva of whoever isn't in the workspace any more, and sign-ins there that nobody finished. */
 create or replace function public.mkt_svc_clean(p_now timestamptz default now()) returns integer language plpgsql security definer set search_path = public set statement_timeout = '60s' as $$
 declare c public.mkt_campaigns; got jsonb; ids bigint[];
 begin
+  delete from public.mkt_canva k where public.crm_role_of(k.user_id, k.workspace_id) is null or (k.refresh_token is null and coalesce(k.asked_at, k.updated_at) < p_now - interval '1 day');
+  update public.mkt_canva k set state = null, verifier = null, asked_at = null where k.asked_at < p_now - interval '1 day';
   select x.* into c from public.mkt_campaigns x where x.finished_at < p_now - interval '24 months' and (x.cleaned_at is null or exists (select 1 from public.mkt_sends s where s.campaign_id = x.id)) order by x.id limit 1 for no key update skip locked;
   if not found then return 0; end if;
   if c.cleaned_at is null then
@@ -1691,7 +1701,7 @@ insert into public.schema_migrations (version) values ('0063') on conflict (vers
 -- VERIFY (paste on its own; every column should be true):
 -- select
 --   exists (select 1 from public.schema_migrations where version = '0063') as recorded,
---   (select count(*) = 17 and bool_and(c.relrowsecurity) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'mkt\_%') as rls_on_every_table,
+--   (select count(*) = 18 and bool_and(c.relrowsecurity) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'mkt\_%') as rls_on_every_table,
 --   (select bool_and(not has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate') and not has_table_privilege('authenticated', c.oid, 'insert,update,delete,truncate')
 --       and (c.relname = 'mkt_settings' or not has_table_privilege('authenticated', c.oid, 'select'))) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'mkt\_%') as tables_closed,
 --   (select count(*) > 60 and bool_and(not has_function_privilege('anon', p.oid, 'execute') and has_function_privilege('service_role', p.oid, 'execute')
@@ -1712,7 +1722,7 @@ with
   v0063 as (
     select
       exists (select 1 from public.schema_migrations where version = '0063') as recorded,
-      (select count(*) = 17 and bool_and(c.relrowsecurity) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'mkt\_%') as rls_on_every_table,
+      (select count(*) = 18 and bool_and(c.relrowsecurity) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'mkt\_%') as rls_on_every_table,
       (select bool_and(not has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate') and not has_table_privilege('authenticated', c.oid, 'insert,update,delete,truncate')
           and (c.relname = 'mkt_settings' or not has_table_privilege('authenticated', c.oid, 'select'))) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'mkt\_%') as tables_closed,
       (select count(*) > 60 and bool_and(not has_function_privilege('anon', p.oid, 'execute') and has_function_privilege('service_role', p.oid, 'execute')

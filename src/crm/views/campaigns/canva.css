@@ -1,0 +1,157 @@
+/* ============================================================
+   KANBO CRM — Campaigns: a design from Canva. The sheet it's chosen in, the
+   panel beside an email that came in whole, and what's left to finish in it.
+   Every class here starts with kcm-cv-.
+   ============================================================ */
+
+/* ---------- the sheet ---------- */
+/* (it's only there for what's dropped on the sheet, which is drawn elsewhere) */
+.kcm-cv-all { display: contents; }
+.kcm-cv { display: grid; align-content: start; gap: var(--s-4); min-width: 0; min-height: min(320px, 44vh); color: var(--ink); font: 400 var(--t-ui)/20px var(--font-ui); }
+/* (a few words need no big sheet, and it keeps one size from the question to the end) */
+.kcm-cv:is([data-at="instead"], [data-at="work"], [data-at="trouble"]) { min-height: 132px; }
+.kcm-cv :is(p, h3) { margin: 0; }
+.kcm-cv h3 { font: 600 var(--t-row)/20px var(--font-ui); overflow-wrap: anywhere; }
+.kcm-cv h3:focus { outline: none; }
+.kcm-cv [hidden] { display: none; }
+.kcm-cv-part { display: grid; align-content: start; gap: var(--s-3); min-width: 0; }
+.kcm-cv-part > p { max-width: 62ch; }
+.kcm-cv-or { display: grid; gap: var(--s-3); padding-top: var(--s-5); border-top: 1px solid var(--hairline); }
+.kcm-cv-no { padding: 10px 12px; border-radius: var(--r-md); background: var(--signal-tint); color: var(--signal); }
+.kcm-cv-lost { color: var(--ink-3); overflow-wrap: anywhere; }
+.kcm-cv-foot { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; min-width: 0; }
+.kcm-cv-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; color: var(--ink-3); font: 400 var(--t-meta)/20px var(--font-ui); overflow-wrap: anywhere; }
+.kcm-cv-foot > :is(.kcm-cv-who, .kcm-cv-by:first-child) { margin-right: auto; }
+.kcm-cv-by { color: var(--ink-3); font: 400 var(--t-meta)/20px var(--font-ui); }
+
+/* a file */
+.kcm-cv-file { display: grid; gap: var(--s-3); min-width: 0; }
+.kcm-cv-file > ol { display: grid; gap: 4px; margin: 0; padding: 0 0 0 20px; color: var(--ink-2); }
+.kcm-cv-file > ol > li::marker { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.kcm-cv-drop { display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-6) var(--s-4); border: 1px dashed var(--control-border); border-radius: var(--r-lg); color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); text-align: center; transition: background var(--d-1) var(--ease); }
+.kcm-cv-drop[data-over] { border: 1px solid var(--accent); background: var(--accent-tint); }
+.kcm-cv-touch { display: none; }
+
+/* their designs, and the pages of one */
+.kcm-cv-designs { display: grid; gap: var(--s-3); min-width: 0; }
+.kcm-cv-find { display: flex; flex-wrap: wrap; gap: 8px; }
+.kcm-cv-find > .kfield { flex: 1 1 200px; min-width: 0; }
+.kcm-cv-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--s-4) var(--s-3); margin: 0; padding: 2px; list-style: none; transition: opacity var(--d-1) var(--ease); }
+.kcm-cv-list[data-old] { opacity: 0.5; }
+.kcm-cv-list > li { min-width: 0; }
+.kcm-cv-list button { position: relative; display: grid; align-content: start; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 400 var(--t-meta)/18px var(--font-ui); text-align: left; cursor: pointer; }
+.kcm-cv-list b { display: -webkit-box; overflow: hidden; font: 600 var(--t-ui)/18px var(--font-ui); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.kcm-cv-list button > span:last-child { color: var(--ink-3); }
+.kcm-cv-look { display: grid; place-items: center; height: 132px; margin-bottom: 8px; overflow: hidden; border-radius: var(--r-md); background: var(--fill-1); box-shadow: 0 0 0 1px var(--hairline); color: var(--ink-3); transition: box-shadow var(--d-1) var(--ease); }
+.kcm-cv-look > img { display: block; width: 100%; height: 132px; object-fit: contain; }
+.kcm-cv-list button:hover:not([aria-disabled], [aria-pressed="true"]) > .kcm-cv-look { box-shadow: 0 0 0 1px var(--hairline-strong), var(--e1); }
+.kcm-cv-list button:focus-visible { outline: none; }
+.kcm-cv-list button:focus-visible > .kcm-cv-look { box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--accent); }
+.kcm-cv-list button[aria-disabled] { cursor: default; }
+.kcm-cv-list button[aria-disabled] > :is(.kcm-cv-look, b) { opacity: 0.45; }
+.kcm-cv-list button[aria-pressed="true"] > .kcm-cv-look { box-shadow: 0 0 0 2px var(--accent); }
+.kcm-cv-list button[aria-pressed="true"]:focus-visible > .kcm-cv-look { box-shadow: 0 0 0 2px var(--accent), 0 0 0 4px var(--surface-raised), 0 0 0 6px var(--accent); }
+.kcm-cv-list button > i { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-full); background: var(--accent-fill); color: var(--on-accent); box-shadow: 0 0 0 1.5px #fff; }
+.kcm-cv-more { display: grid; justify-items: center; gap: 8px; padding-top: 4px; color: var(--ink-3); }
+
+/* ---------- among the blocks to add ---------- */
+.kcm-cv-add { display: block; width: 100%; min-height: 40px; margin-top: 6px; padding: 8px 12px; border: 0; border-radius: var(--r-md); background: var(--fill-1); color: var(--ink); font: 500 var(--t-meta)/16px var(--font-ui); cursor: pointer; transition: background var(--d-1) var(--ease); }
+.kcm-cv-add:hover { background: var(--fill-2); }
+.kcm-cv-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kcm-d-props > .kcm-cv-add { width: calc(100% - 32px); margin-inline: 16px; }
+/* (on an empty email, which is always white) */
+.kcm-d-mail > .kcm-d-start > .kcm-cv-add { color: #232529; background: #f4f5f6; }
+.kcm-d-mail > .kcm-d-start > .kcm-cv-add:hover { background: #ebecee; }
+
+/* ---------- beside an email that came in whole ---------- */
+.kcm-cv-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--hairline); }
+.kcm-cv-side > * { flex: none; min-width: 0; }
+.kcm-cv-side :is(p, h3) { margin: 0; }
+.kcm-cv-side h3:focus, .kcm-cv-todo > h3:focus, .kcm-d-html-side:focus { outline: none; }
+.kcm-d-html .kcm-cv-side > header { display: grid; gap: 4px; min-height: 0; padding: 14px 16px 16px; border-bottom: 1px solid var(--hairline); }
+.kcm-d-html .kcm-cv-side > header > h3 { white-space: normal; overflow-wrap: anywhere; }
+.kcm-cv-side > header > p { color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-cv-side > footer { display: grid; gap: 10px; padding: 16px; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-cv-side > footer > div { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -10px; }
+.kcm-cv-in { display: grid; gap: 8px; min-width: 0; margin-top: 8px; font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-cv-in > div:not([role]) { display: flex; flex-wrap: wrap; gap: 6px; }
+.kcm-cv-in > div[role]:empty { display: none; }
+.kcm-cv-in p { margin: 0; color: var(--ink-3); }
+.kcm-cv-in .kcm-d-bad { color: var(--signal); }
+.kcm-cv-in .kcm-cv-newer { color: var(--ink); font-weight: 600; }
+/* (in a picture's own panel) */
+.kcm-cv-of { display: grid; min-width: 0; margin-top: -4px; }
+.kcm-cv-of > p { margin: 0; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); overflow-wrap: anywhere; }
+
+/* ---------- to finish ---------- */
+.kcm-cv-todo { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 16px; border-bottom: 1px solid var(--hairline); }
+.kcm-cv-todo > :is(h3, p) { margin: 0; }
+.kcm-cv-todo > h3 { display: flex; align-items: center; gap: 8px; font: 600 var(--t-row)/20px var(--font-ui); }
+.kcm-cv-count { min-width: 20px; padding: 0 6px; border-radius: var(--r-full); background: color-mix(in oklab, var(--warn) 14%, transparent); color: var(--warn); font: 600 var(--t-meta)/20px var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; }
+.kcm-cv-todo > .kcm-d-problem { padding: 10px 12px; border-radius: var(--r-md); }
+.kcm-cv-todo > .kcm-d-problem > span { min-width: 0; overflow-wrap: anywhere; }
+.kcm-cv-ok { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-cv-ok > svg, .kcm-cv-todo li > svg { flex: none; color: var(--ok); }
+.kcm-cv-todo ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+/* (both lists are one place to be in: nothing moves in either while they are) */
+.kcm-cv-lists { display: contents; }
+.kcm-cv-todo li { position: relative; min-width: 0; }
+.kcm-cv-todo li > svg { position: absolute; top: 3px; right: 2px; }
+.kcm-cv-todo li[data-done] .kcm-d-label { padding-right: 20px; color: var(--ink-3); }
+.kcm-cv-todo li :is(.kcm-d-label, .kcm-d-hint) { overflow-wrap: anywhere; }
+.kcm-cv-words { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 6px 12px; min-width: 0; }
+/* (on white, as in the email: a dark logo would be lost on a dark page) */
+.kcm-cv-shot { display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; border-radius: var(--r-sm); background: #fff; box-shadow: 0 0 0 1px var(--hairline); color: #5c5e63; }
+.kcm-cv-shot > img { display: block; width: 56px; height: 56px; object-fit: contain; }
+.kcm-cv-words > label { display: grid; gap: 6px; min-width: 0; }
+.kcm-cv-words > .kfield, .kcm-cv-words > label > .kfield { width: 100%; min-width: 0; }
+.kcm-cv-words > .kcm-link { grid-column: 2; justify-self: start; font-size: var(--t-meta); font-weight: 500; line-height: 18px; }
+.kcm-cv-words > .kcm-d-hint { grid-column: 2; margin: 0; }
+.kcm-cv-words > .kcm-link[aria-pressed] { display: flex; align-items: center; gap: 5px; color: var(--ink-3); text-decoration: none; cursor: default; }
+.kcm-cv-to { display: -webkit-box; overflow: hidden; color: var(--ink-2); font-weight: 400; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.kcm-cv-had { display: grid; gap: 14px; min-width: 0; }
+.kcm-cv-had > button { display: flex; align-items: center; gap: 6px; justify-self: start; min-height: 28px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-md); background: none; color: var(--ink-2); font: 500 var(--t-ui)/20px var(--font-ui); text-align: left; cursor: pointer; }
+.kcm-cv-had > button > span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.kcm-cv-had > button > svg { color: var(--ink-3); transition: rotate var(--d-1) var(--ease); }
+.kcm-cv-had > button[aria-expanded="true"] > svg { rotate: 180deg; }
+.kcm-cv-had > button:hover { background: var(--fill-1); }
+.kcm-cv-had > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kcm-cv-sample { color: var(--warn); font: 500 var(--t-meta)/18px var(--font-ui); overflow-wrap: anywhere; }
+
+/* the email itself beside it. (A frame keeps what's dropped on it, and shows it in place of the email: so it can only be touched while the pointer moves over it, and a drag comes past) */
+.kcm-d-html[data-made] { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+.kcm-d-html[data-narrow] > .kcm-cv-side { flex: 1; border: 0; }
+.kcm-d-look-in { flex: 1; display: flex; min-width: 0; min-height: 0; }
+@media (hover: hover) and (pointer: fine) { .kcm-d-look-in:not([data-live]) .kcm-d-iframe { pointer-events: none; } }
+/* what to finish, over the code */
+.kcm-cv-bar { border-bottom: 1px solid var(--hairline); }
+.kcm-cv-bar > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: 600 var(--t-ui)/20px var(--font-ui); text-align: left; cursor: pointer; }
+.kcm-cv-bar > button > svg { margin-left: auto; color: var(--ink-3); transition: rotate var(--d-1) var(--ease); }
+.kcm-cv-bar > button[aria-expanded="true"] > svg { rotate: 180deg; }
+.kcm-cv-bar > button:hover { background: var(--fill-1); }
+.kcm-cv-bar > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kcm-cv-bar > .kcm-cv-todo { max-height: min(340px, 40vh); overflow-y: auto; padding-top: 4px; border: 0; }
+/* (its name is on the bar) */
+.kcm-cv-bar h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* (three ways on don't always fit beside its name) */
+.kcm-d-code > header { justify-content: flex-end; row-gap: 0; padding-block: 8px; }
+.kcm-d-code > .kcm-d-hint { padding: 10px 16px; border-bottom: 1px solid var(--hairline); }
+/* a file is over it */
+:is(.kcm-ed, .kcm-d)[data-over]::after { content: ""; position: absolute; inset: 0; z-index: 8; pointer-events: none; box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+@media (max-width: 859px) {
+  .kcm-cv-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kcm-cv-foot > .kcm-cv-who { flex: 1 0 100%; }
+  .kcm-cv-side { overflow: visible; }
+}
+@media (pointer: coarse) {
+  .kcm-cv-add, .kcm-cv-foot > .kbtn, .kcm-cv-in .kbtn, .kcm-cv-side > footer .kbtn, .kcm-cv .kbtn, .kcm-cv-bar > button, .kcm-cv-had > button { min-height: 44px; }
+  .kcm-cv .kcm-link, .kcm-cv-foot .kcm-link, .kcm-cv-words > .kcm-link { min-height: 44px; }
+}
+@media (hover: none) { .kcm-cv-touch { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .kcm-cv-add, .kcm-cv-drop, .kcm-cv-list, .kcm-cv-look, .kcm-cv-bar > button > svg, .kcm-cv-had > button > svg { transition: none; } }
+@media (forced-colors: active) {
+  .kcm-cv-list button[aria-pressed="true"] > .kcm-cv-look { outline: 3px solid Highlight; }
+  .kcm-cv-list button:focus-visible > .kcm-cv-look { outline: 2px solid Highlight; outline-offset: 2px; }
+  .kcm-cv-drop[data-over], :is(.kcm-ed, .kcm-d)[data-over]::after { outline: 2px solid Highlight; outline-offset: -2px; }
+}

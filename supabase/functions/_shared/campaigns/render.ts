@@ -185,9 +185,15 @@ function inner(b: Cell, d: Draw, p: Place): string | null {
     case "image": {
       const src = pictureOf(b.url);
       if (!src) return null;
-      const flush = isFlush(b) && !p.column, share = within(b.width, 10, 100) ?? 100, room = flush ? WIDE : p.wide, w = within(b.w, 1, 20000), wide = Math.max(1, Math.min(Math.round((room * share) / 100), w ?? room)), high = w && within(b.h, 1, 20000);
-      const img = pictureHtml({ src, alt: mergeHtml(oneLine(tidy(b.alt)), d.h), wide, high: high ? Math.max(1, Math.round((wide * high) / w!)) : undefined, align: alignOf(b.align, "center"), share, most: Math.min(w ?? WIDE, p.column ? WIDE : room) }, p);
-      return addressOf(b.link) ? `${linkTag(b.link, d, `display:block;text-decoration:none;color:${p.ink}`)}${img}</a>` : img;
+      const flush = isFlush(b) && !p.column, share = within(b.width, 10, 100) ?? 100, room = flush ? WIDE : p.wide, align = alignOf(b.align, "center"), own = within(b.w, 1, 20000), wide = Math.max(1, Math.min(Math.round((room * share) / 100), own ?? room));
+      const one = (src: string, alt: string, of: { w?: number; h?: number }, more = "") => {
+        const w = within(of.w, 1, 20000), high = w && within(of.h, 1, 20000);
+        const img = pictureHtml({ src, alt, wide, high: high ? Math.max(1, Math.round((wide * high) / w!)) : undefined, align, share, most: Math.min(own ?? WIDE, p.column ? WIDE : room) }, p);
+        return addressOf(b.link) ? `${linkTag(b.link, d, `display:block;text-decoration:none;color:${p.ink}`, more)}${img}</a>` : img;
+      };
+      const first = one(src, mergeHtml(oneLine(tidy(b.alt)), d.h), b), rest = (Array.isArray(b.more) ? b.more : []).flatMap((m) => { const to = pictureOf(m?.url); return to ? [one(to, "", m, ' aria-hidden="true" tabindex="-1"')] : []; });
+      // A tall one is several that touch: each in a row of its own, or Outlook would stand narrow ones side by side, and with no height to a line, or there'd be a gap under each. What it shows and where it goes is said once, by the first.
+      return rest.length ? `<table ${TABLE} width="100%" style="width:100%">${[first, ...rest].map((x, i) => `<tr><td${i ? ' class="k-more"' : ""}${align === "left" ? "" : ` align="${align}"`} style="padding:0;font-size:0;line-height:0">${x}</td></tr>`).join("")}</table>` : first;
     }
     case "logo": {
       const src = pictureOf(d.look.logoUrl), wide = Math.min(p.wide, within(b.width, 40, 320) ?? 140), name = tidy(d.look.name).trim(), align = alignOf(b.align, "center");
@@ -403,6 +409,8 @@ export function drawEmail(e: Email): { html: string; text: string } {
 
 /* ---------- in plain text ---------- */
 const APART = new Set("p h1 h2 h3 h4 h5 h6 ul ol blockquote table hr center pre dl section article header footer".split(" ")), LINE = new Set("div tr li dt dd address figure figcaption caption".split(" "));
+/** A list in a list in a list … steps in no further than this. (Thousands of them would make more spaces than there's room for) */
+const DEEP = 12;
 /** HTML's words as plain text. A field in it ("{{h0}}"; a brace somebody typed is &#123; there) stands between \u0004 and \u0005 until the end, so nothing next to it can be taken for a part of it. */
 const plainWords = (raw: string): string => raw.split(/(\{\{(?:h\d+|k)\}\})/).map((x, i) => (i % 2 ? `\u0004${x.slice(2, -2)}\u0005` : decodeHtml(x).replace(/[\u0001-\u0005]/g, ""))).join("");
 /** An email's words without its looks: paragraphs apart, lists as lines, links with their address after them. Fields stay ({{h0}}). `bare`: only the words people read, without addresses or what stands in for a picture. */
@@ -428,7 +436,7 @@ export function textOf(html: string, bare = false): string {
     if (b.t === "text") { if (!head) words(b.raw); continue; }
     const { name } = b, open = b.t === "open";
     if (name === "head") { head = open; continue; }
-    if (open && !VOID.has(name) && /display\s*:\s*none|mso-hide\s*:\s*all/i.test(attrOf(b.attrs, "style") ?? "")) { hide = { name, deep: 1 }; continue; }
+    if (open && !VOID.has(name) && (/display\s*:\s*none|mso-hide\s*:\s*all/i.test(attrOf(b.attrs, "style") ?? "") || attrOf(b.attrs, "class") === "k-more")) { hide = { name, deep: 1 }; continue; }
     if (name === "br") { want = Math.min(2, want + 1); continue; }
     if (name === "img" && open) { if (bare) continue; const alt = plainWords(b.attrs.find((a) => a.name.toLowerCase() === "alt")?.value ?? "").replace(/[\s\u00a0]+/g, " ").trim(); if (alt) { if (!link) want = Math.max(want, 1); put(alt); if (!link) want = 1; } continue; }
     if (name === "a") {
@@ -438,7 +446,7 @@ export function textOf(html: string, bare = false): string {
       if (link.to && !bare && short(said) !== short(link.to)) out.push(`\u0002${to}\u0003`);
       link = null; continue;
     }
-    if (name === "li" && open) { want = Math.max(want, 1); const l = lists[lists.length - 1]; if (l) l.n++; put(`${"  ".repeat(Math.max(0, lists.length - 1))}${l?.ordered ? `${l.n}.` : "-"}`); space = true; continue; }
+    if (name === "li" && open) { want = Math.max(want, 1); const l = lists[lists.length - 1]; if (l) l.n++; put(`${"  ".repeat(Math.min(DEEP, Math.max(0, lists.length - 1)))}${l?.ordered ? `${l.n}.` : "-"}`); space = true; continue; }
     if (name === "ul" || name === "ol") { if (open) lists.push({ ordered: name === "ol", n: 0 }); else lists.pop(); want = Math.max(want, lists.length ? 1 : 2); continue; }
     if (APART.has(name)) { if (!(lists.length && name === "p")) want = 2; } else if (LINE.has(name)) want = Math.max(want, 1); else if (name === "td" || name === "th") space = true;
   }

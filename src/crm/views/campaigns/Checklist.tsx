@@ -15,6 +15,7 @@ import { errorText } from "../email/lib";
 import { Button, Icon } from "../email/ui";
 import { AudienceField } from "./AudienceField";
 import { asRead, brandOf, countable, domainOf, exactWhen, forWords, liveBrands } from "./campaignModel";
+import { fromOf } from "./mailFile";
 import { Mark, Problems } from "./SendDialog";
 import type { CampaignDraft } from "./useCampaign";
 import { WhenField } from "./WhenField";
@@ -39,6 +40,9 @@ export function useCount(brandId: number | null, audience: AudiencePick, setup: 
   return { asked: ask !== null, count: got.ask === ask ? got.count : null, error: got.ask === ask ? got.error : null, again: () => { setGot({ ask: null, count: null, error: null }); setN((x) => x + 1); }, tell };
 }
 export type Counted = ReturnType<typeof useCount>;
+
+/** What an email made of code is, to somebody who may never have seen its code. */
+const madeAs = (html: string): string => { const from = fromOf(html); return from ? `“${from.title}”, ${from.by === "canva" || from.id ? "made in Canva" : "from a file"}` : "HTML that was pasted in"; };
 
 interface Props {
   draft: CampaignDraft; setup: CampaignSetup; template: boolean; readOnly?: boolean; problems: Problem[]; counted: Counted;
@@ -66,9 +70,9 @@ export function Checklist({ draft, setup, template, readOnly, problems, counted,
           <Inbox brand={brand} subject={read(w.subject)} preview={read(w.preview)} />
         </div>
       ))}
-      {row("design", "Design", w.html !== null ? !!w.html.trim() && "HTML that was pasted in" : w.design?.blocks.length ? `${w.design.blocks.length} ${w.design.blocks.length === 1 ? "block" : "blocks"}` : false, null, (
+      {row("design", "Design", w.html !== null ? !!w.html.trim() && madeAs(w.html) : w.design?.blocks.length ? `${w.design.blocks.length} ${w.design.blocks.length === 1 ? "block" : "blocks"}` : false, null, (
         <div className="kcm-form">
-          {onDesign ? <Button onClick={onDesign} icon="pen">{w.design?.blocks.length || w.html ? "Open the email" : "Make the email"}</Button> : !of("design").length && <p className="kcm-hint">{w.html === null ? "Press anything in the email to change it." : "Change it in the code, beside this."}</p>}
+          {onDesign ? <Button onClick={onDesign} icon="pen">{w.design?.blocks.length || w.html ? "Open the email" : "Make the email"}</Button> : !of("design").length && <p className="kcm-hint">{w.html === null ? "Press anything in the email to change it." : fromOf(w.html) ? "Its words are changed where it was made. Then bring it in again, beside this." : "Change it in the code, beside this."}</p>}
           {of("design").length > 0 && <Problems list={of("design")} onJump={onJump} here={!onDesign} />}
         </div>
       ))}

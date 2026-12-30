@@ -1,12 +1,14 @@
-/* The promises of the calls that need the server: checking, testing and scheduling a campaign, a domain, somebody's own page. The demo
-   keeps them, and so does the real thing put together: the app's backend, the `campaigns` function, the database and a pretend Amazon. */
+/* The promises of the calls that need the server: checking, testing and scheduling a campaign, a domain, somebody's own page, somebody's own Canva. The demo
+   keeps them, and so does the real thing put together: the app's backend, the `campaigns` function, the database, a pretend Amazon and a pretend Canva. */
 import { beforeEach, describe, expect, it } from "vitest";
 import { checkCampaign } from "../../../supabase/functions/_shared/campaigns/checks";
-import type { AudiencePick, Campaign, Design, NewSource, Problem } from "../../../supabase/functions/_shared/campaigns/types";
+import type { AudiencePick, Campaign, CanvaDesign, CanvaKind, CanvaState, Design, NewSource, Problem } from "../../../supabase/functions/_shared/campaigns/types";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
+import { entries } from "../lib/zip";
 import type { CrmBackend } from "./backend";
 import type { SuiteSubject } from "./backendSuite";
 import type { Campaigns } from "./campaigns";
+import { bytesOf } from "./demoPictures.testkit";
 
 export interface SendingSubject {
   /** signed in as the owner of a workspace with one brand, whose domain works and to which nobody has said no */ backend: CrmBackend;
@@ -16,6 +18,7 @@ export interface SendingSubject {
   /** time goes by, and whatever's due by then is done */ pass(ms: number): Promise<void>;
   /** somebody puts a domain's records in its DNS */ published(domain: string): void;
   /** nobody has this address any more: what's sent to it comes back */ dies(email: string): void;
+  /** they say yes at Canva, where `url` took them, and come back with a state and a code. (The demo sends nobody anywhere.) Its designs: more than 50, with an email of one page, one of two, pictures of three pages, and one that can't come in */ saysYes(url: string): Promise<{ state: string; code: string }>;
 }
 
 const MINUTE = 60_000, DAY = 86_400_000, EVERYONE: AudiencePick = { include: [{ everyone: true }], exclude: [] };
@@ -142,14 +145,52 @@ export function describeSending(name: string, make: () => Promise<SendingSubject
       expect([url.pathname, [...url.searchParams.keys()]]).toEqual(["/unsubscribe", ["m"]]); expect(url.searchParams.get("m")!.length).toBeGreaterThan(10); expect(url.href).not.toMatch(/ada|acme/);
       expect(await refused(b.mktPreferencesLink(ada!.id + 999))).toEqual(["CRM_NOT_FOUND", "That person isn’t here any more."]);
     });
+
+    const connect = async (x: Campaigns): Promise<CanvaState> => { const url = await x.mktCanvaStart(); if (!url) return x.mktCanva(); const { state, code } = await at.saysYes(url); return x.mktCanvaFinish(state, code); };
+    const designs = async (find = ""): Promise<CanvaDesign[]> => { const out: CanvaDesign[] = []; let next: string | null = null; do { const page = await b.mktCanvaDesigns({ find, after: next }); expect(page.rows.length).toBeLessThanOrEqual(50); out.push(...page.rows); next = page.next; } while (next && out.length < 500); return out; };
+    const one = async (kind: CanvaKind, pages = 0) => (await designs()).find((d) => d.kind === kind && (d.pages ?? 0) >= pages)!;
+    /** as a page does it: asked for, then asked about until it's there */
+    const made = async (x: Campaigns, ask: { design: string; pages: number[]; small?: boolean }) => { const first = await x.mktCanvaExport(ask); let j = first; for (let i = 0; !j.ready && i < 30; i++) { await at.pass(1_000); j = await x.mktCanvaExport({ job: j.job }); } expect(j.ready).toBe(true); return { ...j, kind: first.kind }; };
+    it("somebody's Canva is theirs alone: nothing can be asked of it before they've connected it, nor by a colleague, nor after they've left it", async () => {
+      const asks = (job: string): ((x: Campaigns) => Promise<unknown>)[] => [(x) => x.mktCanvaDesigns({}), (x) => x.mktCanvaDesign("DAFexample01"), (x) => x.mktCanvaExport({ design: "DAFexample01", pages: [1] }), (x) => x.mktCanvaExport({ job }), (x) => x.mktCanvaFile(job, 0)];
+      const shut = async (x: Campaigns, job = "job-1") => { expect(await x.mktCanva()).toEqual({ ready: true, connected: false, name: null }); for (const ask of asks(job)) expect(await refused(ask(x))).toEqual(["CRM_INVALID", "Connect Canva first."]); };
+      await shut(b); expect(await refused(b.mktCanvaFinish("nope", "nope"))).toEqual(["CRM_INVALID", "This link has expired. Connect Canva again."]); await shut(b);
+      const mine = await connect(b); expect(mine).toEqual({ ready: true, connected: true, name: expect.stringMatching(/\S/) }); expect(await b.mktCanva()).toEqual(mine); const { job } = await made(b, { design: (await one("picture", 1)).id, pages: [1] });
+      await as(at.writer, (x) => shut(x, job)); await as(at.writer, connect); await b.mktCanvaLeave(); await shut(b, job); await b.mktCanvaLeave();
+      expect(await as(at.writer, async (x) => [(await x.mktCanva()).connected, (await x.mktCanvaDesigns({})).rows.length > 0])).toEqual([true, true]);
+    });
+    it("their designs: the newest first, fifty at a time, found by the words in their names, and each as it is now", async () => {
+      await connect(b); const rows = await designs(), one = rows.find((d) => /\w{4} \w{4}/.test(d.title))!; expect(rows.length).toBeGreaterThan(50); expect(new Set(rows.map((d) => d.id)).size).toBe(rows.length);
+      expect(rows.map((d) => Date.parse(d.changedAt))).toEqual(rows.map((d) => Date.parse(d.changedAt)).sort((x, y) => y - x));
+      for (const d of rows) { expect(Object.keys(d).sort()).toEqual(["changedAt", "id", "kind", "look", "pages", "title"]); expect(d.title).toBeTruthy(); expect(d.look === null || /^(https:\/)?\/\S+$/.test(d.look)).toBe(true); expect(d.pages === null || d.pages > 0).toBe(true); }
+      const found = await designs(one.title.toUpperCase()); expect(found.map((d) => d.id)).toContain(one.id); expect(found.length).toBeLessThan(50); expect(await designs("zzz nothing like it")).toEqual([]);
+      expect({ ...await b.mktCanvaDesign(one.id), look: null }).toEqual({ ...one, look: null });
+      expect(await refused(b.mktCanvaDesign("DAFnotthere"))).toEqual(["CRM_NOT_FOUND", "That design isn’t in Canva any more."]);
+    });
+    it("an email comes as a ZIP and anything else as a picture of each page, when Canva has made them, and only to whoever asked", async () => {
+      await connect(b); const email = await one("email", 1), poster = await one("picture", 3), zipped = await made(b, { design: email.id, pages: [1] }), pages = await made(b, { design: poster.id, pages: [1, 3] });
+      expect([zipped.kind, zipped.files, pages.kind, pages.files]).toEqual(["email", 1, "picture", 2]); expect([...entries(await bytesOf(await b.mktCanvaFile(zipped.job, 0))).keys()]).toContain("email.html");
+      const two = await Promise.all([0, 1].map(async (n) => bytesOf(await b.mktCanvaFile(pages.job, n)))); for (const p of two) expect([...p.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]); expect(two[0]).not.toEqual(two[1]);
+      expect(await made(b, { design: poster.id, pages: [1, 2, 3], small: true })).toMatchObject({ files: 3, looks: [expect.any(String), expect.any(String), expect.any(String)] });
+      const gone = ["CRM_NOT_FOUND", "That file isn’t there any more. Try again."]; await as(at.writer, connect);
+      for (const ask of [() => b.mktCanvaFile(pages.job, 2), () => b.mktCanvaFile("nope", 0), () => b.mktCanvaExport({ job: "nope" })]) expect(await refused(ask())).toEqual(gone);
+      expect(await refused(as(at.writer, (x) => x.mktCanvaExport({ job: pages.job })))).toEqual(gone); expect(await refused(as(at.writer, (x) => x.mktCanvaFile(pages.job, 0)))).toEqual(gone);
+    });
+    it("what can't come in is said before anybody waits for it", async () => {
+      await connect(b); const [email, poster, doc] = [await one("email", 2), await one("picture", 3), await one("no")], no = (design: string, pages: number[]) => refused(b.mktCanvaExport({ design, pages }));
+      expect(await no(doc.id, [1])).toEqual(["CRM_INVALID", "Canva can’t turn this one into an email or a picture."]); for (const pages of [[1, 2], []]) expect(await no(email.id, pages)).toEqual(["CRM_INVALID", "Choose one page. Each page is an email of its own."]);
+      for (const [design, pages] of [[email, [99]], [poster, [1, 99]], [poster, [0]], [poster, [1.5]], [poster, []]] as const) expect(await no(design.id, [...pages])).toEqual(["CRM_INVALID", "That page isn’t in the design any more. Choose again."]);
+      expect(await no("DAFnotthere", [1])).toEqual(["CRM_NOT_FOUND", "That design isn’t in Canva any more."]);
+    });
     it("is each person's own: a writer checks and tests, only a sender sends, only an admin has the domains, and nobody else gets in", async () => {
       await bring("ada", "bo", "cy"); const c = await draft(), id = (await b.mktContacts({})).rows[0]!.id, domain = (await b.mktSetup()).domains[0]!.id;
       expect((await as(at.writer, (x) => x.mktCheck(c.id))).problems).toEqual([]); expect((await as(at.writer, (x) => x.mktTest(c.id, ["ada@acme.example"], null))).sent).toEqual(["ada@acme.example"]); expect(await as(at.writer, (x) => x.mktPreferencesLink(id))).toContain("/unsubscribe?m=");
       expect(await refused(as(at.writer, (x) => x.mktSchedule(order(c))))).toEqual(["CRM_FORBIDDEN", "You can write campaigns here, but not send or export. Ask an owner or admin."]);
       const theirs: ((x: Campaigns) => Promise<unknown>)[] = [(x) => x.mktAddDomain("news.clay.example"), (x) => x.mktCheckDomain(domain), (x) => x.mktRemoveDomain(domain)];
       for (const call of theirs) expect(await refused(as(at.writer, call))).toEqual(["CRM_FORBIDDEN", "Only an owner or admin can do that."]);
-      for (const call of [...theirs, (x: Campaigns) => x.mktCheck(c.id), (x: Campaigns) => x.mktTest(c.id, ["ada@acme.example"], null), (x: Campaigns) => x.mktSchedule(order(c)), (x: Campaigns) => x.mktPreferencesLink(id)]) expect(await refused(as(at.nobody, call))).toEqual(["CRM_FORBIDDEN", "Campaigns isn’t switched on here."]);
-      for (const who of [at.writer, at.nobody]) await expect(as(who, (x) => x.mktPump())).resolves.toBeUndefined();      // (watching one never says anything: the every-minute job sends it all the same)
+      for (const call of [...theirs, (x: Campaigns) => x.mktCheck(c.id), (x: Campaigns) => x.mktTest(c.id, ["ada@acme.example"], null), (x: Campaigns) => x.mktSchedule(order(c)), (x: Campaigns) => x.mktPreferencesLink(id), (x: Campaigns) => x.mktCanva(), (x: Campaigns) => x.mktCanvaStart(), (x: Campaigns) => x.mktCanvaFinish("s", "c"), (x: Campaigns) => x.mktCanvaDesigns({}), (x: Campaigns) => x.mktCanvaDesign("d"),
+        (x: Campaigns) => x.mktCanvaExport({ design: "d", pages: [1] }), (x: Campaigns) => x.mktCanvaFile("j", 0)]) expect(await refused(as(at.nobody, call))).toEqual(["CRM_FORBIDDEN", "Campaigns isn’t switched on here."]);
+      for (const who of [at.writer, at.nobody]) { await expect(as(who, (x) => x.mktPump())).resolves.toBeUndefined(); await expect(as(who, (x) => x.mktCanvaLeave())).resolves.toBeUndefined(); }      // (watching one never says anything: the every-minute job sends it all the same. And whoever may no longer write can still take their Canva back)
       expect((await b.mktCampaign(c.id)).status).toBe("draft");
     });
   });

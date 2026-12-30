@@ -88,9 +88,9 @@ Then, each time:
   They're kept apart from the CRM's own People.
 - **Audiences**: groups to send to, or to leave out. Rules fill themselves ("clicked
   something in the last 90 days"); a list is filled by you.
-- **New campaign**: start from a layout, from scratch, from pasted HTML or from an earlier
-  one. The list beside the email says what's still to choose: from, to, subject, design
-  and when.
+- **New campaign**: start from a layout, from scratch, from a design made in Canva
+  ([below](#bring-in-a-design-from-canva)), from pasted HTML or from an earlier one. The
+  list beside the email says what's still to choose: from, to, subject, design and when.
 - **Send a test** puts it in your own inbox. **Send…** then shows how many people get it,
   and who's left out and why, before anything goes. For two minutes after that you can
   still stop it.
@@ -109,6 +109,58 @@ Good to know:
   Its page says why, and what to do.
 - **Your booking system or shop** can add people by itself: **Connect another system**, in
   Settings.
+
+### Bring in a design from Canva
+
+What you've made in Canva can be a whole campaign, or a picture in one. A free Canva
+account will do. **Choose from Canva** is in **New campaign**, in the list of things to
+add, and beside **Choose a picture**. There are two ways:
+
+- **With a file**, which always works. In Canva, open the design and choose **Share**,
+  then **Download**. For an email, choose **HTML and images**. For anything else, choose
+  **PNG**. Drop the file anywhere on your campaign, just as it is. (A single PNG goes on
+  the email itself, where you want the picture.) If your computer has opened the ZIP
+  already, drop its folder.
+- **By connecting**, once Kanbo has switched it on. Press **Connect to Canva** and say yes
+  in the tab that opens. Your designs are then in Kanbo, newest first. It's your own
+  Canva: your colleagues don't see it, and connect theirs. Kanbo can look at your designs,
+  and can't change anything there. **Disconnect** is under the designs, and in
+  **Settings**.
+
+What comes over:
+
+- **An email design** comes in whole, and takes the place of the email that's there. Its
+  words stay words, and its buttons work. Each page is an email of its own, so choose one.
+- **Anything else**, such as a poster, a post or a slide, comes in as a picture of each
+  page you choose, with your own blocks around it. Nothing in it can be pressed and
+  nothing moves, so put a button under it. Say what matters most in words too: some people
+  don't see pictures at first.
+- **Canva Docs and Sheets** can't come in.
+- **Your address and the unsubscribe link** are added at the foot of every email, so you
+  can take Canva's own out.
+
+**To finish**, beside the email, is what's left to do: where each button goes, what each
+picture shows (for people who can't see it), and what's still Canva's sample, such as a
+made-up address. Under it, **Already filled in** shows where every other button goes and
+what the other pictures show. Look through it before you send, and put right there what's
+wrong. Then send yourself a test, and open it on your phone as well. Mail apps
+don't have every font, and on some phones columns stay side by side.
+
+**Words that are too small.** On a phone a picture is only as wide as the screen, and its
+words shrink with it. When a line that goes right across the design has more than about 50
+letters in it, it's too small to read there. Make the words bigger in Canva and bring the
+design in again, or take them out and write them under the picture, where they're always
+big enough. If a picture looks soft, make the design 1,200 px wide.
+
+**Changing it later.** You change a design in Canva, not here. Press **Edit in Canva**,
+beside the email or the picture, and afterwards **Bring in the latest**. With a file,
+download it again and drop it on the campaign, or press **Bring in a new file**. When a
+colleague made it in their own Canva, ask them to download it for you. The addresses and
+the words you filled in here are kept, and Undo brings back the one before. When several
+buttons say the same, such as **Book now**, those next to what you changed are asked for
+again, so none of them leads to the wrong page. An address that's in the design itself
+comes from Canva each time, so change it there. While you're connected, Kanbo says when a
+design has changed in Canva. It never brings anything in by itself.
 
 ## The connector and the API
 

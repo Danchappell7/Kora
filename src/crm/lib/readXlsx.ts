@@ -6,27 +6,12 @@
    the answer it had when the file was saved.
    ============================================================ */
 import { pacer } from "./csv";
+import { ZipError, entries, pieces } from "./zip";
 
-export const isZip = (b: Uint8Array): boolean => b[0] === 0x50 && b[1] === 0x4b && b[2] === 3 && b[3] === 4;
+export { isZip } from "./zip";
 const BROKEN = "That Excel file couldn't be read. Open it in Excel, save it again, or save it as CSV UTF-8.";
 /** the most a file may unpack to: a small zip can hold a very big sheet */
 const MAX_UNPACKED = 400 * 1024 * 1024;
-
-interface Entry { method: number; size: number; packed: number; at: number }
-function entries(b: Uint8Array): Map<string, Entry> {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = new Map<string, Entry>(), dec = new TextDecoder();
-  let end = b.length - 22;
-  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) { if (end < b.length - 22 - 65535) throw new Error(BROKEN); end--; }
-  if (end < 0) throw new Error(BROKEN);
-  let at = v.getUint32(end + 16, true);
-  for (let n = v.getUint16(end + 10, true); n > 0; n--) {
-    if (at + 46 > b.length || v.getUint32(at, true) !== 0x02014b50) throw new Error(BROKEN);
-    const name = v.getUint16(at + 28, true), extra = v.getUint16(at + 30, true), note = v.getUint16(at + 32, true);
-    out.set(dec.decode(b.subarray(at + 46, at + 46 + name)), { method: v.getUint16(at + 10, true), packed: v.getUint32(at + 20, true), size: v.getUint32(at + 24, true), at: v.getUint32(at + 42, true) });
-    at += 46 + name + extra + note;
-  }
-  return out;
-}
 
 const XML_CHARS: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const plain = (t: string): string => (t.includes("&") ? t.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex?: string, dec?: string, name?: string) => (name ? XML_CHARS[name] ?? all : String.fromCodePoint(Math.min(0x10ffff, parseInt(hex ?? dec!, hex ? 16 : 10))))) : t).replace(/_x000D_/g, "").replace(/\r\n?/g, "\n");
@@ -76,26 +61,19 @@ export interface XlsxRead {
   /** the sheets people can see */ sheets: string[]; /** those Excel hides: never read, so whoever chose the file has to hear of them */ unseen: string[];
   at: number; rows: string[][]; nums: number[]; /** which of `nums` Excel hides, a filter's say. Their rows are here all the same. */ hidden: Set<number>; cut: boolean;
 }
+interface Ask { sheet?: number | null; maxRows?: number; signal?: AbortSignal; onProgress?(share: number): void }
 /** One sheet's rows as text, blank ones left out: the one asked for, or the first with anything on it. */
-export async function readXlsx(bytes: Uint8Array, opts: { sheet?: number | null; maxRows?: number; signal?: AbortSignal; onProgress?(share: number): void } = {}): Promise<XlsxRead> {
-  const files = entries(bytes), rest = pacer(opts.signal), dec = new TextDecoder();
+export const readXlsx = (bytes: Uint8Array, opts: Ask = {}): Promise<XlsxRead> => readBook(bytes, opts).catch((e) => { throw !(e instanceof ZipError) ? e : new Error(e.why === "old" ? "This browser can't open Excel files. Save it as CSV UTF-8 and choose that." : BROKEN); });
+async function readBook(bytes: Uint8Array, opts: Ask): Promise<XlsxRead> {
+  const files = entries(bytes), rest = pacer(opts.signal);
   let unpacked = 0;
   const open = async (name: string, onText: (piece: string) => void | Promise<void>): Promise<boolean> => {
-    const e = files.get(name);
+    const e = files.get(name), text = new TextDecoder();
     if (!e) return false;
-    if (e.at + 30 > bytes.length) throw new Error(BROKEN);
-    const v = new DataView(bytes.buffer, bytes.byteOffset + e.at, 30), from = e.at + 30 + v.getUint16(26, true) + v.getUint16(28, true);
-    const body = bytes.subarray(from, from + e.packed), text = new TextDecoder();
-    if (e.method === 0) { await onText(dec.decode(body)); return true; }
-    if (e.method !== 8 || typeof DecompressionStream === "undefined") throw new Error(e.method === 8 ? "This browser can't open Excel files. Save it as CSV UTF-8 and choose that." : BROKEN);
-    const ds = new DecompressionStream("deflate-raw" as CompressionFormat), w = ds.writable.getWriter(), r = (ds.readable as ReadableStream<Uint8Array>).getReader();
-    void w.write(body as BufferSource).then(() => w.close()).catch(() => {});
-    for (;;) {
-      const { done, value } = await r.read().catch(() => { throw new Error(BROKEN); });
-      if (done) break;
-      unpacked += value.length;
-      if (unpacked > MAX_UNPACKED) { void r.cancel().catch(() => {}); throw new Error("That file is too big to open here. Save the sheet as CSV UTF-8, or split it."); }
-      await onText(text.decode(value, { stream: true }));
+    for await (const piece of pieces(bytes, e)) {
+      unpacked += piece.length;
+      if (unpacked > MAX_UNPACKED) throw new Error("That file is too big to open here. Save the sheet as CSV UTF-8, or split it.");
+      await onText(text.decode(piece, { stream: true }));
       await rest();
     }
     await onText(text.decode());

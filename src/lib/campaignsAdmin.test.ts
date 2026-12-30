@@ -1,6 +1,7 @@
 /* Campaigns from Kanbo's own side: what's asked of the database and the function, and what an answer that isn't one means. */
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import canvaSource from "../../supabase/functions/_shared/campaigns/canva.ts?raw";
 import sendSource from "../../supabase/functions/_shared/campaigns/send.ts?raw";
 import sesSource from "../../supabase/functions/_shared/campaigns/ses.ts?raw";
 
@@ -84,5 +85,8 @@ describe("the demo", () => {
     expect(s.workspaces.flatMap((w) => w.domains.map((d) => d.id))).toEqual([1, 2, 3]); expect(now.workspaces.flatMap((w) => w.domains.map((d) => d.id))).toEqual([1, 2]);
     // what was read before isn't changed underneath whoever holds it
     expect(other.enabled).toBe(false); expect(h.asked).toEqual([]);
+  });
+  it("says of Canva what the function would, apart from what sending needs", async () => {
+    for (const s of [await campaignsStatus(), await tryCampaigns()]) { if (s === "off") throw new Error("off"); expect(s.canva?.ok).toBe(true); for (const words of [s.canva!.what, s.canva!.detail]) expect(canvaSource).toContain(`"${words}"`); expect(s.lines.some((l) => /canva/i.test(l.what + l.detail))).toBe(false); }
   });
 });
