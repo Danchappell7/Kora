@@ -376,14 +376,9 @@ export const TOUR_CSS = `
   transition: top var(--d-3, 240ms) var(--ease), left var(--d-3, 240ms) var(--ease);
   animation: ktourIn var(--d-3, 240ms) var(--ease);
 }
-/* the brief card's gradient hairline: Kanbo is speaking */
-.ktour-card::before {
-  content: ""; position: absolute; top: 0; left: 20px; right: 20px; height: 1px; border-radius: 1px; pointer-events: none;
-  background: var(--grad); opacity: 0.55;
-}
 .ktour-card[data-mode="dock"] { width: auto; max-height: min(60dvh, calc(100dvh - 16px)); }
 .ktour-meta { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 -8px 6px 0; }
-.ktour-eyebrow { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); }
+.ktour-eyebrow { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); }
 .ktour-count { font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .ktour-meta > .kibtn { margin-left: auto; }
 .ktour-title { margin: 0; padding-right: 4px; font: 600 17px/24px var(--font-head); letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }

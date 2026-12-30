@@ -57,7 +57,7 @@ const TAGS_CSS = `
   display: flex; width: 100%; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px);
   background: transparent; color: var(--ink-2); cursor: pointer; text-align: left; font: 500 13px/20px var(--font-ui, var(--font-display));
 }
-.ktm-opt[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+.ktm-opt[aria-checked="true"] { color: var(--ink); font-weight: 500; }
 .ktm-opt-check { margin-left: auto; color: var(--accent-text, var(--accent)); }
 .ktm-dialog { max-height: min(720px, 100%); }
 @media (max-width: 859px) {

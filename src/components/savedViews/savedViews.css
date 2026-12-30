@@ -32,7 +32,7 @@
 .ksv-count { margin: 6px 0 0; font: 500 12px/16px var(--font-ui); color: var(--ink-3); text-align: right; }
 .ksv-count[data-tone="signal"] { color: var(--signal); }
 
-.ksv-label { margin: 0 0 8px; font: 600 12px/16px var(--font-ui); color: var(--ink-3); }
+.ksv-label { margin: 0 0 8px; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 .ksv-where { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 600 14px/20px var(--font-ui); color: var(--ink); }
 .ksv-where > svg { flex-shrink: 0; color: var(--icon-quiet); }
 .ksv-parts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -70,8 +70,8 @@
 /* ---------- All views (from the sidebar) ---------- */
 .kav { display: grid; gap: 2px; min-width: 260px; max-width: 340px; font-family: var(--font-ui); }
 .kav-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 4px; }
-.kav-head > h2 { flex: 1; margin: 0; font: 600 13px/20px var(--font-ui); color: var(--ink); }
-.kav-group { margin: 0; padding: 8px 8px 2px; font: 600 12px/16px var(--font-ui); color: var(--ink-3); }
+.kav-head > h2 { flex: 1; margin: 0; font: 500 13px/20px var(--font-ui); color: var(--ink); }
+.kav-group { margin: 0; padding: 8px 8px 2px; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 .kav-row { display: flex; align-items: center; gap: 2px; border-radius: var(--r-sm); }
 .kav-row:hover { background: var(--fill-1); }
 .kav-open {
@@ -81,7 +81,7 @@
 }
 .kav-open > svg { flex-shrink: 0; color: var(--icon-quiet, var(--ink-4)); }
 .kav-open > .kview-emoji { display: inline-grid; place-items: center; flex-shrink: 0; height: 16px; line-height: 1; }
-.kav-open[aria-current="page"] { font-weight: 600; }
+.kav-open[aria-current="page"] { font-weight: 500; }
 .kav-open[aria-current="page"] .knav-ico { color: var(--accent-text); }
 .kav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kav-open[data-hidden="true"] .kav-name { color: var(--ink-3); }

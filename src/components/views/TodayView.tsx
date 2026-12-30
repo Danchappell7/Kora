@@ -1,7 +1,7 @@
 /* ============================================================
    KANBO — Today › Day: the brief, the Daybeam, the suggested plan
    and the day canvas.
-   One Sora sentence reads you your day (each figure is a button), the
+   One sentence reads you your day (each figure is a button), the
    Daybeam shows its shape, and Kanbo's suggested plan sits on the
    canvas as dashed ghosts. "Plan my day" (P) asks Kanbo to order the
    work, then makes the ghosts solid — with one Undo. The canvas, the
@@ -185,13 +185,13 @@ const TODAY_CSS = `
 .ktoday-setup { display: flex; margin-top: 12px; }
 .ktoday-setup .kpill svg { margin-right: -2px; }
 .ktoday-steps { padding: 6px 6px 4px; min-width: 268px; }
-.ktoday-steps h3 { margin: 0 0 4px; padding: 0 4px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.ktoday-steps h3 { margin: 0 0 4px; padding: 0 4px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .ktoday-steps ul { margin: 0; padding: 0; list-style: none; }
 .ktoday-step { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .ktoday-step[data-done="true"] > span:not(.kglyph) { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--ink-4); }
 .ktoday-step > span:not(.kglyph) { flex: 1; min-width: 0; }
 .ktoday-link { flex-shrink: 0; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: none; cursor: pointer;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); }
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); }
 .ktoday-link:hover { background: var(--fill-1); }
 .ktoday-steps-foot { display: flex; justify-content: flex-end; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--hairline); }
 .ktoday-steps-foot .ktoday-link { color: var(--ink-3); font-weight: 500; }
@@ -602,7 +602,7 @@ function TodayDay({
 
   const hero = readOnly ? null : mode === "evening" ? (
     dayClosed
-      // closed: nothing left to push for today, so no gradient; tomorrow is the quiet next step
+      // closed: nothing left to push for today, so no purple; tomorrow is the quiet next step
       ? onPlanTomorrow ? <Button variant="secondary" size="lg" icon="calendar" onClick={onPlanTomorrow}>Plan tomorrow</Button> : null
       // the working day's over: closing it is what's left (the rail's own link steps aside)
       : <Button variant="hero" size="lg" icon="sunset" onClick={onShutdown}>Shut down my day</Button>

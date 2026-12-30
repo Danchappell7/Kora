@@ -204,12 +204,12 @@ const WELCOME_CSS = `
 }
 .kwlc::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; border-radius: var(--r-lg, 12px) var(--r-lg, 12px) 0 0;
-  background: var(--grad, linear-gradient(90deg, #5B7CFA, #8B5CF6 52%, #C24BE0)); opacity: 0.9;
+  background: var(--accent); opacity: 0.9;
 }
 .kwlc-head { display: flex; align-items: center; gap: 14px; }
 .kwlc-logo {
   display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; object-fit: cover;
-  background: var(--fill-1); color: var(--ink-2); font: 700 17px/1 var(--font-head); box-shadow: inset 0 0 0 1px var(--hairline);
+  background: var(--fill-1); color: var(--ink-2); font: 600 17px/1 var(--font-head); box-shadow: inset 0 0 0 1px var(--hairline);
 }
 .kwlc-heading { flex: 1; min-width: 0; }
 .kwlc-title { margin: 0; font: 600 17px/24px var(--font-head); letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }
@@ -218,7 +218,7 @@ const WELCOME_CSS = `
 .kwlc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 28px; margin-top: 14px; }
 @container (min-width: 600px) { .kwlc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kwlc-wide { grid-column: 1 / -1; } }
 .kwlc-part { min-width: 0; padding: 10px 0 8px; box-shadow: inset 0 1px 0 var(--hairline); }
-.kwlc-label { margin: 0 0 6px; font: 600 11px/16px var(--font-ui, var(--font-display)); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.kwlc-label { margin: 0 0 6px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kwlc-none { margin: 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .kwlc-projects, .kwlc-people, .kwlc-tasks { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
 .kwlc-project, .kwlc-task, .kwlc-goal-open {
@@ -233,7 +233,7 @@ div.kwlc-goal-open { cursor: default; }
 .kwlc-people { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; }
 .kwlc-person { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .kwlc-person-text { display: grid; min-width: 0; }
-.kwlc-person-name { font: 600 13px/18px var(--font-ui, var(--font-display)); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kwlc-person-name { font: 500 13px/18px var(--font-ui, var(--font-display)); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kwlc-person-role { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font: 400 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kwlc-person-rtext { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kwlc-link {

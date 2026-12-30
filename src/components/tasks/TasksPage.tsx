@@ -458,7 +458,7 @@ export function TasksPage({ tasks, allTasks, projects = [], view, setView, group
       {shownSaved.map((v) => (
         <button key={v.id} type="button" className="ktab" onClick={() => onOpenSavedView?.(v.id)}
           aria-label={v.count == null ? v.name : `${v.name}, ${v.count} ${v.count === 1 ? "task" : "tasks"}`} title={views ? undefined : "Opens in Search"}>
-          <span className="ktab-label" data-label={v.name}>{v.name}</span>
+          <span className="ktab-label">{v.name}</span>
           {v.count != null && <span className="ktab-count">{v.count}</span>}
         </button>
       ))}

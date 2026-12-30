@@ -5,7 +5,7 @@
    ============================================================ */
 .kcm-s-adm { position: relative; margin: 0 0 18px; padding: 16px 20px 18px; border: 1px solid var(--hairline); border-radius: var(--r-xl, 16px); background: var(--surface); box-shadow: var(--e1-drop, none); font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); scroll-margin-top: 16px; }
 .kcm-s-adm p { margin: 0; max-width: 72ch; text-wrap: pretty; }
-.kcm-s-adm a { color: var(--accent-text, var(--accent)); font-weight: 600; text-underline-offset: 2px; }
+.kcm-s-adm a { color: var(--accent-text, var(--accent)); font-weight: 500; text-underline-offset: 2px; }
 .kcm-s-adm strong { font-weight: 600; color: var(--ink); }
 .kcm-s-adm-head { display: flex; align-items: center; gap: 10px; }
 .kcm-s-adm-head > h2 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); }
@@ -18,7 +18,7 @@
 .kcm-s-adm-body { display: flex; flex-direction: column; gap: 24px; margin-top: 16px; }
 .kcm-s-adm-part { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; }
 .kcm-s-adm-part > .kbtn { align-self: flex-start; }
-.kcm-s-adm-part h3 { margin: 0; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kcm-s-adm-part h3 { margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kcm-s-adm-part > h3:not(:first-child) { margin-top: 10px; }
 .kcm-s-adm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .kcm-s-adm-line > input { width: 220px; margin-left: auto; }
@@ -39,7 +39,7 @@
 .kcm-s-adm-copy { display: flex; flex-direction: column; gap: 6px; max-width: 640px; margin-top: 4px; }
 .kcm-s-adm-copy > label, .kcm-s-adm-floor > label, .kcm-s-adm-field > label { font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kcm-s-adm-copy > div { display: flex; align-items: center; gap: 8px; }
-.kcm-s-adm-copy .kfield { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 12px; }
+.kcm-s-adm-copy .kfield { flex: 1; min-width: 0; font-family: var(--font-code); font-size: 12px; }
 .kcm-s-adm-copy .kbtn { flex: none; }
 
 /* ---------- something to know ---------- */

@@ -73,7 +73,7 @@ export function AdminApp() {
       <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", height: "100%" }}>
         <header style={{ display: "flex", alignItems: "center", gap: 11, padding: "14px 24px", borderBottom: "1px solid var(--hairline)", background: "var(--surface-raised)", backdropFilter: "blur(10px)" }}>
           <KanboLogo size={26} />
-          <span style={{ fontFamily: "var(--font-head)", fontSize: 16, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>Kanbo</span>
+          <span style={{ fontFamily: "var(--font-head)", fontSize: 16, fontWeight: 600, letterSpacing: "-0.02em" }}>Kanbo</span>
           <span style={{ padding: "2px 8px", borderRadius: 7, background: "var(--accent-dim)", color: "var(--accent)", fontSize: 11, fontWeight: 600, fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.08em" }}>Admin</span>
           <div style={{ flex: 1 }} />
           {auth.configured && auth.user && (

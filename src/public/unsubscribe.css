@@ -21,7 +21,7 @@
 .kunsub-say p { min-height: 48px; }
 .kunsub-say strong { font-weight: 600; color: var(--ink); }
 .kunsub-part { display: grid; gap: 8px; }
-.kunsub-part h2 { margin: 8px 0 0; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kunsub-part h2 { margin: 8px 0 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kunsub-part > p:empty { position: absolute; }   /* takes no room, and is still there for a screen reader to hear the next word in */
 .kunsub-list > * { min-height: 44px; padding: 10px 0; box-sizing: border-box; }
 .kunsub-list > * + * { border-top: 1px solid var(--hairline); }
@@ -40,13 +40,13 @@
 /* ---- a phone from before 2022 or so can't read the app's colours (oklch), and this page is for anybody's phone: the same ones, in a form it can. Without them "Stop these emails" didn't look like a button, and no switch showed whether it was on ---- */
 @supports not (color: oklch(0 0 0)) {
   .kunsub {
-    --bg-deep: #f3f4f8; --surface: #fff; --surface-raised: #fff; --ink: #141823; --ink-2: #3e424c; --ink-3: #575b63;
-    --hairline: rgba(28, 33, 44, 0.1); --hairline-strong: rgba(28, 33, 44, 0.18); --field-border-hover: rgba(28, 33, 44, 0.34); --control-border: #83868e; --fill-1: rgba(28, 33, 44, 0.05); --fill-2: rgba(28, 33, 44, 0.08);
+    --bg-deep: #fbfbfc; --surface: #fff; --surface-raised: #fff; --ink: #232529; --ink-2: #44464c; --ink-3: #5c5e63;
+    --hairline: rgba(35, 37, 41, 0.08); --hairline-strong: rgba(35, 37, 41, 0.14); --field-border-hover: rgba(35, 37, 41, 0.28); --control-border: #888b91; --fill-1: rgba(35, 37, 41, 0.05); --fill-2: rgba(35, 37, 41, 0.08);
     --accent: #6f4be1; --accent-fill: #6f4be1; --accent-hover: #6636d1; --accent-dim: rgba(111, 75, 225, 0.1); --accent-text: #6f4be1; --on-accent: #fbfbff; --ok: #007448; --signal: #be222a;
   }
   [data-theme="dark"] .kunsub {
-    --bg-deep: #060a17; --surface: #111726; --surface-raised: #171d2e; --ink: #f2f3f8; --ink-2: #c2c7d3; --ink-3: #a5abb9;
-    --hairline: rgba(211, 222, 244, 0.1); --hairline-strong: rgba(211, 222, 244, 0.18); --field-border-hover: rgba(211, 222, 244, 0.28); --control-border: #757a87; --fill-1: rgba(255, 255, 255, 0.05); --fill-2: rgba(255, 255, 255, 0.08);
+    --bg-deep: #121315; --surface: #1d1e21; --surface-raised: #222326; --ink: #f2f3f5; --ink-2: #c8cacf; --ink-3: #abaeb4;
+    --hairline: rgba(255, 255, 255, 0.08); --hairline-strong: rgba(255, 255, 255, 0.14); --field-border-hover: rgba(255, 255, 255, 0.24); --control-border: #808389; --fill-1: rgba(255, 255, 255, 0.05); --fill-2: rgba(255, 255, 255, 0.08);
     --accent: #7e64f3; --accent-fill: #775ee5; --accent-hover: #7649e8; --accent-dim: rgba(126, 100, 243, 0.12); --accent-text: #9f94fd; --ok: #4fcc92; --signal: #fc7a73;
   }
   .kunsub .ktoggle-switch[aria-checked="true"] .ktoggle-thumb { translate: none; transform: translateX(12px); }   /* nor can some of them read the kit's way of moving the knob */

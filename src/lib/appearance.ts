@@ -56,11 +56,11 @@ export const THEME_ACCENT_L: Record<ThemeName, { l: number; strong: number }> = 
   dark: { l: 0.605, strong: 0.55 },
 };
 /** The light-theme canvas (--bg), where pills and selected rows sit. */
-export const LIGHT_CANVAS = "oklch(0.992 0.002 268)";
+export const LIGHT_CANVAS = "oklch(1 0 0)";
 /** The light-theme panel (--bg-deep: sidebar, board lanes, wells). */
-export const LIGHT_PANEL = "oklch(0.968 0.005 268)";
+export const LIGHT_PANEL = "oklch(0.988 0.001 265)";
 /** The darkest light-theme surface accent text sits on (--surface-2: chips and wells inside cards). */
-export const LIGHT_WELL = "oklch(0.964 0.005 268)";
+export const LIGHT_WELL = "oklch(0.969 0.002 265)";
 
 /** Text on an accent fill: white where it reaches AA, otherwise a deep ink. */
 export const ON_ACCENT_LIGHT = (hue: number) => `oklch(0.99 0.01 ${hue})`;

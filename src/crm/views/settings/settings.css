@@ -13,7 +13,7 @@
 }
 .kcx-nav-link > svg { flex: none; color: var(--icon-quiet); }
 .kcx-nav-link:hover { background: var(--fill-1); color: var(--ink); }
-.kcx-nav-link[aria-current="page"] { background: var(--bg-selected); color: var(--ink); }
+.kcx-nav-link[aria-current="page"] { background: var(--fill-2); color: var(--ink); }
 .kcx-nav-link[aria-current="page"] > svg { color: var(--ink-2); }
 .kcx-main, .kcx-form { font: 400 var(--t-ui)/20px var(--font-ui); color: var(--ink); }
 .kcx-main { min-width: 0; display: flex; flex-direction: column; gap: 32px; }
@@ -190,7 +190,7 @@ button.kcx-open:disabled, span.kcx-open { cursor: default; }
 .kcx-mock-cols { display: grid; grid-template-columns: minmax(0, 1fr) 180px; }
 .kcx-mock-main { min-width: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
 .kcx-mock-tabs { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
-.kcx-mock-tabs > [data-on] { color: var(--ink); font-weight: 600; }
+.kcx-mock-tabs > [data-on] { color: var(--ink); font-weight: 500; }
 .kcx-mock-sum { padding: 8px 10px; border-radius: var(--r-sm); background: var(--accent-dim); color: var(--accent-text); }
 .kcx-mock-hl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .kcx-mock-hl > span { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 8px; border: 1px solid var(--hairline); border-radius: var(--r-sm); overflow: hidden; }
@@ -235,7 +235,7 @@ li:hover > * > .kcx-grip, .kcx-grip:focus-visible { color: var(--ink-2); }
 .kcx-formula { display: flex; flex-direction: column; gap: 8px; }
 .kcx-formula-box { position: relative; }
 .kcx-formula ~ :is(.kcx-row, .kcx-label) { margin-top: 10px; }
-.kcx-code { width: 100%; font-family: var(--font-mono); font-size: var(--t-ui); font-weight: 400; }
+.kcx-code { width: 100%; font-family: var(--font-code); font-size: var(--t-ui); font-weight: 400; }
 .kcx-suggest { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; margin: 0; padding: 4px; overflow: auto; list-style: none; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--e2); }
 .kcx-suggest > li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border-radius: var(--r-sm); cursor: pointer; }
 .kcx-suggest > li[aria-selected="true"] { background: var(--fill-1); }
@@ -252,7 +252,7 @@ li:hover > * > .kcx-grip, .kcx-grip:focus-visible { color: var(--ink-2); }
 .kcx-help-group { margin: 8px 0 2px; color: var(--ink-3); font: 500 var(--t-meta)/18px var(--font-ui); }
 .kcx-fn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: none; text-align: left; cursor: pointer; }
 .kcx-fn:hover { background: var(--fill-1); }
-.kcx-fn > code { color: var(--ink); font: 500 var(--t-meta)/18px var(--font-mono); overflow-wrap: anywhere; }
+.kcx-fn > code { color: var(--ink); font: 500 var(--t-meta)/18px var(--font-code); overflow-wrap: anywhere; }
 .kcx-fn > span { grid-column: 1 / -1; grid-row: 2; color: var(--ink-2); font: 400 var(--t-meta)/18px var(--font-ui); }
 .kcx-fn > .kcx-fn-eg { color: var(--ink-3); font-weight: 400; text-align: right; }
 .kcx-mini { width: 100%; border-collapse: collapse; font: 400 var(--t-ui)/20px var(--font-ui); }
@@ -274,7 +274,7 @@ li:hover > * > .kcx-grip, .kcx-grip:focus-visible { color: var(--ink-2); }
 .kcx-kind-title { display: block; color: var(--ink); font: 500 var(--t-ui)/20px var(--font-ui); }
 .kcx-kind-body { display: block; color: var(--ink-2); font: 400 var(--t-meta)/18px var(--font-ui); }
 .kcx-kindline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; color: var(--ink-2); font: 400 var(--t-ui)/20px var(--font-ui); }
-.kcx-slug { margin-left: auto; padding: 1px 6px; border-radius: var(--r-xs); background: var(--fill-1); color: var(--ink-2); font: 400 var(--t-meta)/18px var(--font-mono); }
+.kcx-slug { margin-left: auto; padding: 1px 6px; border-radius: var(--r-xs); background: var(--fill-1); color: var(--ink-2); font: 400 var(--t-meta)/18px var(--font-code); }
 .kcx-relation { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 .kcx-objname { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .kcx-targets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }

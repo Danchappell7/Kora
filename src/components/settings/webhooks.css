@@ -12,7 +12,7 @@
 
 /* ---- scope ---- */
 .kwh-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 2px 20px; }
-.kwh-scope-label { font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kwh-scope-label { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kwh-scope .kset-hint { flex-basis: 100%; margin: 0; }
 .kwh-select {
   height: var(--h-md, 32px); min-width: 0; max-width: 100%; padding: 0 10px; border-radius: var(--r-sm, 6px);
@@ -23,18 +23,18 @@
 
 .kwh-checking { display: inline-flex; align-items: center; gap: 6px; }
 .kwh-opt { font-weight: 500; color: var(--ink-3); }
-.kwh-mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; letter-spacing: 0; }
+.kwh-mono { font-family: var(--font-code); font-size: 13px; letter-spacing: 0; }
 .kwh-mono::placeholder { font-family: var(--font-ui, var(--font-display)); }
 .kwh-code {
   padding: 0 4px; border-radius: var(--r-xs, 4px); background: var(--fill-1);
-  font: 500 12px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-2); overflow-wrap: anywhere;
+  font: 500 12px/16px var(--font-code); color: var(--ink-2); overflow-wrap: anywhere;
 }
 
 /* ---- an endpoint ---- */
 .kwh-item + .kwh-item, .kwh-form + .kwh-item, .kwh-secret + * { box-shadow: inset 0 1px 0 var(--hairline); }
 .kwh-row { align-items: flex-start; }
 .kwh-url {
-  font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; font-weight: 500; letter-spacing: 0;
+  font-family: var(--font-code); font-size: 13px; font-weight: 500; letter-spacing: 0;
   overflow-wrap: anywhere;
 }
 .kwh-item[data-off] .kwh-url { color: var(--ink-2); }
@@ -55,7 +55,7 @@
 .kwh-readonly > svg { flex-shrink: 0; margin-top: 1px; }
 
 .kwh-dl-head { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
-.kwh-dl-title { flex: 1; margin: 0; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kwh-dl-title { flex: 1; margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kwh-dl-empty {
   display: flex; align-items: center; gap: 6px; margin: 0;
   font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3);
@@ -64,7 +64,7 @@
 .kwh-dl-item { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 12px; padding: 10px 12px; }
 .kwh-dl-item + .kwh-dl-item { box-shadow: inset 0 1px 0 var(--hairline); }
 .kwh-dl-main { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
-.kwh-dl-event { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kwh-dl-event { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kwh-dl-meta { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .kwh-dl-error { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--signal, var(--prio-urgent)); overflow-wrap: anywhere; }
 .kwh-dl-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
@@ -74,18 +74,18 @@
 .kwh-details .kwh-form { padding: 0; }
 .kwh-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 240px); gap: 16px; align-items: start; }
 .kwh-events { margin: 0; padding: 0; border: 0; min-width: 0; }
-.kwh-legend { padding: 0; margin: 0 0 2px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kwh-legend { padding: 0; margin: 0 0 2px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kwh-ev-hint { margin: 0 0 10px; }
 .kwh-all { font-size: 12px; line-height: 16px; }
 .kwh-ev-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 20px; }
 .kwh-ev-group { display: grid; gap: 4px; align-content: start; }
-.kwh-ev-group-title { margin: 0 0 2px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kwh-ev-group-title { margin: 0 0 2px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kwh-ev { display: flex; align-items: flex-start; gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: var(--r-sm, 6px); cursor: pointer; }
 .kwh-ev:hover { background: var(--fill-1); }
 .kwh-ev-box { flex-shrink: 0; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent-fill, var(--accent)); cursor: pointer; }
 .kwh-ev-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kwh-ev-text { display: grid; gap: 2px; min-width: 0; }
-.kwh-ev-label { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kwh-ev-label { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kwh-ev-label .kwh-code { margin-left: 4px; color: var(--ink-3); }
 .kwh-ev-desc { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .kwh-crm { margin-top: 16px; padding-top: 14px; box-shadow: inset 0 1px 0 var(--hairline); }
@@ -111,7 +111,7 @@
 /* ---- messages (live regions stay in the tree while empty: never display:none) ---- */
 .kwh-msg {
   display: flex; align-items: flex-start; gap: 6px; margin: 0 16px 12px 48px;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ok, var(--st-done)); text-wrap: pretty;
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ok, var(--st-done)); text-wrap: pretty;
 }
 .kwh-msg > svg { flex-shrink: 0; margin-top: 1px; }
 .kwh-msg[data-tone="signal"] { font-weight: 500; color: var(--signal, var(--prio-urgent)); }
@@ -124,7 +124,7 @@
 .kwh-help > summary {
   display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-md, 8px);
   list-style: none; cursor: pointer; user-select: none;
-  font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2);
+  font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2);
   transition: color var(--d-1, 90ms) var(--ease, ease);
 }
 .kwh-help > summary::-webkit-details-marker { display: none; }
@@ -137,7 +137,7 @@
 .kwh-pre {
   margin: 0; padding: 12px; overflow-x: auto; border-radius: var(--r-sm, 6px);
   background: var(--surface, var(--bg)); box-shadow: 0 0 0 1px var(--hairline);
-  font: 500 12px/18px var(--font-mono, ui-monospace, monospace); color: var(--ink); tab-size: 2;
+  font: 500 12px/18px var(--font-code); color: var(--ink); tab-size: 2;
 }
 .kwh-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

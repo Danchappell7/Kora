@@ -484,14 +484,14 @@ const IMPORT_CSS = `
 .kimp-where { margin: -4px 0 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kimp-lede { margin: 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kimp-lede b { font-weight: 600; color: var(--ink-2); }
-.kimp-lede code { font: 500 11px/16px var(--font-mono); padding: 1px 4px; border-radius: var(--r-xs, 4px); background: var(--fill-1); color: var(--ink-2); }
+.kimp-lede code { font: 500 11px/16px var(--font-code); padding: 1px 4px; border-radius: var(--r-xs, 4px); background: var(--fill-1); color: var(--ink-2); }
 
 .kimp-paste { position: relative; }
 .kimp-text {
   display: block; width: 100%; min-height: 152px; max-height: 320px; box-sizing: border-box; resize: vertical;
   padding: 12px 14px; border-radius: var(--r-md, 8px); border: 1px solid var(--field-border, var(--hairline-strong));
   background: var(--field-bg, var(--surface)); color: var(--ink);
-  font: 400 12px/20px var(--font-mono); tab-size: 2; white-space: pre; overflow-wrap: normal;
+  font: 400 12px/20px var(--font-code); tab-size: 2; white-space: pre; overflow-wrap: normal;
   transition: border-color var(--d-1, 90ms) var(--ease);
 }
 .kimp-text:hover { border-color: var(--field-border-hover, var(--hairline-strong)); }
@@ -501,13 +501,13 @@ const IMPORT_CSS = `
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: none;
   border-radius: var(--r-md, 8px); border: 2px dashed var(--accent-line, var(--accent));
   background: color-mix(in oklch, var(--accent) 8%, var(--surface-raised));
-  font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent));
+  font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent));
 }
 
 .kimp-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 28px; }
 .kimp-file { max-width: 200px; height: 24px; padding: 0 8px; border-radius: var(--r-sm, 6px); background: var(--fill-1);
   font-size: 11px; line-height: 24px; color: var(--ink-2); }
-.kimp-ready { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kimp-ready { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kimp-ready[data-found] { color: var(--accent-text, var(--accent)); }
 
 .kimp-error { padding: 10px 12px; border-radius: var(--r-md, 8px); font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2);
@@ -517,7 +517,7 @@ const IMPORT_CSS = `
 .kimp-read { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-radius: var(--r-lg, 12px); background: var(--fill-1); }
 .kimp-read-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kimp-read-head strong { font-weight: 600; color: var(--ink); }
-.kimp-link { padding: 0; border: 0; background: none; cursor: pointer; font: 600 12px/16px var(--font-ui, var(--font-display));
+.kimp-link { padding: 0; border: 0; background: none; cursor: pointer; font: 500 12px/16px var(--font-ui, var(--font-display));
   color: var(--accent-text, var(--accent)); text-decoration: underline; text-decoration-color: color-mix(in oklch, currentColor 40%, transparent); text-underline-offset: 3px; }
 .kimp-link:hover { text-decoration-color: currentColor; }
 .kimp-map { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -549,19 +549,19 @@ const IMPORT_CSS = `
 .kimp-select:hover { border-color: var(--field-border-hover, var(--hairline-strong)); }
 .kimp-select[aria-invalid="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .kimp-target { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.kimp-target label { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kimp-target label { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kimp-target .kimp-select { flex: 1 1 220px; }
 
 .kimp-warn { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 14px; list-style: none; border-radius: var(--r-md, 8px);
   background: color-mix(in oklch, var(--warn, var(--st-review)) 9%, transparent); }
 .kimp-warn li { display: flex; align-items: flex-start; gap: 10px; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kimp-warn-mark { display: inline-grid; place-items: center; flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%;
-  background: var(--warn, var(--st-review)); color: var(--surface-raised); font: 700 11px/1 var(--font-ui, var(--font-display)); }
+  background: var(--warn, var(--st-review)); color: var(--surface-raised); font: 600 11px/1 var(--font-ui, var(--font-display)); }
 .kimp-notes { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0 2px; list-style: none; }
 .kimp-notes li { font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 
 .kimp-preview { display: flex; flex-direction: column; gap: 6px; }
-.kimp-preview-head { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kimp-preview-head { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kimp-preview-head span + span { font-weight: 500; }
 /* one scroll (the sheet's): the preview grows with the list rather than scrolling inside it */
 .kimp-rows { margin: 0; padding: 4px; list-style: none; border-radius: var(--r-lg, 12px); box-shadow: inset 0 0 0 1px var(--hairline); }

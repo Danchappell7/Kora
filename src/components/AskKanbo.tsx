@@ -57,7 +57,7 @@ export const SETTLE_MS = 300;
 
 const ASK_CSS = `
 .kask { padding: 0 0 4px; font-family: var(--font-ui, var(--font-display)); }
-.kask-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kask-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kask-head-count { margin-left: auto; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 /* loading: the card's shape, quietly, while Kanbo reads (no shimmer: only the mark moves) */
 .kask-reading { display: flex; align-items: center; gap: 10px; margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
@@ -126,7 +126,7 @@ const ASK_CSS = `
 .kask-cite-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kask-cite-meta { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .kask-cite-meta[data-tone="overdue"] { color: var(--signal, var(--st-blocked)); }
-.kask-cite-go { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); opacity: 0;
+.kask-cite-go { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); opacity: 0;
   transition: opacity var(--d-1, 90ms) var(--ease); }
 .kask-cite:hover .kask-cite-go, .kask-cite:focus-visible .kask-cite-go { opacity: 1; color: var(--accent-text, var(--accent)); }
 .kask-more { margin: 4px 0 0; padding-left: 8px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }

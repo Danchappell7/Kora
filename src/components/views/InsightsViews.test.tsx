@@ -151,18 +151,17 @@ describe("AnalyticsView", () => {
 });
 
 describe("charts", () => {
-  it("keeps the Done gradient sized to the plot when a week goes from 0 to 1", () => {
+  it("paints what got done in the accent, over the empty track, when a week goes from 0 to 1", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const bars = (done: number) => (
       <GroupedBars groups={["1 Sep", "8 Sep"]} h={168}
-        series={[{ label: "Created", color: "var(--ink-3)", values: [1, 1] }, { label: "Completed", color: "var(--accent)", values: [1, done], grad: true }]} />
+        series={[{ label: "Created", color: "var(--ink-3)", values: [1, 1] }, { label: "Completed", color: "var(--accent)", values: [1, done], lead: true }]} />
     );
     const { container, rerender } = render(bars(0));
+    const done = () => (container.querySelectorAll<HTMLElement>("[role=img] > div:last-child > div")[1].children[1] as HTMLElement).getAttribute("style");
+    expect(done()).toContain("var(--track");
     rerender(bars(1));
-    const done = container.querySelectorAll<HTMLElement>("[role=img] > div:last-child > div")[1].children[1] as HTMLElement;
-    expect(done.style.backgroundImage).toContain("linear-gradient");
-    expect(done.style.backgroundSize).toBe("100% 168px");
-    expect(done.style.backgroundPosition).toBe("bottom");
+    expect(done()).toContain("background: var(--accent)");
     expect(error.mock.calls.flat().join(" ")).not.toMatch(/conflicting property|Updating a style property/);
     error.mockRestore();
   });

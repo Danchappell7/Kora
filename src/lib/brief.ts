@@ -354,8 +354,8 @@ export function placesHint(n: number, minutes: number): string {
 /* ============================================================
    Today's brief, Companion-grade: Kanbo speaks first.
    composeTodayBrief writes the card Today opens on: a greeting, a
-   headline naming the day's one big thing (the focus phrase is the
-   gradient, and opens the task), two or three sentences of why with
+   headline naming the day's one big thing (the focus phrase is
+   purple, and opens the task), two or three sentences of why with
    the people, tasks and times as chips, the day in fact pills, and
    "How I got here" (the facts it was built from). Deterministic: the
    template IS the brief; the variants follow the clock and the work

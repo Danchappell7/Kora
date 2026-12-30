@@ -24,10 +24,10 @@
 .kdev-key[data-status="active"] .kdev-key-icon { color: var(--accent-text, var(--accent)); }
 .kdev-key-text { display: grid; gap: 6px; flex: 1 1 auto; min-width: 0; }
 .kdev-key-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
-.kdev-key-name { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); overflow-wrap: anywhere; }
+.kdev-key-name { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); overflow-wrap: anywhere; }
 .kdev-key[data-status="revoked"] .kdev-key-name { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1px; }
 .kdev-prefix {
-  font: 500 12px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-2); letter-spacing: 0;
+  font: 500 12px/16px var(--font-code); color: var(--ink-2); letter-spacing: 0;
   padding: 1px 6px; border-radius: var(--r-sm, 6px); background: var(--fill-1);
 }
 .kdev-pills { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -49,7 +49,7 @@
 /* ---- messages (role="status": stays rendered while empty) ---- */
 .kdev-msg {
   display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 0 16px 12px 48px;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ok, var(--st-done)); text-wrap: pretty;
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ok, var(--st-done)); text-wrap: pretty;
 }
 .kdev-msg > svg { flex-shrink: 0; margin-top: 1px; }
 .kdev-msg[data-tone="signal"] { font-weight: 500; color: var(--signal, var(--prio-urgent)); }
@@ -57,7 +57,7 @@
 /* ---- create form ---- */
 .kdev-form { display: grid; gap: 16px; padding: 16px; }
 .kdev-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.kdev-choices > legend { padding: 0; margin: 0 0 6px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kdev-choices > legend { padding: 0; margin: 0 0 6px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kdev-choice {
   position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; cursor: pointer;
   border-radius: var(--r-md, 8px); box-shadow: inset 0 0 0 1px var(--hairline-strong); background: var(--surface-raised, transparent);
@@ -68,7 +68,7 @@
 .kdev-choice > input { margin: 2px 0 0; accent-color: var(--accent); flex-shrink: 0; width: 16px; height: 16px; }
 .kdev-choice > input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kdev-choice-text { display: grid; gap: 2px; min-width: 0; }
-.kdev-choice-label { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kdev-choice-label { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kdev-choice-desc { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .kdev-choices:disabled .kdev-choice { opacity: 0.6; cursor: not-allowed; }
 .kdev-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -85,21 +85,21 @@
 .kdev-warn {
   display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px 10px; border-radius: var(--r-md, 8px);
   background: color-mix(in oklch, var(--warn) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--warn) 30%, transparent);
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink); text-wrap: pretty;
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink); text-wrap: pretty;
 }
 .kdev-warn > svg { flex-shrink: 0; margin-top: 1px; color: var(--warn); }
 .kdev-keyfield { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .kdev-keyinput {
   flex: 1 1 auto; min-width: 0; height: 40px; margin: 0; padding: 0 10px; border-radius: var(--r-sm, 6px);
   border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--fill-1, transparent); color: var(--ink);
-  font: 500 13px/20px var(--font-mono, ui-monospace, monospace); letter-spacing: 0; text-overflow: ellipsis;
+  font: 500 13px/20px var(--font-code); letter-spacing: 0; text-overflow: ellipsis;
 }
 .kdev-keyinput:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .kdev-keyfield > .kbtn { flex-shrink: 0; }
 .kdev-try { border-radius: var(--r-md, 8px); background: var(--fill-1); }
 .kdev-try > summary {
   display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-md, 8px);
-  list-style: none; cursor: pointer; user-select: none; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2);
+  list-style: none; cursor: pointer; user-select: none; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2);
 }
 .kdev-try > summary::-webkit-details-marker { display: none; }
 .kdev-try > summary > svg { flex-shrink: 0; color: var(--ink-3); transition: transform var(--d-2, 160ms) var(--ease, ease); }
@@ -111,14 +111,14 @@
 .kdev-pre {
   margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: var(--r-md, 8px);
   background: var(--surface-sunken, var(--fill-2, var(--fill-1))); box-shadow: inset 0 0 0 1px var(--hairline);
-  font: 500 12px/18px var(--font-mono, ui-monospace, monospace); color: var(--ink); white-space: pre; tab-size: 2;
+  font: 500 12px/18px var(--font-code); color: var(--ink); white-space: pre; tab-size: 2;
 }
 .kdev-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .kdev-pre code { font: inherit; }
 
 /* ================= the API reference ================= */
 .kdoc { display: grid; gap: 20px; min-width: 0; }
-.kdoc code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.92em; letter-spacing: 0; }
+.kdoc code { font-family: var(--font-code); font-size: 0.92em; letter-spacing: 0; }
 .kdoc :not(pre) > code { padding: 0 4px; border-radius: 4px; background: var(--fill-1); color: var(--ink); overflow-wrap: anywhere; }
 .kdoc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .kdoc-head-text { min-width: 0; }
@@ -128,13 +128,13 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; border-radius: var(--r-lg, 12px);
   background: var(--surface-raised); box-shadow: 0 0 0 1px var(--hairline-strong);
 }
-.kdoc-base-label { font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kdoc-base-label { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kdoc .kdoc-base-url { flex: 1 1 260px; min-width: 0; padding: 0; background: none; font-size: 13px; line-height: 20px; color: var(--ink); overflow-wrap: anywhere; }
 
 .kdoc-guides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .kdoc-guide { display: grid; align-content: start; gap: 8px; padding: 12px 14px; border-radius: var(--r-lg, 12px); background: var(--surface-raised); box-shadow: 0 0 0 1px var(--hairline); min-width: 0; }
 .kdoc-guide:first-child { grid-column: 1 / -1; }
-.kdoc-guide-title { margin: 0; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kdoc-guide-title { margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kdoc-guide-body { display: grid; gap: 8px; min-width: 0; }
 .kdoc-guide-body p { margin: 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
 
@@ -147,7 +147,7 @@
 .kdoc-group { display: grid; gap: 8px; min-width: 0; }
 .kdoc-group-title { margin: 0; font: 600 14px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kdoc-group-desc { margin: -4px 0 4px; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
-.kdoc-part { margin: 8px 0 0; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kdoc-part { margin: 8px 0 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kdoc-ops { border-radius: var(--r-lg, 12px); background: var(--surface-raised); box-shadow: 0 0 0 1px var(--hairline-strong); overflow: hidden; }
 .kdoc-op + .kdoc-op { box-shadow: inset 0 1px 0 var(--hairline); }
 .kdoc-op > summary {
@@ -160,14 +160,14 @@
 .kdoc-op > summary > svg { flex-shrink: 0; color: var(--ink-3); transition: transform var(--d-2, 160ms) var(--ease, ease); }
 .kdoc-op[open] > summary > svg { transform: rotate(90deg); }
 .kdoc-method { display: inline-flex; min-width: 61px; }
-.kdoc-method .kpill { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: 0.02em; }
+.kdoc-method .kpill { font-family: var(--font-code); letter-spacing: 0.02em; }
 .kdoc .kdoc-path { padding: 0; background: none; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--ink); }
 .kdoc-sum { flex: 1 1 160px; min-width: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); }
-.kdoc-access { flex-shrink: 0; font: 600 11px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kdoc-access { flex-shrink: 0; font: 500 11px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kdoc-op-body { display: grid; gap: 10px; padding: 4px 14px 16px 38px; min-width: 0; }
 .kdoc-desc { margin: 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
-.kdoc-h { margin: 6px 0 0; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
-.kdoc-status { font: 600 12px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink); font-variant-numeric: tabular-nums; }
+.kdoc-h { margin: 6px 0 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kdoc-status { font: 500 12px/16px var(--font-code); color: var(--ink); font-variant-numeric: tabular-nums; }
 .kdoc-errors { margin: 0; padding: 0 0 0 16px; display: grid; gap: 4px; font: 400 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kdoc-table-wrap { overflow-x: auto; border-radius: var(--r-md, 8px); box-shadow: inset 0 0 0 1px var(--hairline); }
 .kdoc-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -224,24 +224,24 @@
 .kcai-tablist { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px 0; }
 .kcai-tab {
   min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; cursor: pointer;
-  font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3);
+  font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3);
 }
 .kcai-tab:hover { background: var(--fill-1); color: var(--ink-2); }
 .kcai-tab[aria-selected="true"] { background: var(--accent-dim, var(--fill-1)); color: var(--accent-text, var(--accent)); }
 .kcai-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .kcai-panel { display: grid; gap: 10px; padding: 12px 16px 16px; min-width: 0; }
 .kcai-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-md, 8px); }
-.kcai-panel code { padding: 1px 4px; border-radius: var(--r-xs, 4px); background: var(--fill-1); font: 500 12px/18px var(--font-mono, ui-monospace, monospace); color: var(--ink); overflow-wrap: anywhere; }
+.kcai-panel code { padding: 1px 4px; border-radius: var(--r-xs, 4px); background: var(--fill-1); font: 500 12px/18px var(--font-code); color: var(--ink); overflow-wrap: anywhere; }
 .kcai-steps { display: grid; gap: 6px; margin: 0; padding: 0 0 0 20px; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
 .kcai-steps strong { font-weight: 600; color: var(--ink); }
 .kcai-lead { margin: 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
-.kcai-sub { margin: 4px 0 -4px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kcai-sub { margin: 4px 0 -4px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kcai-install { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; text-decoration: none; }
 .kcai-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; min-width: 0; }
 .kcai-copy > .kdev-live { grid-column: 1 / -1; }
 .kcai-pre {
   margin: 0; padding: 8px 10px; border-radius: var(--r-sm, 6px); background: var(--fill-1); overflow-x: auto; min-width: 0;
-  font: 500 12px/18px var(--font-mono, ui-monospace, monospace); color: var(--ink); white-space: pre;
+  font: 500 12px/18px var(--font-code); color: var(--ink); white-space: pre;
 }
 .kcai-pre code { padding: 0; background: none; overflow-wrap: normal; }
 .kcai-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

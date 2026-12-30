@@ -24,7 +24,7 @@
 .koauth-body .kspin { display: inline-block; vertical-align: -2px; margin-right: 6px; }
 .koauth-page code {
   padding: 1px 5px; border-radius: var(--r-xs, 4px); background: var(--fill-1, color-mix(in oklch, var(--ink) 6%, transparent));
-  font: 500 13px/18px var(--font-mono, ui-monospace, monospace); color: var(--ink); overflow-wrap: anywhere;
+  font: 500 13px/18px var(--font-code); color: var(--ink); overflow-wrap: anywhere;
 }
 
 .koauth-facts { display: grid; gap: 6px; margin: 0 0 12px; }
@@ -43,7 +43,7 @@
 .koauth-warn p { margin: 0; text-wrap: pretty; }
 
 .koauth-choices { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; border: 0; min-width: 0; }
-.koauth-choices > legend { padding: 0; margin: 0 0 8px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.koauth-choices > legend { padding: 0; margin: 0 0 8px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .koauth-choice {
   display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--r-md, 8px); cursor: pointer; min-width: 0;
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
@@ -53,7 +53,7 @@
 .koauth-choice > input { margin: 2px 0 0; accent-color: var(--accent); flex-shrink: 0; width: 16px; height: 16px; }
 .koauth-choice > input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .koauth-choice-text { display: grid; gap: 2px; min-width: 0; }
-.koauth-choice-label { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.koauth-choice-label { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .koauth-choice-desc { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .koauth-choices:disabled .koauth-choice { opacity: 0.6; cursor: not-allowed; }
 .koauth-pick { display: grid; gap: 4px; }

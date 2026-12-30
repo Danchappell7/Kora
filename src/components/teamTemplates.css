@@ -14,14 +14,14 @@
 .ktt-card {
   position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
   border-radius: var(--r-lg, 12px); background: var(--surface);
-  box-shadow: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.03 268 / 0.06));
+  box-shadow: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.006 265 / 0.06));
   transition: box-shadow var(--d-1, 90ms) var(--ease);
 }
 .ktt-card:hover, .ktt-card:focus-within {
-  box-shadow: 0 0 0 1px var(--hairline-strong), 0 10px 28px -16px oklch(0.2 0.03 268 / 0.32);
+  box-shadow: 0 0 0 1px var(--hairline-strong), 0 10px 28px -16px oklch(0.2 0.006 265 / 0.32);
 }
 /* the one being set up wears a ring of the focus colour */
-.ktt-card[data-picked="true"] { box-shadow: 0 0 0 2px var(--accent-line), 0 10px 28px -16px oklch(0.2 0.03 268 / 0.32); }
+.ktt-card[data-picked="true"] { box-shadow: 0 0 0 2px var(--accent-line), 0 10px 28px -16px oklch(0.2 0.006 265 / 0.32); }
 .ktt-card > .kpcover-wrap { flex: none; }
 
 .ktt-body { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 8px 16px 14px; }

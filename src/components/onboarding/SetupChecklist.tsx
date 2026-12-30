@@ -61,9 +61,8 @@ function focusMain() {
 }
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
-/** The card's ring: done of total in the brand gradient, the count (or a tick, when complete) inside. */
+/** The card's ring: done of total in the accent, the count (or a tick, when complete) inside. */
 function SetupRing({ done, total }: { done: number; total: number }) {
-  const gid = "ksetupg" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const complete = total > 0 && done >= total;
   const r = 17, c = 2 * Math.PI * r;
   const dash = total > 0 ? +(c * Math.min(1, done / total)).toFixed(2) : 0;
@@ -71,14 +70,9 @@ function SetupRing({ done, total }: { done: number; total: number }) {
     <span className="ksetup-ring" role="progressbar" aria-label="Set-up progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}
       aria-valuetext={`${done} of ${total} done`} data-complete={complete || undefined}>
       <svg width={44} height={44} viewBox="0 0 44 44" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#5B7CFA" /><stop offset="0.52" stopColor="#8B5CF6" /><stop offset="1" stopColor="#C24BE0" />
-          </linearGradient>
-        </defs>
         <circle cx={22} cy={22} r={r} fill="none" stroke="var(--track)" strokeWidth={4} />
         {dash > 0 && (
-          <circle cx={22} cy={22} r={r} fill="none" stroke={`url(#${gid})`} strokeWidth={4} strokeLinecap={complete ? "butt" : "round"}
+          <circle cx={22} cy={22} r={r} fill="none" stroke="var(--accent)" strokeWidth={4} strokeLinecap={complete ? "butt" : "round"}
             strokeDasharray={`${dash} ${+c.toFixed(2)}`} transform="rotate(-90 22 22)" className="ksetup-ring-arc" />
         )}
         {complete && <path d="M15.5 22.5l4.4 4.4 8.6-9.2" pathLength={1} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" className="ksetup-ring-tick" />}
@@ -215,7 +209,7 @@ export const SETUP_CSS = `
 .ksetup-ring { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; color: var(--ok, var(--st-done)); }
 .ksetup-ring > svg { position: absolute; inset: 0; }
 .ksetup-ring-arc { transition: stroke-dasharray var(--d-3, 240ms) var(--ease); }
-.ksetup-ring-n { position: relative; font: 600 13px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.ksetup-ring-n { position: relative; font: 500 13px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
 .ksetup-ring-n > span { font-weight: 500; color: var(--ink-3); }
 .ksetup-list { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; margin: 12px 0 0; padding: 0; list-style: none; }
 @container (min-width: 560px) { .ksetup-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

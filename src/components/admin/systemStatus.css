@@ -40,7 +40,7 @@
 .ksys-banner[data-tone="signal"] { --tone: var(--signal, var(--prio-urgent)); }
 .ksys-banner-icon { display: inline-flex; flex-shrink: 0; margin-top: 2px; color: var(--tone); }
 .ksys-banner-main { flex: 1; min-width: 0; }
-.ksys-banner-title { margin: 0; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.ksys-banner-title { margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .ksys-banner-text { margin: 2px 0 0; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
 
 .ksys-cmd {
@@ -49,13 +49,13 @@
 }
 .ksys-cmd-text {
   flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 4px 0; border-radius: var(--r-xs, 4px);
-  font: 500 12px/20px var(--font-mono, ui-monospace, monospace); color: var(--ink); letter-spacing: 0;
+  font: 500 12px/20px var(--font-code); color: var(--ink); letter-spacing: 0;
 }
 .ksys-more { margin-top: 8px; }
 .ksys-more > summary {
   display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 6px 0 2px; border-radius: var(--r-sm, 6px);
   list-style: none; cursor: pointer; user-select: none;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2);
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2);
 }
 .ksys-more > summary::-webkit-details-marker { display: none; }
 .ksys-more > summary:hover { color: var(--ink); background: var(--fill-1); }
@@ -65,7 +65,7 @@
 /* ---- body: the checks and this build ---- */
 .ksys-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
 .ksys-col { min-width: 0; }
-.ksys-sub { margin: 0 2px 8px; font: 600 12px/16px var(--font-ui, var(--font-display)); letter-spacing: 0; color: var(--ink-3); }
+.ksys-sub { margin: 0 2px 8px; font: 500 12px/16px var(--font-ui, var(--font-display)); letter-spacing: 0; color: var(--ink-3); }
 .ksys-list {
   margin: 0; padding: 0; list-style: none; border-radius: var(--r-lg, 12px);
   background: var(--surface-raised); box-shadow: 0 0 0 1px var(--hairline-strong);
@@ -80,12 +80,12 @@
 .ksys-check[data-state="ok"] .ksys-mark { color: var(--ok, var(--st-done)); background: color-mix(in oklch, var(--ok, var(--st-done)) 14%, transparent); }
 .ksys-check[data-state="fail"] .ksys-mark { color: var(--signal, var(--prio-urgent)); background: color-mix(in oklch, var(--signal, var(--prio-urgent)) 14%, transparent); }
 .ksys-check-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.ksys-check-label { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.ksys-check-label { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .ksys-check-detail { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .ksys-check[data-state="fail"] .ksys-check-detail { color: var(--signal, var(--prio-urgent)); }
 .ksys-ms {
   flex-shrink: 0; min-width: 44px; text-align: right;
-  font: 500 11px/20px var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--ink-3);
+  font: 500 11px/20px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3);
 }
 .ksys-ms[data-slow] { color: var(--warn, var(--st-review)); font-weight: 600; }
 .ksys-skel { display: block; flex-shrink: 0; width: 44px; height: 12px; margin-top: 4px; }
@@ -94,15 +94,15 @@
 
 .ksys-fact { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: baseline; gap: 2px 12px; min-height: 44px; padding: 12px 14px; }
 .ksys-fact + .ksys-fact { box-shadow: inset 0 1px 0 var(--hairline); }
-.ksys-fact > dt { font: 600 12px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.ksys-fact > dt { font: 500 12px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .ksys-fact > dd { margin: 0; min-width: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); overflow-wrap: anywhere; }
 .ksys-dim { color: var(--ink-3); }
 
 .ksys-code {
   padding: 1px 6px; border-radius: var(--r-sm, 6px); background: var(--fill-1);
-  font: 500 12px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-2); letter-spacing: 0;
+  font: 500 12px/16px var(--font-code); color: var(--ink-2); letter-spacing: 0;
 }
-.ksys-a { color: var(--accent-text, var(--accent)); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.ksys-a { color: var(--accent-text, var(--accent)); font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .ksys-a.ksys-code { color: var(--accent-text, var(--accent)); }
 .ksys-a:hover { text-decoration-thickness: 2px; }
 
@@ -111,7 +111,7 @@
 .ksys-link {
   display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: var(--h-md, 32px); padding: 0 10px 0 12px;
   border-radius: var(--r-sm, 6px); border: 1px solid var(--hairline-strong); background: var(--surface-raised);
-  color: var(--ink-2); text-decoration: none; font: 600 13px/1 var(--font-ui, var(--font-display));
+  color: var(--ink-2); text-decoration: none; font: 500 13px/1 var(--font-ui, var(--font-display));
   transition: background var(--d-1, 90ms) var(--ease, ease), color var(--d-1, 90ms) var(--ease, ease);
 }
 .ksys-link:hover { background: linear-gradient(var(--fill-1), var(--fill-1)), var(--surface-raised); color: var(--ink); }

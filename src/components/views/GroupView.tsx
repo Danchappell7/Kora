@@ -79,11 +79,11 @@ const GROUP_CSS = `
 .kgrp-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .kgrp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 12px; margin-top: 16px; }
 .kgrp-block { min-width: 0; padding: 12px 14px 10px; border-radius: var(--r-lg, 12px); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); }
-.kgrp-block h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
-.kgrp-n { font: 600 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.kgrp-block h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kgrp-n { font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
 .kgrp-n[data-tone="signal"] { color: var(--signal, var(--st-blocked)); }
 .kgrp-n[data-tone="warn"] { color: var(--warn); }
-.kgrp-of { font: 500 11px/16px var(--font-mono); color: var(--ink-4); }
+.kgrp-of { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .kgrp-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .kgrp-row { display: flex; flex-direction: column; gap: 3px; padding: 7px 0; border-top: 1px solid var(--hairline); }
 .kgrp-row:first-child { border-top: 0; padding-top: 2px; }

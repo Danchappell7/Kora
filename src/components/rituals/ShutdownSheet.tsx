@@ -190,7 +190,7 @@ export function ShutdownSheet({ open, onClose, tasks, currentUserId, userName, o
         {heading("Today you finished")}
         {finished.length ? (
           <p className="kshut-count">
-            <span className="kshut-num brand-grad-text">{finished.length}</span>
+            <span className="kshut-num">{finished.length}</span>
             <span className="kshut-unit">{finished.length === 1 ? "task" : "tasks"}{first ? `. Good work, ${first}.` : "."}</span>
           </p>
         ) : (
@@ -378,7 +378,7 @@ export function ShutdownSheet({ open, onClose, tasks, currentUserId, userName, o
 }
 
 /* "Your day in colour": minutes split by project (project colour), focus-timer
-   minutes in the brand gradient. One image to a screen reader. */
+   minutes in the accent. One image to a screen reader. */
 function DayColourBar({ segments, total, legend }: { segments: DaySegment[]; total: number; legend?: boolean }) {
   const label = segments.map((s) => `${s.label} ${fmtMinutes(s.minutes)}`).join(", ");
   return (
@@ -405,9 +405,8 @@ function DayColourBar({ segments, total, legend }: { segments: DaySegment[]; tot
   );
 }
 
-/* The Kanbo mark drawing itself once in the brand gradient (static under reduced motion). */
+/* The Kanbo mark drawing itself once (static under reduced motion). */
 function ClosingMark({ animate }: { animate: boolean }) {
-  const gid = `kshut-g${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const bars = [
     "M2 1H3A1.5 1.5 0 0 1 4.5 2.5V7.9A1.5 1.5 0 0 1 3 9.4H2A1.5 1.5 0 0 1 .5 7.9V2.5A1.5 1.5 0 0 1 2 1Z",
     "M7.5 1H8.5A1.5 1.5 0 0 1 10 2.5V13.5A1.5 1.5 0 0 1 8.5 15H7.5A1.5 1.5 0 0 1 6 13.5V2.5A1.5 1.5 0 0 1 7.5 1Z",
@@ -415,15 +414,8 @@ function ClosingMark({ animate }: { animate: boolean }) {
   ];
   return (
     <svg className="kshut-mark" data-draw={animate || undefined} width={56} height={56} viewBox="-1 -1 18 18" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="16" y2="15">
-          <stop offset="0" stopColor="#5B7CFA" />
-          <stop offset="0.52" stopColor="#8B5CF6" />
-          <stop offset="1" stopColor="#C24BE0" />
-        </linearGradient>
-      </defs>
       {bars.map((d, i) => (
-        <path key={i} d={d} pathLength={1} fill={`url(#${gid})`} stroke={`url(#${gid})`} strokeWidth={0.6}
+        <path key={i} d={d} pathLength={1} fill="var(--accent)" stroke="var(--accent)" strokeWidth={0.6}
           strokeLinejoin="round" style={{ animationDelay: `${i * 80}ms, ${240 + i * 80}ms` }} />
       ))}
     </svg>
@@ -434,13 +426,13 @@ const SHUT_CSS = `
 .kshut { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
 .kshut-steps { display: flex; gap: 4px; }
 .kshut-steps > span { width: 24px; height: 2px; border-radius: 2px; background: var(--hairline-strong); }
-.kshut-steps > span[data-on="true"] { background: var(--grad, linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%)); }
+.kshut-steps > span[data-on="true"] { background: var(--accent); }
 .kshut-h { margin: -4px 0 0; font: 600 15px/24px var(--font-ui, var(--font-display)); letter-spacing: 0; color: var(--ink); }
 /* focused only so a screen reader announces the step; it isn't a control */
 .kshut-h:focus, .kshut-h:focus-visible { outline: none; }
 .kshut-lede { margin: -8px 0 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .kshut-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: -8px 0 0; }
-.kshut-num { font: 600 var(--t-hero, 40px)/var(--lh-hero, 44px) var(--font-head); letter-spacing: -0.028em; font-variant-numeric: tabular-nums; }
+.kshut-num { font: 600 var(--t-hero, 40px)/var(--lh-hero, 44px) var(--font-head); letter-spacing: -0.024em; font-variant-numeric: tabular-nums; color: var(--accent-text); }
 .kshut-unit { font: 600 15px/24px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kshut-none { margin: -8px 0 0; font: 600 15px/24px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
 .kshut-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
@@ -452,11 +444,11 @@ const SHUT_CSS = `
 .kshut-colour { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .kshut-bar { display: flex; gap: 2px; height: 12px; border-radius: var(--r-full, 999px); overflow: hidden; background: var(--track, var(--fill-2)); }
 .kshut-bar > span { flex-basis: 0; min-width: 4px; }
-.kshut-bar > span[data-focus="true"] { background: var(--grad, linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%)); }
+.kshut-bar > span[data-focus="true"] { background: var(--accent); }
 .kshut-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
 .kshut-legend li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kshut-legend .kshut-total { margin-left: auto; color: var(--ink-3); }
-.kshut-focusdot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 2px; background: var(--grad, linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%)); }
+.kshut-focusdot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 2px; background: var(--accent); }
 .kshut-private { display: flex; align-items: center; gap: 6px; margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kshut-private svg { color: var(--icon-quiet, var(--ink-4)); }
 
@@ -474,7 +466,7 @@ const SHUT_CSS = `
 .kshut-chip {
   display: inline-flex; align-items: center; gap: 6px; height: var(--h-sm, 28px); padding: 0 10px; border-radius: var(--r-sm, 6px);
   border: 1px solid var(--hairline-strong); background: var(--surface-raised); color: var(--ink-2); cursor: pointer; white-space: nowrap;
-  font: 600 12px/1 var(--font-ui, var(--font-display));
+  font: 500 12px/1 var(--font-ui, var(--font-display));
   transition: background var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease), border-color var(--d-1, 90ms) var(--ease);
 }
 .kshut-chip:hover { background: linear-gradient(var(--fill-1), var(--fill-1)), var(--surface-raised); color: var(--ink); }
@@ -487,7 +479,7 @@ const SHUT_CSS = `
 .kshut-clear-body { margin: 4px 0 0; max-width: 360px; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 
 .kshut-field { display: flex; flex-direction: column; gap: 6px; }
-.kshut-label { font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kshut-label { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kshut-select, .kshut-text {
   box-sizing: border-box; width: 100%; margin: 0; border-radius: var(--r-md, 8px); border: 1px solid var(--field-border, var(--hairline-strong));
   background: var(--field-bg, var(--surface-solid)); color: var(--ink); font: 500 13px/20px var(--font-ui, var(--font-display));

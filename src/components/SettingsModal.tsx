@@ -1378,8 +1378,8 @@ const SETTINGS_CSS = `
 }
 .kset-tab > svg { color: var(--icon-quiet, var(--ink-4)); transition: color var(--d-1, 90ms) var(--ease); }
 .kset-tab:hover { background: var(--fill-1); color: var(--ink); }
-.kset-tab[aria-selected="true"] { background: var(--bg-selected, var(--accent-dim)); color: var(--ink); font-weight: 600; }
-.kset-tab[aria-selected="true"] > svg { color: var(--accent-text, var(--accent)); }
+.kset-tab[aria-selected="true"] { background: var(--fill-2); color: var(--ink); font-weight: 500; }
+.kset-tab[aria-selected="true"] > svg { color: var(--ink); }
 .kset-tab[data-sep] { margin-top: 17px; }
 .kset-tab[data-sep]::before { content: ""; position: absolute; left: 10px; right: 10px; top: -9px; height: 1px; background: var(--hairline); pointer-events: none; }
 .kset-tab-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.005em; }
@@ -1406,7 +1406,7 @@ const SETTINGS_CSS = `
 /* ---- groups, cards, rows ---- */
 .kset-group + .kset-group, .kset-group + .kset-embed, .kset-embed + .kset-group { margin-top: 28px; }
 .kset-group-head { display: flex; align-items: center; gap: 8px; min-height: 20px; margin: 0 2px 8px; }
-.kset-group-title { flex: 1; margin: 0; font: 600 12px/16px var(--font-ui, var(--font-display)); letter-spacing: 0; color: var(--ink-3); }
+.kset-group-title { flex: 1; margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); letter-spacing: 0; color: var(--ink-3); }
 .kset-group[data-tone="signal"] .kset-group-title { color: var(--signal, var(--prio-urgent)); }
 .kset-card { margin: 0; padding: 0; list-style: none; border-radius: var(--r-lg, 12px); background: var(--surface-raised); box-shadow: 0 0 0 1px var(--hairline-strong); }
 .kset-group[data-tone="signal"] .kset-card { box-shadow: 0 0 0 1px color-mix(in oklch, var(--signal, var(--prio-urgent)) 38%, transparent); }
@@ -1415,7 +1415,7 @@ const SETTINGS_CSS = `
 .kset-row > .ktoggle { flex: 1; min-width: 0; }
 .kset-row-icon { display: grid; place-items: center; width: 16px; flex-shrink: 0; align-self: flex-start; margin-top: 2px; color: var(--ink-3); }
 .kset-row-text { display: grid; gap: 2px; flex: 1 1 240px; min-width: 0; }
-.kset-row-label { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kset-row-label { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kset-row-desc { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .kset-row-ctl { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
 .kset-ok { color: var(--ok, var(--st-done)); font-weight: 600; }
@@ -1442,7 +1442,7 @@ const SETTINGS_CSS = `
 /* notification matrix */
 .kset-matrix { width: 100%; border-collapse: collapse; }
 .kset-matrix th, .kset-matrix td { padding: 12px 16px; text-align: left; vertical-align: middle; }
-.kset-matrix thead th { padding-top: 10px; padding-bottom: 6px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kset-matrix thead th { padding-top: 10px; padding-bottom: 6px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kset-matrix thead th + th, .kset-matrix td { width: 72px; text-align: center; padding-left: 4px; padding-right: 4px; }
 .kset-matrix td:last-child, .kset-matrix thead th:last-child { padding-right: 12px; }
 .kset-matrix tbody tr { box-shadow: inset 0 1px 0 var(--hairline); }
@@ -1480,7 +1480,7 @@ const SETTINGS_CSS = `
 .kset-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
 .kset-field { min-width: 0; }
 .kset-field[data-span="2"] { grid-column: 1 / -1; }
-.kset-field > label { display: block; margin: 0 0 6px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kset-field > label { display: block; margin: 0 0 6px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kset-input {
   width: 100%; height: 40px; padding: 0 12px; border-radius: var(--r-md, 8px);
   border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface)); color: var(--ink);
@@ -1490,13 +1490,13 @@ const SETTINGS_CSS = `
 .kset-input::placeholder { color: var(--ink-4); opacity: 1; }
 .kset-input:disabled { background: var(--fill-1); color: var(--ink-3); -webkit-text-fill-color: var(--ink-3); opacity: 1; cursor: default; }
 .kset-input[aria-invalid="true"] { border-color: var(--signal, var(--prio-urgent)); }
-.kset-input-mono { font-family: var(--font-mono); letter-spacing: 0.08em; }
+.kset-input-mono { font-family: var(--font-code); letter-spacing: 0.08em; }
 .kset-input-wrap { position: relative; }
 .kset-input-wrap .kset-input:disabled { padding-right: 40px; }
 .kset-input-icon { position: absolute; right: 12px; top: 12px; color: var(--icon-quiet, var(--ink-4)); pointer-events: none; }
 .kset-reveal {
   position: absolute; right: 6px; top: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm, 6px);
-  background: transparent; color: var(--ink-3); cursor: pointer; font: 600 12px/16px var(--font-ui, var(--font-display));
+  background: transparent; color: var(--ink-3); cursor: pointer; font: 500 12px/16px var(--font-ui, var(--font-display));
 }
 .kset-reveal:hover { background: var(--fill-1); color: var(--ink); }
 .kset-hint { margin: 6px 0 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
@@ -1505,7 +1505,7 @@ const SETTINGS_CSS = `
 .kset-hint-icon { display: flex; align-items: flex-start; gap: 6px; }
 .kset-hint-icon > svg { flex-shrink: 0; margin-top: 1px; }
 .kset-err { margin: 12px 0 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--signal, var(--prio-urgent)); }
-.kset-done { display: flex; align-items: center; gap: 6px; margin: -4px 16px 12px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ok, var(--st-done)); }
+.kset-done { display: flex; align-items: center; gap: 6px; margin: -4px 16px 12px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ok, var(--st-done)); }
 
 /* inline panels (password form, confirmations) */
 .kset-panel { display: grid; gap: 16px; margin: 0 16px 16px; padding: 16px; border-radius: var(--r-md, 8px); background: var(--fill-1); }
@@ -1519,7 +1519,7 @@ const SETTINGS_CSS = `
 /* Developers › API reference: focus lands on its heading when it opens (no ring on a heading) */
 .kset-docs:focus, .kset-docs h2:focus { outline: none; }
 .kset-loading { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
-.kset-link { padding: 0; border: 0; background: transparent; cursor: pointer; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); text-decoration: underline; text-underline-offset: 2px; }
+.kset-link { padding: 0; border: 0; background: transparent; cursor: pointer; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); text-decoration: underline; text-underline-offset: 2px; }
 .kset .kbtn.kset-btn-signal { color: var(--signal, var(--prio-urgent)); }
 
 /* profile save bar */

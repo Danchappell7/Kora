@@ -35,15 +35,15 @@ export const BUSINESS_CSS = `
   .kwschip-col > .kwschip { padding-right: 2px; }
   .kwschip-col > .kwschip > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-.kallbiz { display: inline-flex; align-items: center; gap: 7px; height: var(--h-sm, 28px); padding: 0 10px 0 8px; border: 0; border-radius: 999px; cursor: pointer;
-  background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-2); font: 600 12px/16px var(--font-ui, var(--font-display)); white-space: nowrap;
+.kallbiz { display: inline-flex; align-items: center; gap: 7px; height: var(--h-sm, 28px); padding: 0 10px 0 8px; border: 0; border-radius: var(--r-sm, 8px); cursor: pointer;
+  background: none; box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink-2); font: 500 12px/16px var(--font-ui, var(--font-display)); white-space: nowrap;
   transition: background var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease), box-shadow var(--d-1, 90ms) var(--ease); }
-.kallbiz:hover { background: var(--fill-2); color: var(--ink); }
+.kallbiz:hover { background: var(--fill-1); color: var(--ink); }
 .kallbiz > svg { color: var(--icon-quiet, var(--ink-4)); }
 .kallbiz[aria-pressed="true"] { background: var(--bg-selected, var(--accent-dim)); box-shadow: inset 0 0 0 1px var(--accent-line, var(--accent)); color: var(--ink); }
 .kallbiz[aria-pressed="true"] > svg { color: var(--accent-text, var(--accent)); }
 .kallbiz-sw { position: relative; width: 22px; height: 12px; border-radius: 999px; background: var(--fill-3, var(--hairline-strong)); transition: background var(--d-1, 90ms) var(--ease); }
-.kallbiz-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--bg-raised, #fff); box-shadow: 0 1px 1px oklch(0.2 0.03 268 / 0.25); transition: transform var(--d-2, 160ms) var(--ease); }
+.kallbiz-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--bg-raised, #fff); box-shadow: 0 1px 1px oklch(0.2 0.006 265 / 0.25); transition: transform var(--d-2, 160ms) var(--ease); }
 .kallbiz[aria-pressed="true"] .kallbiz-sw { background: var(--accent-fill, var(--accent)); }
 .kallbiz[aria-pressed="true"] .kallbiz-sw::after { transform: translateX(10px); }
 @media (max-width: 859px) { .kallbiz { height: 32px; } }
@@ -53,12 +53,12 @@ export const BUSINESS_CSS = `
 .kbizlead { display: flex; flex-direction: column; gap: 4px; margin: 14px 0 0; max-width: 760px; }
 .kbizlead-lead { margin: 0; font: 400 15px/24px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
 .kbizlead-lead > .kwsmark { margin-right: 7px; vertical-align: -3px; }
-.kbizlead-lead b { font-weight: 600; color: var(--ink); }
+.kbizlead-lead b { font-weight: 500; color: var(--ink); }
 .kbizlead-task { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--accent-text, var(--accent)); cursor: pointer; text-align: left;
   text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 2px; }
 .kbizlead-task:hover { text-decoration-style: solid; }
 .kbizlead-all { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; white-space: nowrap;
-  font: 600 14px/24px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); border-radius: 4px; vertical-align: baseline; }
+  font: 500 14px/24px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); border-radius: 4px; vertical-align: baseline; }
 .kbizlead-all:hover { text-decoration: underline; text-underline-offset: 3px; }
 .kbizlead-all > svg { align-self: center; }
 .kbizlead-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }

@@ -294,7 +294,7 @@ export function ReportsView({ tasks, projects, members = [], onOpen, ...nav }: {
               label="Tasks created and completed per week, Monday to Sunday; the last week is this week so far"
               series={[
                 { label: "Created", color: "var(--ink-3)", values: report.created },
-                { label: "Completed", color: "var(--accent)", values: report.completed, grad: true },
+                { label: "Completed", color: "var(--accent)", values: report.completed, lead: true },
               ]} />
           </InsightsCard>
 
@@ -306,7 +306,7 @@ export function ReportsView({ tasks, projects, members = [], onOpen, ...nav }: {
               label="Cumulative tasks created and completed"
               series={[
                 { label: "Scope", color: "var(--ink-3)", values: report.cumCreated },
-                { label: "Completed", color: "var(--accent)", values: report.cumCompleted, grad: true },
+                { label: "Completed", color: "var(--accent)", values: report.cumCompleted, lead: true },
               ]} />
           </InsightsCard>
 
@@ -380,7 +380,7 @@ export function ReportsView({ tasks, projects, members = [], onOpen, ...nav }: {
                         <td>
                           <span className="kin-td-meter">
                             <span aria-hidden="true" style={{ position: "relative", width: 48, height: 4, borderRadius: 999, background: "var(--track, var(--surface-2))", overflow: "hidden" }}>
-                              <span style={{ position: "absolute", inset: 0, width: `${p.completion}%`, borderRadius: 999, background: "var(--grad, linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%))" }} />
+                              <span style={{ position: "absolute", inset: 0, width: `${p.completion}%`, borderRadius: 999, background: "var(--accent)" }} />
                             </span>
                             <span style={{ minWidth: 32, color: "var(--ink-2)" }}>{p.completion}%</span>
                           </span>

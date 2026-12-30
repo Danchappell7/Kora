@@ -104,9 +104,18 @@ function accentInline(accent: (typeof ACCENTS)[number]["id"]): Record<string, st
 
 const TEXT_STATUS = ["--st-todo", "--st-progress", "--st-review", "--st-blocked", "--st-done", "--prio-low", "--prio-medium", "--prio-high", "--prio-urgent", "--signal", "--warn", "--ok"];
 const STATUS_FILLS = ["--st-todo-fill", "--st-progress-fill", "--st-review-fill", "--st-blocked-fill", "--st-done-fill", "--warn-fill"];
-/** the colour stops of a gradient token, e.g. the three oklch() stops of --grad-action */
-const stops = (gradient: string) => gradient.match(/(oklch\([^)]*\)|#[0-9a-f]{3,6}\b)/gi) ?? [];
-const WHITE = parseColor("#fff")!;
+/** The one colour of a token that's still written as a gradient (--grad and its like: a name kept from the
+ *  look before). Throws if its ends differ: Kanbo's purple is plain. */
+function plain(gradient: string): RGBA {
+  const inside = gradient.match(/^linear-gradient\((.*)\)$/)?.[1] ?? "", ends: string[] = [""];
+  let depth = 0;
+  for (const ch of inside) {
+    if (ch === "(") depth++; else if (ch === ")") depth--;
+    if (ch === "," && !depth) ends.push(""); else ends[ends.length - 1] += ch;
+  }
+  if (ends.length !== 2 || ends[0].trim() !== ends[1].trim()) throw new Error("not one plain colour: " + gradient);
+  return color(ends[0].trim());
+}
 const TAG_PALETTE = ["oklch(0.74 0.16 305)", "oklch(0.74 0.14 230)", "oklch(0.75 0.13 155)", "oklch(0.78 0.15 70)", "oklch(0.66 0.2 20)", "oklch(0.7 0.02 240)", "oklch(0.78 0.1 45)"];
 
 describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
@@ -170,16 +179,19 @@ describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
     for (const a of ACCENTS) expect(worst(tok("--accent", tokens(theme, accentInline(a.id))), bgs), a.id).toBeGreaterThanOrEqual(3);
   });
 
-  it("gradient text (--grad-text, Today's focus phrase) is ≥ 4.5:1 at every stop on every surface", () => {
-    const ss = stops(resolve("var(--grad-text)", t));
-    expect(ss).toHaveLength(3);
-    for (const c of ss) expect(worst(color(c), bgs), c).toBeGreaterThanOrEqual(4.5);
+  it("Today's focus phrase (--grad-text) is one plain colour, ≥ 4.5:1 on every surface, for every accent", () => {
+    for (const a of ACCENTS) expect(worst(plain(resolve("var(--grad-text)", tokens(theme, accentInline(a.id)))), bgs), a.id).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("brand gradient marks (--grad: meters, rings, the AI mark) are ≥ 3:1 on the canvas", () => {
-    const marks = stops(resolve("var(--grad)", t));
-    expect(marks).toHaveLength(3);
-    for (const c of marks) expect(contrast(color(c), bgs.canvas), c).toBeGreaterThanOrEqual(3);
+  it("meters and bars (--grad) are one plain colour, ≥ 3:1 on every surface, for every accent", () => {
+    for (const a of ACCENTS) expect(worst(plain(resolve("var(--grad)", tokens(theme, accentInline(a.id)))), bgs), a.id).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the page's one big action (--grad-action, and under the pointer) is plain, and its words read ≥ 4.5:1, for every accent", () => {
+    for (const a of ACCENTS) for (const name of ["--grad-action", "--grad-action-hover"]) {
+      const ta = tokens(theme, accentInline(a.id));
+      expect(contrast(tok("--on-accent", ta), plain(resolve(`var(${name})`, ta))), `${a.id} ${name}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("pill text reads on its tint (and its hover tint) on every surface — sidebar, lanes and wells too — for every tone and accent", () => {
@@ -208,10 +220,15 @@ describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
       pressed: over(tok("--fill-2", t), bgs.canvas),
       selected: over(tok("--bg-selected", t), bgs.canvas),
       "sidebar hover": over(tok("--fill-1", t), bgs.panel),
-      "sidebar active": bgs[theme === "dark" ? "well" : "card"],
     };
     for (const n of ["--ink-3", "--ink-4"]) expect(worst(tok(n, t), rows), n).toBeGreaterThanOrEqual(4.5);
     expect(worst(tok("--accent-text", t), rows), "accent text").toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("the sidebar row you're on (a flat grey, both sidebars): its name, its count and the red count read, and its icon shows", () => {
+    const row = over(tok("--fill-2", t), bgs.panel);
+    for (const n of ["--ink", "--ink-3", "--signal"]) expect(contrast(tok(n, t), row), n).toBeGreaterThanOrEqual(4.5);
+    for (const a of ACCENTS) expect(contrast(tok("--accent-text", tokens(theme, accentInline(a.id))), row), a.id).toBeGreaterThanOrEqual(3);
   });
 
   it("tooltips (--bg on --ink) and avatar initials read clearly", () => {
@@ -306,14 +323,6 @@ describe("accent model (appearance.ts ↔ kanbo.css)", () => {
   it("teal, green and amber carry deep ink in dark; every accent keeps white text in light", () => {
     for (const id of ["teal", "green", "amber"] as const) expect(accentTheme(id, "dark").ink).toBe("dark");
     for (const a of ACCENTS) expect(accentTheme(a.id, "light").ink).toBe("light");
-  });
-
-  it("white text on the hero gradient (--grad-action and its hover) ≥ 4.5:1 at every stop", () => {
-    for (const name of ["--grad-action", "--grad-action-hover"]) {
-      const ss = stops(resolve(`var(${name})`, tokens("light")));
-      expect(ss, name).toHaveLength(3);
-      for (const c of ss) expect(contrast(WHITE, color(c)), `${name} ${c}`).toBeGreaterThanOrEqual(4.5);
-    }
   });
 
   it("switching back to violet clears every inline accent override", () => {

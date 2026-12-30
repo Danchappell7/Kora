@@ -15,9 +15,9 @@
 .kapv-badge-text { min-width: 0; margin-block: -2px; padding-block: 2px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 
 /* ---------- people ---------- */
-.kapv-av { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; font: 600 11px/1 var(--font-ui, var(--font-display)); color: var(--ink-2); background: var(--surface-2, var(--fill-2)); box-shadow: 0 0 0 1.5px var(--bg); }
+.kapv-av { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; font: 500 11px/1 var(--font-ui, var(--font-display)); color: var(--ink-2); background: var(--surface-2, var(--fill-2)); box-shadow: 0 0 0 1.5px var(--bg); }
 .kapv-av[data-kind="avatar"] { background: none; box-shadow: none; }
-.kapv-guest { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px; flex-shrink: 0; font: 600 11px/1 var(--font-ui, var(--font-display)); color: var(--ink-3); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); }
+.kapv-guest { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px; flex-shrink: 0; font: 500 11px/1 var(--font-ui, var(--font-display)); color: var(--ink-3); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); }
 
 /* ---------- panel ---------- */
 .kapv-start { margin-top: 12px; }
@@ -56,7 +56,7 @@ a.kapv-file:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .kapv-rev { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 32px; }
 .kapv-rev-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kapv-rev-name > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kapv-dec { display: inline-flex; align-items: center; gap: 4px; justify-self: end; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); white-space: nowrap; }
+.kapv-dec { display: inline-flex; align-items: center; gap: 4px; justify-self: end; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); white-space: nowrap; }
 .kapv-dec[data-decision="approved"] { color: var(--ok); }
 .kapv-dec[data-decision="changes_requested"] { color: var(--warn); }
 .kapv-dec[data-decision="none"] { font-weight: 500; color: var(--ink-3); }
@@ -85,7 +85,7 @@ a.kapv-file:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .kapv-count[data-over="true"] { color: var(--signal, var(--st-blocked)); }
 
 .kapv-older { margin-top: 6px; }
-.kapv-more { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 2px 0 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: none; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); cursor: pointer; }
+.kapv-more { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 2px 0 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: none; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); cursor: pointer; }
 .kapv-more:hover { background: var(--fill-1); color: var(--ink-2); }
 .kapv-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .kapv-more > svg { transition: transform var(--d-1, 90ms) var(--ease); }
@@ -94,10 +94,10 @@ a.kapv-file:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 /* the request form */
 .kapv-form { display: grid; gap: 14px; margin-top: 6px; padding: 14px; border-radius: var(--r-md, 8px); background: var(--bg-deep); box-shadow: inset 0 0 0 1px var(--hairline); }
 .kapv-field { display: grid; gap: 6px; min-width: 0; border: 0; margin: 0; padding: 0; }
-.kapv-label { margin: 0; padding: 0; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kapv-label { margin: 0; padding: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kapv-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .kapv-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.kapv-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 2px 0 3px; border-radius: 999px; background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--hairline-strong); font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kapv-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 2px 0 3px; border-radius: var(--r-sm, 8px); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--hairline-strong); font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kapv-chip > span:not(.kapv-av):not(.kapv-guest) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kapv-chip .kibtn { width: 22px; height: 22px; min-width: 22px; border-radius: 50%; }
 .kapv-add { height: 28px; }

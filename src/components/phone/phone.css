@@ -57,7 +57,7 @@
 }
 .kph-back:hover, .kph-back:active { background: var(--tv-hover); }
 .kph-list { display: grid; gap: 2px; margin: -8px -8px 0; }
-.kph-list .ktv-act[aria-pressed="true"] { font-weight: 600; }
+.kph-list .ktv-act[aria-pressed="true"] { font-weight: 500; }
 .kph-grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ktv-act > .kph-tick { color: var(--accent-text, var(--accent)); }
 .kph-none {

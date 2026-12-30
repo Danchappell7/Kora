@@ -1,9 +1,8 @@
 /* ============================================================
    KANBO — Deep Work focus mode (full-screen takeover).
-   One ring, one number, one task. The ring fills with the brand
-   gradient as the block runs (focus is one of the gradient's five
-   uses); the page behind is the canvas at 96%, never blurred, and
-   opaque behind the timer itself.
+   One ring, one number, one task. The ring fills with purple as
+   the block runs; the page behind is the canvas at 96%, never blurred,
+   and opaque behind the timer itself.
    ============================================================ */
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Icon, IconButton, SectionLabel, StatusGlyph } from "../primitives";
@@ -23,7 +22,7 @@ const FOCUS_CSS = `
     color-mix(in oklch, var(--bg) 96%, transparent);
   --kf-ui: var(--font-ui, var(--font-display)); }
 .kfocus-top { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 56px; padding: 12px var(--gutter, 32px); }
-.kfocus-label { display: inline-flex; align-items: center; gap: 8px; font: 600 12px/16px var(--kf-ui); color: var(--ink-3); }
+.kfocus-label { display: inline-flex; align-items: center; gap: 8px; font: 500 12px/16px var(--kf-ui); color: var(--ink-3); }
 .kfocus-label svg { color: var(--accent-text, var(--accent)); }
 .kfocus-today { margin-left: auto; font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .kfocus-today[data-flash="true"] { color: var(--accent-text, var(--accent)); }
@@ -33,7 +32,7 @@ const FOCUS_CSS = `
 .kfocus-ring-arc { transition: stroke-dashoffset 1s linear; }
 .kfocus-read { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
 .kfocus-time { font: 500 40px/44px var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--ink); }
-.kfocus-state { margin-top: 8px; font: 600 12px/16px var(--kf-ui); color: var(--ink-3); }
+.kfocus-state { margin-top: 8px; font: 500 12px/16px var(--kf-ui); color: var(--ink-3); }
 .kfocus-state[data-live="true"] { color: var(--accent-text, var(--accent)); }
 .kfocus-task { display: inline-flex; align-items: center; gap: 10px; max-width: min(560px, calc(100vw - 48px)); padding: 6px 12px; margin: 0;
   border: 0; border-radius: var(--r-md, 8px); background: transparent; cursor: pointer; color: var(--ink); text-align: left; }
@@ -144,16 +143,9 @@ export function FocusMode({ focus, tasks, onClose, onOpenTask }: {
       <div className="kfocus-centre">
         <div className="kfocus-ring">
           <svg aria-hidden="true" viewBox={`0 0 ${size} ${size}`}>
-            <defs>
-              <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="var(--brand-blue, #5B7CFA)" />
-                <stop offset="0.52" stopColor="var(--brand-violet, #8B5CF6)" />
-                <stop offset="1" stopColor="var(--brand-magenta, #C24BE0)" />
-              </linearGradient>
-            </defs>
             <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track, var(--surface-2))" strokeWidth={stroke} />
             <circle className="kfocus-ring-arc" cx={size / 2} cy={size / 2} r={r} fill="none"
-              stroke={onBreak ? "var(--st-progress-fill, var(--st-progress))" : `url(#${gid})`} strokeWidth={stroke} strokeLinecap="round"
+              stroke={onBreak ? "var(--st-progress-fill, var(--st-progress))" : "var(--accent)"} strokeWidth={stroke} strokeLinecap="round"
               strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} style={reduceMotion ? { transition: "none" } : undefined} />
           </svg>
           <div className="kfocus-read">

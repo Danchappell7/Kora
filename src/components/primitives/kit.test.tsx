@@ -332,14 +332,12 @@ describe("DateChip", () => {
 });
 
 describe("AiMark", () => {
-  it("gives every instance its own gradient id (no black blocks)", () => {
+  it("is one plain colour, its wrapper's (the accent), with no gradient", () => {
     const { container } = render(<><AiMark /><AiMark size={16} thinking /></>);
-    const grads = Array.from(container.querySelectorAll("linearGradient"));
-    expect(grads).toHaveLength(2);
-    expect(grads[0].id).not.toBe(grads[1].id);
-    container.querySelectorAll("svg").forEach((svg, i) => {
-      svg.querySelectorAll("rect").forEach((r) => expect(r.getAttribute("fill")).toBe(`url(#${grads[i].id})`));
-    });
+    expect(container.querySelector("linearGradient")).toBeNull();
+    const bars = [...container.querySelectorAll(".kaimark-wrap > svg rect")];
+    expect(bars).toHaveLength(6);
+    for (const bar of bars) expect(bar).toHaveAttribute("fill", "currentColor");
   });
 
   it("is decorative unless titled", () => {
@@ -540,17 +538,16 @@ describe("Pill", () => {
 });
 
 describe("ProgressRing", () => {
-  it("is a named progressbar drawing the done share from twelve o'clock in the gradient", () => {
-    const { container } = render(<><ProgressRing value={25} label="Launch progress" /><ProgressRing value={0} label="Empty" /></>);
+  it("is a named progressbar drawing the done share from twelve o'clock in the accent", () => {
+    render(<><ProgressRing value={25} label="Launch progress" /><ProgressRing value={0} label="Empty" /></>);
     const ring = screen.getByRole("progressbar", { name: "Launch progress" });
     expect(ring).toHaveAttribute("aria-valuenow", "25");
     const arcs = ring.querySelectorAll("circle");
     expect(arcs).toHaveLength(2);
-    expect(arcs[1].getAttribute("stroke")).toMatch(/^url\(#kring/);
+    expect(arcs[1]).toHaveAttribute("stroke", "var(--accent)");
     expect(arcs[1].getAttribute("stroke-dasharray")).toBe("11.78 47.12");
     // nothing done: just the track
     expect(screen.getByRole("progressbar", { name: "Empty" }).querySelectorAll("circle")).toHaveLength(1);
-    expect(container.querySelectorAll("linearGradient")[0].id).not.toBe(container.querySelectorAll("linearGradient")[1].id);
   });
 });
 

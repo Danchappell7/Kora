@@ -16,7 +16,7 @@
 .kcs-offline { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 6px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-deep); color: var(--warn); font-size: 12px; line-height: 16px; text-align: center; }
 .kcs-setup { color: var(--ink-2); }
 .kcs-setup > svg { flex-shrink: 0; color: var(--warn); }
-.kcs-setup a, .kcs-setup button { color: var(--accent-text, var(--accent)); font: 600 12px/16px var(--font-ui, var(--font-display)); text-decoration: underline; text-underline-offset: 2px; }
+.kcs-setup a, .kcs-setup button { color: var(--accent-text, var(--accent)); font: 500 12px/16px var(--font-ui, var(--font-display)); text-decoration: underline; text-underline-offset: 2px; }
 .kcs-setup button { flex-shrink: 0; padding: 4px 6px; border: 0; border-radius: var(--r-xs, 4px); background: transparent; cursor: pointer; }
 @media (pointer: coarse) { .kcs-setup button { min-height: 44px; } }
 
@@ -31,7 +31,7 @@
 .kcs-ws-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 8px; border: 0; border-radius: var(--r-md, 8px); background: transparent; color: var(--ink); cursor: pointer; text-align: left; font: inherit; }
 .kcs-ws-btn:hover, .kcs-ws-btn[aria-expanded="true"] { background: var(--fill-1); }
 .kcs-ws-btn > svg { flex-shrink: 0; color: var(--ink-3); }
-.kcs-ws-mark { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--r-sm, 6px); object-fit: cover; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 600 12px/1 var(--font-head); }
+.kcs-ws-mark { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--r-sm, 6px); object-fit: cover; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 500 12px/1 var(--font-head); }
 .kcs-ws-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .kcs-ws-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13px; line-height: 16px; }
 .kcs-ws-name span { color: var(--ink-3); font-size: 11px; line-height: 14px; }
@@ -46,18 +46,18 @@
 .kcs-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 16px; scrollbar-width: thin; }
 .kcs-sec { margin-top: 12px; }
 .kcs-sec-head { display: flex; align-items: center; height: 28px; padding: 0 4px 0 0; }
-.kcs-sec-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink-3); cursor: pointer; text-align: left; font: 600 12px/16px var(--font-ui, var(--font-display)); }
+.kcs-sec-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink-3); cursor: pointer; text-align: left; font: 500 12px/16px var(--font-ui, var(--font-display)); }
 .kcs-sec-toggle:hover { color: var(--ink); }
 .kcs-sec-toggle > svg { opacity: 0; transition: opacity var(--d-1, 90ms) var(--ease); }
 .kcs-sec-toggle:hover > svg, .kcs-sec-toggle:focus-visible > svg, .kcs-sec-toggle[aria-expanded="false"] > svg { opacity: 1; }
 .kcs-sec-body { display: flex; flex-direction: column; gap: 1px; }
 .kcs-item { position: relative; display: flex; align-items: center; border-radius: var(--r-sm, 6px); }
-.kcs-link { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink-2); text-decoration: none; text-align: left; cursor: pointer; font: 500 13px/20px var(--font-ui, var(--font-display)); transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease); }
+.kcs-link { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink); text-decoration: none; text-align: left; cursor: pointer; font: 500 13px/20px var(--font-ui, var(--font-display)); transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease); }
 .kcs-link:hover { background: var(--fill-1); color: var(--ink); }
-.kcs-link[aria-current="page"] { background: var(--surface-raised); color: var(--ink); font-weight: 600; box-shadow: var(--e1); }
+.kcs-link[aria-current="page"] { background: var(--fill-2); }
 .kcs-link[data-nested] { padding-left: 32px; }
-.kcs-link-ico { display: grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; color: var(--icon-quiet); }
-.kcs-link:hover .kcs-link-ico { color: var(--ink-3); }
+.kcs-link-ico { display: grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; color: var(--ink-3); }
+.kcs-link:hover .kcs-link-ico { color: var(--ink-2); }
 .kcs-link[aria-current="page"] .kcs-link-ico { color: var(--accent-text, var(--accent)); }
 .kcs-link-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kcs-link-chev { flex-shrink: 0; color: var(--ink-3); }
@@ -117,10 +117,10 @@ body:has(.kcs-side):has([data-kpop]) .ktoasts { z-index: 1099; }
 /* ---- phone ---- */
 .kcs-bar { flex-shrink: 0; display: flex; align-items: stretch; padding: 0 4px env(safe-area-inset-bottom, 0px); background: var(--bg-deep); box-shadow: inset 0 1px 0 var(--hairline); }
 .kcs-slot { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; padding: 0; border: 0; background: transparent; color: var(--ink-3); text-decoration: none; cursor: pointer; font: 500 11px/16px var(--font-ui, var(--font-display)); -webkit-tap-highlight-color: transparent; }
-.kcs-slot[aria-current="page"] { color: var(--accent-text, var(--accent)); font-weight: 600; }
+.kcs-slot[aria-current="page"] { color: var(--accent-text, var(--accent)); }
 .kcs-slot:focus-visible { outline-offset: -4px; }
 .kcs-slot-ico { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
-.kcs-slot-badge { position: absolute; top: -5px; left: 14px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 500 11px/1 var(--font-mono); box-shadow: 0 0 0 2px var(--bg-deep); }
+.kcs-slot-badge { position: absolute; top: -5px; left: 14px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg-deep); }
 .kcs-slot-plus { display: grid; place-items: center; width: 48px; height: 40px; border-radius: var(--r-md, 8px); background: var(--accent-fill, var(--accent)); color: var(--on-accent); }
 .kcs-drawer-layer { position: fixed; inset: 0; z-index: var(--z-panel, 60); }
 .kcs-drawer-scrim { position: absolute; inset: 0; background: var(--scrim); animation: kcs-fade 160ms var(--ease); }
@@ -189,13 +189,13 @@ body:has(.kcs) .ktoggle-switch[aria-checked="false"] .ktoggle-thumb { background
 .kcs-pal-close { display: none; }
 .kcs-pal-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
 .kcs-pal-group + .kcs-pal-group { margin-top: 4px; }
-.kcs-pal-heading { display: flex; align-items: center; height: 32px; padding: 4px 12px 0; overflow: hidden; color: var(--ink-3); font: 600 12px/16px var(--font-ui, var(--font-display)); white-space: nowrap; }
+.kcs-pal-heading { display: flex; align-items: center; height: 32px; padding: 4px 12px 0; overflow: hidden; color: var(--ink-3); font: 500 12px/16px var(--font-ui, var(--font-display)); white-space: nowrap; }
 .kcs-pal-opt { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px; border-radius: var(--r-sm, 6px); color: var(--ink); cursor: pointer; }
-.kcs-pal-opt[aria-selected="true"] { background: var(--fill-2); box-shadow: inset 2px 0 0 var(--accent); }
+.kcs-pal-opt[aria-selected="true"] { background: var(--fill-2); }
 .kcs-pal-ico { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; color: var(--icon-quiet); }
 .kcs-pal-opt[aria-selected="true"] .kcs-pal-ico { color: var(--ink-2); }
 .kcs-pal-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kcs-pal-label b { font-weight: 600; color: var(--accent-text, var(--accent)); }
+.kcs-pal-label b { font-weight: 500; color: var(--accent-text, var(--accent)); }
 .kcs-pal-crumb { color: var(--ink-3); }
 .kcs-pal-hit { border-radius: 3px; background: var(--accent-tint, var(--accent-dim)); color: inherit; font-weight: 600; }
 .kcs-pal-meta { flex-shrink: 1; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: 12px; line-height: 16px; }
@@ -227,7 +227,7 @@ body:has(.kcs) .ktoggle-switch[aria-checked="false"] .ktoggle-thumb { background
 .kcs-keys { columns: 2 300px; column-gap: 40px; }
 .kcs-drawer-layer .kcs-search kbd { display: none; }
 .kcs-keys-group { break-inside: avoid; margin-bottom: 20px; }
-.kcs-keys-group h3 { margin: 0 0 4px; color: var(--ink-3); font: 600 12px/20px var(--font-ui, var(--font-display)); }
+.kcs-keys-group h3 { margin: 0 0 4px; color: var(--ink-3); font: 500 12px/20px var(--font-ui, var(--font-display)); }
 .kcs-keys-group dl { margin: 0; }
 .kcs-keys-group dl > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; border-bottom: 1px solid var(--hairline); }
 .kcs-keys-group dt { min-width: 0; font-size: 13px; line-height: 18px; }
@@ -238,7 +238,7 @@ body:has(.kcs) .ktoggle-switch[aria-checked="false"] .ktoggle-thumb { background
 /* ---- instead of the CRM ---- */
 .kcs-notice { position: relative; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px; background: var(--bg); color: var(--ink); }
 .kcs-notice-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.kcs-notice-in code { font: 500 12px/18px var(--font-mono); }
+.kcs-notice-in code { font: 500 12px/18px var(--font-code); }
 .kcs-notice-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .kcs-notice-back { min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink-3); cursor: pointer; font: 500 13px/20px var(--font-ui, var(--font-display)); }
 .kcs-notice-back:hover { color: var(--ink); text-decoration: underline; }

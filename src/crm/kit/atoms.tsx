@@ -143,12 +143,14 @@ export function OptionPill({ option, size = "sm", dot, onRemove }: OptionPillPro
 export function ObjectIcon({ icon, color, size = 20 }: ObjectIconProps) {
   return <span className="kck-obj" data-c={color} aria-hidden="true" style={{ width: size, height: size, borderRadius: Math.round(size * 0.25) }}><AnyIcon name={icon} size={Math.round(size * 0.65)} /></span>;
 }
+/** The word, and a mark to spot it by: a ring (none, very weak), a dot (weak, good, strong) or a bolt (very strong). */
 export function StrengthMeter({ value, label = true }: StrengthMeterProps) {
   const v = Math.max(0, Math.min(5, Math.round(value ?? 0))) as 0 | 1 | 2 | 3 | 4 | 5;
   return (
     <span className="kck-strength" data-v={v} role="img" aria-label={`Connection: ${STRENGTH_LABELS[v].toLowerCase()}`} title={label ? undefined : STRENGTH_LABELS[v]}>
-      <svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((n) => <rect key={n} x={(n - 1) * 4} y={12 - n * 2.2} width="2.75" height={n * 2.2 + 1.5} rx="1.2" data-on={n <= v || undefined} />)}
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        {v === 5 ? <path d="M6.9 .8 2.3 6.9h2.9l-.7 4.3 4.9-6.3H6.4z" fill="currentColor" stroke="currentColor" strokeWidth=".6" strokeLinejoin="round" />
+          : <circle cx="6" cy="6" r={v < 2 ? 3.25 : 4} fill={v < 2 ? "none" : "currentColor"} stroke={v < 2 ? "currentColor" : "none"} strokeWidth="1.5" />}
       </svg>
       {label && <span aria-hidden="true">{STRENGTH_LABELS[v]}</span>}
     </span>

@@ -46,7 +46,7 @@
 .kgsi-hint strong { color: var(--ink-2); font-weight: 600; }
 .kgsi-link {
   display: inline; padding: 0; border: 0; background: none; cursor: pointer;
-  font: 600 12px/18px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent));
+  font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent));
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px;
 }
 .kgsi-link:hover { text-decoration-thickness: 2px; }
@@ -56,7 +56,7 @@
 .kgsi-about > summary {
   display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-md, 8px);
   list-style: none; cursor: pointer; user-select: none;
-  font: 600 12.5px/18px var(--font-ui, var(--font-display)); color: var(--ink-2);
+  font: 500 12.5px/18px var(--font-ui, var(--font-display)); color: var(--ink-2);
 }
 .kgsi-about > summary::-webkit-details-marker { display: none; }
 .kgsi-about > summary:hover { color: var(--ink); }

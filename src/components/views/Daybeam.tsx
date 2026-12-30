@@ -1,7 +1,7 @@
 /* ============================================================
    KANBO — the Daybeam: the shape of the whole day in one 10px bar.
    Meetings in quiet ink, planned work in its project's colour, Kanbo's
-   suggestions as dashed accent, the past dimmed, and a gradient dot
+   suggestions as dashed accent, the past dimmed, and a purple dot
    for now. Decorative for pointer users (each segment has a tooltip);
    one summary label for everyone else. While a task is dragged over
    it, the beam is a drop target too (Today's canvas does the maths:
@@ -39,7 +39,7 @@ const BEAM_CSS = `
 .kbeam-past { position: absolute; top: 0; bottom: 0; left: 0; background: var(--bg); opacity: 0.4; pointer-events: none; }
 .kbeam-now { position: absolute; top: 0; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--accent); pointer-events: none; }
 .kbeam-now::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
-  background: var(--grad, linear-gradient(90deg, #5B7CFA, #8B5CF6 52%, #C24BE0)); box-shadow: 0 0 0 1.5px var(--bg); }
+  background: var(--accent); box-shadow: 0 0 0 1.5px var(--bg); }
 /* a task held over the beam: where it would land */
 .kbeam[data-drop="true"] .kbeam-track { box-shadow: 0 0 0 1.5px var(--accent-line, color-mix(in oklch, var(--accent) 45%, transparent)); }
 .kbeam-drop { position: absolute; top: 1px; bottom: 1px; z-index: 1; border-radius: 3px; pointer-events: none;

@@ -45,11 +45,11 @@ const HEADER_CSS = `
 .kph-leading { display: inline-flex; align-items: center; flex-shrink: 0; }
 .kph .kph-title {
   flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-wrap: nowrap;
-  font: 600 20px/28px var(--font-head); letter-spacing: -0.012em; color: var(--ink);
+  font: 600 16px/24px var(--font-head); letter-spacing: -0.014em; color: var(--ink);
 }
 /* the title keeps its room and a long meta gives way (it starts from zero and
    takes what's left) */
-.kph-meta { flex: 1 1 0%; min-width: 0; padding-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.kph-meta { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 13px/20px var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 /* The page's h1 outranks its add-on (status, progress, people). Beside one,
    the title block keeps its natural width, capped at the whole heading, and
    the add-on has what's left: so when the row runs short the add-on gives up
@@ -66,14 +66,14 @@ const HEADER_CSS = `
 .kph-aux + .kph-end { margin-left: 0; }
 .kph-sep { flex-shrink: 0; width: 1px; height: 16px; margin-left: 4px; background: var(--hairline-strong); }
 
-/* Search or ask Kanbo: a quiet 240px field that opens the palette */
+/* Search or ask Kanbo: a plain 240px field that opens the palette */
 .kph-search {
   display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; width: 240px; height: var(--h-md, 32px); padding: 0 6px 0 10px;
-  border: 0; border-radius: var(--r-sm, 6px); background: var(--fill-1); color: var(--ink-4); cursor: pointer; text-align: left;
-  font: 500 13px/20px var(--font-ui, var(--font-display));
-  transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
+  border: 0; border-radius: var(--r-sm, 6px); background: var(--field-bg); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink-4); cursor: pointer; text-align: left;
+  font: 400 13px/20px var(--font-ui, var(--font-display));
+  transition: box-shadow var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
-.kph-search:hover { background: var(--fill-2); color: var(--ink-3); }
+.kph-search:hover { box-shadow: inset 0 0 0 1px var(--field-border-hover); color: var(--ink-3); }
 .kph-search > svg { color: var(--icon-quiet, var(--ink-4)); }
 .kph-search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kph .kph-search-ico { display: none; }
@@ -121,11 +121,11 @@ ${compactCreate("@container kph (max-width: 479px)", ".kph")}
   ${foldSearch("@media (max-width: 1023px)", ".kph")}
 }
 
-/* momentum: 2px, the day's done share in the brand gradient */
+/* momentum: 2px, the day's done share in the accent */
 .kph-momentum { position: relative; height: 2px; overflow: hidden; background: var(--fill-1); }
 .kph-momentum-fill {
   position: absolute; inset: 0 auto 0 0; max-width: 100%; border-radius: 0 2px 2px 0;
-  background: var(--grad, linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%));
+  background: var(--accent);
   transition: width var(--d-3, 240ms) var(--ease);
 }
 .kph-tabs > .ktabs { padding: 0 var(--gutter, 32px); }
@@ -148,8 +148,8 @@ ${compactCreate("@container kph (max-width: 479px)", ".kph")}
 .kph[data-mobile][data-stuck="true"] { margin-bottom: 8px; }
 .kph[data-mobile] > .kph-row { height: 52px; gap: 10px; padding: 0 16px; transition: height var(--d-2, 160ms) var(--ease); }
 .kph[data-mobile] .kph-lead { gap: 10px; }
-.kph[data-mobile] .kph-title { font-size: 18px; line-height: 24px; letter-spacing: -0.01em; transition: font-size var(--d-2, 160ms) var(--ease); }
-.kph[data-mobile] .kph-meta { padding-top: 1px; font-size: 11px; }
+.kph[data-mobile] .kph-title { font-size: 17px; line-height: 24px; transition: font-size var(--d-2, 160ms) var(--ease); }
+.kph[data-mobile] .kph-meta { font-size: 12px; }
 .kph[data-mobile][data-stuck="true"] > .kph-row { height: 44px; }
 .kph[data-mobile][data-stuck="true"] .kph-title { font-size: 16px; }
 .kph[data-mobile] .kph-end { gap: 4px; margin-right: -6px; }
@@ -175,7 +175,7 @@ ${compactCreate("@container kph (max-width: 479px)", ".kph")}
 /* ---- a project page: its identity header ----
    The cover band (140px) runs behind the header row; the 64px tile overlaps
    its bottom edge, half on and half off, ringed in the page colour; the name
-   (Sora 28), actions and meta line sit beside the tile, under the band. No
+   (24px), actions and meta line sit beside the tile, under the band. No
    words ever sit on the cover itself: the row's controls on it are opaque. */
 .kph-hero { position: relative; }
 .kph-hero > .kph-cover { position: absolute; top: 0; left: 0; right: 0; }
@@ -186,7 +186,7 @@ ${compactCreate("@container kph (max-width: 479px)", ".kph")}
   padding: 6px var(--gutter, 32px) 10px calc(var(--gutter, 32px) + 80px);
 }
 .kph-hero-line { display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 36px; }
-.kph[data-hero] .kph-hero-line .kph-title { font: 600 28px/36px var(--font-head); letter-spacing: -0.022em; }
+.kph[data-hero] .kph-hero-line .kph-title { font: 600 24px/32px var(--font-head); letter-spacing: -0.019em; }
 .kph-hero-line > .kph-actions { margin-left: auto; }
 .kph-hero-meta { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 28px; overflow: hidden; }
 .kph-hero-meta > .kph-meta { flex: 0 1 auto; padding-top: 0; }
@@ -194,7 +194,7 @@ ${compactCreate("@container kph (max-width: 479px)", ".kph")}
 .kph-crumb {
   display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; height: 28px; padding: 0 10px 0 4px;
   border-radius: var(--r-sm, 6px); background: var(--surface-raised); box-shadow: var(--e1);
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); text-decoration: none;
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); text-decoration: none;
   transition: color var(--d-1, 90ms) var(--ease), background var(--d-1, 90ms) var(--ease);
 }
 .kph-crumb > svg { color: var(--icon-quiet, var(--ink-4)); }

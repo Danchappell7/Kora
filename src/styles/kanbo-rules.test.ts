@@ -75,8 +75,7 @@ describe("progress tracks", () => {
   it("--track is declared in both themes and light tracks use it", () => {
     const light = css.match(/:root, \[data-theme="light"\] \{([\s\S]*?)\n\}/)![1];
     const dark = css.match(/\n\[data-theme="dark"\] \{([\s\S]*?)\n\}/)![1];
-    expect(light).toMatch(/--track:\s*var\(--fill-2\)/);
-    expect(dark).toMatch(/--track:\s*var\(--surface-2\)/);
+    for (const block of [light, dark]) expect(block).toMatch(/--track:\s*var\(--fill-2\)/);
     const track = all.find(([sels]) => sels.some((s) => s.includes('background: var(--surface-2); overflow: hidden;')));
     expect(track?.[1]).toMatch(/background:\s*var\(--track\)\s*!important/);
   });
@@ -123,7 +122,7 @@ describe("Paper & Navy", () => {
     const kicker = bodyOf(".kicker");
     expect(kicker).toMatch(/text-transform:\s*none/);
     expect(kicker).not.toMatch(/uppercase/);
-    expect(kicker).toMatch(/letter-spacing:\s*0/);
+    expect(kicker, "never spaced out").not.toMatch(/letter-spacing:\s*0?\.\d*[1-9]/);
   });
 
   it("switches off the route change and the completion pop under reduced motion", () => {

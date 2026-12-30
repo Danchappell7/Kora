@@ -87,7 +87,7 @@ function AccessRequestsPanel() {
       <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 13, flexWrap: "wrap" }}>
         <Icon name="inbox" size={16} style={{ color: "var(--accent)" }} />
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>Early-access requests</h2>
-        {counts.pending > 0 && <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--on-accent)", background: "var(--accent)", borderRadius: 99, padding: "1px 8px" }}>{counts.pending} pending</span>}
+        {counts.pending > 0 && <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--on-accent)", background: "var(--accent)", borderRadius: 99, padding: "1px 8px" }}>{counts.pending} pending</span>}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email…" aria-label="Search requests"
           style={{ marginLeft: "auto", height: 30, width: 200, maxWidth: "40vw", padding: "0 11px", borderRadius: 8, border: "1px solid var(--hairline)", background: "var(--surface)", color: "var(--ink-2)", fontFamily: "var(--font-display)", fontSize: 12.5, outline: "none" }} />
       </div>
@@ -317,7 +317,7 @@ function TrendChart({ days }: { days: AdminDay[] }) {
         </div>
         <div style={{ display: "flex", gap: 22, marginLeft: 6 }}>
           {headStat("Total", total.toLocaleString(), delta != null ? (
-            <span style={{ fontSize: 11, fontWeight: 700, color: delta >= 0 ? "var(--st-done)" : "var(--prio-urgent)" }}>{delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}%</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: delta >= 0 ? "var(--st-done)" : "var(--prio-urgent)" }}>{delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}%</span>
           ) : undefined)}
           {headStat("Daily avg", avg.toFixed(avg >= 10 ? 0 : 1))}
           {headStat("Peak", peak.toLocaleString())}
@@ -843,7 +843,7 @@ function WorkspacesPanel() {
         <div key={w.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 18px", borderTop: i ? "1px solid var(--hairline)" : "none" }}>
           {w.logo_url
             ? <img src={w.logo_url} alt="" style={{ width: 30, height: 30, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
-            : <span style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: "grid", placeItems: "center", background: "var(--surface-2)", color: "var(--ink-4)", fontSize: 13, fontWeight: 700 }}>{(w.name || "?").charAt(0).toUpperCase()}</span>}
+            : <span style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: "grid", placeItems: "center", background: "var(--surface-2)", color: "var(--ink-4)", fontSize: 13, fontWeight: 600 }}>{(w.name || "?").charAt(0).toUpperCase()}</span>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="truncate" style={{ fontSize: 13.5, fontWeight: 500 }}>{w.name}</div>
             <div className="truncate" style={{ fontSize: 12, color: "var(--ink-4)" }}>{w.owner_name || w.owner_email || "—"}</div>

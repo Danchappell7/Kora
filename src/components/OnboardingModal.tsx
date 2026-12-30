@@ -373,7 +373,7 @@ export const FIRST_RUN_CSS = `
 /* fields */
 .konb-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .konb-field { display: grid; gap: 6px; min-width: 0; text-align: left; }
-.konb-field > label, .konb-label { font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.konb-field > label, .konb-label { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .konb-input {
   width: 100%; min-width: 0; height: 40px; padding: 0 12px; border-radius: var(--r-md, 8px);
   border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface)); color: var(--ink);

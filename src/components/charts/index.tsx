@@ -5,10 +5,10 @@
 
    The chart rules (brief §2.5):
    - data bars are filled and quiet (--ink-3); the current period is --accent;
-   - the Done series and the burn-up line carry the brand gradient, drawn with
-     an SVG / CSS gradient whose SVG id comes from useId (never Math.random);
+   - the Done series and the burn-up line are the ones the chart is about
+     (`lead`): the accent, the line with a pale area of itself under it;
    - an empty period shows as a track, never as a hollow pill;
-   - gridlines are hairlines, axes are mono 11 in --ink-4;
+   - gridlines are hairlines, axes are 11px in --ink-4;
    - tooltips look like menus (raised surface, hairline, e2).
    Everything reads new tokens with a fallback to today's, and nothing moves
    under prefers-reduced-motion.
@@ -17,13 +17,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 
 /* ---------------- shared bits ---------------- */
 
-/** The brand stops, for SVG gradients (the Done series, the burn-up line). */
-const GRAD_STOPS: [string, string][] = [["0", "#5B7CFA"], ["0.52", "#8B5CF6"], ["1", "#C24BE0"]];
-/** A bar's Done fill: blue at the baseline climbing to magenta at the top of the
- *  plot. Sized to the plot (not the bar), so a tall week reaches further up the
- *  gradient than a short one: the colour itself says "more momentum". */
-const GRAD_UP = "linear-gradient(0deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%)";
-export const CHART_GRAD = "var(--grad, linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%))";
+/** The colour of the series a chart is about (what got done). */
+const LEAD = "var(--accent)";
 const INK = "var(--ink-3)";
 const TRACK = "var(--track, var(--surface-2))";
 
@@ -109,7 +104,7 @@ function TipRow({ swatch, label, value }: { swatch?: string; label: string; valu
     <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 24, padding: "0 8px" }}>
       {swatch && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: swatch, flexShrink: 0 }} />}
       <span style={{ color: "var(--ink-3)" }}>{label}</span>
-      <span style={{ marginLeft: "auto", paddingLeft: 12, font: "600 12px/16px var(--font-mono)", fontVariantNumeric: "tabular-nums" }}>{value}</span>
+      <span style={{ marginLeft: "auto", paddingLeft: 12, font: "500 12px/16px var(--font-mono)", fontVariantNumeric: "tabular-nums" }}>{value}</span>
     </div>
   );
 }
@@ -215,11 +210,11 @@ export function Bars({ data, h = 130, color = "var(--accent)", label, unit = "" 
 
 export interface BarSeries {
   label: string;
-  /** a CSS colour; ignored when `grad` is set */
+  /** a CSS colour; ignored when `lead` is set */
   color: string;
   values: number[];
-  /** the Done series: the brand gradient, climbing with the value */
-  grad?: boolean;
+  /** the series the chart is about (Done): the accent */
+  lead?: boolean;
 }
 
 /** Side-by-side bars per period over hairline gridlines and a mono y axis. An
@@ -246,17 +241,7 @@ export function GroupedBars({ groups, series, h = 150, current, label, titles }:
   const colW = plotW / n;
   const step = labelStep(groups, colW);
   const barW = Math.max(4, Math.min(12, (colW - 12) / series.length - 3));
-  /* Longhands only, all set on every render. Mixing the background shorthand
-     with backgroundSize/Position lets a re-render (a week going from 0 to 1)
-     reset the longhands, which stretches the Done gradient over the bar
-     instead of the plot. */
-  const barPaint = (s: BarSeries, v: number): CSSProperties => ({
-    backgroundColor: v <= 0 ? TRACK : s.grad ? "transparent" : s.color,
-    backgroundImage: v > 0 && s.grad ? GRAD_UP : "none",
-    backgroundSize: `100% ${h}px`,
-    backgroundPosition: "bottom",
-    backgroundRepeat: "no-repeat",
-  });
+  const barPaint = (s: BarSeries, v: number): CSSProperties => ({ background: v <= 0 ? TRACK : s.lead ? LEAD : s.color });
   const summary = groups.map((g, i) => `${titles?.[i] ?? g}: ${series.map((s) => `${s.label} ${s.values[i] ?? 0}`).join(", ")}`).join("; ");
   return (
     <div>
@@ -296,7 +281,7 @@ export function GroupedBars({ groups, series, h = 150, current, label, titles }:
         {hover != null && (
           <ChartTip x={axisW + hover * colW + colW / 2} width={width} top={Math.max(0, h * (1 - Math.max(...series.map((s) => s.values[hover] ?? 0)) / top))}>
             <div style={tipTitle}>{titles?.[hover] ?? groups[hover]}</div>
-            {series.map((s) => <TipRow key={s.label} swatch={s.grad ? CHART_GRAD : s.color} label={s.label} value={s.values[hover] ?? 0} />)}
+            {series.map((s) => <TipRow key={s.label} swatch={s.lead ? LEAD : s.color} label={s.label} value={s.values[hover] ?? 0} />)}
           </ChartTip>
         )}
       </div>
@@ -309,7 +294,7 @@ export function GroupedBars({ groups, series, h = 150, current, label, titles }:
           }}>{g}</span>
         ))}
       </div>
-      <ChartLegend items={series.map((s) => ({ label: s.label, color: s.grad ? CHART_GRAD : s.color }))} />
+      <ChartLegend items={series.map((s) => ({ label: s.label, color: s.lead ? LEAD : s.color }))} />
     </div>
   );
 }
@@ -318,11 +303,11 @@ export function GroupedBars({ groups, series, h = 150, current, label, titles }:
 
 export interface LineSeries {
   label: string;
-  /** a CSS colour; ignored when `grad` is set */
+  /** a CSS colour; ignored when `lead` is set */
   color: string;
   values: number[];
-  /** the Done / burn-up line: the brand gradient left to right, with a soft area under it */
-  grad?: boolean;
+  /** the line the chart is about (Done, the burn-up): the accent, with a soft area under it */
+  lead?: boolean;
   /** a faint fill under the line */
   area?: boolean;
 }
@@ -367,12 +352,9 @@ export function LineChart({ series, labels, h = 170, yMax, label, titles, curren
         <svg width={w} height={h} role="img" aria-label={label ? `${label}. ${summary}` : summary}
           style={{ display: "block", overflow: "visible" }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
           <defs>
-            <linearGradient id={`${gid}-l`} gradientUnits="userSpaceOnUse" x1={padL} y1="0" x2={w - padR} y2="0">
-              {GRAD_STOPS.map(([o, c]) => <stop key={o} offset={o} stopColor={c} />)}
-            </linearGradient>
             <linearGradient id={`${gid}-a`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#8B5CF6" stopOpacity="0.16" />
-              <stop offset="1" stopColor="#8B5CF6" stopOpacity="0" />
+              <stop offset="0" stopColor={LEAD} stopOpacity="0.12" />
+              <stop offset="1" stopColor={LEAD} stopOpacity="0" />
             </linearGradient>
           </defs>
           {ticks.map((v, i) => (
@@ -389,16 +371,16 @@ export function LineChart({ series, labels, h = 170, yMax, label, titles, curren
             if (!s.values.length) return null;
             const pts = s.values.map((v, i) => [x(i), y(v)] as const);
             const d = pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join(" ");
-            const stroke = s.grad ? `url(#${gid}-l)` : s.color;
+            const stroke = s.lead ? LEAD : s.color;
             const area = `${d} L${pts[pts.length - 1][0].toFixed(1)} ${y(0).toFixed(1)} L${pts[0][0].toFixed(1)} ${y(0).toFixed(1)} Z`;
             const last = pts[pts.length - 1];
             return (
               <g key={s.label} aria-hidden="true">
-                {(s.area || s.grad) && <path d={area} fill={s.grad ? `url(#${gid}-a)` : s.color} fillOpacity={s.grad ? 1 : 0.08}
+                {(s.area || s.lead) && <path d={area} fill={s.lead ? `url(#${gid}-a)` : s.color} fillOpacity={s.lead ? 1 : 0.08}
                   style={{ opacity: grown ? 1 : 0, transition: "opacity var(--d-3, 240ms) var(--ease)" }} />}
-                <path d={d} pathLength={1} fill="none" stroke={stroke} strokeWidth={s.grad ? 2 : 1.5} strokeLinecap="round" strokeLinejoin="round"
+                <path d={d} pathLength={1} fill="none" stroke={stroke} strokeWidth={s.lead ? 2 : 1.5} strokeLinecap="round" strokeLinejoin="round"
                   style={{ strokeDasharray: 1, strokeDashoffset: grown ? 0 : 1, transition: growTransition("stroke-dashoffset") }} />
-                {s.grad && <circle cx={last[0]} cy={last[1]} r={3.5} fill="#C24BE0" stroke="var(--surface-solid, var(--bg))" strokeWidth={1.5}
+                {s.lead && <circle cx={last[0]} cy={last[1]} r={3.5} fill={LEAD} stroke="var(--surface-solid, var(--bg))" strokeWidth={1.5}
                   style={{ opacity: grown ? 1 : 0, transition: growTransition("opacity", 200) }} />}
               </g>
             );
@@ -408,7 +390,7 @@ export function LineChart({ series, labels, h = 170, yMax, label, titles, curren
               <line x1={x(hover)} x2={x(hover)} y1={padT} y2={y(0)} stroke="var(--hairline-strong)" strokeWidth={1} />
               {series.map((s) => (
                 <circle key={s.label} cx={x(hover)} cy={y(s.values[hover] ?? 0)} r={3.5}
-                  fill={s.grad ? "#8B5CF6" : s.color} stroke="var(--surface-solid, var(--bg))" strokeWidth={1.5} />
+                  fill={s.lead ? LEAD : s.color} stroke="var(--surface-solid, var(--bg))" strokeWidth={1.5} />
               ))}
             </g>
           )}
@@ -416,11 +398,11 @@ export function LineChart({ series, labels, h = 170, yMax, label, titles, curren
         {hover != null && (
           <ChartTip x={x(hover)} width={w} top={padT}>
             <div style={tipTitle}>{titles?.[hover] ?? labels[hover]}</div>
-            {series.map((s) => <TipRow key={s.label} swatch={s.grad ? CHART_GRAD : s.color} label={s.label} value={s.values[hover] ?? 0} />)}
+            {series.map((s) => <TipRow key={s.label} swatch={s.lead ? LEAD : s.color} label={s.label} value={s.values[hover] ?? 0} />)}
           </ChartTip>
         )}
       </div>
-      <ChartLegend items={series.map((s) => ({ label: s.label, color: s.grad ? CHART_GRAD : s.color, shape: "line" as const }))} />
+      <ChartLegend items={series.map((s) => ({ label: s.label, color: s.lead ? LEAD : s.color, shape: "line" as const }))} />
     </div>
   );
 }

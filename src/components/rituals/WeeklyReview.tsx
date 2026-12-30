@@ -342,7 +342,7 @@ const WEEK_CSS = `
 .kwr { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
 .kwr-steps { display: flex; gap: 4px; }
 .kwr-steps > span { width: 24px; height: 2px; border-radius: 2px; background: var(--hairline-strong); }
-.kwr-steps > span[data-on="true"] { background: var(--grad, linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%)); }
+.kwr-steps > span[data-on="true"] { background: var(--accent); }
 .kwr-h { margin: -4px 0 0; font: 600 15px/24px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kwr-h:focus, .kwr-h:focus-visible { outline: none; }
 .kwr-lede { margin: -8px 0 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
@@ -371,7 +371,7 @@ const WEEK_CSS = `
 .kwr-box {
   display: grid; place-items: center; flex-shrink: 0; width: 16px; height: 16px; border-radius: var(--r-xs, 4px);
   border: 1.5px solid var(--control-border, var(--hairline-strong)); color: var(--on-accent);
-  font: 600 11px/1 var(--font-mono);
+  font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums;
 }
 .kwr-pick[aria-checked="true"] .kwr-box { background: var(--accent-fill, var(--accent)); border-color: transparent; }
 .kwr-due { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }

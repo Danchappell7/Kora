@@ -9,7 +9,7 @@
 .kpas-ask-text { flex: 1 1 280px; margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); text-wrap: pretty; }
 .kpas-ask-actions { display: inline-flex; gap: 8px; }
 .kpas-preview { padding: 12px 16px; border-top: 1px solid var(--hairline); }
-.kpas-preview-head { margin: 0 0 6px; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kpas-preview-head { margin: 0 0 6px; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kpas-preview-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
 .kpas-guest { color: var(--ink); }
 /* (what turning it on would take from someone: said plainly, in ink, not dimmed) */

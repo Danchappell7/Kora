@@ -70,7 +70,7 @@ describe("TeamPulse", () => {
     // the brief's "N risks need action" are Radar's red ones: the header says how many of all of them
     const red = radar.querySelectorAll('.kradar-item[data-severity="signal"]').length;
     expect(red).toBeGreaterThan(0);
-    expect(within(radar).getByText(new RegExp(`^${red} needs? action · Ranked by impact on this week$`))).toBeInTheDocument();
+    expect(within(radar).getByText(new RegExp(`^${red} needs? action · Ranked by impact$`))).toBeInTheDocument();
   });
 
   it("fills one button on the whole Radar: the top risk's first fix; every other fix is secondary or ghost", async () => {

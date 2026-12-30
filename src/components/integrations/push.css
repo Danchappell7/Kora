@@ -34,13 +34,13 @@
 .kpush-share { display: inline-block; width: 14px; height: 14px; margin: 0 -1px 0 2px; vertical-align: -2px; color: var(--accent-text, var(--accent)); }
 
 /* ---- installed / not available states on the right of a row ---- */
-.kpush-state { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ok, var(--st-done)); white-space: nowrap; }
+.kpush-state { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ok, var(--st-done)); white-space: nowrap; }
 
 /* ---- the sidebar nudge: a quiet card in the footer (like the plan card) ---- */
 .kpush-nudge {
   position: relative; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 4px 0 0;
   border-radius: var(--r-md, 8px); background: var(--surface-raised, var(--surface));
-  box-shadow: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.03 268 / 0.06));
+  box-shadow: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.006 265 / 0.06));
 }
 [data-theme="dark"] .kpush-nudge { background: var(--surface); }
 @media (prefers-reduced-motion: no-preference) {
@@ -55,7 +55,7 @@
 .kpush-nudge-main:hover { background: var(--fill-1); }
 .kpush-nudge-main > svg { flex-shrink: 0; }
 .kpush-nudge-text { display: grid; min-width: 0; }
-.kpush-nudge-title { font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink); }
+.kpush-nudge-title { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kpush-nudge-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kpush-nudge .kibtn { flex-shrink: 0; }
 

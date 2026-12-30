@@ -58,7 +58,7 @@ function Brand({ subtitle, marginBottom = 22 }: { subtitle: string; marginBottom
     <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom }}>
       <KanboLogo size={34} />
       <div>
-        <div style={{ fontFamily: "var(--font-head)", fontSize: 19, fontWeight: 600, letterSpacing: "0.15em", textTransform: "uppercase" }}>Kanbo</div>
+        <div style={{ fontFamily: "var(--font-head)", fontSize: 19, fontWeight: 600, letterSpacing: "-0.02em" }}>Kanbo</div>
         <div style={{ fontSize: 12.5, color: "var(--ink-4)" }}>{subtitle}</div>
       </div>
     </div>

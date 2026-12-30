@@ -32,9 +32,9 @@
 .ksr-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 28px; margin-top: 10px; }
 .ksr-chips-label { font: 500 12px/16px var(--tv-ui); color: var(--ink-3); margin-right: 2px; }
 .ksr-chip {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: var(--h-sm, 28px); padding: 0 2px 0 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: var(--h-sm, 28px); padding: 0 2px 0 10px; border-radius: var(--r-sm, 8px);
   border: 1px solid var(--accent-line, color-mix(in oklab, var(--accent) 45%, transparent)); background: var(--tv-selected);
-  font: 600 13px/1 var(--tv-ui); color: var(--accent-text, var(--accent)); white-space: nowrap;
+  font: 500 13px/1 var(--tv-ui); color: var(--accent-text, var(--accent)); white-space: nowrap;
 }
 .ksr-chip > svg { flex-shrink: 0; }
 .ksr-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -45,7 +45,7 @@
 .ksr-chip-x:hover { background: color-mix(in oklch, var(--accent) 14%, transparent); opacity: 1; }
 .ksr-link {
   height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; cursor: pointer;
-  font: 600 12px/16px var(--tv-ui); color: var(--ink-3); white-space: nowrap;
+  font: 500 12px/16px var(--tv-ui); color: var(--ink-3); white-space: nowrap;
 }
 .ksr-link:hover { background: var(--tv-hover); color: var(--ink); }
 
@@ -60,7 +60,7 @@
 .ksr-filters-btn[aria-expanded="true"] { background: var(--tv-hover); color: var(--ink); }
 .ksr-count {
   display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 6px; padding: 0 4px; border-radius: 999px;
-  font: 600 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; background: var(--accent-fill, var(--accent)); color: var(--on-accent);
+  font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; background: var(--accent-fill, var(--accent)); color: var(--on-accent);
 }
 
 /* ---------------- the filters panel ---------------- */
@@ -70,7 +70,7 @@
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 .ksr-field-row { display: grid; gap: 6px; min-width: 0; }
-.ksr-field-row > label, .ksr-field-row > .ksr-flabel { font: 600 12px/16px var(--tv-ui); color: var(--ink-3); }
+.ksr-field-row > label, .ksr-field-row > .ksr-flabel { font: 500 12px/16px var(--tv-ui); color: var(--ink-3); }
 .ksr-panel .ktv-search-select { width: 100%; height: var(--h-md, 32px); font-size: 13px; }
 .ksr-panel-foot { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .ksr-panel-foot .ksr-link { margin-left: auto; }
@@ -87,7 +87,7 @@
 /* ---------------- groups ---------------- */
 .ksr-group { padding-bottom: 20px; }
 .ksr-group > .ksr-ghead { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 var(--tv-gutter); }
-.ksr-ghead h3 { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; font: 600 12px/16px var(--tv-ui); color: var(--ink-3); }
+.ksr-ghead h3 { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; font: 500 12px/16px var(--tv-ui); color: var(--ink-3); }
 .ksr-ghead .ksr-gcount { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .ksr-ghead .ksr-more { margin-left: auto; }
 
@@ -113,7 +113,7 @@
 .ksr-hit[data-cursor="true"] { background: var(--tv-hover); box-shadow: inset 2px 0 0 var(--accent); }
 .ksr-av {
   flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; margin-top: 2px; border-radius: 50%;
-  font: 600 12px/1 var(--tv-ui); color: var(--ink-2); background: var(--surface-2);
+  font: 500 12px/1 var(--tv-ui); color: var(--ink-2); background: var(--surface-2);
 }
 .ksr-av[data-kind="icon"] { border-radius: var(--r-sm, 6px); color: var(--ink-3); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); font-size: 15px; }
 .ksr-main {
@@ -146,7 +146,7 @@ mark.ksr-hl { color: inherit; background: var(--accent-tint, var(--accent-dim));
 /* (inside the results region, which runs edge to edge: the icons line up with the page's text) */
 .ksr-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px 32px; margin-top: 16px; padding: 0 calc(var(--tv-gutter) - 10px); }
 .ksr-start-head { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; padding-left: 10px; }
-.ksr-start h3 { margin: 0; font: 600 12px/16px var(--tv-ui); color: var(--ink-3); }
+.ksr-start h3 { margin: 0; font: 500 12px/16px var(--tv-ui); color: var(--ink-3); }
 .ksr-start-head .ksr-link { margin-left: auto; }
 .ksr-start ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .ksr-start li { position: relative; display: flex; align-items: center; }

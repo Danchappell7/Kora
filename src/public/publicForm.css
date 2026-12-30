@@ -1,9 +1,8 @@
 /* ============================================================
    KANBO — the public request form page (/f/<token>).        [f9-public-forms]
    A white card on the tinted frame in Paper, a raised card on Canvas Navy
-   in the dark; full-bleed on phones. Paper & Navy tokens (with fallbacks),
-   Manrope for the UI, Sora for the one title, JetBrains Mono for the
-   reference. Controls are 40px (the touch height) with 16px text on
+   in the dark; full-bleed on phones. Paper & Navy tokens (with fallbacks).
+   Controls are 40px (the touch height) with 16px text on
    phones so iOS doesn't zoom. No gradient, no glass; one fade, which
    reduced motion turns off.
    ============================================================ */

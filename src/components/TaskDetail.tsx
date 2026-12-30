@@ -93,12 +93,12 @@ function useOptionalToast() {
    ============================================================ */
 const UI = "var(--font-ui, var(--font-display))";
 const PANEL_CSS = `
-.ktd-scrim { position: fixed; inset: 0; z-index: var(--z-panel, 60); background: var(--scrim-soft, oklch(0.2 0.03 268 / 0.12)); animation: fadeIn var(--d-3, 240ms) var(--ease); }
+.ktd-scrim { position: fixed; inset: 0; z-index: var(--z-panel, 60); background: var(--scrim-soft, oklch(0.2 0.006 265 / 0.12)); animation: fadeIn var(--d-3, 240ms) var(--ease); }
 .ktd {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: var(--z-panel, 60);
   width: var(--detail-w, 480px); max-width: 100%; display: flex; flex-direction: column;
   background: var(--bg); color: var(--ink); border-left: 1px solid var(--hairline);
-  box-shadow: -12px 0 32px -16px oklch(0.2 0.03 268 / 0.18);
+  box-shadow: -12px 0 32px -16px oklch(0.2 0.006 265 / 0.18);
   animation: ktdIn var(--d-3, 240ms) var(--ease); outline-offset: -3px;
 }
 [data-theme="dark"] .ktd { box-shadow: none; }
@@ -124,7 +124,7 @@ const PANEL_CSS = `
 /* side by side, rings touching: a 20px disc has no room to tuck under its neighbour's
    3px ring and keep its initials whole */
 .ktd-presence > span + span { margin-left: 0; }
-.ktd-presence-more { margin-left: 4px; font: 500 11px/16px var(--font-mono); color: var(--ink-3); }
+.ktd-presence-more { margin-left: 4px; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .ktd-vsep { width: 1px; height: 16px; margin: 0 6px; background: var(--hairline-strong); flex-shrink: 0; }
 .ktd-head [data-tip]::after { top: calc(100% + 6px); bottom: auto; }
 /* the ⋯ menu opens where the header's tooltips would: hush them while it's out */
@@ -154,7 +154,7 @@ const PANEL_CSS = `
 .ktd-pop-quiet[data-kpop-panel] .ktd-mi:focus-visible:not(:hover) { outline: none; background: transparent !important; }
 .ktd-mi-ico { display: inline-grid; place-items: center; min-width: 16px; height: 20px; flex: none; }
 .ktd-msep { height: 1px; margin: 4px; background: var(--hairline); }
-.ktd-pop-label { padding: 8px 8px 4px; font: 600 12px/16px ${UI}; color: var(--ink-3); }
+.ktd-pop-label { padding: 8px 8px 4px; font: 500 12px/16px ${UI}; color: var(--ink-3); }
 .ktd-pop-search { display: block; width: 100%; height: 32px; margin-bottom: 4px; padding: 0 10px; border-radius: var(--r-sm, 6px); border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface)); font: 500 13px/20px ${UI}; color: var(--ink); }
 .ktd-pop-search::placeholder { color: var(--ink-4); }
 .ktd-pop-empty { padding: 6px 8px; font: 500 12px/16px ${UI}; color: var(--ink-3); }
@@ -178,7 +178,7 @@ textarea.ktd-title:focus { background: transparent; }
 .ktd-react[aria-pressed="true"] { border-color: var(--accent-line, var(--accent)); background: var(--bg-selected, var(--accent-dim)); }
 .ktd-react[data-static="true"] { cursor: default; }
 .ktd-react[data-quiet="true"] { opacity: 0.6; }
-.ktd-react .mono, .ktd-react-n { font: 500 11px/1 var(--font-mono); color: var(--ink-3); }
+.ktd-react .mono, .ktd-react-n { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .ktd-pickfloat { position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; }
 .ktd-pickfloat[data-up="true"] { top: auto; bottom: calc(100% + 4px); }
 
@@ -241,7 +241,7 @@ textarea.ktd-title:focus { background: transparent; }
 .ktd-chip[aria-pressed="true"] { border-color: var(--accent-line, var(--accent)); background: var(--bg-selected, var(--accent-dim)); color: var(--ink); }
 .ktd-del { opacity: 0; margin-left: auto; transition: opacity var(--d-1, 90ms) var(--ease); }
 .ktd-prop:hover .ktd-del, .ktd-del:focus-visible { opacity: 1; }
-.ktd-more { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 4px 0 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: none; font: 600 12px/16px ${UI}; color: var(--ink-3); cursor: pointer; }
+.ktd-more { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 4px 0 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: none; font: 500 12px/16px ${UI}; color: var(--ink-3); cursor: pointer; }
 .ktd-more:hover { background: var(--fill-1); color: var(--ink-2); }
 .ktd-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ktd-field-sm { height: 28px; padding: 0 8px; border-radius: var(--r-sm, 6px); border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface)); font: 500 13px/20px ${UI}; color: var(--ink); }
@@ -264,7 +264,7 @@ textarea.ktd-title:focus { background: transparent; }
 .ktd-desc[data-edit="true"] .ktd-desc-view { padding-right: 56px; }
 .ktd-desc:hover .ktd-desc-edit, .ktd-desc:focus-within .ktd-desc-edit { opacity: 1; }
 .ktd-mdbar { display: flex; gap: 2px; margin-bottom: 6px; }
-.ktd-md { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; font: 600 13px/1 ${UI}; color: var(--ink-3); cursor: pointer; }
+.ktd-md { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; font: 500 13px/1 ${UI}; color: var(--ink-3); cursor: pointer; }
 .ktd-md:hover { background: var(--fill-1); color: var(--ink); }
 .ktd-textarea { display: block; width: 100%; resize: vertical; padding: 8px 10px; border-radius: var(--r-md, 8px); border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface)); font: 400 15px/24px ${UI}; color: var(--ink); }
 .ktd-textarea:focus { border-color: var(--accent); }
@@ -307,7 +307,7 @@ button.ktd-row-title:focus-visible::after { outline: 2px solid var(--accent); ou
 .ktd-tl { display: grid; gap: 14px; margin-top: 8px; }
 .ktd-c { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 10px; }
 .ktd-c[data-depth="1"] { margin-left: 12px; padding-left: 22px; border-left: 2px solid var(--hairline); grid-template-columns: 20px minmax(0, 1fr); }
-.ktd-c-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; font: 600 13px/20px ${UI}; color: var(--ink); }
+.ktd-c-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; font: 500 13px/20px ${UI}; color: var(--ink); }
 .ktd-c-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ktd-time { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .ktd-c-body { margin-top: 2px; font: 400 14px/22px ${UI}; color: var(--ink); overflow-wrap: anywhere; }
@@ -540,7 +540,7 @@ function MdToolbar({ getEl, value, setValue }: { getEl: () => HTMLTextAreaElemen
       {tbtn("I", "italic", "Italic", { fontStyle: "italic", fontFamily: "Georgia, serif" })}
       {tbtn(<Icon name="link" size={14} sw={1.75} />, "link", "Link")}
       {tbtn(<Icon name="list" size={14} sw={1.75} />, "bullet", "Bullet list")}
-      {tbtn(<span className="mono" style={{ fontSize: 11 }}>{"<>"}</span>, "code", "Code")}
+      {tbtn(<span style={{ fontFamily: "var(--font-code)", fontSize: 11 }}>{"<>"}</span>, "code", "Code")}
     </div>
   );
 }

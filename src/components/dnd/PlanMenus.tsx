@@ -30,7 +30,7 @@ import type { IconName } from "../../data/types";
 const MENU_CSS = `
 .ksch { display: flex; flex-direction: column; gap: 8px; padding: 6px 4px 4px; width: 288px; max-width: 100%; }
 .ksch-head { display: flex; flex-direction: column; gap: 2px; padding: 0 6px; }
-.ksch-head b { font: 600 13px/18px var(--font-ui); color: var(--ink); }
+.ksch-head b { font: 500 13px/18px var(--font-ui); color: var(--ink); }
 .ksch-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 .ksch-days { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px; }
 .ksch-day { height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: var(--fill-1); cursor: pointer;
@@ -44,18 +44,18 @@ const MENU_CSS = `
 .ksch-opt:hover { background: var(--fill-1); }
 .ksch-opt[aria-selected="true"] { background: var(--accent-tint, var(--accent-dim)); }
 .ksch-time { flex-shrink: 0; width: 88px; font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
-.ksch-opt[aria-selected="true"] .ksch-time { color: var(--accent-text, var(--accent)); font-weight: 600; }
+.ksch-opt[aria-selected="true"] .ksch-time { color: var(--accent-text, var(--accent)); font-weight: 500; }
 .ksch-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 .ksch-note[data-tone="clash"] { color: var(--warn, var(--ink-2)); }
 .ksch-opt[data-past="true"] .ksch-time { color: var(--ink-3); }
 .ksch-len { display: flex; align-items: center; gap: 6px; padding: 0 6px; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 .ksch-len [role="spinbutton"] { min-width: 52px; height: 28px; padding: 0 8px; border-radius: var(--r-sm, 6px); text-align: center; outline: none;
-  font: 600 12px/28px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--fill-1); }
+  font: 500 12px/28px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--fill-1); }
 .ksch-len [role="spinbutton"]:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-.ksch-len-fixed { font: 600 12px/28px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.ksch-len-fixed { font: 500 12px/28px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
 .ksch-foot { display: flex; align-items: center; gap: 8px; padding: 6px 4px 0 6px; border-top: 1px solid var(--hairline); }
-.ksch-keys { flex: 1; min-width: 0; font: 500 11px/16px var(--font-mono); color: var(--ink-4); }
-.kmove-label { padding: 8px 8px 4px; font: 600 11px/16px var(--font-ui); letter-spacing: 0.02em; color: var(--ink-3); }
+.ksch-keys { flex: 1; min-width: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
+.kmove-label { padding: 8px 8px 4px; font: 500 11px/16px var(--font-ui); letter-spacing: 0.02em; color: var(--ink-3); }
 .kmove-label:first-child { padding-top: 4px; }
 .kmove-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: var(--r-sm, 6px);
   background: transparent; cursor: pointer; text-align: left; font: 500 13px/20px var(--font-ui); color: var(--ink-2); }

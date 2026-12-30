@@ -45,7 +45,7 @@ export const ACROSS_CSS = `
 .kpj-pf-only { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/16px var(--kpj-font); color: var(--ink-3); white-space: nowrap; }
 .kpj-pf-only > svg { color: var(--icon-quiet, var(--ink-4)); }
 .kpj-pick-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
-.kpj-pick-head { display: inline-flex; align-items: center; gap: 6px; flex-basis: 100%; margin-top: 4px; font: 600 12px/16px var(--kpj-font); color: var(--ink-3); }
+.kpj-pick-head { display: inline-flex; align-items: center; gap: 6px; flex-basis: 100%; margin-top: 4px; font: 500 12px/16px var(--kpj-font); color: var(--ink-3); }
 .kpj-pick-group:first-child .kpj-pick-head { margin-top: 0; }
 .kpj-proj .kpj-pf-biz { grid-column: 2; }
 /* (its summary carries one more line: it wraps rather than run off a phone's edge) */

@@ -4,7 +4,7 @@
    (lib/brief.ts composeTodayBrief, lib/noticed.ts) and the actions;
    these draw them.
    · BriefCard: Kanbo's provenance line and "How I got here", the
-     headline with the day's one big thing in gradient (it opens the
+     headline with the day's one big thing in the accent (it opens the
      task), a few sentences with the people, tasks and times as
      chips, the day's numbers as pills that narrow the rail, and
      "Plan my day for me" · "Just show me the list".
@@ -24,44 +24,36 @@ import { dayLong, fmtDuration, fmtTime, durOf, parseDay } from "./planCanvas";
 export type RailFocus = "due" | "overdue" | "slipping" | "team";
 
 export const BRIEF_CSS = `
-/* the brief: a vellum card (the raised surface with a faint gradient hairline along its top) */
+/* the brief: a plain card */
 .kbrief {
-  position: relative; isolation: isolate; max-width: 920px; padding: 28px 32px 28px; border-radius: 20px;
+  position: relative; max-width: 920px; padding: 24px 28px 28px; border-radius: var(--r-lg, 12px);
   background: var(--bg-raised, var(--surface-raised)); box-shadow: var(--e1, 0 0 0 1px var(--hairline));
 }
-.kbrief::before {
-  content: ""; position: absolute; top: 0; left: 24px; right: 24px; height: 1px; border-radius: 1px; pointer-events: none;
-  background: var(--grad); opacity: 0.55;
-}
-.kbrief::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--vellum-wash, none); }
 .kbrief-meta { display: flex; align-items: center; gap: 8px; min-height: 28px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kbrief-meta .kaimark-wrap { display: inline-flex; }
-.kbrief-who { font-weight: 600; color: var(--ink-2); }
+.kbrief-who { color: var(--ink); }
 .kbrief-mono { font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
 .kbrief-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-4); flex-shrink: 0; }
 .kbrief-why-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 0 -10px 0 auto; padding: 0 10px; border: 0; border-radius: var(--r-sm, 6px);
-  background: none; cursor: pointer; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); white-space: nowrap;
+  background: none; cursor: pointer; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); white-space: nowrap;
   transition: background var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
 .kbrief-why-btn:hover { background: var(--fill-1); color: var(--ink); }
 .kbrief-why-btn > svg { transition: transform var(--d-2, 160ms) var(--ease); }
 .kbrief-why-btn[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.kbrief-head { margin: 14px 0 0; max-width: 820px; font: 600 36px/42px var(--font-head); letter-spacing: -0.026em; color: var(--ink); text-wrap: balance; }
-/* the day's one big thing: gradient text (every stop AA), and it opens the task */
+.kbrief-head { margin: 12px 0 0; max-width: 760px; font: 600 var(--t-display, 28px)/var(--lh-display, 36px) var(--font-head); letter-spacing: -0.021em; color: var(--ink); text-wrap: balance; }
+/* the day's one big thing: in the accent, and it opens the task */
 .kbrief-focus {
   display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-align: inherit; cursor: pointer;
   color: var(--accent-text, var(--accent)); border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .kbrief-focus { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
-}
 .kbrief-focus:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent); }
-.kbrief-prose { margin: 12px 0 0; max-width: 760px; font: 400 17px/28px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
+.kbrief-prose { margin: 10px 0 0; max-width: 720px; font: 400 15px/26px var(--font-ui, var(--font-display)); color: var(--ink-2); text-wrap: pretty; }
 .kbrief-ent {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; margin: 0 1px; padding: 0 8px 0 6px; vertical-align: 1px;
-  border: 0; border-radius: 8px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline);
-  font: 600 15px/20px var(--font-ui, var(--font-display)); color: var(--ink); text-align: left; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 22px; margin: 0 1px; padding: 0 7px 0 5px; vertical-align: 1px;
+  border: 0; border-radius: 6px; background: var(--fill-1);
+  font: 500 14px/20px var(--font-ui, var(--font-display)); color: var(--ink); text-align: left; white-space: nowrap;
 }
 .kbrief-ent > .kbrief-ent-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 button.kbrief-ent { cursor: pointer; transition: background var(--d-1, 90ms) var(--ease); }
@@ -70,27 +62,27 @@ button.kbrief-ent:hover { background: var(--fill-2); }
 .kbrief-ent[data-kind="goal"] > svg { flex: none; color: var(--accent-text, var(--accent)); }
 .kbrief-ent > span[aria-hidden="true"] { display: inline-flex; }
 /* the project the day's big thing belongs to: its chip (tile + name), set into the sentence */
-.kbrief-prose .kbrief-proj { height: 26px; margin: 0 1px; padding: 0 8px 0 5px; border-radius: 8px; vertical-align: 1px;
-  background: var(--p-tint); color: var(--ink); font: 600 15px/20px var(--font-ui, var(--font-display)); }
-.kbrief-time { font: 600 15px/20px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.kbrief-prose .kbrief-proj { height: 22px; margin: 0 1px; padding: 0 7px 0 4px; border-radius: 6px; vertical-align: 1px;
+  background: var(--p-tint); color: var(--ink); font: 500 14px/20px var(--font-ui, var(--font-display)); }
+.kbrief-time { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .kbrief-risks { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--signal, var(--st-blocked)); cursor: pointer;
   text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .kbrief-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .kbrief-fact {
-  display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 10px; border: 0; border-radius: 999px;
-  background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); font: 500 13px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 0; border-radius: var(--r-sm, 8px);
+  background: none; box-shadow: inset 0 0 0 1px var(--hairline-strong); font: 500 13px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); white-space: nowrap;
 }
 .kbrief-fact > svg { color: var(--icon-quiet, var(--ink-4)); }
-.kbrief-fact-n { font: 600 13px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.kbrief-fact-n { font: 500 13px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
 .kbrief-fact[data-tone="warn"] > svg, .kbrief-fact[data-tone="warn"] .kbrief-fact-n { color: var(--warn); }
 .kbrief-fact[data-tone="signal"] > svg, .kbrief-fact[data-tone="signal"] .kbrief-fact-n { color: var(--signal); }
 button.kbrief-fact { cursor: pointer; transition: background var(--d-1, 90ms) var(--ease), box-shadow var(--d-1, 90ms) var(--ease); }
-button.kbrief-fact:hover { background: var(--fill-2); color: var(--ink); }
+button.kbrief-fact:hover { background: var(--fill-1); color: var(--ink); }
 button.kbrief-fact[aria-pressed="true"] { background: var(--bg-selected, var(--accent-dim)); box-shadow: inset 0 0 0 1px var(--accent-line, var(--accent)); color: var(--ink); }
-.kbrief-why { margin-top: 18px; padding: 16px 18px; border-radius: var(--r-md, 8px); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); }
+.kbrief-why { margin-top: 18px; padding: 16px 18px; border-radius: var(--r-md, 8px); background: var(--bg-deep); box-shadow: inset 0 0 0 1px var(--hairline); }
 .kbrief-why dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; margin: 0; }
-.kbrief-why dt { margin-bottom: 3px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
-.kbrief-why dd { margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); overflow-wrap: anywhere; }
+.kbrief-why dt { margin-bottom: 3px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kbrief-why dd { margin: 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); overflow-wrap: anywhere; }
 .kbrief-why-foot { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--hairline); font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kbrief-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
 .kbrief-ask {
@@ -101,14 +93,12 @@ button.kbrief-fact[aria-pressed="true"] { background: var(--bg-selected, var(--a
 .kbrief-ask .kkbd { height: 18px; }
 @media (hover: none) { .kbrief-ask .kkbd { display: none; } }
 @media (max-width: 859px) {
-  .kbrief { padding: 20px 18px 20px; border-radius: 16px; }
-  .kbrief::before { left: 16px; right: 16px; }
-  .kbrief-head { margin-top: 10px; font-size: 28px; line-height: 34px; letter-spacing: -0.024em; }
-  .kbrief-prose { font-size: 16px; line-height: 26px; }
+  .kbrief { padding: 18px 18px 20px; }
+  .kbrief-head { margin-top: 10px; font-size: 24px; line-height: 31px; }
   .kbrief-why dl { grid-template-columns: 1fr; }
   .kbrief-facts { flex-wrap: nowrap; overflow-x: auto; margin: 14px -18px 0; padding: 0 18px 2px; scrollbar-width: none; }
   .kbrief-facts::-webkit-scrollbar { display: none; }
-  .kbrief-fact { flex: none; height: 28px; font-size: 12px; }
+  .kbrief-fact { flex: none; }
   .kbrief-actions { margin-top: 16px; }
   .kbrief-actions > .kbtn { flex: 1 1 100%; height: var(--h-touch, 44px); }
   .kbrief-actions > .kbtn .kkbd { display: none; }
@@ -122,7 +112,7 @@ button.kbrief-fact[aria-pressed="true"] { background: var(--bg-selected, var(--a
 .knoticed-head h2 { margin: 0; font: 600 14px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .knoticed-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--fill-2);
   font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.knoticed-sub { margin: 0 0 10px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.knoticed-sub { margin: 0 0 10px; font: 400 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .knoticed-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .knoticed-item { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 12px; padding: 14px 14px 12px; border-radius: var(--r-lg, 12px);
   background: var(--surface, var(--surface-raised)); box-shadow: var(--e1, 0 0 0 1px var(--hairline)); }
@@ -130,15 +120,15 @@ button.kbrief-fact[aria-pressed="true"] { background: var(--bg-selected, var(--a
 .knoticed-ico[data-tone="signal"] { color: var(--signal); background: color-mix(in oklch, var(--signal) 12%, transparent); }
 .knoticed-ico[data-tone="warn"] { color: var(--warn); background: color-mix(in oklch, var(--warn) 12%, transparent); }
 .knoticed-ico[data-tone="accent"] { color: var(--accent-text, var(--accent)); background: var(--accent-tint, var(--accent-dim)); }
-.knoticed-item h3 { margin: 2px 0 2px; font: 600 14px/20px var(--font-ui, var(--font-display)); letter-spacing: 0; color: var(--ink); text-wrap: pretty; }
+.knoticed-item h3 { margin: 4px 0 2px; font: 500 14px/20px var(--font-ui, var(--font-display)); letter-spacing: inherit; color: var(--ink); text-wrap: pretty; }
 .knoticed-item p { margin: 0; font: 400 13px/19px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .knoticed-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 
 /* after hours: tomorrow, in brief (in place of the day's empty grid) */
 .ktmr { max-width: 640px; padding: 20px 22px; border-radius: var(--r-lg, 12px); background: var(--surface, var(--surface-raised)); box-shadow: var(--e1, 0 0 0 1px var(--hairline)); }
 .ktmr-head { display: flex; align-items: baseline; gap: 10px; }
-.ktmr-head h3 { margin: 0; font: 600 17px/24px var(--font-head); letter-spacing: -0.01em; color: var(--ink); }
-.ktmr-day { font: 500 12px/16px var(--font-mono); color: var(--ink-3); }
+.ktmr-head h3 { margin: 0; font: 600 16px/24px var(--font-head); letter-spacing: -0.014em; color: var(--ink); }
+.ktmr-day { font: 500 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .ktmr-first { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .ktmr-first > svg { color: var(--icon-quiet, var(--ink-4)); flex-shrink: 0; }
 .ktmr-first b { font-weight: 600; color: var(--ink); }
@@ -191,7 +181,7 @@ function Entity({ e, onOpen, onOpenRisks, onOpenGoal, glue }: { e: BriefEntity; 
 }
 
 /** The spans as text and chips. A full stop (or comma) right after the focus phrase joins
- *  it, inside its gradient, so a wrapped headline never ends on a lone "." line. */
+ *  it, in its colour, so a wrapped headline never ends on a lone "." line. */
 const spans = (list: BriefSpan[], onOpen: (id: string) => void, onOpenRisks?: () => void, onOpenGoal?: (id: string) => void) => {
   const out: ReactNode[] = [];
   for (let i = 0; i < list.length; i++) {

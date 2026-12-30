@@ -115,7 +115,7 @@ function inline(s: string, names: string[], keyBase: string): ReactNode[] {
     }
     if (m.index > last) out.push(s.slice(last, m.index));
     if (tok.startsWith("**")) out.push(<strong key={key}>{inline(tok.slice(2, -2), names, key)}</strong>);
-    else if (tok.startsWith("`")) out.push(<code key={key} style={{ fontFamily: "var(--font-mono)", fontSize: "0.88em", background: "var(--surface-2)", padding: "1px 5px", borderRadius: 5 }}>{tok.slice(1, -1)}</code>);
+    else if (tok.startsWith("`")) out.push(<code key={key} style={{ fontFamily: "var(--font-code)", fontSize: "0.88em", background: "var(--surface-2)", padding: "1px 5px", borderRadius: 5 }}>{tok.slice(1, -1)}</code>);
     else if (tok.startsWith("[")) {
       const mm = tok.match(/^\[([^\]]+)\]\(((?:[^()]|\([^()]*\))+)\)$/);
       const href = mm ? safeHref(mm[2]) : null;

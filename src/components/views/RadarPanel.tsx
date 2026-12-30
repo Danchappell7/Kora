@@ -101,7 +101,7 @@ export function RadarPanel({ risks, members, readOnly, onOpen, onNudge, onPatch,
           </>}
         </h2>
         {/* the brief's "N risks need action" are these red ones (lib/countRules): the count above is all of them */}
-        <span className="kradar-sub">{!loading && tally.action > 0 && <>{tally.action} {tally.action === 1 ? "needs" : "need"} action · </>}Ranked by impact on this week</span>
+        <span className="kradar-sub">{!loading && tally.action > 0 && <>{tally.action} {tally.action === 1 ? "needs" : "need"} action · </>}Ranked by impact</span>
         {action && <span className="kradar-act">{action}</span>}
       </header>
       {loading ? (
@@ -330,7 +330,7 @@ const RADAR_CSS = `
 .kradar-item[data-severity="signal"] .kradar-rank { background: var(--signal-tint, color-mix(in oklch, var(--st-blocked) 10%, transparent)); color: var(--signal, var(--st-blocked)); }
 .kradar-item[data-severity="warn"] .kradar-rank { background: color-mix(in oklch, var(--warn-fill, var(--st-review)) 14%, transparent); color: var(--warn, var(--st-review)); }
 .kradar-body { min-width: 0; }
-.kradar-risk { margin: 0; font: 600 13px/20px var(--font-ui, var(--font-display)); letter-spacing: 0; color: var(--ink); overflow-wrap: anywhere; border-radius: var(--r-xs, 4px); }
+.kradar-risk { margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); letter-spacing: 0; color: var(--ink); overflow-wrap: anywhere; border-radius: var(--r-xs, 4px); }
 .kradar-risk:focus, .kradar-title:focus { outline: none; }
 .kradar-risk:focus-visible, .kradar-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kradar-reason { margin: 2px 0 0; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-3); overflow-wrap: anywhere; }
@@ -339,7 +339,7 @@ const RADAR_CSS = `
 .kradar-fixes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .kradar-firm { display: inline-flex; }
 .kradar-more { display: none; align-self: flex-start; height: var(--h-sm, 28px); margin: 0 0 8px 32px; padding: 0 10px; border: 0; border-radius: var(--r-sm, 6px);
-  background: transparent; color: var(--accent-text, var(--accent)); font: 600 12px/1 var(--font-ui, var(--font-display)); cursor: pointer; }
+  background: transparent; color: var(--accent-text, var(--accent)); font: 500 12px/1 var(--font-ui, var(--font-display)); cursor: pointer; }
 .kradar-more:hover { background: var(--fill-1); }
 @container (max-width: 959px) {
   .kradar-list:not([data-all]) > .kradar-item:nth-child(n+4) { display: none; }
@@ -364,6 +364,6 @@ const RADAR_CSS = `
 .knudge-hint { margin-right: auto; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kassign-item { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px);
   background: transparent; color: var(--ink); font: 500 13px/1 var(--font-ui, var(--font-display)); text-align: left; cursor: pointer; }
-.kassign-dot { width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center; flex-shrink: 0; background: var(--fill-2); color: var(--ink-2); font: 600 10px/1 var(--font-ui, var(--font-display)); }
+.kassign-dot { width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center; flex-shrink: 0; background: var(--fill-2); color: var(--ink-2); font: 500 10px/1 var(--font-ui, var(--font-display)); }
 .kassign-empty { margin: 0; padding: 8px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 `;

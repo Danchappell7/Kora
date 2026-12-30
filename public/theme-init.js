@@ -11,8 +11,8 @@
    ============================================================ */
 (function () {
   var root = document.documentElement;
-  // the browser chrome matches each theme's canvas: Paper and Canvas Navy
-  var CHROME = { light: "#FBFCFE", dark: "#0B1020" };
+  // the browser chrome matches each theme's canvas (--bg in kanbo.css)
+  var CHROME = { light: "#FFFFFF", dark: "#18191B" };
   var mq = null;
   try { mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null; } catch (e) { /* ignore */ }
   var publicForm = false;

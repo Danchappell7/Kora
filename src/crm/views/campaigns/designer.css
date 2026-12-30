@@ -14,7 +14,8 @@
 .kcm-d-stage { flex: 1; min-height: 0; padding: 56px 0 72px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; outline: none; }
 .kcm-d-stage[data-dragging] { cursor: grabbing; user-select: none; }
 .kcm-d-page { margin: 0 auto; }
-.kcm-d-mail { position: relative; min-height: 80px; }
+/* the email's own spacing, not the app's: it has to look here as it will when it arrives */
+.kcm-d-mail { position: relative; min-height: 80px; letter-spacing: normal; }
 .kcm-d-foot { cursor: default; }
 .kcm-d-side { flex: none; width: 296px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--hairline); background: var(--bg); }
 
@@ -226,7 +227,7 @@
 .kcm-d-swatches > button[aria-pressed="true"] > span { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent), 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--accent); }
 .kcm-d-swatches > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kcm-d-any { display: flex; align-items: center; gap: 8px; }
-.kcm-d-any > .kfield { flex: 1; min-width: 0; font-family: var(--font-mono); }
+.kcm-d-any > .kfield { flex: 1; min-width: 0; font-family: var(--font-code); }
 .kcm-d-well { position: relative; flex: none; width: 28px; height: 28px; overflow: hidden; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 24%, transparent); }
 .kcm-d-well > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .kcm-d-well:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -272,14 +273,14 @@
 .kcm-d-html > :is(.kcm-d-code, .kcm-d-look)[hidden] { display: none; }
 .kcm-d-html header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 48px; padding: 4px 8px 4px 16px; box-sizing: border-box; border-bottom: 1px solid var(--hairline); }
 .kcm-d-html header > h3 { flex: 1; margin: 0; font: 600 var(--t-row)/20px var(--font-ui); white-space: nowrap; }
-.kcm-d-code > textarea.kfield { flex: 1; min-height: 120px; padding: 14px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-family: var(--font-mono); line-height: 19px; resize: none; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kcm-d-code > textarea.kfield { flex: 1; min-height: 120px; padding: 14px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-family: var(--font-code); line-height: 19px; resize: none; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kcm-d-code > textarea.kfield:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .kcm-d-code[data-over] { background: var(--accent-tint); }
 .kcm-d-out { max-height: 200px; overflow-y: auto; padding: 10px 16px 12px; border-bottom: 1px solid var(--hairline); color: var(--ink-2); font: 500 var(--t-meta)/18px var(--font-ui); }
 .kcm-d-out > p { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--warn); }
 .kcm-d-out > ul { margin: 0; padding: 0 0 0 22px; }
 .kcm-d-out > .kcm-d-names { margin-top: 6px; }
-.kcm-d-out code { padding: 1px 4px; border-radius: var(--r-xs); background: var(--fill-1); font: 500 var(--t-data)/16px var(--font-mono); overflow-wrap: anywhere; }
+.kcm-d-out code { padding: 1px 4px; border-radius: var(--r-xs); background: var(--fill-1); font: 500 var(--t-data)/16px var(--font-code); overflow-wrap: anywhere; }
 .kcm-d-html-side { flex: none; padding: 8px 16px; border-bottom: 1px solid var(--hairline); }
 
 /* ---------- the email in its frame ---------- */

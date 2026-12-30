@@ -2,7 +2,7 @@
    KANBO — Today › Day: the day canvas and the Unplanned rail.
    The canvas lays today out an hour to 60px: meetings as quiet solid
    blocks, your planned work as raised blocks with a project (or, for
-   deep work, gradient) edge, and Kanbo's suggestions as dashed ghosts
+   deep work, purple) edge, and Kanbo's suggestions as dashed ghosts
    that are never written until you accept them. The rail holds
    everything not on the day yet, grouped by when it's due, with the
    capture field on top. TodayView wraps it with the brief (`lede`) and
@@ -162,10 +162,9 @@ type OnPress = (ev: ReactPointerEvent<HTMLElement>, task: Task, at: number | nul
 /** where a drag in the air would land: on the canvas or the Daybeam */
 interface Preview { on: "canvas" | "beam"; start: number; dur: number; clash: string[] }
 
-const GRAD_EDGE = "linear-gradient(180deg, var(--brand-blue, #5B7CFA), var(--brand-violet, #8B5CF6) 52%, var(--brand-magenta, #C24BE0))";
-/** the ghost's edge: the project's identity, or the deep-work gradient */
+/** the ghost's edge: the project's identity, or the accent for deep work */
 function edgeOf(t: Task): string | undefined {
-  if (energyKindOf(t) === "deep") return GRAD_EDGE;
+  if (energyKindOf(t) === "deep") return "var(--accent)";
   const p = getProject(t.projectId);
   return p ? projectIdentity(p).fill : undefined;
 }
@@ -193,13 +192,12 @@ export const DAY_MIN = "min(40vh, 320px)";
    lands separately); the aliases on .kplan keep the rules below readable. */
 export const PLAN_CSS = `
 .kplan {
-  --kp-grad-v: linear-gradient(180deg, var(--brand-blue, #5B7CFA), var(--brand-violet, #8B5CF6) 52%, var(--brand-magenta, #C24BE0));
   --kp-accent-line: var(--accent-line, color-mix(in oklch, var(--accent) 45%, transparent));
   --kp-accent-tint: var(--accent-tint, var(--accent-dim));
   --kp-icon-quiet: var(--icon-quiet, var(--ink-4));
   --kp-signal: var(--signal, var(--prio-urgent));
-  --kp-e1: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.03 268 / 0.06));
-  --kp-e2: var(--e2, 0 0 0 1px var(--hairline-strong), 0 12px 32px -12px oklch(0.2 0.03 268 / 0.28));
+  --kp-e1: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.006 265 / 0.06));
+  --kp-e2: var(--e2, 0 0 0 1px var(--hairline-strong), 0 12px 32px -12px oklch(0.2 0.006 265 / 0.28));
   --kp-r-xs: var(--r-xs, 4px); --kp-r-sm: var(--r-sm, 6px); --kp-r-md: var(--r-md, 8px);
   --kp-d1: var(--d-1, 90ms); --kp-d2: var(--d-2, 160ms); --kp-d3: var(--d-3, 240ms);
   --kp-gutter: var(--gutter, 32px);
@@ -261,7 +259,7 @@ export const PLAN_CSS = `
 .kday-event[data-kind="meeting"][data-cal][data-past="true"] { box-shadow: inset 3px 0 0 color-mix(in oklch, var(--kev) 45%, transparent), inset 0 0 0 1px var(--hairline); }
 .kday-event[data-kind="meeting"][data-cal][data-now="true"] { box-shadow: inset 3px 0 0 var(--kev), inset 0 0 0 1px var(--kp-accent-line); }
 /* short of room, the time and people give way before the meeting's name does */
-.kday-event-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/16px var(--kp-ui); color: var(--ink-2); }
+.kday-event-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--kp-ui); color: var(--ink-2); }
 .kday-event[data-kind="break"] .kday-event-title { font-weight: 500; color: var(--ink-3); }
 .kday-event-meta { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .kday-event-act { margin-left: auto; opacity: 0; transition: opacity var(--kp-d1) var(--ease); }
@@ -277,7 +275,7 @@ export const PLAN_CSS = `
 /* a project's block wears its identity: its tint, and its fill as the 3px edge */
 .kday-block.kp { background: var(--p-tint); }
 .kday-block.kp::before { background: var(--p-fill); }
-.kday-block[data-deep="true"]::before { background: var(--kp-grad-v); }
+.kday-block[data-deep="true"]::before { background: var(--accent); }
 .kday-block:hover { box-shadow: var(--kp-e2); }
 .kday-block[data-now="true"] { box-shadow: var(--kp-e1), 0 0 0 1px var(--kp-accent-line); }
 .kday-block[data-ring="true"] { box-shadow: 0 0 0 2px var(--accent), var(--kp-e2); }
@@ -302,7 +300,7 @@ export const PLAN_CSS = `
   font: inherit; text-align: left; cursor: inherit; outline: none; }
 .kday-open::after { content: ""; position: absolute; inset: 0; z-index: 0; }
 .kday-block-title, .kday-ghost-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kday-block-title { font: 600 13px/16px var(--kp-ui); color: var(--ink); }
+.kday-block-title { font: 500 13px/16px var(--kp-ui); color: var(--ink); }
 .kday-block-meta { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 22px; overflow: hidden; pointer-events: none;
   font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 .kday-proj { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis;
@@ -335,7 +333,7 @@ export const PLAN_CSS = `
 .kday-ghost-sub { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 22px; overflow: hidden; white-space: nowrap; pointer-events: none;
   font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .kday-ghost-tag { position: relative; z-index: 1; margin-left: auto; padding-right: 6px; flex-shrink: 0; white-space: nowrap; pointer-events: none;
-  font: 500 11px/16px var(--font-mono); color: var(--accent-text, var(--accent)); }
+  font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--accent-text, var(--accent)); }
 .kday-ghost[data-overdue="true"] .kday-ghost-tag { color: var(--kp-signal); }
 /* the actions sit over the tag; hidden by opacity (not display) so they stay in the tab order */
 .kday-ghost-acts { position: absolute; z-index: 1; right: 4px; top: 50%; translate: 0 -50%; display: inline-flex; gap: 4px;
@@ -371,7 +369,7 @@ export const PLAN_CSS = `
 .kday-drop { position: absolute; left: ${LANE_LEFT}px; right: 0; z-index: 5; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 8px;
   padding: 4px 10px; overflow: hidden; pointer-events: none;
   border-radius: var(--kp-r-sm); border: 1.5px dashed var(--accent); background: var(--kp-accent-tint); }
-.kday-drop span { white-space: nowrap; font: 600 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--accent-text, var(--accent)); }
+.kday-drop span { white-space: nowrap; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--accent-text, var(--accent)); }
 .kday-drop .kday-drop-clash { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 500 11px/16px var(--kp-ui); color: var(--warn, var(--ink-2)); }
 /* a block's bottom edge drags its length: a grip that shows on hover (always there on touch) */
 .kday-resize { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 8px; cursor: ns-resize; }
@@ -402,7 +400,7 @@ export const PLAN_CSS = `
   background: color-mix(in oklch, var(--accent) 8%, var(--bg)); }
 .krail-dropnote span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: var(--kp-r-md);
   border: 1px dashed var(--accent); background: var(--surface-raised); box-shadow: var(--kp-e2);
-  font: 600 13px/20px var(--kp-ui); color: var(--accent-text, var(--accent)); }
+  font: 500 13px/20px var(--kp-ui); color: var(--accent-text, var(--accent)); }
 
 .krail-cap { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px;
   border-radius: var(--kp-r-md); background: var(--field-bg, var(--surface)); cursor: text;
@@ -473,11 +471,11 @@ export const PLAN_CSS = `
 .krail-item:hover .krail-acts, .krail-item:focus-within .krail-acts { opacity: 1; pointer-events: auto; }
 .krail-item:hover .krail-slot, .krail-item:focus-within .krail-slot { opacity: 0; }
 .krail-later { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; margin-top: 12px; padding: 0; border: 0;
-  border-top: 1px solid var(--hairline); background: none; cursor: pointer; font: 600 12px/16px var(--kp-ui); color: var(--ink-3); text-align: left; }
+  border-top: 1px solid var(--hairline); background: none; cursor: pointer; font: 500 12px/16px var(--kp-ui); color: var(--ink-3); text-align: left; }
 .krail-later:hover { color: var(--ink); }
 .krail-later svg { transition: transform var(--kp-d2) var(--ease); }
 .krail-later[aria-expanded="true"] svg { transform: rotate(90deg); }
-.krail-later .mono { font: 500 11px/16px var(--font-mono); color: var(--ink-4); }
+.krail-later .mono { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .krail-carry .ksection-action { gap: 2px; }
 .krail-carry-note { margin: 2px 0 0; font: 500 13px/20px var(--kp-ui); color: var(--ink-2); }
 .krail-carry-sub { display: block; font: 400 12px/16px var(--kp-ui); color: var(--ink-3); }
@@ -980,7 +978,7 @@ function CaptureField({ onCapture, onCapturePlan, inputRef, defaults, today, pro
               else if (e.key === "Escape" && (text || tpl)) { e.stopPropagation(); setText(""); setTpl(null); }
             }}
             aria-label="Capture a task for today" aria-describedby={templates ? `${parseId} ${inputId}-tip` : parseId} data-focus-ring="none"
-            placeholder="Add a task — try “call Sana fri 3pm ~30m”" />
+            placeholder="Add a task: “call Sana fri 3pm ~30m”" />
         </div>
         {!focused && !text && <span aria-hidden="true" title="Press q to jump here"><Kbd>Q</Kbd></span>}
       </div>

@@ -31,12 +31,12 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
         <nav style={{ maxWidth: 760, margin: "0 auto", display: "flex", alignItems: "center", gap: 12, padding: "20px 24px" }}>
           <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: 11, textDecoration: "none", color: "inherit" }}>
             <KanboLogo size={28} />
-            <span style={{ fontFamily: "var(--font-head)", fontSize: 18, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase" }}>Kanbo</span>
+            <span style={{ fontFamily: "var(--font-head)", fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em" }}>Kanbo</span>
           </a>
           <a href="/" style={{ marginLeft: "auto", fontSize: 13.5, fontWeight: 600, color: "var(--accent)", textDecoration: "none" }}>← Back to home</a>
         </nav>
         <div style={inner}>
-          <h1 style={{ fontSize: "clamp(28px, 4vw, 38px)", fontWeight: 700, letterSpacing: "-0.02em", margin: "20px 0 6px" }}>{title}</h1>
+          <h1 style={{ fontSize: "clamp(28px, 4vw, 38px)", fontWeight: 600, letterSpacing: "-0.024em", margin: "20px 0 6px" }}>{title}</h1>
           <p style={{ fontSize: 13, color: "var(--ink-4)", marginBottom: 8 }}>Last updated {UPDATED}</p>
           {children}
           <p style={{ fontSize: 13.5, color: "var(--ink-4)", marginTop: 36, borderTop: "1px solid var(--hairline)", paddingTop: 18 }}>

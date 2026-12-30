@@ -148,7 +148,7 @@ describe("Sidebar project actions", () => {
     expect(screen.getByRole("button", { name: "Pin project Q4 Launch" })).toBeInTheDocument();
   });
 
-  it("wears each project's identity: a 20px tile (its emoji), and the open one's colour as an edge", () => {
+  it("wears each project's identity: a 20px tile (its emoji); the open one is grey like any page you're on", () => {
     renderSidebar({ route: { view: "project", projectId: "p-launch" }, myRole: "owner" });
     const row = screen.getByRole("button", { name: /^Q4 Launch/ });
     expect(row.querySelector(".kptile[data-size='20']")?.textContent).toBe("🚀");
@@ -156,7 +156,8 @@ describe("Sidebar project actions", () => {
     expect(row.style.getPropertyValue("--p-h")).toMatch(/^\d+$/);
     expect(row.querySelector(".kpdot")).toBeNull();
     const css = Array.from(document.querySelectorAll("style")).map((el) => el.textContent ?? "").join("\n");
-    expect(css).toMatch(/\.ksb \.kproj\.kp\[data-active="true"\] \{ box-shadow: inset 2px 0 0 var\(--p-fill\)/);
+    expect(css).toMatch(/\.ksb \.knav\[data-active="true"\], \.ksb \.kproj\[data-active="true"\] \{ background: var\(--fill-2\)/);
+    expect(css).not.toMatch(/\.kproj[^{,]*\[data-active="true"\][^{]*\{[^}]*(box-shadow|--p-)/);
   });
 
   it("marks the open project with aria-current (its row, not Projects or Today)", () => {

@@ -357,7 +357,7 @@ const HEALTH_CSS = `
 .khealth-title { margin: 0; font: 600 17px/24px var(--font-head); letter-spacing: -0.01em; color: var(--ink); }
 .khealth-sub { margin: 2px 0 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .khealth-count {
-  flex-shrink: 0; padding: 2px 10px; border-radius: 999px; font: 600 12px/20px var(--font-ui, var(--font-display));
+  flex-shrink: 0; padding: 2px 10px; border-radius: 6px; font: 500 12px/20px var(--font-ui, var(--font-display));
   background: color-mix(in oklch, var(--warn, var(--st-review)) 12%, transparent); color: var(--warn-text, var(--ink-2));
 }
 .khealth-count[data-ok] { background: color-mix(in oklch, var(--ok, var(--st-done)) 12%, transparent); }
@@ -383,11 +383,11 @@ const HEALTH_CSS = `
 .khealth-bar { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 2px; width: 14px; height: 100%; }
 .khealth-bar-fill { align-self: end; width: 8px; min-height: 2px; border-radius: 3px; background: var(--accent-fill, var(--accent)); opacity: 0.85; }
 .khealth-bar[data-before] .khealth-bar-fill { min-height: 0; }
-.khealth-bar-day { font: 600 11px/12px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.khealth-bar-day { font: 500 11px/12px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .khealth-bar[data-before] .khealth-bar-day { color: var(--ink-4); }
 .khealth-plan { margin-top: 6px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--hairline-strong, var(--hairline)); }
 .khealth-plan-head { display: flex; align-items: baseline; gap: 10px; }
-.khealth-plan-title { margin: 0; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.khealth-plan-title { margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .khealth-plan-sub { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .khealth-rows[data-plan] { margin-top: 4px; }
 .khealth-select {
@@ -397,7 +397,7 @@ const HEALTH_CSS = `
 .khealth-select:disabled { opacity: 0.55; }
 .khealth-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .khealth-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 4px; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 4px; border-radius: var(--r-sm, 8px); cursor: pointer;
   border: 1px solid var(--hairline-strong, var(--hairline)); background: var(--surface); color: var(--ink-2); font: 500 12px/16px var(--font-ui, var(--font-display));
 }
 .khealth-chip[aria-pressed="true"] { border-color: var(--accent-fill, var(--accent)); background: color-mix(in oklch, var(--accent-fill, var(--accent)) 12%, transparent); color: var(--ink); }

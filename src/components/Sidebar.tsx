@@ -40,7 +40,7 @@ import { prefetchProps } from "../lazyViews";
    there, tabbing onto an action still shows the group (.kproj-acts:focus-within). */
 const SIDEBAR_CSS = `
 .kskip:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.kskip:focus { position: absolute; left: 12px; top: 10px; z-index: 30; padding: 8px 12px; border-radius: var(--r-md, 8px); background: var(--surface-raised); color: var(--ink); box-shadow: var(--e2, var(--shadow-lg)); font: 600 13px/20px var(--font-ui, var(--font-display)); text-decoration: none; }
+.kskip:focus { position: absolute; left: 12px; top: 10px; z-index: 30; padding: 8px 12px; border-radius: var(--r-md, 8px); background: var(--surface-raised); color: var(--ink); box-shadow: var(--e2, var(--shadow-lg)); font: 500 13px/20px var(--font-ui, var(--font-display)); text-decoration: none; }
 main[tabindex="-1"]:focus { outline: none; }
 
 .ksb {
@@ -66,11 +66,11 @@ main[tabindex="-1"]:focus { outline: none; }
   display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px);
   background: transparent; color: var(--ink-2); cursor: pointer; text-align: left; font: 500 13px/20px var(--font-ui, var(--font-display));
 }
-.ksb-wsi[aria-current="true"] { color: var(--ink); font-weight: 600; }
+.ksb-wsi[aria-current="true"] { color: var(--ink); }
 .ksb-wsi img { width: 16px; height: 16px; border-radius: var(--r-xs, 4px); object-fit: cover; flex-shrink: 0; }
 .ksb-wsi > svg { flex-shrink: 0; color: var(--icon-quiet, var(--ink-4)); }
 .ksb-wsi > svg.ksb-tick { color: var(--accent-text, var(--accent)); }
-.ksb-menu-head { padding: 6px 8px 4px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.ksb-menu-head { padding: 6px 8px 4px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 /* each workspace's signals: unread (a count) and needs you (a dot); the switcher itself wears a dot
    while another workspace has either */
 .ksb-ws-mark { position: relative; overflow: visible; }
@@ -104,17 +104,14 @@ main[tabindex="-1"]:focus { outline: none; }
 .ksb .knav {
   position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 8px;
   border: 0; border-radius: var(--r-sm, 6px); background: transparent; box-shadow: none; cursor: pointer; text-align: left;
-  font: 500 14px/20px var(--font-ui, var(--font-display)); color: var(--ink-2);
+  font: 500 14px/20px var(--font-ui, var(--font-display)); color: var(--ink);
   transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
 .ksb .knav:hover { background: var(--fill-1); color: var(--ink); }
-.ksb .knav-ico { flex-shrink: 0; color: var(--icon-quiet, var(--ink-4)); transition: color var(--d-1, 90ms) var(--ease); }
-.ksb .knav:hover .knav-ico { color: var(--ink-3); }
-.ksb .knav[data-active="true"], .ksb .kproj[data-active="true"] {
-  background: var(--surface-raised); color: var(--ink); font-weight: 600;
-  box-shadow: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.03 268 / 0.06));
-}
-[data-theme="dark"] .ksb .knav[data-active="true"], [data-theme="dark"] .ksb .kproj[data-active="true"] { background: var(--surface-2); }
+.ksb .knav-ico { flex-shrink: 0; color: var(--ink-3); transition: color var(--d-1, 90ms) var(--ease); }
+.ksb .knav:hover .knav-ico { color: var(--ink-2); }
+/* the page you're on: a grey fill, flat (no card, no shadow, the same weight, so nothing shifts as you move) */
+.ksb .knav[data-active="true"], .ksb .kproj[data-active="true"] { background: var(--fill-2); color: var(--ink); }
 .ksb .knav[data-active="true"] .knav-ico { color: var(--accent-text, var(--accent)); }
 .ksb .knav[data-nested] { height: 28px; gap: 8px; padding-left: 32px; font-size: 13px; }
 .knav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -152,7 +149,7 @@ main[tabindex="-1"]:focus { outline: none; }
 .ksb .kproj {
   display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 8px 0 6px;
   border: 0; border-radius: var(--r-sm, 6px); background: transparent; box-shadow: none; cursor: pointer; text-align: left;
-  font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2);
+  font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
   transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
 .ksb .kproj:hover { color: var(--ink); }
@@ -166,9 +163,6 @@ main[tabindex="-1"]:focus { outline: none; }
 .kproj-name { flex: 1; min-width: 0; }
 .kproj-n { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .kproj-pinmark { display: inline-flex; color: var(--accent-text, var(--accent)); flex-shrink: 0; }
-/* the open project: its colour as a 2px bar on the inside left edge (its tile
-   is centred on the nav icons' 16px column) */
-.ksb .kproj.kp[data-active="true"] { box-shadow: inset 2px 0 0 var(--p-fill), var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.03 268 / 0.06)); }
 .kproj-item:hover .kproj-n, .kproj-item:hover .kproj-pinmark { visibility: hidden; }
 .kproj-item:has(:focus-visible, .kproj-acts:focus-within) :is(.kproj-n, .kproj-pinmark) { visibility: hidden; }
 .kproj-acts { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 1px; opacity: 0; pointer-events: none; transition: opacity var(--d-2, 160ms) var(--ease); }
@@ -180,11 +174,11 @@ main[tabindex="-1"]:focus { outline: none; }
 .kproj-act[data-kind="delete"]:hover { color: var(--signal, var(--st-blocked)); background: color-mix(in oklch, var(--signal, var(--st-blocked)) 12%, transparent); }
 .ksb-quiet {
   display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-sm, 6px);
-  background: transparent; color: var(--ink-3); cursor: pointer; text-align: left; font: 600 12px/16px var(--font-ui, var(--font-display));
+  background: transparent; color: var(--ink-3); cursor: pointer; text-align: left; font: 500 12px/16px var(--font-ui, var(--font-display));
   transition: background-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
 .ksb-quiet:hover { background: var(--fill-1); color: var(--ink-2); }
-.ksb-quiet[aria-current="page"] { background: var(--fill-1); color: var(--ink); font-weight: 600; }
+.ksb-quiet[aria-current="page"] { background: var(--fill-2); color: var(--ink); }
 .ksb-quiet > svg { flex-shrink: 0; color: var(--icon-quiet, var(--ink-4)); }
 .ksb-all { margin-top: 2px; padding-left: 12px; color: var(--accent-text, var(--accent)); }
 .ksb-all:hover { color: var(--accent-text, var(--accent)); }
@@ -207,13 +201,13 @@ main[tabindex="-1"]:focus { outline: none; }
 .ksb-bill:hover { border-color: var(--hairline-strong); }
 .ksb-focus {
   position: relative; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px 0 0;
-  border-radius: var(--r-md, 8px); background: var(--surface-raised); box-shadow: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.03 268 / 0.06));
+  border-radius: var(--r-md, 8px); background: var(--surface-raised); box-shadow: var(--e1);
 }
 [data-theme="dark"] .ksb-focus { background: var(--surface); }
 .ksb-focus-main {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 6px 0 10px;
   border: 0; border-radius: var(--r-md, 8px); background: transparent; color: var(--ink); cursor: pointer; text-align: left;
-  font: 600 13px/20px var(--font-ui, var(--font-display)); transition: background-color var(--d-1, 90ms) var(--ease);
+  font: 500 13px/20px var(--font-ui, var(--font-display)); transition: background-color var(--d-1, 90ms) var(--ease);
 }
 .ksb-focus[data-idle] .ksb-focus-main { padding-right: 6px; }
 .ksb-focus-main:hover { background: var(--fill-1); }
@@ -233,7 +227,7 @@ main[tabindex="-1"]:focus { outline: none; }
 .ksb-me-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ksb-me-fallback { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--fill-2); color: var(--ink-3); }
 .ksb-acct-head { padding: 6px 8px 8px; margin-bottom: 4px; box-shadow: inset 0 -1px 0 var(--hairline); }
-.ksb-acct-head b { display: block; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.ksb-acct-head b { display: block; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .ksb-acct-head span { display: block; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ksb [data-tip]::after { z-index: 40; }
 /* The scrolling column clips anything that leaves it, and its only tooltip
@@ -373,22 +367,14 @@ function readRecent(userId: string): string[] {
 
 /* ---------------- Focus pill ---------------- */
 
-/** A 16px ring filled (in the brand gradient) as the interval runs. */
+/** A 16px ring filled (in the accent) as the interval runs. */
 function FocusRing({ progress }: { progress: number }) {
-  const gid = "kfr" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const r = 6.25, c = 2 * Math.PI * r;
   const p = Math.min(1, Math.max(0, progress));
   return (
     <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1="1" y1="1" x2="15" y2="15">
-          <stop offset="0" stopColor="#5B7CFA" />
-          <stop offset="0.52" stopColor="#8B5CF6" />
-          <stop offset="1" stopColor="#C24BE0" />
-        </linearGradient>
-      </defs>
       <circle cx={8} cy={8} r={r} fill="none" strokeWidth={2} style={{ stroke: "var(--track, var(--fill-2))" }} />
-      <circle cx={8} cy={8} r={r} fill="none" strokeWidth={2} strokeLinecap="round" stroke={`url(#${gid})`}
+      <circle cx={8} cy={8} r={r} fill="none" strokeWidth={2} strokeLinecap="round" stroke="var(--accent)"
         strokeDasharray={c} strokeDashoffset={c * (1 - p)} transform="rotate(-90 8 8)" />
     </svg>
   );
@@ -942,7 +928,7 @@ export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, 
             onClick={subscription.status === "active" ? onManageBilling : onUpgrade}>
             <Icon name="sparkles" size={16} sw={1.75} style={{ color: "var(--accent-text, var(--accent))", flexShrink: 0 }} />
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", font: "600 12px/16px var(--font-ui, var(--font-display))", color: "var(--ink)" }}>
+              <span style={{ display: "block", font: "500 12px/16px var(--font-ui, var(--font-display))", color: "var(--ink)" }}>
                 {subscription.status === "active" ? (subscription.plan === "team" ? "Team plan" : "Personal plan")
                   : subscription.status === "trialing" ? "Free trial" : "Inactive"}
               </span>

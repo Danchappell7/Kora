@@ -586,7 +586,7 @@ export function InboxView({
   const replyOn = reply && rowById.has(reply.id) ? reply : null;
 
   /* Inbox zero. Only a feed that has loaded can be empty: while it loads (or
-     if it failed) there's no zero state and no sweep. The gradient sweeps the
+     if it failed) there's no zero state and no sweep. The purple sweeps the
      bar once a day, and only when you empty the Inbox on this visit, so a
      page that opens on an empty (or not yet loaded) feed never uses it up.
      Never under reduced motion. */
@@ -1415,7 +1415,7 @@ const INBOX_CSS = `
 .kinbox-confirm { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 8px; }
 .kinbox-confirm-q { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kinbox-sweep { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; opacity: 0; transform: scaleX(0); transform-origin: 0 50%;
-  background: var(--grad, linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%)); }
+  background: var(--accent); }
 .kinbox-sweep[data-play="true"] { animation: kinboxSweep var(--d-4, 480ms) var(--ease) forwards, kinboxSweepOut 480ms var(--ease-exit, cubic-bezier(0.4, 0, 1, 1)) 1000ms forwards; }
 @keyframes kinboxSweep { from { opacity: 1; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
 @keyframes kinboxSweepOut { from { opacity: 1; transform: scaleX(1); } to { opacity: 0; transform: scaleX(1); } }
@@ -1437,7 +1437,7 @@ const INBOX_CSS = `
 .kinbox-row[data-open="true"] > .kinbox-av, .kinbox-row[data-open="true"] > .kinbox-side { margin-top: 6px; }
 .kinbox-av {
   flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  font: 600 12px/1 var(--font-ui, var(--font-display)); color: var(--ink-2); background: var(--surface-2);
+  font: 500 12px/1 var(--font-ui, var(--font-display)); color: var(--ink-2); background: var(--surface-2);
 }
 .kinbox-av[data-kind="icon"] { color: var(--ink-3); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); }
 .kinbox-av > * { flex-shrink: 0; }
@@ -1504,7 +1504,7 @@ const INBOX_CSS = `
 .kinbox-expand {
   position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; height: 24px; margin: -2px 0;
   padding: 0 8px 0 6px; border: 0; border-radius: var(--r-pill, 999px); background: var(--fill-1); cursor: pointer;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); white-space: nowrap;
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); white-space: nowrap;
   transition: background var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
 }
 .kinbox-expand:hover { background: var(--fill-2); color: var(--ink); }
@@ -1542,7 +1542,7 @@ const INBOX_CSS = `
 .kinbox-note svg { color: var(--icon-quiet, var(--ink-4)); }
 .kinbox-link {
   margin: -2px -4px; padding: 2px 4px; border: 0; border-radius: var(--r-xs, 4px); background: none; cursor: pointer;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent));
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent));
 }
 .kinbox-link:hover { background: var(--fill-1); }
 .kinbox-keys { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 32px; padding: 0 12px; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-3); }
@@ -1562,7 +1562,7 @@ const INBOX_CSS = `
 .kinbox-skel .skel, .kinbox-skel-label { background: var(--fill-2, var(--surface-2)); }
 .kinbox-zero { display: flex; flex-direction: column; align-items: center; max-width: 440px; margin: 0 auto; padding: 72px 16px 48px; text-align: center; }
 .kinbox-zero-title { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 24px 0 0; font-weight: 600; }
-/* a display lede (Sora 28, 22 on phones), then Manrope for the rest */
+/* a display lede (28, 22 on phones), then plain text */
 .kinbox-zero-hero { font: 600 var(--t-display, 28px)/var(--lh-display, 36px) var(--font-head); letter-spacing: -0.02em; color: var(--ink); }
 .kinbox-zero-sub { font: 600 15px/24px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kinbox-zero-body { max-width: 360px; margin: 8px 0 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
@@ -1581,7 +1581,7 @@ const INBOX_CSS = `
 .kinbox-menu[data-up="true"] { animation-name: kinboxMenuUp; }
 @keyframes kinboxMenuIn { from { opacity: 0.35; translate: 0 4px; } }
 @keyframes kinboxMenuUp { from { opacity: 0.35; translate: 0 -4px; } }
-.kinbox-menu-label { padding: 6px 8px 4px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kinbox-menu-label { padding: 6px 8px 4px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kinbox-mi {
   display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px);
   background: transparent; cursor: pointer; text-align: left; white-space: nowrap;
@@ -1598,7 +1598,7 @@ const INBOX_CSS = `
 .kinbox-menu[data-mode="custom"] { width: 280px; max-width: calc(100vw - 16px); }
 .kinbox-custom { display: grid; gap: 8px; padding: 0 4px 4px; }
 .kinbox-custom-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.kinbox-field { display: grid; gap: 4px; min-width: 0; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.kinbox-field { display: grid; gap: 4px; min-width: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kinbox-field input {
   box-sizing: border-box; width: 100%; min-width: 0; height: 36px; padding: 0 8px; border-radius: var(--r-md, 8px);
   border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface-solid)); color: var(--ink);

@@ -119,7 +119,7 @@ describe("PlanView", () => {
     const onCreate = vi.fn();
     renderPlan([], { onCreate });
     const input = screen.getByLabelText("Capture a task for today");
-    expect(input).toHaveAttribute("placeholder", "Add a task — try “call Sana fri 3pm ~30m”");
+    expect(input).toHaveAttribute("placeholder", "Add a task: “call Sana fri 3pm ~30m”");
     const line = () => document.getElementById(input.getAttribute("aria-describedby")!)!;
     fireEvent.change(input, { target: { value: "call Sana fri 3pm ~30m" } });
     // what the line promises…

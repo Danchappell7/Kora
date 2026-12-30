@@ -507,10 +507,10 @@ const WORKLOAD_CSS = `
 .kload-notice strong { font-weight: 600; color: var(--ink); }
 .kload-table { display: flex; flex-direction: column; }
 .kload-row { display: grid; grid-template-columns: minmax(180px, 240px) repeat(${WEEKS}, minmax(0, 1fr)); gap: 0 24px; align-items: center; }
-.kload-head { min-height: 44px; border-bottom: 1px solid var(--hairline); font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kload-head { min-height: 44px; border-bottom: 1px solid var(--hairline); font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kload-head .kload-person { padding-left: 8px; }
 .kload-week { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; border: 0; border-radius: var(--r-sm, 6px);
-  background: transparent; color: var(--ink-3); font: 600 12px/16px var(--font-ui, var(--font-display)); text-align: left; cursor: pointer;
+  background: transparent; color: var(--ink-3); font: 500 12px/16px var(--font-ui, var(--font-display)); text-align: left; cursor: pointer;
   transition: background var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease); }
 .kload-week:hover { background: var(--fill-1); color: var(--ink-2); }
 .kload-week { position: relative; }
@@ -544,7 +544,7 @@ const WORKLOAD_CSS = `
 .kload-flag[data-tone="warn"] { color: var(--warn, var(--st-review)); }
 .kload-detail-row { display: block; }
 .kload-detail { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 0; padding: 0 0 16px 46px; max-width: 760px; }
-.kload-detail-head { margin: 0 0 6px 8px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kload-detail-head { margin: 0 0 6px 8px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kload-late { color: var(--signal, var(--st-blocked)); }
 .kload-muted { margin: 2px 8px; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kload-muted-inline { font-size: 12px; color: var(--ink-3); }

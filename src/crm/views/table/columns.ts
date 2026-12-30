@@ -17,8 +17,8 @@ export const colKey = (c: ColumnRef): string => (c.via?.length ? `${c.via.join("
 export const isName = (c: ColumnRef): boolean => c.attr === "$name" && !c.via?.length;
 
 const WIDTHS: Partial<Record<ColumnInfo["type"], number>> = {
-  name: 200, text: 220, email: 220, url: 180, domain: 180, phone: 160, location: 180, number: 120, currency: 130, rating: 120,
-  checkbox: 100, date: 130, timestamp: 150, select: 170, status: 150, user: 160, record: 200, formula: 140, interaction: 160, strength: 150,
+  name: 200, text: 220, email: 240, url: 200, domain: 200, phone: 160, location: 180, number: 120, currency: 130, rating: 120,
+  checkbox: 100, date: 130, timestamp: 150, select: 170, status: 150, user: 160, record: 200, formula: 140, interaction: 160, strength: 180,
   id: 260, tasks: 280, lists: 200,
 };
 export const defaultWidth = (type: ColumnInfo["type"] | undefined, name = false): number => (name ? 260 : (type && WIDTHS[type]) || 170);
@@ -117,7 +117,7 @@ export function columnDropIndex(l: ColLayout, x: number): number {
   return l.boxes.length;
 }
 
-/** A width that fits the widest of these texts (13px Manrope averages about 7px a letter). */
+/** A width that fits the widest of these texts (13px Inter runs 6 to 7.4px a letter). */
 export function fitWidth(texts: string[], extra = 36): number {
   let max = 0;
   for (const t of texts) max = Math.max(max, Math.min(80, t.length));

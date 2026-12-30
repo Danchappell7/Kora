@@ -135,7 +135,7 @@ export function NewWorkspaceModal({ open, onClose, onCreate, busy: hostBusy = fa
         </>
       }>
       <style>{FIELD_CSS}</style>
-      <label htmlFor={`${id}-name`} style={{ display: "block", marginBottom: 8, font: "600 13px/20px var(--font-ui, var(--font-display))", color: "var(--ink)" }}>
+      <label htmlFor={`${id}-name`} style={{ display: "block", marginBottom: 8, font: "500 13px/20px var(--font-ui, var(--font-display))", color: "var(--ink)" }}>
         Workspace name
       </label>
       <input ref={inputRef} id={`${id}-name`} className="knws-field" value={name} onChange={(e) => setName(e.target.value)}

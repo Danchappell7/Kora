@@ -24,7 +24,7 @@ const MOBILE_CSS = `
   font: 500 11px/16px var(--font-ui, var(--font-display)); -webkit-tap-highlight-color: transparent;
   transition: color var(--d-1, 90ms) var(--ease);
 }
-.kmnav-slot[data-active="true"] { color: var(--accent-text, var(--accent)); font-weight: 600; }
+.kmnav-slot[data-active="true"] { color: var(--accent-text, var(--accent)); font-weight: 500; }
 .kmnav-slot:active:not([data-active="true"]) { color: var(--ink); }
 .kmnav-slot:focus-visible { outline-offset: -4px; border-radius: var(--r-md, 8px); }
 .kmnav-ico { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }

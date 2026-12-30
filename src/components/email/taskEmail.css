@@ -17,7 +17,7 @@
 .ktem-card-head > svg { flex-shrink: 0; }
 .ktem-card-title {
   flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
+  font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);
 }
 
 .ktem-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 0; font: 400 12px/18px var(--font-ui, var(--font-display)); }
@@ -35,10 +35,10 @@
 /* ---- who's in a conversation ---- */
 .ktem-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .ktem-person {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px; border-radius: 6px;
   background: var(--fill-1, transparent); font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); overflow-wrap: anywhere;
 }
-.ktem-flag { font: 600 10px/14px var(--font-ui, var(--font-display)); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-3); }
+.ktem-flag { font: 500 11px/14px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 
 /* ---- messages, oldest first ---- */
 .ktem-msgs { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -78,9 +78,9 @@
   display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--r-md, 8px);
   background: var(--surface, transparent); box-shadow: inset 0 0 0 1px var(--accent-line, var(--hairline-strong));
 }
-.ktem-compose-re { margin: 0; font: 600 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); overflow-wrap: anywhere; }
+.ktem-compose-re { margin: 0; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); overflow-wrap: anywhere; }
 .ktem-field { display: grid; gap: 4px; min-width: 0; }
-.ktem-label { font: 600 11px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); letter-spacing: 0.02em; }
+.ktem-label { font: 500 11px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); letter-spacing: 0.02em; }
 .ktem-chips {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: var(--h-md, 32px); padding: 3px 6px;
   border-radius: var(--r-sm, 6px); border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface));
@@ -89,7 +89,7 @@
 .ktem-chips:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ktem-chips[data-invalid] { border-color: var(--signal, var(--prio-urgent)); }
 .ktem-chip {
-  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 1px 2px 1px 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 1px 2px 1px 8px; border-radius: 6px;
   background: var(--fill-2, var(--fill-1)); font: 500 12px/20px var(--font-ui, var(--font-display)); color: var(--ink);
 }
 .ktem-chip[data-bad] { color: var(--signal, var(--prio-urgent)); box-shadow: inset 0 0 0 1px currentColor; }
@@ -106,7 +106,7 @@
 }
 .ktem-offer { display: flex; flex-wrap: wrap; gap: 6px; }
 .ktem-offer-chip {
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px dashed var(--hairline-strong); border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px dashed var(--hairline-strong); border-radius: 6px;
   background: transparent; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-2); cursor: pointer;
 }
 .ktem-offer-chip:hover { color: var(--ink); background: var(--fill-1, transparent); }

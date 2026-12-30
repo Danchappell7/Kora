@@ -35,7 +35,7 @@ const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia
 export type CtlSize = "sm" | "md" | "lg";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** primary = accent fill · hero = the one gradient action per screen ·
+  /** primary = accent fill · hero = the one big action per screen ·
    *  secondary (default) = raised + hairline · ghost = bare · danger = destructive fill */
   variant?: "primary" | "hero" | "secondary" | "ghost" | "danger";
   size?: CtlSize;
@@ -176,7 +176,8 @@ export function Tabs({ items, value, onChange, label, mode = "tabs", trailing, s
     list.addEventListener("scroll", sync, { passive: true });
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(sync) : null;
     ro?.observe(list);
-    return () => { list.removeEventListener("scroll", sync); ro?.disconnect(); };
+    document.fonts?.addEventListener?.("loadingdone", sync);   // the real font is wider than its stand-in
+    return () => { list.removeEventListener("scroll", sync); ro?.disconnect(); document.fonts?.removeEventListener?.("loadingdone", sync); };
   }, []);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
@@ -196,8 +197,7 @@ export function Tabs({ items, value, onChange, label, mode = "tabs", trailing, s
   const body = (t: TabItem) => (
     <>
       {t.icon && <Icon name={t.icon} size={16} sw={1.75} />}
-      {/* data-label reserves the bold width, so selecting a tab never nudges its neighbours */}
-      <span className="ktab-label" data-label={t.label}>{t.label}</span>
+      <span className="ktab-label">{t.label}</span>
       {t.count != null && <span className="ktab-count" data-tone={t.tone}>{t.count}</span>}
     </>
   );
@@ -287,9 +287,8 @@ export function Meter({ value, max = 100, tone = "grad", width, height = 4, labe
 /* ============================== ProgressRing ============================== */
 
 /** Progress as a small ring (project headers and directory cards): a --track
- *  circle with the done share drawn in the brand gradient from twelve o'clock. */
+ *  circle with the done share drawn in the accent from twelve o'clock. */
 export function ProgressRing({ value, max = 100, size = 16, label }: { value: number; max?: number; size?: 14 | 16 | 20 | 24; label: string }) {
-  const gid = useDomId("kring");
   const top = max > 0 ? max : 100;
   const v = Math.min(top, Math.max(0, Number.isFinite(value) ? value : 0));
   const r = 7.5, c = 2 * Math.PI * r;
@@ -297,14 +296,9 @@ export function ProgressRing({ value, max = 100, size = 16, label }: { value: nu
   return (
     <span className="kring" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={top} aria-valuenow={v}>
       <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#5B7CFA" /><stop offset="0.52" stopColor="#8B5CF6" /><stop offset="1" stopColor="#C24BE0" />
-          </linearGradient>
-        </defs>
         <circle className="kring-track" cx={10} cy={10} r={r} fill="none" strokeWidth={2.5} />
         {dash > 0 && (
-          <circle cx={10} cy={10} r={r} fill="none" stroke={`url(#${gid})`} strokeWidth={2.5} strokeLinecap={v >= top ? "butt" : "round"}
+          <circle cx={10} cy={10} r={r} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinecap={v >= top ? "butt" : "round"}
             strokeDasharray={`${dash} ${+c.toFixed(2)}`} transform="rotate(-90 10 10)" />
         )}
       </svg>
@@ -868,7 +862,7 @@ function DatePicker({ anchorRef, label, value, time, withTime, parse, onChange, 
 export function AiMark({ size = 14, thinking, title }: { size?: 12 | 14 | 16; thinking?: boolean; title?: string }) {
   return (
     <span className="kaimark-wrap" role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <KanboGlyph size={size} thinking={thinking} gradient />
+      <KanboGlyph size={size} thinking={thinking} />
       {thinking && <span className="kaimark-dots" aria-hidden="true">…</span>}
     </span>
   );
@@ -934,7 +928,7 @@ const SHEET_EXIT_MS = 160;
 const DRAG_CLOSE_PX = 120, DRAG_CLOSE_SPEED = 0.6;
 
 /** The one dialog recipe: scrim (no blur), raised surface, 56px header with a
- *  Sora title and Close, 64px footer with actions on the right. `side` =
+ *  title and Close, 64px footer with actions on the right. `side` =
  *  centre dialog, right-hand panel or bottom sheet; phones always get a
  *  full-width bottom sheet, which can be dragged down by its handle to close.
  *  Focus is trapped; Escape, Close and the scrim close it. */

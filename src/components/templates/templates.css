@@ -54,7 +54,7 @@
 .ktpl-pick-opt[aria-selected="true"] { background: var(--bg-selected, var(--accent-dim)); box-shadow: inset 2px 0 0 var(--accent); }
 .ktpl-pick-text { display: grid; flex: 1 1 auto; min-width: 0; }
 .ktpl-pick-name, .ktpl-pick-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ktpl-pick-name { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+.ktpl-pick-name { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .ktpl-pick-meta { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .ktpl-pick-kind { flex-shrink: 0; font: 500 11px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .ktpl-pick-empty { margin: 0; padding: 10px 8px; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
@@ -80,7 +80,7 @@
   font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2);
 }
 .ktpl-applied-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; flex: 1 1 auto; min-width: 0; }
-.ktpl-applied-name { font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ktpl-applied-name { font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .ktpl-applied-meta { color: var(--ink-3); white-space: nowrap; }
 .ktpl-applied-list {
   padding: 8px 10px; border-radius: var(--r-md, 8px); background: var(--fill-1);
@@ -99,7 +99,7 @@
 /* the small capture fields (Today's, the phone's quick add): the strip under the field, with Remove */
 .ktpl-applied-x {
   flex-shrink: 0; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: none; cursor: pointer;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent));
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent));
 }
 .ktpl-applied-x:hover { background: var(--fill-1); }
 .ktpl-applied-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -122,7 +122,7 @@
 .ktpl-group { display: grid; gap: 2px; }
 .ktpl-group-label {
   display: flex; align-items: baseline; gap: 6px; padding: 0 10px 4px;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3);
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3);
 }
 .ktpl-group-label > span { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .ktpl-card {
@@ -225,7 +225,7 @@
 .ktpl-ed-grow { flex: 1 1 auto; }
 .ktpl-ed-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ktpl-ed-field > label, .ktpl-ed-set > legend {
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2);
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2);
 }
 .ktpl-ed-field > .kfield, .ktpl-ed-field > select.kfield { width: 100%; box-sizing: border-box; }
 .ktpl-ed .kfield[aria-invalid="true"], .ktpl-save .kfield[aria-invalid="true"] { border-color: var(--signal, var(--st-blocked)); }
@@ -269,7 +269,7 @@
 /* save as template */
 .ktpl-save { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .ktpl-save-keeps { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-md, 8px); background: var(--fill-1); }
-.ktpl-save-k { margin: 0 0 2px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
+.ktpl-save-k { margin: 0 0 2px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .ktpl-save-base, .ktpl-save-opt {
   display: flex; align-items: flex-start; gap: 8px; margin: 0; min-height: 28px; padding: 4px 0; box-sizing: border-box;
   font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink);

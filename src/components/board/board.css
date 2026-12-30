@@ -77,7 +77,7 @@ button.ktv-wip.kbd-count[data-wip="over"]:hover { color: var(--warn); background
 /* the column menu: the limit edited in place, then the column's actions */
 .kbd-colmenu { display: grid; gap: 2px; width: 272px; max-width: calc(100vw - 32px); }
 .kbd-wipform { display: grid; gap: 8px; padding: 6px 6px 4px; }
-.kbd-wiplabel { font: 600 12px/16px var(--tv-ui); color: var(--ink-2); }
+.kbd-wiplabel { font: 500 12px/16px var(--tv-ui); color: var(--ink-2); }
 .kbd-wiprow { display: flex; align-items: center; gap: 6px; }
 .kbd-wiprow > .kbtn { margin-left: auto; }
 .kbd-step {
@@ -120,7 +120,7 @@ button.ktv-wip.kbd-count[data-wip="over"]:hover { color: var(--warn); background
 .kbd-swim-head { position: sticky; left: var(--tv-gutter); align-self: flex-start; margin: 0; padding: 14px 0 6px; font: inherit; }
 .kbd-swim-head > button {
   display: inline-flex; align-items: center; gap: 8px; height: 28px; max-width: min(480px, 80vw); margin-left: -4px; padding: 0 8px 0 4px;
-  border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink); cursor: pointer; font: 600 13px/20px var(--tv-ui);
+  border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--ink); cursor: pointer; font: 500 13px/20px var(--tv-ui);
   transition: background var(--d-1, 90ms) var(--ease);
 }
 .kbd-swim-head > button:hover { background: var(--tv-hover); }

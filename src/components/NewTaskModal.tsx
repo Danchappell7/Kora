@@ -632,7 +632,7 @@ const NEW_TASK_CSS = `
 .knt-draft > svg { flex-shrink: 0; color: var(--icon-quiet, var(--ink-4)); }
 .knt-draft-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .knt-link { flex-shrink: 0; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; cursor: pointer;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); transition: background var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease); }
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); transition: background var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease); }
 .knt-link:hover { background: var(--fill-1); color: var(--ink); }
 .knt-link[data-tone="accent"] { color: var(--accent-text, var(--accent)); }
 .knt-link[data-tone="accent"]:hover { color: var(--accent-text, var(--accent)); background: var(--accent-tint, var(--accent-dim)); }

@@ -50,13 +50,13 @@
 .kcg-card-title h3 button:hover { color: var(--accent-text); }
 .kcg-card-title p { margin: 0; font: 500 12px/16px var(--font-ui); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kcg-card-tools { flex: none; display: flex; gap: 2px; margin: -2px -8px 0 0; }
-.kcg-target-cta { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: var(--accent-dim); color: var(--accent-text); font: 600 12px/16px var(--font-ui); cursor: pointer; }
+.kcg-target-cta { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: var(--accent-dim); color: var(--accent-text); font: 500 12px/16px var(--font-ui); cursor: pointer; }
 .kcg-target { display: grid; gap: var(--s-2); padding: var(--s-3); width: 260px; }
-.kcg-target label { font: 600 12px/16px var(--font-ui); color: var(--ink-2); }
+.kcg-target label { font: 500 12px/16px var(--font-ui); color: var(--ink-2); }
 .kcg-target p { margin: 0; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 .kcg-target p[data-bad] { color: var(--st-blocked); }
 .kcg-target > div { display: flex; justify-content: flex-end; gap: var(--s-2); }
-.kcg-ghost { position: fixed; top: 0; left: 0; z-index: var(--z-popover); max-width: 260px; padding: 6px 12px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--e2); color: var(--ink); font: 600 13px/20px var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transform: translate(-999px, 0); }
+.kcg-ghost { position: fixed; top: 0; left: 0; z-index: var(--z-popover); max-width: 260px; padding: 6px 12px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--e2); color: var(--ink); font: 500 13px/20px var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transform: translate(-999px, 0); }
 
 .kcg-view { flex: 1; display: flex; flex-direction: column; min-width: 0; transition: opacity var(--d-2) var(--ease); }
 .kcg-view[data-stale] { opacity: 0.6; }
@@ -102,7 +102,7 @@
 .kcg-build-view > .kcg-hint { margin: var(--s-2) 0 var(--s-4); }
 .kcg-build-side { min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-5); padding: var(--s-5) var(--s-5) var(--s-16); border-left: 1px solid var(--hairline); background: var(--surface); }
 .kcg-types { display: flex; flex-wrap: wrap; gap: 4px; }
-.kcg-types button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); background: none; color: var(--ink-2); font: 600 13px/20px var(--font-ui); cursor: pointer; }
+.kcg-types button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); background: none; color: var(--ink-2); font: 500 13px/20px var(--font-ui); cursor: pointer; }
 .kcg-types button:hover { background: var(--fill-1); }
 .kcg-types button[aria-checked="true"] { border-color: var(--accent); background: var(--accent-dim); color: var(--accent-text); }
 .kcg-preview { padding: var(--s-4) var(--s-5) var(--s-5); border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--hairline); }
@@ -110,7 +110,7 @@
 .kcg-preview-head p { margin: 0; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 
 .kcg-f { display: grid; gap: 6px; min-width: 0; }
-.kcg-f > label, .kcg-f-label, .kcg-stages legend, .kcg-weights legend { padding: 0; font: 600 12px/16px var(--font-ui); color: var(--ink-2); }
+.kcg-f > label, .kcg-f-label, .kcg-stages legend, .kcg-weights legend { padding: 0; font: 500 12px/16px var(--font-ui); color: var(--ink-2); }
 .kcg-f > .kfield, .kcg-col .kfield { width: 100%; }
 .kcg-col { display: flex; align-items: center; gap: 2px; }
 .kcg-colbtn { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); text-align: left; cursor: pointer; }

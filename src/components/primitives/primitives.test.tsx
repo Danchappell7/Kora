@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { Check, Segmented, avatarPaint, chipInk, Icon, StatusDot, PriorityFlag, Avatar, AvatarStack, Tag, AiScore, AppBg, EmptyArt, KanboGlyph } from "./index";
+import { Check, Segmented, avatarPaint, chipInk, Icon, StatusDot, PriorityFlag, Avatar, AvatarStack, Tag, AiScore, AppBg, EmptyArt, KanboGlyph, KanboLogo } from "./index";
 import { MEMBERS } from "../../data/data";
 import type { Status, Priority } from "../../data/types";
 import { contrast, legibleFill, parseColor, oklchToRgb, DARK_INK, LIGHT_INK } from "../../lib/contrast";
@@ -180,14 +180,14 @@ describe("Paper & Navy restyle (same props, same names)", () => {
     }
   });
 
-  it("KanboGlyph is decorative by default, gradient-filled on request with its own id", () => {
-    const { container } = render(<><KanboGlyph /><KanboGlyph gradient /><KanboGlyph gradient title="Kanbo" /></>);
+  it("KanboGlyph is decorative by default and takes the text colour; only the logo wears the gradient, each with its own id", () => {
+    const { container } = render(<><KanboGlyph /><KanboGlyph title="Kanbo" /><KanboLogo /><KanboLogo /></>);
     const svgs = container.querySelectorAll("svg");
     expect(svgs[0]).toHaveAttribute("aria-hidden", "true");
-    expect(svgs[0].querySelector("rect")).toHaveAttribute("fill", "currentColor");
+    expect(screen.getByRole("img", { name: "Kanbo" })).toBe(svgs[1]);
+    for (const svg of [svgs[0], svgs[1]]) for (const bar of svg.querySelectorAll("rect")) expect(bar).toHaveAttribute("fill", "currentColor");
     const ids = Array.from(container.querySelectorAll("linearGradient")).map((g) => g.id);
-    expect(new Set(ids).size).toBe(2);
-    expect(screen.getByRole("img", { name: "Kanbo" })).toBe(svgs[2]);
+    expect(ids).toHaveLength(2); expect(new Set(ids).size).toBe(2);
   });
 });
 

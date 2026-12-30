@@ -178,9 +178,9 @@ const PALETTE_CSS = `
 .kcmd-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex-shrink: 0; padding: 8px 12px 0 18px; }
 .kcmd-chips-label { margin-right: 2px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kcmd-chip {
-  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 24px; padding: 0 2px 0 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 24px; padding: 0 2px 0 8px; border-radius: 7px;
   border: 1px solid var(--accent-line, color-mix(in oklab, var(--accent) 45%, transparent)); background: var(--bg-selected, var(--accent-dim));
-  font: 600 12px/1 var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); white-space: nowrap;
+  font: 500 12px/1 var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); white-space: nowrap;
 }
 .kcmd-chip > svg { flex-shrink: 0; }
 .kcmd-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -197,13 +197,13 @@ const PALETTE_CSS = `
 .kcmd-list { flex: 1 1 auto; min-height: 0; max-height: 424px; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
 .kcmd-list[data-mode="ask"] { max-height: none; padding-top: 8px; outline: none; }
 .kcmd-group + .kcmd-group, .kcmd-list > .kcmd-opt + .kcmd-group { margin-top: 4px; }
-.kcmd-heading { display: flex; align-items: center; height: 32px; padding: 4px 12px 0; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kcmd-heading { display: flex; align-items: center; height: 32px; padding: 4px 12px 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kcmd-opt {
   position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: var(--r-md, 8px);
   cursor: pointer; color: var(--ink); font: 500 14px/20px var(--font-ui, var(--font-display));
   transition: background var(--d-1, 90ms) var(--ease);
 }
-.kcmd-opt[aria-selected="true"] { background: var(--fill-2); box-shadow: inset 2px 0 0 var(--accent); }
+.kcmd-opt[aria-selected="true"] { background: var(--fill-2); }
 .kcmd-ico { display: grid; place-items: center; width: 16px; height: 16px; flex-shrink: 0; color: var(--icon-quiet, var(--ink-4)); }
 .kcmd-opt[aria-selected="true"] .kcmd-ico { color: var(--ink-2); }
 .kcmd-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -212,7 +212,7 @@ const PALETTE_CSS = `
 .kcmd-due { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .kcmd-due[data-tone="overdue"] { color: var(--signal, var(--st-blocked)); }
 .kcmd-keys { display: inline-flex; gap: 4px; flex-shrink: 0; }
-.kcmd-ask-lead { font-weight: 600; color: var(--accent-text, var(--accent)); }
+.kcmd-ask-lead { font-weight: 500; color: var(--accent-text, var(--accent)); }
 .kcmd-opt[data-kind="ask"] .kcmd-label { color: var(--ink-2); }
 .kcmd-opt[data-example="true"] .kcmd-label { color: var(--ink-2); }
 .kcmd-empty { margin: 2px 12px 8px 40px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }

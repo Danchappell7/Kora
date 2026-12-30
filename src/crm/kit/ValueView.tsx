@@ -132,7 +132,7 @@ function EmailLink({ value, recordId }: { value: string; recordId?: Id }) {
 function LinkValue({ type, value, chip, compact, recordId }: { type: Linkish; value: string; chip?: boolean; compact?: boolean; recordId?: Id }) {
   const away = type === "domain" || type === "url", linkStop = useContext(LinkStop);
   return (
-    <span className="kck-linkv" data-chip={chip || undefined} data-compact={compact || undefined}>
+    <span className="kck-linkv" data-link="" data-chip={chip || undefined} data-compact={compact || undefined}>
       {type === "email" ? <EmailLink value={value} recordId={recordId} /> : <a className="kck-a" href={HREF[type](value)} title={linkText(type, value)} tabIndex={linkStop} {...(away ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={stop}>{linkText(type, value)}</a>}
       <CopyButton text={type === "phone" ? formatPhone(value) : value} what={WHAT[type]} />
     </span>

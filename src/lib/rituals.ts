@@ -60,7 +60,7 @@ export interface DaySegment {
   key: string;
   label: string;
   minutes: number;
-  /** the project's colour; absent for focus (drawn with the brand gradient) */
+  /** the project's colour; absent for focus (drawn in the accent) */
   color?: string;
 }
 

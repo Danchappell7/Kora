@@ -4,7 +4,7 @@
    the report's kcm-r- and settings' kcm-s-: each in its own file.)
    ============================================================ */
 .kcm-quiet { color: var(--ink-3); }
-.kcm-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+.kcm-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 500; cursor: pointer; }
 .kcm-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .kcm-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
 
@@ -94,7 +94,7 @@
 .kcm-field-btn[aria-invalid] { border-color: var(--signal); }
 .kcm-field-btn > svg { flex: none; color: var(--icon-quiet); }
 .kcm-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 100%; }
-.kcm-chip { height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill-1); color: var(--ink-2); font: 500 var(--t-meta)/1 var(--font-ui); cursor: pointer; }
+.kcm-chip { height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: var(--fill-1); color: var(--ink-2); font: 500 var(--t-meta)/1 var(--font-ui); cursor: pointer; }
 .kcm-chip:hover { background: var(--fill-2); color: var(--ink); }
 .kcm-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 

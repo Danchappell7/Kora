@@ -25,7 +25,7 @@
 .kcx-drop p { margin: 0; }
 .kcx-drop .kcx-acts { justify-content: center; margin: 4px 0; }
 .kcx-drop[data-over] { border-color: var(--accent); background: var(--accent-dim); }
-textarea.kcx-paste { font: 400 var(--t-meta)/18px var(--font-mono); white-space: pre; overflow-x: auto; }
+textarea.kcx-paste { font: 400 var(--t-meta)/18px var(--font-code); white-space: pre; overflow-x: auto; }
 .kcx-filecard { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 12px; border: 1px solid var(--hairline-strong); border-radius: var(--r-md); }
 .kcx-filecard > svg { flex: none; color: var(--icon-quiet); }
 .kcx-filecard > span { flex: 1; min-width: 160px; }

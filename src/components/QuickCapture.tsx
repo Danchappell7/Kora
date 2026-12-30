@@ -613,7 +613,7 @@ export const CAPTURE_CSS = `
 
 .kcap { display: flex; flex-direction: column; min-width: 0; }
 .kcap-head { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: -12px -12px 8px 0;
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kcap-head-where { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; color: var(--ink-4); }
 .kcap-head-where::before { content: "·"; margin-right: 2px; color: var(--ink-4); }
 .kcap-head .kibtn { margin-left: auto; }
@@ -646,11 +646,11 @@ button.kcap-chip[aria-expanded="true"] { background: var(--fill-2); border-color
 .kcap-tagdot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 .kcap-face { display: inline-flex; flex-shrink: 0; }
 .kcap-initials { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
-  font: 600 10px/1 var(--font-ui, var(--font-display)); color: var(--ink-2); background: var(--fill-2); }
+  font: 500 10px/1 var(--font-ui, var(--font-display)); color: var(--ink-2); background: var(--fill-2); }
 
 .kcap-multi { margin-top: 16px; }
 .kcap-multi-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0 0 8px;
-  font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
+  font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink); }
 .kcap-multi-sub { font-weight: 500; color: var(--ink-2); }
 .kcap-multi-hint { margin-left: auto; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kcap-rows { display: grid; gap: 2px; max-height: 208px; overflow-y: auto; margin: 0; padding: 8px; list-style: none;
@@ -684,7 +684,7 @@ button.kcap-chip[aria-expanded="true"] { background: var(--fill-2); border-color
   background: transparent; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); text-align: left; cursor: pointer; }
 .kcap-menu button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kcap-menu button > svg:last-child { color: var(--accent-text, var(--accent)); }
-.kcap-menu button[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+.kcap-menu button[aria-checked="true"] { color: var(--ink); font-weight: 500; }
 
 @media (max-width: 859px) {
   /* the sheet's sides are 16px here: keep Close 12px in, as a titled sheet's is */

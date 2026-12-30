@@ -73,7 +73,7 @@ const INSIGHTS_CSS = `
 .kin-bar-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .kin-ask { display: inline-flex; align-items: center; gap: 6px; }
 
-/* the KPI sentence: --t-display (Sora 500 28/36, -0.02em); 22/30 on phones */
+/* the KPI sentence: --t-display (500 28/36, -0.02em); 22/30 on phones */
 .kin-kpi {
   max-width: 820px; margin: 20px 0 32px;
   font: 500 var(--t-display, 28px)/var(--lh-display, 36px) var(--font-head); letter-spacing: -0.02em; color: var(--ink); text-wrap: pretty;
@@ -103,7 +103,7 @@ const INSIGHTS_CSS = `
 .kin-card {
   position: relative; display: flex; flex-direction: column; min-width: 0; padding: 16px 20px;
   border-radius: var(--r-lg, 12px); background: var(--surface);
-  box-shadow: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.03 268 / 0.06));
+  box-shadow: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.006 265 / 0.06));
 }
 .kin-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 28px; }
 .kin-card-title {
@@ -114,7 +114,7 @@ const INSIGHTS_CSS = `
 .kin-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .kin-lead { margin: 4px 0 0; max-width: 640px; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .kin-card-body { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; margin-top: 16px; }
-.kin-sub { margin: 20px 0 4px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kin-sub { margin: 20px 0 4px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kin-foot { margin: 12px 0 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kin-empty { margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); max-width: 420px; }
 
@@ -141,7 +141,7 @@ button.kin-row:active { background: var(--fill-2); }
 .kin-table { width: 100%; border-collapse: collapse; }
 .kin-table th {
   height: 32px; padding: 0 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--hairline);
-  font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3);
+  font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3);
 }
 .kin-table td {
   height: 40px; padding: 0 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--hairline);
@@ -181,7 +181,7 @@ button.kin-row:active { background: var(--fill-2); }
 .kin-rate-field {
   display: inline-flex; align-items: center; height: var(--h-sm, 28px); padding: 0 0 0 8px; border-radius: var(--r-sm, 6px);
   border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface));
-  font: 500 11px/16px var(--font-mono); color: var(--ink-3);
+  font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3);
 }
 .kin-rate-field:hover { border-color: var(--field-border-hover, var(--hairline-strong)); }
 .kin-rate-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }

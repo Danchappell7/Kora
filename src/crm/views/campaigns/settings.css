@@ -62,12 +62,12 @@
 .kcm-s-records thead th { padding-block: 4px; color: var(--ink-3); font: 500 var(--t-meta)/18px var(--font-ui); }
 .kcm-s-records thead th:nth-child(1) { width: 76px; }
 .kcm-s-records thead th:nth-child(4) { width: 132px; }
-.kcm-s-records tbody th[scope="row"] { font: 500 var(--t-meta)/20px var(--font-mono); }
+.kcm-s-records tbody th[scope="row"] { font: 500 var(--t-meta)/20px var(--font-code); }
 .kcm-s-records th > small { display: block; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
 .kcm-s-records .kcm-s-group > th { padding: 14px 0 6px; color: var(--ink-2); font: 500 var(--t-ui)/20px var(--font-ui); }
 .kcm-s-records .kcm-s-group small { display: inline; margin-left: 8px; }
 .kcm-s-records tr > :last-child { padding-right: 0; }
-.kcm-s-records code { overflow-wrap: anywhere; font: 500 11.5px/18px var(--font-mono); color: var(--ink); user-select: all; -webkit-user-select: all; }
+.kcm-s-records code { overflow-wrap: anywhere; font: 500 11.5px/18px var(--font-code); color: var(--ink); user-select: all; -webkit-user-select: all; }
 .kcm-s-records td > span:has(> code) { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
 .kcm-s-records td > span > .kibtn { flex: none; margin: -4px 0; }
 .kcm-s-records td > small { display: block; margin-top: 2px; color: var(--ink-3); font: 400 var(--t-meta)/16px var(--font-ui); }
@@ -100,16 +100,16 @@
 /* ---------- another system ---------- */
 .kcm-s-copyline { display: flex; flex-direction: column; gap: 6px; }
 .kcm-s-copyline > div { display: flex; align-items: center; gap: 8px; }
-.kcm-s-copyline .kfield { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 12px; }
+.kcm-s-copyline .kfield { flex: 1; min-width: 0; font-family: var(--font-code); font-size: 12px; }
 .kcm-s-copyline .kbtn, .kcm-s-copyline .kibtn { flex: none; }
 .kcm-s-example { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .kcm-s-example > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.kcm-s-example > pre { margin: 0; padding: 12px; max-height: 260px; overflow: auto; border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink-2); font: 500 11.5px/18px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.kcm-s-example > pre { margin: 0; padding: 12px; max-height: 260px; overflow: auto; border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink-2); font: 500 11.5px/18px var(--font-code); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .kcm-s-example > pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .kcm-s-rules { display: grid; gap: 6px; margin: 0; }
 .kcm-s-rules > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
 .kcm-s-rules dd { margin: 0; color: var(--ink-2); }
-.kcm-s-rules code, .kcx-hint > span > code { font: 500 11.5px/18px var(--font-mono); color: var(--ink); }
+.kcm-s-rules code, .kcx-hint > span > code { font: 500 11.5px/18px var(--font-code); color: var(--ink); }
 
 /* ---------- this month ---------- */
 .kcm-s-month { display: flex; flex-direction: column; gap: 8px; max-width: 520px; color: var(--ink-2); }

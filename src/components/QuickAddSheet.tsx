@@ -365,13 +365,13 @@ export const QUICK_ADD_CSS = `
 .kqa-mark[data-kind="kept"] { color: var(--ink); background: none; box-shadow: none; text-decoration: underline dashed var(--hairline-strong); text-underline-offset: 4px; }
 
 .kqa-sec { display: grid; gap: 8px; min-width: 0; }
-.kqa-label { margin: 0; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kqa-label { margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kqa-label-note { font-weight: 500; color: var(--ink-4); }
 .kqa-toks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .kqa-tok, .kqa-chip {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; max-width: 100%; padding: 0 12px; box-sizing: border-box;
   border-radius: var(--r-md, 8px); border: 1px solid var(--hairline-strong); background: transparent; cursor: pointer;
-  font: 600 13px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); white-space: nowrap;
+  font: 500 13px/16px var(--font-ui, var(--font-display)); color: var(--ink-2); white-space: nowrap;
   transition: background var(--d-1, 90ms) var(--ease), border-color var(--d-1, 90ms) var(--ease), color var(--d-1, 90ms) var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
@@ -399,7 +399,7 @@ export const QUICK_ADD_CSS = `
 }
 .kqa-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kqa-row > svg { color: var(--accent-text, var(--accent)); }
-.kqa-row[aria-pressed="true"] { font-weight: 600; }
+.kqa-row[aria-pressed="true"] { font-weight: 500; }
 .kqa-row:hover { background: var(--fill-1); }
 .kqa-tip { display: flex; align-items: flex-start; gap: 8px; margin: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kqa-tip svg { flex-shrink: 0; color: var(--icon-quiet, var(--ink-4)); }

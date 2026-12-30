@@ -48,7 +48,7 @@ text.kcg-big { font-family: var(--font-ui); letter-spacing: -0.02em; }
   border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--e2); color: var(--ink);
 }
 .kcg-tip p { margin: 0; }
-.kcg-tip-head { font: 600 12px/16px var(--font-ui); color: var(--ink-2); }
+.kcg-tip-head { font: 500 12px/16px var(--font-ui); color: var(--ink-2); }
 .kcg-tip-head span { font-weight: 500; color: var(--ink-3); }
 .kcg-tip-value { margin-top: 2px !important; font: 600 16px/24px var(--font-ui); }
 .kcg-tip-value span { font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
@@ -56,7 +56,7 @@ text.kcg-big { font-family: var(--font-ui); letter-spacing: -0.02em; }
 .kcg-tip-rows li { display: grid; grid-template-columns: 10px auto minmax(0, 1fr); align-items: center; column-gap: 6px; font: 500 12px/18px var(--font-ui); transition: opacity var(--d-1) var(--ease); }
 .kcg-tip-rows li[data-off="true"] { opacity: 0.55; }
 .kcg-tip-rows i { width: 10px; height: 3px; border-radius: 2px; }
-.kcg-tip-rows b { font: 600 12px/18px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.kcg-tip-rows b { font: 500 12px/18px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
 .kcg-tip-rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 .kcg-tip-total { margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--hairline); }
 .kcg-tip-more { margin-top: 2px !important; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }

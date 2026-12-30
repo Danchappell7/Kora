@@ -1,12 +1,15 @@
 /* ============================================================
-   KANBO — design system: "Paper & Navy"
-   Quiet precision, warmed. Two themes on the brand's navy hue (268):
-     Paper (light) — white work on a tinted frame
-     Navy  (dark)  — Canvas Navy #0B1020 with one faint violet halo
+   KANBO — design system
+   White work, neutral greys, one purple. Two themes (their names are
+   older than their colours, and stay):
+     Paper (light) — a white canvas beside an almost-white frame
+     Navy  (dark)  — the same greys turned round: a plain charcoal
    Colour is information (status, signal, accent, project identity);
-   the blue→violet→magenta gradient only ever means momentum.
+   purple only ever means "press this", "you are here" or progress.
+   One typeface. Edges are hairlines, hover and "chosen" are a grey fill:
+   shadows belong to what floats and to what can be pressed.
    Three control heights (28 · 32 · 40), eight type sizes, one radius
-   scale, one overlay recipe, one completion signal. No glass.
+   scale, one overlay recipe, one completion signal. No glass, no gradients.
 
    IMPORTANT: `:root` matches <html> in BOTH themes, so every token
    declared in the Paper block must be declared again in the Navy block,
@@ -19,29 +22,27 @@
 
 /* ============ theme-independent ============ */
 :root {
-  /* type families (legacy names kept; --font-display is the UI face) */
-  --font-display: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  /* type: Inter, everywhere (legacy names kept; --font-display is the UI face).
+     --font-mono is the face FIGURES are set in: Inter again, whose digits are all one width
+     (always with tabular-nums). Code, keys and addresses to copy use --font-code. */
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-ui: var(--font-display);
-  --font-head: 'Sora', 'Manrope', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, "SF Mono", Menlo, monospace;
+  --font-head: var(--font-display);
+  --font-mono: var(--font-display);
+  --font-code: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
   /* type scale: 8 steps, weights 400/500/600 only, nothing under 11px */
-  --t-data: 11px;    --lh-data: 16px;     /* JetBrains Mono 500, tabular: times, durations, counts, dates in columns, kbd, ids */
-  --t-meta: 12px;    --lh-meta: 16px;     /* Manrope 500: meta, labels; 600 for section labels */
-  --t-ui: 13px;      --lh-ui: 20px;       /* Manrope 500/600: controls, tabs, menus, table cells */
-  --t-row: 14px;     --lh-row: 20px;      /* Manrope 500: task titles in rows and cards, sidebar nav */
-  --t-body: 15px;    --lh-body: 24px;     /* Manrope 400: descriptions, comments, Kanbo's answers */
-  --t-title: 20px;   --lh-title: 28px;    /* Sora 600, -0.012em: page, task and dialog titles */
-  --t-display: 28px; --lh-display: 36px;  /* Sora 500, -0.02em: Today brief, Pulse lede, Insights sentence (phone 22/30) */
-  --t-hero: 40px;    --lh-hero: 44px;     /* Sora 600, -0.028em: shut-down count, Inbox zero; max one per screen */
+  --t-data: 11px;    --lh-data: 16px;     /* 500, tabular: times, durations, counts, dates in columns, kbd, ids */
+  --t-meta: 12px;    --lh-meta: 16px;     /* 500: meta, labels, section labels */
+  --t-ui: 13px;      --lh-ui: 20px;       /* 500: controls, tabs, menus, table cells */
+  --t-row: 14px;     --lh-row: 20px;      /* 500: task titles in rows and cards, sidebar nav */
+  --t-body: 15px;    --lh-body: 24px;     /* 400: descriptions, comments, Kanbo's answers */
+  --t-title: 20px;   --lh-title: 28px;    /* 600, -0.017em: page, task and dialog titles */
+  --t-display: 28px; --lh-display: 36px;  /* 600, -0.021em: Today brief, Pulse lede, Insights sentence (phone 22/30) */
+  --t-hero: 40px;    --lh-hero: 44px;     /* 600, -0.022em: shut-down count, Inbox zero; max one per screen */
 
-  /* brand + gradients */
+  /* brand (the logo's own three; nothing else in the app wears them) */
   --brand-blue: #5B7CFA; --brand-violet: #8B5CF6; --brand-magenta: #C24BE0;
-  --grad: linear-gradient(90deg, #5B7CFA 0%, #8B5CF6 52%, #C24BE0 100%);            /* marks, meters, rings: ≥ 3:1 on both canvases */
-  --brand-grad: linear-gradient(135deg, #5B7CFA, #8B5CF6 52%, #C24BE0);             /* legacy name, logo */
-  --grad-action: linear-gradient(100deg, oklch(0.52 0.19 268), oklch(0.50 0.22 292) 55%, oklch(0.52 0.21 318)); /* white text 5.6 / 6.5 / 6.0:1 */
-  --grad-action-hover: linear-gradient(100deg, oklch(0.48 0.19 268), oklch(0.46 0.22 292) 55%, oklch(0.48 0.21 318));
-  --brand-grad-soft: linear-gradient(135deg, oklch(0.66 0.19 270 / 0.12), oklch(0.62 0.22 320 / 0.12));
 
   /* space (4px base) + layout */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
@@ -55,9 +56,9 @@
   --row-h: 36px;             /* compact density 30px; phone rows 56px */
 
   /* radius */
-  --r-xs: 4px;   /* kbd, square checkbox, tag squares */
-  --r-sm: 6px;   /* 28/32 controls, rows, chips, canvas blocks, menu items */
-  --r-md: 8px;   /* 40px buttons, board cards, inputs in dialogs, toasts */
+  --r-xs: 5px;   /* kbd, square checkbox, tags */
+  --r-sm: 8px;   /* 28/32 controls, rows, chips, canvas blocks, menu items (a menu's own 12, less its 4 of padding) */
+  --r-md: 10px;  /* 40px buttons, board cards, inputs in dialogs, toasts */
   --r-lg: 12px;  /* cards, popovers, panels */
   --r-xl: 16px;  /* dialogs, palette, sheets */
   --r-2xl: 20px; /* phone sheet top corners */
@@ -82,40 +83,40 @@
 
 /* ============ PAPER (light) ============ */
 :root, [data-theme="light"] {
-  /* surfaces: white work on a tinted frame */
-  --bg: oklch(0.992 0.002 268);            /* content canvas */
-  --bg-deep: oklch(0.968 0.005 268);       /* sidebar, board lanes, wells, meetings; MUST equal appearance.ts LIGHT_PANEL */
+  /* surfaces: white work beside an almost-white frame */
+  --bg: oklch(1 0 0);                      /* content canvas; MUST equal appearance.ts LIGHT_CANVAS */
+  --bg-deep: oklch(0.988 0.001 265);       /* #FBFBFC: sidebar, board lanes, wells, meetings; = LIGHT_PANEL */
   --bg-sunken: var(--bg-deep);
   --surface: oklch(1 0 0);                 /* cards (opaque; no glass) */
-  --surface-2: oklch(0.964 0.005 268);     /* chips, inactive controls, wells inside cards */
+  --surface-2: oklch(0.969 0.002 265);     /* #F4F5F6: chips, inactive controls, wells inside cards; = LIGHT_WELL */
   --surface-solid: oklch(1 0 0);
   --surface-raised: oklch(1 0 0);          /* popovers, panels, dialogs, task blocks */
   --bg-raised: var(--surface-raised);
   --bg-selected: color-mix(in oklch, var(--accent) 8%, transparent);   /* violet: oklch(0.54 0.215 288 / 0.08); follows the chosen accent */
-  --fill-1: oklch(0.25 0.02 268 / 0.05);   /* hover */
-  --fill-2: oklch(0.25 0.02 268 / 0.08);   /* pressed, skeleton */
+  --fill-1: oklch(0.263 0.008 265 / 0.05);   /* hover */
+  --fill-2: oklch(0.263 0.008 265 / 0.08);   /* pressed, the page you're on, skeleton */
   --bg-hover: var(--fill-1);
   --track: var(--fill-2);                  /* meters and progress tracks */
 
   /* ink (worst case across bg / bg-deep / surface / surface-2 / raised / solid) */
-  --ink: oklch(0.21 0.022 268);            /* 16.0:1 */
+  --ink: oklch(0.263 0.008 265);           /* #232529 14.1:1 */
   --ink-1: var(--ink);
-  --ink-2: oklch(0.38 0.018 268);          /* 9.0:1 */
-  --ink-3: oklch(0.47 0.014 268);          /* 6.1:1 */
-  --ink-4: oklch(0.515 0.012 268);         /* 5.0:1, still text-safe on a hovered sidebar row (4.67:1) */
-  --icon-quiet: oklch(0.64 0.01 268);      /* 3.0:1 NON-TEXT only: idle icons, empty glyph rings */
+  --ink-2: oklch(0.395 0.01 265);          /* #44464C 8.6:1 */
+  --ink-3: oklch(0.482 0.009 265);         /* #5C5E63 5.9:1 */
+  --ink-4: oklch(0.53 0.009 265);          /* #696C71 4.8:1, still text-safe on a hovered sidebar row (4.6:1) */
+  --icon-quiet: oklch(0.62 0.009 265);     /* 3.0:1 NON-TEXT only: idle icons, empty glyph rings */
 
   /* lines */
-  --hairline: oklch(0.25 0.025 268 / 0.10);
-  --hairline-strong: oklch(0.25 0.025 268 / 0.18);
+  --hairline: oklch(0.263 0.008 265 / 0.08);          /* #EDEEEE on white */
+  --hairline-strong: oklch(0.263 0.008 265 / 0.14);   /* #E0E0E1 on white */
   --line: var(--hairline); --line-strong: var(--hairline-strong);
   --edge-light: transparent;                /* the glass top edge is retired */
-  --control-border: oklch(0.62 0.012 268);  /* 3.28:1: empty checkbox, radio, switch */
+  --control-border: oklch(0.635 0.01 265);  /* 3.1:1: empty checkbox, radio, switch */
   --field-bg: oklch(1 0 0);
-  --field-border: oklch(0.25 0.025 268 / 0.20);
-  --field-border-hover: oklch(0.25 0.025 268 / 0.34);
-  --scrim: oklch(0.2 0.03 268 / 0.22);      /* dialogs, palette; NO blur */
-  --scrim-soft: oklch(0.2 0.03 268 / 0.12); /* task panel overlay under 1280px */
+  --field-border: oklch(0.263 0.008 265 / 0.16);
+  --field-border-hover: oklch(0.263 0.008 265 / 0.28);
+  --scrim: oklch(0.2 0.006 265 / 0.24);      /* dialogs, palette; NO blur */
+  --scrim-soft: oklch(0.2 0.006 265 / 0.12); /* task panel overlay under 1280px */
 
   /* accent: model and values unchanged (appearance.ts derives the other six accents) */
   --accent-l: var(--accent-l-light, 0.54);
@@ -151,14 +152,14 @@
   /* identity */
   --pl: 0.62;  --pc-min: 0.08; --pc-max: 0.16;       /* project/tag dot lightness + chroma clamp */
   --av-bg-l: 0.93; --av-bg-c: 0.045; --av-fg-l: 0.42; --av-fg-c: 0.13;   /* avatar disc / initials (≥ 6.3:1) */
-  --avatar-ink: oklch(0.22 0.02 268);
+  --avatar-ink: oklch(0.263 0.008 265);
   --chip-ink-mix: black; --chip-ink-shift: 42%; --chip-fill: 14%; --chip-edge: 34%;
   --pill-ink-mix: black; --pill-ink-shift: 8%;   /* Pill text a shade deeper than its tone: AA on its tint over wells and the sidebar */
 
   /* project spectrum: twelve hues (lib/projectIdentity.ts SPECTRUM) at ONE lightness per
      theme; a `.kp` element sets --p-h and gets --p-fill / --p-ink / --p-tint / --p-cover */
   --spec-fill-l: 0.62; --spec-fill-c: 0.16;    /* marks: tile rings, block edges, the Daybeam (≥ 3:1 on every surface) */
-  --spec-ink-l: 0.45;  --spec-ink-c: 0.13;     /* initials, project-coloured text (≥ 4.5:1 on its tint and every surface) */
+  --spec-ink-l: 0.41;  --spec-ink-c: 0.12;     /* initials, project-coloured text (≥ 4.5:1 on its tint and every surface) */
   --spec-tint: 14%;                            /* the fill mixed in oklab over --bg-raised: tiles, Today blocks, chip hover */
   --spec-cover-a-l: 0.68; --spec-cover-a-c: 0.15;  /* cover field: the hue… */
   --spec-cover-b-l: 0.8;  --spec-cover-b-c: 0.09;  /* …into its neighbour (H+24), softer */
@@ -169,20 +170,25 @@
      border); the -drop parts are the shadow alone, for surfaces that already
      draw a 1px border (.glass, legacy --shadow / --shadow-lg callers), so an
      edge is never drawn twice */
-  --e1-drop: 0 1px 2px oklch(0.2 0.03 268 / 0.06);
-  --e2-drop: 0 12px 32px -12px oklch(0.2 0.03 268 / 0.20);
+  --e1-drop: 0 1px 2px oklch(0.2 0.006 265 / 0.05);
+  --e2-drop: 0 2px 6px -2px oklch(0.2 0.006 265 / 0.06), 0 12px 32px -10px oklch(0.2 0.006 265 / 0.16);
   --e1: 0 0 0 1px var(--hairline), var(--e1-drop);
   --e2: 0 0 0 1px var(--hairline), var(--e2-drop);
-  --e3: 0 0 0 1px var(--hairline), 0 24px 64px -16px oklch(0.2 0.03 268 / 0.30);
-  --e-lift: 0 1px 2px oklch(0.2 0.03 268 / 0.06), 0 8px 20px -10px oklch(0.2 0.03 268 / 0.18);   /* a card under the pointer */
+  --e3: 0 0 0 1px var(--hairline), 0 24px 64px -16px oklch(0.2 0.006 265 / 0.26);
+  --e-lift: 0 1px 2px oklch(0.2 0.006 265 / 0.05), 0 6px 16px -8px oklch(0.2 0.006 265 / 0.14);   /* a card under the pointer */
   --shadow: var(--e1-drop); --shadow-lg: var(--e2-drop);        /* legacy names */
-  --hero-glow: 0 1px 2px oklch(0.35 0.15 290 / 0.25), 0 8px 20px -8px oklch(0.5 0.22 300 / 0.45);
   --glow-r: 0px; --chart-glow: none;
 
-  /* AI surfaces (model-written text ONLY) */
-  --vellum-edge: linear-gradient(115deg, oklch(0.62 0.17 268 / 0.55), oklch(0.58 0.2 292 / 0.55) 55%, oklch(0.6 0.2 318 / 0.55));
-  --grad-text: linear-gradient(95deg, oklch(0.5 0.19 268), oklch(0.48 0.22 292) 55%, oklch(0.5 0.21 318)); /* Today's focus phrase: every stop ≥ 4.5:1 on every surface */
-  --vellum-wash: radial-gradient(420px 160px at 100% 0%, oklch(0.62 0.17 268 / 0.06), transparent 70%);
+  /* what was a gradient is the accent, plain (names kept: progress, the one big action, Today's focus phrase) */
+  --grad: linear-gradient(var(--accent), var(--accent));
+  --grad-action: linear-gradient(var(--accent-fill), var(--accent-fill));
+  --grad-action-hover: linear-gradient(var(--accent-hover), var(--accent-hover));
+  --grad-text: linear-gradient(var(--accent-text), var(--accent-text));
+  --hero-glow: var(--e1-drop);
+
+  /* AI surfaces (model-written text ONLY): the accent as an edge, and barely as a wash */
+  --vellum-edge: linear-gradient(color-mix(in oklch, var(--accent) 24%, transparent), color-mix(in oklch, var(--accent) 24%, transparent));
+  --vellum-wash: linear-gradient(color-mix(in oklch, var(--accent) 2%, transparent), color-mix(in oklch, var(--accent) 2%, transparent));
 
   /* retired ambience (kept declared so nothing leaks) */
   --halo: none;
@@ -195,37 +201,37 @@
 
 /* ============ NAVY (dark) ============ */
 [data-theme="dark"] {
-  --bg: oklch(0.175 0.03 268);             /* = brand Canvas Navy #0B1020 */
-  --bg-deep: oklch(0.15 0.028 268);        /* the sidebar recedes */
+  --bg: oklch(0.212 0.004 265);            /* #18191B */
+  --bg-deep: oklch(0.186 0.004 265);       /* #121315: the sidebar recedes */
   --bg-sunken: var(--bg-deep);
-  --surface: oklch(0.205 0.032 268);
-  --surface-2: oklch(0.235 0.032 268);
-  --surface-solid: oklch(0.215 0.032 268);
-  --surface-raised: oklch(0.235 0.034 268);
+  --surface: oklch(0.236 0.005 265);       /* #1D1E21 */
+  --surface-2: oklch(0.268 0.006 265);     /* #242629 */
+  --surface-solid: oklch(0.236 0.005 265);
+  --surface-raised: oklch(0.256 0.006 265);
   --bg-raised: var(--surface-raised);
-  --bg-selected: color-mix(in oklch, var(--accent-text) 10%, transparent);
+  --bg-selected: color-mix(in oklch, var(--accent-text) 11%, transparent);
   --fill-1: oklch(1 0 0 / 0.05);
-  --fill-2: oklch(1 0 0 / 0.08);
+  --fill-2: oklch(1 0 0 / 0.085);
   --bg-hover: var(--fill-1);
-  --track: var(--surface-2);
+  --track: var(--fill-2);
 
-  --ink: oklch(0.965 0.006 268);           /* 15.1:1 */
+  --ink: oklch(0.965 0.003 265);           /* 13.7:1 */
   --ink-1: var(--ink);
-  --ink-2: oklch(0.83 0.018 268);          /* 9.9:1 */
-  --ink-3: oklch(0.74 0.022 268);          /* 7.2:1 */
-  --ink-4: oklch(0.68 0.02 268);           /* 5.8:1 */
-  --icon-quiet: oklch(0.56 0.02 268);      /* 3.6:1 non-text */
+  --ink-2: oklch(0.84 0.007 265);          /* 9.3:1 */
+  --ink-3: oklch(0.75 0.009 265);          /* 6.8:1 */
+  --ink-4: oklch(0.69 0.009 265);          /* 5.5:1 */
+  --icon-quiet: oklch(0.61 0.009 265);     /* 4.0:1 non-text */
 
-  --hairline: oklch(0.9 0.03 268 / 0.10);
-  --hairline-strong: oklch(0.9 0.03 268 / 0.18);
+  --hairline: oklch(1 0 0 / 0.08);
+  --hairline-strong: oklch(1 0 0 / 0.14);
   --line: var(--hairline); --line-strong: var(--hairline-strong);
   --edge-light: transparent;
-  --control-border: oklch(0.58 0.02 268);  /* 3.9:1 */
+  --control-border: oklch(0.61 0.009 265); /* 4.0:1 */
   --field-bg: var(--bg-deep);
   --field-border: var(--hairline-strong);
-  --field-border-hover: oklch(0.9 0.03 268 / 0.28);
-  --scrim: oklch(0.12 0.025 268 / 0.62);
-  --scrim-soft: oklch(0.12 0.025 268 / 0.35);
+  --field-border-hover: oklch(1 0 0 / 0.24);
+  --scrim: oklch(0.1 0.004 265 / 0.62);
+  --scrim-soft: oklch(0.1 0.004 265 / 0.35);
 
   --accent-l: var(--accent-l-dark, 0.605);
   --accent-strong-l: var(--accent-strong-l-dark, 0.55);
@@ -256,10 +262,10 @@
   --danger-fill: oklch(0.57 0.2 20);  /* white 4.8:1 */
 
   --pl: 0.74;  --pc-min: 0.08; --pc-max: 0.15;
-  --av-bg-l: 0.34; --av-bg-c: 0.07; --av-fg-l: 0.90; --av-fg-c: 0.07;
+  --av-bg-l: 0.35; --av-bg-c: 0.06; --av-fg-l: 0.90; --av-fg-c: 0.07;
   --avatar-ink: var(--bg-deep);
   --chip-ink-mix: white; --chip-ink-shift: 12%; --chip-fill: 12%; --chip-edge: 30%;
-  --pill-ink-mix: white; --pill-ink-shift: 0%;
+  --pill-ink-mix: white; --pill-ink-shift: 4%;   /* a touch lighter than its tone: AA on its tint over wells and raised cards */
 
   --spec-fill-l: 0.72; --spec-fill-c: 0.15;
   --spec-ink-l: 0.86;  --spec-ink-c: 0.08;
@@ -276,14 +282,18 @@
   --e3: 0 0 0 1px var(--hairline-strong), inset 0 1px 0 oklch(1 0 0 / 0.05), 0 32px 80px -16px oklch(0 0 0 / 0.65);
   --e-lift: inset 0 1px 0 oklch(1 0 0 / 0.05), 0 12px 28px -14px oklch(0 0 0 / 0.6);
   --shadow: var(--e1-drop); --shadow-lg: var(--e2-drop);
-  --hero-glow: 0 8px 24px -10px oklch(0.6 0.22 300 / 0.55);
   --glow-r: 0px; --chart-glow: none;
 
-  --vellum-edge: linear-gradient(115deg, oklch(0.66 0.17 268 / 0.6), oklch(0.64 0.2 292 / 0.6) 55%, oklch(0.66 0.2 318 / 0.6));
-  --grad-text: linear-gradient(95deg, oklch(0.8 0.11 268), oklch(0.78 0.14 292) 55%, oklch(0.8 0.13 318));
-  --vellum-wash: radial-gradient(420px 160px at 100% 0%, oklch(0.62 0.17 268 / 0.10), transparent 70%);
+  --grad: linear-gradient(var(--accent), var(--accent));
+  --grad-action: linear-gradient(var(--accent-fill), var(--accent-fill));
+  --grad-action-hover: linear-gradient(var(--accent-hover), var(--accent-hover));
+  --grad-text: linear-gradient(var(--accent-text), var(--accent-text));
+  --hero-glow: var(--e1-drop);
 
-  --halo: radial-gradient(900px 520px at 88% -8%, oklch(0.55 0.2 285 / 0.10), transparent 65%);  /* the ONLY ambient light */
+  --vellum-edge: linear-gradient(color-mix(in oklch, var(--accent-text) 28%, transparent), color-mix(in oklch, var(--accent-text) 28%, transparent));
+  --vellum-wash: linear-gradient(color-mix(in oklch, var(--accent-text) 3%, transparent), color-mix(in oklch, var(--accent-text) 3%, transparent));
+
+  --halo: none;
   --glass-blur: 0px; --glass-sat: 1;
   --aurora-1: transparent; --aurora-2: transparent; --aurora-3: transparent;
   --grid-line: transparent; --grain-opacity: 0; --grain-blend: normal;
@@ -307,10 +317,11 @@ body {
   font-kerning: normal;
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   font-optical-sizing: auto;
+  letter-spacing: -0.006em;   /* Inter's own at 13–14px */
   overflow: hidden;
 }
 /* controls speak the UI face, not the platform's */
-button, input, select, textarea { font-family: inherit; }
+button, input, select, textarea { font-family: inherit; letter-spacing: inherit; }
 /* Full-height shells fill the window through the 100% chain, not 100vh.
    Settings → Text size scales the app with `zoom` on <html>, and browsers
    zoom vh too: a 100vh shell was 8% taller than the window at "Large"
@@ -326,18 +337,11 @@ button, input, select, textarea { font-family: inherit; }
 #root > [style^="min-height: 100vh"],
 #root > [style*="; min-height: 100vh"] { min-height: 100% !important; }
 
-/* Headings default to Sora at the title tracking; in-app section headings
-   (SectionLabel, cards) set the UI face themselves, since Sora is only for
-   page, task and dialog titles, display ledes and the one hero number.
-   Balanced wrapping keeps headings from leaving a lonely last word; pretty
+/* Balanced wrapping keeps headings from leaving a lonely last word; pretty
    wrapping does the same for paragraphs. */
 h1, h2, h3, h4 { margin: 0; font-weight: 600; text-wrap: balance; }
-h1, h2, h3 { font-family: var(--font-head); letter-spacing: -0.012em; }
+h1, h2, h3 { font-family: var(--font-head); letter-spacing: -0.014em; }
 p { text-wrap: pretty; }
-.brand-grad-text {
-  background: var(--brand-grad); -webkit-background-clip: text; background-clip: text;
-  color: transparent; -webkit-text-fill-color: transparent;
-}
 
 ::selection { background: var(--accent-glow); color: var(--ink); }
 
@@ -347,8 +351,7 @@ p { text-wrap: pretty; }
 *::-webkit-scrollbar-thumb:hover { background: var(--icon-quiet); background-clip: padding-box; }
 * { scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
 
-/* ---- the backdrop: Navy's one static violet halo (none on Paper) ----
-   No aurora, no drift, no grain. .app-grid is retired. */
+/* ---- the backdrop: plain in both themes (--halo is there for a look that wants one). .app-grid is retired. ---- */
 .app-bg {
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background: var(--halo);
@@ -365,11 +368,11 @@ p { text-wrap: pretty; }
 }
 
 /* ---- type helpers ---- */
-/* numbers in mono never jitter as they change (timers, counts, KPIs) */
+/* figures never jitter as they change (timers, counts, KPIs) */
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 /* section labels: sentence case, never an uppercase eyebrow */
 .kicker {
-  font: 600 12px/16px var(--font-ui); letter-spacing: 0; text-transform: none;
+  font: 500 12px/16px var(--font-ui); text-transform: none;
   color: var(--ink-3);
 }
 .tnum { font-variant-numeric: tabular-nums; }
@@ -392,7 +395,7 @@ p { text-wrap: pretty; }
   position: relative; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
   height: var(--h-md); padding: 0 12px; border-radius: var(--r-sm);
   border: 1px solid transparent;
-  font: 600 13px/1 var(--font-ui); letter-spacing: 0; white-space: nowrap; text-decoration: none;
+  font: 500 13px/1 var(--font-ui); white-space: nowrap; text-decoration: none;
   cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
   transition: background var(--d-1) var(--ease), border-color var(--d-1) var(--ease),
     color var(--d-1) var(--ease), box-shadow var(--d-1) var(--ease), transform var(--d-1) var(--ease);
@@ -420,7 +423,7 @@ p { text-wrap: pretty; }
 /* primary: the accent's solid signal */
 .btn-accent, .kbtn[data-variant="primary"] {
   background: var(--accent-fill, var(--accent)); border-color: transparent; color: var(--on-accent);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.12), var(--e1-drop);
+  box-shadow: var(--e1-drop);
 }
 .btn-accent:hover:not(:disabled), .kbtn[data-variant="primary"]:hover:not(:disabled) {
   background: var(--accent-hover, var(--accent-strong)); border-color: transparent;
@@ -429,11 +432,11 @@ p { text-wrap: pretty; }
   background: var(--accent-hover, var(--accent-strong)); box-shadow: none;
 }
 
-/* hero: the ONE gradient action on a screen */
+/* hero: the ONE big action on a screen */
 .kbtn[data-variant="hero"] {
-  color: oklch(1 0 0); border-color: transparent;
+  color: var(--on-accent); border-color: transparent;
   background: var(--grad-action);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.18), var(--hero-glow);
+  box-shadow: var(--hero-glow);
 }
 .kbtn[data-variant="hero"]:hover:not(:disabled) { background: var(--grad-action-hover); }
 
@@ -492,7 +495,7 @@ p { text-wrap: pretty; }
 .btn-icon:disabled, .kibtn:disabled { opacity: 0.45; cursor: not-allowed; }
 .kibtn-badge {
   position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
-  font: 600 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; text-align: center;
+  font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; text-align: center;
   background: var(--accent-fill, var(--accent)); color: var(--on-accent); box-shadow: 0 0 0 2px var(--bg);
   pointer-events: none;
 }
@@ -685,19 +688,18 @@ button[style*="background: var(--st-blocked)"], button[style*="background: var(-
 .knav {
   position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
   height: 32px; padding: 0 8px; border-radius: var(--r-sm); border: none; background: transparent; cursor: pointer;
-  font: 500 14px/20px var(--font-ui); color: var(--ink-2); text-align: left;
-  transition: background var(--d-1) var(--ease), color var(--d-1) var(--ease), box-shadow var(--d-1) var(--ease);
+  font: 500 14px/20px var(--font-ui); color: var(--ink); text-align: left;
+  transition: background var(--d-1) var(--ease), color var(--d-1) var(--ease);
 }
 .kproj {
   display: flex; align-items: center; gap: 10px; width: 100%;
   height: 30px; padding: 0 8px; border-radius: var(--r-sm); border: none; background: transparent; cursor: pointer;
-  font: 500 13px/20px var(--font-ui); color: var(--ink-2); text-align: left;
-  transition: background var(--d-1) var(--ease), color var(--d-1) var(--ease), box-shadow var(--d-1) var(--ease);
+  font: 500 13px/20px var(--font-ui); color: var(--ink); text-align: left;
+  transition: background var(--d-1) var(--ease), color var(--d-1) var(--ease);
 }
 .knav:hover, .kproj:hover { background: var(--fill-1); color: var(--ink); }
-.knav[data-active="true"], .kproj[data-active="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--e1); }
-[data-theme="dark"] :is(.knav, .kproj)[data-active="true"] { background: var(--surface-2); }
-/* the old 3px glowing active bar is retired (the raised row says it) */
+.knav[data-active="true"], .kproj[data-active="true"] { background: var(--fill-2); color: var(--ink); }
+/* the old 3px glowing active bar is retired (the row's fill says it) */
 .knav[data-active="true"] > span:first-child:empty { display: none; }
 /* (the project row's pin / archive / delete group is styled beside the
    component, in Sidebar.tsx's SIDEBAR_CSS) */
@@ -743,9 +745,9 @@ button:is([aria-label="Select task"], [aria-label="Deselect task"]), .ksel { --h
   height: var(--h-sm); padding: 2px; border-radius: var(--r-sm); background: var(--fill-1);
 }
 .kseg-btn {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: none; border-radius: var(--r-xs);
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: none; border-radius: 6px;
   background: transparent; cursor: pointer; white-space: nowrap;
-  font: 600 13px/1 var(--font-ui); color: var(--ink-3);
+  font: 500 13px/1 var(--font-ui); color: var(--ink-3);
   transition: color var(--d-1) var(--ease), background var(--d-1) var(--ease), box-shadow var(--d-1) var(--ease);
 }
 .kseg-btn:hover:not([data-active="true"]) { color: var(--ink); }
@@ -900,7 +902,7 @@ label:has(> input[style*="opacity: 0"]:focus-visible) {
   box-shadow: inset 0 -1px 0 var(--hairline);
 }
 
-/* ---- Field: 32px (28 · 40), the header-search variant is a borderless well ---- */
+/* ---- Field: 32px (28 · 40): white, with a thin line ---- */
 .kfield {
   min-width: 0; height: var(--h-md); padding: 0 10px; border-radius: var(--r-sm);
   border: 1px solid var(--field-border); background: var(--field-bg); color: var(--ink);
@@ -912,8 +914,8 @@ label:has(> input[style*="opacity: 0"]:focus-visible) {
 .kfield[data-size="sm"] { height: var(--h-sm); padding: 0 8px; font-size: 12px; }
 .kfield[data-size="lg"] { height: var(--h-lg); padding: 0 12px; border-radius: var(--r-md); font-size: 14px; }
 textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: vertical; }
-.kfield[data-variant="search"] { background: var(--fill-1); border-color: transparent; }
-.kfield[data-variant="search"]:hover:not(:disabled) { background: var(--fill-2); border-color: transparent; }
+/* a field that searches carries its glass, in a grey that reads on both themes */
+.kfield[data-variant="search"] { padding-left: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888a90' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.9-3.9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 9px center; background-size: 14px; }
 .kfield:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ---- Menu (inside Popover): 32px items with a quiet 16px icon and a Kbd on
@@ -934,7 +936,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 .kmenu-item[data-tone="danger"], .kmenu-item[data-tone="danger"] > svg:first-child { color: var(--signal); }
 .kmenu-item[data-tone="danger"]:hover:not(:disabled), .kmenu-item[data-tone="danger"]:focus-visible { background: var(--signal-tint); }
 .kmenu-item:disabled { opacity: 0.45; cursor: not-allowed; }
-.kmenu-label { padding: 8px 8px 4px; font: 600 12px/16px var(--font-ui); color: var(--ink-3); }
+.kmenu-label { padding: 8px 8px 4px; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 .kmenu-sep { height: 1px; margin: 4px -4px; border: 0; background: var(--hairline); }
 
 /* ---- Row: a list row. No stripes, no borders between rows. ---- */
@@ -971,15 +973,12 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 }
 .ktab:hover { color: var(--ink-2); }
 .ktab:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
-.ktab:is([aria-selected="true"], [aria-current="page"]) { color: var(--ink); font-weight: 600; }
+.ktab:is([aria-selected="true"], [aria-current="page"]) { color: var(--ink); }
 .ktab:is([aria-selected="true"], [aria-current="page"])::after {
   content: ""; position: absolute; left: 2px; right: 2px; bottom: 0; height: 2px; border-radius: 2px;
   background: var(--accent);
 }
 .ktab[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
-/* reserve the bold width so selecting a tab never nudges its neighbours */
-.ktab-label { display: inline-flex; flex-direction: column; }
-.ktab-label::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; user-select: none; pointer-events: none; }
 .ktab-count { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .ktab-count[data-tone="signal"] { color: var(--signal); }
 .ktab svg { color: var(--icon-quiet); }
@@ -1002,7 +1001,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 .kmeter-fill[data-tone="signal"] { background: var(--st-blocked-fill); }
 .kmeter-marker { position: absolute; top: 50%; width: 1px; height: 8px; border-radius: 1px; translate: -50% -50%; background: var(--ink-2); }
 .kmeter-value { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
-/* ProgressRing: the done share as a small gradient ring on the meters' track */
+/* ProgressRing: the done share as a small ring on the meters' track */
 .kring { display: inline-flex; flex-shrink: 0; vertical-align: middle; }
 .kring > svg { display: block; }
 .kring-track { stroke: var(--track, var(--fill-2)); }
@@ -1038,7 +1037,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 
 /* ---- AI score: a mono number beside Kanbo's mark ---- */
 .kscore { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
-.kscore[data-tone="high"] { color: var(--accent-text); font-weight: 600; }
+.kscore[data-tone="high"] { color: var(--accent-text); font-weight: 500; }
 .kscore[data-tone="mid"] { color: var(--ink-2); }
 
 /* ---- DateChip (sm 24 inline · md 32) ---- */
@@ -1066,7 +1065,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 .kdp { display: grid; gap: 12px; padding: 12px; font-family: var(--font-ui); }
 .kdp-quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .kdp-q {
-  height: 24px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--hairline-strong); background: transparent;
+  height: 24px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--hairline-strong); background: transparent;
   font: 500 12px/1 var(--font-ui); color: var(--ink-2); cursor: pointer; white-space: nowrap;
 }
 [data-kpop-panel] .kdp .kdp-q[aria-pressed="true"] {
@@ -1080,38 +1079,38 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 }
 .kdp-field::placeholder { color: var(--ink-4); }
 .kdp-field:hover { border-color: var(--field-border-hover); }
-.kdp-preview { display: flex; align-items: center; gap: 4px; min-height: 16px; margin-top: 6px; padding: 0 2px; font: 500 11px/16px var(--font-mono); color: var(--ink-3); }
+.kdp-preview { display: flex; align-items: center; gap: 4px; min-height: 16px; margin-top: 6px; padding: 0 2px; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .kdp-preview:is([data-state="miss"], [data-state="idle"]) { font-family: var(--font-ui); font-size: 12px; color: var(--ink-4); }
 .kdp-preview[data-state="idle-touch"] { display: none; }
 .kdp-enter { margin-left: auto; color: var(--ink-4); }
 .kdp-cal { display: grid; gap: 4px; }
 .kdp-head { display: flex; align-items: center; justify-content: space-between; height: 28px; }
-.kdp-month { padding-left: 4px; font: 600 13px/20px var(--font-ui); color: var(--ink); }
+.kdp-month { padding-left: 4px; font: 500 13px/20px var(--font-ui); color: var(--ink); }
 .kdp-nav { display: inline-flex; gap: 2px; }
 .kdp-grid { display: grid; gap: 2px; }
 .kdp-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.kdp-wd { display: grid; place-items: center; height: 24px; font: 600 11px/16px var(--font-ui); color: var(--ink-4); }
+.kdp-wd { display: grid; place-items: center; height: 24px; font: 500 11px/16px var(--font-ui); color: var(--ink-4); }
 .kdp-day {
   height: 32px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; cursor: pointer;
   font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-2);
 }
 .kdp-day[data-outside="true"] { color: var(--ink-4); }
-.kdp-day[data-today="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-text); font-weight: 600; }
+.kdp-day[data-today="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-text); font-weight: 500; }
 [data-kpop-panel] .kdp .kdp-day[aria-selected="true"] {
   background: var(--accent-fill, var(--accent)) !important; color: var(--on-accent) !important; box-shadow: none; font-weight: 600;
 }
 [data-kpop-panel] .kdp .kdp-day[aria-selected="true"]:focus-visible { outline: 2px solid var(--on-accent); outline-offset: -4px; }
 .kdp-time { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); color: var(--icon-quiet); }
-.kdp-time .kdp-field { flex: 1; font-family: var(--font-mono); font-size: 12px; }
+.kdp-time .kdp-field { flex: 1; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; }
 
 /* ---- AiMark: Kanbo's three-block glyph ---- */
-.kaimark-wrap { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; vertical-align: middle; }
+.kaimark-wrap { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; vertical-align: middle; color: var(--accent-text); }
 .kaimark { display: block; flex-shrink: 0; overflow: visible; }
 @keyframes kaiBar { 0%, 100% { transform: scaleY(1); } 45% { transform: scaleY(0.45); } }
 .kaimark[data-thinking="true"] rect { transform-box: fill-box; transform-origin: 50% 0; animation: kaiBar 0.9s var(--ease) infinite; }
 .kaimark[data-thinking="true"] rect:nth-of-type(2) { animation-delay: 0.15s; }
 .kaimark[data-thinking="true"] rect:nth-of-type(3) { animation-delay: 0.3s; }
-.kaimark-dots { display: none; font: 600 12px/1 var(--font-ui); color: var(--ink-3); }
+.kaimark-dots { display: none; font: 500 12px/1 var(--font-ui); color: var(--ink-3); }
 
 /* ---- Provenance + Vellum (model-written text only) ---- */
 .kprov { margin: 12px 0 0; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
@@ -1141,7 +1140,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 .kempty { display: flex; flex-direction: column; align-items: center; max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center; }
 .kempty[data-size="sm"] { padding: 24px 16px; }
 .kempty[data-size="lg"] { padding: 72px 24px; }
-.kempty-title { margin: 16px 0 0; font: 600 15px/24px var(--font-ui); letter-spacing: 0; color: var(--ink); text-wrap: balance; }
+.kempty-title { margin: 16px 0 0; font: 600 15px/24px var(--font-ui); color: var(--ink); text-wrap: balance; }
 .kempty > .kempty-title:first-child { margin-top: 0; }
 .kempty-body { max-width: 360px; margin: 4px 0 0; font: 400 13px/20px var(--font-ui); color: var(--ink-3); text-wrap: pretty; }
 .kempty-body p { margin: 0; }
@@ -1175,7 +1174,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 .ksheet-head { display: flex; align-items: center; gap: 12px; flex-shrink: 0; min-height: 56px; padding: 0 12px 0 24px; }
 .ksheet-title {
   flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 600 20px/28px var(--font-head); letter-spacing: -0.012em; color: var(--ink);
+  font: 600 18px/28px var(--font-head); letter-spacing: -0.014em; color: var(--ink);
 }
 .ksheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 24px 24px; }
 .ksheet-body[data-headless="true"] { padding-top: 24px; }
@@ -1210,8 +1209,8 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
    shade, so it stays AA on the sidebar, lanes and wells as well as the canvas) ---- */
 .kpill {
   --pill: var(--ink-3);
-  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; height: 20px; padding: 0 8px; border: 0; border-radius: 999px;
-  font: 600 12px/1 var(--font-ui); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; height: 20px; padding: 0 6px; border: 0; border-radius: 6px;
+  font: 500 12px/1 var(--font-ui); white-space: nowrap;
   color: color-mix(in oklch, var(--pill), var(--pill-ink-mix) var(--pill-ink-shift));
   background: color-mix(in oklch, var(--pill) 10%, transparent);
 }
@@ -1261,7 +1260,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 .kptile[data-empty="true"] { background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hairline); }
 /* the tile that sits on a cover's bottom edge: a 4px ring of the surface below, lifted */
 .kptile[data-ring="true"] {
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--p-fill) 35%, transparent), 0 0 0 4px var(--kpt-ring, var(--bg)), 0 10px 24px -12px oklch(0.2 0.03 268 / 0.45);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--p-fill) 35%, transparent), 0 0 0 4px var(--kpt-ring, var(--bg)), 0 6px 16px -10px oklch(0.2 0.006 265 / 0.3);
 }
 
 /* ProjectChip: tile 16 + name in --ink-2; an interactive chip washes in the project's tint */
@@ -1317,7 +1316,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 .ksection[data-tone="signal"] { color: var(--signal); }
 .ksection-title {
   display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; margin: 0;
-  font: 600 12px/16px var(--font-ui); letter-spacing: 0; color: inherit; text-wrap: nowrap;
+  font: 500 12px/16px var(--font-ui); color: inherit; text-wrap: nowrap;
 }
 .ksection-count { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .ksection[data-tone="signal"] .ksection-count { color: inherit; }
@@ -1326,8 +1325,8 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 /* ---- Toggle (switch) ---- */
 .ktoggle { display: flex; align-items: flex-start; gap: 16px; }
 .ktoggle-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.ktoggle-label { font: 600 13px/20px var(--font-ui); color: var(--ink); cursor: pointer; }
-.ktoggle-desc { font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
+.ktoggle-label { font: 500 13px/20px var(--font-ui); color: var(--ink); cursor: pointer; }
+.ktoggle-desc { font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
 .ktoggle-switch {
   position: relative; flex-shrink: 0; width: 32px; height: 20px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
   background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--control-border);
@@ -1340,7 +1339,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 }
 .ktoggle-switch:hover:not(:disabled) .ktoggle-thumb { background: var(--ink-3); }
 .ktoggle-switch[aria-checked="true"] { background: var(--accent-fill, var(--accent)); box-shadow: none; }
-.ktoggle-switch[aria-checked="true"] .ktoggle-thumb { translate: 12px 0; background: var(--on-accent); box-shadow: 0 1px 2px oklch(0.2 0.03 268 / 0.25); }
+.ktoggle-switch[aria-checked="true"] .ktoggle-thumb { translate: 12px 0; background: var(--on-accent); box-shadow: 0 1px 2px oklch(0.2 0.006 265 / 0.2); }
 .ktoggle[data-disabled="true"] { opacity: 0.45; }
 .ktoggle[data-disabled="true"] :is(.ktoggle-label, .ktoggle-switch) { cursor: not-allowed; }
 

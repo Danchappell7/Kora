@@ -38,8 +38,8 @@ function useAuthUserId(): string | undefined { try { return useAuth().user?.id; 
 
 const WEEK_CSS = `
 .kweek {
-  --kw-e1: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.03 268 / 0.06));
-  --kw-e2: var(--e2, 0 0 0 1px var(--hairline-strong), 0 12px 32px -12px oklch(0.2 0.03 268 / 0.28));
+  --kw-e1: var(--e1, 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.2 0.006 265 / 0.06));
+  --kw-e2: var(--e2, 0 0 0 1px var(--hairline-strong), 0 12px 32px -12px oklch(0.2 0.006 265 / 0.28));
   --kw-ui: var(--font-ui, var(--font-display));
   --kw-accent-tint: var(--accent-tint, var(--accent-dim));
   --kw-accent-line: var(--accent-line, color-mix(in oklch, var(--accent) 45%, transparent));
@@ -51,7 +51,7 @@ const WEEK_CSS = `
 .kweek-trend { font: 500 12px/16px var(--kw-ui); color: var(--ink-3); white-space: nowrap; }
 .kweek-trend[data-tone="up"] { color: var(--ok, var(--st-done)); }
 .kweek-spark { display: block; flex-shrink: 0; }
-.kweek-range { font: 500 11px/16px var(--font-mono); color: var(--ink-4); white-space: nowrap; }
+.kweek-range { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); white-space: nowrap; }
 .kweek-head-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
 /* seven equal days while they fit (1280 wide beside the sidebar, with room to spare for
@@ -78,16 +78,16 @@ const WEEK_CSS = `
 .kweek-times[data-over="true"] > i > b { display: block; }
 .kweek-mark { position: absolute; z-index: 3; left: 0; right: 6px; height: 0; border-top: 1.5px dashed var(--accent); pointer-events: none; }
 .kweek-mark > span { position: absolute; left: 20px; top: -10px; padding: 0 6px; border-radius: var(--r-xs, 4px); background: var(--accent);
-  font: 600 11px/18px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--on-accent, #fff); box-shadow: var(--kw-e1); }
+  font: 500 11px/18px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--on-accent, #fff); box-shadow: var(--kw-e1); }
 .kweek-nodrop { display: grid; place-items: center; min-height: 48px; border-radius: var(--r-sm, 6px); border: 1px dashed var(--hairline-strong);
   font: 500 12px/16px var(--kw-ui); color: var(--ink-3); }
 .kweek-nodate[data-drop="true"] .kweek-nodrop, .kweek-nodate[data-drop="true"] .kweek-chips { border-color: var(--accent); color: var(--accent-text, var(--accent)); }
 .kweek-nodate { border-radius: var(--r-md, 8px); transition: box-shadow var(--d-1, 90ms) var(--ease); }
 .kweek-nodate[data-drop="true"] { box-shadow: 0 0 0 6px color-mix(in oklch, var(--accent) 8%, transparent), 0 0 0 7px var(--kw-accent-line); }
 .kweek-day-head { display: flex; align-items: baseline; gap: 6px; height: 36px; padding: 10px 4px 0; }
-.kweek-day-name { position: relative; font: 600 12px/16px var(--kw-ui); color: var(--ink-2); }
+.kweek-day-name { position: relative; font: 500 12px/16px var(--kw-ui); color: var(--ink-2); }
 .kweek-day-date { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
-.kweek-day-count { margin-left: auto; font: 500 11px/16px var(--font-mono); color: var(--ink-4); }
+.kweek-day-count { margin-left: auto; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .kweek-day[data-today="true"] .kweek-day-name { color: var(--accent-text, var(--accent)); }
 .kweek-day[data-today="true"] .kweek-day-name::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 2px; border-radius: 2px; background: var(--accent); }
 .kweek-day[data-weekend="true"]:not([data-today="true"]) .kweek-day-name { color: var(--ink-3); }
@@ -135,7 +135,7 @@ const WEEK_CSS = `
 .kweek-menu-item > svg { flex-shrink: 0; color: var(--accent-text, var(--accent)); }
 .kweek-menu-item[aria-checked="false"] > svg { visibility: hidden; }
 .kweek-menu-item .mono { margin-left: auto; padding-left: 16px; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
-.kweek-menu-label { padding: 6px 8px 4px 32px; font: 600 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kweek-menu-label { padding: 6px 8px 4px 32px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 
 @container (max-width: 943px) { .kweek-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (max-width: 559px) { .kweek-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -153,12 +153,11 @@ const WEEK_CSS = `
 @media (prefers-reduced-motion: reduce) { .kweek-day, .kweek-chip, .kweek-more.kibtn, .kweek-menu-item, .kweek-times, .kweek-nodate, .kweek-day-list { transition: none; } }
 `;
 
-/** A seven-day completions sparkline: a gradient area under a hairline of ink. */
+/** A seven-day completions sparkline: the accent, over a pale area of itself. */
 function Spark({ data, labels }: { data: number[]; labels: string[] }) {
-  const gid = "kws" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const w = 120, h = 28, pad = 3;
   const label = `Completed over the last seven days: ${data.map((v, i) => `${labels[i]} ${v}`).join(", ")}`;
-  // a quiet week is a flat track, not a gradient line with nothing to say
+  // a quiet week is a flat track, not a line with nothing to say
   if (data.every((v) => v === 0)) {
     return (
       <svg className="kweek-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label}>
@@ -171,16 +170,9 @@ function Spark({ data, labels }: { data: number[]; labels: string[] }) {
   const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   return (
     <svg className="kweek-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label}>
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="var(--brand-blue, #5B7CFA)" />
-          <stop offset="0.52" stopColor="var(--brand-violet, #8B5CF6)" />
-          <stop offset="1" stopColor="var(--brand-magenta, #C24BE0)" />
-        </linearGradient>
-      </defs>
-      <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={`url(#${gid})`} opacity={0.28} />
-      <path d={line} fill="none" stroke={`url(#${gid})`} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
-      {pts.length > 0 && <circle cx={pts[pts.length - 1][0] - 1.5} cy={pts[pts.length - 1][1]} r={2.5} fill="var(--brand-magenta, #C24BE0)" />}
+      <path d={`${line} L${w} ${h} L0 ${h} Z`} fill="var(--accent)" opacity={0.12} />
+      <path d={line} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
+      {pts.length > 0 && <circle cx={pts[pts.length - 1][0] - 1.5} cy={pts[pts.length - 1][1]} r={2.5} fill="var(--accent)" />}
     </svg>
   );
 }

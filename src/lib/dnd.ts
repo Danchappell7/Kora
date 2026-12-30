@@ -289,11 +289,11 @@ html[data-kdnd-active], html[data-kdnd-active] * { cursor: grabbing !important; 
   animation: kdndLift var(--d-2, 160ms) var(--ease, ease) both; }
 .kdnd-ghost::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: var(--r-md, 8px) 0 0 var(--r-md, 8px); background: var(--kdnd-edge, var(--accent)); }
 .kdnd-ghost[data-multi] { box-shadow: var(--e2), 5px 5px 0 -1px var(--surface-raised), 5px 5px 0 0 var(--hairline-strong); }
-.kdnd-ghost > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/18px var(--font-ui, system-ui); color: var(--ink); }
+.kdnd-ghost > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/18px var(--font-ui, system-ui); color: var(--ink); }
 .kdnd-ghost > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 500 11px/16px var(--font-mono, monospace); font-variant-numeric: tabular-nums; color: var(--accent-text, var(--accent)); }
 .kdnd-ghost > i { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
-  background: var(--accent); color: var(--on-accent, #fff); box-shadow: var(--e1); font: 600 11px/20px var(--font-mono, monospace); font-style: normal; text-align: center; }
+  background: var(--accent); color: var(--on-accent, #fff); box-shadow: var(--e1); font: 500 11px/20px var(--font-mono, monospace); font-variant-numeric: tabular-nums; font-style: normal; text-align: center; }
 @keyframes kdndLift { from { opacity: 0; transform: rotate(0deg) scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .kdnd-ghost { transform: none; animation: none; } }
 `;

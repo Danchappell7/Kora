@@ -17,13 +17,13 @@ describe("public/theme-init.js", () => {
     localStorage.setItem("kanbo-theme", "light");
     new Function(src)();
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    expect(meta()).toBe("#FBFCFE");
+    expect(meta()).toBe("#FFFFFF");
   });
 
   it("defaults to dark", () => {
     new Function(src)();
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(meta()).toBe("#0B1020");
+    expect(meta()).toBe("#18191B");
   });
 
   it("the CRM opens light whatever Kanbo is set to, and dark once that's chosen there", () => {
@@ -34,7 +34,7 @@ describe("public/theme-init.js", () => {
         document.documentElement.setAttribute("data-theme", "dark");
         new Function(src)();
         expect(document.documentElement.getAttribute("data-theme"), path).toBe("light");
-        expect(meta()).toBe("#FBFCFE");
+        expect(meta()).toBe("#FFFFFF");
       }
       localStorage.setItem("kanbo-crm-theme", "dark");
       localStorage.setItem("kanbo-theme", "light");
@@ -52,7 +52,7 @@ describe("public/theme-init.js", () => {
     new Function(src)();
     document.documentElement.setAttribute("data-theme", "dark");
     await new Promise((r) => setTimeout(r, 0)); // MutationObserver callbacks are async
-    expect(meta()).toBe("#0B1020");
+    expect(meta()).toBe("#18191B");
   });
 
   it("has no inline-script dependency in index.html (CSP script-src 'self')", () => {
