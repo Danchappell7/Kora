@@ -10,6 +10,7 @@
    time a menu opens (warmed when the pointer or focus reaches a ⋯).
    ============================================================ */
 import type { ReactNode, RefObject } from "react";
+import { siteOrigin } from "../../lib/native";
 import { Icon, Kbd } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { MenuSeparator } from "../Topbar";
@@ -49,7 +50,7 @@ export function useViewActions(opts: { currentUserId: string; shareName: (v: Sav
     },
     copyLink(v: SavedView) {
       const failed = () => toast.error("Couldn't copy the link.");
-      try { navigator.clipboard.writeText(`${window.location.origin}${pathOf(viewRoute(v))}`).then(() => toast.success("Link copied"), failed); }
+      try { navigator.clipboard.writeText(`${siteOrigin()}${pathOf(viewRoute(v))}`).then(() => toast.success("Link copied"), failed); }
       catch { failed(); }
     },
   };

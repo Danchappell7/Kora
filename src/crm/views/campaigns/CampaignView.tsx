@@ -4,6 +4,7 @@
    it's been let go, and its results when it's gone.
    ============================================================ */
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { siteOrigin } from "../../../lib/native";
 import type { Campaign, CampaignSetup, CampaignStatus, IsoTime } from "../../../../supabase/functions/_shared/campaigns/types";
 import { people, statusWords } from "../../../../supabase/functions/_shared/campaigns/words";
 import { useToast } from "../../../components/Toast";
@@ -113,7 +114,7 @@ function Sent({ c, setup, results, children }: { c: Campaign; setup: CampaignSet
     ...(phone && results ? [{ id: "see", label: "See the email", icon: "eye", onSelect: () => setSee(true) }] : []),
     { id: "copy", label: "Duplicate", icon: "copy", onSelect: () => void act.copy(c) },
     { id: "template", label: "Keep as a template", icon: "archive", onSelect: () => void act.template(c) },
-    { id: "link", label: "Copy its link", icon: "link", onSelect: () => void navigator.clipboard?.writeText(window.location.origin + crmPath(here)).then(() => toast.success("Link copied"), () => toast.error("The link didn’t copy. Copy it from the address bar.")) },
+    { id: "link", label: "Copy its link", icon: "link", onSelect: () => void navigator.clipboard?.writeText(siteOrigin() + crmPath(here)).then(() => toast.success("Link copied"), () => toast.error("The link didn’t copy. Copy it from the address bar.")) },
   ];
   return (
     <Frame title={deep ? "Results so far" : c.name} crumbs={deep ? [{ label: c.name, to: here }] : []} actions={<>

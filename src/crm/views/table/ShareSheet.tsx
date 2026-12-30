@@ -1,5 +1,6 @@
 /* Share an object or a list: who can see and change it, and a link to what's on screen. */
 import { useToast } from "../../../components/Toast";
+import { siteOrigin } from "../../../lib/native";
 import { Button, Sheet } from "../../../components/primitives/kit";
 import type { Access, CrmView } from "../../../../supabase/functions/_shared/crm/types";
 import { crmPath, type CrmRoute } from "../../router";
@@ -13,7 +14,7 @@ export function ShareSheet({ c, view, to, unsaved, provisional, onClose }: { c: 
   const save = async (access: Access): Promise<boolean> => {
     try { await crm.act.model((b): Promise<unknown> => (list ? b.saveList({ id: list.id, access }) : b.saveObject({ id: object.id, access }))); return true; } catch { return false; /* the store has said why */ }
   };
-  const copy = () => { void (navigator.clipboard ? navigator.clipboard.writeText(window.location.origin + crmPath(link)) : Promise.reject(new Error("no clipboard"))).then(() => toast.success("Link copied."), () => toast.error("The link couldn't be copied.")); };
+  const copy = () => { void (navigator.clipboard ? navigator.clipboard.writeText(siteOrigin() + crmPath(link)) : Promise.reject(new Error("no clipboard"))).then(() => toast.success("Link copied."), () => toast.error("The link couldn't be copied.")); };
   return (
     <Sheet open onClose={onClose} label={`Share ${what}`} title={`Share ${what}`} width={480}
       footer={<><Button icon="link" onClick={copy}>Copy link</Button><Button variant="primary" onClick={onClose}>Done</Button></>}>

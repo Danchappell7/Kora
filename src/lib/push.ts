@@ -27,6 +27,7 @@
    and disablePushEverywhere() before "Sign out of all devices".
    ============================================================ */
 import type { PushAvailability, PushKind } from "../data/types";
+import { isNative, onArrive } from "./native";
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { isIos, isStandalone } from "./install";
 
@@ -508,6 +509,7 @@ export function watchPushSession(): () => void {
  * `onNavigate` gets a same-origin path like "/?task=<id>".
  */
 export function listenForPushMessages(onNavigate: (path: string) => void): () => void {
+  if (isNative()) return onArrive(onNavigate);
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator) || !navigator.serviceWorker) return () => {};
   const onMessage = (e: MessageEvent) => {
     const d = e.data as { type?: string; url?: string } | null;

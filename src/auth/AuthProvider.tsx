@@ -7,6 +7,7 @@
    account's offline cache from leaking into the next (localData.ts).
    ============================================================ */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { siteOrigin } from "../lib/native";
 import type { User } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { setUserContext, reportError } from "../lib/monitoring";
@@ -275,7 +276,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async signUp(email, password) {
       if (!supabase) return {};
-      const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+      const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: siteOrigin() } });
       if (error) return { error: error.message };
       // Signing up an already-registered address returns a user with an empty
       // identities array and no error — surface it instead of a false
@@ -288,7 +289,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async resendConfirmation(email) {
       if (!supabase) return {};
-      const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: window.location.origin } });
+      const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: siteOrigin() } });
       return { error: error?.message };
     },
     async signInWithGoogle(opts) {
@@ -315,7 +316,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // own reset would refuse for about a minute too — say so, don't fail twice
         if (!error && res?.retryAfter) return { error: "We couldn't send that just now. Try again in a minute." };
       } catch { /* not deployed — fall back below */ }
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: siteOrigin() });
       return { error: error?.message };
     },
     async updatePassword(password) {

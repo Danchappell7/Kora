@@ -5,6 +5,7 @@
    On a phone the list comes first and the email is a page of its own.
    ============================================================ */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { siteOrigin } from "../../../lib/native";
 import { checkCampaign } from "../../../../supabase/functions/_shared/campaigns/checks";
 import type { Campaign, CampaignSetup, IsoTime, Problem } from "../../../../supabase/functions/_shared/campaigns/types";
 import { useToast } from "../../../components/Toast";
@@ -95,7 +96,7 @@ export function CampaignEditor({ first, view, setup, reload, notice, stopped, on
   /* ---------- the header ---------- */
   const anchor = useRef<HTMLButtonElement>(null), [menu, setMenu] = useState(false), named = { id, name: w.name, kind: first.kind };
   const saved = async (then: () => Promise<unknown>) => { if (await draft.flush()) await then(); else toast.error("Your last changes didn’t save yet. Try again in a moment."); };
-  const link = () => navigator.clipboard?.writeText(window.location.origin + crmPath(here)).then(() => toast.success("Link copied"), () => toast.error("The link didn’t copy. Copy it from the address bar."));
+  const link = () => navigator.clipboard?.writeText(siteOrigin() + crmPath(here)).then(() => toast.success("Link copied"), () => toast.error("The link didn’t copy. Copy it from the address bar."));
   const items: MenuItem[] = [
     ...(phone ? [
       { id: "see", label: "Preview", icon: "eye", onSelect: () => setSheet("preview") }, ...(template ? [] : [{ id: "test", label: "Send a test", icon: "mail", onSelect: () => setSheet("test") }]),

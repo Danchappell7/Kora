@@ -9,6 +9,7 @@
    composer pinned underneath. Empty sections stay out of the way.
    ============================================================ */
 import { useState, useEffect, useRef, useMemo, useId, forwardRef, useImperativeHandle, lazy, Suspense } from "react";
+import { siteOrigin } from "../lib/native";
 import type { ReactNode, RefObject, MutableRefObject, Dispatch, SetStateAction, KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Icon, Avatar, AvatarStack, Check, EmojiPicker, Button, IconButton, Kbd, StatusGlyph, PriorityGlyph,
@@ -1476,7 +1477,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     onClose(); onDelete(task.id);
   };
   const copyLink = () => {
-    const url = `${location.origin}/?task=${task.id}`;
+    const url = `${siteOrigin()}/?task=${task.id}`;
     const ok = () => {
       if (!alive.current) return;
       setCopied(true); window.setTimeout(() => { if (alive.current) setCopied(false); }, 1500);

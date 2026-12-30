@@ -19,6 +19,7 @@
    Enter opens, ⌘↵ completes.
    ============================================================ */
 import { useMemo, useState, useEffect, useRef, useId, useCallback } from "react";
+import { canPrint } from "../../lib/native";
 import { Icon, Avatar, StatusGlyph, PriorityGlyph, DateChip, ProjectTile, EmptyState, Button, IconButton, Kbd } from "../primitives";
 import { getProject, getMember, fmtDue, STATUS_META, PRIORITY_META, toLocalISO, presetDate, todayISO } from "../../data/data";
 import { exportTasksCsv, printTasks } from "../../lib/exportTasks";
@@ -543,8 +544,8 @@ export function SearchView(props: SearchViewProps) {
               {n > 0 && <>
                 <Button variant="ghost" size="sm" icon="arrowUpRight" onClick={() => exportTasksCsv(matchedTasks, "search", { allTasks: tasks, sections, customFields, members })}
                   aria-label={`Export ${exportScope} as CSV`} title={`Export ${exportScope} as CSV`}>CSV</Button>
-                <Button variant="ghost" size="sm" icon="arrowUpRight" onClick={() => printTasks(matchedTasks, presetName && onPreset ? presetName : "Search results")}
-                  aria-label={`Print or save ${exportScope} as PDF`} title={`Print or save ${exportScope} as PDF`}>PDF</Button>
+                {canPrint() && <Button variant="ghost" size="sm" icon="arrowUpRight" onClick={() => printTasks(matchedTasks, presetName && onPreset ? presetName : "Search results")}
+                  aria-label={`Print or save ${exportScope} as PDF`} title={`Print or save ${exportScope} as PDF`}>PDF</Button>}
               </>}
               <Button variant="ghost" size="sm" onClick={reset}>Clear</Button>
             </span>

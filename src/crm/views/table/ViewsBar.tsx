@@ -4,6 +4,7 @@
    or delete it. Drag a tab to move it.
    ============================================================ */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { siteOrigin } from "../../../lib/native";
 import type { Attribute, CrmView, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { useToast } from "../../../components/Toast";
 import { Icon } from "../../../components/primitives/Icon";
@@ -84,7 +85,7 @@ export function ViewsBar({ c, views, view, draft, provisional, routeOf, onOpen }
     { id: "copy", label: "Duplicate", icon: "copy", onSelect: () => { void copy(); } },
     ...(draft.kind === "board" ? [{ id: "kind", label: "Show as a table", icon: "list", onSelect: () => draft.setKind("table", { groupBy: null }) }]
       : boards.length ? [{ id: "kind", label: "Show as a board", icon: "board", onSelect: () => draft.setKind("board", { groupBy: { attr: boards.find((a) => a.id === draft.config.groupBy?.attr && !draft.config.groupBy.via?.length)?.id ?? boards[0].id }, hiddenGroups: undefined, collapsedGroups: undefined }) }] : []),
-    { id: "link", label: "Copy link", icon: "link", disabled: provisional, onSelect: () => { void navigator.clipboard?.writeText(window.location.origin + crmPath(routeOf(view.id))).then(() => toast.toast("Link copied."), () => toast.error("The link couldn't be copied.")); } },
+    { id: "link", label: "Copy link", icon: "link", disabled: provisional, onSelect: () => { void navigator.clipboard?.writeText(siteOrigin() + crmPath(routeOf(view.id))).then(() => toast.toast("Link copied."), () => toast.error("The link couldn't be copied.")); } },
     { id: "fav", label: fav ? "Remove from favourites" : "Add to favourites", icon: "star", disabled: provisional, onSelect: () => { void crm.act.toggleFavorite("view", view.id); } },
     ...(canShare && !provisional ? [{ id: "share", label: view.personal ? "Share with everyone" : "Make it only mine", icon: view.personal ? "users" : "lock", disabled: !view.personal && view.createdBy != null && view.createdBy !== crm.me.id && !crm.isAdmin, onSelect: () => { void save({ id: view.id, personal: !view.personal }); } } as MenuItem] : []),
     { id: "left", label: "Move left", icon: "arrowLeft", divider: true, disabled: !canChange || at <= 0, onSelect: () => place(view.id, at - 1) },

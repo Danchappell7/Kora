@@ -6,6 +6,7 @@
    Time & billing. Each card leads with one plain sentence; every number
    is derived from real task data (created/completed dates), nothing mocked.
    ============================================================ */
+import { canPrint } from "../../lib/native";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button, EmptyState, ProjectDot } from "../primitives";
 import { BarList, GroupedBars, LineChart } from "../charts";
@@ -276,7 +277,7 @@ export function ReportsView({ tasks, projects, members = [], onOpen, ...nav }: {
           )}
           <div className="kin-filters-end">
             <Button variant="ghost" size="sm" icon="arrowUpRight" onClick={exportCsv} aria-label="Export as CSV">CSV</Button>
-            <Button variant="ghost" size="sm" icon="arrowUpRight" onClick={exportPdf} aria-label="Export as PDF">PDF</Button>
+            {canPrint() && <Button variant="ghost" size="sm" icon="arrowUpRight" onClick={exportPdf} aria-label="Export as PDF">PDF</Button>}
           </div>
         </div>
 

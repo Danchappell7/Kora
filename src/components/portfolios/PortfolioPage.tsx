@@ -17,6 +17,7 @@
    aren't switched on yet.
    ============================================================ */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { canPrint } from "../../lib/native";
 import { AiMark, Avatar, AvatarStack, Button, DateChip, EmptyState, Icon, IconButton, Pill, ProjectCover, ProjectTile, Provenance, Segmented } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { getMember, KANBO_TODAY, todayISO, WORKSPACES } from "../../data/data";
@@ -409,7 +410,7 @@ export function PortfolioPage({ portfolio: pf, projects, seenProjects, tasks, st
             {canWrite && <Button variant="ghost" size="sm" icon="plus" aria-expanded={picking} disabled={!available.length}
               title={available.length ? undefined : "Every project is already in this portfolio"} onClick={() => setPicking((v) => !v)}>Projects</Button>}
             <Button variant="ghost" size="sm" icon="arrowUpRight" onClick={csv} disabled={!rows.length}>Export CSV</Button>
-            <Button variant="ghost" size="sm" icon="notes" onClick={print} disabled={!rows.length}>Print or PDF</Button>
+            {canPrint() && <Button variant="ghost" size="sm" icon="notes" onClick={print} disabled={!rows.length}>Print or PDF</Button>}
             {onOpenInsights && <Button variant="ghost" size="sm" icon="chart" onClick={onOpenInsights} disabled={!rows.length}>Insights</Button>}
           </span>
         </div>

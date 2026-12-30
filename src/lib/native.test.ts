@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { __resetNativeForTests, APP_FRONT, arrive, canPrint, isNative, isOurs, onArrive, openOutside, phone, platform, saveFile, SITE, siteOrigin, startNative } from "./native";
+
+type Call = [plugin: string, method: string, options: Record<string, unknown>];
+const g = globalThis as { Capacitor?: unknown };
+let calls: Call[], heard: Map<string, (d: Record<string, unknown>) => void>, loads: string[], opened: string[];
+const real = { open: window.open, make: URL.createObjectURL, drop: URL.revokeObjectURL };
+const settle = () => new Promise((r) => setTimeout(r, 30));
+
+/** The app around the page, as Capacitor puts it there. */
+function inApp(on: "ios" | "android" = "ios", answer: (c: Call) => unknown = () => ({})) {
+  g.Capacitor = {
+    isNativePlatform: () => true, getPlatform: () => on,
+    nativePromise: async (plugin: string, method: string, options: Record<string, unknown>) => { calls.push([plugin, method, options]); return answer([plugin, method, options]); },
+    addListener: (plugin: string, event: string, cb: (d: Record<string, unknown>) => void) => { heard.set(`${plugin}.${event}`, cb); },
+  };
+}
+const click = (html: string): MouseEvent => {
+  document.body.innerHTML = `<div id="root"></div>${html}`;
+  const e = new MouseEvent("click", { bubbles: true, cancelable: true });
+  document.querySelector("a")!.dispatchEvent(e);
+  return e;
+};
+// (each start adds a listener to the document, as the app does once: take them away again)
+const added: [string, EventListenerOrEventListenerObject, boolean | AddEventListenerOptions | undefined][] = [], add = document.addEventListener.bind(document);
+const watching: MutationObserver[] = [], RealObserver = globalThis.MutationObserver;
+class Observer extends RealObserver { constructor(cb: MutationCallback) { super(cb); watching.push(this); } }
+
+beforeEach(() => {
+  calls = []; heard = new Map(); loads = []; opened = [];
+  window.open = ((u?: string | URL) => { opened.push(String(u)); return null; }) as typeof window.open;
+  URL.createObjectURL = () => `blob:${window.location.origin}/${Math.random()}`; URL.revokeObjectURL = () => {};
+  document.addEventListener = ((t: string, f: EventListenerOrEventListenerObject, o?: boolean | AddEventListenerOptions) => { added.push([t, f, o]); add(t, f, o); }) as typeof document.addEventListener;
+  globalThis.MutationObserver = Observer;
+  document.body.innerHTML = '<div id="root"></div>'; window.history.replaceState(null, "", "/");
+  __resetNativeForTests((p) => loads.push(p));
+});
+afterEach(() => {
+  delete g.Capacitor; window.open = real.open; URL.createObjectURL = real.make; URL.revokeObjectURL = real.drop;
+  for (const [t, f, o] of added.splice(0)) document.removeEventListener(t, f, o);
+  document.addEventListener = add; delete (navigator as { vibrate?: unknown }).vibrate;
+  for (const w of watching.splice(0)) w.disconnect();
+  globalThis.MutationObserver = RealObserver;
+  delete document.documentElement.dataset.native; delete document.documentElement.dataset.keyboard; document.documentElement.removeAttribute("data-theme");
+  __resetNativeForTests(); vi.unstubAllGlobals();
+});
+
+describe("on the website", () => {
+  it("nothing here does anything", async () => {
+    const open = window.open;
+    expect([isNative(), platform(), siteOrigin(), canPrint()]).toEqual([false, "web", window.location.origin, true]);
+    startNative();
+    expect(window.open).toBe(open);
+    expect(document.documentElement.dataset.native).toBeUndefined();
+    const go = vi.fn(); onArrive(go)(); expect(go).not.toHaveBeenCalled();
+    await expect(phone("Share", "share")).rejects.toThrow("Only in the app");
+  });
+  it("the website's address is somebody else's on a copy of it", () => { expect(isOurs(new URL(SITE + "/tasks"))).toBe(false); });
+});
+
+describe("in the app", () => {
+  it("links that are sent to somebody have the website's address", () => { inApp(); expect([siteOrigin(), platform(), canPrint()]).toEqual([SITE, "ios", false]); inApp("android"); expect(platform()).toBe("android"); });
+
+  describe("a link that arrives", () => {
+    beforeEach(() => inApp());
+    it("goes there in place, by either address", () => {
+      const go = vi.fn(); onArrive(go);
+      arrive(`${SITE}/?task=7`); arrive(`${APP_FRONT}/tasks?view=board`); arrive(`${APP_FRONT.toUpperCase()}/crm/o/people#top`); arrive("/calendar"); arrive(APP_FRONT);
+      expect(go.mock.calls.flat()).toEqual(["/?task=7", "/tasks?view=board", "/crm/o/people#top", "/calendar", "/"]);
+      expect(loads).toEqual([]);
+    });
+    it("waits until Kanbo is there, and only the last one counts", () => {
+      arrive("/tasks"); arrive("/inbox");
+      const go = vi.fn(); const stop = onArrive(go); expect(go.mock.calls).toEqual([["/inbox"]]);
+      stop(); arrive("/team"); expect(go).toHaveBeenCalledTimes(1);
+      const crm = vi.fn(); onArrive(crm); expect(crm.mock.calls).toEqual([["/team"]]);
+    });
+    it("one place taking over isn't undone by the one before it leaving", () => {
+      const kanbo = vi.fn(), crm = vi.fn(), stop = onArrive(kanbo); onArrive(crm); stop();
+      arrive("/crm"); expect([kanbo.mock.calls.length, crm.mock.calls]).toEqual([0, [["/crm"]]]);
+    });
+    it("loads the page afresh for what's only read then", () => {
+      onArrive(vi.fn());
+      for (const x of ["/?token_hash=a&type=email", "/today?settings=calendar", "/?calendar=done", "/link/slack?t=1"]) arrive(SITE + x);
+      expect(loads).toEqual(["/?token_hash=a&type=email", "/today?settings=calendar", "/?calendar=done", "/link/slack?t=1"]);
+    });
+    it("leaves the website's own pages to the phone's browser", () => {
+      for (const x of ["/privacy", "/terms", "/f/abc", "/unsubscribe?x=1", "/admin", "/oauth/authorize"]) arrive(x);
+      expect(opened).toEqual(["/privacy", "/terms", "/f/abc", "/unsubscribe?x=1", "/admin", "/oauth/authorize"].map((x) => SITE + x));
+    });
+    it("takes nothing that isn't ours", () => {
+      const go = vi.fn(); onArrive(go);
+      for (const x of ["https://elsewhere.example/tasks", "//elsewhere.example/tasks", "javascript:alert(1)", "data:text/html,x", "https://www.kanbo.co.uk.elsewhere.example/", "http://", "blob:x"]) arrive(x);
+      arrive(`${APP_FRONT}//elsewhere.example/x`);
+      expect([opened, loads]).toEqual([[], []]);
+      expect(go.mock.calls).toEqual([["/elsewhere.example/x"]]); // (an address in Kanbo, and there's no such page)
+    });
+  });
+
+  describe("windows", () => {
+    beforeEach(() => { inApp("android"); startNative(); });
+    it("an empty one is never the app itself", () => { for (const x of [undefined, "", "about:blank", "blob:https://localhost/1", "javascript:1", "data:,x"]) expect(window.open(x, "_blank")).toBeNull(); expect(opened).toEqual([]); });
+    it("our own pages open in place, all others outside", () => {
+      const go = vi.fn(); onArrive(go);
+      window.open("/crm/o/people/r/1", "_blank"); window.open(`${SITE}/tasks`); window.open("https://meet.example/abc", "_blank", "noopener");
+      expect(go.mock.calls.flat()).toEqual(["/crm/o/people/r/1", "/tasks"]); expect(opened).toEqual(["https://meet.example/abc"]);
+      openOutside("https://maps.example/"); expect(opened).toHaveLength(2);
+    });
+    it("so do links, however they're written", () => {
+      const go = vi.fn(); onArrive(go);
+      expect(click('<a href="/crm/tasks" target="_blank"><b>x</b></a>').defaultPrevented).toBe(true);
+      expect(click(`<a href="${SITE}/?task=9">x</a>`).defaultPrevented).toBe(true);
+      expect(click('<a href="/privacy">x</a>').defaultPrevented).toBe(true);
+      expect(click('<a href="/tasks">x</a>').defaultPrevented).toBe(false);                          // (Kanbo's own links look after themselves)
+      expect(click('<a href="https://meet.example/abc" target="_blank">x</a>').defaultPrevented).toBe(false);
+      expect(go.mock.calls.flat()).toEqual(["/crm/tasks", "/?task=9"]); expect(opened).toEqual([`${SITE}/privacy`]);
+    });
+  });
+
+  describe("files", () => {
+    const files = (): Call[] => calls.filter((c) => c[0] === "Filesystem" || c[0] === "Share");
+    it("one goes to the phone's sheet, a large one in whole pieces", async () => {
+      inApp("ios", ([, m]) => (m === "getUri" ? { uri: "file:///cache/out/x" } : {}));
+      const bytes = new Uint8Array(3 * 256 * 1024 + 5).map((_, i) => i % 251);
+      await saveFile("People: 2026/12?.csv", new Blob([bytes]));
+      const [first, second, uri, share] = files();
+      expect(first.slice(0, 2)).toEqual(["Filesystem", "writeFile"]); expect(second.slice(0, 2)).toEqual(["Filesystem", "appendFile"]);
+      expect(first[2]).toMatchObject({ path: "out/People 2026 12 .csv", directory: "CACHE", recursive: true });
+      const back = [first, second].map((c) => atob(String(c[2].data))).join("");
+      expect(back.length).toBe(bytes.length); expect(bytes.every((b, i) => back.charCodeAt(i) === b)).toBe(true);
+      expect(uri[1]).toBe("getUri"); expect(share).toEqual(["Share", "share", { files: ["file:///cache/out/x"] }]);
+    });
+    it("an empty file is one too, and closing the sheet isn't an error", async () => {
+      inApp("ios", ([, m]) => { if (m === "share") throw new Error("Share canceled"); return m === "getUri" ? { uri: "u" } : {}; });
+      await expect(saveFile("", new Blob([]))).resolves.toBeUndefined();
+      expect(files().map((c) => c[1])).toEqual(["writeFile", "getUri", "share"]); expect(files()[0][2].path).toBe("out/Kanbo");
+    });
+    it("a download is caught, though its address is taken back in the same breath", async () => {
+      inApp("ios", ([, m]) => (m === "getUri" ? { uri: "u" } : {})); startNative();
+      const url = URL.createObjectURL(new Blob(["a,b"])), a = document.createElement("a");
+      a.href = url; a.download = "Tasks.csv"; document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      await settle();
+      expect(files()[0][2]).toMatchObject({ path: "out/Tasks.csv", data: btoa("a,b") }); expect(files().pop()![1]).toBe("share");
+    });
+    it("one from our files is fetched, and opens outside if it can't be", async () => {
+      inApp("ios", ([, m]) => (m === "getUri" ? { uri: "u" } : {})); startNative();
+      vi.stubGlobal("fetch", vi.fn(async (u: string) => ({ ok: !u.includes("gone"), status: 404, blob: async () => new Blob(["pdf"]) })));
+      click('<a href="https://files.example/a/Offer%20letter.pdf?token=1" download>x</a>'); await settle();
+      expect(files()[0][2].path).toBe("out/Offer letter.pdf");
+      click('<a href="https://files.example/gone.pdf" download="x.pdf">x</a>'); await settle();
+      expect(opened).toEqual(["https://files.example/gone.pdf"]);
+    });
+  });
+
+  describe("the start", () => {
+    it("says which phone it is, and keeps the clock readable in light and dark", async () => {
+      inApp("android"); startNative();
+      expect(document.documentElement.dataset.native).toBe("android");
+      document.documentElement.setAttribute("data-theme", "dark"); await settle();
+      expect(calls.filter((c) => c[0] === "SystemBars").map((c) => c[2].style)).toEqual(["LIGHT", "DARK"]);
+    });
+    it("takes the start picture away once there's something to see", async () => {
+      inApp(); startNative(); await settle();
+      expect(calls.some((c) => c[1] === "hide")).toBe(false);
+      document.getElementById("root")!.append("x", document.createElement("div")); await settle(); await settle();
+      expect(calls.filter((c) => c[0] === "SplashScreen")).toHaveLength(1);
+    });
+    it("Android's Back goes a step back, and from the first page out of the app", () => {
+      inApp("android"); startNative(); const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+      heard.get("App.backButton")!({ canGoBack: true }); expect(back).toHaveBeenCalledTimes(1);
+      heard.get("App.backButton")!({ canGoBack: false }); expect(back).toHaveBeenCalledTimes(1); expect(calls[calls.length - 1]).toEqual(["App", "minimizeApp", {}]);
+      back.mockRestore();
+    });
+    it("a link from another app goes to its place; the keyboard is written on the page", () => {
+      inApp(); startNative(); const go = vi.fn(); onArrive(go);
+      heard.get("App.appUrlOpen")!({ url: `${APP_FRONT}/tasks` }); heard.get("App.appUrlOpen")!({}); expect(go.mock.calls).toEqual([["/tasks"]]);
+      heard.get("Keyboard.keyboardWillShow")!({}); expect(document.documentElement.dataset.keyboard).toBe("");
+      heard.get("Keyboard.keyboardWillHide")!({}); expect(document.documentElement.dataset.keyboard).toBeUndefined();
+    });
+    it("vibrates through the phone, which iPhones don't offer a page", () => {
+      inApp(); startNative();
+      navigator.vibrate(8); navigator.vibrate(20); navigator.vibrate([10, 40, 10]); navigator.vibrate(0);
+      expect(calls.filter((c) => c[0] === "Haptics").map((c) => [c[1], c[2].style ?? c[2].type])).toEqual([["impact", "LIGHT"], ["impact", "MEDIUM"], ["notification", "SUCCESS"]]);
+    });
+    it("an app without one of these still starts", async () => {
+      inApp("ios", () => { throw new Error("not implemented"); }); (g.Capacitor as { addListener?: unknown }).addListener = () => { throw new Error("no"); };
+      expect(() => startNative()).not.toThrow(); await settle();
+    });
+  });
+});

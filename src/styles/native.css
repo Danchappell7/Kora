@@ -1,0 +1,15 @@
+/* ============================================================
+   KANBO — in the iPhone and Android app only (lib/native.ts writes
+   data-native on the page). The app draws from edge to edge: what's at
+   the top makes room for the clock, what's at the bottom for the bar
+   that takes you home. Panels that cover the page do the same where
+   their own look is; on the website those insets are nought.
+   ============================================================ */
+html[data-native] body { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); }
+html[data-native] .kcs { height: 100%; }
+
+/* typing: the page is only as tall as what's above the keyboard, and the bar at the bottom would sit on top of it */
+html[data-keyboard] .kmnav, html[data-keyboard] .kcs-bar { display: none; }
+
+/* a finger resting on a button or a link means Kanbo's own menu, never the phone's preview of a web address */
+html[data-native] :is(a, button, [role="button"], nav, [role="tab"]) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

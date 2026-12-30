@@ -5,11 +5,12 @@
    Billing, which re-exports these).
    ============================================================ */
 import type { Subscription } from "../data/types";
+import { isNative } from "./native";
 
 // Billing is OFF by default (free testing/feedback phase): nobody is asked to
 // pay and no trial countdown shows. Flip VITE_BILLING_ENABLED=true to turn the
 // 7-day trial + paywall back on.
-export const BILLING_ENABLED = import.meta.env.VITE_BILLING_ENABLED === "true";
+export const BILLING_ENABLED = import.meta.env.VITE_BILLING_ENABLED === "true" && !isNative(); // (the app sells nothing and says no prices)
 
 export function trialDaysLeft(sub: Subscription | null): number {
   if (!sub) return 0;

@@ -2,6 +2,7 @@
    KANBO CRM — the records behind a value: beside the dashboard on a
    wide screen (so opening one keeps the list), a sheet on a small one.
    ============================================================ */
+import { siteOrigin } from "../../../lib/native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnRef, CrmRecord, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { columnInfo, resolve } from "../../../../supabase/functions/_shared/crm/filter";
@@ -71,7 +72,7 @@ export function RecordsPanel({ picked, wide, onClose }: PanelProps) {
     const col = picked.column && !picked.column.attr.includes(":") ? picked.column : null, ctx = crm.evalCtx(), about = col && columnInfo(col, ctx);
     downloadCsv([["Name", "Kind", ...(col ? [about?.title ?? "Value"] : []), "Link"], ...recs.map((r) => {
       const v = col ? resolve({ record: r, entry: null }, col, ctx) : null;
-      return [r.name, crm.object(r.objectId)?.singular ?? "", ...(col ? [typeof v === "number" ? v : about?.attr ? formatValue(about.attr, v, ctx) : String(v ?? "")] : []), `${window.location.origin}${crmPath({ page: "record", slug: crm.object(r.objectId)?.slug ?? "", id: r.id })}`];
+      return [r.name, crm.object(r.objectId)?.singular ?? "", ...(col ? [typeof v === "number" ? v : about?.attr ? formatValue(about.attr, v, ctx) : String(v ?? "")] : []), `${siteOrigin()}${crmPath({ page: "record", slug: crm.object(r.objectId)?.slug ?? "", id: r.id })}`];
     })], `${picked.report} ${picked.label}`);
   };
   const all = `${given.length < CLICK_LIMIT ? "" : activity ? "the latest " : "the first "}${plural(given.length, "record")}`;

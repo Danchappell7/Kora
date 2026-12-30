@@ -8,6 +8,7 @@
    one quiet line underneath.
    ============================================================ */
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, type ReactNode } from "react";
+import { canPrint } from "../../lib/native";
 import { Icon, Avatar, Segmented, Tabs, Button, IconButton, StatusGlyph, projectPaint, EmptyState, Toggle, Kbd, type TabItem } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { ListView, type ListGroup } from "./ListView";
@@ -856,9 +857,9 @@ export function TasksPage({ tasks, allTasks, projects = [], view, setView, group
           <button type="button" role="menuitem" className="ktv-mi" onClick={() => { closeMenu(); exportTasksCsv(exportList, exportName, exportOpts); }}>
             <Icon name="arrowUpRight" size={16} sw={1.75} /> Export CSV
           </button>
-          <button type="button" role="menuitem" className="ktv-mi" onClick={() => { closeMenu(); printTasks(exportList, isMy ? "My tasks" : exportName); }}>
+          {canPrint() && <button type="button" role="menuitem" className="ktv-mi" onClick={() => { closeMenu(); printTasks(exportList, isMy ? "My tasks" : exportName); }}>
             <Icon name="arrowUpRight" size={16} sw={1.75} /> Export PDF
-          </button>
+          </button>}
           {((onOpenImport && !readOnly) || onAdvancedSearch) && <div className="ktv-msep" role="separator" />}
           {onOpenImport && !readOnly && (
             <button type="button" role="menuitem" className="ktv-mi" onClick={() => { closeMenu(); onOpenImport(); }}>

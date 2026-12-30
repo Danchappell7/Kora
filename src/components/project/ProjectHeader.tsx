@@ -8,6 +8,7 @@
    (People & access while it's on).
    ============================================================ */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { canPrint } from "../../lib/native";
 import { Icon, Avatar, AvatarStack, AiMark, Button, EmptyState, IconButton, Meter, Pill, ProgressRing, ProjectTile, projectLocked } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { STATUS_KIND_META } from "../views/GoalsPortfolios";
@@ -219,7 +220,7 @@ export function ProjectActions({ project, tasks, statusUpdates, canManage, readO
     { id: "about", label: "Details", icon: "notes", run: run(() => onTab("about")) },
     ...(!readOnly ? [{ id: "rules", label: "Rules", icon: "zap" as IconName, run: run(() => onTab("rules")) }] : []),
     { id: "requests", label: "Requests", icon: "inbox", run: run(() => onTab("requests")) },
-    { id: "report", label: "Print report", icon: "arrowUpRight", run: run(() => printProjectReport(project, tasks.filter((t) => t.projectId === project.id && !t.archivedAt))) },
+    ...(canPrint() ? [{ id: "report", label: "Print report", icon: "arrowUpRight" as IconName, run: run(() => printProjectReport(project, tasks.filter((t) => t.projectId === project.id && !t.archivedAt))) }] : []),
   ];
   if (!readOnly) {
     if (onDuplicate) items.push({ id: "duplicate", label: "Duplicate", icon: "copy", run: run(() => onDuplicate(project.id)), sepBefore: true });

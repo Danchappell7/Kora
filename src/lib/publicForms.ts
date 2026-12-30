@@ -34,6 +34,7 @@ import {
   type PublicFieldKey, type RateLimitScope,
 } from "../../supabase/functions/_shared/publicForm.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { siteOrigin } from "./native";
 
 export { PUBLIC_LIMITS, PUBLIC_PRIORITIES, FIELD_MESSAGES, FAILURE_MESSAGES, RATE_LIMIT_MESSAGES, isPublicToken } from "../../supabase/functions/_shared/publicForm.ts";
 export type { RateLimitScope } from "../../supabase/functions/_shared/publicForm.ts";
@@ -47,7 +48,7 @@ export const DEMO_PUBLIC_TOKEN = "demo";
 
 /** The shareable link: <origin>/f/<token> (origin defaults to the current page's). */
 export function publicFormUrl(token: string, origin?: string): string {
-  const base = (origin ?? (typeof window !== "undefined" ? window.location.origin : "https://www.kanbo.co.uk")).replace(/\/+$/, "");
+  const base = (origin ?? (typeof window !== "undefined" ? siteOrigin() : "https://www.kanbo.co.uk")).replace(/\/+$/, "");
   return `${base}/f/${encodeURIComponent(token)}`;
 }
 

@@ -1,4 +1,5 @@
 import { StrictMode, Suspense } from "react";
+import { isNative, startNative } from "./lib/native";
 import { createRoot } from "react-dom/client";
 import { ToastProvider } from "./components/Toast";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -16,7 +17,9 @@ import {
 import "./styles/fonts";
 import "./styles/globalSheets";
 import "./styles/kanbo.css";
+import "./styles/native.css";
 
+startNative(); // (first: in the app nothing may open a window before its guard is up)
 initMonitoring();
 // the browser offers "Install app" once, often before React mounts: keep it for <InstallPrompt>
 listenForInstallPrompt();
@@ -25,7 +28,7 @@ tidyCrmAddress();
 // Hidden internal route: /admin loads the standalone admin app, never the
 // consumer product. Everything else loads Kanbo as normal.
 const path = window.location.pathname.replace(/\/+$/, "");
-const isAdminRoute = path === "/admin";
+const isAdminRoute = path === "/admin" && !isNative();
 // Public legal pages — standalone, no auth, so the URLs are stable for Google
 // OAuth verification and footer links.
 const legal = path === "/privacy" ? "privacy" : path === "/terms" ? "terms" : null;
@@ -95,7 +98,7 @@ if (!legal && publicFormToken === null && !isUnsubscribe) {
 
 // PWA: register the service worker in production for instant loads + offline
 // shell. Network-first for HTML means new deploys are picked up immediately.
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
+if ("serviceWorker" in navigator && import.meta.env.PROD && !isNative()) { // (the app has its files with it)
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => { /* non-fatal */ });
   });

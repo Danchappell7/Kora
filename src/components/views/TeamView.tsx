@@ -7,6 +7,7 @@
    this page.
    ============================================================ */
 import { useState, useEffect, useMemo, useRef } from "react";
+import { siteOrigin } from "../../lib/native";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { Icon, IconButton, Avatar, Button, EmptyState, Meter, Pill, SectionLabel, Segmented, Sheet, StatusGlyph, ProjectDot } from "../primitives";
 import { getProject, getMember, KANBO_TODAY, PROJECTS } from "../../data/data";
@@ -239,7 +240,7 @@ function PersonRow({ m, name, isSelf, openN, working, load, onSelect, invite, on
     // (the link just copied is the latest thing done: it says what to do with it)
     // the link is Kanbo's sign-up page: the invite is the email address, so say it has to be that exact one
     : invite?.copied === "ok" ? `Link copied. Send it to them: they join by signing up or signing in with exactly ${m.email}. A different address won't see this workspace.`
-    : invite?.copied === "failed" ? `Couldn't copy automatically. The sign-up link is ${window.location.origin}/ and they need to use exactly ${m.email} to join.`
+    : invite?.copied === "failed" ? `Couldn't copy automatically. The sign-up link is ${siteOrigin()}/ and they need to use exactly ${m.email} to join.`
     : resend === "sent" || resend === "emailed" ? "If the email doesn't reach them, copy the sign-up link and send it yourself."
     : null;
   const tone = load ? loadTone(load.hours, load.capacity) : "ink";
@@ -840,7 +841,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
   };
 
   const copySignUpLink = async (m: WorkspaceMember) => {
-    const ok = await copyText(window.location.origin + "/");
+    const ok = await copyText(siteOrigin() + "/");
     setCopied({ id: m.id, result: ok ? "ok" : "failed" });
     if (ok) later(() => setCopied((c) => (c?.id === m.id && c.result === "ok" ? null : c)), 5000);
   };

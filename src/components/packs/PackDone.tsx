@@ -6,6 +6,7 @@
    sheet; the state is usePackFlow's.
    ============================================================ */
 import { useEffect, useId, useRef, useState } from "react";
+import { canPrint } from "../../lib/native";
 import { Button, Icon } from "../primitives";
 import type { Route } from "../../app-types";
 import type { IconName } from "../../data/types";
@@ -111,7 +112,7 @@ export function PackDone({ flow, host, onOpen }: { flow: PackFlow; host: Pick<Pa
           <span>{listOf(a.failed.map((x) => `“${x}”`), 3)} couldn't be added. You can add {a.failed.length === 1 ? "it" : "them"} by hand.</span>
         </p>
       )}
-      {a.posters.length > 0 && (
+      {a.posters.length > 0 && canPrint() && (
         <section className="kbpk-posters" aria-labelledby={`${uid}-posters`}>
           <h4 className="kbpk-sech" id={`${uid}-posters`}>Print the QR {a.posters.length === 1 ? "poster" : "posters"}</h4>
           <p className="kbpk-hint">Printing switches on the form's public link, so anyone who scans the poster can send a request without an account. You can switch it off in the project's Requests.</p>

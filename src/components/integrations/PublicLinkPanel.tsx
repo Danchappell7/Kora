@@ -14,6 +14,7 @@
        onChange={(p) => setForms((fs) => fs.map((x) => x.id === f.id ? { ...x, ...p } : x))} />
    ============================================================ */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { canPrint } from "../../lib/native";
 import type { FormDef } from "../../data/types";
 import { Button, Icon, Pill, Toggle } from "../primitives";
 import { copyText, useOptionalToast } from "../rituals/shared";
@@ -315,7 +316,7 @@ export function PublicLinkPanel({ form, canEdit, projectName, projectColor, onCh
                 {qr && (
                   <div className="kpubl-qr-acts">
                     <Button size="sm" variant="secondary" onClick={download}>Download SVG</Button>
-                    <Button size="sm" variant="ghost" onClick={poster}>Print poster</Button>
+                    {canPrint() && <Button size="sm" variant="ghost" onClick={poster}>Print poster</Button>}
                   </div>
                 )}
               </div>

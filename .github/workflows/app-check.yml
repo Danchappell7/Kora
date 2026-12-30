@@ -1,8 +1,9 @@
 name: App
 
 # Builds the iPhone and Android apps on GitHub's machines, opens them with made-up
-# data, and leaves pictures and logs on the branch app-results (one commit, always
-# the last run's). Nothing is signed and nothing goes to a store from here.
+# data, and leaves pictures and logs on the branches app-results-ios and
+# app-results-android (one commit each, always the last run's). Nothing is signed
+# and nothing goes to a store from here.
 
 on:
   push:
@@ -61,10 +62,10 @@ jobs:
       - name: Make the project
         run: |
           mkdir -p out && cd app
-          { npm install --no-audit --no-fund && { [ -d ios ] || npx cap add ios; } && npx cap sync ios; } > ../out/ios-setup.txt 2>&1
+          { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && npx cap sync ios; } > ../out/ios-setup.txt 2>&1 || { cat ../out/ios-setup.txt; exit 1; }
           cp package-lock.json ../out/
-          rsync -a --exclude public --exclude build ios ../out/project/
-          find node_modules/@capacitor/ios node_modules/@capacitor/android -name native-bridge.js -exec cp {} ../out/project/ \;
+          git status --short . > ../out/changed.txt
+          mkdir -p ../out/capacitor && cp -R node_modules/@capacitor/ios/Capacitor/Capacitor ../out/capacitor/ios
       - name: Build
         run: |
           set -o pipefail
@@ -103,8 +104,9 @@ jobs:
       - name: Make the project
         run: |
           mkdir -p out && cd app
-          { npm install --no-audit --no-fund && { [ -d android ] || npx cap add android; } && npx cap sync android; } > ../out/android-setup.txt 2>&1
-          rsync -a --exclude public --exclude build --exclude .gradle android ../out/project/
+          { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && npx cap sync android; } > ../out/android-setup.txt 2>&1 || { cat ../out/android-setup.txt; exit 1; }
+          git status --short . > ../out/changed.txt
+          mkdir -p ../out/capacitor && cp -R node_modules/@capacitor/android/capacitor/src/main ../out/capacitor/android
       - name: Build
         run: |
           set -o pipefail
@@ -131,25 +133,39 @@ jobs:
           path: out
           retention-days: 7
 
-  # The only job that may write, and it runs nothing of ours: it only puts the results on their branch
-  results:
-    needs: [ios, android]
+  # The only jobs that may write, and they run nothing of ours: each only puts one phone's results on their branch
+  results-ios:
+    needs: ios
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
     permissions:
       contents: write
-    steps:
+    env:
+      PHONE: ios
+    steps: &results
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: result-*
+          name: result-${{ env.PHONE }}
           path: out
       - run: |
-          cd out && find . -name .git -prune -o -type f -size +20M -delete
+          cd out && find . -type f -size +20M -delete
           echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
-          git init -q -b app-results && git add -A -f && git -c user.name="Kanbo app" -c user.email="actions@users.noreply.github.com" commit -q -m "Run ${{ github.run_number }}"
+          git init -q -b "app-results-$PHONE" && git add -A -f && git -c user.name="Kanbo app" -c user.email="actions@users.noreply.github.com" commit -q -m "Run ${{ github.run_number }}"
           # an older run that finishes late leaves a newer one's results alone
-          last=$(curl -s "https://api.github.com/repos/${{ github.repository }}/commits/app-results" -H "authorization: Bearer ${{ github.token }}" | jq -r '.commit.message // ""' | grep -oE '[0-9]+$' || echo 0)
+          last=$(curl -s "https://api.github.com/repos/${{ github.repository }}/commits/app-results-$PHONE" -H "authorization: Bearer ${{ github.token }}" | jq -r '.commit.message // ""' | grep -oE '^Run [0-9]+$' | grep -oE '[0-9]+' || echo 0)
           [ "${last:-0}" -le "${{ github.run_number }}" ] || { echo "run $last is newer"; exit 0; }
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" app-results
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "app-results-$PHONE"
+
+  results-android:
+    needs: android
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    env:
+      PHONE: android
+    steps: *results

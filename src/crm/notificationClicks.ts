@@ -1,6 +1,7 @@
 /* A notification clicked on this device while the CRM is the open page: the service worker asks the page to go there
    (public/sw.js), and only loads the address afresh if nobody answers. Kanbo's own pages answer in lib/push.ts. */
 import { leaveForKanbo } from "./shell/leave";
+import { isNative, onArrive } from "../lib/native";
 import { go, isCrmAddress, mayLeave, parseCrmPath } from "./router";
 
 export interface Places { here: string | null; mine: readonly string[]; choose(id: string): void }
@@ -18,6 +19,7 @@ export function openNotice(path: string, places: Places): void {
 }
 
 export function onNotificationClick(open: (path: string) => void): () => void {
+  if (isNative()) return onArrive(open);
   const worker = typeof navigator === "undefined" ? undefined : navigator.serviceWorker;
   if (!worker) return () => {};
   const heard = (e: MessageEvent) => {

@@ -5,6 +5,7 @@
    the page's record. Matching and ranking live here too, away from React.
    ============================================================ */
 import type { IconName } from "../../data/types";
+import { siteOrigin } from "../../lib/native";
 import type { CrmRecord, Id, Values } from "../../../supabase/functions/_shared/crm/types";
 import type { ThemeChoice } from "../../lib/crmTheme";
 import type { Crm, CrmRoute } from "../contracts";
@@ -76,7 +77,7 @@ export function buildCommands(d: CommandDeps): Command[] {
       const fav = crm.favorites.some((f) => f.kind === "record" && f.refId === ids[0]);
       add("here", "favourite", fav ? "Remove from favourites" : "Add to favourites", "star", () => { void crm.act.toggleFavorite("record", ids[0]); }, { words: "favorite pin star" });
       add("here", "copy-link", "Copy link", "link", () => {
-        const url = `${window.location.origin}/crm/o/${encodeURIComponent(object.slug)}/${encodeURIComponent(ids[0])}`;
+        const url = `${siteOrigin()}/crm/o/${encodeURIComponent(object.slug)}/${encodeURIComponent(ids[0])}`;
         navigator.clipboard?.writeText(url).then(() => d.toast("Link copied"), () => d.toast("The link couldn't be copied. Copy it from the address bar."));
       }, { words: "share url" });
       // the rest of its own More menu, on the same terms (views/record/view.tsx)

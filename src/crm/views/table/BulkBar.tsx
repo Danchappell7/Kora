@@ -4,6 +4,7 @@
    card's: one place, so they never disagree.
    ============================================================ */
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { siteOrigin } from "../../../lib/native";
 import type { Attribute, ColumnRef, CrmRecord, Id, Row, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { isEmpty } from "../../../../supabase/functions/_shared/crm/values";
 import { useToast } from "../../../components/Toast";
@@ -138,7 +139,7 @@ export function useRowActions(c: Collection, ctx: EvalCtx, onExport: (rows: Row[
     if (aiAttrs.length) items.push({ id: "ai", icon: "sparkles", divider: true, ...(aiAttrs.length === 1 ? { label: `Fill ${aiAttrs[0].title.toLowerCase()} with AI`, onSelect: () => needsAi(() => { void fill(rows, aiAttrs[0]); }) } : { label: "Fill with AI", sub: aiAttrs.map((a) => ({ id: a.id, label: a.title, onSelect: () => needsAi(() => { void fill(rows, a); }) })) }) });
     if (enrichable) items.push({ id: "enrich", label: "Look up missing details", icon: "refresh", divider: !aiAttrs.length, onSelect: () => { void lookUp(ids); } });
     if (ids.length === 2 && c.recordLevel >= 2) items.push({ id: "merge", label: "Merge these two", icon: "copy", onSelect: () => overlays.mergeRecords(ids[0], ids[1]) });
-    if (ids.length === 1) items.push({ id: "link", label: "Copy link", icon: "link", onSelect: () => { void navigator.clipboard?.writeText(window.location.origin + crmPath({ page: "record", slug: object.slug, id: ids[0] })).then(() => toast.toast("Link copied."), () => toast.error("The link couldn't be copied.")); } });
+    if (ids.length === 1) items.push({ id: "link", label: "Copy link", icon: "link", onSelect: () => { void navigator.clipboard?.writeText(siteOrigin() + crmPath({ page: "record", slug: object.slug, id: ids[0] })).then(() => toast.toast("Link copied."), () => toast.error("The link couldn't be copied.")); } });
     if (many) items.push({ id: "export", label: "Export", icon: "arrowUpRight", onSelect: () => onExport(rows) });
     let first = true;
     if (list && c.level >= 2) { items.push({ id: "off", label: "Remove from this list", icon: "x", divider: first, onSelect: () => { void takeOff(rows); } }); first = false; }

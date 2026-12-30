@@ -4,6 +4,7 @@
    the body of each tab.
    ============================================================ */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { siteOrigin } from "../../../lib/native";
 import type { Attribute, CrmFile, CrmObject, CrmRecord, Id, RecordPageConfig, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { filterRows, forView, sortRows } from "../../../../supabase/functions/_shared/crm/filter";
 import { formatPhone } from "../../../../supabase/functions/_shared/crm/values";
@@ -132,7 +133,7 @@ export function RecordActions({ record, setup, room, onCustomise, onDeleted, ext
   const rung = () => { if (logs) toast.action(`Called ${clip(record.name) || "them"}?`, "Log the call", run.call, { key: "crm-rang", ms: 30_000 }); };
   const short: Partial<Record<PageAction, string>> = { compose: "Email", note: "Note", task: "Task", call: "Call", list: "List", sequence: "Sequence", workflow: "Workflow" };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(window.location.origin + crmPath({ page: "record", slug: object.slug, id: record.id })); toast.success("Link copied"); } catch { toast.error("Your browser didn't let us copy. Copy it from the address bar."); }
+    try { await navigator.clipboard.writeText(siteOrigin() + crmPath({ page: "record", slug: object.slug, id: record.id })); toast.success("Link copied"); } catch { toast.error("Your browser didn't let us copy. Copy it from the address bar."); }
   };
   const items: MenuItem[] = [
     ...under.map((a) => ({ id: a, label: ACTION_INFO[a].label, icon: ACTION_INFO[a].icon, onSelect: run[a] })),

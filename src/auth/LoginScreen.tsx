@@ -3,6 +3,7 @@
    waiting room (Supabase mode only)
    ============================================================ */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { isNative } from "../lib/native";
 import { Icon, KanboLogo, AppBg } from "../components/primitives";
 import { Landing } from "../components/Landing";
 import { useAuth } from "./AuthProvider";
@@ -96,7 +97,7 @@ export function PublicSite() {
   // arriving from an expired or failed email link goes straight to the explanation
   // (a Slack app link, /link/slack, or an AI app asking to connect, /oauth/authorize, opened signed out
   // goes straight to signing in too: Root keeps its token or its request)
-  const [view, setView] = useState<"landing" | "auth" | "request">(() => (linkError || isSlackLinkPath(window.location.pathname) || isOAuthAuthorizePath(window.location.pathname) || pendingOAuthRequest() !== null ? "auth" : "landing"));
+  const [view, setView] = useState<"landing" | "auth" | "request">(() => (linkError || isSlackLinkPath(window.location.pathname) || isOAuthAuthorizePath(window.location.pathname) || pendingOAuthRequest() !== null || isNative() ? "auth" : "landing"));
   const [startMode, setStartMode] = useState<Mode>("signin");
   // while the stored session is read, show the backdrop only — a signed-in
   // user shouldn't see the marketing page flash before their workspace
@@ -111,7 +112,7 @@ export function PublicSite() {
     );
   }
   if (view === "request") return <RequestAccessForm onBack={() => setView("landing")} onSignIn={() => { setStartMode("signin"); setView("auth"); }} />;
-  return <LoginScreen initialMode={startMode} onBack={() => setView("landing")} />;
+  return <LoginScreen initialMode={startMode} onBack={isNative() ? undefined : () => setView("landing")} />;
 }
 
 /* Early-access request — name + email; the admin approves before the account works. */
@@ -495,7 +496,7 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
         </>
       ) : (
         <>
-          <h1 style={{ fontSize: 20, fontWeight: 600, margin: "0 0 10px" }}>You’re on the early-access list</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 600, margin: "0 0 10px" }}>{isNative() ? "Waiting for approval" : "You’re on the early-access list"}</h1>
           {viaGoogle && shownEmail ? (
             <p style={{ fontSize: 14, color: "var(--ink-3)", lineHeight: 1.6, margin: "0 0 20px", overflowWrap: "anywhere" }}>
               You’re signed in with Google as <strong style={{ color: "var(--ink-2)", fontWeight: 600 }}>{shownEmail}</strong>. An admin needs to approve this account first. Keep this page open — it checks automatically and lets you in the moment you’re approved.

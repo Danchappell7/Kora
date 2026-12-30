@@ -654,7 +654,7 @@ button[style*="background: var(--st-blocked)"], button[style*="background: var(-
 .kpskel-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--hairline); border-left: 1px solid var(--hairline); }
 .kpskel-cell { height: 96px; padding: 8px; border-right: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
 /* the task panel's place while its code arrives (TaskDetail's edge, width and header) */
-.kpanel-skel { position: fixed; top: 0; right: 0; bottom: 0; z-index: var(--z-panel, 60); width: var(--detail-w, 480px); max-width: 100%; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--hairline); animation: kpskelIn var(--d-2, 160ms) var(--ease) 100ms both; }
+.kpanel-skel { position: fixed; top: 0; right: 0; bottom: 0; padding-top: env(safe-area-inset-top, 0px); z-index: var(--z-panel, 60); width: var(--detail-w, 480px); max-width: 100%; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--hairline); animation: kpskelIn var(--d-2, 160ms) var(--ease) 100ms both; }
 .kpanel-skel[data-mobile="true"] { width: 100%; border-left: 0; }
 .kpanel-skel-head { display: flex; align-items: center; gap: 4px; flex-shrink: 0; height: 52px; padding: 0 12px 0 24px; border-bottom: 1px solid var(--hairline); }
 .kpanel-skel-body { display: flex; flex-direction: column; gap: 4px; padding: 20px 24px; }

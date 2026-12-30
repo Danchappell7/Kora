@@ -5223,7 +5223,7 @@ export default function App() {
       {isMobile ? (
         <>
           {sidebarOpen && <div aria-hidden="true" onClick={() => setSidebarOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 49, background: "var(--scrim, color-mix(in oklch, var(--bg-deep) 55%, transparent))", animation: "fadeIn var(--d-2, 160ms) var(--ease)" }} />}
-          <div ref={drawerRef} role="dialog" aria-modal={sidebarOpen ? true : undefined} aria-label="Menu" aria-hidden={sidebarOpen ? undefined : true} style={{ position: "fixed", top: 0, left: 0, bottom: 0, zIndex: 50, display: "flex", transform: sidebarOpen ? "none" : "translateX(-100%)", boxShadow: sidebarOpen ? "var(--e3, var(--shadow-lg))" : "none",
+          <div ref={drawerRef} role="dialog" aria-modal={sidebarOpen ? true : undefined} aria-label="Menu" aria-hidden={sidebarOpen ? undefined : true} style={{ position: "fixed", top: 0, left: 0, bottom: 0, zIndex: 50, display: "flex", paddingTop: "env(safe-area-inset-top, 0px)", background: "var(--bg-deep)", transform: sidebarOpen ? "none" : "translateX(-100%)", boxShadow: sidebarOpen ? "var(--e3, var(--shadow-lg))" : "none",
             // hidden (not just off-screen) once the slide-out finishes, so nothing in it can be reached
             visibility: sidebarOpen ? "visible" : "hidden", transition: sidebarOpen ? "transform var(--d-3, 240ms) var(--ease), visibility 0s" : "transform var(--d-3, 240ms) var(--ease-exit, var(--ease)), visibility 0s linear var(--d-3, 240ms)" }}>
             {sidebar}

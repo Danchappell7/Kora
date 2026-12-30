@@ -17,6 +17,7 @@
    section changed since the last close opens straight in (see `pushed`).
    ============================================================ */
 import { useState, useEffect, useRef, useId, lazy, Suspense, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type CSSProperties } from "react";
+import { isNative } from "../lib/native";
 import { createPortal } from "react-dom";
 import { Icon, Collapse, avatarDisc, Button, IconButton, Toggle, EmptyState, Segmented, Kbd, type SegmentedOption } from "./primitives";
 import { memberInitials } from "../data/data";
@@ -120,7 +121,7 @@ const notifHint = (r: { key: string; hint: string }): string =>
   r.key === "due" && (isPushDemo() || pushAvailability() !== "unconfigured") ? "Your morning summary of what's due." : r.hint;
 
 /** the sections, in order; `sep` starts a new group in the list */
-const SECTIONS: { id: SettingsSection; label: string; icon: IconName; sep?: boolean }[] = [
+const SECTIONS = ([
   { id: "profile", label: "Profile", icon: "user" },
   { id: "appearance", label: "Appearance", icon: "sun" },
   { id: "notifications", label: "Notifications", icon: "bell" },
@@ -133,7 +134,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: IconName; sep?: bool
   { id: "shortcuts", label: "Shortcuts", icon: "keyboard", sep: true },
   { id: "data", label: "Data", icon: "archive" },
   { id: "account", label: "Account", icon: "lock" },
-];
+] as { id: SettingsSection; label: string; icon: IconName; sep?: boolean }[]).filter((s) => s.id !== "billing" || !isNative()); // (the app sells nothing and says no prices)
 /** the phone list's groups: you (… Developers), then Workspace · Billing · Tags, then Shortcuts · Data · Account */
 const M_TEAM = SECTIONS.findIndex((s) => s.id === "workspace");
 const M_KEYS = SECTIONS.findIndex((s) => s.id === "shortcuts");
@@ -824,7 +825,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
       <PushSettingsPanel notifyPrefs={notifyPrefs} onSaveNotifyPrefs={onSaveNotifyPrefs} />
       {/* 0048: delivery (as it happens or a daily digest), quiet hours, time zone, bundling */}
       <NotificationPrefsPanel notifyPrefs={notifyPrefs} onSaveNotifyPrefs={onSaveNotifyPrefs} onNotifyPrefsStored={onNotifyPrefsStored} noCrm={noCrm} />
-      <div className="kpush-app"><SetGroup title="Kanbo app"><InstallPrompt variant="settings" /></SetGroup></div>
+      {!isNative() && <div className="kpush-app"><SetGroup title="Kanbo app"><InstallPrompt variant="settings" /></SetGroup></div>}
     </>
   );
 
