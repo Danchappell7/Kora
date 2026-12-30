@@ -1,0 +1,13 @@
+{
+  "appId": "uk.co.kanbo.app",
+  "appName": "Kanbo",
+  "webDir": "www",
+  "backgroundColor": "#ffffff",
+  "appendUserAgent": "KanboApp/1",
+  "server": { "errorPath": "old-phone.html" },
+  "android": { "minWebViewVersion": 111 },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 6000, "launchFadeOutDuration": 200, "backgroundColor": "#ffffff", "showSpinner": false },
+    "Keyboard": { "resize": "native" }
+  }
+}

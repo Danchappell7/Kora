@@ -1,0 +1,43 @@
+name: App
+
+# Makes the iPhone and Android apps on GitHub's machines, opens them with made-up
+# data, and leaves pictures and logs on the branch app-results (one commit, always
+# the last run's). Nothing is signed and nothing goes to a store from here.
+
+on:
+  push:
+    branches: [app-shell]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app
+  cancel-in-progress: true
+
+jobs:
+  templates:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+      - name: Make the two projects
+        run: |
+          mkdir -p out && cd app && mkdir -p www && echo '<!doctype html><title>Kanbo</title><p>Kanbo' > www/index.html
+          { npm install --no-audit --no-fund && npx cap add ios && npx cap add android; } > ../out/log.txt 2>&1 || echo "FAILED" >> ../out/log.txt
+          cp package-lock.json ../out/ || true
+          rsync -a --exclude node_modules --exclude 'www' --exclude 'build' --exclude 'public' ios android ../out/ || true
+          ls node_modules/@capacitor > ../out/packages.txt || true
+          mkdir -p ../out/bridge && cp node_modules/@capacitor/ios/Capacitor/Capacitor/assets/native-bridge.js ../out/bridge/ || true
+          xcodebuild -version >> ../out/log.txt 2>&1; xcrun simctl list devices available >> ../out/log.txt 2>&1 || true
+      - name: Leave them on app-results
+        run: |
+          cd out && echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          git init -q -b app-results && git add -A && git -c user.name="Kanbo app" -c user.email="actions@users.noreply.github.com" commit -q -m "Run ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" app-results

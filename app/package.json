@@ -1,0 +1,19 @@
+{
+  "name": "kanbo-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The shell of Kanbo's iPhone and Android app. The app itself is the web app in ../src, built with VITE_NATIVE=1 into www/.",
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/keyboard": "9.0.0",
+    "@capacitor/share": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3"
+  }
+}
