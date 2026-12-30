@@ -4,7 +4,7 @@ import type { CrmRecord } from "../../../../supabase/functions/_shared/crm/types
 import { CrmError } from "../../data/backend";
 import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { open as over } from "../../../lib/backCloses";
-import { backCloses } from "../../backSteps";
+import { backCloses } from "../../../lib/backSteps";
 import { OverlaysProvider, useOverlays } from "../../shell/overlays";
 import { dock, type ComposeQuery } from "./drafts";
 import { user, wordsIn } from "./testUser";

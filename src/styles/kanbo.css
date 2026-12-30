@@ -343,7 +343,7 @@ p { text-wrap: pretty; }
 /* Android would draw that bar beside the page and take its room, where a finger scrolls the page itself. (iPhones, the only ones
    with a touch callout, lay their own over the page.) */
 @supports not (-webkit-touch-callout: none) {
-  @media (hover: none) and (pointer: coarse) { * { scrollbar-width: none; } }
+  @media (pointer: coarse) { * { scrollbar-width: none; } }
 }
 
 /* ---- the backdrop: plain in both themes (--halo is there for a look that wants one). .app-grid is retired. ---- */
@@ -677,7 +677,7 @@ button[style*="background: var(--st-blocked)"], button[style*="background: var(-
 .plan-block-x { opacity: 0; transition: opacity var(--d-1) var(--ease), background var(--d-1) var(--ease), color var(--d-1) var(--ease); }
 .plan-block:hover .plan-block-x, .plan-block:focus-within .plan-block-x { opacity: 1; }
 .plan-block-x:hover { background: var(--signal-tint) !important; color: var(--signal) !important; }
-@media (hover: none) { .plan-block-x { opacity: 1; } } /* touch: always show, no hover */
+@media (hover: none), (pointer: coarse) { .plan-block-x { opacity: 1; } } /* touch: always show, no hover */
 
 /* sidebar nav (32px) and project rows (30px) — CSS-driven hover/active */
 .knav {
@@ -1387,7 +1387,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
   /* a menu opens over a message that's still up, never under it */
   body:has([data-kpop]) .ktoasts { z-index: 1099; }
 }
-@media (hover: none) { .ktoast .kkbd, .kbtn .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
+@media (hover: none), (pointer: coarse) { .ktoast .kkbd, .kbtn .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
 
 /* ---- forced colours (Windows high contrast) ----
    Backgrounds and shadows are taken away there, and a switch, the chosen half of a segmented control, the tab

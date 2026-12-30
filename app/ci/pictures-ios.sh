@@ -26,4 +26,12 @@ xcrun simctl terminate "$u" "$id"; sleep 1
 xcrun simctl openurl "$u" "$id://open/inbox"
 sleep 10; photo 8-inbox
 xcrun simctl spawn "$u" log show --last 10m --style compact --predicate 'process == "App"' 2> /dev/null | grep -aE "⚡|rror|CAP|Kanbo" | tail -200 > "$out/iphone-log.txt"
+
+# …and as a finger uses it (touch-ios), filmed
+xcrun simctl io "$u" recordVideo --codec h264 --force "$out/iphone-film.mp4" 2> /dev/null &
+film=$!
+TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch CODE_SIGN_IDENTITY=- 2>&1 | tail -60 > "$out/iphone-touch-build.txt"
+kill -INT $film; wait $film
+for p in "$out"/iphone-touch-*.png; do sips -Z 1500 "$p" > /dev/null 2>&1; done
+grep -E "error|TEST|passed|failed" "$out/iphone-touch-build.txt" | tail -12
 xcrun simctl shutdown "$u"

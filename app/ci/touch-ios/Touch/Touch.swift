@@ -1,0 +1,61 @@
+import XCTest
+
+/// Uses Kanbo as a finger does: opens it, taps, types, swipes back, and photographs each step. What it saw is in iphone-touch.txt.
+final class Touch: XCTestCase {
+    let app = XCUIApplication(bundleIdentifier: "uk.co.kanbo.app")
+    let out = ProcessInfo.processInfo.environment["OUT"] ?? NSTemporaryDirectory()
+    var said: [String] = []
+    let start = Date()
+
+    func say(_ what: String) {
+        said.append(String(format: "%6.1f s  ", Date().timeIntervalSince(start)) + what)
+        try? (said.joined(separator: "\n") + "\n").write(toFile: out + "/iphone-touch.txt", atomically: true, encoding: .utf8)
+    }
+    func photo(_ name: String) {
+        let picture = XCUIScreen.main.screenshot()
+        do { try picture.pngRepresentation.write(to: URL(fileURLWithPath: out + "/iphone-touch-" + name + ".png")) } catch { say("no picture \(name): \(error)") }
+    }
+    /// A button or a link, by the start of its name.
+    func thing(_ name: String) -> XCUIElement {
+        let kinds = [XCUIElement.ElementType.button, .link, .menuItem, .textField, .textView, .searchField].map { "elementType == \($0.rawValue)" }.joined(separator: " OR ")
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND (\(kinds))", name)).firstMatch
+    }
+    /// What the page says at its top, and whether the keyboard is up.
+    func see() -> String {
+        let heads = app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d", XCUIElement.ElementType.staticText.rawValue))
+        let words = (0..<min(heads.count, 5)).map { heads.element(boundBy: $0).label }.joined(separator: " / ")
+        return words.prefix(110) + (app.keyboards.count > 0 ? "  keyboard" : "")
+    }
+    func tap(_ name: String, wait: UInt32 = 2) {
+        let it = thing(name)
+        guard it.waitForExistence(timeout: 12) else { say("NOT THERE: \(name)  |  \(see())"); return }
+        it.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        sleep(wait); say("tap \(name)  ->  \(see())")
+    }
+    func swipeBack(hold: TimeInterval = 0.05) {
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 1, dy: 0))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: .default, thenHoldForDuration: hold)
+        sleep(2); say("swipe from the edge  ->  \(see())")
+    }
+    func type(_ words: String) { app.typeText(words); sleep(1); say("type \"\(words)\"  ->  \(see())") }
+
+    func testKanbo() {
+        continueAfterFailure = true
+        app.launch()
+        _ = thing("My tasks").waitForExistence(timeout: 60); say("the first page is there"); sleep(2); photo("1-today")
+        tap("My tasks"); photo("2-tasks")
+        tap("Finalise Q3 launch"); photo("3-task")
+        swipeBack(hold: 1.2); photo("4-swiped")
+        tap("Open menu"); photo("5-menu"); tap("Projects"); photo("6-projects"); swipeBack(hold: 1.2)
+        tap("New"); photo("7-new")
+        if app.keyboards.count > 0 { type("Call the printer tomorrow"); photo("8-typed") }
+        swipeBack(); photo("9-after")
+        tap("CRM", wait: 4); photo("10-crm"); tap("Open menu"); tap("Companies", wait: 3); photo("11-companies")
+        tap("Gantry Works", wait: 3); photo("12-company")
+        tap("Note", wait: 3); photo("13-note"); if app.keyboards.count > 0 { type("They open in spring"); photo("13-note-typed") }
+        swipeBack(); photo("14-after-note"); swipeBack(); photo("15-back")
+        tap("Search"); if app.keyboards.count > 0 { type("harbour") }; photo("16-search"); swipeBack()
+        tap("Today", wait: 3); app.swipeUp(); sleep(1); photo("17-down")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap(); sleep(2); photo("18-clock-tapped"); say("tapped the clock")
+    }
+}

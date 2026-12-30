@@ -75,4 +75,4 @@
 }
 
 /* no keyboard, no shortcut hint on Post update */
-@media (hover: none) { .kpj-composer .kpj-composer-foot .kkbd { display: none; } }
+@media (hover: none), (pointer: coarse) { .kpj-composer .kpj-composer-foot .kkbd { display: none; } }

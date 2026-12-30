@@ -1489,7 +1489,7 @@ const INBOX_CSS = `
 .kinbox-row:is(:hover, :focus-within, [data-cursor="true"]) .kinbox-acts { opacity: 1; pointer-events: auto; }
 .kinbox-row:is(:hover, :focus-within, [data-cursor="true"]) .kinbox-stamp { visibility: hidden; }
 .kinbox-act[aria-expanded="true"] { color: var(--accent-text, var(--accent)); background: var(--fill-2); }
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .kinbox-acts { position: static; opacity: 1; pointer-events: auto; }
   .kinbox-act:not([data-act="more"]):not([data-act="back"]):not([data-act="archive"]) { display: none; }
   .kinbox-row:is(:hover, :focus-within, [data-cursor="true"]) .kinbox-stamp { visibility: visible; }
@@ -1548,7 +1548,7 @@ const INBOX_CSS = `
 .kinbox-keys { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 32px; padding: 0 12px; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kinbox-keys > span { display: inline-flex; align-items: center; gap: 4px; }
 .kinbox-keys .kkbd + .kkbd { margin-left: 2px; }
-@media (hover: none), (max-width: 859px) { .kinbox-keys { display: none; } }
+@media (hover: none), (pointer: coarse), (max-width: 859px) { .kinbox-keys { display: none; } }
 .kinbox .kempty { padding-top: 64px; }
 .kinbox .kempty-body .kkbd { margin: 0 2px; vertical-align: 1px; }
 /* loading: rows in the queue's own rhythm (the .skel shimmer stops under reduced motion) */

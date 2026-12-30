@@ -647,7 +647,7 @@ const NEW_TASK_CSS = `
 .knt-tplbtn:hover, .knt-tplbtn[aria-expanded="true"] { background: var(--fill-1); color: var(--ink); }
 .knt-tplbtn > svg { color: var(--icon-quiet, var(--ink-4)); }
 .knt-template-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-@media (hover: none) { .knt-template-hint { display: none; } }
+@media (hover: none), (pointer: coarse) { .knt-template-hint { display: none; } }
 .knt .ktpl-applied { margin: 0 0 12px; }
 .knt .ktpl-applied-list { margin: -4px 0 12px; }
 .knt .ktpl-pick { margin-top: 8px; }

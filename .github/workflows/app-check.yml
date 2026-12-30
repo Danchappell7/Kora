@@ -107,7 +107,7 @@ jobs:
           { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && npx cap sync android; } > ../out/android-setup.txt 2>&1 || { cat ../out/android-setup.txt; exit 1; }
           git status --short . > ../out/changed.txt
           mkdir -p ../out/capacitor && cp -R node_modules/@capacitor/android/capacitor/src/main ../out/capacitor/android || true
-          sdkmanager --list 2> /dev/null | grep -E '^ *system-images;android-(3[6-9]|4)' > ../out/phones-there-are.txt || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list 2>&1 | grep -E 'system-images;android-(3[6-9]|4)' > ../out/phones-there-are.txt || true
       - name: Build
         run: |
           set -o pipefail

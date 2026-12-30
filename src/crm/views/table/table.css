@@ -413,7 +413,7 @@
   .kct-colhead { height: 44px; }
   .kct-coladdbtn { display: none; }
 }
-@media (hover: none) { .kct-row:hover { background: var(--bg); } .kct-row[data-ticked]:hover { background: linear-gradient(var(--bg-selected), var(--bg-selected)) var(--bg); } }
+@media (hover: none), (pointer: coarse) { .kct-row:hover { background: var(--bg); } .kct-row[data-ticked]:hover { background: linear-gradient(var(--bg-selected), var(--bg-selected)) var(--bg); } }
 /* nothing here yet, on a phone: one button under the other, all the width there is */
 @media (max-width: 560px) {
   .kct-main > .kempty { width: 100%; }

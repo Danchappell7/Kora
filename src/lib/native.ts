@@ -10,6 +10,8 @@
    their versions stand in one place, app/package.json.
    ============================================================ */
 
+import { toTop } from "./appBar";
+
 type Data = Record<string, unknown>;
 interface Shell {
   isNativePlatform?(): boolean;
@@ -179,6 +181,8 @@ export function startNative(): void {
   // the bar at the bottom gives way to the keyboard (native.css)
   hear("Keyboard", "keyboardWillShow", () => { page.dataset.keyboard = ""; });
   hear("Keyboard", "keyboardWillHide", () => { delete page.dataset.keyboard; });
+
+  hear("SystemBars", "statusTap", toTop);
 
   hear("App", "appUrlOpen", (d) => { if (typeof d.url === "string") arrive(d.url); });
   // Android's Back: a step back, and from the first page out of the app as in every other

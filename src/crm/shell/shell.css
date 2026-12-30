@@ -122,6 +122,15 @@ body:has(.kcs-side):has([data-kpop]) .ktoasts { z-index: 1099; }
 .kcs-slot-ico { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
 .kcs-slot-badge { position: absolute; top: -5px; left: 14px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg-deep); }
 .kcs-slot-plus { display: grid; place-items: center; width: 48px; height: 40px; border: 1px solid var(--accent-edge); border-radius: var(--r-md, 8px); background: var(--accent-fill); color: var(--on-accent); box-sizing: border-box; }
+/* the app: the menu, search and notifications are in the page's own top bar, and the page's first button keeps only its sign there */
+.kcs-top-menu { order: -1; margin: 0 -6px 0 -8px; }
+.kcs-top-end { flex: none; display: flex; margin: 0 -6px 0 -8px; }
+.kcs[data-app] .kck-page-head { flex-wrap: nowrap; }
+.kcs[data-app] .kck-page-where { flex: 1 1 0; }
+.kcs[data-app] .kck-page-head:has(> .kcs-top-menu) .kck-page-icon { display: none; }
+.kcs[data-app] .kck-page-head:has(> .kcs-top-menu) .kck-page-actions { gap: 0; }
+.kcs[data-app] .kck-page-head:has(> .kcs-top-menu) .kck-page-actions .kbtn:has(> svg) { width: 44px; padding: 0; border-color: transparent; background: transparent; box-shadow: none; color: var(--ink-2); }
+.kcs[data-app] .kck-page-head:has(> .kcs-top-menu) .kck-page-actions .kbtn:has(> svg) > .kbtn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .kcs-drawer-layer { position: fixed; inset: 0; z-index: var(--z-panel, 60); }
 .kcs-drawer-scrim { position: absolute; inset: 0; background: var(--scrim); animation: kcs-fade 160ms var(--ease); }
 .kcs-drawer { position: absolute; left: 0; top: 0; bottom: 0; width: min(320px, 86vw); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--bg-deep); box-shadow: var(--e3); outline: none; animation: kcs-slide 160ms var(--ease); }
@@ -219,7 +228,7 @@ body:has(.kcs-side):has([data-kpop]) .ktoasts { z-index: 1099; }
   .kcs-pal-opt > .kcs-pal-meta { grid-column: 2; max-width: none; }
   .kcs-pal-opt:has(> .kcs-pal-meta) > .kcs-pal-keys { grid-area: 1 / 3 / 3; }
 }
-@media (hover: none) and (pointer: coarse) { .kcs-pal-keys, .kcs-pal-esc, .kcs-pal-foot { display: none; } .kcs-pal-close { display: inline-grid; } }
+@media (pointer: coarse) { .kcs-pal-keys, .kcs-pal-esc, .kcs-pal-foot { display: none; } .kcs-pal-close { display: inline-grid; } }
 @media (pointer: coarse) { .kcs-pal-opt { min-height: 44px; } }
 
 /* ---- shortcuts ---- */

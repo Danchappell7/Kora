@@ -159,6 +159,7 @@
 .kck-mi-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kck-mi-path { margin-left: 6px; color: var(--ink-3); font-size: var(--t-meta); }
 .kck-mi-hint { flex: none; color: var(--ink-3); font: 400 var(--t-meta)/16px var(--font-ui); }
+@media (hover: none), (pointer: coarse) { .kck-mi-hint[data-keys] { display: none; } }
 .kck-rule { height: 1px; margin: 4px 0; background: var(--hairline); }
 .kck-sub { position: fixed; z-index: 1; min-width: 180px; max-width: min(320px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain; background: var(--bg-raised); border-radius: var(--r-md); box-shadow: var(--e2); color: var(--ink); }
 

@@ -161,7 +161,7 @@ export function Popover({ open, anchorRef, onClose, children, side = "bottom", a
     closedRef.current = true;
     onCloseRef.current();
   }, []);
-  useBackCloses(open && (role === "menu" || role === "dialog"), close);   // a phone's Back, where that's turned on (the CRM)
+  useBackCloses(open && (role === "menu" || role === "dialog"), close);   // a phone's Back, where that's turned on (backSteps.ts)
   const focusedRef = useRef(false);
   useLayoutEffect(() => {
     if (open) { closedRef.current = false; return; }

@@ -376,7 +376,7 @@ export function GlobalTipStyles() {
       [data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 400ms; }
       [data-tip-pos="bottom"]::after { top: calc(100% + 6px); bottom: auto; transform: translate(-50%, -2px); }
       [data-tip=""]::after { display: none; }
-      @media (hover: none) { [data-tip]::after { display: none; } }
+      @media (hover: none), (pointer: coarse) { [data-tip]::after { display: none; } }
     `}</style>
   );
 }

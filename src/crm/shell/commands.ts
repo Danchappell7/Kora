@@ -5,7 +5,7 @@
    the page's record. Matching and ranking live here too, away from React.
    ============================================================ */
 import type { IconName } from "../../data/types";
-import { siteOrigin } from "../../lib/native";
+import { isNative, siteOrigin } from "../../lib/native";
 import type { CrmRecord, Id, Values } from "../../../supabase/functions/_shared/crm/types";
 import type { ThemeChoice } from "../../lib/crmTheme";
 import type { Crm, CrmRoute } from "../contracts";
@@ -123,7 +123,7 @@ export function buildCommands(d: CommandDeps): Command[] {
   add("do", "theme", "Switch between light and dark", "moon", d.flipTheme, { words: "toggle theme appearance night day" });
   for (const [c, label, icon] of THEMES) add("do", `theme-${c}`, label, icon, () => d.chooseTheme(c), { words: "theme appearance colour mode", crumb: "Theme" });
   add("do", "sidebar", "Hide or show the sidebar", "menu", d.toggleSidebar, { hint: "[", words: "collapse navigation" });
-  add("do", "shortcuts", "Keyboard shortcuts", "keyboard", ov.openShortcuts, { hint: "?", words: "keys help" });
+  if (!isNative()) add("do", "shortcuts", "Keyboard shortcuts", "keyboard", ov.openShortcuts, { hint: "?", words: "keys help" });
   for (const w of d.workspaces) if (w.id !== crm.workspaceId) add("do", `ws-${w.id}`, `Switch to ${w.name}`, "briefcase", () => d.switchWorkspace(w.id), { words: "workspace business change" });
   add("do", "account", "Your account", "user", () => openKanboSettings("profile"), { words: "profile name photo password settings" });
   add("do", "notify", "Notification settings", "bell", () => openKanboSettings("notifications"), { words: "email push alerts preferences" });

@@ -158,7 +158,7 @@ describe("ProjectsView (the directory as a table)", () => {
   it("gives touch screens the gallery, each card's Draft and Post update behind one ⋯ (nothing but the tile on a cover)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const mm = vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({
-      matches: q === "(hover: none)", media: q, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      matches: q.startsWith("(hover: none)"), media: q, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
       addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
     }) as unknown as MediaQueryList);
     try {

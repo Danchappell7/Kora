@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Popover } from "../components/primitives/Popover";
-import { backCloses } from "../crm/backSteps";
+import { backCloses, pageRemembers } from "./backSteps";
 import { currentRoute, go } from "../crm/router";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useBackCloses } from "./backCloses";
@@ -76,6 +76,16 @@ describe("Back on a phone", () => {
     await back();
     expect(shown).toEqual([]);
     expect(here()).toBe("/crm/o/deals");
+  });
+
+  it("the page's own step keeps what the page asks it to, as it is when something opens over it", async () => {
+    let down = 300; pageRemembers(() => ({ kScroll: down }));
+    try {
+      await show("menu"); await show();
+      down = 450;
+      await show("sheet"); await show();
+      expect(window.history.state).toMatchObject({ kScroll: 450, kanboOver: { deep: 0 } });
+    } finally { pageRemembers(() => ({})); }
   });
 
   it("what isn't ready to go stays, and Back asks it again", async () => {

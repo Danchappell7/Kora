@@ -169,4 +169,4 @@
   .kce-sq-dot { min-width: 44px; height: 44px; }
   .kce-sq-title { height: 44px; }
 }
-@media (hover: none) { .kce-sq-wait .kibtn { opacity: 1; } }
+@media (hover: none), (pointer: coarse) { .kce-sq-wait .kibtn { opacity: 1; } }

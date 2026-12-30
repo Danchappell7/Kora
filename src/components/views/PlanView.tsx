@@ -503,7 +503,7 @@ export const PLAN_CSS = `
 .krail-menu-item svg { color: var(--accent-text, var(--accent)); }
 .krail-menu-item[aria-checked="false"] svg { visibility: hidden; }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .krail-cap .kkbd { display: none; }
   .kday-acts, .kday-event-act { opacity: 1; }
   /* a tap on a suggestion opens it, so Accept and Not now can't wait for a hover:

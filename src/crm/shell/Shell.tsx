@@ -8,18 +8,20 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { useAuth } from "../../auth/AuthProvider";
-import { AppBg, Button, GlobalTipStyles, Icon } from "../../components/primitives";
+import { AppBg, Button, GlobalTipStyles, Icon, IconButton } from "../../components/primitives";
 import { useToast } from "../../components/Toast";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { backCloses } from "../backSteps";
+import { backCloses } from "../../lib/backSteps";
+import { inboxSeen, leaveCrmAt, toTop } from "../../lib/appBar";
 import { chunk, lazyComponent, prefetchWhenIdle } from "../../lib/lazyLoad";
+import { isNative } from "../../lib/native";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
 import type { Access } from "../access";
 import type { Crm, CrmRoute } from "../contracts";
 import { useCrm, useRecordNames } from "../data/store";
 import { Menu, Skeleton } from "../kit";
-import { CrmLink, go, mayLeave, useCrmRoute } from "../router";
+import { CrmLink, crmPath, go, mayLeave, useCrmRoute } from "../router";
 import { calendarTrip, OFFER } from "../views/email/calendarTrip";
 import { useFinishDeletes } from "../views/record/around";
 import { Handed } from "./Handed";
@@ -109,6 +111,9 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
     return () => window.clearTimeout(t);
   }, [place]);
   useEffect(() => { setArrived(title); }, [place, title]);
+  // (in the app: where its button in the bottom bar comes back to)
+  const inApp = isNative();
+  useEffect(() => { if (inApp) leaveCrmAt(crmPath(route)); }, [inApp, route]);
 
   useCelebrations(crm, route, overlays.celebrate);
   useShellKeys({ crm, overlays, route, leave, toast: (m) => toast(m, "info"), toggleSidebar: phone ? () => setDrawer((d) => !d) : toggleSidebar });
@@ -118,7 +123,7 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
 
   const { prefs, patch } = sidebar;
   return (
-    <div className="kcs" data-phone={phone || undefined}>
+    <div className="kcs" data-phone={phone || undefined} data-app={(phone && inApp) || undefined}>
       <AppBg />
       <GlobalTipStyles />
       <a className="kcs-skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to main content</a>
@@ -139,11 +144,12 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
             </ErrorBoundary>
           </main>
           {route.page !== "ask" && !phone && <AskInHeader page={main} />}
+          {phone && inApp && <AppTop page={main} drawer={drawer} onMenu={() => setDrawer(true)} />}
           <PeekSlot />
           {!phone && <MakeRoom onTight={onTight} />}
         </div>
         {phone && <ImportSign as="strip" />}
-        {phone && <BottomBar route={route} drawer={drawer} onMore={() => setDrawer(true)} />}
+        {phone && (inApp ? <AppBar route={route} /> : <BottomBar route={route} drawer={drawer} onMore={() => setDrawer(true)} />)}
       </div>
       {phone && drawer && <Drawer onClose={() => setDrawer(false)} />}
       <Handed />
@@ -185,21 +191,38 @@ function CalendarToo() {
 
 /** Ask Kanbo, at the end of every page's top bar (a phone's has no room: More has it there). The bar is the page's own, so the button is placed in it once it's there. */
 function AskInHeader({ page }: { page: RefObject<HTMLElement> }) {
-  const ov = useOverlays();
+  const ov = useOverlays(), bar = usePageBar(page, aBar);
+  return bar ? createPortal(
+    <Button className="kcs-ask" variant="ghost" icon="kanbo" aria-label="Ask Kanbo" data-tip="Ask Kanbo ⌘J" aria-keyshortcuts="Meta+J Control+J" aria-pressed={ov.askOpen} onClick={ov.toggleAsk}><span>Ask</span></Button>, bar) : null;
+}
+const aBar = (page: Element) => page.querySelector(".kck-page-head, .kcr-head-top");
+function usePageBar(page: RefObject<HTMLElement>, find: (page: Element) => Element | null): Element | null {
   const [bar, setBar] = useState<Element | null>(null);
   useEffect(() => {
     const el = page.current;
     if (!el) return;
     let due = 0;
-    const look = () => { due = 0; setBar(el.querySelector(".kck-page-head, .kcr-head-top")); };
+    const look = () => { due = 0; setBar(find(el)); };
     look();
     const seen = new MutationObserver(() => { due ||= requestAnimationFrame(look); });
     seen.observe(el, { childList: true, subtree: true });
     return () => { seen.disconnect(); cancelAnimationFrame(due); };
-  }, [page]);
-  return bar?.isConnected ? createPortal(
-    <Button className="kcs-ask" variant="ghost" icon="kanbo" aria-label="Ask Kanbo" data-tip="Ask Kanbo ⌘J" aria-keyshortcuts="Meta+J Control+J" aria-pressed={ov.askOpen} onClick={ov.toggleAsk}><span>Ask</span></Button>, bar) : null;
+  }, [page, find]);
+  return bar?.isConnected ? bar : null;
 }
+
+/** The app: the menu at the start of a page's top bar, search and notifications at its end. (A page you came into has the way back in the menu's place, and its own things to do.) */
+function AppTop({ page, drawer, onMenu }: { page: RefObject<HTMLElement>; drawer: boolean; onMenu(): void }) {
+  const ov = useOverlays(), crm = useCrm(), bar = usePageBar(page, aFirstBar);
+  return bar ? createPortal(<>
+    <IconButton className="kcs-top-menu" icon="menu" label="Open menu" aria-haspopup="dialog" aria-expanded={drawer} onClick={onMenu} />
+    <span className="kcs-top-end">
+      <IconButton icon="search" label="Search" aria-haspopup="dialog" onClick={ov.openPalette} />
+      <IconButton icon="bell" label="Notifications" badge={crm.unread} onClick={() => go({ page: "notifications" })} />
+    </span>
+  </>, bar) : null;
+}
+const aFirstBar = (page: Element) => { const bar = page.querySelector(".kck-page-head"); return bar?.querySelector(".kck-crumbs > a") ? null : bar; };
 
 const partyKey = (userId: string) => `kanbo-crm-party:${userId}`;
 /** A workflow's "Celebrate" step: confetti the next time each of the team looks. Its notice links to …?celebrate=1, so an
@@ -253,12 +276,40 @@ function Offline() {
 }
 
 /* ---------------- the phone ---------------- */
-function BottomBar({ route, drawer, onMore }: { route: CrmRoute; drawer: boolean; onMore(): void }) {
-  const crm = useCrm();
-  const ov = useOverlays();
+function CreateSlot() {
   const [create, setCreate] = useState(false);
   const plus = useRef<HTMLButtonElement>(null);
   const items = useCreateMenu();
+  return <>
+    <button ref={plus} type="button" className="kcs-slot" aria-label="Create" aria-haspopup="menu" aria-expanded={create} onClick={() => setCreate(true)}><span className="kcs-slot-plus"><Icon name="plus" size={22} sw={2} /></span></button>
+    <Menu anchorRef={plus} open={create} onClose={() => setCreate(false)} label="Create" side="top" items={items} />
+  </>;
+}
+
+/** The app's one bottom bar, as Kanbo draws it on its side (MobileNav.tsx, lib/appBar.ts): the same five, with the CRM lit. */
+function AppBar({ route }: { route: CrmRoute }) {
+  const slot = (label: string, icon: "sun" | "tasks" | "inbox", to: string, count = 0) => (
+    <button type="button" className="kcs-slot" aria-label={count ? `${label}, ${count} unread` : label} onClick={() => leaveForKanbo(to)}>
+      <span className="kcs-slot-ico"><Icon name={icon} size={22} sw={1.75} />{count > 0 && <span className="kcs-slot-badge" aria-hidden="true">{count > 99 ? "99+" : count}</span>}</span>
+      <span aria-hidden="true">{label}</span>
+    </button>
+  );
+  return (
+    <nav className="kcs-bar" aria-label="Main">
+      {slot("Today", "sun", "/today")}
+      {slot("My tasks", "tasks", "/tasks")}
+      <CreateSlot />
+      {slot("Inbox", "inbox", "/inbox", inboxSeen.count)}
+      <button type="button" className="kcs-slot" aria-current="page" onClick={() => { if (route.page === "home") toTop(); else go({ page: "home" }); }}>
+        <span className="kcs-slot-ico"><Icon name="briefcase" size={22} sw={1.75} /></span><span>CRM</span>
+      </button>
+    </nav>
+  );
+}
+
+function BottomBar({ route, drawer, onMore }: { route: CrmRoute; drawer: boolean; onMore(): void }) {
+  const crm = useCrm();
+  const ov = useOverlays();
   const slot = (to: CrmRoute, icon: "home" | "bell", label: string, count = 0) => {
     const here = isHere(to, route);
     return (
@@ -272,8 +323,7 @@ function BottomBar({ route, drawer, onMore }: { route: CrmRoute; drawer: boolean
     <nav className="kcs-bar" aria-label="Main">
       {slot({ page: "home" }, "home", "Home")}
       <button type="button" className="kcs-slot" aria-haspopup="dialog" onClick={ov.openPalette}><span className="kcs-slot-ico"><Icon name="search" size={22} sw={1.75} /></span><span>Search</span></button>
-      <button ref={plus} type="button" className="kcs-slot" aria-label="Create" aria-haspopup="menu" aria-expanded={create} onClick={() => setCreate(true)}><span className="kcs-slot-plus"><Icon name="plus" size={22} sw={2} /></span></button>
-      <Menu anchorRef={plus} open={create} onClose={() => setCreate(false)} label="Create" side="top" items={items} />
+      <CreateSlot />
       {slot({ page: "notifications" }, "bell", "Notifications", crm.unread)}
       <button type="button" className="kcs-slot" aria-haspopup="dialog" aria-expanded={drawer} onClick={onMore}><span className="kcs-slot-ico"><Icon name="menu" size={22} sw={1.75} /></span><span>More</span></button>
     </nav>

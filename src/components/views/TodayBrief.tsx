@@ -91,7 +91,7 @@ button.kbrief-fact[aria-pressed="true"] { background: var(--bg-selected, var(--a
 }
 .kbrief-ask:hover { color: var(--ink); background: var(--fill-1); }
 .kbrief-ask .kkbd { height: 18px; }
-@media (hover: none) { .kbrief-ask .kkbd { display: none; } }
+@media (hover: none), (pointer: coarse) { .kbrief-ask .kkbd { display: none; } }
 @media (max-width: 859px) {
   .kbrief { padding: 18px 18px 20px; }
   .kbrief-head { margin-top: 10px; font-size: 24px; line-height: 31px; }

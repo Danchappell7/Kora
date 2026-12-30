@@ -75,7 +75,7 @@ export function HomeView({ tasks, myTasks = tasks, projects, userName, onOpen, s
   showInsights?: boolean;
 }) {
   // phones and tablets have no q key to press — point them at a button instead
-  const touchOnly = useMediaQuery("(hover: none)");
+  const touchOnly = useMediaQuery("(hover: none), (pointer: coarse)");
   // the brief and its widgets are personal: in a team workspace they count only the viewer's work, never every teammate's
   const open = myTasks.filter((t) => t.status !== "done");
   const counts = {

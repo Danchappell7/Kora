@@ -162,7 +162,7 @@ mark.ksr-hl { color: inherit; background: var(--accent-tint, var(--accent-dim));
 .ksr-tip { margin: 10px 10px 0; font: 500 12px/18px var(--tv-ui); color: var(--ink-3); }
 .ksr-tip q { quotes: "“" "”"; color: var(--ink-2); }
 
-@media (hover: none) { .ksr-forget { opacity: 1; } }
+@media (hover: none), (pointer: coarse) { .ksr-forget { opacity: 1; } }
 
 /* ---------------- phones ---------------- */
 @media (max-width: 859px) {

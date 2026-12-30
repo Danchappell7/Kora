@@ -123,7 +123,7 @@ export function ProjectsView({ projects, tasks, statusUpdates, members, currentU
   const askPeople = useMemo(() => members.filter((m) => m.id !== currentUserId), [members, currentUserId]);
   const phone = useMediaQuery("(max-width: 859px)");
   // no hover (a tablet): a table row's Draft and Post update could never be revealed, so cards
-  const touch = useMediaQuery("(hover: none)");
+  const touch = useMediaQuery("(hover: none), (pointer: coarse)");
   const [query, setQuery] = useState("");
   const [scope, setScopeRaw] = useState<Scope>(() => readPref("kanbo-projects-scope", ["all", "mine", "risk"] as const, "all"));
   const [sort, setSortRaw] = useState<SortKey>(() => readPref("kanbo-projects-sort", ["status", "name", "progress", "update"] as const, "status"));

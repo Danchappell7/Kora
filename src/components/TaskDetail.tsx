@@ -343,7 +343,7 @@ button.ktd-row-title:focus-visible::after { outline: 2px solid var(--accent); ou
 .ktd-mention[data-down="true"] { bottom: auto; top: calc(100% + 6px); }
 .ktd-mention .ktd-pop-note { padding: 6px 8px 4px; margin-top: 4px; border-top: 1px solid var(--hairline); font: 500 12px/16px ${UI}; color: var(--ink-3); }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .ktd-desc-edit, .ktd-c-tools, .ktd-del, .ktd-row-go, .ktd-thumb .kibtn { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {

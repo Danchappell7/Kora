@@ -16,6 +16,14 @@ describe("MobileNav", () => {
     expect(within(nav).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Today", "My tasks", "Quick capture", "Inbox", "More"]);
   });
 
+  it("in the app the fifth is the CRM, with what's unread there", () => {
+    const open = vi.fn();
+    renderNav({ crm: { unread: 3, open } });
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Today", "My tasks", "Quick capture", "Inbox", "CRM, 3 unread"]);
+    fireEvent.click(screen.getByRole("button", { name: "CRM, 3 unread" }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it("goes to each place, and marks the current one", () => {
     const p = renderNav({ route: { view: "myweek" } });
     expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-current", "page");

@@ -288,7 +288,7 @@ textarea.kcw-in { height: auto; min-height: 72px; padding: 8px 10px; resize: ver
   .kcw-draghint { max-width: calc(100% - 24px); white-space: normal; text-align: center; }
   .kcw-saved[data-tone="ok"] { display: none; }
 }
-@media (hover: none) { .kcw-more.kibtn { opacity: 1; } .kcw-node .kcw-warn { right: 40px; } }
+@media (hover: none), (pointer: coarse) { .kcw-more.kibtn { opacity: 1; } .kcw-node .kcw-warn { right: 40px; } }
 @media (prefers-reduced-motion: reduce) {
   .kcw-scene[data-smooth], .kcw-switch, .kcw-switch span, .kcw-slot, .kcw-node { transition: none; }
   .kcw-pulse { animation: none; }

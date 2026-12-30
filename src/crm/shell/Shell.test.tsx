@@ -7,6 +7,7 @@ import { Shortcuts } from "./Shortcuts";
 import { go } from "../router";
 import { offerCalendar, setCalendarTrip } from "../views/email/calendarTrip";
 import { Shell } from "./Shell";
+import { crmLeftAt } from "../../lib/appBar";
 
 // what other parts open: only that they were asked to matters here
 const opened = vi.hoisted(() => ({ log: [] as [string, Record<string, unknown>][] }));
@@ -340,6 +341,21 @@ describe("Back", () => {
     await screen.findByRole("heading", { name: "deals table" });
     await beat();
   }
+
+  it("in the app the bar is Kanbo's own five with the CRM lit, and the menu, search and notifications are at the top of the page", async () => {
+    wide(375);
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    try {
+      await fromTheHomePage();
+      const bar = screen.getByRole("navigation", { name: "Main" });
+      expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Today", "My tasks", "Create", "Inbox", "CRM"]);
+      expect(within(bar).getByRole("button", { current: "page" })).toHaveTextContent("CRM");
+      fireEvent.click(within(bar).getByRole("button", { name: "My tasks" }));
+      const { switchArea } = await import("../../entryChunks");
+      expect(switchArea).toHaveBeenCalledWith("/tasks");
+      expect(crmLeftAt()).toBe("/crm/o/deals");              // …and its button comes back to where they were
+    } finally { delete (window as { Capacitor?: unknown }).Capacitor; sessionStorage.clear(); }
+  });
 
   it("on a phone closes the record that covers the page, then the menu, and only then leaves", async () => {
     wide(375);

@@ -162,7 +162,7 @@ select.kpj-field { cursor: pointer; }
   color: var(--ink); -webkit-tap-highlight-color: transparent;
   transition: transform var(--d-2, 160ms) var(--ease), box-shadow var(--d-2, 160ms) var(--ease);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .kpj-gcard:hover { transform: translateY(-2px); box-shadow: var(--e2, 0 0 0 1px var(--hairline-strong), 0 12px 32px -12px oklch(0.2 0.006 265 / 0.28)); }
 }
 .kpj-gcard > .kpcover-wrap { flex: none; }

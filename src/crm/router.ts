@@ -20,7 +20,7 @@ import { createElement, forwardRef, useSyncExternalStore, type AnchorHTMLAttribu
 import { flushSync } from "react-dom";
 import { beforeLeaving } from "../lib/beforeLeaving";
 import { pageGoing } from "../lib/pageGoing";
-import { afterStep, moved, overPage, ownStep } from "./backSteps";
+import { afterStep, moved, overPage, ownStep } from "../lib/backSteps";
 import type { CrmRoute } from "./contracts";
 
 export type { CrmRoute };

@@ -63,7 +63,7 @@
   font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3);
 }
 .ktpl-pick-foot > span { display: inline-flex; align-items: center; gap: 4px; }
-@media (hover: none) { .ktpl-pick-foot { display: none; } }
+@media (hover: none), (pointer: coarse) { .ktpl-pick-foot { display: none; } }
 
 /* the Template button's popover: search, then the same list */
 .ktpl-chooser { width: min(380px, calc(100vw - 32px)); }

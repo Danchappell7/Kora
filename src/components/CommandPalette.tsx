@@ -48,6 +48,7 @@ import { EMPTY_PANEL, resolveSearch } from "../lib/search/searchSpec";
 import { useUniversalSearch, localReasonText } from "../lib/search/useUniversalSearch";
 import { useDemoCorpus } from "../lib/search/demoCorpus";
 import { supabase } from "../lib/supabase";
+import { isNative } from "../lib/native";
 
 export interface Suggestion {
   id: string;
@@ -79,7 +80,7 @@ const ACTIONS: Suggestion[] = [
   { id: "toggle-theme", icon: "moon", label: "Toggle theme", hint: "" },
   { id: "settings", icon: "settings", label: "Open settings", hint: "⌘," },
   { id: "manage-tags", icon: "tasks", label: "Manage tags", hint: "" },
-  { id: "shortcuts", icon: "keyboard", label: "Keyboard shortcuts", hint: "?" },
+  ...(isNative() ? [] : [{ id: "shortcuts", icon: "keyboard", label: "Keyboard shortcuts", hint: "?" } as const]),
   { id: "import", icon: "layers", label: "Import tasks", hint: "" },
   { id: "board", icon: "board", label: "Switch to board view", hint: "" },
 ];
@@ -145,7 +146,7 @@ const itemKey = (it: Item): string => {
   }
 };
 /** Touch first (a phone): no hardware keyboard, and the on-screen return key must never apply anything. */
-const coarsePointer = () => typeof window !== "undefined" && !!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
+const coarsePointer = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
 const LIST_ID = "kcmd-list";
 const ANSWER_ID = "kcmd-answer";
@@ -191,7 +192,7 @@ const PALETTE_CSS = `
 .kcmd-chip-x:hover { opacity: 1; background: color-mix(in oklch, var(--accent) 14%, transparent); }
 .kcmd-chip-x:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
 .kcmd-close { display: none; }
-@media (hover: none) and (pointer: coarse) { .kcmd-esc { display: none; } .kcmd-close { display: inline-grid; } }
+@media (pointer: coarse) { .kcmd-esc { display: none; } .kcmd-close { display: inline-grid; } }
 
 /* the list */
 .kcmd-list { flex: 1 1 auto; min-height: 0; max-height: 424px; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }

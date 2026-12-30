@@ -223,7 +223,7 @@
 .kgl-history-who { font-size: 12px; }
 .kgl-history-note { min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; }
 .kgl-history > li > .kibtn { align-self: center; justify-self: end; }
-@media (hover: hover) { .kgl-history > li > .kibtn { opacity: 0; } .kgl-history > li:hover > .kibtn, .kgl-history > li > .kibtn:focus-visible { opacity: 1; } }
+@media (hover: hover) and (pointer: fine) { .kgl-history > li > .kibtn { opacity: 0; } .kgl-history > li:hover > .kibtn, .kgl-history > li > .kibtn:focus-visible { opacity: 1; } }
 .kgl-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .kgl-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; height: 24px; padding: 0 8px; border-radius: 7px;
   background: var(--kpj-hover); font: 500 12px/16px var(--kpj-font); color: var(--ink-2); }

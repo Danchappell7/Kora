@@ -43,7 +43,7 @@ describe("HomeView daily brief", () => {
 
   it("gives phones and tablets touch copy instead of a key they can't press", () => {
     const original = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ ...original(q), matches: q === "(hover: none)" })) as typeof window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...original(q), matches: q.startsWith("(hover: none)") })) as typeof window.matchMedia;
     try {
       renderHome([]);
       expect(screen.queryByText("q")).not.toBeInTheDocument();

@@ -150,7 +150,7 @@ function MenuBody({ items, label, search, placeholder, onDone, onBack, touch, ro
                 {i.icon && <AnyIcon name={i.icon} />}
                 <span className="kck-mi-text">{i.label}{i.path && <span className="kck-mi-path">{i.path}</span>}</span>
                 {i.checked && <Icon name="check" size={14} sw={2} />}
-                {i.hint && <span className="kck-mi-hint">{i.hint}</span>}
+                {i.hint && <span className="kck-mi-hint" data-keys={KEYS.test(i.hint) || undefined}>{i.hint}</span>}
                 {!!i.sub?.length && <Icon name="chevronRight" size={14} sw={1.75} />}
               </div>
               {!touch && openSub === i.id && i.sub && <SubMenu itemId={`${uid}-${n}`} item={i} byKey={subByKey} rootRef={rootRef} onDone={onDone} onBack={() => { setOpenSub(null); focusHere(); }} onEnter={() => window.clearTimeout(hover.current)} />}
@@ -183,6 +183,8 @@ function SubMenu({ itemId, item, byKey, rootRef, onDone, onBack, onEnter }: { it
     </div>, layer);
 }
 
+/** A hint that's a key to press, not a word about the thing: a phone leaves it out. */
+const KEYS = /^(.|F\d+|[⌘⌥⇧⌃].*|(Ctrl|Alt|Shift)\b.*)$/u;
 export function Menu({ anchorRef, open, onClose, items, align, side, label = "Menu", search, searchPlaceholder, width }: MenuProps) {
   const touch = useCoarse();
   const root = useRef<HTMLDivElement>(null);

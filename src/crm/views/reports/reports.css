@@ -173,7 +173,7 @@
   .kcg-name, .kcg-name-in { min-height: 44px; margin-block: -4px; }
   .kck-page-title:has(> .kcg-name, > .kcg-name-in) { overflow: visible; }
 }
-@media (hover: none) { .kcg-grip { opacity: 1; } }
+@media (hover: none), (pointer: coarse) { .kcg-grip { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .kcg-loading i, .kcg-panel { animation: none; }
   .kcg-view, .kcg-grip, .kcg-tile { transition: none; }

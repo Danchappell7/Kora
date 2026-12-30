@@ -168,7 +168,7 @@ const TODAY_CSS = `
 .ktoday-toggle:hover { color: var(--accent-text, var(--accent)); }
 .ktoday-toggle:hover > span { text-decoration-color: currentColor; }
 .ktoday-toggle .kkbd { height: 16px; min-width: 16px; padding: 0 4px; }
-@media (hover: none) { .ktoday-toggle .kkbd { display: none; } }
+@media (hover: none), (pointer: coarse) { .ktoday-toggle .kkbd { display: none; } }
 /* the button holds its idle and busy labels in one cell, so it keeps its width while
    Kanbo orders the day and nothing beside it jumps to a new line */
 .ktoday-hero-label { display: inline-grid; }

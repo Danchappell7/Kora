@@ -696,5 +696,5 @@ button.kcap-chip[aria-expanded="true"] { background: var(--fill-2); border-color
   .kcap-keys { display: none; }
   .kcap-multi-hint { margin-left: 0; flex-basis: 100%; }
 }
-@media (hover: none) { .kcap-keys { display: none; } }
+@media (hover: none), (pointer: coarse) { .kcap-keys { display: none; } }
 `;

@@ -149,7 +149,7 @@ const WEEK_CSS = `
   .kweek-chip { padding-right: 40px; }
   .kweek-more.kibtn { opacity: 1; width: 32px; height: 32px; top: 50%; translate: 0 -50%; box-shadow: none; }
 }
-@media (hover: none) { .kweek-chip { padding-right: 32px; } .kweek-more.kibtn { opacity: 1; box-shadow: none; } }
+@media (hover: none), (pointer: coarse) { .kweek-chip { padding-right: 32px; } .kweek-more.kibtn { opacity: 1; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .kweek-day, .kweek-chip, .kweek-more.kibtn, .kweek-menu-item, .kweek-times, .kweek-nodate, .kweek-day-list { transition: none; } }
 `;
 

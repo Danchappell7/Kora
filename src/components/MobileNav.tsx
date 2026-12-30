@@ -4,13 +4,16 @@
    overlaps content. More opens the sidebar drawer (projects, Team,
    Search, Settings, the workspace switcher). 56px plus the safe
    area, on --bg-deep, with no blur.
+   In the iPhone and Android app the last place is the CRM instead, and
+   the drawer opens from the page's top (lib/appBar.ts).
    The centre + opens the phone's quick add (QuickAddSheet, through
    onQuickAdd) when the app gives one, else Quick capture. Neither for
    read-only people: the app passes neither, and the + isn't drawn.
    ============================================================ */
 import { Icon } from "./primitives";
 import type { Route } from "../app-types";
-import { PLACES, placeOf, type PlaceId } from "../lib/nav";
+import { CRM_LINK, PLACES, placeOf, type PlaceId } from "../lib/nav";
+import { toTop } from "../lib/appBar";
 import { prefetchCapture, prefetchProps } from "../lazyViews";
 
 const MOBILE_CSS = `
@@ -46,7 +49,7 @@ const MOBILE_CSS = `
 
 const place = (id: PlaceId) => PLACES.find((p) => p.id === id)!;
 
-export function MobileNav({ route, setRoute, inboxCount, onCapture, onQuickAdd, onQuickAddIntent, onMore, moreOpen = false }: {
+export function MobileNav({ route, setRoute, inboxCount, onCapture, onQuickAdd, onQuickAddIntent, onMore, moreOpen = false, crm }: {
   route: Route;
   setRoute: (r: Route) => void;
   inboxCount: number;
@@ -60,6 +63,8 @@ export function MobileNav({ route, setRoute, inboxCount, onCapture, onQuickAdd, 
   onMore?: () => void;
   /** the drawer More opens is open (More's aria-expanded) */
   moreOpen?: boolean;
+  /** in the app: the CRM takes More's place */
+  crm?: { unread: number; open(): void };
   /** a Personal workspace (no team). The bar's slots are the same either way;
    *  the drawer's Team group reads Insights. */
   personal?: boolean;
@@ -71,7 +76,7 @@ export function MobileNav({ route, setRoute, inboxCount, onCapture, onQuickAdd, 
     const unread = id === "inbox" && inboxCount > 0;
     return (
       <button key={id} type="button" className="kmnav-slot" data-active={active || undefined} aria-current={active ? "page" : undefined}
-        aria-label={unread ? `${label}, ${inboxCount} unread` : label} onClick={() => setRoute(to)} {...prefetchProps(to)}
+        aria-label={unread ? `${label}, ${inboxCount} unread` : label} onClick={() => { if (active) toTop(); setRoute(to); }} {...prefetchProps(to)}
         // a task held over Today opens it (lib/dnd spring-loading)
         data-kdnd-spring={id === "today" ? "" : undefined}>
         <span className="kmnav-ico">
@@ -100,7 +105,15 @@ export function MobileNav({ route, setRoute, inboxCount, onCapture, onQuickAdd, 
         </button>
       )}
       {slot("inbox")}
-      {onMore && (
+      {crm ? (
+        <button type="button" className="kmnav-slot" aria-label={crm.unread > 0 ? `${CRM_LINK.label}, ${crm.unread} unread` : CRM_LINK.label} onClick={crm.open}>
+          <span className="kmnav-ico">
+            <Icon name={CRM_LINK.icon} size={22} sw={1.75} />
+            {crm.unread > 0 && <span className="kmnav-badge" aria-hidden="true">{crm.unread > 99 ? "99+" : crm.unread}</span>}
+          </span>
+          <span className="kmnav-label" aria-hidden="true">{CRM_LINK.label}</span>
+        </button>
+      ) : onMore && (
         <button type="button" className="kmnav-slot" data-active={inMore || undefined} aria-current={inMore ? "true" : undefined}
           aria-label="More" aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onMore}>
           <span className="kmnav-ico"><Icon name="menu" size={22} sw={1.75} /></span>

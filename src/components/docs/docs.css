@@ -255,7 +255,7 @@ button.kdoc-callout-icon:hover { background: var(--fill-1); }
 /* phones: no gutter (it would cost the text 52px); "/" and the selection bubble do its work */
 @media (max-width: 859px) { .kdoc-gutter { display: none; } }
 /* touch screens wide enough for it: the handle of the line you're in */
-@media (hover: none) and (min-width: 860px) {
+@media (pointer: coarse) and (min-width: 860px) {
   .kdoc-row[data-focus="true"] > .kdoc-gutter { opacity: 1; }
   .kdoc-gutter > .kdoc-gbtn:first-child { display: none; }
 }
@@ -352,7 +352,7 @@ button.kdoc-callout-icon:hover { background: var(--fill-1); }
   .kdocs-row, .kdocs-grip, .kdocs-acts .kibtn, .kdocs-template, .kdocs-archived-toggle svg, .kdoc-iconpick, .kdoc-row, .kdoc-gutter, .kdoc-check, .kdoc-task { transition: none; }
   .kdoc-pop { animation: none; }
 }
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .kdocs-grip, .kdocs-acts .kibtn { opacity: 1; }
 }
 @media (max-width: 559px) {

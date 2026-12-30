@@ -147,9 +147,9 @@ const ASK_CSS = `
   .kask-foot .kask-undo { margin-left: 0; flex-basis: 100%; }
   .kask-cite-go { display: none; }
 }
-@media (hover: none) { .kask-cite-go { opacity: 1; } }
+@media (hover: none), (pointer: coarse) { .kask-cite-go { opacity: 1; } }
 /* no keyboard to press them with */
-@media (hover: none) and (pointer: coarse) { .kask .kkbd, .kask-undo-key { display: none; } }
+@media (pointer: coarse) { .kask .kkbd, .kask-undo-key { display: none; } }
 `;
 
 /** A small warning triangle (heads-ups). */

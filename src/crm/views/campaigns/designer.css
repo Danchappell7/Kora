@@ -344,7 +344,7 @@
   .kcm-d .kcm-d-write .kck-rich.kck-tok-input[contenteditable="true"] { font-size: max(16px, var(--w-size, 16px)); }
 }
 /* nothing to point with, or to drop with: what a pointer would bring out is always there */
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .kcm-d-drop { display: none; }
   .kcm-d-list:has(> .kcm-d-item[data-writing]) > .kcm-d-gap[data-near]:not([data-drop]) > button { opacity: 1; }
 }

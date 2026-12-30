@@ -189,7 +189,7 @@
   .kcg-chats-find input { height: 44px; font-size: 16px; }
   .kcg-chats-find svg { top: 13px; }
 }
-@media (hover: none) { .kcg-chats li > button { margin-left: 0; opacity: 1; pointer-events: auto; } }
+@media (hover: none), (pointer: coarse) { .kcg-chats li > button { margin-left: 0; opacity: 1; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .kcg-ask-start li > button, .kcg-ask-field { transition: none; } .kcg-ask-panel { animation: none; } }
 .kcg-ask-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .kcg-ask-see { font: 500 13px/20px var(--font-ui); color: var(--accent-text); text-decoration: none; }

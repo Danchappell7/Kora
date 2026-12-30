@@ -1,16 +1,15 @@
 /* ============================================================
-   KANBO CRM: on a phone, Back (or a swipe back) closes what's open over the
+   KANBO: on a phone, Back (or a swipe back) closes what's open over the
    page, newest first, and only then leaves the page. Everything open has
    a step of its own in the browser's history, at the page's address.
    Closed any other way, its step is taken out again, so no press of Back
    ever does nothing.
 
-   Off until the CRM turns it on, which it does on a phone. In the rest of
-   Kanbo, and on a wide screen, nothing here touches the history. (What's
-   open is kept by lib/backCloses.ts, which Kanbo's first page has too:
-   this part comes with the CRM's code.)
+   Off until it's turned on: by the CRM on a phone, and by the rest of Kanbo
+   in the iPhone and Android app. Anywhere else nothing here touches the
+   history. (What's open is kept by lib/backCloses.ts.)
    ============================================================ */
-import { onOpenChange, open } from "../lib/backCloses";
+import { onOpenChange, open } from "./backCloses";
 
 const KEY = "kanboOver";
 /** What a step says about itself: which page it belongs to, and how many things deep it is (the page's own step is 0). */
@@ -47,8 +46,8 @@ function level() {
   if (deep > want) { stepBack(deep - want); return; }
   if (deep < want) {
     const page = step?.page ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    if (!step) window.history.replaceState({ ...(window.history.state as object | null), [KEY]: { page, deep: 0 } }, "");
-    while (deep < want) window.history.pushState({ [KEY]: { page, deep: ++deep } }, "");
+    if (!deep) window.history.replaceState({ ...(window.history.state as object | null), ...remembers(), [KEY]: { page, deep: 0 } }, "");
+    while (deep < want) window.history.pushState({ ...remembers(), [KEY]: { page, deep: ++deep } }, "");
   }
   note();
 }
@@ -88,7 +87,7 @@ function shut(deep: number) {
   window.setTimeout(() => { for (const x of open.slice(deep).reverse()) x.close(); soon(250); }, 0);
 }
 
-/** Turned on by the CRM while it's on a phone's screen. Either way it clears a step that a reload, or a trip to Kanbo and back, left behind. */
+/** Turned on by the area on the screen, while it's on a phone's. Either way it clears a step that a reload, or a trip to Kanbo and back, left behind. */
 export function backCloses(yes: boolean): void {
   on = yes;
   if (!armed) {
@@ -99,7 +98,10 @@ export function backCloses(yes: boolean): void {
   note(); soon();
 }
 
-/* ---- for the router ---- */
+/* ---- for whatever writes the page's address ---- */
+/** What a page's step says besides: Kanbo's own pages keep how far down they were. */
+let remembers: () => object = () => ({});
+export function pageRemembers(what: () => object): void { remembers = what; }
 /** Is this step something open over a page? Then a page opened from it takes its place, and Back goes to the page it was over. */
 export const overPage = (): boolean => (now()?.deep ?? 0) > 0;
 /** Is the browser going back a step of ours, with nobody leaving anything? */

@@ -134,10 +134,10 @@ const SECTIONS = ([
   { id: "shortcuts", label: "Shortcuts", icon: "keyboard", sep: true },
   { id: "data", label: "Data", icon: "archive" },
   { id: "account", label: "Account", icon: "lock" },
-] as { id: SettingsSection; label: string; icon: IconName; sep?: boolean }[]).filter((s) => s.id !== "billing" || !isNative()); // (the app sells nothing and says no prices)
+] as { id: SettingsSection; label: string; icon: IconName; sep?: boolean }[]).filter((s) => !isNative() || (s.id !== "billing" && s.id !== "shortcuts")); // (the app sells nothing and says no prices, and a phone has no keys)
 /** the phone list's groups: you (… Developers), then Workspace · Billing · Tags, then Shortcuts · Data · Account */
 const M_TEAM = SECTIONS.findIndex((s) => s.id === "workspace");
-const M_KEYS = SECTIONS.findIndex((s) => s.id === "shortcuts");
+const M_KEYS = SECTIONS.findIndex((s) => s.id === "tags") + 1;
 /** where an uncontrolled sheet opens: the preferences people reach for most
  *  (the avatar in the sidebar can ask for "profile" instead) */
 const DEFAULT_SECTION: SettingsSection = "appearance";

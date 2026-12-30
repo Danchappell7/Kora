@@ -163,7 +163,7 @@
   .kcm-cv-add, .kcm-cv-foot > .kbtn, .kcm-cv-in .kbtn, .kcm-cv-side > footer .kbtn, .kcm-cv .kbtn, .kcm-cv-bar > button, .kcm-cv-had > button { min-height: 44px; }
   .kcm-cv .kcm-link, .kcm-cv-foot .kcm-link, .kcm-cv-words > .kcm-link, .kcm-cv-again, .kcm-cv-back > :is(.kcm-link, span) { min-height: 44px; }
 }
-@media (hover: none) { .kcm-cv-touch { display: inline; } }
+@media (hover: none), (pointer: coarse) { .kcm-cv-touch { display: inline; } }
 @media (prefers-reduced-motion: reduce) { .kcm-cv-add, .kcm-cv-drop, .kcm-cv-list, .kcm-cv-look, .kcm-cv-bar > button > svg, .kcm-cv-had > button > svg { transition: none; } }
 @media (forced-colors: active) {
   .kcm-cv-list button[aria-pressed="true"] > .kcm-cv-look { outline: 3px solid Highlight; }

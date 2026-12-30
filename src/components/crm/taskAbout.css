@@ -8,6 +8,6 @@ img.kta-face[data-person] { object-fit: cover; background: var(--fill-1); box-sh
 .kta-go { flex: none; color: var(--icon-quiet, var(--ink-4)); opacity: 0; transition: opacity var(--d-1, 90ms) var(--ease); }
 .kta:hover .kta-go, .kta:focus-visible .kta-go { opacity: 1; }
 .kta-wait { width: 112px; height: 10px; }
-@media (hover: none) { .kta-go { opacity: 1; } }
+@media (hover: none), (pointer: coarse) { .kta-go { opacity: 1; } }
 /* a finger's: each is 44px tall, so several never overlap */
 @media (pointer: coarse) { .ktd-props .kta { min-height: 44px; } .ktd-props .kta-row dt { line-height: 44px; } }

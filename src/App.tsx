@@ -15,6 +15,10 @@ import type { SettingsSection, ProfileDraft } from "./components/SettingsModal";
 import { kanboThemeChoice, paintTheme, saveTheme, THEME_KEY, type ThemeChoice } from "./lib/crmTheme";
 import { MobileNav } from "./components/MobileNav";
 import { hasAccess, BILLING_ENABLED } from "./lib/billing";
+import { crmLeftAt, inboxSeen } from "./lib/appBar";
+import { useBackCloses } from "./lib/backCloses";
+import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
+import { isNative } from "./lib/native";
 import type { ImportRow } from "./components/ImportTasksModal";
 import { TAG_COLORS, resolveTagId } from "./lib/tags";
 import { TodayView } from "./components/views/TodayView";
@@ -1077,17 +1081,29 @@ export default function App() {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollToRef = useRef<number | null>(null);
   const writeUrl = useCallback((url: string, mode: "push" | "replace") => {
+    if (afterStep(() => writeUrl(url, mode))) return;
     if (url === window.location.pathname + window.location.search || isCrmPath(window.location.pathname)) return; // (they've gone to the CRM: something here finished late, and the address isn't Kanbo's any more)
     try {
       if (mode === "push" && !pushedThisTickRef.current) {
         // the entry you're leaving remembers how far down you were
-        window.history.replaceState({ ...(window.history.state ?? {}), kScroll: rootRef.current?.scrollTop ?? 0 }, "");
-        window.history.pushState({}, "", url);
+        if (!overPage()) window.history.replaceState({ ...(window.history.state ?? {}), kScroll: rootRef.current?.scrollTop ?? 0 }, "");
+        // (in the app, from something open over the page, this takes its step: Back comes to the page)
+        window.history[overPage() ? "replaceState" : "pushState"]({}, "", url);
         pushedThisTickRef.current = true;
         queueMicrotask(() => { pushedThisTickRef.current = false; });
       } else window.history.replaceState(window.history.state, "", url);
+      moved();
     } catch { /* a sandboxed frame: everything works, just without addresses */ }
   }, []);
+
+  // in the app Back closes what's open over the page first, as it does in the CRM; each entry still keeps its scroll position
+  const backInApp = isNative() && isMobile;
+  useLayoutEffect(() => {
+    if (backInApp) pageRemembers(() => ({ kScroll: rootRef.current?.scrollTop ?? 0 }));
+    backCloses(backInApp);
+    return () => { backCloses(false); pageRemembers(() => ({})); };
+  }, [backInApp]);
+  useBackCloses(isMobile && sidebarOpen, () => setSidebarOpen(false));
 
   /** Go somewhere. Closes the task panel (unless `keepPanel`: a tab switch on
    *  the same page) and the phone drawer; `replace` for redirects Back shouldn't revisit. */
@@ -2059,7 +2075,7 @@ export default function App() {
   useEffect(() => {
     const flush = () => { [...pendingDeletesRef.current.values()].forEach((send) => send()); };
     let touch = false;
-    try { touch = window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { /* old browser: treat as a computer */ }
+    try { touch = window.matchMedia("(pointer: coarse)").matches; } catch { /* old browser: treat as a computer */ }
     const onVis = () => { if (touch && document.visibilityState === "hidden") flush(); };
     window.addEventListener("pagehide", flush);
     document.addEventListener("freeze", flush);
@@ -4365,6 +4381,7 @@ export default function App() {
   const setAllBusinesses = useCallback((all: boolean) => changeOnboarding({ ...onboardingRef.current, businesses: all ? { all: true } : {} }), [changeOnboarding]);
   // the Inbox's "new" across every business while All businesses is on (else this workspace's, as ever)
   const inboxNew = biz.all ? (route.view === "inbox" && inboxLiveNew !== null ? inboxLiveNew : biz.unread) : newCount;
+  inboxSeen.count = inboxNew; // (for the CRM's side of the app's bar)
   // …and while that Inbox is on screen, what it shows is read (as the single-workspace one marks its own)
   useEffect(() => {
     if (!biz.all || route.view !== "inbox") return;
@@ -5189,9 +5206,13 @@ export default function App() {
     }
   };
 
+  // the CRM's notices waiting for you, in the workspace it opens; and in the app, whether the CRM has a place in the bottom bar
+  const crmUnread = crms[workspace ?? crmPlaces.split(",")[0]]?.unread ?? 0;
+  const crmInBar = isNative() && isMobile && crmOn && !activeReadOnly;
+
   // App keeps the open project valid (its route guard), so the Sidebar's own guard stays off
   const sidebar = (
-    <Sidebar mailOn={mailOn} crmOn={crmOn} crmUnread={crms[workspace ?? crmPlaces.split(",")[0]]?.unread} route={route} setRoute={setRoute} workspace={workspace} setWorkspace={switchWorkspace} workspaces={workspaces} onNewWorkspace={() => setNewWorkspaceOpen(true)} focus={focus} openFocus={openFocus} tasks={biz.all ? biz.liveRows : allTasks} projects={projects} inboxCount={inboxNew} wsSignals={biz.signals}
+    <Sidebar mailOn={mailOn} crmOn={crmOn} crmUnread={crmUnread} route={route} setRoute={setRoute} workspace={workspace} setWorkspace={switchWorkspace} workspaces={workspaces} onNewWorkspace={() => setNewWorkspaceOpen(true)} focus={focus} openFocus={openFocus} tasks={biz.all ? biz.liveRows : allTasks} projects={projects} inboxCount={inboxNew} wsSignals={biz.signals}
       currentUserId={currentUserId} currentUser={currentUser} onSignOut={auth.configured ? auth.signOut : undefined} onOpenSettings={() => openSettings()} onNewProject={() => setNewProjectOpen(true)} onDeleteProject={(id) => setDeleteProjectId(id)} onArchiveProject={(id) => setProjectArchived(id, true)} onRestoreProject={(id) => setProjectArchived(id, false)}
       subscription={subscription} onUpgrade={() => setUpgradeOpen(true)} onManageBilling={manageBilling}
       // 0048: the Views group (pinned saved views, live counts); tasks dropped on a project row move there, on Today plan it
@@ -5274,6 +5295,7 @@ export default function App() {
         )}
         {BILLING_ENABLED && subscription?.status === "trialing" && <Suspense fallback={null}><TrialBanner sub={subscription} onUpgrade={() => setUpgradeOpen(true)} /></Suspense>}
         <PageHeader {...header} onSearch={() => openPalette()} create={createMenu} isMobile={isMobile} onOpenSettings={() => openSettings("profile")} userId={currentUserId}
+          onMenu={crmInBar ? () => setSidebarOpen(true) : undefined}
           momentumLabel={header.momentum != null ? `Today's work done, ${doneToday} of ${dayTotal}` : undefined} />
         {/* the page fades in on a change of place (not of tab) */}
         <div key={place} className="kroute" style={{ flex: isMobile ? "1 0 auto" : 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
@@ -5296,6 +5318,7 @@ export default function App() {
         {isMobile && (
           <div style={{ position: "sticky", bottom: 0, zIndex: "var(--z-header, 10)" }}>
             <MobileNav route={route} setRoute={setRoute} inboxCount={inboxNew} personal={personal}
+              crm={crmInBar ? { unread: crmUnread, open: () => switchArea(crmLeftAt()) } : undefined}
               onCapture={activeReadOnly ? undefined : openCapture} onQuickAdd={activeReadOnly ? undefined : openQuickAdd} onQuickAddIntent={prefetchQuickAdd}
               onMore={() => setSidebarOpen(true)} moreOpen={sidebarOpen} />
           </div>
