@@ -4,10 +4,10 @@
 set -u
 app=$1 out=$2 id=uk.co.kanbo.app
 mkdir -p "$out"
-runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS")] | last | .identifier')
-echo "system: $runtime"
-u=$(xcrun simctl list devices available -j | jq -r --arg r "$runtime" '.devices[$r][]? | select(.name == "iPhone 18 Pro") | .udid' | head -1)
+# the newest system that has this phone (the foldable one has a system of its own, with the same number)
+u=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | (.key | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") // empty | [(.a, .b) | tonumber]) as $v | .value[] | select(.name == "iPhone 18 Pro") | {v: $v, udid}] | sort_by(.v) | last | .udid // empty')
 [ -n "$u" ] || { echo "no such iPhone here"; xcrun simctl list devices available; exit 1; }
+xcrun simctl list devices available | grep -B40 "$u" | grep -E "^-- |$u" | tail -2
 xcrun simctl boot "$u"; xcrun simctl bootstatus "$u" -b > /dev/null
 xcrun simctl status_bar "$u" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 photo() { xcrun simctl io "$u" screenshot "$out/iphone-$1.png" 2> /dev/null && sips -Z 1500 "$out/iphone-$1.png" > /dev/null; }

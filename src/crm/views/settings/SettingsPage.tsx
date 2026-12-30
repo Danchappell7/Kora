@@ -9,6 +9,7 @@ import { insideSettings, SECTION_NAMES } from "../../shell/nav";
 import type { IconName } from "../../../data/types";
 import { ListsSection } from "../lists/ListSettings";
 import { DataSection } from "./DataSection";
+import { emailHere } from "../email/mayConnect";
 import { EmailSection } from "./EmailSettings";
 import { GeneralSection } from "./General";
 import { LookUps } from "./LookUps";
@@ -38,7 +39,7 @@ export function SettingsPage({ route }: { route: SettingsRoute }) {
     <CrmPage title={inside ?? at.label} crumbs={[{ label: "Settings", to: { page: "settings", section: "general" } }, ...(inside ? [{ label: at.label, to: { page: "settings" as const, section: at.id } }] : [])]}>
       <div className="kcx-settings">
         <nav ref={nav} className="kcx-nav" aria-label="CRM settings">
-          {SECTIONS.map((s) => <CrmLink key={s.id} to={{ page: "settings", section: s.id }} className="kcx-nav-link" aria-current={s.id === at.id ? "page" : undefined}><Icon name={s.icon} size={16} sw={1.75} />{s.label}</CrmLink>)}
+          {SECTIONS.filter((s) => s.id !== "email" || emailHere(crm)).map((s) => <CrmLink key={s.id} to={{ page: "settings", section: s.id }} className="kcx-nav-link" aria-current={s.id === at.id ? "page" : undefined}><Icon name={s.icon} size={16} sw={1.75} />{s.label}</CrmLink>)}
         </nav>
         <div className="kcx-main" key={route.section === "templates" ? "templates" : `${route.section}:${route.id ?? ""}`}>
           {route.section === "general" && <GeneralSection />}

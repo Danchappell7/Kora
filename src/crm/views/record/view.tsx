@@ -16,6 +16,7 @@ import { useCoarse } from "../../kit/base";
 import { crmPath, go } from "../../router";
 import { mayResearch } from "../../shell/nav";
 import { useOverlays } from "../../shell/overlays";
+import { emailHere } from "../email/mayConnect";
 import { RecordEmails } from "../email/RecordEmails";
 import { useAround, useWithoutGone } from "./around";
 import { RecordCalls, RecordMeetings, useCalls } from "./calls";
@@ -44,7 +45,7 @@ export function useRecordSetup(record: CrmRecord | undefined): RecordSetup | nul
     if (!object) return null;
     const attrs = crm.attrsOf({ objectId: object.id });
     const page = pageFor(object, attrs);
-    return { object, attrs, page, tabs: visibleTabs(page, attrs), canWrite: crm.level({ objectId: object.id }) >= 2 };
+    return { object, attrs, page, tabs: visibleTabs(page, attrs).filter((t) => t.id !== "emails" || emailHere(crm)), canWrite: crm.level({ objectId: object.id }) >= 2 };
   }, [crm, record?.objectId]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
@@ -125,7 +126,7 @@ export function RecordActions({ record, setup, room, onCustomise, onDeleted, ext
     sequence: () => overlays.enroll([record.id]),
     workflow: () => overlays.runWorkflow({ recordIds: [record.id], src: { objectId: record.objectId } }),
   };
-  const can = canWrite ? page.actions : page.actions.filter((a) => a === "compose");
+  const can = page.actions.filter((a) => (canWrite || a === "compose") && (a !== "sequence" || emailHere(crm)));
   // in a hand that can ring them, Call does: it's never left in the menu, and logging the call is offered once it's made (and stays in the menu)
   const touch = useCoarse(), numbers = touch ? numbersOf(record, attrs) : [], logs = can.includes("call");
   const others = numbers.length ? can.filter((a) => a !== "call") : can, at = Math.min(logs ? can.indexOf("call") : room, room - 1);

@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Button, Icon, IconButton, Kbd, Meter } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { chunk, lazyComponent } from "../../../lib/lazyLoad";
+import { isNative } from "../../../lib/native";
 import type { CrmRecord, Id, Source, Values } from "../../../../supabase/functions/_shared/crm/types";
 import { useCrm, useRows, useSide } from "../../data/store";
 import { OptionPill } from "../../kit";
@@ -68,7 +69,7 @@ export function useStart() {
   const team = crm.members.filter((m) => m.role !== "guest").length > 1;
   const can = (slug: string) => { const o = crm.object(slug); return !!o?.enabled && crm.level({ objectId: o.id }) >= 2; };
   const steps: { id: "email" | "people" | "company" | "deal" | "team"; done: boolean; waits?: boolean; /** somebody else has to do something first */ later?: boolean }[] = begun ? [
-    { id: "email" as const, done: mail, waits: !crm.functions, later: crm.functions && !may, show: true },
+    { id: "email" as const, done: mail, waits: !crm.functions, later: crm.functions && !may, show: !isNative() || !!may },
     { id: "people" as const, done: begun.contacts, show: can("people") },
     { id: "company" as const, done: begun.companies, show: can("companies") },
     { id: "deal" as const, done: begun.deals, show: can("deals") },

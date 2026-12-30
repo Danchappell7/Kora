@@ -15,6 +15,7 @@ import type { CrmRoute, Overlays, Src } from "../contracts";
 import { useCrm } from "../data/store";
 import { go, useCrmRoute } from "../router";
 import { contextOf } from "../views/ask/context";
+import { emailHere, inPhonesMail } from "../views/email/mayConnect";
 
 /* ---------------- the components, each its own chunk ---------------- */
 const peek = chunk(() => import("../views/record/RecordPeek"));
@@ -179,7 +180,10 @@ export function OverlaysProvider({ children, idle = true }: { children: ReactNod
     peekRecord: (id, siblings, opts) => setPeeked({ id, siblings: siblings ?? [], ...(opts?.tab ? { tab: opts.tab } : {}) }),
     closePeek: () => setPeeked(null),
     createRecord: (q = {}) => push("create", q),
-    compose: ({ html, fromAddress, ...q } = {}) => push("compose", { ...q, ...(html ? { html } : {}), ...(fromAddress ? { fromAddress } : {}) }),
+    compose: ({ html, fromAddress, ...q } = {}) => {
+      if (emailHere(crmRef.current)) push("compose", { ...q, ...(html ? { html } : {}), ...(fromAddress ? { fromAddress } : {}) });
+      else void inPhonesMail(crmRef.current, q);
+    },
     newTask: (q = {}) => push("task", { recordIds: q.recordIds ?? [], ...(q.title ? { title: q.title } : {}) }),
     newNote: (q = {}) => push("note", q),
     logCall: (q = {}) => push("call", { recordIds: q.recordIds ?? [] }),

@@ -14,6 +14,7 @@ import { Button, IconButton, Sheet } from "../../../components/primitives/kit";
 import type { IconName } from "../../../data/types";
 import type { ColumnInfo, EvalCtx, MenuItem } from "../../contracts";
 import { aiOff } from "../../data/backend";
+import { emailHere } from "../email/mayConnect";
 import { Menu, ValueField, useConfirm } from "../../kit";
 import { ColumnPickBody } from "../../kit/ColumnPicker";
 import { crmPath } from "../../router";
@@ -31,7 +32,7 @@ export interface RowActions {
   /** for a menu: everything these rows can have done to them */
   menu(rows: Row[]): MenuItem[];
   edit(rows: Row[]): void; addToList(rows: Row[]): void; email(rows: Row[]): void; enrol(rows: Row[]): void; remove(rows: Row[]): void;
-  canEdit: boolean; canDelete: boolean; canEmail: boolean;
+  canEdit: boolean; canDelete: boolean; canEmail: boolean; canEnrol: boolean;
   /** the dialog that's open, if one is */
   dialog: JSX.Element | null;
 }
@@ -120,6 +121,7 @@ export function useRowActions(c: Collection, ctx: EvalCtx, onExport: (rows: Row[
 
   const edit = (rows: Row[]) => setEditing(rows);
   const addToList = (rows: Row[]) => overlays.addToList(recordIdsOf(rows), object.id);
+  const canEnrol = canEmail && emailHere(crm);
   const email = (rows: Row[]) => overlays.compose({ recordIds: recordIdsOf(rows) });
   const menu = (rows: Row[]): MenuItem[] => {
     if (!rows.length) return [];
@@ -128,7 +130,7 @@ export function useRowActions(c: Collection, ctx: EvalCtx, onExport: (rows: Row[
     items.push({ id: "list", label: "Add to list", icon: "layers", onSelect: () => addToList(rows) });
     if (canEmail) {
       items.push({ id: "email", label: "Email", icon: "mail", onSelect: () => email(rows) });
-      items.push({ id: "enrol", label: "Enrol in a sequence", icon: "send", onSelect: () => overlays.enroll(ids) });
+      if (canEnrol) items.push({ id: "enrol", label: "Enrol in a sequence", icon: "send", onSelect: () => overlays.enroll(ids) });
     }
     if (!many) {
       items.push({ id: "note", label: "New note", icon: "notes", onSelect: () => overlays.newNote({ recordId: ids[0] }) });
@@ -148,7 +150,7 @@ export function useRowActions(c: Collection, ctx: EvalCtx, onExport: (rows: Row[
   };
   const dialog = editing ? <BulkEdit c={c} rows={editing} onClose={() => setEditing(null)} /> : null;
   const enrol = (rows: Row[]) => overlays.enroll(recordIdsOf(rows));
-  return { menu, edit, addToList, email, enrol, remove: (rows) => { void remove(rows); }, canEdit, canDelete: c.recordLevel >= 2, canEmail, dialog };
+  return { menu, edit, addToList, email, enrol, remove: (rows) => { void remove(rows); }, canEdit, canDelete: c.recordLevel >= 2, canEmail, canEnrol, dialog };
 }
 
 /* ---------------- the bar ---------------- */
@@ -175,7 +177,7 @@ export function BulkBar({ c, count, rows, actions, onClear, total, loading, extr
       {actions.canEdit && btn("pen", "Edit", actions.edit)}
       {btn("layers", "Add to list", actions.addToList)}
       {actions.canEmail && btn("mail", "Email", actions.email)}
-      {actions.canEmail && btn("send", "Enrol", actions.enrol, "kct-bulkwide")}
+      {actions.canEnrol && btn("send", "Enrol", actions.enrol, "kct-bulkwide")}
       <button ref={more} type="button" className="kct-bulkbtn kct-bulkmore" aria-haspopup="menu" aria-expanded={open} onClick={() => take(() => setOpen(true))}><Icon name="more" size={14} sw={1.75} /><span>More</span></button>
       <span className="kct-bulksep" aria-hidden="true" />
       {actions.canDelete && <IconButton icon="trash" size="sm" className="kct-bulkwide" label={`Delete ${count.toLocaleString("en-GB")}`} tone="danger" onClick={() => take(actions.remove)} />}

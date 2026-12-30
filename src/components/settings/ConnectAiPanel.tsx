@@ -12,19 +12,20 @@ import { Button, Icon, Pill } from "../primitives";
 import { SetGroup, SetNote, SetRow } from "../integrations/settingsBits";
 import { copyText } from "../rituals/shared";
 import { apiBaseUrl } from "../../lib/apiKeys";
+import { isNative } from "../../lib/native";
 import { isSupabaseConfigured } from "../../lib/supabase";
 import { cursorInstallLink, listConnectedApps, MCP_COPY, MCP_RESOURCE, McpNotReady, revokeConnectedApp, type ConnectedApp } from "../../lib/mcpOAuth";
 import { fmtKeyDate, fmtLastUsed } from "./DevelopersPanel";
 import "./developers.css";
 
 type Tab = "claude" | "chatgpt" | "cursor" | "claude-code" | "code";
-const TABS: { id: Tab; label: string }[] = [
+const TABS = ([
   { id: "claude", label: "Claude" },
   { id: "chatgpt", label: "ChatGPT" },
   { id: "cursor", label: "Cursor" },
   { id: "claude-code", label: "Claude Code" },
   { id: "code", label: "Your own code" },
-];
+] as { id: Tab; label: string }[]).filter((t) => !isNative() || t.id === "claude" || t.id === "chatgpt"); // (the rest are set up on a computer)
 
 /** A block of text to copy: a command or an example. */
 function CopyBlock({ text, label }: { text: string; label: string }) {

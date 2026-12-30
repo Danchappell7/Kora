@@ -9,6 +9,7 @@ import { AiMark, Button, EmptyState, Icon, IconButton, Vellum } from "../../../c
 import { useToast } from "../../../components/Toast";
 import { useBackCloses } from "../../../lib/backCloses";
 import { aiOff } from "../../data/backend";
+import { emailHere } from "../email/mayConnect";
 import { useCrm, useSide } from "../../data/store";
 import { MemberChip, Menu, RecordChip, RelTime, Skeleton } from "../../kit";
 import { go } from "../../router";
@@ -85,7 +86,7 @@ export function RecordMeetings({ record, canWrite, onOpenRecord }: { record: Crm
   if (list.state === "loading" && !list.items.length) return <Skeleton rows={4} />;
   const log = () => overlays.logActivity({ recordIds: [record.id], kind: "meeting" });
   if (!days.length && list.done) {
-    const connect = crm.functions && !crm.mailboxes.some((m) => m.userId === crm.me.id);
+    const connect = crm.functions && emailHere(crm) && !crm.mailboxes.some((m) => m.userId === crm.me.id);
     return <EmptyState size="sm" art="calendar" title="No meetings yet" body={canWrite ? (connect ? "Meetings with these people show here once a calendar is connected. You can log one yourself too." : "Meetings from your team's calendars show here. Log one that wasn't in a calendar.") : "Meetings with these people show here."}
       action={canWrite || connect ? <span className="kcr-btns">{canWrite && <Button size="sm" variant={connect ? "secondary" : "primary"} icon="plus" onClick={log}>Log a meeting</Button>}{connect && <Button size="sm" onClick={() => go({ page: "settings", section: "email" })}>Connect email and calendar</Button>}</span> : undefined} />;
   }

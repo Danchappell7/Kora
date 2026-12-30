@@ -7,6 +7,7 @@ import type { IconName } from "../../data/types";
 import type { CrmObject } from "../../../supabase/functions/_shared/crm/types";
 import { isNative } from "../../lib/native";
 import type { Crm, CrmRoute } from "../contracts";
+import { emailHere } from "../views/email/mayConnect";
 
 export interface Place { id: string; label: string; icon: IconName; route: CrmRoute; g?: string; words: string; /** only where this is on */ when?(crm: Pick<Crm, "campaigns">): boolean }
 
@@ -26,8 +27,9 @@ export const PLACES: Place[] = [
   { id: "settings", label: "Settings", icon: "settings", route: { page: "settings", section: "general" }, g: ",", words: "settings preferences configure" },
 ];
 
+type Has = Pick<Crm, "campaigns"> & Partial<Pick<Crm, "backend" | "mailboxes" | "me">>;
 /** The pages this workspace has. */
-export const placesFor = (crm: Pick<Crm, "campaigns">): Place[] => PLACES.filter((p) => !p.when || p.when(crm));
+export const placesFor = (crm: Has): Place[] => PLACES.filter((p) => (!p.when || p.when(crm)) && ((p.id !== "emails" && p.id !== "sequences") || emailHere(crm)));
 
 /** Settings' sections, for ⌘K. */
 export const SETTINGS: { section: Extract<CrmRoute, { page: "settings" }>["section"]; label: string; words: string; adminOnly?: boolean }[] = [
@@ -44,7 +46,7 @@ export const SETTINGS: { section: Extract<CrmRoute, { page: "settings" }>["secti
 export const OBJECT_KEYS: Record<string, string> = { c: "companies", p: "people", d: "deals" };
 
 /** Where g then `key` goes, in this workspace. */
-export function goKey(key: string, crm: Pick<Crm, "campaigns"> & { objects: Pick<CrmObject, "slug" | "enabled">[] }): CrmRoute | "kanbo" | undefined {
+export function goKey(key: string, crm: Has & { objects: Pick<CrmObject, "slug" | "enabled">[] }): CrmRoute | "kanbo" | undefined {
   const k = key.toLowerCase();
   if (k === "k") return "kanbo";
   const slug = OBJECT_KEYS[k];
@@ -149,7 +151,7 @@ export const KEYS: KeyGroup[] = [
   ] },
 ];
 /** …with the pages that only some workspaces have, in their place. */
-export function keysFor(crm: Pick<Crm, "campaigns">): KeyGroup[] {
+export function keysFor(crm: Has): KeyGroup[] {
   const usual = goRows(PLACES.filter((p) => !p.when)).length;
   return KEYS.map((g) => (g.group === "Go to" ? { ...g, rows: [...goRows(placesFor(crm)), ...g.rows.slice(usual)] } : g));
 }

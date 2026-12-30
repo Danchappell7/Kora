@@ -4476,7 +4476,7 @@ export default function App() {
   });
   // the company domain is a site admin's setting (Personal's list only); update days need 0053
   // (a team's rollout list is for a workspace being set up, and its update day needs 0053: useRollout says)
-  const setupHidden = useMemo<SetupItemId[]>(() => [...(adminByFlag ? [] : ["add_domain" as const]), ...rollout.setupHidden], [adminByFlag, rollout.setupHidden]);
+  const setupHidden = useMemo<SetupItemId[]>(() => [...(adminByFlag && !isNative() ? [] : ["add_domain" as const]), ...rollout.setupHidden], [adminByFlag, rollout.setupHidden]);
   const setupOpts = { hidden: setupHidden, personal: workspace === null, workspaceId: workspace };
   const showSetup = useShowSetupChecklist(tourRole, onboarding, setupFacts, setupOpts);
   // dismissed before it was finished: Help offers it back

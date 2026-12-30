@@ -13,6 +13,7 @@ import { CrmPage, Menu, ObjectIcon, OptionPill, RecordPicker, Skeleton } from ".
 import { useCrm, useLookups, useNow, useRows, useSide } from "../../data/store";
 import { go } from "../../router";
 import { useBeside, useOverlays } from "../../shell/overlays";
+import { emailHere } from "../email/mayConnect";
 import { rememberSiblings } from "../record/siblings";
 import { BoardView, type BoardHandle } from "./BoardView";
 import { intoPanel, onRow } from "./beside";
@@ -243,7 +244,7 @@ function Collection({ crm, object, list, viewId }: { crm: Crm; object: CrmObject
   };
 
   // people and companies can arrive by themselves, once there's a mailbox to read them from
-  const byEmail = !list && canAdd && crm.functions && (object.slug === "people" || object.slug === "companies") && !crm.mailboxes.some((m) => m.userId === crm.me.id);
+  const byEmail = !list && canAdd && crm.functions && emailHere(crm) && (object.slug === "people" || object.slug === "companies") && !crm.mailboxes.some((m) => m.userId === crm.me.id);
   const nothing = !rows.length, noMatch = !nothing && !shown.length && (filters > 0 || !!find.trim());
   // how many are left, said once the typing (or the filter) has settled, for whoever can't see the rows go
   const narrowed = countFinished(config.filter, ctx) > 0, question = JSON.stringify([find.trim(), narrowed && config.filter]);

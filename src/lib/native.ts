@@ -81,6 +81,9 @@ let realOpen: typeof window.open | null = null;
 /** In the phone's own browser, or whichever app the address belongs to. */
 export function openOutside(url: string): void { (realOpen ?? window.open.bind(window))(url, "_blank", "noopener"); }
 
+/** The phone's own mail app, with a new email to these people. */
+export function writeTo(to: string[], subject = ""): void { load(`mailto:${[...new Set(to)].map(encodeURI).join(",")}${subject && `?subject=${encodeURIComponent(subject)}`}`); }
+
 /** An empty window is null on an iPhone, and on Android it is the app itself: writing a report into it would replace Kanbo.
  *  So in the app it's always null, our own pages open in place, and everything else opens outside. */
 function guardWindows(): void {

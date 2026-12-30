@@ -11,6 +11,7 @@ import type { ThemeChoice } from "../../lib/crmTheme";
 import type { Crm, CrmRoute } from "../contracts";
 import { openKanboSettings } from "./leave";
 import type { ActionTarget, ShellOverlays } from "./overlays";
+import { emailHere } from "../views/email/mayConnect";
 import { listsFor, mayResearch, objectsFor, placesFor, SETTINGS, writableObjects } from "./nav";
 
 export interface Command {
@@ -68,7 +69,7 @@ export function buildCommands(d: CommandDeps): Command[] {
     add("here", "task", "New task", "tasks", () => ov.newTask({ recordIds: ids }), { hint: "T", words: "follow up to do reminder" });
     add("here", "call", "Log a call", "phone", () => ov.logCall({ recordIds: ids }), { words: "phone meeting activity" });
     add("here", "list", "Add to a list…", "list", () => ov.addToList(ids, object.id), { hint: "E", words: "pipeline" });
-    if (object.slug === "people") add("here", "enroll", "Add to a sequence…", "send", () => ov.enroll(ids), { words: "enrol outreach" });
+    if (object.slug === "people" && emailHere(crm)) add("here", "enroll", "Add to a sequence…", "send", () => ov.enroll(ids), { words: "enrol outreach" });
     if (crm.workflows.some((w) => w.enabled && (w.published?.trigger.type === "record_action" || w.published?.trigger.type === "entry_action"))) {
       add("here", "workflow", "Run a workflow…", "zap", () => ov.runWorkflow({ recordIds: ids, ...(t.entryIds.length ? { entryIds: t.entryIds } : {}), src }), { words: "automation" });
     }
@@ -101,7 +102,7 @@ export function buildCommands(d: CommandDeps): Command[] {
   for (const b of crm.dashboards) add("go", `go-d-${b.id}`, b.name, "chart", () => d.go({ page: "reports", id: b.id }), { words: "dashboard report", crumb: "Reports" });
   for (const s of crm.sequences) add("go", `go-s-${s.id}`, s.name, "send", () => d.go({ page: "sequences", id: s.id }), { words: "sequence", crumb: "Sequences" });
   for (const w of crm.workflows) add("go", `go-w-${w.id}`, w.name, "zap", () => d.go({ page: "workflows", id: w.id }), { words: "workflow", crumb: "Workflows" });
-  for (const s of SETTINGS) add("go", `go-set-${s.section}`, s.label, "settings", () => d.go({ page: "settings", section: s.section }), { words: `settings ${s.words}`, crumb: "Settings" });
+  for (const s of SETTINGS) if (s.section !== "email" || emailHere(crm)) add("go", `go-set-${s.section}`, s.label, "settings", () => d.go({ page: "settings", section: s.section }), { words: `settings ${s.words}`, crumb: "Settings" });
 
   /* ---- make ---- */
   const here = d.route.page === "object" || d.route.page === "record" ? d.route.slug : null;
