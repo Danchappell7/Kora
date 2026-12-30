@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: app-pictures
+  group: app-pictures-${{ github.sha }}
 
 env:
   FORCE_COLOR: "0"
@@ -64,7 +64,7 @@ jobs:
           { npm install --no-audit --no-fund && { [ -d ios ] || npx cap add ios; } && npx cap sync ios; } > ../out/ios-setup.txt 2>&1
           cp package-lock.json ../out/
           rsync -a --exclude public --exclude build ios ../out/project/
-          cp node_modules/@capacitor/ios/Capacitor/Capacitor/assets/native-bridge.js ../out/project/
+          find node_modules/@capacitor/ios node_modules/@capacitor/android -name native-bridge.js -exec cp {} ../out/project/ \;
       - name: Build
         run: |
           set -o pipefail
@@ -149,4 +149,7 @@ jobs:
           cd out && find . -name .git -prune -o -type f -size +20M -delete
           echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
           git init -q -b app-results && git add -A -f && git -c user.name="Kanbo app" -c user.email="actions@users.noreply.github.com" commit -q -m "Run ${{ github.run_number }}"
+          # an older run that finishes late leaves a newer one's results alone
+          last=$(curl -s "https://api.github.com/repos/${{ github.repository }}/commits/app-results" -H "authorization: Bearer ${{ github.token }}" | jq -r '.commit.message // ""' | grep -oE '[0-9]+$' || echo 0)
+          [ "${last:-0}" -le "${{ github.run_number }}" ] || { echo "run $last is newer"; exit 0; }
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" app-results
