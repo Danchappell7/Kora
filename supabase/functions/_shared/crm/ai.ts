@@ -298,7 +298,7 @@ export interface WebSource { title: string; url: string }
 /** a day, a day the other way round, or two years: numbers and dashes, but nobody's phone */
 const DATES = /^(?:(?:19|20)\d\d[-.\s]\d{1,2}[-.\s]\d{1,2}|\d{1,2}[-.\s]\d{1,2}[-.\s](?:19|20)\d\d|(?:19|20)\d\d\s*-\s*(?:19|20)\d\d)$/;
 /** Email addresses and phone numbers, taken out of a question before it leaves. */
-export const withoutContacts = (s: string): string => s.replace(/[^\s@<>()"',;]+@[^\s@<>()"',;]+/g, "").replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (x) => (DATES.test(x) ? x : "")).replace(/\s{2,}/g, " ").trim();
+export const withoutContacts = (s: string): string => s.replace(/[^\s@<>()",;]+@[^\s@<>()"',;]+/g, "").replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (x) => (DATES.test(x) ? x : "")).replace(/\s{2,}/g, " ").trim();
 const NOTHING = "NOT FOUND";
 /** Look something up on the web. What goes out is a public name, a web address and a typed question, and nothing else: never pass it anything from a
  *  record. Null when there was no answer with a source to show for it. The caller counts it against the day. */

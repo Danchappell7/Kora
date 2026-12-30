@@ -13,8 +13,8 @@ import type { Sb } from "./serverDb.ts";
 import type { Attribute, Id } from "./types.ts";
 
 export const hasPglite = existsSync(pglitePath());
-/** The live database's migrations, plus Mail and the CRM. */
-export const crmDatabase = (): Promise<Pg> => freshDatabase(migrationFiles().filter((f) => f.slice(0, 4) <= "0050" || f.startsWith("0061") || f.startsWith("0062")));
+/** The live database's migrations, plus Mail, the CRM and Campaigns, whose triggers sit on the CRM's own tables. */
+export const crmDatabase = (): Promise<Pg> => freshDatabase(migrationFiles().filter((f) => f.slice(0, 4) <= "0050" || f.startsWith("0061") || f.startsWith("0062") || f.startsWith("0063")));
 
 type Any = any;
 const lit = (v: unknown): string => {
@@ -204,7 +204,7 @@ export class World {
   pass(ms: number) { this.time += ms; }
   box(address: string): FakeMailbox { const b = new FakeMailbox(address, `token-${++tokens}`); this.boxes.set(b.token, b); return b; }
   fetch = (async (input: Any, init: Any = {}) => {
-    const url = new URL(String(input)), body = init.body && typeof init.body === "string" ? safeJson(init.body) : null;
+    const url = new URL(String(input)), sent = init.body?.text ? await init.body.text() : init.body, body = sent && typeof sent === "string" ? safeJson(sent) : null;
     const headers = new Headers(init.headers ?? {});
     this.requests.push(`${init.method ?? "GET"} ${url.origin}${url.pathname}`);
     const reply = (status: number, b: unknown, type = "application/json") => new Response(typeof b === "string" ? b : JSON.stringify(b), { status, headers: { "Content-Type": type } });

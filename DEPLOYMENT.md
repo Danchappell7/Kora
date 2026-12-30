@@ -1417,6 +1417,287 @@ there are no new secrets. Everything is in
 
 ---
 
+### Step 25: Campaigns (database update 0063)
+
+Newsletters and offers to thousands of people at once, in the CRM at
+<https://www.kanbo.co.uk/crm/campaigns>: import contacts with what they agreed to,
+design an email, choose who gets it, send it or pick a time, and see who opened it.
+The emails go out through Amazon's email service (SES). **Nobody sees Campaigns, and
+nothing is sent, until you switch it on for their workspace in step 8.** Three things
+before that do touch the rest of Kanbo: the bigger database just below, step 2, which
+also renews two functions you have already, and step 6, which also starts the CRM's
+own every-minute job. Keep to this order, because each step needs the one before it.
+
+**What you need first**
+
+- **An Amazon (AWS) account that may send to anybody.** Sign in, open
+  <https://eu-west-2.console.aws.amazon.com/ses/home?region=eu-west-2>, and check
+  that the top right says **Europe (London)**. Then:
+  - **Get set up** › **Request production access** › **Marketing**. Until Amazon
+    says yes, a new account can only send to test addresses. The first answer
+    comes within four days, and you can't change what you wrote before that. You
+    can do the steps below while you wait.
+  - If Amazon asks for a domain of yours on the way, give it `kanbo.co.uk`, and not
+    the one you'll send from in step 9: Kanbo turns down a domain that was set up at
+    Amazon by hand.
+  - **Pricing plan** › **Cancel plan**, if it names a plan. New accounts start on
+    one that costs more, and Kanbo doesn't need it.
+  - Once Amazon has said yes, ask for 100,000 emails a day: open
+    <https://eu-west-2.console.aws.amazon.com/servicequotas/home/services/ses/quotas>,
+    choose **Sending quota**, and ask for an increase.
+- **A second domain, only for the links in the emails.** Then a newsletter that
+  spam filters dislike can't harm kanbo.co.uk. Buy it where you bought
+  kanbo.co.uk, and switch on auto-renew: if it runs out, every link in every email
+  already sent stops working, **Unsubscribe** too. Below it's called `example.com`.
+- **A bigger database.** Open
+  <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/settings/infrastructure>
+  and choose **Small** as the compute size. All of Kanbo is away for about two
+  minutes, so pick a quiet moment. The restart also starts the CRM's every-minute
+  job (step 6 says what that does), so do it on the same day as the steps.
+- **Supabase's Spend Cap off**, at <https://supabase.com/dashboard/org/_/billing>.
+  With it on, nothing more can be saved anywhere in Kanbo once the database has
+  filled 8 GB. Supabase can't warn you about costs, so put a reminder in your
+  calendar to look at <https://supabase.com/dashboard/org/_/usage> once a month.
+
+**The steps**
+
+1. **Run the database update.** First check that the website's new version is
+   there: <https://www.kanbo.co.uk/admin#campaigns> has a **Campaigns** panel that
+   says "It isn't set up yet, and nobody can see it." If there's no such panel,
+   stop here, because the new version isn't live yet. Then paste this into
+   Terminal. It fetches the new files and copies the update, and it shows nothing
+   when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0063-0063_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>,
+   paste, press **Run**. If Supabase asks "Potential issue detected", press
+   **Run this query**. You get one row: `0063` **true**, `not true` **none**.
+   - `canceling statement due to lock timeout` or `deadlock detected`: somebody
+     was saving at that moment, and nothing has changed. Wait a minute and run it
+     again.
+   - `Run 0062 (the CRM) first.`: do Step 24 first.
+   - Anything else: send me what it says. It's safe to run again.
+2. **Deploy four functions.** Two are new: `campaigns` sends the emails, and
+   `campaign-events` answers the links in them and hears from Amazon which ones
+   bounced. Two you have already, `crm` and `mail`: their new versions make sure that
+   an email somebody writes in Kanbo never goes twice when the line to Google drops
+   halfway. Have your Supabase token ready: if you haven't kept one, make it at
+   <https://supabase.com/dashboard/account/tokens> (**Generate new token**; if it
+   asks what for: Kora › Danchappell7's Project › Edge Functions, read and write;
+   copy it). Then paste this into Terminal. It asks for the token (nothing shows
+   while you paste it; never paste it into a chat):
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && { [ -f supabase/functions/campaigns/index.ts ] && [ -f supabase/functions/campaign-events/index.ts ] || { echo "The new code isn't in this folder yet. Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy campaigns --no-verify-jwt --project-ref $R --use-api && supabase functions deploy campaign-events --no-verify-jwt --project-ref $R --use-api && supabase functions deploy crm --no-verify-jwt --project-ref $R --use-api && supabase functions deploy mail --no-verify-jwt --project-ref $R --use-api && echo "All four are in. Now look at the address below."; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+   It ends with **All four are in**. If it stops before that, run it again. Then open
+   <https://www.kanbo.co.uk/e/ping>. The page has one word on it: **Kanbo**. If you see
+   Kanbo's own website instead, its new version isn't live yet. If you see anything
+   else, paste the command again.
+3. **Give the links their own address.** It's your second domain with `go.` in
+   front of it.
+   1. Open <https://vercel.com/danchappell7-gmailcoms-projects/kora/settings/domains>
+      › **Add Existing** (or **Add Domain**) › type `go.example.com`, with your own
+      domain after `go.` › leave it on **Production**, with no redirect › add it.
+   2. Vercel shows you a record: a type (CNAME), a name (`go`) and a value. Add it
+      where you bought the domain. At GoDaddy that's
+      <https://dcc.godaddy.com/control/portfolio> › the new domain › **DNS** ›
+      **Add New Record**.
+   3. Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/functions/secrets>
+      › **Add new secret** › name `CAMPAIGN_LINK_HOST`, value `go.example.com`
+      (yours, without `https://`) › **Save**.
+   4. Open `https://go.example.com/e/ping` (yours). It says **Kanbo**. If it
+      doesn't open, the record hasn't been found yet: that takes minutes, sometimes
+      a few hours. Without `/e/ping` the address goes to www.kanbo.co.uk, and
+      that's right.
+
+   From now on keep three things in Vercel switched off, because each of them stops
+   the Unsubscribe button in people's mail apps: **Attack Mode** and **Bot
+   Protection** (both under **Firewall**), and **Pause production deployments** (in
+   your team's **Settings** › **Billing** › **Spend Management**).
+4. **Let Amazon make Kanbo's key.** One file does it all.
+   1. At <https://www.kanbo.co.uk/admin#campaigns> press **Copy** beside "Where
+      Amazon sends its news". There's a secret in that address, so keep it to
+      yourself.
+   2. Open <https://eu-west-2.console.aws.amazon.com/cloudformation/home?region=eu-west-2#/stacks/create>.
+      The top right says **Europe (London)**. If it doesn't, choose it there.
+   3. **Choose an existing template** › **Upload a template file** › **Choose
+      file**. In the window that opens press Cmd+Shift+G, paste
+      `~/Downloads/kora-app/supabase/deploy/campaigns_amazon.yaml`, press Enter ›
+      **Open** › **Next**.
+   4. Stack name: `kanbo-campaigns`. **EventsAddress**: paste the address you
+      copied. **KeyNumber**: leave it at 1. **Next**.
+   5. At the bottom, tick the box that says it may create IAM resources (that's
+      the key) › **Next** › **Submit**.
+
+   After a minute or two it says **CREATE_COMPLETE**, in green. If it goes red,
+   nothing is left half made: the **Events** tab says why, on the first red line.
+   Delete the stack, put that right, and start again. "Unable to get mapping for
+   ChooseLondonTopRight" means that it wasn't started in London.
+5. **Put the key into Supabase.** On the same page open **Outputs** › the link
+   beside **TheKey** › the one whose name starts with `KeyForKanbo` › **Retrieve
+   secret value**. It shows two names, each with a value. Add both at
+   <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/functions/secrets>,
+   under the same names, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` ›
+   **Save**. Copy them straight from one page to the other, never into a chat or
+   an email: whoever has them can send email as Kanbo. Nothing has to be deployed
+   again. Now press **Check again** in `/admin`: "Amazon's key works" is green.
+
+   If somebody may have seen the key, open the stack again › **Update** › **Use
+   existing template** › make **KeyNumber** one higher, and do this step again
+   straight away. The old key stops at once.
+6. **Start the every-minute job.** Without it nothing goes out by itself. **The
+   same paste starts the CRM's own job, kanbo-crm, if it isn't running yet** (Step
+   24.2). From then on the CRM reads email and sends what's due by itself, day and
+   night, and that includes what has been waiting. If you don't want that yet, stop
+   here.
+
+   ```bash
+   pbcopy < ~/Downloads/kora-app/supabase/schedules/campaigns.sql
+   ```
+
+   Paste it into <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>
+   and press **Run**. It says **Success. No rows returned**. (`Run 0063 (Campaigns)
+   first.` means that step 1 isn't in.) Two minutes later open
+   <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/integrations/cron/jobs>:
+   **kanbo-campaigns** and **kanbo-crm** are both in the list, and when you click
+   one there's a new line every minute. If **kanbo-campaigns** isn't there, do Steps
+   5a and 5c, then this one again.
+7. **Try everything.** In `/admin`, under **Campaigns**, press **Try everything**.
+   It takes up to two minutes. These four turn green: "Amazon's key works",
+   "Amazon lets us write to everybody" (only after Amazon's yes), "What Kanbo needs
+   at Amazon is there" and "The address for links answers". A line that isn't green
+   says what to do. Two things can't be right yet, and that's fine: "Amazon tells
+   us what bounces" waits for step 9, and until step 8 the panel says that the
+   every-minute job has never run, even though step 6 is done.
+8. **Switch it on for your own workspace first.** In the same panel, under
+   **Everybody else**, press **Turn it on** beside your workspace. Fill in "Emails a
+   month the price includes". "Where the month stops" fills itself in, a fifth more, and
+   you can change it: nothing more goes out after that until the next month, so a
+   mistake can't run up a bill at Amazon. Press **Turn it on**. The owners and admins
+   there now have **Campaigns** in the CRM's menu (if it isn't there, reload the page).
+   Two minutes later "Going out" says that the job has just run.
+9. **Add the domain it sends from.** In that workspace open
+   <https://www.kanbo.co.uk/crm/campaigns/settings> › **Sending domains** › **Add a
+   domain** › type `hello@news.kanbo.co.uk` › **Get its records**. Add each of them
+   at GoDaddy, as in Step 21.3: in **Name** only the part before `.kanbo.co.uk`. The
+   page looks again by itself, and says **Ready** within minutes, or sometimes a few
+   hours. Don't use `send.kanbo.co.uk` or `reply.kanbo.co.uk`, which belong to
+   Resend. If Kanbo says that the domain is already set up somewhere else, and you
+   set it up at Amazon by hand, delete it there under **Identities** and add it here
+   again.
+10. **Try everything again.** Now `/admin` says **Everything works**. Then send
+    yourself one: add a brand in the same Settings, press **New campaign**, design
+    it, and choose **Send a test**. Look at it on your phone and press every link.
+    **Unsubscribe** opens a page that says the link is from a test email and that
+    nothing changes.
+11. **Then a customer.** Do step 8 for their workspace, with the numbers you've
+    agreed. Their owner or an admin does step 9 with the address their newsletters
+    already come from, and **Copy it all for whoever looks after it** makes the
+    message for the person who runs their website. "Before the first campaign" in
+    their Settings lists the rest. It matters most that they import everybody who has
+    unsubscribed before: Kanbo won't send until they have, or say that nobody ever
+    has. A new domain starts at 1,000 emails a day, and that grows by itself on
+    every good day. Only if it has already sent more than that from somewhere else,
+    raise it in `/admin`, with **Daily limit** beside the domain.
+
+**What can go wrong without a sound**
+
+| What happens | Where you see it |
+|---|---|
+| The every-minute job stops, so nothing goes out by itself | At the top of every Campaigns page; in `/admin`, under "Going out" and in **System status** |
+| Amazon's news about bounces doesn't reach Kanbo | "Amazon tells us what bounces", when you press **Try everything**. A big campaign also stops by itself after the first 1,000 people, says "We can't see what's bouncing", and you get an email |
+| Something in Vercel blocks the links, or their domain has run out | "The address for links answers" in `/admin`. Nobody can send a new campaign until it's right |
+| One of a brand's DNS records is taken out, often by whoever makes a new website | Kanbo looks once a day. It stops sending from that domain, and emails the owners and admins there |
+| Amazon stops our account, or its daily limit is used up | You get an email, and "Going out" says until when nothing goes out |
+| A campaign stops by itself: too many bounces or spam reports, or the month is used up | Whoever scheduled it gets an email, and so do the owners and admins there. When only you can let it go on, you get one too. It's also on its own page, and in `/admin` under that workspace |
+| Amazon's Essentials plan is on, which costs more | "Amazon's key works" in `/admin` names the plan |
+| The database has filled 8 GB with the Spend Cap on | Nothing in Kanbo tells you before it happens. So keep the Spend Cap off |
+
+**After Supabase has been down**, check that nobody's unsubscribe was lost. Kanbo
+keeps trying for almost two minutes, and then only writes it in its log, which
+Supabase keeps for seven days.
+
+1. Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/functions/campaign-events/logs>,
+   choose the time it was down, and search for `AN UNSUBSCRIBE WAS NEVER SAVED`. If
+   it finds nothing, you're done.
+2. Each line it finds ends with two numbers, like `(campaign 12, contact 3456)`. For
+   each line, run this in the SQL editor with its own two numbers. Doing it twice
+   does no harm.
+
+   ```sql
+   select public.mkt_svc_unsubscribe(12, 3456, 'one_click');
+   ```
+
+**When something needs a hand.** Each of these is run in the SQL editor, with the
+workspace's own id in place of `THE-ID`. This finds it:
+
+```sql
+select id, name from public.workspaces order by name;
+```
+
+- **Somebody misuses a customer's login.** Turn Campaigns off for that workspace in
+  `/admin` first: suspending the person, or taking them out of the workspace, doesn't
+  stop what they've already scheduled. Then stop the links in what has gone out from
+  there in the last seven days. A link that was pressed in the last few minutes may
+  work once more, and **Unsubscribe** goes on working.
+
+  ```sql
+  update public.mkt_links set off_at = now() where off_at is null and campaign_id in (
+    select id from public.mkt_campaigns
+    where workspace_id = 'THE-ID' and started_at > now() - interval '7 days');
+  ```
+
+- **Two of a customer's campaigns stopped for bounces or spam reports in a week, and
+  they've put it right.** Nothing more of theirs can go for seven days. If one of the
+  two is still stopped, press **Let it go on** in `/admin`. If both are over, this lets
+  the next one go. Keep the line with `status` in it: without that, their drafts would
+  never be stopped for bad addresses again.
+
+  ```sql
+  update public.mkt_campaigns set let_go = 2
+  where workspace_id = 'THE-ID' and let_go < 2
+    and status in ('sent', 'cancelled')
+    and finished_at > now() - interval '7 days';
+  ```
+
+- **A customer can't add their own domain, because somebody else typed it in and never
+  proved it.** Make sure whose it is, then run this with the domain in place of
+  `news.acme.example`. After that delete it at Amazon, under **Identities**, and the
+  right customer can add it.
+
+  ```sql
+  update public.mkt_brands set domain_id = null, from_email = null
+  where domain_id in (select id from public.mkt_domains where domain = 'news.acme.example');
+  update public.mkt_domains set workspace_id = null where domain = 'news.acme.example';
+  ```
+
+- **A workspace has closed.** Its pictures stay in Supabase › **Storage** ›
+  `campaign-images`, in the folder named after its id, until you delete that folder.
+
+**To switch off:**
+
+- One workspace: `/admin` › **Campaigns** › **Change** beside it › **Turn it off**,
+  twice. Nothing goes out any more, not even what's scheduled or on its way. Their
+  people, campaigns and results stay, and the links in what they've sent go on
+  working. A campaign that was half sent carries on when you turn it back on, and
+  nobody can stop it while it's off. So if it shouldn't go on, somebody there
+  presses **Stop for good** on its own page before you turn it off.
+- Everybody at once, or when `/admin` won't open (SQL editor):
+  `update public.mkt_settings set enabled = false;` Later, turn each one back on in
+  `/admin`.
+- Full removal, **only if no real campaign has ever gone out**:
+  `pbcopy < ~/Downloads/kora-app/supabase/rollback/0063_campaigns_undo.sql`, paste,
+  **Run**. It deletes everything in Campaigns (to keep the people, press **Download**
+  in **Contacts** first), and every link in every email ever sent stops for good,
+  **Unsubscribe** too. To remove the CRM as well (Step 24.6), do this one first.
+
+---
+
 ## Reference
 
 ### Which functions check for a signed-in user
@@ -1437,6 +1718,8 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 | `public-form` | no | signed-out visitors to a public request form (token, honeypot and limits) |
 | `calendar` | no | Google/Microsoft redirect back without a JWT. Every other action checks the user itself |
 | `crm` | no | the signed-in app (it checks the person's own token and that they're on the workspace's team), pg_cron every minute with `x-cron-secret`, webhook addresses with a secret in them, and unsubscribe links (needs 0062) |
+| `campaigns` | no | the signed-in app and `/admin` (it checks the person's own token and what they may do there), pg_cron every minute with `x-cron-secret`, and another system that brings people in, with a key of its own (`kmk_…`, checked against its SHA-256) (needs 0063) |
+| `campaign-events` | no | whoever gets a campaign: every link in it comes here through `/e/` (`vercel.json`), signed, and so does a mail app's own Unsubscribe button. Also Amazon's bounces and spam reports, checked by a secret address, the topic and Amazon's signature (needs 0063) |
 | `stripe-webhook` | no | Stripe, checked by signature |
 | `metrics` | no | an external dashboard with `METRICS_TOKEN` |
 | `slack-app` | no | Slack (the Kanbo Slack app), checked by the app's signing secret; acts only for linked people, as them, under RLS (needs 0049) |

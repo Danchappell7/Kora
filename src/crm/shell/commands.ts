@@ -10,7 +10,7 @@ import type { CrmThemeChoice } from "../../lib/crmTheme";
 import type { Crm, CrmRoute } from "../contracts";
 import { openKanboSettings } from "./leave";
 import type { ActionTarget, ShellOverlays } from "./overlays";
-import { listsFor, objectsFor, PLACES, SETTINGS, writableObjects } from "./nav";
+import { listsFor, objectsFor, placesFor, SETTINGS, writableObjects } from "./nav";
 
 export interface Command {
   id: string; label: string; words: string; group: "here" | "go" | "create" | "do";
@@ -89,7 +89,7 @@ export function buildCommands(d: CommandDeps): Command[] {
   }
 
   /* ---- go ---- */
-  for (const p of PLACES) add("go", `go-${p.id}`, p.label, p.icon, () => d.go(p.route), { words: p.words, ...(p.g ? { hint: `G ${p.g.toUpperCase()}` } : {}) });
+  for (const p of placesFor(crm)) add("go", `go-${p.id}`, p.label, p.icon, () => d.go(p.route), { words: p.words, ...(p.g ? { hint: `G ${p.g.toUpperCase()}` } : {}) });
   for (const o of objectsFor(crm)) add("go", `go-o-${o.id}`, o.plural, o.icon as IconName, () => d.go({ page: "object", slug: o.slug }), { words: `${o.singular} records`, colour: o.color });
   for (const l of listsFor(crm)) add("go", `go-l-${l.id}`, l.name, l.icon as IconName, () => d.go({ page: "list", id: l.id }), { words: "list pipeline", colour: l.color, crumb: "Lists" });
   for (const v of crm.views) {
@@ -110,6 +110,7 @@ export function buildCommands(d: CommandDeps): Command[] {
   add("create", "new-task", "New task", "tasks", () => ov.newTask(), { words: "add create to do", hint: "T" });
   add("create", "new-note", "New note", "notes", () => ov.newNote(), { words: "add create write", hint: "N" });
   add("create", "new-email", "Write an email", "mail", () => ov.compose(), { words: "new compose send", hint: "C" });
+  if (crm.campaigns) add("create", "new-campaign", "New campaign", "megaphone", () => d.go({ page: "campaigns", id: "new" }), { words: "add create marketing newsletter bulk email send" });
   add("create", "new-call", "Log a call", "phone", () => ov.logCall(), { words: "add phone meeting" });
   add("create", "new-list", "New list", "list", () => ov.newList(), { words: "add create pipeline" });
   if (writableObjects(crm).length) add("create", "import", "Import a CSV", "layers", () => d.go({ page: "import" }), { words: "upload spreadsheet excel csv" });

@@ -1,0 +1,236 @@
+# KANBO: what Campaigns needs at Amazon, in one file.
+#
+# It makes everything in one go: the key that Kanbo sends with, which can send email and look after the domains it's sent
+# from, and nothing else; and the way Amazon tells Kanbo which emails bounced or were reported as spam.
+# Nothing is sent, and no customer can see anything, until a workspace is given Campaigns in Kanbo.
+#
+# WHO RUNS IT: somebody who can sign in to our Amazon account (AWS) as its owner or an administrator. Once. Five minutes.
+#
+# BEFORE IT: Kanbo's database update 0063 and its two functions, campaigns and campaign-events, have to be in place.
+# While this file runs, Amazon writes to one of them to ask "is this you?", and it has to be there to say yes.
+#
+# HOW, in Amazon's own pages:
+#
+#   1. Sign in to AWS and open
+#        https://eu-west-2.console.aws.amazon.com/cloudformation/home?region=eu-west-2#/stacks/create
+#      At the top right it says "Europe (London)". If it says anywhere else, choose London there.
+#   2. Choose "Choose an existing template", then "Upload a template file", then "Choose file", and pick this file. Next.
+#   3. Stack name: kanbo-campaigns
+#      EventsAddress: in Kanbo, open /admin, then Campaigns, and press Copy beside "Where Amazon sends its news". Paste it.
+#      KeyNumber: leave it at 1. Next.
+#   4. At the bottom, tick the box that says CloudFormation may create IAM resources (that's the key). Next, then Submit.
+#   5. Wait for CREATE_COMPLETE, in green. It takes a minute or two; the round arrow looks again.
+#   6. Open the tab "Outputs" and click the link beside TheKey. In the list, open the one whose name starts with
+#      KeyForKanbo, and press "Retrieve secret value". It shows two lines, SES_ACCESS_KEY_ID and SES_SECRET_ACCESS_KEY.
+#   7. Put both in Supabase, under those same two names, and press Save:
+#        https://supabase.com/dashboard/project/_/functions/secrets
+#      Copy them straight from one page to the other. Don't email them or put them in a chat: whoever has them can send as us.
+#   8. Back in Kanbo, /admin, Campaigns, press "Try everything".
+#
+# OR IN ONE PASTE, if you'd rather. Open https://eu-west-2.console.aws.amazon.com/cloudshell/home?region=eu-west-2 , put the
+# events address between the quotes, and paste these four lines, without the # that each starts with here. It ends with
+# "Successfully created/updated stack - kanbo-campaigns". Then go on from step 6: the stack is in
+# https://eu-west-2.console.aws.amazon.com/cloudformation/home?region=eu-west-2
+#
+#   curl -fsSO https://raw.githubusercontent.com/Danchappell7/Kora/main/supabase/deploy/campaigns_amazon.yaml &&
+#   aws cloudformation deploy --region eu-west-2 --stack-name kanbo-campaigns --template-file campaigns_amazon.yaml \
+#     --capabilities CAPABILITY_IAM --parameter-overrides EventsAddress="PASTE THE EVENTS ADDRESS HERE"
+#
+# IF IT GOES RED: nothing is left half made. The tab "Events" says why, on the first red line. Delete the stack, put that
+# right, and start again. "Unable to get mapping for ChooseLondonTopRight" means that it was started in another region.
+#
+# WHAT IT CAN'T DO, and you have to ask for in Amazon SES itself (https://eu-west-2.console.aws.amazon.com/ses/home?region=eu-west-2):
+# production access ("Get set up"), without which Amazon only sends to test addresses, and a daily limit that's big enough.
+#
+# LATER:
+#   A new key, because the old one may have been seen: open the stack, Update, "Use existing template", and make KeyNumber one
+#   higher. The old key stops at once, so do steps 6 and 7 again straight away: until then nothing is sent, and nothing is lost.
+#   The events address has changed: the same way, with the new address.
+#   Deleting the stack: Kanbo can't send any more, and it no longer hears what bounced. The brands' domains stay.
+#
+# WHAT IT COSTS: about 40 US cents a month, for keeping the key safe. The emails are extra, by the thousand.
+#
+# (Plain letters only in this file: Amazon turns curly quotes and dashes into question marks.)
+
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Kanbo Campaigns. The key that Kanbo sends email with, and how it hears about bounces and spam reports.
+
+Parameters:
+  EventsAddress:
+    Type: String
+    Description: 'In Kanbo, open /admin, then Campaigns, and press Copy beside "Where Amazon sends its news". Paste it here.'
+    AllowedPattern: '^https://[a-z0-9.-]+/functions/v1/campaign-events/sns/[A-Za-z0-9_-]{20,200}$'
+    ConstraintDescription: 'It starts with https:// and ends with /campaign-events/sns/ and a long code, with no space before or after it. Copy it from Kanbo again.'
+  KeyNumber:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    Description: Leave it at 1. Only to get a new key later, make it one higher than it was.
+
+Mappings:
+  # Kanbo sends from London, so all of this has to be made there. Started anywhere else, Amazon finds no line for that place
+  # in this list, says so with the list's name, and makes nothing.
+  ChooseLondonTopRight:
+    eu-west-2:
+      Region: eu-west-2
+
+Resources:
+
+  # ---- How Amazon tells Kanbo what happened to an email ----
+
+  # Not encrypted with a key of our own: there's nothing secret in it, and Amazon's email service couldn't write to it.
+  News:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: kanbo-campaigns-events          # Kanbo listens to no other name (_shared/campaigns/sns.ts)
+      SignatureVersion: "2"
+
+  # Only Amazon's email service may write to it, and only about Kanbo's email, in this account.
+  WhoMayWriteNews:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref News
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ses.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref News
+            Condition:
+              StringEquals:
+                AWS:SourceAccount: !Ref AWS::AccountId
+                AWS:SourceArn: !Sub
+                  - arn:aws:ses:${Region}:${AWS::AccountId}:configuration-set/kanbo-campaigns
+                  - Region: !FindInMap [ChooseLondonTopRight, !Ref "AWS::Region", Region]
+
+  NewsToKanbo:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref News
+      Protocol: https
+      Endpoint: !Ref EventsAddress
+      RawMessageDelivery: false                  # raw messages aren't signed, and Kanbo believes nothing that isn't
+      # If Kanbo doesn't answer, Amazon asks again for the best part of an hour (it allows no more than one), at most ten times a second.
+      DeliveryPolicy:
+        healthyRetryPolicy:
+          numRetries: 30
+          numNoDelayRetries: 0
+          numMinDelayRetries: 3
+          minDelayTarget: 5
+          maxDelayTarget: 120
+          numMaxDelayRetries: 17
+          backoffFunction: exponential
+        throttlePolicy:
+          maxReceivesPerSecond: 10
+
+  # What Kanbo puts on every email it sends, so that Amazon knows to tell us about it. It has no rules of its own about who
+  # Amazon refuses to write to: they'd win over each customer's own list, and one customer's bounces would count for another.
+  Emails:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: kanbo-campaigns                      # Kanbo sends with no other name (_shared/campaigns/ses.ts)
+
+  TellKanbo:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: WhoMayWriteNews                   # Amazon tries to write to it before it says yes to this
+    Properties:
+      ConfigurationSetName: !Ref Emails
+      EventDestination:
+        Name: sns
+        Enabled: true
+        MatchingEventTypes:
+          - BOUNCE
+          - COMPLAINT
+          - REJECT
+          - RENDERING_FAILURE
+        SnsDestination:
+          TopicARN: !Ref News
+
+  # ---- The key that Kanbo sends with ----
+
+  # Everything Kanbo asks Amazon for, and nothing more. It can't read an email, raise a limit, make another user, or touch
+  # anything else in this account. (A test holds this list against what Kanbo really asks for: _shared/campaigns/ses.test.ts)
+  WhatKanboMayDo:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Kanbo Campaigns - send email, and look after the domains it is sent from.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: Send
+            Effect: Allow
+            Action:
+              - ses:SendBulkEmail
+              - ses:SendBulkTemplatedEmail       # the same call: Amazon asks for both
+            Resource:
+              - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/kanbo-campaigns
+          # Kanbo counts opens and clicks itself, so it tells Amazon with each send to leave the links alone. Off is all it may say.
+          - Sid: LeaveTheLinksAlone
+            Effect: Allow
+            Action: ses:ApplyTrackingConfigurationOverrides
+            Resource: "*"
+            Condition:
+              StringEquals:
+                ses:OpenTrackingEnabled: DISABLED
+                ses:ClickTrackingEnabled: DISABLED
+          - Sid: SeeHowItIsGoing
+            Effect: Allow
+            Action: ses:GetAccount
+            Resource: "*"
+          - Sid: SeeThatThisFileWasRun
+            Effect: Allow
+            Action: ses:GetConfigurationSetEventDestinations
+            Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/kanbo-campaigns
+          - Sid: Domains
+            Effect: Allow
+            Action:
+              - ses:CreateEmailIdentity
+              - ses:GetEmailIdentity
+              - ses:DeleteEmailIdentity
+              - ses:PutEmailIdentityDkimSigningAttributes
+              - ses:PutEmailIdentityFeedbackAttributes
+              - ses:PutEmailIdentityMailFromAttributes
+            Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+          # A "tenant" is one customer's own corner: its own good name, and its own list of who bounced. Somebody comes off that
+          # list when they have asked for the emails again themselves, or an admin there says that their address works after all.
+          - Sid: KeepCustomersApart
+            Effect: Allow
+            Action:
+              - ses:CreateTenant
+              - ses:GetTenant
+              - ses:CreateTenantResourceAssociation
+              - ses:DeleteTenantResourceAssociation
+              - ses:DeleteSuppressedDestination
+            Resource:
+              - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:tenant/*
+              - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/kanbo-campaigns
+
+  # Can't sign in to Amazon's pages: it has no password, only the key.
+  Kanbo:
+    Type: AWS::IAM::User
+    Properties:
+      ManagedPolicyArns:
+        - !Ref WhatKanboMayDo
+
+  KanbosKey:
+    Type: AWS::IAM::AccessKey
+    Properties:
+      UserName: !Ref Kanbo
+      Serial: !Ref KeyNumber
+
+  # Kept where only somebody signed in to this account can read it. It's never shown on the stack's own pages.
+  KeyForKanbo:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: Kanbo Campaigns. Put both in Supabase, Edge Functions, Secrets, under the same names.
+      SecretString: !Sub '{"SES_ACCESS_KEY_ID":"${KanbosKey}","SES_SECRET_ACCESS_KEY":"${KanbosKey.SecretAccessKey}"}'
+
+Outputs:
+  TheKey:
+    Description: Click the link, open the one that starts with KeyForKanbo, and press "Retrieve secret value". Put its two lines in Supabase, under the same names.
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/secretsmanager/listsecrets?region=${AWS::Region}

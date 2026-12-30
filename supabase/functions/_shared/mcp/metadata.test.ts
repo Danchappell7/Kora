@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The discovery documents, the hosting rules in vercel.json, and the things that
 // have to stay the same in more than one file.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -10,7 +10,8 @@ import {
 
 const root = process.cwd();
 const read = (p: string) => readFileSync(join(root, p), "utf8");
-const vercel = JSON.parse(read("vercel.json")) as { rewrites: { source: string; destination: string }[]; headers: { source: string; headers: { key: string; value: string }[] }[] };
+type OnHost = { type: string; value: string }[];
+const vercel = JSON.parse(read("vercel.json")) as { redirects: { source: string; destination: string; permanent: boolean; has: OnHost; missing: OnHost }[]; rewrites: { source: string; destination: string }[]; headers: { source: string; headers: { key: string; value: string }[] }[] };
 const FN = "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/mcp";
 
 describe("discovery documents", () => {
@@ -109,6 +110,54 @@ describe("vercel.json", () => {
   });
 });
 
+describe("vercel.json: where the links in campaign emails lead (/e/)", () => {
+  const TOKEN = "16-21i3v9-V5g446wgoMQ64DtmFXgM8kkV", EVENTS = "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/campaign-events/", APP = "/index.html", HOME = "https://www.kanbo.co.uk";
+  /** What Vercel does: redirects first, when the host fits, then the first rewrite. (Its own converter, 54.14.5, gives these same expressions.) */
+  const fits = (source: string, path: string) => new RegExp(`^${source.replace(/:\w+(?=\()/g, "")}$`).exec(path);
+  const lead = (host: string, path: string, locks: ("has" | "missing")[] = ["has", "missing"]) => {
+    for (const r of vercel.redirects) {
+      const is = (c: { value: string }) => new RegExp(c.value).test(host);
+      if (fits(r.source, path) && (!locks.includes("has") || r.has.every(is)) && (!locks.includes("missing") || !r.missing.some(is))) return `away to ${r.destination}`;
+    }
+    const at = vercel.rewrites.find((r) => fits(r.source, path));
+    return at ? at.destination.replace(/:path/, fits(at.source, path)![1] ?? "") : "404";
+  };
+  const OURS = ["www.kanbo.co.uk", "kanbo.co.uk", "kanbo-git-main-team.vercel.app", "kanbo-abc123.vercel.app", "localhost:3000", "localhost", "127.0.0.1:5190"], LINKS = ["links.example", "kanbo-links.example", "links.kanbo.co.uk", "www.kanbo.co.uk.evil.example", "xkanbo.co.uk", "vercel.app.example"];
+
+  it("is the function on every host, so a link domain works the moment it's added, in the region the database is in", () => {
+    for (const host of [...OURS, ...LINKS]) for (const path of [`o/${TOKEN}.gif`, `c/${TOKEN}/3`, `u/${TOKEN}`, `u/${TOKEN}/`, "who", "choose", "ping", "sns/abc"]) expect(lead(host, `/e/${path}`), `${host} ${path}`).toBe(`${EVENTS}${path}?forceFunctionRegion=eu-west-1`);
+  });
+
+  it("the app and everything else stay where they were on Kanbo's own hosts", () => {
+    for (const host of OURS) {
+      for (const path of ["/", "/today", "/unsubscribe", "/f/abc", "/email", "/events/1", "/e", "/ex/1"]) expect(lead(host, path), `${host}${path}`).toBe(APP);
+      expect(lead(host, "/mcp")).toBe(FN);
+    }
+  });
+
+  // one mistake here and the app sends everybody round in circles: two conditions, and either alone keeps it on the air
+  it("nothing can send www or the bare domain away, even if one of the two conditions isn't understood", () => {
+    for (const host of ["www.kanbo.co.uk", "kanbo.co.uk"]) for (const path of ["/", "/today", "/mcp", "/assets/a.js"]) for (const lock of ["has", "missing"] as const) expect(lead(host, path, [lock]), `${host}${path}`).not.toContain("away");
+    for (const c of [...vercel.redirects[0].has, ...vercel.redirects[0].missing]) expect(c, "the whole host, however it's compared").toMatchObject({ type: "host", value: expect.stringMatching(/^\^.*\$$/) });
+  });
+
+  it("a domain that's only for links shows nothing but links: the rest is Kanbo's own site, for now and not for ever", () => {
+    for (const host of LINKS) for (const path of ["/", "/today", "/unsubscribe", "/index.html", "/assets/a.js", "/mcp", "/e", "/email"]) expect(lead(host, path), `${host}${path}`).toBe(`away to ${HOME}`);
+    expect(lead("links.example", "/.well-known/acme-challenge/x")).toBe("404");      // Vercel's own, for the certificate
+    expect(vercel.redirects).toHaveLength(1);
+    expect(vercel.redirects[0].permanent).toBe(false);
+  });
+
+  it("is never kept by Vercel: a press it answered itself would never be counted", () => {
+    const rule = vercel.headers.find((h) => h.source === "/e/(.*)")!;
+    expect(rule.headers).toContainEqual({ key: "x-vercel-enable-rewrite-caching", value: "0" });
+  });
+
+  it("has no file in its way: a file wins over a rewrite", () => {
+    expect(existsSync(join(root, "public/e"))).toBe(false);
+  });
+});
+
 describe("the service worker", () => {
   const sw = read("public/sw.js");
   const line = /test\(url\.pathname\)\) return;/;
@@ -117,10 +166,10 @@ describe("the service worker", () => {
     expect(sw.indexOf("test(url.pathname)) return;")).toBeLessThan(sw.indexOf('req.mode === "navigate"'));
     const m = /if \((\/\^.*\/)\.test\(url\.pathname\)\) return;/.exec(sw);
     const re = new RegExp(m![1].slice(1, -1));
-    for (const p of ["/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server", "/oauth/register", "/oauth/token", "/oauth/revoke", "/oauth/prepare", "/oauth-metadata/authorization-server.json"]) {
+    for (const p of ["/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server", "/oauth/register", "/oauth/token", "/oauth/revoke", "/oauth/prepare", "/oauth-metadata/authorization-server.json", "/e/u/abc", "/e/who"]) {
       expect(re.test(p), p).toBe(true);
     }
-    for (const p of ["/oauth/authorize", "/today", "/mcpx", "/assets/index.js"]) expect(re.test(p), p).toBe(false);
+    for (const p of ["/oauth/authorize", "/today", "/mcpx", "/assets/index.js", "/email", "/ex/1", "/unsubscribe"]) expect(re.test(p), p).toBe(false);
   });
 });
 
@@ -178,6 +227,9 @@ describe("the PGlite harness", () => {
 describe("config.toml", () => {
   it("has the gateway's JWT check off for mcp: it checks its own bearers", () => {
     expect(read("supabase/config.toml")).toMatch(/\[functions\.mcp\]\nverify_jwt = false/);
+  });
+  it("and for both of Campaigns': mail apps and Amazon carry no JWT, and take a 401 for an answer", () => {
+    for (const fn of ["campaigns", "campaign-events"]) expect(read("supabase/config.toml").split(`[functions.${fn}]\n`)[1], fn).toMatch(/^verify_jwt = false\n/);
   });
 });
 

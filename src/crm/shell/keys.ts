@@ -60,7 +60,7 @@ export function useShellKeys(deps: KeyDeps): void {
       if (e.key === "Escape") { if (document.querySelector('[role="menu"],[role="listbox"]')) return; ov.closePeek(); return; }
       if (g > Date.now()) {
         g = 0;
-        const to = goKey(e.key, crm.objects);
+        const to = goKey(e.key, crm);
         if (!to) return;
         e.preventDefault();
         if (to === "kanbo") leave(); else go(to);

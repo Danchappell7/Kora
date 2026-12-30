@@ -142,3 +142,16 @@ verify_jwt = false
 # by their signature. None of the last three carries a Supabase JWT
 [functions.crm]
 verify_jwt = false
+
+# 0063: Campaigns. The function checks each caller itself: the app's requests by
+# the person's own token, the every-minute job by the x-cron-secret header
+# (CRON_SECRET), another system's door by its own secret
+[functions.campaigns]
+verify_jwt = false
+
+# 0063: where every link in a campaign's emails leads (/e/ in vercel.json), and
+# Amazon's bounces and spam reports. Links carry their own signature, Amazon's
+# messages theirs. Never turn this on: a mail app's unsubscribe button and
+# Amazon would get a 401, and neither tries again
+[functions.campaign-events]
+verify_jwt = false

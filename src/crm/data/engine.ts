@@ -991,8 +991,10 @@ export class CrmEngine {
     p.then((data) => {
       if (seq !== s.seq) return;
       s.busy = false; s.at = Date.now(); s.error = null;
-      if (s.has && s.snap.state === "ready" && same(s.data, data)) return;
-      s.data = data; s.has = true; s.snap = { data, state: "ready", error: null };
+      const still = s.has && same(s.data, data);
+      if (still && s.snap.state === "ready" && !s.snap.error) return;
+      if (!still) s.data = data;
+      s.has = true; s.snap = { data: s.data, state: "ready", error: null };
       this.emitSide(s);
     }, (e: unknown) => {
       if (seq !== s.seq) return;

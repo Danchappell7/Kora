@@ -16,6 +16,7 @@ export interface Source {
   encoding: Encoding; delimiter: Delimiter;
   rows: string[][]; /** each row's number in the file */ nums: number[];
   /** an Excel file: its sheets, and the one being read */ sheets?: string[]; sheet?: number;
+  /** the sheets Excel hides (not read), and the numbers of the rows it hides (which are) */ unseen?: string[]; hidden?: ReadonlySet<number>;
   /** the file had more rows than an object can hold */ cut: boolean;
   /** nobody said what the rows are: Kanbo worked it out from the file */ guessed?: boolean;
   /** what the rows look like they are, when that isn't where they're going */ looksLike?: { objectId: Id; listId: Id | null };
@@ -39,11 +40,11 @@ async function parsed(s: Pick<Source, "name" | "size" | "bytes" | "text" | "enco
   return { ...s, delimiter, rows, nums, cut, header: headerRow(rows) };
 }
 async function workbook(s: Pick<Source, "name" | "size">, bytes: Uint8Array, sheet: number | null, opts: Opts): Promise<Source> {
-  const { sheets, at, rows, nums, cut } = await readXlsx(bytes, { ...opts, sheet, maxRows: MAX_ROWS + 11 });
+  const { sheets, unseen, at, rows, nums, hidden, cut } = await readXlsx(bytes, { ...opts, sheet, maxRows: MAX_ROWS + 11 });
   if (!rows.length) throw new Error(sheets.length > 1 && sheet !== null ? `There's nothing on the sheet “${sheets[at]}”.` : "There's nothing in that file. Choose one with a row for each record.");
   // only a CSV's cells carry a guard against formulas: one typed here ('=1) is really that, so guard it before the guard comes off
   for (const r of rows) for (let c = 0; c < r.length; c++) if (r[c].charCodeAt(0) === 39) r[c] = guardCell(r[c]);
-  return { name: s.name, size: s.size, bytes, text: "", encoding: "utf-8", delimiter: ",", rows, nums, sheets, sheet: at, cut, header: headerRow(rows) };
+  return { name: s.name, size: s.size, bytes, text: "", encoding: "utf-8", delimiter: ",", rows, nums, sheets, sheet: at, unseen, hidden, cut, header: headerRow(rows) };
 }
 export const otherSheet = (s: Source, sheet: number, opts: Opts = {}): Promise<Source> => workbook(s, s.bytes!, sheet, opts);
 export async function openFile(file: File, opts: Opts = {}): Promise<Source> {

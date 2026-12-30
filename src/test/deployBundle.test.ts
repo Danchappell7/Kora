@@ -9,6 +9,8 @@ import m0058 from "../../supabase/migrations/0058_project_access.sql?raw";
 import upTo57 from "../../supabase/deploy/0051-0057_one_paste.sql?raw";
 import upTo58 from "../../supabase/deploy/0051-0058_one_paste.sql?raw";
 import crm from "../../supabase/deploy/crm_one_paste.sql?raw";
+import campaigns from "../../supabase/deploy/0063-0063_one_paste.sql?raw";
+import clock from "../../supabase/schedules/campaigns.sql?raw";
 import doc from "../../DEPLOYMENT.md?raw";
 import config from "../../supabase/config.toml?raw";
 
@@ -64,12 +66,40 @@ describe("supabase/deploy one-paste bundles", () => {
     };
     const names = Object.keys(code).map((f) => /functions\/([a-z-]+)\/index\.ts$/.exec(f)?.[1]).filter((f): f is string => !!f);
     const knows = names.filter((f) => [...parts(`../../supabase/functions/${f}/index.ts`)].some((p) => /\bcrm_/.test(code[p])))
-      .filter((f) => !f.startsWith("email-"));                      // (Email in Kanbo's two are first deployed by its own step, 21)
+      .filter((f) => !/^(email|campaign)/.test(f));                 // (Email in Kanbo's two and Campaigns' two are first deployed by steps of their own)
     expect(knows.length).toBeGreaterThan(5);
     const step = doc.slice(doc.indexOf("\n### Step 24:")).split("\n---")[0], done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)];
     expect(done.map((m) => m[1]).sort()).toEqual(knows.sort());
     for (const [, f, open] of done) expect([f, !open]).toEqual([f, new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = true`).test(config)]);
     expect(step).toContain(`**Deploy ${["six", "seven", "eight", "nine", "ten"][done.length - 6]} functions**`);
+  });
+
+  // Campaigns: the database first, then its two functions, and its every-minute job last and by itself.
+  // (A change to pg_cron's list makes it read every job again, and it isn't taken back when the rest of a paste fails.)
+  it("Campaigns' paste is 0063 alone, made from today's file, and its every-minute job is a paste of its own", () => {
+    expect(campaigns === bundle("0063", "0063"), "run: node scripts/bundle-migrations.mjs 0063 0063").toBe(true);
+    expect(campaigns).toContain("-- >>>>>>>>>> 0063_campaigns.sql");
+    expect(campaigns.trimEnd().endsWith(`) m) as "not true";`)).toBe(true);
+    expect(/^\s*(begin|commit|rollback)\s*;/im.test(campaigns)).toBe(false);
+    expect(campaigns.length).toBeLessThan(900_000);
+    expect(campaigns).not.toMatch(/cron\.(un)?schedule\(/);
+    expect(clock).toContain("cron.schedule('kanbo-campaigns', '* * * * *', 'select public.mkt_svc_clock_tick()')");
+    expect(campaigns).toContain("functions/v1/campaigns?action=tick");
+    expect(verifySelect(clock, "campaigns.sql")).toContain("as every_minute_job");
+  });
+
+  it("Campaigns' two functions are open to whoever isn't signed in, because Amazon, the job and the people who get the emails aren't", () => {
+    const there = Object.keys(import.meta.glob("../../supabase/functions/campaign*/index.ts", { query: "?raw", import: "default" }));
+    expect(there.map((f) => f.split("/").slice(-2)[0]).sort()).toEqual(["campaign-events", "campaigns"]);
+    for (const f of ["campaigns", "campaign-events"]) expect(config, f).toMatch(new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = false`));
+  });
+  // (crm and mail send people's own email: what they're built from was changed so that a line that drops halfway never sends one twice)
+  it("Campaigns' step pastes the database first and the job last, and deploys its two functions open, and the two that send people's own email again", () => {
+    const step = /\n### Step \d+: [^\n]*Campaigns[\s\S]*?(?=\n### Step |\n## |\n---|$)/.exec(doc)?.[0] ?? "", at = (what: string) => { const i = step.indexOf(what); expect(i, what).toBeGreaterThan(0); return i; };
+    const paste = at("pbcopy < ~/Downloads/kora-app/supabase/deploy/0063-0063_one_paste.sql"), job = at("pbcopy < ~/Downloads/kora-app/supabase/schedules/campaigns.sql");
+    const all = ["campaigns", "campaign-events", "crm", "mail"], done = all.map((f) => at(`supabase functions deploy ${f} --no-verify-jwt`));
+    expect(paste).toBeLessThan(Math.min(...done)); expect(Math.max(...done)).toBeLessThan(job);
+    for (const f of all) expect(config, f).toMatch(new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = false`));
   });
 
   it("a VERIFY select ends at its semicolon, so notes written after it (as in 0058) don't break the final check", () => {

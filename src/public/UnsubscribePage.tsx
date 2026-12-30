@@ -5,12 +5,14 @@
    unsubscribe anyone, then says it's done. The address is shown when the
    link carries it, so a forwarded email doesn't surprise the wrong person.
    Talks to the `crm` function only: POST ?action=unsubscribe { token }.
+   /unsubscribe?m=<token> is a campaign's link: EmailChoices, at the end here.
    ============================================================ */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { KanboLogo } from "../components/primitives/KanboLogo";
 import { Icon } from "../components/primitives/Icon";
 import { Button } from "../components/primitives/kit";
 import { applyPublicTheme } from "../lib/publicPage";
+import { EmailChoices } from "./EmailChoices";
 import "./unsubscribe.css";
 
 type State = "ask" | "sending" | "done" | "offline" | "failed" | "bad";
@@ -93,4 +95,9 @@ export function UnsubscribePage({ token = unsubscribeToken(window.location.searc
     </div>
   );
 }
-export default UnsubscribePage;
+
+/** What main.tsx shows at /unsubscribe: the page of whichever link they pressed. */
+export default function Unsubscribe() {
+  const m = new URLSearchParams(window.location.search).get("m");
+  return m === null || unsubscribeToken(window.location.search) ? <UnsubscribePage /> : <EmailChoices token={m.trim()} />;
+}

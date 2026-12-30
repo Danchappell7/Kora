@@ -13,6 +13,7 @@ import { supabase } from "../../lib/supabase";
 import { CrmError, newUuid, NoteChanged, WorkflowChanged, type AskReply, type Boot, type CrmBackend, type LiveEvent, type ThreadMessage, type UpsertResult } from "./backend";
 import { CrmFunction } from "./remoteFunction";
 import { cantReach, COLS, fromRow, fromRows, isLost, toError, toRow, withOwn, type Table } from "./remoteRows";
+import { remoteCampaigns, SENDING_NOT_READY } from "./remoteCampaigns";
 import { remoteWave3 } from "./remoteWave3";
 import type { Everything } from "./wave3";
 import { recordsNamed, withBody, withNames } from "./noteText";
@@ -49,6 +50,7 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
   if (!client) throw new Error("Supabase isn't configured.");
   const db: SupabaseClient = client;
   const fn = new CrmFunction(db, () => tell({ type: "schema" }));
+  const campaignsFn = new CrmFunction(db, undefined, "campaigns", SENDING_NOT_READY);
   let ws: Id | null = null, me: Id | null = null, token: string | null = null;
   const started = new Set<Id>();
   // a deletion arrives as an id alone: these say where it was
@@ -60,6 +62,8 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
   let pumpSoon: () => void = () => {};
   /** did the `crm` function answer, the last time it was asked? null: nobody knows yet */
   let extrasThere: boolean | null = null;
+  /** workspace → is Campaigns on there, the last time that could be read */
+  const campaignsIn = new Map<Id, boolean>();
   let automated = false; // is any workflow switched on? (if not, a change has nothing to set off)
 
   const here = (): Id => { if (!ws) throw new CrmError("NOT_READY", "Open a workspace first."); return ws; };
@@ -268,30 +272,44 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
     const uid = me;
     if (!started.has(workspaceId)) { await read(() => db.rpc("crm_start", { p_ws: workspaceId })); started.add(workspaceId); }
     const mine = (q: Query) => q.eq("workspace_id", workspaceId);
+    // (whole: whether Campaigns is on is marked on them, and a database from before 0063 has no such column to ask for by name)
+    const setup = read<Model[]>(() => from("crm_settings").select("*").eq("workspace_id", workspaceId));
     // email and AI are extras: slow to wake, they don't hold up the companies. When they do answer, the app looks again.
     // Only the first opening waits for them at all: every change to the setup reads all this again, and goes by the last answer.
     const extras = fn.ready();
     void extras.then((yes) => { const said = extrasThere; extrasThere = yes; if (yes && said === false) tell({ type: "schema" }); });
-    const [members, settings, objects, attributes, lists, shown, rules, favorites, dashboards, sequences, workflows, mailboxes, own, unread, functions] = await Promise.all([
-      membersOf(workspaceId),
-      read<object[]>(() => from("crm_settings").select(`${cols("crm_settings")},tasks_project_id`).eq("workspace_id", workspaceId)),
+    const [members, settings, objects, attributes, lists, shown, rules, favorites, dashboards, sequences, workflows, mailboxes, own, unread, functions, campaigns] = await Promise.all([
+      membersOf(workspaceId), setup,
       all<CrmObject>("crm_objects", mine), all<Attribute>("crm_attributes", mine), all<CrmList>("crm_lists", mine), all<CrmView>("crm_views", mine), all<Rule>("crm_rules", mine),
       all<Favorite>("crm_favorites", (q) => mine(q).eq("user_id", uid)), all<Dashboard>("crm_dashboards", mine), all<Sequence>("crm_sequences", mine), all<Workflow>("crm_workflows", mine),
       all<CrmMailbox>("crm_mailboxes", mine), read<object[]>(() => db.rpc("crm_my_mailboxes", { p_ws: workspaceId })),
       unreadCount(workspaceId, uid),
       extrasThere ?? Promise.race([extras, wait(READY_MS).then(() => extrasThere ??= false)]),
+      setup.then(([row]) => campaignsOn(workspaceId, row?.campaigns)),
     ]);
     const self = members.find((m) => m.id === uid);
     if (!self || self.role === "guest" || !settings[0]) throw new CrmError("CRM_FORBIDDEN", "The CRM is for the team in this workspace, not for guests.");
     automated = functions && workflows.some((w) => w.enabled && w.published);
-    const { tasks_project_id: project, ...setup } = settings[0] as { tasks_project_id?: Id | null };
-    taskProjects = new Set([project, ...workflows.flatMap((w) => Object.values(w.published?.blocks ?? {}).map((b) => b.config?.projectId))].filter(Boolean));
+    const row = settings[0], named = Object.fromEntries(cols("crm_settings").split(",").map((c) => [c, row[c]]));
+    taskProjects = new Set([row.tasks_project_id, ...workflows.flatMap((w) => Object.values(w.published?.blocks ?? {}).map((b) => b.config?.projectId))].filter(Boolean));
     const position = <T extends { position: number }>(xs: T[]) => xs.sort((a, b) => a.position - b.position);
     const newest = <T extends { createdAt: string }>(xs: T[]) => xs.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     return {
-      workspaceId, me: self, members, settings: fromRow<CrmSettings>(setup), objects: position(objects), attributes: position(attributes), lists: position(lists), views: position(shown), rules,
-      favorites: position(favorites), dashboards: position(dashboards), sequences: newest(sequences), workflows: newest(workflows), mailboxes: withOwn(mailboxes, own), unread: Number(unread ?? 0), functions, ai: functions && fn.ai,
+      workspaceId, me: self, members, settings: fromRow<CrmSettings>(named), objects: position(objects), attributes: position(attributes), lists: position(lists), views: position(shown), rules,
+      favorites: position(favorites), dashboards: position(dashboards), sequences: newest(sequences), workflows: newest(workflows), mailboxes: withOwn(mailboxes, own), unread: Number(unread ?? 0), functions, ai: functions && fn.ai, campaigns,
     };
+  }
+  /** Is Campaigns on here, and theirs to use? Only asked where the settings are marked (0063 keeps the mark): everywhere else, and in a database
+   *  from before it, nobody makes a request more. It's one more thing in the sidebar and no more, so whatever happens to the question (a slow
+   *  answer, none) the CRM opens: by the last answer, or without it. An answer that comes too late for this opening is told once it's there. */
+  async function campaignsOn(workspaceId: Id, marked: unknown): Promise<boolean> {
+    if (!marked) { campaignsIn.delete(workspaceId); return false; }
+    let late = false;
+    const last = () => campaignsIn.get(workspaceId) ?? false;
+    const asked = read<{ enabled: boolean }[] | null>(() => from("mkt_settings").select("enabled").eq("workspace_id", workspaceId))
+      .then((r) => r?.[0]?.enabled === true, last)
+      .then((on) => { const said = last(); campaignsIn.set(workspaceId, on); if (late && on !== said) tell({ type: "schema" }); return on; });
+    return Promise.race([asked, wait(READY_MS).then(() => { late = true; return last(); })]);
   }
 
   /* ------------------------------ everyone else's changes ------------------------------ */
@@ -462,6 +480,7 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
 
   const backend: CrmBackend = {
     ...remoteWave3({ db, here, me: () => me!, ask, read, rpc, call, put, drop, lasting: (path) => (closing() ? lasting("DELETE", path) : undefined), side, automation }),
+    ...remoteCampaigns({ db, here, read, rpc, call: (action, args) => campaignsFn.call(here(), action, args) }),
     kind: "supabase",
     async boot(workspaceId) {
       const b = await boot(workspaceId);

@@ -5,6 +5,7 @@
    and demo mode use it. Nothing is sent anywhere, and a reload starts
    afresh.
    ============================================================ */
+import type { Can } from "../../../supabase/functions/_shared/campaigns/types";
 import type {
   Attribute, Change, CrmCall, CrmComment, CrmEntry, CrmList, CrmMailbox, CrmNote, CrmObject, CrmRecord, CrmTask, Enrollment, CrmView, Dashboard, Favorite, Id, Interaction,
   Access, Member, OptOut, OutboxItem, RecordForm, Report, Rule, Sequence, SequenceSettings, ViewConfig, Workflow, WorkflowGraph,
@@ -21,6 +22,8 @@ import { emptySpace, newId, seedModel, type Space } from "./demoState";
 import { nameRank, nearness } from "./near";
 import { withBody, withNames } from "./noteText";
 import { addedBy, demoLog, demoProjects, demoWave3, isProtected, keepVersion, noted, wave3State, workflowLevel } from "./demoWave3";
+import { campaignsState, canCampaign, demoCampaigns, follow, workCampaigns, type CampaignsState } from "./demoCampaigns";
+import { buildSampleCampaigns } from "./demoCampaignsSample";
 import type { Everything } from "./wave3";
 
 export interface DemoOptions {
@@ -37,6 +40,8 @@ export interface DemoOptions {
   functions?: boolean;
   /** false: it's there, without a key for AI */
   ai?: boolean;
+  /** false: Campaigns isn't switched on · "write", "send": you're somebody who may only do that there (missing: on, and by your role) */
+  campaigns?: false | Can;
 }
 
 export interface DemoBackend extends CrmBackend {
@@ -115,7 +120,8 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend {
   const here = () => { if (!current) throw new CrmError("NOT_READY", "Open a workspace first."); return spaces.get(current)!; };
   const find = <T,>(m: Map<Id, T>, id: Id, what: string): T => { const x = m.get(id); if (!x) throw new CrmError("CRM_NOT_FOUND", `That ${what} isn't there any more.`); return x; };
   const must = (text: string | undefined, what: string, code: "CRM_REQUIRED" | "CRM_INVALID" = "CRM_REQUIRED"): string => { const t = (text ?? "").trim(); if (!t) throw new CrmError(code, `Give the ${what} a name.`); return t; };
-  const needFunctions = () => { if (opts.functions === false) throw new CrmError("NOT_READY", NEEDS_SETUP); };
+  const needFunctions = (words = NEEDS_SETUP) => { if (opts.functions === false) throw new CrmError("NOT_READY", words); };
+  const sampleCampaigns = (s: Space) => (opts.data !== "empty" && demoTeam(s.ws).sample ? (st: CampaignsState) => buildSampleCampaigns(s, st, clock()) : undefined);
   const emit = (e: LiveEvent) => emitTo(current!)(e);
   const schema = () => emit({ type: "schema" });
   /** A mailbox as this person gets it: what's its owner's business stays with them, but for the signature of one they may send from (0062, crm_my_mailboxes). */
@@ -171,7 +177,7 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend {
       dashboards: byPosition(s.dashboards.values()).filter((d) => accessible(d.access)), sequences: newest(s.sequences.values(), (q) => q.createdAt).filter((q) => accessible(q.access)),
       workflows: newest(s.workflows.values(), (w) => w.createdAt).filter((w) => workflowLevel(s, db, w) > 0),
       mailboxes: [...s.mailboxes.values()].map((b) => boxFor(b, me.id)),
-      unread: [...s.notices.values()].filter((n) => n.userId === me.id && !n.readAt).length, functions: opts.functions !== false, ai: opts.functions !== false && opts.ai !== false,
+      unread: [...s.notices.values()].filter((n) => n.userId === me.id && !n.readAt).length, functions: opts.functions !== false, ai: opts.functions !== false && opts.ai !== false, campaigns: !!canCampaign(s, campaignsState(s, sampleCampaigns(s)), opts.campaigns),
     });
     function accessible(a: { workspace: number; members: Record<Id, number> }) { return me.role === "owner" || me.role === "admin" || Math.max(a.workspace, a.members[me.id] ?? 0) > 0; }
   };
@@ -207,14 +213,18 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend {
     return o && (who === null ? o.access.workspace > 0 : db.level(o, who) > 0) ? r.name || "No name" : undefined;
   });
 
+  const wave3 = demoWave3({ here, emit, needFunctions, shown, visible: visibleRecords, called });
   const impl: CrmBackend = {
-    ...demoWave3({ here, emit, needFunctions, shown, visible: visibleRecords, called }),
+    ...wave3,
+    ...demoCampaigns({ here, fill: sampleCampaigns, as: () => opts.campaigns, needFunctions, clock }),
+    // (Campaigns looks at who's on that list as somebody comes off it, however briefly they were there: 0063's trigger)
+    async removeOptOut(email) { const { s } = here(), look = () => follow(s, campaignsState(s, sampleCampaigns(s))); look(); await wave3.removeOptOut(email); look(); },
     kind: "demo",
     async boot(ws) { return bootSync(ws); },
     subscribe(ws, cb) {
       const set = listeners.get(ws) ?? new Set();
       set.add(cb); listeners.set(ws, set);
-      if (!opts.quiet && !timer) timer = setInterval(() => { if (current) void spaces.get(current)?.auto.work(); }, 1200);
+      if (!opts.quiet && !timer) timer = setInterval(() => { const x = current && spaces.get(current); if (x) { void x.auto.work(); workCampaigns(x.s, clock(), 16); } }, 1200);
       return () => { set.delete(cb); if (![...listeners.values()].some((x) => x.size) && timer) { clearInterval(timer); timer = null; } };
     },
 
@@ -857,7 +867,7 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend {
       gate(m, { wait, reached });
       return { release, fail: (e: Error = lost()) => fail(e), reached: there };
     },
-    tick: async (aheadMs = 0) => { await here().auto.work(new Date(clock().getTime() + aheadMs)); },
+    tick: async (aheadMs = 0) => { const at = new Date(clock().getTime() + aheadMs); await here().auto.work(at); workCampaigns(here().s, at); },
     emitLive: (e: LiveEvent) => emit(e),
     opened: () => [...spaces.values()],
     recordByName: (name: string) => { const r = [...here().s.records.values()].find((x) => x.name === name); if (!r) throw new Error(`No demo record called “${name}”.`); return r; },

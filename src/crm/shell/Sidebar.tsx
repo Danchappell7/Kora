@@ -16,7 +16,7 @@ import { useCrm, useRecord, useRecordNames, useSide } from "../data/store";
 import { Menu, ObjectIcon, RecordAvatar } from "../kit";
 import { CrmLink, go, plainClick, useCrmRoute } from "../router";
 import { applyMoves, groupFavorites, moveFavorite, moveFolder, renameFolder, type FavMove } from "./favorites";
-import { isHere, listsFor, objectsFor, PLACES, writableObjects, type Place } from "./nav";
+import { isHere, listsFor, objectsFor, PLACES, placesFor, writableObjects, type Place } from "./nav";
 import { linkedTo, THEMES } from "./commands";
 import { leaveForKanbo, openKanboSettings } from "./leave";
 import { useOverlays } from "./overlays";
@@ -26,7 +26,8 @@ import { kanboHref, orderLists, placeList, startedKey, useListPrefs, usePutAway,
 import { useShell } from "./ShellContext";
 
 const place = (id: string): Place => PLACES.find((p) => p.id === id)!;
-const MAIN = ["home", "notifications", "tasks", "notes", "emails", "calls", "reports", "sequences", "workflows"].map(place);
+/** (these are at the foot) */
+const FOOT = new Set(["ask", "settings"]);
 
 const alt = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent) ? "⌥" : "Alt ";
 
@@ -44,6 +45,7 @@ export function useCreateMenu(): MenuItem[] {
     { id: "task", label: "Task", icon: "tasks", hint: "T", divider: true, onSelect: () => ov.newTask(about()) },
     { id: "note", label: "Note", icon: "notes", hint: "N", onSelect: () => { const ids = about().recordIds; ov.newNote(ids?.length === 1 ? { recordId: ids[0] } : {}); } },
     { id: "email", label: "Email", icon: "mail", hint: "C", onSelect: () => ov.compose(about()) },
+    ...(crm.campaigns ? [{ id: "campaign", label: "Campaign", icon: "megaphone", onSelect: () => go({ page: "campaigns", id: "new" }) }] : []),
     { id: "call", label: "Call", icon: "phone", onSelect: () => ov.logCall(about()) },
     { id: "list", label: "List", icon: "list", divider: true, onSelect: () => ov.newList() },
     { id: "import", label: "Import a CSV", icon: "layers", onSelect: () => go({ page: "import" }) },
@@ -143,7 +145,7 @@ export function Sidebar({ rail = false, onNavigate }: { rail?: boolean; /** the 
       </div>
 
       <nav ref={list} className="kcs-scroll" aria-label="CRM">
-        <div className="kcs-sec-body">{MAIN.map(row)}</div>
+        <div className="kcs-sec-body">{placesFor(crm).filter((p) => !FOOT.has(p.id)).map(row)}</div>
         {/* records and lists straight after the places: on a short window they'd be out of sight below favourites */}
         <Section id="records" title="Records" rail={rail}
           action={crm.isAdmin ? <Plus label="New object" onClick={() => { done(); ov.newObject(); }} /> : undefined}>

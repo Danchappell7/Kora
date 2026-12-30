@@ -21,19 +21,24 @@ import { closedMark } from "../views/record/noteMarks";
 const NIL = /[\u200b\ufeff]/g;
 const isChip = (n: Node | null | undefined): n is HTMLElement => n instanceof HTMLElement && n.dataset.token !== undefined;
 
+/** Between two paragraphs or a list's lines: how the code is laid out, and neither words nor a line. */
+const layout = (n: Text): boolean => !/[^ \t\r\n]/.test(n.data) && !!(n.previousSibling || n.nextSibling) && [n.previousSibling, n.nextSibling].every((x) => !x || /^(?:P|UL|OL|LI|BLOCKQUOTE)$/.test(x.nodeName));
+const textsOf = (root: Node): Text[] => { const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), out: Text[] = []; while (walk.nextNode()) out.push(walk.currentNode as Text); return out; };
+
 /** What the box holds, as an email may carry it, with chips as their {{tokens}}. */
 export function readRich(box: Node): string {
   const copy = box.cloneNode(true) as HTMLElement;
   copy.querySelectorAll<HTMLElement>("[data-token]").forEach((c) => c.replaceWith(c.dataset.token!));
+  // the box keeps a line begun with Shift+Enter as the bare character, which an email shows as a space
+  for (const n of textsOf(copy)) if (n.data.includes("\n")) n.replaceWith(...(layout(n) ? [] : n.data.split("\n").flatMap((x, i) => (i ? [document.createElement("br"), x] : [x]))));
   return cleanMailHtml(copy.innerHTML.replace(NIL, ""));
 }
 /** The other way: clean HTML as the box's own nodes, tokens as chips. */
 function nodesOf(html: string, chip: (token: string) => HTMLElement): DocumentFragment {
   const t = document.createElement("template");
   t.innerHTML = cleanMailHtml(html);
-  const walk = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT), texts: Text[] = [];
-  while (walk.nextNode()) texts.push(walk.currentNode as Text);
-  for (const n of texts) {
+  for (const n of textsOf(t.content)) {
+    if (layout(n)) { n.remove(); continue; }
     const parts = tokenParts(n.data);
     if (!parts.some((p) => p.token)) continue;
     const bits = parts.map((p): Node => (p.token ? chip(p.text) : document.createTextNode(p.text)));
@@ -264,7 +269,8 @@ export function RichField({ value, html, onChange, tokens, placeholder, label, r
     // an address over chosen words makes them the link
     if (href && r && !r.collapsed) { if (!run("createLink", href)) wrap(href); said(); return; }
     if (href) { const f = document.createDocumentFragment(), a = document.createElement("a"); a.href = href; a.textContent = text.trim(); f.append(a, "\u200b"); put(f); return; }
-    const html = rich ? cleanMailHtml(rich) : "", many = /\n/.test(text.trim());
+    // (where Word breaks a line of its code isn't a line of its words, unless the page it's from shows them as they're written)
+    const html = rich ? cleanMailHtml(/<pre\b|white-space:\s*(?:pre|break)/i.test(rich) ? rich : rich.replace(/[ \t\r\n]+/g, " ")) : "", many = /\n/.test(text.trim());
     const f = nodesOf(html || (many ? textToMailHtml(text) : escapeHtml(text)), make);
     // one line joins the line it's put in, rather than starting its own
     const only = f.childElementCount === 1 && f.firstElementChild?.tagName === "P" && f.childNodes.length === 1 ? f.firstElementChild : null;

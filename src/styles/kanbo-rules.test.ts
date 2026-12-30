@@ -149,6 +149,12 @@ describe("Paper & Navy", () => {
     expect(lifts).toEqual([]);
   });
 
+  it("a button's label has room for the feet of g, p and y where it hides the end of a long one, and stays where it was", () => {
+    const label = bodyOf(".kbtn-label");
+    expect(bodyOf(".kbtn")).toMatch(/font:[^;]*13px\/1 /);                                    // a line no taller than its letters
+    expect(label).toMatch(/overflow:\s*hidden/); expect(label).toMatch(/padding-block:\s*2px/); expect(label).toMatch(/margin-block:\s*-2px/);
+  });
+
   it("legacy buttons sized by inline padding land on the scale", () => {
     // (an :is() list holds commas, so match on the whole selector text)
     const sm = all.find(([sels]) => { const x = sels.join(","); return x.startsWith(".btn:is(") && x.includes('[style*="padding: 5px"]'); });

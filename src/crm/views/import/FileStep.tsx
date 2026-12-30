@@ -87,6 +87,7 @@ export function FileStep({ kind = "records", object, list, source, onSource, onN
   const part = carry && carry.imp.status !== "draft" ? carry.plan.through + 1 : 0;
   const again = useMemo(() => { if (!carry || !source || source.header >= source.rows.length) return null; const t = tableOf(source); return { same: printOf(t) === carry.plan.print, rows: t.rows.length, columns: t.headers.filter((h) => carry.plan.headers.some((x) => x.toLowerCase() === h.toLowerCase())).length }; }, [carry, source]);
   const rows = source ? Math.min(MAX_ROWS, source.rows.length - source.header - 1) : 0;
+  const unseen = source?.unseen ?? [], hidden = source?.hidden?.size ? source.nums.slice(source.header + 1).slice(0, rows).filter((n) => source.hidden!.has(n)).length : 0;
 
   return (
     <div className="kcx-form kcx-step">
@@ -139,6 +140,8 @@ export function FileStep({ kind = "records", object, list, source, onSource, onN
             {!source.sheets && <label className="kcx-mini-field"><span>Split at</span><select className="kfield" data-size="sm" value={source.delimiter} onChange={(e) => { void read((o) => reread(source, { delimiter: e.target.value as Delimiter }, o)); }}>{DELIMITERS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label>}
             <IconButton icon="x" size="sm" label="Choose another file" onClick={() => { onSource(null); setError(null); }} />
           </div>
+          {unseen.length > 0 && <Note tone="warn">Excel hides {unseen.length === 1 ? "a sheet" : count(unseen.length, "sheet")} in this workbook, {unseen.slice(0, 3).map((n) => `“${n}”`).join(", ")}{unseen.length > 3 ? " and more" : ""}, so Kanbo hasn't read {unseen.length === 1 ? "it" : "them"}. If there's anything on {unseen.length === 1 ? "it" : "one"} that you want, unhide it in Excel, save, and choose the file again.</Note>}
+          {hidden > 0 && <Note tone="warn">Excel hides {nf(hidden)} of these rows, because of a filter perhaps. {hidden === 1 ? "It's in the file all the same, so it'd come in too. If it shouldn't" : "They're in the file all the same, so they'd come in too. If they shouldn't"}, copy what you can see into a new file, and choose that.</Note>}
           {source.cut && <Note tone="warn">This file has more than {nf(MAX_ROWS)} rows. The first {nf(MAX_ROWS)} are here; split the rest into another file.</Note>}
           {again && carry && (again.same ? <Note><p>That's the one. {part ? `Kanbo carries on from row ${nf(part + 1)}.` : "Your choices are back."}</p></Note>
             : <Note tone="warn"><p>This isn't the file from last time: that one had {count(carry.plan.rows, "row")} and this has {nf(again.rows)}. {again.columns ? "Your choices still go to the columns with the same names." : "None of its columns have the same names, so you'd choose again."}{part ? " It starts from its first row, as a new import. Rows that are in already are matched, as you chose." : ""}</p></Note>)}

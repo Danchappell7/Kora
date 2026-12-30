@@ -18,6 +18,7 @@ const notes = chunk(() => import("../views/record/NotesPage"));
 const calls = chunk(() => import("../views/record/CallsPage"));
 const emails = chunk(() => import("../views/email/EmailsPage"));
 const sequences = chunk(() => import("../views/sequences/SequencesPage"));
+const campaigns = chunk(() => import("../views/campaigns/CampaignsPage"));
 const workflows = chunk(() => import("../views/workflows/WorkflowsPage"));
 const reports = chunk(() => import("../views/reports/ReportsPage"));
 const ask = chunk(() => import("../views/ask/AskPage"));
@@ -25,7 +26,7 @@ const settings = chunk(() => import("../views/settings/SettingsPage"));
 const importer = chunk(() => import("../views/import/ImportPage"));
 
 const CHUNK: Record<CrmRoute["page"], Chunk> = {
-  home, notifications, object: collection, list: collection, record, tasks, notes, calls, emails, sequences, workflows, reports, ask, settings, import: importer,
+  home, notifications, object: collection, list: collection, record, tasks, notes, calls, emails, campaigns, sequences, workflows, reports, ask, settings, import: importer,
 } as Record<CrmRoute["page"], Chunk>;
 
 const PAGES = {
@@ -38,6 +39,7 @@ const PAGES = {
   notes: lazyComponent(notes, (m) => m.NotesPage as PageOf<"notes">, "NotesPage"),
   calls: lazyComponent(calls, (m) => m.CallsPage as PageOf<"calls">, "CallsPage"),
   emails: lazyComponent(emails, (m) => m.EmailsPage as PageOf<"emails">, "EmailsPage"),
+  campaigns: lazyComponent(campaigns, (m) => m.CampaignsPage as PageOf<"campaigns">, "CampaignsPage"),
   sequences: lazyComponent(sequences, (m) => m.SequencesPage as PageOf<"sequences">, "SequencesPage"),
   workflows: lazyComponent(workflows, (m) => m.WorkflowsPage as PageOf<"workflows">, "WorkflowsPage"),
   reports: lazyComponent(reports, (m) => m.ReportsPage as PageOf<"reports">, "ReportsPage"),
@@ -62,6 +64,8 @@ export function placeKey(r: CrmRoute): string {
   const key = pageKey(r);
   switch (r.page) {
     case "reports": case "sequences": case "workflows": case "notes": case "calls": return r.id ? `${key}:${r.id}` : key;
+    // (what opens over its page isn't a new place: starting a campaign, a contact, a brand)
+    case "campaigns": return [key, r.tab, r.id === "new" || r.tab === "settings" || (r.tab === "contacts" && r.id !== "import") ? undefined : r.id, r.view].join(":");
     case "settings": return `${key}:${r.section}${r.id && r.section !== "templates" ? `:${r.id}` : ""}`;
     case "import": return [key, r.tab, r.objectSlug, r.listId].join(":");
     default: return key;
@@ -79,5 +83,5 @@ export function warm(route: CrmRoute): { onPointerEnter(): void; onFocus(): void
 }
 
 export const chunkOf = (route: CrmRoute): Chunk => CHUNK[route.page];
-/** The rest of the pages, likeliest first, for idle moments. */
+/** The rest of the pages, likeliest first, for idle moments. (Not Campaigns: most workspaces don't have it.) */
 export const PAGE_CHUNKS: Chunk[] = [collection, record, home, tasks, notifications, notes, emails, reports, settings, sequences, workflows, calls, importer, ask] as Chunk[];

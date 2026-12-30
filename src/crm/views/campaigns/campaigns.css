@@ -1,0 +1,253 @@
+/* ============================================================
+   KANBO CRM — Campaigns: the list, the editor, sending. Every class
+   here starts with kcm-. (The designer's start kcm-d-, people's kcm-p-,
+   the report's kcm-r- and settings' kcm-s-: each in its own file.)
+   ============================================================ */
+.kcm-quiet { color: var(--ink-3); }
+.kcm-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+.kcm-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.kcm-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+
+/* ---------- the list ---------- */
+.kcm-list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-2); }
+.kcm-list-tools > input { width: 240px; }
+.kcm-scroll { overflow-x: auto; scrollbar-width: thin; }
+.kcm-table { width: 100%; border-collapse: collapse; font: 500 var(--t-ui)/var(--lh-ui) var(--font-ui); }
+.kcm-table thead th { height: 32px; padding: 0 var(--s-3); border-bottom: 1px solid var(--hairline); color: var(--ink-3); font: 600 var(--t-meta)/var(--lh-meta) var(--font-ui); text-align: left; white-space: nowrap; }
+.kcm-table :is(th, td)[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
+.kcm-table td { height: 52px; padding: var(--s-1) var(--s-3); border-bottom: 1px solid var(--hairline); white-space: nowrap; vertical-align: middle; }
+.kcm-table :is(th, td):first-child { padding-left: var(--s-1); }
+.kcm-table td:last-child { width: 40px; padding-right: var(--s-1); text-align: right; }
+.kcm-table tbody tr:not(.kcm-group) { position: relative; transition: background var(--d-1) var(--ease); }
+.kcm-table tbody tr:not(.kcm-group):hover { background: var(--fill-1); }
+.kcm-group th { height: 44px; padding: var(--s-4) var(--s-1) var(--s-1); border-bottom: 1px solid var(--hairline); color: var(--ink); font: 600 var(--t-ui)/var(--lh-ui) var(--font-ui); text-align: left; vertical-align: bottom; }
+.kcm-table tbody:first-of-type .kcm-group th { height: 36px; padding-top: var(--s-2); }
+.kcm-table .kcm-name { width: 46%; max-width: 0; min-width: 240px; }
+.kcm-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcm-name > a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.kcm-name > a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hairline-strong); }
+.kcm-name > a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+.kcm-name > span { font: 500 var(--t-meta)/18px var(--font-ui); }
+.kcm-why { color: var(--warn); }
+.kcm-why > svg { vertical-align: -1px; }
+.kcm-table td[data-none] { color: var(--ink-4); font-weight: 400; }
+.kcm-table .kcm-for { max-width: 220px; }
+.kcm-for > * { display: block; overflow: hidden; text-overflow: ellipsis; }
+.kcm-for > * + * { font: 500 var(--t-meta)/18px var(--font-ui); }
+/* a window that's neither wide nor a phone: what came of it matters more than who it was for */
+.kcm-fits { container-type: inline-size; }
+@container (max-width: 800px) {
+  .kcm-table .kcm-for { display: none; }
+  .kcm-table :is(thead th, td):not(:first-child, :last-child) { padding-left: 6px; padding-right: 6px; }
+  .kcm-table .kcm-name { min-width: 180px; }
+}
+@container (max-width: 690px) {
+  .kcm-table td { white-space: normal; }
+  .kcm-table .kcm-name { min-width: 130px; }
+}
+.kcm-part { display: inline-grid; justify-items: end; gap: 5px; white-space: nowrap; }
+.kcm-more { display: flex; justify-content: center; padding: var(--s-4) 0; }
+.kcm-none { margin: 0; padding: var(--s-8) 0; color: var(--ink-3); text-align: center; }
+
+/* ---------- nothing here yet ---------- */
+.kcm-first { max-width: 660px; margin: var(--s-6) auto 0; }
+.kcm-first h2 { margin: 0; font: 600 var(--t-title)/28px var(--font-head); letter-spacing: -0.01em; }
+.kcm-first > p { max-width: 58ch; margin: var(--s-2) 0 var(--s-5); color: var(--ink-2); font: 400 var(--t-row)/22px var(--font-ui); }
+.kcm-first ol { margin: 0; padding: 0; list-style: none; }
+.kcm-first li { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4) 0; border-top: 1px solid var(--hairline); }
+.kcm-first li > span:nth-child(2) { flex: 1; display: grid; min-width: 0; color: var(--ink-3); text-wrap: pretty; }
+.kcm-first li b { color: var(--ink); font-weight: 600; }
+.kcm-mark { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--fill-2); color: var(--ink-2); font: 600 var(--t-meta)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+[data-done] > .kcm-mark { background: color-mix(in oklab, var(--ok) 12%, transparent); color: var(--ok); }
+
+/* ---------- small things the forms share ---------- */
+.kcm-form { display: grid; gap: var(--s-4); min-width: 0; }
+.kcm-stack { display: grid; gap: 6px; min-width: 0; }
+.kcm-label { color: var(--ink-2); font: 500 var(--t-ui)/20px var(--font-ui); }
+.kcm-say { margin: 0; color: var(--ink-2); font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-hint { margin: 0; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-bad { margin: 0; color: var(--signal); font: 500 var(--t-meta)/18px var(--font-ui); }
+.kcm-small { margin: 0; font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-ok { display: flex; gap: var(--s-2); margin: 0; color: var(--ink); font: 500 var(--t-ui)/20px var(--font-ui); }
+.kcm-ok > svg { flex: none; margin-top: 3px; color: var(--ok); }
+.kcm-ok > span { min-width: 0; overflow-wrap: anywhere; }
+.kcm-refused { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; color: var(--signal); font: 400 var(--t-ui)/20px var(--font-ui); overflow-wrap: anywhere; }
+.kcm-problems { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.kcm-problems > li { display: flex; align-items: flex-start; gap: var(--s-2); min-width: 0; padding: 6px 0; color: var(--ink); font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-problems > li > svg { flex: none; margin-top: 3px; color: var(--warn); }
+.kcm-problems .kcm-mark { width: 14px; height: 14px; margin-top: 3px; box-sizing: border-box; border: 1.5px solid var(--ink-4); background: none; }
+.kcm-problems > li > span:not(.kcm-mark) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kcm-problems > li > .kbtn { flex: none; margin: -4px 0; }
+
+/* ---------- when it goes ---------- */
+.kcm-when { display: grid; gap: var(--s-1); min-width: 0; }
+.kcm-pickone { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-pickone > input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.kcm-pickone > span { display: grid; min-width: 0; }
+.kcm-pickone b { color: var(--ink); font-weight: 500; }
+.kcm-pickone span span { color: var(--ink-3); overflow-wrap: anywhere; }
+.kcm-pickone em { color: var(--warn); font-style: normal; }
+.kcm-when-at { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; padding-left: 26px; }
+.kcm-field-btn { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; height: var(--h-md); padding: 0 10px; border: 1px solid var(--field-border, var(--hairline-strong)); border-radius: var(--r-sm); background: var(--field-bg); color: var(--ink); font: 500 var(--t-ui)/20px var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; }
+.kcm-field-btn:hover { border-color: var(--ink-4); }
+.kcm-field-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kcm-field-btn[aria-invalid] { border-color: var(--signal); }
+.kcm-field-btn > svg { flex: none; color: var(--icon-quiet); }
+.kcm-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 100%; }
+.kcm-chip { height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill-1); color: var(--ink-2); font: 500 var(--t-meta)/1 var(--font-ui); cursor: pointer; }
+.kcm-chip:hover { background: var(--fill-2); color: var(--ink); }
+.kcm-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---------- the editor ---------- */
+.kcm-name-in { min-width: 60px; max-width: min(48ch, 100%); height: 32px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--ink); font: 600 var(--t-body)/24px var(--font-ui); letter-spacing: -0.005em; text-overflow: ellipsis; field-sizing: content; }
+.kcm-name-in:hover:not(:read-only) { border-color: var(--hairline); }
+.kcm-name-in:focus { outline: none; border-color: var(--accent); background: var(--field-bg); }
+.kcm-saved { color: var(--ink-3); font: 500 var(--t-meta)/var(--lh-meta) var(--font-ui); white-space: nowrap; }
+.kcm-saved[data-tone="bad"] { color: var(--signal); }
+.kcm-steps { display: inline-flex; align-items: center; }
+.kcm-redo svg { transform: scaleX(-1); }
+.kcm-ed { flex: 1; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--hairline); }
+.kcm-notes { display: grid; gap: var(--s-2); padding: var(--s-2) var(--gutter); }
+.kcm-notes:empty { display: none; }
+.kcm-notes > :is(.kce-notice, .kcm-p-strip) { margin: 0; }
+.kcm-over { padding: 0 0 var(--s-4); }
+.kcm-ed-work { flex: 1; display: flex; min-height: 0; }
+.kcm-ed-mail { flex: 1; min-width: 0; min-height: 0; }
+.kcm-ed-side { flex: none; width: 320px; overflow-y: auto; border-left: 1px solid var(--hairline); }
+
+/* ---------- From, To, Subject, Design, When ---------- */
+.kcm-check { display: grid; min-width: 0; }
+.kcm-row { min-width: 0; border-bottom: 1px solid var(--hairline); }
+.kcm-row > h2 { margin: 0; font: inherit; }
+.kcm-row > h2 > button { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: var(--s-3) var(--s-4); border: 0; background: none; color: var(--ink); font: 400 var(--t-ui)/20px var(--font-ui); text-align: left; cursor: pointer; }
+.kcm-row > h2 > button:hover { background: var(--fill-1); }
+.kcm-row > h2 > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kcm-row > h2 > button > svg { flex: none; margin-top: 3px; color: var(--icon-quiet); transition: rotate var(--d-1) var(--ease); }
+.kcm-row[data-open] > h2 > button > svg { rotate: 180deg; }
+.kcm-row > h2 .kcm-mark { width: 18px; height: 18px; margin-top: 1px; box-sizing: border-box; border: 1.5px solid var(--hairline-strong); background: none; }
+.kcm-row[data-state="done"] > h2 .kcm-mark { border: 0; background: color-mix(in oklab, var(--ok) 14%, transparent); color: var(--ok); }
+.kcm-row[data-state="warn"] > h2 .kcm-mark { border: 0; background: color-mix(in oklab, var(--warn) 14%, transparent); color: var(--warn); }
+.kcm-row-in { flex: 1; display: grid; min-width: 0; }
+.kcm-row-in > b { font-weight: 600; }
+.kcm-row-says { display: grid; min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.kcm-row-says :is(em, i) { color: var(--ink-3); font-style: normal; font-variant-numeric: tabular-nums; }
+.kcm-row[data-state="warn"] .kcm-row-says em { color: var(--warn); }
+.kcm-row-act { margin: 0; padding: 0 var(--s-4) var(--s-3) 44px; font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-row-body { padding: 0 var(--s-4) var(--s-4) 44px; }
+.kcm-row-why { margin-top: var(--s-3); }
+/* (beside things to choose from, an empty ring would be one more of them) */
+.kcm-row-why .kcm-mark { width: 6px; height: 6px; margin: 7px 4px 0; border: 0; background: var(--ink-4); }
+.kcm-maynot { margin: 0; padding: var(--s-4); color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+
+.kcm-inbox { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: var(--r-md); background: var(--fill-1); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-inbox-face { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--fill-3, var(--fill-2)); color: var(--ink-2); font: 600 var(--t-ui)/1 var(--font-ui); }
+.kcm-inbox > span:nth-child(2) { flex: 1; display: grid; min-width: 0; }
+.kcm-inbox > span:nth-child(2) > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcm-inbox b { color: var(--ink); font-weight: 600; }
+.kcm-inbox span[data-none], .kcm-inbox em, .kcm-inbox i { color: var(--ink-3); font-style: normal; }
+.kcm-inbox i { flex: none; font-variant-numeric: tabular-nums; }
+
+/* ---------- the last step ---------- */
+.kcm-last { display: grid; gap: var(--s-4); min-width: 0; }
+.kcm-wait { margin: 0; padding: var(--s-8) 0; color: var(--ink-3); font: 400 var(--t-ui)/20px var(--font-ui); text-align: center; }
+.kcm-last-wait { flex: 1; align-self: center; min-width: 0; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-last-n { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); margin: 0; color: var(--ink-2); font: 500 var(--t-row)/24px var(--font-ui); }
+.kcm-last-n > strong { color: var(--ink); font: 600 32px/40px var(--font-head); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kcm-facts { display: grid; margin: 0; font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-facts > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--s-3); padding: 10px 0; border-top: 1px solid var(--hairline); }
+.kcm-facts dt { color: var(--ink-3); }
+.kcm-facts dd { display: grid; min-width: 0; margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kcm-facts dd > b { color: var(--ink); font-weight: 600; }
+.kcm-facts dd > ul { margin: 0; padding: 0; list-style: none; }
+.kcm-facts dd > em { color: var(--warn); font-style: normal; }
+.kcm-facts .kcm-pickone { padding: 2px 0 6px; }
+.kcm-worth { padding-top: var(--s-3); border-top: 1px solid var(--hairline); }
+.kcm-worth > h3 { margin: 0 0 2px; font: 600 var(--t-ui)/20px var(--font-ui); }
+
+/* ---------- on its way ---------- */
+.kcm-go { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 480px); align-items: start; gap: var(--s-8); max-width: 1160px; padding-top: var(--s-4); }
+.kcm-go-main { display: grid; gap: var(--s-6); min-width: 0; }
+.kcm-go-now { display: grid; gap: var(--s-3); min-width: 0; }
+.kcm-go-now > h2 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font: 600 var(--t-title)/28px var(--font-head); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.kcm-go-now > h2:focus { outline: none; }
+.kcm-go-now > h2 > svg { flex: none; color: var(--warn); }
+.kcm-go-now > p { max-width: 60ch; margin: 0; color: var(--ink-2); font: 400 var(--t-row)/22px var(--font-ui); }
+.kcm-go-now > p b { color: var(--ink); font-weight: 600; }
+.kcm-go-now[data-leaving] > h2 { font-size: 24px; line-height: 32px; }
+.kcm-clock { font-variant-numeric: tabular-nums; }
+.kcm-go-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.kcm-go-mail { position: sticky; top: var(--s-4); display: flex; height: min(720px, calc(100vh - 140px)); overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-md); background: oklch(1 0 0); }
+
+/* ---------- a new one ---------- */
+.kcm-new { display: grid; gap: var(--s-6); min-width: 0; }
+.kcm-new-ways { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.kcm-new-brand { display: inline-flex; align-items: center; gap: var(--s-2); margin-left: auto; font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-new h3 { margin: 0 0 var(--s-3); font: 600 var(--t-ui)/20px var(--font-ui); }
+.kcm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--s-5) var(--s-4); }
+.kcm-card { position: relative; min-width: 0; }
+.kcm-card > button:first-child { display: grid; align-content: start; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 400 var(--t-ui)/20px var(--font-ui); text-align: left; cursor: pointer; }
+.kcm-card > button:first-child:disabled { cursor: default; }
+.kcm-card > button:first-child > b { padding-right: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.kcm-card > button:first-child > span:last-child { color: var(--ink-3); font-size: var(--t-meta); line-height: 18px; }
+.kcm-card-look { display: block; height: 212px; margin-bottom: var(--s-2); overflow: hidden; border-radius: var(--r-md); background: var(--fill-1); box-shadow: 0 0 0 1px var(--hairline); transition: box-shadow var(--d-1) var(--ease); }
+.kcm-card > button:first-child:hover:not(:disabled) > .kcm-card-look { box-shadow: 0 0 0 1px var(--hairline-strong), var(--e1); }
+.kcm-card > button:first-child:focus-visible { outline: none; }
+.kcm-card > button:first-child:focus-visible > .kcm-card-look { box-shadow: 0 0 0 2px var(--bg-raised, var(--bg)), 0 0 0 4px var(--accent); }
+.kcm-card[data-busy] .kcm-card-look { opacity: 0.5; }
+.kcm-card > .kibtn { position: absolute; right: -4px; top: 216px; }
+
+@media (max-width: 859px) {
+  .kcm-list-tools > input { flex: 1 1 180px; width: auto; }
+  .kcm-scroll { overflow: visible; }
+  .kcm-table, .kcm-table tbody { display: block; }
+  .kcm-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .kcm-table .kcm-group { display: block; }
+  .kcm-table .kcm-group th { display: block; height: auto; padding: var(--s-5) 0 var(--s-2); }
+  .kcm-table tbody:first-of-type .kcm-group th { height: auto; padding-top: var(--s-3); }
+  .kcm-table tbody tr:not(.kcm-group) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-3); padding: var(--s-3) 48px var(--s-3) 0; border-bottom: 1px solid var(--hairline); }
+  .kcm-table td, .kcm-table td:first-child { height: auto; padding: 0; border: 0; white-space: normal; }
+  .kcm-table .kcm-name { flex: 1 1 100%; width: auto; max-width: none; min-width: 0; }
+  .kcm-table td[data-num] { text-align: left; }
+  .kcm-fits { container-type: normal; }
+  .kcm-table .kcm-for { flex: 1 1 100%; max-width: none; }
+  .kcm-for > * { display: inline; }
+  .kcm-for > * + * { font: inherit; }
+  .kcm-for > * + *::before { content: ", "; }
+  .kcm-table td[data-th]::before { content: attr(data-th) " "; color: var(--ink-3); font: 500 var(--t-meta)/18px var(--font-ui); }
+  .kcm-table td[data-none] { display: none; }
+  .kcm-table td:last-child { position: absolute; right: 0; top: 4px; width: 44px; }
+  .kcm-table td:last-child .kibtn { width: 44px; height: 44px; }
+  .kcm-part { display: inline-flex; align-items: center; gap: var(--s-2); }
+  .kcm-first li { flex-wrap: wrap; }
+  .kcm-first li > :nth-child(3) { margin-left: 34px; }
+  .kcm-row > h2 > button { padding: var(--s-3) var(--gutter); min-height: 56px; }
+  .kcm-row-body { padding: 0 var(--gutter) var(--s-5); }
+  .kcm-row-act { padding: 0 var(--gutter) var(--s-3) calc(var(--gutter) + 28px); }
+  .kcm-maynot { padding: var(--s-4) var(--gutter); }
+  .kcm-ed-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 88px; }
+  .kck-page-where:has(.kcm-name-in) { flex: 1 0 100%; }
+  .kck-page-where:has(.kcm-name-in) + .kck-page-actions { flex: 1; }
+  .kck-page-where:has(.kcm-name-in) + .kck-page-actions > .kcm-saved { margin-right: auto; }
+  .kcm-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ksheet-foot:has(> .kcm-last-wait) { flex-wrap: wrap; }
+  .kcm-notes > .kce-notice:has(> .kce-notice-act) { flex-wrap: wrap; }
+  .kcm-notes > .kce-notice:has(> .kce-notice-act) > div { flex-basis: calc(100% - 22px); }
+  .kcm-notes .kce-notice-act { margin-left: 22px; }
+  .kcm-last-wait { flex: 1 0 100%; }
+  .kcm-go { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
+  .kcm-go-mail { position: static; height: 480px; }
+  .kcm-go-acts > .kbtn { flex: 1 1 auto; }
+  .kcm-new-brand { flex: 1 0 100%; margin: 0; }
+  .kcm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kcm-card-look { height: 200px; }
+  .kcm-card > .kibtn { top: 196px; }
+}
+/* a finger needs 44px */
+@media (pointer: coarse) {
+  .kcm-chip, .kcm-field-btn, .kcm-name-in, .kcm-go-acts > .kbtn, .kcm-new-ways > .kbtn { height: 44px; }
+  .kcm-pickone { padding: 10px 0; }
+  .kcm-pickone > input { width: 20px; height: 20px; margin-top: 0; }
+  .kcm-when-at { padding-left: 30px; }
+  .kcm-facts .kcm-pickone { padding: 8px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .kcm-row > h2 > button > svg, .kcm-card-look, .kcm-table tbody tr { transition: none; } }

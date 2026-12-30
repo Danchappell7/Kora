@@ -1,5 +1,5 @@
-/* KANBO — /unsubscribe. One card on the tinted frame. */
-.kunsub { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px 16px; box-sizing: border-box; background: var(--bg-deep); color: var(--ink); }
+/* KANBO — /unsubscribe. One card on the tinted frame. It scrolls by itself, because the page under it never does (kanbo.css, body): on a small phone what's further down couldn't be reached. */
+.kunsub { display: grid; place-items: center; height: 100%; overflow-y: auto; padding: 24px 16px; box-sizing: border-box; background: var(--bg-deep); color: var(--ink); }
 .kunsub-card { display: grid; gap: 16px; width: 100%; max-width: 420px; padding: 32px; border-radius: var(--r-lg, 12px); background: var(--surface); box-shadow: var(--e2); }
 .kunsub-card h1 { margin: 8px 0 0; font: 600 var(--t-title, 20px)/var(--lh-title, 28px) var(--font-head); letter-spacing: -0.012em; }
 .kunsub-card h1:focus { outline: none; }
@@ -8,3 +8,46 @@
 .kunsub-ok { display: flex; gap: 8px; }
 .kunsub-ok > svg { flex-shrink: 0; margin-top: 4px; color: var(--ok); }
 @media (max-width: 480px) { .kunsub { place-items: start stretch; background: var(--surface); padding: 0; } .kunsub-card { max-width: none; padding: 32px 20px; box-shadow: none; border-radius: 0; } }
+
+/* ---- what a campaign's emails lead to (EmailChoices): the brand on top, what most people came for first, the rest below it ---- */
+.kunsub-choices { gap: 20px; }
+@media (min-width: 481px) { .kunsub-top { align-items: start; padding-top: clamp(24px, 10vh, 96px); } }   /* not in the middle: it'd jump as it grows */
+/* the room is there from the first frame: nothing moves under a finger when the name and the address arrive */
+.kunsub-brand { display: flex; align-items: center; min-height: 40px; }
+.kunsub-logo { display: block; max-width: 200px; max-height: 40px; object-fit: contain; object-position: left; }
+.kunsub-name { font: 600 16px/24px var(--font-head); overflow-wrap: anywhere; }
+.kunsub-say { display: grid; gap: 8px; }
+.kunsub-say h1 { margin: 0; }
+.kunsub-say p { min-height: 48px; }
+.kunsub-say strong { font-weight: 600; color: var(--ink); }
+.kunsub-part { display: grid; gap: 8px; }
+.kunsub-part h2 { margin: 8px 0 0; font: 600 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
+.kunsub-part > p:empty { position: absolute; }   /* takes no room, and is still there for a screen reader to hear the next word in */
+.kunsub-list > * { min-height: 44px; padding: 10px 0; box-sizing: border-box; }
+.kunsub-list > * + * { border-top: 1px solid var(--hairline); }
+.kunsub-list .ktoggle-label { font-size: 15px; line-height: 24px; overflow-wrap: anywhere; }
+.kunsub-list .ktoggle-switch { margin-top: 2px; }
+.kunsub-choices p:is(.kunsub-note, .kunsub-wrong) { display: flex; gap: 8px; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.kunsub-note { padding: 10px 12px; border-radius: var(--r-md, 8px); background: var(--accent-dim); }
+:is(.kunsub-note, .kunsub-wrong) > svg { flex-shrink: 0; margin-top: 2px; }
+.kunsub-note > svg { color: var(--accent-text); }
+.kunsub-wrong > svg { color: var(--signal); }
+.kunsub-choices p.kunsub-foot { padding-top: 16px; border-top: 1px solid var(--hairline); color: var(--ink-3); font-size: 12px; line-height: 16px; }
+/* logos are drawn for white paper */
+[data-theme="dark"] .kunsub-logo { padding: 8px 12px; border-radius: var(--r-md, 8px); background: #fff; }
+@media (prefers-reduced-motion: no-preference) { .kunsub-in { animation: kunsub-in 160ms ease-out; } @keyframes kunsub-in { from { opacity: 0; } } }
+
+/* ---- a phone from before 2022 or so can't read the app's colours (oklch), and this page is for anybody's phone: the same ones, in a form it can. Without them "Stop these emails" didn't look like a button, and no switch showed whether it was on ---- */
+@supports not (color: oklch(0 0 0)) {
+  .kunsub {
+    --bg-deep: #f3f4f8; --surface: #fff; --surface-raised: #fff; --ink: #141823; --ink-2: #3e424c; --ink-3: #575b63;
+    --hairline: rgba(28, 33, 44, 0.1); --hairline-strong: rgba(28, 33, 44, 0.18); --field-border-hover: rgba(28, 33, 44, 0.34); --control-border: #83868e; --fill-1: rgba(28, 33, 44, 0.05); --fill-2: rgba(28, 33, 44, 0.08);
+    --accent: #6f4be1; --accent-fill: #6f4be1; --accent-hover: #6636d1; --accent-dim: rgba(111, 75, 225, 0.1); --accent-text: #6f4be1; --on-accent: #fbfbff; --ok: #007448; --signal: #be222a;
+  }
+  [data-theme="dark"] .kunsub {
+    --bg-deep: #060a17; --surface: #111726; --surface-raised: #171d2e; --ink: #f2f3f8; --ink-2: #c2c7d3; --ink-3: #a5abb9;
+    --hairline: rgba(211, 222, 244, 0.1); --hairline-strong: rgba(211, 222, 244, 0.18); --field-border-hover: rgba(211, 222, 244, 0.28); --control-border: #757a87; --fill-1: rgba(255, 255, 255, 0.05); --fill-2: rgba(255, 255, 255, 0.08);
+    --accent: #7e64f3; --accent-fill: #775ee5; --accent-hover: #7649e8; --accent-dim: rgba(126, 100, 243, 0.12); --accent-text: #9f94fd; --ok: #4fcc92; --signal: #fc7a73;
+  }
+  .kunsub .ktoggle-switch[aria-checked="true"] .ktoggle-thumb { translate: none; transform: translateX(12px); }   /* nor can some of them read the kit's way of moving the knob */
+}

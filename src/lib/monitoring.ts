@@ -103,14 +103,14 @@ export function routeName(pathOrUrl: string): string {
 
 /**
  * Capability links never reach Sentry: a public request form's address
- * (/f/<token>) and the token on a form or calendar-feed request (?t=<token>)
- * work for anyone who has them, so page URLs, breadcrumbs and spans carry
- * placeholders instead.
+ * (/f/<token>), the token on a form or calendar-feed request (?t=<token>) and
+ * the one in an email's unsubscribe link (?t= and ?m=) work for anyone who has
+ * them, so page URLs, breadcrumbs and spans carry placeholders instead.
  */
 export function scrubCapabilityUrls(text: string): string {
   return text
     .replace(/\/f\/[A-Za-z0-9_-]+/g, "/f/:token")
-    .replace(/([?&]t=)[^&#\s"'\\]+/g, "$1:token");
+    .replace(/([?&][tm]=)[^&#\s"'\\]+/g, "$1:token");
 }
 
 // auth redirects (#access_token=…&refresh_token=…, ?code=… for PKCE), email links (?token_hash=)
@@ -121,6 +121,7 @@ const JWT = /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}/g;
 const BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi;
 const KANBO_KEY = /\bkanbo_(sk|pk)_[A-Za-z0-9_-]+/g;
 const MCP_TOKEN = /\bkmcp_(at|rt|ac)_[A-Za-z0-9_-]+/g;
+const DOOR_KEY = /\bkmk_[0-9a-f]+/gi;
 const WEBHOOK_SECRET = /\bwhsec_[A-Za-z0-9_+/=-]+/g;
 const SLACK_HOOK = /(hooks\.slack\.com\/services\/)[A-Za-z0-9/_-]+/gi;
 // PostgREST filters (rest/v1/tasks?title=ilike.*…*) can carry what someone typed
@@ -156,6 +157,7 @@ export function scrubText(text: string): string {
     .replace(BEARER, "$1[redacted]")
     .replace(KANBO_KEY, "kanbo_$1_[redacted]")
     .replace(MCP_TOKEN, "kmcp_$1_[redacted]")
+    .replace(DOOR_KEY, "kmk_[redacted]")
     .replace(WEBHOOK_SECRET, "whsec_[redacted]")
     .replace(SLACK_HOOK, "$1[redacted]")
     .replace(EMAIL, "[email]");

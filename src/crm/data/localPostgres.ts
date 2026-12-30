@@ -2,14 +2,14 @@
    KANBO CRM tests — a stand-in for supabase-js over a Postgres that
    lives in this process (PGlite, with the repo's own migrations in it).
    It asks what PostgREST would ask, as the signed-in person, so row
-   level security, grants, triggers and the crm_* functions of 0062 are
-   the real ones. Nothing here can reach a real database.
+   level security, grants, triggers and the functions of 0062 (crm_*)
+   and 0063 (mkt_*) are the real ones. Nothing here can reach a real database.
    ============================================================ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
 
 type Row = Record<string, unknown>;
-interface Pg { query<T = Row>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>; exec(sql: string): Promise<unknown>; close(): Promise<void> }
+export interface Pg { query<T = Row>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>; exec(sql: string): Promise<unknown>; close(): Promise<void> }
 interface Harness {
   pglitePath(): string; migrationFiles(): string[]; freshDatabase(files: string[]): Promise<Pg>;
   asPerson<T = Row>(pg: Pg, userId: string, sql: string, params?: unknown[]): Promise<T[]>; makeUser(pg: Pg, email: string, first?: string): Promise<string>;
@@ -36,6 +36,7 @@ export interface LocalDb {
   /** requests made, newest last: "select crm_records", "rpc crm_save_records" */ log: string[];
   /** the next requests like this one ("rpc crm_save_records") are done, but their answer never arrives */ loseAnswer(what: string, times?: number): void;
   /** cut the live connection, or say it's back */ connection(status: "CHANNEL_ERROR" | "SUBSCRIBED" | "CLOSED"): void;
+  /** the Postgres itself, for a test kit that has its own way of asking */ pg: Pg;
   close(): Promise<void>;
 }
 
@@ -83,7 +84,7 @@ export async function localDb(): Promise<LocalDb> {
     private verb: "select" | "insert" | "update" | "upsert" | "delete" = "select";
     private cols = ""; private body: Row = {}; private clash = ""; private where: string[] = []; private by: string[] = []; private window = ""; private one: "" | "single" | "maybe" = ""; private counted = false;
     constructor(private as: Id, private table: string) { col(table); }
-    select(cols: string, o: { count?: string; head?: boolean } = {}) { this.cols = cols.split(",").map((c) => col(c.trim())).join(", "); this.counted = !!o.head; return this; }
+    select(cols: string, o: { count?: string; head?: boolean } = {}) { this.cols = cols === "*" ? cols : cols.split(",").map((c) => col(c.trim())).join(", "); this.counted = !!o.head; return this; }
     insert(b: Row) { this.verb = "insert"; this.body = b; return this; }
     update(b: Row) { this.verb = "update"; this.body = b; return this; }
     upsert(b: Row, o: { onConflict: string }) { this.verb = "upsert"; this.body = b; this.clash = o.onConflict.split(",").map(col).join(", "); return this; }
@@ -140,7 +141,7 @@ export async function localDb(): Promise<LocalDb> {
   for (const f of (await pg.query<{ name: string; names: string[] | null; types: string[]; defaults: number; set: boolean }>(`
     select p.proname as name, p.proargnames as names, p.pronargdefaults::int as defaults, p.proretset as set,
       (select coalesce(array_agg(format_type(u.t, null) order by u.n), '{}') from unnest(p.proargtypes) with ordinality u(t, n)) as types
-    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'crm\\_%'`)).rows) functions.set(f.name, { names: f.names ?? [], types: f.types, needed: f.types.length - f.defaults, set: f.set });
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'crm\\_%' or p.proname like 'mkt\\_%')`)).rows) functions.set(f.name, { names: f.names ?? [], types: f.types, needed: f.types.length - f.defaults, set: f.set });
   const rpc = (as: Id, name: string, args: Row = {}): Promise<Reply> => {
     const f = functions.get(name), given = Object.keys(args).filter((k) => args[k] !== undefined), names = f?.names.slice(0, f.types.length) ?? [];
     if (!f || given.some((k) => !names.includes(k)) || names.slice(0, f.needed).some((k) => !given.includes(k))) {
@@ -152,7 +153,7 @@ export async function localDb(): Promise<LocalDb> {
 
   const client = (userId: Id): SupabaseClient => {
     const fake = {
-      auth: { getSession: async () => ({ data: { session: { access_token: "local", user: { id: userId } } }, error: null }) },
+      auth: { getSession: async () => ({ data: { session: { access_token: userId, user: { id: userId } } }, error: null }) },
       from: (t: string) => new Query(userId, t),
       rpc: (name: string, args?: Row) => rpc(userId, name, args),
       channel: () => {
@@ -170,6 +171,7 @@ export async function localDb(): Promise<LocalDb> {
           upload: async (path: string) => { const r = await ask(userId, "upload", `with r as (insert into storage.objects (bucket_id, name) values (${lit(bucket)}, ${lit(path)}) returning name) select json_agg(r)::text as j from r`); return { data: r.data, error: r.error }; },
           remove: async (paths: string[]) => { const r = await ask(userId, "remove", `with r as (delete from storage.objects where bucket_id = ${lit(bucket)} and name in (${paths.map(lit).join(", ")}) returning name) select coalesce(json_agg(r), '[]')::text as j from r`); return { data: r.data, error: r.error }; },
           createSignedUrl: async (path: string) => { const r = await ask(userId, "sign", `select json_agg(name)::text as j from storage.objects where bucket_id = ${lit(bucket)} and name = ${lit(path)}`); return r.data ? { data: { signedUrl: `https://files.example/${path}` }, error: null } : { data: null, error: { message: "Object not found" } }; },
+          getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files.example/public/${bucket}/${path}` } }),
         }),
       },
     };
@@ -178,7 +180,7 @@ export async function localDb(): Promise<LocalDb> {
 
   let made = 0;
   return {
-    client, log,
+    client, log, pg,
     async person(name) {
       const id = await h.makeUser(pg, `${name.toLowerCase()}.${++made}@people.example`, name);
       await pg.query(`update public.profiles set approved = true, suspended = false where id = '${id}'`);

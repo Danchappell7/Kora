@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Change, CrmRecord, Interaction, Row } from "../../../../supabase/functions/_shared/crm/types";
 import { change, DAY_MS, formatNumber } from "./format";
-import { inRosterOrder, arcs, barPath, foldCategories, foldSegments, idsBehind, labelsThatFit, niceTicks, OTHER, paints, type CardResult } from "./chartMath";
+import { inRosterOrder, arcs, barPath, foldCategories, foldSegments, idsBehind, labelsThatFit, niceTicks, OTHER, paints, textWidth, type CardResult } from "./chartMath";
 import { csvCell, fileName, resultRows, toCsv } from "./exporting";
 import { moveOver } from "./useArrange";
 import { parseAmount } from "./ReportCard";
@@ -67,6 +67,17 @@ describe("chart geometry", () => {
     const year = ["Jan 2026", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     expect(labelsThatFit(year, 52).every(Boolean)).toBe(true);
     expect(labelsThatFit(year, 24).every(Boolean)).toBe(false);
+  });
+  it("keeps names apart at the ends of a line chart too, where one is moved in from the edge", () => {
+    let nearest = 99;
+    for (const name of ["12 Dec", "12 Dec 2026", "Monday 14 December", "Yes"]) for (let n = 2; n <= 24; n++) for (let width = 240; width <= 1000; width += 20) for (const [left, right] of [[20, 12], [44, 12], [30, 40]]) {
+      const names = Array.from({ length: n }, () => name), slot = (width - left - right) / (n - 1), w = textWidth(name), show = labelsThatFit(names, slot, 11, left, right);
+      expect(show[n - 1]).toBe(true);
+      // where charts.tsx puts them
+      const at = names.flatMap((_, i) => { const x = left + i * slot; return show[i] ? [x - w / 2 < 0 ? 0 : x + w / 2 > width ? width - w : x - w / 2] : []; });
+      for (let i = 1; i < at.length; i++) nearest = Math.min(nearest, at[i] - at[i - 1] - w);
+    }
+    expect(nearest).toBeGreaterThanOrEqual(9.99);
   });
   it("has one Other, even when the figures came with their own", () => {
     const n = 12, keys = [...Array.from({ length: n - 1 }, (_, i) => `s${i}`), OTHER];

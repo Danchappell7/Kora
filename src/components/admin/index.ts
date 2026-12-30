@@ -2,3 +2,4 @@
 export { SystemStatus, type SystemStatusProps } from "./SystemStatus";
 export { ProvisionBusiness } from "./ProvisionBusiness";
 export { AdoptionPanel } from "./AdoptionPanel";
+export { CampaignsPanel } from "./CampaignsPanel";

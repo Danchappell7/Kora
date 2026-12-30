@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { useBackCloses } from "../lib/backCloses";
 
 const FOCUSABLE =
@@ -41,15 +41,19 @@ export interface FocusTrapOptions {
    *    revert an unsaved rename, clear a filter, then close). Focus never
    *    moves, so no blur handler can commit an edit on the way out. */
   fieldEscape?: "leave" | "dialog";
+  /** Where focus starts, before `[data-autofocus]`. Given to the trap rather than
+   *  focused by the dialog itself: the trap first notes where focus was (a menu that
+   *  opened us has only just put it back on its trigger), to hand it back there. */
+  initialFocus?: RefObject<HTMLElement | null>;
 }
 
 /**
  * Traps focus within the returned ref'd element while `active`, and restores
  * focus to the previously-focused element on close.
  *
- * - On activate, focus moves inside: to `[data-autofocus]`, else the first
- *   focusable element — unless a child already took focus (autoFocus), or a
- *   dialog that opened on top in the same render owns it.
+ * - On activate, focus moves inside: to `initialFocus`, else `[data-autofocus]`,
+ *   else the first focusable element — unless a child already took focus
+ *   (autoFocus), or a dialog that opened on top in the same render owns it.
  * - Tab / Shift+Tab wrap; focus that escapes (screen-reader navigation, a
  *   click on the page behind) is pulled back while this is the top trap. When
  *   focus is parked on the dialog itself, Tab carries on from the control you
@@ -81,6 +85,8 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onEscape?: 
   useBackCloses(active && !!onEscape, () => escRef.current?.());   // a phone's Back, where that's turned on (the CRM)
   const fieldEscRef = useRef(options?.fieldEscape);
   fieldEscRef.current = options?.fieldEscape;
+  const startRef = useRef(options?.initialFocus);
+  startRef.current = options?.initialFocus;
   // Where focus was before the dialog opened. Read while rendering the open,
   // because by the time any effect runs an autoFocus control inside has already
   // taken focus — and "restoring" to that on close drops focus onto <body>.
@@ -122,13 +128,16 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onEscape?: 
       focusEl(el);
     };
     const focusStart = () => {
+      const chosen = startRef.current?.current;
+      if (chosen) focusEl(chosen);
+      if (chosen && el.contains(document.activeElement)) return;
       const first = el.querySelector<HTMLElement>("[data-autofocus]") ?? focusable()[0];
       if (first) focusEl(first); else focusContainer();
     };
 
     // initial focus (effects run after children's autoFocus, so respect it) —
     // only for the top trap: a dialog that opened over us in the same render owns focus
-    if (isTop() && !el.contains(document.activeElement)) focusStart();
+    if (isTop() && (startRef.current?.current || !el.contains(document.activeElement))) focusStart();
     // the last control inside that had focus (never the container itself)
     const a0 = document.activeElement;
     let lastInside: HTMLElement | null = a0 instanceof HTMLElement && a0 !== el && el.contains(a0) ? a0 : null;

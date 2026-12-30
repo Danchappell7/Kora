@@ -1,12 +1,14 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { crmMime, freshToken, gmailClient, paced, ProviderError, toMeta, type AccountPorts, type GmailClient, type OAuthAccount } from "./gmail.ts";
 
 const NOW = new Date("2026-12-28T09:00:00Z");
 const headers = (h: Record<string, string>) => ({ id: "18f0000000000001", threadId: "18f0000000000001", internalDate: "1798448400000", labelIds: ["INBOX"], payload: { headers: Object.entries(h).map(([name, value]) => ({ name, value })) } });
-function account(answer: (url: string, init: RequestInit) => Response, acc: Partial<OAuthAccount> = {}) {
+function account(answer: (url: string, init: RequestInit, body: string) => Response, acc: Partial<OAuthAccount> = {}) {
   const saved: unknown[] = [], urls: string[] = [];
   const a: OAuthAccount = { id: "a", accessToken: "old", refreshToken: "refresh-secret", expiresAt: "2027-01-01T00:00:00Z", ...acc };
-  const p: AccountPorts = { now: () => NOW, app: { tokenUrl: "https://oauth2.test/token", clientId: "id", clientSecret: "s" }, save: async (_id, t) => { saved.push(t); }, fetch: (async (u: string, i: RequestInit) => { urls.push(String(u)); return answer(String(u), i ?? {}); }) as typeof fetch };
+  const p: AccountPorts = { now: () => NOW, app: { tokenUrl: "https://oauth2.test/token", clientId: "id", clientSecret: "s" }, save: async (_id, t) => { saved.push(t); }, fetch: (async (u: string, i: RequestInit) => { urls.push(String(u)); return answer(String(u), i ?? {}, await new Response(i?.body).text()); }) as typeof fetch };
   return { a, p, saved, urls };
 }
 const reason = async (p: Promise<unknown>) => { try { await p; } catch (e) { return e instanceof ProviderError ? e.reason : "?"; } return "fine"; };
@@ -54,7 +56,7 @@ describe("an email with formatting and files", () => {
   });
   it("sends a big one through Google's upload address, whole", async () => {
     const seen: { url: string; type: string; body: string }[] = [];
-    const { a, p } = account((url, init) => { seen.push({ url, type: String((init.headers as Record<string, string>)["Content-Type"]), body: String(init.body) }); return Response.json({ id: "18f0000000000009", threadId: "18f0000000000001" }); });
+    const { a, p } = account((url, init, body) => { seen.push({ url, type: String((init.headers as Record<string, string>)["Content-Type"]), body }); return Response.json({ id: "18f0000000000009", threadId: "18f0000000000001" }); });
     const raw = crmMime(mail, { sentId: "x", files: [{ name: "a.bin", mime: "application/zip", bytes: new Uint8Array(3_000_000).fill(7) }] }, NOW);
     expect(await gmailClient(a, p).send(raw, "18f0000000000001")).toEqual({ id: "18f0000000000009", threadId: "18f0000000000001" });
     expect(seen[0].url).toBe("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart");
@@ -62,6 +64,17 @@ describe("an email with formatting and files", () => {
     expect(seen[0].body.includes(raw) && seen[0].body.includes('{"threadId":"18f0000000000001"}')).toBe(true);
     await gmailClient(a, p).send("small", null);
     expect([seen[1].url, seen[1].body]).toEqual(["https://gmail.googleapis.com/gmail/v1/users/me/messages/send", '{"raw":"c21hbGw"}']);
+  });
+  it("goes once, small or big, when the line dies before Google answers", async () => {
+    for (const files of [0, 3_000_000]) {
+      const gone: string[] = [], { a, p } = account((_u, _i, body) => { gone.push(body); throw new TypeError("connection closed"); }), once = p.fetch;
+      // newer versions of Deno: what can be read again is asked again, without a word
+      p.fetch = (async (u: string, i: RequestInit) => { try { return await once(u, i); } catch (e) { if (typeof i.body !== "string") throw e; return await once(u, i); } }) as typeof fetch;
+      expect(await reason(gmailClient(a, p).send("x".repeat(files) + "Hi", null))).toBe("unavailable");
+      expect(gone).toHaveLength(1);
+    }
+    // Kanbo Mail's own, which can't be started here
+    expect(readFileSync("supabase/functions/mail/index.ts", "utf8")).toContain("body: init.body ? new Blob([JSON.stringify(init.body)]) : undefined");
   });
   it("offers only the addresses Google has checked", async () => {
     const { a, p } = account(() => Response.json({ sendAs: [{ sendAsEmail: "Hello@studio.test", displayName: "Studio", verificationStatus: "accepted" }, { sendAsEmail: "new@other.test", verificationStatus: "pending" }, { sendAsEmail: "ann@studio.test", isPrimary: true }] }));
@@ -83,10 +96,10 @@ describe("staying connected", () => {
   });
   it("gets a new token when one stops working before its time, and asks the same thing again: once", async () => {
     const asked: string[] = [];
-    const works = (token: string, acc = {}) => account((u, init) => {
+    const works = (token: string, acc = {}) => account((u, init, body) => {
       if (u.includes("oauth2")) return Response.json({ access_token: "new", expires_in: 3600 });
       const auth = (init.headers as Record<string, string>).Authorization;
-      asked.push(`${auth} ${init.body}`);
+      asked.push(`${auth} ${body}`);
       return auth === `Bearer ${token}` ? Response.json({ id: "18f0000000000009", threadId: "18f0000000000001" }) : new Response("", { status: 401 });
     }, acc);
     const { a, p, saved } = works("new");

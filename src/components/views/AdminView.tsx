@@ -11,7 +11,7 @@ import type { AccessRequest } from "../../data/types";
 import { reportError } from "../../lib/monitoring";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { downloadAccountsCsv } from "../../admin/accountsCsv";
-import { AdoptionPanel, ProvisionBusiness, SystemStatus } from "../admin";
+import { AdoptionPanel, CampaignsPanel, ProvisionBusiness, SystemStatus } from "../admin";
 import { MEMBERS } from "../../data/data";
 
 /* Early-access requests — review, approve (with email), decline. */
@@ -948,6 +948,9 @@ export function AdminView({ currentEmail, currentUser }: { currentEmail?: string
       <Ribbon items={ribbon} />
       {/* 0047: health check, this build, error reporting and the uptime runs (defaults to the running build) */}
       <SystemStatus />
+
+      {/* 0063: marketing email for customers who pay for it; asks for nothing until it's opened */}
+      <CampaignsPanel />
 
       <AccessRequestsPanel />
 

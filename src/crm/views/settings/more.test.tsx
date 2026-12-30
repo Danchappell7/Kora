@@ -12,7 +12,6 @@ import { choicesFrom } from "./ActivityKinds";
 import { FORM_MOST, formOf, planOf } from "./formModel";
 import { namings, traces } from "./HandOver";
 import { yearsBack } from "./Mailbox";
-import { addressesIn } from "./OptOuts";
 import { toEditor, toStored } from "../record/noteBody";
 import { SettingsPage } from "./SettingsPage";
 import { signaturesOf, wordsOf } from "./signatures";
@@ -80,8 +79,15 @@ describe("the new record form", () => {
 });
 
 describe("people who opted out", () => {
-  it("reads addresses however they were written", () => {
-    expect(addressesIn("Ann <Ann@X.example>, mailto:ben@x.example; see cat@x.example.\nann@x.example\nnot@one")).toEqual({ good: ["ann@x.example", "ben@x.example", "cat@x.example"], bad: ["not@one"] });
+  it("opts out the person whose address was pasted, never somebody else, and shows the pieces it can't use", async () => {
+    await open({ section: "email", id: "opt-outs" }, "People who opted out");
+    fireEvent.click((await screen.findAllByRole("button", { name: "Add people" }))[0]!);
+    type("Email addresses", "Aoife O'Brien <Aoife.O'Brien@acme.example>, o'neill@acme.example\nnot-one@\nnot@one");
+    expect(screen.getByText("2 addresses found. Left out: not-one@, not@one.")).toBeTruthy();
+    press("Add 2");
+    expect(await screen.findByText("o'neill@acme.example")).toBeTruthy();
+    const out = (await crm.backend.optOuts()).map((o) => o.email);
+    expect(out).toEqual(expect.arrayContaining(["aoife.o'brien@acme.example", "o'neill@acme.example"])); expect(out).not.toContain("neill@acme.example"); expect(out).not.toContain("brien@acme.example");
   });
   it("adds many, finds one and takes it off again after asking", async () => {
     await open({ section: "email", id: "opt-outs" }, "People who opted out");

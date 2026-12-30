@@ -3,6 +3,15 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
+  "redirects": [
+    {
+      "source": "/((?!e/|\\.well-known/).*)",
+      "has": [{ "type": "host", "value": "^(?!(?:www\\.)?kanbo\\.co\\.uk$).*$" }],
+      "missing": [{ "type": "host", "value": "^(?:(?:www\\.)?kanbo\\.co\\.uk|.*\\.vercel\\.app|localhost(?::\\d+)?|127\\.0\\.0\\.1(?::\\d+)?)$" }],
+      "destination": "https://www.kanbo.co.uk",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/.well-known/oauth-protected-resource/mcp", "destination": "/oauth-metadata/protected-resource.json" },
     { "source": "/.well-known/oauth-protected-resource", "destination": "/oauth-metadata/protected-resource.json" },
@@ -12,6 +21,7 @@
     { "source": "/oauth/token", "destination": "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/mcp/oauth/token" },
     { "source": "/oauth/revoke", "destination": "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/mcp/oauth/revoke" },
     { "source": "/oauth/prepare", "destination": "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/mcp/oauth/prepare" },
+    { "source": "/e/:path(.*)", "destination": "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/campaign-events/:path?forceFunctionRegion=eu-west-1" },
     { "source": "/((?!\\.well-known/).*)", "destination": "/index.html" }
   ],
   "headers": [
@@ -29,6 +39,10 @@
     },
     {
       "source": "/oauth/(register|token|revoke|prepare)",
+      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "0" }]
+    },
+    {
+      "source": "/e/(.*)",
       "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "0" }]
     },
     {

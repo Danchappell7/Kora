@@ -962,12 +962,7 @@ export function Sheet({ open, onClose, label, title, side = "center", width, foo
     return () => window.clearTimeout(t);
   }, [leaving]);
 
-  // (declared before the trap, so it runs first and the trap respects it)
-  useEffect(() => {
-    if (open) initialFocus?.current?.focus({ preventScroll: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-  const trapRef = useFocusTrap<HTMLDivElement>(open, onClose);
+  const trapRef = useFocusTrap<HTMLDivElement>(open, onClose, { initialFocus });
   const downOnScrim = useRef(false);
   const openRef = useRef(open);
   openRef.current = open;

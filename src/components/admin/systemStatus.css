@@ -116,7 +116,7 @@
 }
 .ksys-link:hover { background: linear-gradient(var(--fill-1), var(--fill-1)), var(--surface-raised); color: var(--ink); }
 .ksys-link:active { background: linear-gradient(var(--fill-2), var(--fill-2)), var(--surface-raised); }
-.ksys-link-detail { font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ksys-link-detail { margin-block: -2px; padding-block: 2px; font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ksys-link > svg { color: var(--icon-quiet, var(--ink-4)); }
 .ksys-link:hover > svg { color: var(--ink-3); }
 

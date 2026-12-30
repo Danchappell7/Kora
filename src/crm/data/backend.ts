@@ -11,10 +11,12 @@ import type {
   CrmRecord, CrmSettings, CrmTask, CrmView, Dashboard, EmailTemplate, Enrollment, Favorite, Id, Interaction, IsoDate, IsoTime, Level, Member, NoteTemplate,
   MailFile, OutboxItem, Report, Rule, Sequence, ShareLevel, Source, TaskRecurrence, Value, Values, Workflow, WorkflowRun,
 } from "../../../supabase/functions/_shared/crm/types";
+import type { Campaigns } from "./campaigns";
 import type { AskOptions, CallMore, Everything, LogMore, TaskMore, Wave3 } from "./wave3";
 
 export class CrmError extends Error {
-  constructor(public code: CrmErrorCode | "NOT_READY" | "OFFLINE" | "UNKNOWN", message: string, public detail?: { attributeId?: Id; recordId?: Id; row?: number }) {
+  /** CRM_CONFLICT (Campaigns): somebody else changed it since the copy this was made on, and nothing was saved */
+  constructor(public code: CrmErrorCode | "CRM_CONFLICT" | "NOT_READY" | "OFFLINE" | "UNKNOWN", message: string, public detail?: { attributeId?: Id; recordId?: Id; row?: number }) {
     super(message); this.name = "CrmError";
   }
 }
@@ -53,6 +55,8 @@ export interface Boot {
   functions: boolean;
   /** can AI be used: the function is there, and has a key for it (aiOff says why not) */
   ai: boolean;
+  /** Campaigns is switched on here. Missing: it's off, or that couldn't be read. */
+  campaigns?: boolean;
 }
 /** Why AI can't be used here yet, so a screen can say so before anybody types a question. Null when it can. */
 export const aiOff = (crm: Pick<Boot, "functions" | "ai">): string | null =>
@@ -81,7 +85,7 @@ export type LiveEvent =
 export interface ThreadMessage { id: string; from: { name: string; email: string }; to: { name: string; email: string }[]; cc: { name: string; email: string }[]; at: string; subject: string; html: string | null; text: string; attachments: { id: string; name: string; mime: string; size: number }[] }
 export interface OutgoingEmail { mailboxId: Id; to: string[]; cc?: string[]; bcc?: string[]; subject: string; body: string; threadId?: string | null; recordId?: Id | null; sendAt?: string | null; /** the same with formatting (cleaned again by the server) */ html?: string | null; attachments?: MailFile[]; /** one of the mailbox's send-as addresses */ fromAddress?: string | null; /** which of the mailbox's signatures goes with it ("" for none; missing: its usual one) */ signatureId?: string | null; /** time to take it back in, counted by the server's clock (instead of sendAt; at most a minute) */ holdMs?: number }
 
-export interface CrmBackend extends Wave3 {
+export interface CrmBackend extends Wave3, Campaigns {
   readonly kind: "demo" | "supabase";
   /** Loads the workspace's CRM; the first open sets it up (crm_start). Throws NOT_READY while 0062 isn't there, FORBIDDEN for guests. */
   boot(workspaceId: Id): Promise<Boot>;

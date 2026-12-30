@@ -1,0 +1,125 @@
+/* ============================================================
+   KANBO CRM: a campaign's report. Tokens only; every class starts
+   kcm-r-. It answers to its own width, not the window's: the campaign's
+   page may put something beside it.
+   ============================================================ */
+.kcm-r { container: kcmr / inline-size; position: relative; display: flex; flex-direction: column; gap: 40px; min-width: 0; max-width: var(--list-max); color: var(--ink); font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-r p { margin: 0; }
+.kcm-r-link { position: relative; padding: 0; border: 0; background: none; color: var(--accent-text); font: 500 var(--t-ui)/20px var(--font-ui); cursor: pointer; }
+.kcm-r-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.kcm-r-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.kcm-r-stale { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: var(--ink-2); }
+.kcm-r-stale > svg { flex: none; align-self: center; color: var(--warn); }
+.kcm-r-note { max-width: 72ch; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-r-note .kcm-r-link { font-size: var(--t-meta); line-height: 18px; }
+.kcm-r-none { max-width: 60ch; color: var(--ink-2); }
+
+/* ---------- the figures ---------- */
+.kcm-r-top { display: flex; flex-direction: column; gap: 14px; }
+.kcm-r-going { max-width: 90ch; color: var(--ink-2); overflow-wrap: anywhere; }
+.kcm-r-going > a { color: var(--accent-text); font-weight: 500; text-decoration: none; }
+.kcm-r-going > a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.kcm-r-going > a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.kcm-r-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin: 0; }
+.kcm-r-figs > div { min-width: 0; }
+.kcm-r-figs dt { display: flex; align-items: center; gap: 5px; color: var(--ink-2); font: 500 var(--t-meta)/18px var(--font-ui); }
+.kcm-r-figs dt > small { color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-r-figs dt > small::before { content: "· "; }
+.kcm-r-figs dd { margin: 0; font: 600 24px/32px var(--font-ui); letter-spacing: -0.018em; }
+.kcm-r-figs .kcm-r-of { color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); letter-spacing: 0; }
+.kcm-r-figs > div[data-bad] :is(dt, dd:not(.kcm-r-of)) { color: var(--signal); }
+.kcm-r-about { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; max-width: 100ch; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+
+/* ---------- its parts: one column, or the story beside what to do about it ---------- */
+.kcm-r-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px 48px; }
+.kcm-r-part { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.kcm-r-part > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.kcm-r-part h2 { margin: 0; font: 600 var(--t-body)/24px var(--font-ui); }
+.kcm-r-part > header + .kcm-r-note { margin-top: -8px; }
+.kcm-r-part > .kbtn, .kcm-r-list > .kbtn { align-self: flex-start; }
+
+@container kcmr (min-width: 540px) { .kcm-r-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container kcmr (min-width: 860px) {
+  .kcm-r-figs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kcm-r-cols { grid-template-columns: minmax(0, 1fr) 280px; grid-auto-flow: row dense; align-items: start; }
+  .kcm-r-part:is([data-area="hours"], [data-area="links"]) { grid-column: 1; }
+  .kcm-r-part:is([data-area="next"], [data-area="out"]) { grid-column: 2; }
+}
+
+/* ---------- tables ---------- */
+.kcm-r-table { width: 100%; border-collapse: collapse; }
+.kcm-r-table th, .kcm-r-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; font: 400 var(--t-ui)/20px var(--font-ui); }
+.kcm-r-table thead th { padding-block: 6px; color: var(--ink-3); font: 500 var(--t-meta)/18px var(--font-ui); white-space: nowrap; }
+.kcm-r-table tbody th { font-weight: 500; }
+.kcm-r-table .kcm-r-n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kcm-r-table tr > :last-child { padding-right: 0; }
+.kcm-r-hours { max-width: 480px; }
+
+/* the links: how many people, as a length under each address */
+.kcm-r-links tbody th { width: 60%; min-width: 0; }
+.kcm-r-links a, .kcm-r-links th > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink); overflow-wrap: anywhere; text-decoration: none; }
+.kcm-r-links a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hairline-strong); }
+.kcm-r-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.kcm-r-links th > small { display: block; color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-r-links th > i { display: block; height: 4px; min-width: 2px; margin-top: 6px; border-radius: 0 2px 2px 0; background: var(--accent); }
+.kcm-r-links th > i[data-none] { min-width: 100%; border-radius: 0; background: var(--track); height: 1px; }
+
+/* ---------- what next ---------- */
+.kcm-r-advice { display: flex; gap: 8px; color: var(--ink-2); }
+.kcm-r-advice > svg { flex: none; margin-top: 3px; color: var(--warn); }
+.kcm-r-again { display: flex; flex-direction: column; gap: 10px; }
+.kcm-r-again > p { color: var(--ink-2); }
+.kcm-r-again > p:last-child { color: var(--ink-3); font-size: var(--t-meta); line-height: 18px; }
+.kcm-r-again > p:empty { display: none; }
+.kcm-r-again > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.kcm-r-again > div > span { color: var(--ink-3); font: 400 var(--t-meta)/18px var(--font-ui); }
+.kcm-r-out { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--ink-2); }
+
+/* ---------- who did what ---------- */
+.kcm-r-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kcm-r-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); background: none; color: var(--ink-2); font: 500 var(--t-meta)/18px var(--font-ui); white-space: nowrap; cursor: pointer; transition: background var(--d-1) var(--ease); }
+.kcm-r-chip:hover { background: var(--fill-1); color: var(--ink); }
+.kcm-r-chip[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-dim); color: var(--accent-text); }
+.kcm-r-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kcm-r-chip > b { font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.kcm-r-chip[aria-pressed="true"] > b { color: inherit; }
+.kcm-r-people { table-layout: fixed; }
+.kcm-r-people :is(th, td) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcm-r-people tbody th > a { color: var(--ink); text-decoration: none; }
+.kcm-r-people tbody th > a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hairline-strong); }
+.kcm-r-people tbody th > a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 2px; }
+.kcm-r-people tr[data-gone] th { color: var(--ink-3); font-weight: 400; }
+.kcm-r-mail, .kcm-r-why { color: var(--ink-2); }
+/* why it didn't arrive is what they came for: whole. What the other mail service said itself is one line under it */
+.kcm-r-people .kcm-r-why[data-whole] { white-space: normal; overflow-wrap: anywhere; }
+.kcm-r-why > small { display: block; overflow: hidden; color: var(--ink-3); font: inherit; font-size: var(--t-meta); line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.kcm-r-people :is(th, td):last-child { width: 130px; }
+.kcm-r-when { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.kcm-r-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+/* ---------- narrow: a row is a card, with nothing to scroll sideways for ---------- */
+@container kcmr (max-width: 640px) {
+  .kcm-r-links, .kcm-r-people, :is(.kcm-r-links, .kcm-r-people) tbody { display: block; }
+  :is(.kcm-r-links, .kcm-r-people) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :is(.kcm-r-links, .kcm-r-people) tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+  :is(.kcm-r-links, .kcm-r-people) :is(th, td), .kcm-r-people :is(th, td):last-child { width: auto; padding: 0; border: 0; }
+  :is(.kcm-r-links, .kcm-r-people) tbody th { flex: 1 1 100%; }
+  .kcm-r-links td { color: var(--ink-2); font-size: var(--t-meta); line-height: 18px; }
+  .kcm-r-links td::after { content: " " attr(data-th); color: var(--ink-3); }
+  .kcm-r-people td:empty { display: none; }
+  .kcm-r-people .kcm-r-mail, .kcm-r-people .kcm-r-why { flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; }
+}
+
+@media (pointer: coarse) {
+  .kcm-r-chip { min-height: 44px; }
+  .kcm-r-link::after { content: ""; position: absolute; inset: -12px -6px; }
+  .kcm-r-people tbody th > a { display: inline-block; max-width: 100%; margin: -12px 0; padding: 12px 0; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+  /* the whole cell answers a finger; it isn't cut off with the address, because the cell is what holds it */
+  .kcm-r-links tbody th { position: relative; }
+  .kcm-r-links a::after { content: ""; position: absolute; inset: -8px 0 -4px; }
+}
+@media (forced-colors: active) {
+  .kcm-r-links th > i { background: Highlight; forced-color-adjust: none; }
+  .kcm-r-chip[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@media (prefers-reduced-motion: reduce) { .kcm-r-chip { transition: none; } }

@@ -18,6 +18,8 @@ Kanbo keeps its own setting.
   contacts made from them, writing, scheduling, up to 50 people at once,
   sequences that stop when someone replies.
 - **Workflows**, **reports**, **Ask Kanbo**, **import** and **export**.
+- **Campaigns**, where Kanbo has switched it on: newsletters and offers to thousands of
+  people at once ([below](#campaigns)).
 
 CRM tasks are ordinary Kanbo tasks, in a project called **CRM tasks**, so they're in
 My tasks too. Everyone in the workspace can read them, as with Kanbo's other shared
@@ -60,11 +62,60 @@ work; email, AI and automations say they'll switch on once setup is finished.
 50,000 records per object; 200 attributes per object; files up to 25 MB. Per
 mailbox: 12 automatic emails an hour, 200 a day, five minutes apart.
 
+## Campaigns
+
+Newsletters and offers from your own address, in your own look. It's there once Kanbo
+has switched it on for your workspace ([DEPLOYMENT.md, Step 25](../../DEPLOYMENT.md),
+database update 0063): **Campaigns** is then in the CRM's sidebar (G M). Owners and
+admins have it, and choose in its **Settings** who else may write, or write and send.
+Nobody else sees it.
+
+Before the first one, in **Settings**:
+
+1. **Add a domain**: type the address your newsletters come from. Kanbo shows the DNS
+   records it needs, and **Copy it all for whoever looks after it** makes the message for
+   the person who runs your website. They're mostly found within minutes, and can take a
+   few hours.
+2. **Add a brand**: its name, its look, and your company's name and address, which go at
+   the foot of every email.
+3. **Import everybody who has unsubscribed**, from the place you sent from before. Nothing
+   can be sent until they're in, or you say that nobody ever has.
+
+Then, each time:
+
+- **Contacts**: **Import contacts** takes CSV and Excel files of the people who agreed,
+  with how and when they did. No import ever brings back somebody who has unsubscribed.
+  They're kept apart from the CRM's own People.
+- **Audiences**: groups to send to, or to leave out. Rules fill themselves ("clicked
+  something in the last 90 days"); a list is filled by you.
+- **New campaign**: start from a layout, from scratch, from pasted HTML or from an earlier
+  one. The list beside the email says what's still to choose: from, to, subject, design
+  and when.
+- **Send a test** puts it in your own inbox. **Send…** then shows how many people get it,
+  and who's left out and why, before anything goes. For two minutes after that you can
+  still stop it.
+- **Its page** shows who opened, clicked and unsubscribed, and can send it again to those
+  who missed it. Go by clicks: opens are an estimate.
+
+Good to know:
+
+- **Unsubscribe** is at the foot of every email, and works at once. If somebody asks you
+  instead, use **Unsubscribe people…** in Contacts.
+- **How many**: your workspace has a number of emails a month, shown in Settings. A new
+  domain starts at 1,000 a day, which grows by itself on every good day, so a big
+  campaign can take several days at first.
+- **It stops by itself** when too many addresses don't work, or too many people report it
+  as spam. Whoever scheduled it gets an email about it, and so do the owners and admins.
+  Its page says why, and what to do.
+- **Your booking system or shop** can add people by itself: **Connect another system**, in
+  Settings.
+
 ## The connector and the API
 
 Claude and ChatGPT can use the CRM through Kanbo's connector
 ([mcp.md](mcp.md#the-crms-tools)), and your own tools through the API
 ([docs/api](../api/README.md#the-crm)), always as the person who connected them.
+They can't reach Campaigns.
 
 - **The connector** finds and saves records, lists and notes, finds what was written or
   said, works out figures, comments, and makes tasks about records. People who connected
@@ -81,6 +132,7 @@ Claude and ChatGPT can use the CRM through Kanbo's connector
 
 ## Switching it off
 
+Where Campaigns is in (0063), its own undo comes first, at the end of Step 25. Then
 `supabase/rollback/0062_crm_undo.sql` deletes everything kept in the CRM and puts
 the rest of the database back as it was. Export first: CRM › Settings › Data › Full
 backup › **Make a backup**. Tasks stay in Kanbo, in the project they were in, which

@@ -1442,6 +1442,18 @@ describe("side data", () => {
     expect(load).toHaveBeenCalledTimes(2);
     off();
   });
+  it("a look that failed says so until the next one works, though that finds just what was there", async () => {
+    let down = false;
+    const load = vi.fn(async () => { if (down) throw new CrmError("UNKNOWN", "Kanbo can't be reached."); return ["Acme"]; }), seen = vi.fn(), off = t.engine.onSide("names", seen, load);
+    await vi.waitFor(() => expect(t.engine.side("names").state).toBe("ready"));
+    const was = t.engine.side("names").data, again = async () => { t.engine.reloadSide("names"); await new Promise((r) => setTimeout(r, 5)); return t.engine.side("names"); };
+    down = true; expect(await again()).toEqual({ data: ["Acme"], state: "ready", error: "Kanbo can't be reached." });
+    down = false; seen.mockClear(); expect(await again()).toEqual({ data: ["Acme"], state: "ready", error: null });
+    expect(seen).toHaveBeenCalledTimes(1); expect(t.engine.side("names").data).toBe(was);
+    // and one that finds the same after one that worked draws nothing again
+    seen.mockClear(); await again(); expect(seen).not.toHaveBeenCalled();
+    off();
+  });
   it("what changed is read again when a record comes or goes, and not because a table was opened", async () => {
     const load = vi.fn(async () => []), watch = { what: "changes" };
     const off = t.engine.onSide("latest", () => {}, load, watch);

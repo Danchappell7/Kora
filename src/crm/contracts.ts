@@ -16,6 +16,7 @@ export type CrmRoute =
   | { page: "home" } | { page: "notifications" } | { page: "ask"; /** a saved chat */ id?: Id }
   | { page: "tasks"; /** the task to open */ id?: Id } | { page: "notes"; id?: Id } | { page: "emails"; tab?: "all" | "outbox" | "templates"; /** the email (an interaction) to open */ open?: Id } | { page: "calls"; id?: Id }
   | { page: "reports"; id?: Id }
+  | { page: "campaigns"; /** missing: the campaigns themselves, or one of them (`id`; "new" chooses what to start from) */ tab?: "contacts" | "audiences" | "settings"; /** a campaign, a contact, an audience or a brand: whole numbers, as text */ id?: Id; /** "design": the email by itself, as a phone shows it (Back returns to the checklist) */ view?: "report" | "design" }
   | { page: "sequences"; id?: Id; tab?: "steps" | "people" | "settings" }
   | { page: "workflows"; id?: Id; tab?: "editor" | "runs" | "settings"; runId?: Id }
   | { page: "object"; slug: string; view?: Id }
@@ -186,6 +187,7 @@ export interface Overlays {
    views/record/RecordPage.tsx RecordPage · views/record/TasksPage.tsx TasksPage · views/record/NotesPage.tsx NotesPage · views/record/CallsPage.tsx CallsPage
    views/email/EmailsPage.tsx EmailsPage · views/sequences/SequencesPage.tsx SequencesPage · views/workflows/WorkflowsPage.tsx WorkflowsPage
    views/reports/ReportsPage.tsx ReportsPage · views/ask/AskPage.tsx AskPage · views/settings/SettingsPage.tsx SettingsPage · views/import/ImportPage.tsx ImportPage
+   views/campaigns/CampaignsPage.tsx CampaignsPage (its tabs are chunks of their own)
    shared pieces: views/settings/AttributeDialog.tsx AttributeDialog { src, attribute?, onClose, onSaved? } · views/lists/CreateList.tsx CreateList { objectId?, onClose }
    views/email/ThreadView.tsx ThreadView { interaction, onReply } · views/email/RecordEmails.tsx RecordEmails { recordId } · views/settings/ExportDialog.tsx ExportDialog { src, view?, rows?, onClose } */
 export type { CrmFile, FilterOp, RecordTab, ViewConfig };

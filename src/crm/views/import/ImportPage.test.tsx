@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as csv from "../../lib/csv";
-import { xlsx } from "../../lib/xlsx";
+import { xlsx, zip } from "../../lib/xlsx";
 import { crmPath, useCrmRoute } from "../../router";
 import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { ImportPage } from "./ImportPage";
@@ -113,6 +113,25 @@ describe("import, start to finish", () => {
     // this was opened to import people
     fireEvent.click(await screen.findByRole("button", { name: "Import into companies" }));
     expect(await screen.findByRole("heading", { name: "Import companies" })).toBeTruthy();
+  });
+
+  it("says what Excel hides in a workbook: a sheet it hasn't read, and the rows that come in all the same", async () => {
+    await open();
+    const line = (n: number, name: string, more = "") => `<row r="${n}"${more}><c r="A${n}" t="inlineStr"><is><t>${name}</t></is></c><c r="B${n}" t="inlineStr"><is><t>Quillworks</t></is></c></row>`;
+    const book = async (more: string, state: string) => [new File([await zip([
+      { name: "xl/workbook.xml", data: `<workbook><sheets><sheet name="People" r:id="r1"/><sheet name="Left last year"${state} r:id="r2"/></sheets></workbook>` },
+      { name: "xl/_rels/workbook.xml.rels", data: '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Target="worksheets/sheet2.xml"/></Relationships>' },
+      { name: "xl/worksheets/sheet1.xml", data: `<worksheet><sheetData>${line(1, "Name") + line(2, "Zed Quill") + line(3, "Una Reed", more) + line(4, "Ivo Marsh", more)}</sheetData></worksheet>` },
+      { name: "xl/worksheets/sheet2.xml", data: `<worksheet><sheetData>${line(1, "Name") + line(2, "Al Gone")}</sheetData></worksheet>` },
+    ]) as BlobPart], "People.xlsx")];
+    const choose = async (files: File[]) => { fireEvent.change(screen.getByLabelText("Choose a CSV or Excel file"), { target: { files } }); await screen.findByText("Which row has the column names?"); };
+    await choose(await book(' hidden="1"', ' state="hidden"'));
+    expect(screen.getByText(/^Excel hides a sheet in this workbook, “Left last year”, so Kanbo hasn't read it\./)).toBeTruthy();
+    expect(screen.getByText(/^Excel hides 2 of these rows/)).toBeTruthy();
+    press("Choose another file");
+    await choose(await book("", ""));
+    expect(screen.getByRole("combobox", { name: "Sheet" })).toBeTruthy();
+    expect(screen.queryByText(/Excel hides/)).toBeNull();
   });
 
   it("goes on when you leave, and is still there when you come back", async () => {

@@ -52,7 +52,7 @@ export const PICKABLE_ICONS: { name: IconName; words: string }[] = [
   { name: "star", words: "favourite rating vip" }, { name: "flag", words: "milestone important" }, { name: "zap", words: "fast energy automation" },
   { name: "calendar", words: "date event meeting" }, { name: "calendarPlus", words: "booking event" }, { name: "clock", words: "time renewal" },
   { name: "hourglass", words: "waiting trial" }, { name: "inbox", words: "request ticket support" }, { name: "mail", words: "email letter outreach" },
-  { name: "message", words: "chat conversation support" }, { name: "bell", words: "alert reminder" }, { name: "send", words: "outreach campaign" },
+  { name: "message", words: "chat conversation support" }, { name: "bell", words: "alert reminder" }, { name: "send", words: "outreach campaign" }, { name: "megaphone", words: "marketing campaign announcement" },
   { name: "folder", words: "project file" }, { name: "archive", words: "box product stock" }, { name: "layers", words: "product plan stack" },
   { name: "grid", words: "workspace app product" }, { name: "board", words: "pipeline kanban" }, { name: "list", words: "list" },
   { name: "tasks", words: "todo check onboarding" }, { name: "check", words: "done approved" }, { name: "notes", words: "document contract" },

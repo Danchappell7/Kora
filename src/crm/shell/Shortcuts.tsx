@@ -1,15 +1,17 @@
 /* KANBO CRM — every key, in one sheet ("?"). */
 import { Kbd, Sheet } from "../../components/primitives";
-import { KEYS } from "./nav";
+import { useCrm } from "../data/store";
+import { keysFor } from "./nav";
 
 const mac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent);
 const keyText = (k: string) => (mac ? k : k.replace("⌘", "Ctrl ").trim());
 
 export function Shortcuts({ onClose }: { onClose(): void }) {
+  const crm = useCrm();
   return (
     <Sheet open onClose={onClose} label="Keyboard shortcuts" title="Keyboard shortcuts" width={760}>
       <div className="kcs-keys">
-        {KEYS.map((g) => (
+        {keysFor(crm).map((g) => (
           <section key={g.group} className="kcs-keys-group" aria-label={g.group}>
             <h3>{g.group}</h3>
             <dl>

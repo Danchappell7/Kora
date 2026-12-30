@@ -72,7 +72,10 @@ function shown(raw: string, look: Look, from1904: boolean): string {
 }
 const columnAt = (ref: string): number => { let n = 0; for (let i = 0; i < ref.length; i++) { const c = ref.charCodeAt(i); if (c < 65 || c > 90) break; n = n * 26 + c - 64; } return n - 1; };
 
-export interface XlsxRead { /** the sheets people can see */ sheets: string[]; at: number; rows: string[][]; nums: number[]; cut: boolean }
+export interface XlsxRead {
+  /** the sheets people can see */ sheets: string[]; /** those Excel hides: never read, so whoever chose the file has to hear of them */ unseen: string[];
+  at: number; rows: string[][]; nums: number[]; /** which of `nums` Excel hides, a filter's say. Their rows are here all the same. */ hidden: Set<number>; cut: boolean;
+}
 /** One sheet's rows as text, blank ones left out: the one asked for, or the first with anything on it. */
 export async function readXlsx(bytes: Uint8Array, opts: { sheet?: number | null; maxRows?: number; signal?: AbortSignal; onProgress?(share: number): void } = {}): Promise<XlsxRead> {
   const files = entries(bytes), rest = pacer(opts.signal), dec = new TextDecoder();
@@ -103,8 +106,8 @@ export async function readXlsx(bytes: Uint8Array, opts: { sheet?: number | null;
   const book = await whole("xl/workbook.xml"), rels = await whole("xl/_rels/workbook.xml.rels");
   if (!book) throw new Error(BROKEN.replace("That Excel file", "That file"));
   const target = new Map([...rels.matchAll(/<Relationship\s([^>]*)\/?>/g)].map((m) => [attrOf(m[1], "Id") ?? "", attrOf(m[1], "Target") ?? ""]));
-  const list = [...book.matchAll(/<(?:\w+:)?sheet\s([^>]*)\/?>/g)].map((m) => ({ name: attrOf(m[1], "name") ?? "Sheet", hidden: /hidden/i.test(attrOf(m[1], "state") ?? ""), path: target.get(attrOf(m[1], "(?:\\w+:)?id") ?? "") ?? "" }))
-    .filter((s) => !s.hidden && s.path).map((s) => ({ name: s.name, path: s.path.startsWith("/") ? s.path.slice(1) : `xl/${s.path}` }));
+  const all = [...book.matchAll(/<(?:\w+:)?sheet\s([^>]*)\/?>/g)].map((m) => ({ name: attrOf(m[1], "name") ?? "Sheet", hidden: /hidden/i.test(attrOf(m[1], "state") ?? ""), path: target.get(attrOf(m[1], "(?:\\w+:)?id") ?? "") ?? "" }));
+  const list = all.filter((s) => !s.hidden && s.path).map((s) => ({ name: s.name, path: s.path.startsWith("/") ? s.path.slice(1) : `xl/${s.path}` }));
   if (!list.length) throw new Error(BROKEN);
   const from1904 = /<workbookPr[^>]*date1904="(?:1|true)"/.test(book);
   const style = looks(await whole("xl/styles.xml"));
@@ -120,8 +123,8 @@ export async function readXlsx(bytes: Uint8Array, opts: { sheet?: number | null;
     });
   }
 
-  const read = async (i: number): Promise<Omit<XlsxRead, "sheets" | "at">> => {
-    const rows: string[][] = [], nums: number[] = [], max = opts.maxRows ?? Infinity, size = files.get(list[i].path)?.size ?? 0;
+  const read = async (i: number): Promise<Omit<XlsxRead, "sheets" | "unseen" | "at">> => {
+    const rows: string[][] = [], nums: number[] = [], hidden = new Set<number>(), max = opts.maxRows ?? Infinity, size = files.get(list[i].path)?.size ?? 0;
     let cut = false, tail = "", line = 0, seen = 0;
     const row = (tag: string, body: string) => {
       line = Number(attrOf(tag, "r") ?? line + 1);
@@ -139,7 +142,9 @@ export async function readXlsx(bytes: Uint8Array, opts: { sheet?: number | null;
         if (t.trim()) any = true;
       }
       if (!any) return;
-      if (rows.length < max) { rows.push(cells); nums.push(line); } else cut = true;
+      if (rows.length >= max) { cut = true; return; }
+      rows.push(cells); nums.push(line);
+      if (/^(?:1|true)$/.test(attrOf(tag, "hidden") ?? "")) hidden.add(line);
     };
     await open(list[i].path, async (piece) => {
       seen += piece.length;
@@ -151,10 +156,10 @@ export async function readXlsx(bytes: Uint8Array, opts: { sheet?: number | null;
       if (size) opts.onProgress?.(Math.min(1, seen / size));
       await rest();
     });
-    return { rows, nums, cut };
+    return { rows, nums, hidden, cut };
   };
-  const sheets = list.map((s) => s.name);
-  if (opts.sheet !== null && opts.sheet !== undefined) { const at = Math.min(opts.sheet, list.length - 1); return { sheets, at, ...(await read(at)) }; }
-  for (let i = 0; i < list.length; i++) { const got = await read(i); if (got.rows.length || i === list.length - 1) return { sheets, at: got.rows.length ? i : 0, ...got }; }
+  const sheets = list.map((s) => s.name), unseen = all.filter((s) => s.hidden).map((s) => s.name);
+  if (opts.sheet !== null && opts.sheet !== undefined) { const at = Math.min(opts.sheet, list.length - 1); return { sheets, unseen, at, ...(await read(at)) }; }
+  for (let i = 0; i < list.length; i++) { const got = await read(i); if (got.rows.length || i === list.length - 1) return { sheets, unseen, at: got.rows.length ? i : 0, ...got }; }
   throw new Error(BROKEN);
 }

@@ -133,7 +133,8 @@ async function gmail(acc: Account, path: string, init: { method?: string; body?:
     r = await withTimeout((signal) => fetch(url, {
       method: init.method ?? "GET", signal,
       headers: { Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
-      body: init.body ? JSON.stringify(init.body) : undefined,
+      // (a Blob, which is read as it goes: when a line dies before the answer, newer versions of Deno ask the same again by themselves, and Google may have sent the email already)
+      body: init.body ? new Blob([JSON.stringify(init.body)]) : undefined,
     }), CALL_MS);
   } catch (e) {
     throw new MailError(e instanceof TimeoutError ? "timeout" : "unavailable", "gmail unreachable");

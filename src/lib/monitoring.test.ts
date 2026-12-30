@@ -345,4 +345,5 @@ describe("scrubText: connecting AI apps (0050)", () => {
     const token = ["kmcp", "at", "x".repeat(43)].join("_");
     expect(scrubText(`failed with ${token}`)).toBe("failed with kmcp_at_[redacted]");
   });
+  it("redacts the key another system brings people in with (0063)", () => { expect(scrubText(`failed with kmk_${"0a1b".repeat(10)}, twice`)).toBe("failed with kmk_[redacted], twice"); });
 });

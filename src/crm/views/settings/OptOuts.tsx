@@ -5,19 +5,13 @@ import { Button, EmptyState, IconButton, Sheet } from "../../../components/primi
 import { useToast } from "../../../components/Toast";
 import { useCrm } from "../../data/store";
 import { RelTime, Skeleton, useConfirm } from "../../kit";
+import { addressesIn } from "../../lib/addresses";
 import { CrmLink } from "../../router";
 import { Block, Field, Note, count, escapeTo, nf } from "./bits";
 
 const PAGE = 100, MORE = 500, BATCH = 1000;
 export const HOW: Record<OptOut["reason"], string> = { link: "Used the link in an email", reply: "Asked in a reply", bounce: "Email came back", hand: "Added by hand" };
-const ADDRESS = /[^\s,;<>"'()[\]|]+@[^\s,;<>"'()[\]|]+/g, GOOD = /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/;
 const said = (e: unknown, or: string) => (e instanceof Error && e.message ? e.message : or);
-
-/** Every address in what was pasted, however it was written ("Ann <ann@x.com>", a column, a sentence), and the pieces with an @ that aren't one. */
-export function addressesIn(text: string): { good: string[]; bad: string[] } {
-  const all = [...new Set((text.match(ADDRESS) ?? []).map((x) => x.replace(/^mailto:/i, "").replace(/[.:!?]+$/, "").toLowerCase()))];
-  return { good: all.filter((x) => GOOD.test(x)), bad: all.filter((x) => !GOOD.test(x)) };
-}
 
 export function OptOuts() {
   const crm = useCrm();

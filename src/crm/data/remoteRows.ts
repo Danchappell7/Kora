@@ -82,15 +82,18 @@ export function toRow(patch: object, not: string[] = []): Record<string, unknown
 /* ------------------------------ what went wrong, in words ------------------------------ */
 interface PgError { code?: string; message?: string; details?: string | null; hint?: string | null }
 const MISSING = new Set(["PGRST202", "PGRST205", "42P01", "42883"]);
-const CODES = new Set<string>(["CRM_FORBIDDEN", "CRM_NOT_FOUND", "CRM_UNIQUE", "CRM_REQUIRED", "CRM_RULE", "CRM_INVALID", "CRM_LIMIT", "CRM_READONLY"] satisfies CrmErrorCode[]);
-export const isCrmCode = (c: unknown): c is CrmErrorCode => typeof c === "string" && CODES.has(c);
+/** the codes the database and the functions raise by name (CRM_CONFLICT: 0063) */
+type Raised = CrmErrorCode | "CRM_CONFLICT";
+const CODES = new Set<string>(["CRM_FORBIDDEN", "CRM_NOT_FOUND", "CRM_UNIQUE", "CRM_REQUIRED", "CRM_RULE", "CRM_INVALID", "CRM_LIMIT", "CRM_READONLY", "CRM_CONFLICT"] satisfies Raised[]);
+export const isCrmCode = (c: unknown): c is Raised => typeof c === "string" && CODES.has(c);
 export const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 export const cantReach = () => new CrmError("OFFLINE", offline() ? "You're offline. Check your connection and try again." : "Kanbo couldn't be reached. Check your connection and try again.");
 export const NOT_READY_TEXT = "The CRM isn't switched on yet. Kanbo is still finishing its setup.";
-const PLAIN: Record<CrmErrorCode, string> = {
+const PLAIN: Record<Raised, string> = {
   CRM_FORBIDDEN: "You don't have access to do that. Ask a workspace admin.", CRM_NOT_FOUND: "That isn't there any more. Someone may have deleted it.",
   CRM_UNIQUE: "That value is already used by another record.", CRM_REQUIRED: "Something that has to be filled in is empty.", CRM_RULE: "One of this workspace's rules stops that.",
   CRM_INVALID: "One of the values doesn't fit.", CRM_LIMIT: "That's more than the CRM can hold there.", CRM_READONLY: "Kanbo works that out itself, so it can't be changed by hand.",
+  CRM_CONFLICT: "Somebody else has changed this since you opened it.",
 };
 
 /** The database's answer as an error a person can read. It names the field itself ("CRM_REQUIRED Name is required."). */

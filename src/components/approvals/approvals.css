@@ -12,7 +12,7 @@
 .kapv-badge[data-size="sm"] { height: 18px; padding: 0 6px; font-size: 11px; }
 .kapv-badge[data-size="md"] { height: 22px; padding: 0 8px; }
 .kapv-badge > svg { flex-shrink: 0; }
-.kapv-badge-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kapv-badge-text { min-width: 0; margin-block: -2px; padding-block: 2px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 
 /* ---------- people ---------- */
 .kapv-av { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; font: 600 11px/1 var(--font-ui, var(--font-display)); color: var(--ink-2); background: var(--surface-2, var(--fill-2)); box-shadow: 0 0 0 1.5px var(--bg); }

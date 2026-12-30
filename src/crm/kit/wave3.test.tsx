@@ -498,6 +498,19 @@ describe("a formatted email", () => {
     type(s, "first"); key(s, "Enter");
     await waitFor(() => expect(said).toHaveBeenLastCalledWith("See us (https://acme.com) thanks {{first_name}}", `<p>See <a href="https://acme.com">us</a> thanks {{first_name}}</p>`));
   });
+  it("a line begun with Shift+Enter is a line in the email, plain or formatted (the box keeps it as a bare character, which an email shows as a space)", () => {
+    render(<Field text="x" />, { wrapper: makeTestCrm().Wrapper });
+    const write = (html: string) => { box().innerHTML = html; fireEvent.input(box()); return said.mock.lastCall as [string, string]; };
+    expect(write("<p>Three things\nMonday at 9\n<b>Tuesday\nat 10</b></p>")).toEqual(["Three things\nMonday at 9\nTuesday\nat 10", "<p>Three things<br>Monday at 9<br><b>Tuesday<br>at 10</b></p>"]);
+    expect(write("one\n<b>two</b>\nthree")[1]).toBe("one<br><b>two</b><br>three");
+    // between two paragraphs it's only how the code is laid out
+    expect(write("<p>a</p>\n<ul>\n<li>b</li>\n</ul>\n<p>c</p>")).toEqual(["a\n\n- b\n\nc", "<p>a</p><ul><li>b</li></ul><p>c</p>"]);
+  });
+  it("a line that Word broke in its own code isn't one, and one that a chat shows is", () => {
+    const given = (html: string) => { const r = render(<Field />, { wrapper: makeTestCrm().Wrapper }); put(box().querySelector("p")!, 0); paste({ "text/html": html, "text/plain": "x" }); const out = said.mock.lastCall as [string, string]; r.unmount(); return out[0]; };
+    expect(given("<body>\r\n\r\n<p class=MsoNormal>Dear Ada,</p>\r\n\r\n<p class=MsoNormal>A long sentence that Word breaks,\r\nand <b>nobody\r\nsees</b> it.</p>\r\n\r\n</body>")).toBe("Dear Ada,\n\nA long sentence that Word breaks, and nobody sees it.");
+    expect(given(`<span style="white-space: pre-wrap;">Monday at 9\nTuesday at 10</span>`)).toBe("Monday at 9\nTuesday at 10");
+  });
   it("starts on a paragraph, so the first line is one like the rest", () => {
     render(<Field />, { wrapper: makeTestCrm().Wrapper });
     expect(box().innerHTML).toBe("<p><br></p>");

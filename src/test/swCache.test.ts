@@ -118,6 +118,23 @@ describe("sw.js: other static files", () => {
   });
 });
 
+describe("sw.js: the links in campaign emails (/e/)", () => {
+  const TOKEN = "16-21i3v9-V5g446wgoMQ64DtmFXgM8kkV";
+  it("are left to the network, whoever asks: a press kept here would never be counted, and the app would show in place of an answer", async () => {
+    const sw = boot({ cached: { "/": html('<div id="root"></div>') }, network: () => res("x") });
+    for (const path of [`/e/u/${TOKEN}`, `/e/c/${TOKEN}/3`, `/e/o/${TOKEN}.gif`, "/e/ping"]) for (const mode of ["navigate", "no-cors", "cors"]) expect(await sw.get(path, mode), `${mode} ${path}`).toBeUndefined();
+    expect(sw.fetched).toEqual([]);
+    expect(sw.store.size).toBe(1);
+  });
+  it("the page they lead to is the app's: fresh when there's a network, and it opens without one", async () => {
+    const sw = boot({ cached: { "/": html('<div id="root">old</div>') }, network: () => html('<div id="root">new</div>') });
+    expect(((await sw.get(`/unsubscribe?m=${TOKEN}`, "navigate")) as Res).body).toContain("new");
+    const offline = boot({ cached: { "/": html('<div id="root"></div>') } });
+    expect(((await offline.get(`/unsubscribe?m=${TOKEN}`, "navigate")) as Res).body).toBe('<div id="root"></div>');
+    expect([...sw.store.keys()].join()).not.toContain(TOKEN);
+  });
+});
+
 describe("sw.js: the offline shell", () => {
   it("an offline navigation gets the cached app shell", async () => {
     const sw = boot({ cached: { "/": html('<div id="root"></div>') } });

@@ -58,10 +58,12 @@ export function clip(s: string, maxPx: number, px = 11): string {
   while (cut.length > 1 && textWidth(cut + "…", px) > maxPx) cut = cut.slice(0, -1);
   return cut.trimEnd() + "…";
 }
-/** Which labels to draw along an axis so none touch: every k-th, counted back from the newest. */
-export function labelsThatFit(labels: string[], slot: number, px = 11): boolean[] {
-  const n = labels.length, half = labels.map((l) => textWidth(l, px) / 2);
-  const clear = (k: number) => { for (let i = n - 1; i - k >= 0; i -= k) if (half[i] + half[i - k] + 10 > k * slot) return false; return true; };
+/** Which labels to draw along an axis so none touch: every k-th, counted back from the newest. `left` and `right`: the room beyond the first and
+ *  the last point, in a chart that moves a label in where it would run off the edge. */
+export function labelsThatFit(labels: string[], slot: number, px = 11, left = Infinity, right = Infinity): boolean[] {
+  const n = labels.length, end = (n - 1) * slot + right;
+  const at = labels.map((l, i) => { const w = textWidth(l, px), x = i * slot - w / 2, from = x < -left ? -left : x + w > end ? end - w : x; return { from, to: from + w }; });
+  const clear = (k: number) => { for (let i = n - 1; i - k >= 0; i -= k) if (at[i - k].to + 10 > at[i].from) return false; return true; };
   let k = 1;
   while (k < n && !clear(k)) k++;
   return labels.map((_, i) => (n - 1 - i) % k === 0);

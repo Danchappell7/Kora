@@ -17,8 +17,6 @@
    token parser would read it as a theme token.
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
 /* ============ theme-independent ============ */
 :root {
   /* type families (legacy names kept; --font-display is the UI face) */
@@ -455,7 +453,8 @@ p { text-wrap: pretty; }
 }
 
 .kbtn[data-full="true"] { width: 100%; }
-.kbtn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a button's line is no taller than its letters, so hiding the end of a long label hid the feet of every g, p and y too: 2px for them, which the margin takes back */
+.kbtn-label { min-width: 0; margin-block: -2px; padding-block: 2px; overflow: hidden; text-overflow: ellipsis; }
 .btn:disabled, .kbtn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 .kbtn[aria-busy="true"] { cursor: progress; }
 /* press: half a pixel down for one beat (off under reduced motion) */

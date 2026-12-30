@@ -8,6 +8,7 @@
      /crm/notifications · /crm/ask(/<chat>) · /crm/tasks(/<id>)
      /crm/notes(/<id>) · /crm/emails(/outbox|/templates)(?open=<id>) · /crm/calls(/<id>)
      /crm/reports(/<id>)
+     /crm/campaigns(/new|/<id>(/report|/design)) · /crm/campaigns/contacts(/<id>) · /crm/campaigns/audiences(/<id>) · /crm/campaigns/settings(/<brand>)
      /crm/sequences(/<id>(/people|/settings))
      /crm/workflows(/<id>(/runs|/settings)(?run=<id>))
      /crm/o/<object>(?view=<id>) · /crm/o/<object>/<record>(/<tab>)
@@ -50,6 +51,7 @@ export function crmPath(r: CrmRoute): string {
     case "notifications": return at(r.page);
     case "tasks": case "ask": case "notes": case "calls": case "reports": return at(r.page, r.id);
     case "emails": return at("emails", r.tab && r.tab !== "all" ? r.tab : undefined) + query({ open: r.open });
+    case "campaigns": return at("campaigns", r.tab, r.id, r.id && !r.tab ? r.view : undefined);
     case "sequences": return at("sequences", r.id, r.id && r.tab && r.tab !== "steps" ? r.tab : undefined);
     case "workflows": return at("workflows", r.id, r.id && r.tab && r.tab !== "editor" ? r.tab : undefined) + (r.id ? query({ run: r.runId }) : "");
     case "object": return at("o", r.slug) + query({ view: r.view });
@@ -72,6 +74,9 @@ export function parseCrmPath(pathname: string, search: string): CrmRoute {
       const open = q.get("open") || undefined;
       return { page, ...(oneOf(["all", "outbox", "templates"] as const, a) && a !== "all" ? { tab: a } : {}), ...(open ? { open } : {}) };
     }
+    case "campaigns":
+      if (oneOf(["contacts", "audiences", "settings"] as const, a)) return { page, tab: a, ...(b ? { id: b } : {}) };
+      return a ? { page, id: a, ...(oneOf(["report", "design"] as const, b) ? { view: b } : {}) } : { page };
     case "sequences":
       if (!a) return { page };
       return oneOf(["steps", "people", "settings"] as const, b) && b !== "steps" ? { page, id: a, tab: b } : { page, id: a };

@@ -7,15 +7,16 @@ import type { IconName } from "../../data/types";
 import type { CrmObject } from "../../../supabase/functions/_shared/crm/types";
 import type { Crm, CrmRoute } from "../contracts";
 
-export interface Place { id: string; label: string; icon: IconName; route: CrmRoute; g?: string; words: string }
+export interface Place { id: string; label: string; icon: IconName; route: CrmRoute; g?: string; words: string; /** only where this is on */ when?(crm: Pick<Crm, "campaigns">): boolean }
 
-/** The pages every workspace has, in sidebar order. */
+/** Every page there is, in sidebar order. What to show is placesFor()'s to say: some are only for the workspaces that have them. */
 export const PLACES: Place[] = [
   { id: "home", label: "Home", icon: "home", route: { page: "home" }, g: "h", words: "home today overview start" },
   { id: "notifications", label: "Notifications", icon: "bell", route: { page: "notifications" }, g: "i", words: "notifications inbox mentions alerts bell" },
   { id: "tasks", label: "Tasks", icon: "tasks", route: { page: "tasks" }, g: "t", words: "tasks to do follow up" },
   { id: "notes", label: "Notes", icon: "notes", route: { page: "notes" }, g: "n", words: "notes meeting notes" },
   { id: "emails", label: "Emails", icon: "mail", route: { page: "emails" }, g: "e", words: "emails mail outbox sent templates" },
+  { id: "campaigns", label: "Campaigns", icon: "megaphone", route: { page: "campaigns" }, g: "m", words: "campaigns marketing newsletter bulk email audience contacts subscribers unsubscribe", when: (crm) => !!crm.campaigns },
   { id: "calls", label: "Calls", icon: "phone", route: { page: "calls" }, g: "l", words: "calls call log transcripts phone" },
   { id: "reports", label: "Reports", icon: "chart", route: { page: "reports" }, g: "r", words: "reports dashboards charts insights forecast" },
   { id: "sequences", label: "Sequences", icon: "send", route: { page: "sequences" }, g: "s", words: "sequences outreach cadence automations" },
@@ -23,6 +24,9 @@ export const PLACES: Place[] = [
   { id: "ask", label: "Ask Kanbo", icon: "kanbo", route: { page: "ask" }, g: "a", words: "ask kanbo ai assistant question" },
   { id: "settings", label: "Settings", icon: "settings", route: { page: "settings", section: "general" }, g: ",", words: "settings preferences configure" },
 ];
+
+/** The pages this workspace has. */
+export const placesFor = (crm: Pick<Crm, "campaigns">): Place[] => PLACES.filter((p) => !p.when || p.when(crm));
 
 /** Settings' sections, for ⌘K. */
 export const SETTINGS: { section: Extract<CrmRoute, { page: "settings" }>["section"]; label: string; words: string; adminOnly?: boolean }[] = [
@@ -39,12 +43,12 @@ export const SETTINGS: { section: Extract<CrmRoute, { page: "settings" }>["secti
 export const OBJECT_KEYS: Record<string, string> = { c: "companies", p: "people", d: "deals" };
 
 /** Where g then `key` goes, in this workspace. */
-export function goKey(key: string, objects: Pick<CrmObject, "slug" | "enabled">[]): CrmRoute | "kanbo" | undefined {
+export function goKey(key: string, crm: Pick<Crm, "campaigns"> & { objects: Pick<CrmObject, "slug" | "enabled">[] }): CrmRoute | "kanbo" | undefined {
   const k = key.toLowerCase();
   if (k === "k") return "kanbo";
   const slug = OBJECT_KEYS[k];
-  if (slug) return objects.some((o) => o.slug === slug && o.enabled) ? { page: "object", slug } : undefined;
-  return PLACES.find((p) => p.g === k)?.route;
+  if (slug) return crm.objects.some((o) => o.slug === slug && o.enabled) ? { page: "object", slug } : undefined;
+  return placesFor(crm).find((p) => p.g === k)?.route;
 }
 
 /** The objects this person can open, in order. */
@@ -85,6 +89,8 @@ export function titleOf(route: CrmRoute, crm: Pick<Crm, "object" | "list" | "mem
     case "workflows": return (route.id && crm.workflows.find((w) => w.id === route.id)?.name) || "Workflows";
     case "reports": return (route.id && crm.dashboards.find((d) => d.id === route.id)?.name) || "Reports";
     case "import": return route.tab === "history" ? "Import history" : "Import";
+    // (a campaign's own name isn't in the model: the page says it)
+    case "campaigns": return route.tab ? { contacts: "Contacts · Campaigns", audiences: "Audiences · Campaigns", settings: "Settings · Campaigns" }[route.tab] : !route.id ? "Campaigns" : route.id === "new" ? "New campaign" : route.view === "report" ? "Campaign report" : "Campaign";
     case "settings": return `${insideSettings(route, crm) ?? SECTION_NAMES[route.section]} · Settings`;
     default: return PLACES.find((p) => p.route.page === route.page)?.label ?? "CRM";
   }
@@ -105,7 +111,10 @@ export function isHere(item: CrmRoute, route: CrmRoute): boolean {
 
 /* ---------------- the shortcuts sheet ---------------- */
 export interface KeyRow { keys: string; label: string }
-export const KEYS: { group: string; rows: KeyRow[] }[] = [
+export interface KeyGroup { group: string; rows: KeyRow[] }
+const goRows = (places: Place[]): KeyRow[] => places.filter((p) => p.g && p.id !== "settings").map((p) => ({ keys: `G ${p.g!.toUpperCase()}`, label: p.label }));
+/** The keys every workspace has. For the sheet: keysFor(), which knows what's on here. */
+export const KEYS: KeyGroup[] = [
   { group: "Anywhere", rows: [
     { keys: "⌘K", label: "Find a record, go anywhere, do anything" }, { keys: "/", label: "Search" }, { keys: "⌘J", label: "Ask Kanbo, beside the page" }, { keys: "?", label: "This list" }, { keys: "F6", label: "Go between the page, the bar for ticked rows and the open record" },
     { keys: "[", label: "Hide or show the sidebar" }, { keys: "Esc", label: "Close what's on top" },
@@ -114,7 +123,7 @@ export const KEYS: { group: string; rows: KeyRow[] }[] = [
     { keys: "R", label: "New record" }, { keys: "N", label: "New note" }, { keys: "T", label: "New task" }, { keys: "C", label: "Write an email" }, { keys: "E", label: "Add to a list (the open or ticked records)" },
   ] },
   { group: "Go to", rows: [
-    ...PLACES.filter((p) => p.g && p.id !== "settings").map((p) => ({ keys: `G ${p.g!.toUpperCase()}`, label: p.label })),
+    ...goRows(PLACES.filter((p) => !p.when)),
     { keys: "G C", label: "Companies" }, { keys: "G P", label: "People" }, { keys: "G D", label: "Deals" }, { keys: "G ,", label: "Settings" }, { keys: "G K", label: "Back to Kanbo" },
   ] },
   { group: "On a record", rows: [
@@ -138,3 +147,8 @@ export const KEYS: { group: string; rows: KeyRow[] }[] = [
     { keys: "Space", label: "Open it beside the board; again to go into it" }, { keys: "F2", label: "Change its details" }, { keys: "X", label: "Tick the card" }, { keys: "⇧ F10", label: "Everything you can do with the card" },
   ] },
 ];
+/** …with the pages that only some workspaces have, in their place. */
+export function keysFor(crm: Pick<Crm, "campaigns">): KeyGroup[] {
+  const usual = goRows(PLACES.filter((p) => !p.when)).length;
+  return KEYS.map((g) => (g.group === "Go to" ? { ...g, rows: [...goRows(placesFor(crm)), ...g.rows.slice(usual)] } : g));
+}

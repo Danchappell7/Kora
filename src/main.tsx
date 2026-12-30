@@ -13,6 +13,7 @@ import {
   Root, PrivacyPolicy, Terms, PublicFormPage, UnsubscribePage, likelySignedIn, crmArea, isCrmPath, tidyCrmAddress,
   rootChunk, appChunk, signInChunk, adminChunk, legalChunk, publicFormChunk, unsubscribeChunk,
 } from "./entryChunks";
+import "./styles/fonts";
 import "./styles/globalSheets";
 import "./styles/kanbo.css";
 

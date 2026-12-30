@@ -12,7 +12,7 @@ type Reply = { data: unknown; error: unknown; status?: number };
 const WS = "22222222-0000-4000-8000-000000000001", ME = "33333333-0000-4000-8000-000000000001", OBJ = "44444444-0000-4000-8000-000000000001", REC = "55555555-0000-4000-8000-000000000001", ATTR = "66666666-0000-4000-8000-000000000001";
 const ROW = { id: REC, workspace_id: WS, object_id: OBJ, name: "Acorn", values: { a: 1 }, comms: null, logo_url: null, created_at: "2026-12-01T09:00:00+00:00", created_by: ME, created_source: "person", updated_at: "2026-12-01T09:00:00.12+00:00" };
 
-/** A client that answers from `replies` by table or function, and keeps what it was asked. */
+/** A client that answers from `replies` by table, function or "bucket …", and keeps what it was asked. */
 function fake(replies: Record<string, Reply | ((asked: unknown[][]) => Reply | Promise<Reply>)> = {}, session: object | null = { access_token: "token", user: { id: ME } }) {
   const asked: { what: string; ops: unknown[][] }[] = [], handlers: { event: string; table: string; run: (p: unknown) => void }[] = [];
   let status: (s: string) => void = () => {};
@@ -25,7 +25,8 @@ function fake(replies: Record<string, Reply | ((asked: unknown[][]) => Reply | P
     return q;
   };
   const ch = { on: (_: string, f: { event: string; table: string }, run: (p: unknown) => void) => { handlers.push({ ...f, run }); return ch; }, subscribe: (cb: (s: string) => void) => { status = cb; return ch; } };
-  const client = { auth: { getSession: async () => ({ data: { session } }) }, from: (t: string) => query(t), rpc: (n: string, a: unknown) => query(n, [["args", a]]), channel: vi.fn(() => ch), removeChannel: vi.fn(async () => "ok") };
+  const client = { auth: { getSession: async () => ({ data: { session } }) }, from: (t: string) => query(t), rpc: (n: string, a: unknown) => query(n, [["args", a]]), channel: vi.fn(() => ch), removeChannel: vi.fn(async () => "ok"),
+    storage: { from: (bucket: string) => ({ upload: async (path: string, _file: Blob, how: object) => query(`bucket ${bucket}`, [["upload", path, how]]), getPublicUrl: (path: string) => ({ data: { publicUrl: `https://db.example/public/${bucket}/${path}` } }) }) } };
   const b = createSupabaseBackend(client as unknown as SupabaseClient);
   return { b, client, asked, live: (table: string, eventType: string, p: object) => handlers.filter((h) => h.table === table && h.event === eventType).forEach((h) => h.run({ eventType, ...p })), status: (s: string) => status(s) };
 }
@@ -96,6 +97,177 @@ describe("opening", () => {
     const t = fake({ ...HOME, crm_objects: () => (++n === 1 ? { data: null, error: { message: "TypeError: Failed to fetch" } } : HOME.crm_objects) });
     expect((await t.b.boot(WS)).objects).toHaveLength(1);
     expect(n).toBe(2);
+  });
+});
+
+describe("Campaigns, in the CRM's own opening", () => {
+  const marked = (campaigns: boolean) => ({ ...HOME, crm_settings: { ...HOME.crm_settings, data: [{ ...HOME.crm_settings.data[0], campaigns }] }, mkt_settings: { data: [{ enabled: true }], error: null } }), on = marked(true);
+  const asks = (t: ReturnType<typeof fake>) => t.asked.filter((a) => a.what === "mkt_settings").length;
+  it("is there where it's switched on, and isn't where it's off or somebody may not see it", async () => {
+    const t = fake(on);
+    expect((await t.b.boot(WS)).campaigns).toBe(true);
+    expect(t.asked.find((a) => a.what === "mkt_settings")!.ops).toEqual([["select", "enabled"], ["eq", "workspace_id", WS]]);
+    expect((await fake({ ...on, mkt_settings: { data: [{ enabled: false }], error: null } }).b.boot(WS)).campaigns).toBe(false);
+  });
+  it("is only asked about where the settings are marked, so nobody without it makes a request more", async () => {
+    const off = fake(marked(false)); expect((await off.b.boot(WS)).campaigns).toBe(false); expect(asks(off)).toBe(0);
+    const t = fake(marked(true)), boot = await t.b.boot(WS); expect(boot.campaigns).toBe(true); expect(asks(t)).toBe(1);
+    expect((await fake({ ...marked(true), mkt_settings: { data: [], error: null } }).b.boot(WS)).campaigns).toBe(false);      // (it's on, and not for them: row-level security gives them no row)
+    // the mark is Kanbo's own business: the app's settings are the ones it names
+    expect(Object.keys(boot.settings)).not.toEqual(expect.arrayContaining(["campaigns"])); expect(boot.settings).toMatchObject({ currency: "GBP", recordCreation: "selective" });
+  });
+  it("a database from before 0063 has no mark, so nobody asks what would only fail", async () => {
+    const t = fake({ ...HOME, mkt_settings: { data: null, error: { code: "PGRST205", message: "Could not find the table" }, status: 404 } });
+    expect((await t.b.boot(WS)).campaigns).toBe(false); expect(asks(t)).toBe(0);
+  });
+  it("can't stop the CRM opening, whatever goes wrong with it", async () => {
+    vi.useFakeTimers();
+    const wrong: [string, () => Reply | Promise<Reply>][] = [
+      ["a table PostgREST hasn't heard of", () => ({ data: null, error: { code: "PGRST205", message: "Could not find the table" }, status: 404 })],
+      ["not allowed", () => ({ data: null, error: { code: "42501", message: "permission denied for table mkt_settings" }, status: 403 })],
+      ["the answer lost, twice", () => ({ data: null, error: { message: "TypeError: Failed to fetch" } })],
+      ["a request that falls over", () => { throw new Error("boom"); }],
+      ["an answer that makes no sense", () => ({ data: null, error: null })],
+      ["no answer, ever", () => new Promise<Reply>(() => {})],
+    ];
+    for (const [what, reply] of wrong) {
+      const t = fake({ ...on, mkt_settings: reply });
+      let boot: { campaigns?: boolean; objects: unknown[] } | null = null;
+      void t.b.boot(WS).then((b) => { boot = b; });
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(boot, what).toMatchObject({ campaigns: false, objects: [{ id: OBJ }] });
+    }
+  });
+  it("answers late: the CRM is open by then, and looks again", async () => {
+    vi.useFakeTimers();
+    let answer: (r: Reply) => void = () => {};
+    const t = fake({ ...on, mkt_settings: () => new Promise<Reply>((r) => { answer = r; }) }), got: LiveEvent[] = [], off = t.b.subscribe(WS, (e) => got.push(e));
+    const open = async () => { const b = t.b.boot(WS); await vi.advanceTimersByTimeAsync(1600); return (await b).campaigns; };
+    expect(await open()).toBe(false);
+    answer({ data: [{ enabled: true }], error: null });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(got.filter((e) => e.type === "schema")).toHaveLength(1);
+    // slow again: it goes by the last answer, and an answer that says the same isn't told
+    expect(await open()).toBe(true);
+    answer({ data: [{ enabled: true }], error: null });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(got.filter((e) => e.type === "schema")).toHaveLength(1);
+    off();
+  });
+  it("stays while a later look at it fails", async () => {
+    let ok = true;
+    const t = fake({ ...on, mkt_settings: () => (ok ? { data: [{ enabled: true }], error: null } : { data: null, error: { code: "XX000", message: "down" } }) });
+    expect((await t.b.boot(WS)).campaigns).toBe(true);
+    ok = false;
+    expect((await t.b.boot(WS)).campaigns).toBe(true);
+  });
+});
+
+describe("Campaigns", () => {
+  const CAMPAIGN = { id: 7, kind: "once", name: "News", updatedAt: "2026-12-01T09:00:00.120000Z" };
+  /** the `campaigns` function, there or not; `crm` never is */
+  const up = (reply: (body: Record<string, unknown>) => Response) => { answerFetch = (url, init) => (url.endsWith("/functions/v1/campaigns?action=ping") ? json({ ok: true }) : url.endsWith("/functions/v1/campaigns") ? reply(JSON.parse(String(init!.body))) : json({}, 404)); };
+
+  it("a database from before it says so in its own words, not the CRM's", async () => {
+    const gone = { data: null, error: { code: "PGRST202", message: "Could not find the function public.mkt_setup(p_ws) in the schema cache" }, status: 404 };
+    const t = fake({ ...HOME, mkt_setup: gone, mkt_save_audience: gone });
+    await t.b.boot(WS);
+    for (const p of [t.b.mktSetup(), t.b.mktSaveAudience({ name: "Leeds", kind: "list", rules: null })]) await expect(p).rejects.toMatchObject({ code: "NOT_READY", message: "Campaigns isn’t switched on yet. Kanbo is still finishing its setup." });
+  });
+  it("a look is asked again when its answer is lost, a change never is", async () => {
+    const lost = { data: null, error: { message: "TypeError: Failed to fetch" } };
+    const t = fake({ ...HOME, mkt_setup: lost, mkt_import: lost }), times = (what: string) => t.asked.filter((a) => a.what === what).length;
+    await t.b.boot(WS);
+    await expect(t.b.mktSetup()).rejects.toMatchObject({ code: "OFFLINE" });
+    await expect(t.b.mktImport(3, 0, [{ email: "ada@acme.example" }])).rejects.toMatchObject({ code: "OFFLINE" });
+    expect([times("mkt_setup"), times("mkt_import")]).toEqual([2, 1]);
+  });
+  it("somebody else's change is told apart from everything else that can go wrong", async () => {
+    const t = fake({ ...HOME, mkt_save_campaign: { data: null, error: { code: "P0001", message: "CRM_CONFLICT Somebody else has changed this since you opened it." } } });
+    await t.b.boot(WS);
+    await expect(t.b.mktSaveCampaign(7, { name: "News" }, "2026-12-01T09:00:00Z")).rejects.toMatchObject({ code: "CRM_CONFLICT", message: "Somebody else has changed this since you opened it." });
+    up(() => json({ error: "CRM_CONFLICT", message: "Somebody changed it while you were looking. Check it again." }, 409));
+    await expect(t.b.mktSchedule({ id: 7, basedOn: "x", sendAt: null, stopAt: null, expected: 3 })).rejects.toMatchObject({ code: "CRM_CONFLICT", message: "Somebody changed it while you were looking. Check it again." });
+  });
+  it("the time a campaign was read goes back untouched, to the last figure", async () => {
+    const at = "2026-12-01T09:00:00.123456+00:00", t = fake({ ...HOME, mkt_campaign: { data: { ...CAMPAIGN, updatedAt: at }, error: null }, mkt_save_campaign: { data: { id: 7, updatedAt: at }, error: null } });
+    await t.b.boot(WS);
+    const c = await t.b.mktCampaign(7);
+    expect(c.updatedAt).toBe(at);
+    await t.b.mktSaveCampaign(7, { subject: "Hello" }, c.updatedAt);
+    expect(t.asked[t.asked.length - 1]).toEqual({ what: "mkt_save_campaign", ops: [["args", { p_ws: WS, p_id: 7, p: { subject: "Hello" }, p_based_on: at }]] });
+  });
+  it("words still being saved when somebody moves to another workspace go where they belong", async () => {
+    const OTHER = "22222222-0000-4000-8000-000000000002", t = fake({ ...HOME, mkt_campaign: { data: CAMPAIGN, error: null }, mkt_campaigns_page: { data: [{ ...CAMPAIGN, id: 8 }], error: null }, mkt_save_campaign: { data: { id: 9, updatedAt: "x" }, error: null } });
+    const homes = () => t.asked.filter((a) => a.what === "mkt_save_campaign").map((a) => (a.ops[0]![1] as { p_ws: string }).p_ws);
+    await t.b.boot(WS);
+    await t.b.mktCampaign(7); await t.b.mktCampaigns(); await t.b.mktSaveCampaign(null, { name: "New" }, null);
+    await t.b.boot(OTHER);
+    for (const id of [7, 8, 9]) await t.b.mktSaveCampaign(id, { name: "Late" }, null);
+    await t.b.mktSaveCampaign(null, { name: "New here" }, null);
+    expect(homes()).toEqual([WS, WS, WS, WS, OTHER]);
+  });
+
+  it("what reaches Amazon goes through its own function, with its own address and words", async () => {
+    const said: Record<string, unknown>[] = [];
+    up((body) => { said.push(body); return json({ ok: true, result: body.action === "preferences_link" ? { url: "https://app.example/unsubscribe?m=1" } : { did: body.action } }); });
+    const t = fake(HOME);
+    expect((await t.b.boot(WS)).functions).toBe(false);                 // the CRM's own isn't there, and that's its own business
+    const ask = { id: 7, basedOn: "x", sendAt: null, stopAt: "2026-12-05T09:00:00Z", expected: 120 };
+    expect(await t.b.mktCheck(7)).toEqual({ did: "check" });
+    await t.b.mktSchedule(ask); await t.b.mktTest(7, ["ada@acme.example"]); await t.b.mktTest(7, ["ada@acme.example"], 12);
+    await t.b.mktAddDomain("news.northwind.example"); await t.b.mktCheckDomain(1); expect(await t.b.mktRemoveDomain(1)).toBeUndefined();
+    expect(await t.b.mktPreferencesLink(5)).toBe("https://app.example/unsubscribe?m=1");
+    await t.b.mktPump();
+    const all = { workspaceId: WS, timeZone: timeZone() };
+    expect(said).toEqual([
+      { action: "check", id: 7, ...all }, { action: "schedule", ...ask, ...all }, { action: "test", id: 7, to: ["ada@acme.example"], as: null, ...all }, { action: "test", id: 7, to: ["ada@acme.example"], as: 12, ...all },
+      { action: "domain_add", domain: "news.northwind.example", ...all }, { action: "domain_check", id: 1, ...all }, { action: "domain_remove", id: 1, ...all }, { action: "preferences_link", contactId: 5, ...all }, { action: "pump", ...all },
+    ]);
+  });
+  it("half an answer isn't a yes: nobody's told that it was sent when we can't know", async () => {
+    const t = fake(HOME); await t.b.boot(WS);
+    for (const cut of ['{"ok":true,"result":{"send', "", "<html>"]) { up(() => new Response(cut, { status: 200 })); await expect(t.b.mktSchedule({ id: 7, basedOn: "x", sendAt: null, stopAt: null, expected: 120 })).rejects.toMatchObject({ code: "UNKNOWN", message: "Only part of an answer came back, so we can’t say whether that worked. Look before you try again." }); }
+  });
+  it("while that function isn't there, writing works and sending says why it can't; watching one says nothing", async () => {
+    const t = fake({ ...HOME, mkt_campaign: { data: CAMPAIGN, error: null } });
+    await t.b.boot(WS);
+    expect(await t.b.mktCampaign(7)).toEqual(CAMPAIGN);
+    for (const p of [t.b.mktCheck(7), t.b.mktTest(7, ["ada@acme.example"]), t.b.mktAddDomain("news.northwind.example")]) await expect(p).rejects.toMatchObject({ code: "NOT_READY", message: expect.stringContaining("Sending isn’t switched on yet") });
+    await expect(t.b.mktPump()).resolves.toBeUndefined();
+    up(() => json({ error: "CRM_FORBIDDEN", message: "no" }, 403));
+    await expect(t.b.mktPump()).resolves.toBeUndefined();
+  });
+
+  describe("pictures", () => {
+    const file = (bytes: number[], type: string, size = 100) => new Blob([new Uint8Array([...bytes, ...Array<number>(Math.max(0, size - bytes.length)).fill(0)])], { type });
+    const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], JPG = [0xff, 0xd8, 0xff, 0xe0], GIF = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61], BUCKET = "bucket campaign-images";
+    it("are kept under the workspace by a name of ours, as what they are and not what they say they are", async () => {
+      const t = fake({ ...HOME, [BUCKET]: { data: { path: "x" }, error: null } });
+      await t.b.boot(WS);
+      for (const [bytes, says, ext, mime] of [[PNG, "image/png", "png", "image/png"], [JPG, "image/jpeg", "jpg", "image/jpeg"], [GIF, "image/gif", "gif", "image/gif"], [PNG, "image/jpeg", "png", "image/png"], [JPG, "", "jpg", "image/jpeg"]] as const) {
+        const url = await t.b.mktUploadPicture(file([...bytes], says), "Ada Marsh's passport.png"), [, path, how] = t.asked[t.asked.length - 1]!.ops[0]! as [string, string, object];
+        expect(path).toMatch(new RegExp(`^${WS}/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.${ext}$`));
+        expect(how).toEqual({ contentType: mime, cacheControl: "31536000" });
+        expect(url).toBe(`https://db.example/public/campaign-images/${path}`);
+      }
+    });
+    it("no other kind, whatever it's called, and none over 5 MB; nothing is sent to find out", async () => {
+      const t = fake(HOME);
+      await t.b.boot(WS);
+      const heic = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63], webp = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], svg = [...new TextEncoder().encode("<svg onload=x>")];
+      for (const [bytes, type] of [[heic, "image/jpeg"], [webp, "image/webp"], [svg, "image/svg+xml"], [svg, "image/png"], [[], "image/png"]] as [number[], string][]) await expect(t.b.mktUploadPicture(file(bytes, type, bytes.length), "a.jpg")).rejects.toMatchObject({ code: "CRM_INVALID", message: expect.stringContaining("PNG, JPEG or GIF") });
+      await expect(t.b.mktUploadPicture(file(PNG, "image/png", 5 * 1024 * 1024 + 1), "a.png")).rejects.toMatchObject({ code: "CRM_LIMIT", message: expect.stringContaining("5 MB") });
+      await expect(fake({ ...HOME, [BUCKET]: { data: {}, error: null } }).b.boot(WS)).resolves.toBeTruthy();
+      expect(t.asked.some((a) => a.what === BUCKET)).toBe(false);
+    });
+    it("say what went wrong", async () => {
+      for (const [message, code] of [["Bucket not found", "NOT_READY"], ["new row violates row-level security policy", "CRM_FORBIDDEN"], ["The object exceeded the maximum allowed size", "CRM_LIMIT"], ["Failed to fetch", "OFFLINE"], ["Internal", "UNKNOWN"]]) {
+        const t = fake({ ...HOME, [BUCKET]: { data: null, error: { message } } });
+        await t.b.boot(WS);
+        await expect(t.b.mktUploadPicture(file(PNG, "image/png"), "a.png"), message).rejects.toMatchObject({ code, message: expect.not.stringMatching(/row-level|bucket|object/i) });
+      }
+    });
   });
 });
 

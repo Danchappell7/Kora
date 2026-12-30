@@ -378,7 +378,7 @@ function LinePlot({ data, shown, paint, width, height, p }: PlotProps) {
       return best;
     },
   });
-  const show = labelsThatFit(categories.map(shortOf), slot, px);
+  const show = labelsThatFit(categories.map(shortOf), slot, px, pad.left, pad.right);
   return (
     <div className="kcg-plot">
       <svg data-plot="" width={width} height={height} role="group" aria-label={`${p.title}. Line chart with ${plural(n, "point")}. Use the arrow keys to move between them.`}>

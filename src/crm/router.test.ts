@@ -7,7 +7,9 @@ describe("the CRM's addresses", () => {
   const all: CrmRoute[] = [
     { page: "home" }, { page: "notifications" }, { page: "ask" }, { page: "ask", id: "q1" }, { page: "tasks" }, { page: "tasks", id: "t1" }, { page: "import", tab: "history" }, { page: "import", tab: "notes", draftId: "d1" }, { page: "emails", open: "i1" }, { page: "tasks" }, { page: "notes" }, { page: "notes", id: "n1" }, { page: "calls", id: "c1" },
     { page: "emails", tab: "outbox" }, { page: "emails", tab: "templates" }, { page: "reports" }, { page: "reports", id: "d1" },
-    { page: "sequences" }, { page: "sequences", id: "s1", tab: "people" }, { page: "workflows", id: "w1", tab: "runs", runId: "r1" },
+    { page: "sequences" }, { page: "sequences", id: "s1", tab: "people" },
+    { page: "campaigns" }, { page: "campaigns", id: "new" }, { page: "campaigns", id: "12" }, { page: "campaigns", id: "12", view: "report" }, { page: "campaigns", id: "12", view: "design" }, { page: "campaigns", tab: "contacts" }, { page: "campaigns", tab: "contacts", id: "7" }, { page: "campaigns", tab: "audiences" }, { page: "campaigns", tab: "audiences", id: "3" }, { page: "campaigns", tab: "settings" }, { page: "campaigns", tab: "settings", id: "1" },
+    { page: "workflows", id: "w1", tab: "runs", runId: "r1" },
     { page: "object", slug: "people" }, { page: "object", slug: "people", view: "v1" }, { page: "record", slug: "people", id: "r 1/2" }, { page: "record", slug: "deals", id: "r1", tab: "notes" },
     { page: "list", id: "l1", view: "v2" }, { page: "import" }, { page: "import", objectSlug: "companies" }, { page: "import", listId: "l1" },
     { page: "settings", section: "general" }, { page: "settings", section: "objects", id: "o1", sub: "attributes" },

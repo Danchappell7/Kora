@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { createRef, useState } from "react";
+import { createRef, useRef, useState } from "react";
 import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import * as primitives from "./index";
 import {
@@ -8,6 +8,7 @@ import {
 } from "./kit";
 import { KANBO_TODAY, toLocalISO } from "../../data/data";
 import type { Priority, Status } from "../../data/types";
+import { Popover } from "./Popover";
 
 const day = (offset: number) => { const d = new Date(KANBO_TODAY); d.setDate(d.getDate() + offset); return toLocalISO(d); };
 /** the coming Friday, never today (the picker reads "fri" on a Friday as next week's) */
@@ -500,6 +501,30 @@ describe("Sheet", () => {
     }
     render(<WithFocus />);
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus());
+  });
+
+  it("opened from a menu with initialFocus, it gives the keyboard back to the menu's button when it closes", async () => {
+    function Page() {
+      const [menu, setMenu] = useState(false), [open, setOpen] = useState(false);
+      const trigger = useRef<HTMLButtonElement>(null), field = useRef<HTMLInputElement>(null);
+      return (
+        <>
+          <button ref={trigger} onClick={() => setMenu(true)}>More</button>
+          <Popover open={menu} anchorRef={trigger} onClose={() => setMenu(false)} label="More"><button role="menuitem" onClick={() => { setMenu(false); setOpen(true); }}>Rename</button></Popover>
+          <Sheet open={open} onClose={() => setOpen(false)} label="Rename" initialFocus={field}><button>First</button><input ref={field} aria-label="Name" /></Sheet>
+        </>
+      );
+    }
+    render(<Page />);
+    const more = screen.getByRole("button", { name: "More" });
+    more.focus(); fireEvent.click(more);
+    const item = await screen.findByRole("menuitem", { name: "Rename" });
+    await waitFor(() => expect(item).toHaveFocus());
+    fireEvent.click(item);
+    const field = screen.getByRole("textbox", { name: "Name" });
+    expect(field).toHaveFocus();
+    fireEvent.keyDown(field, { key: "Escape" }); fireEvent.keyDown(screen.getByRole("dialog", { name: "Rename" }), { key: "Escape" });
+    expect(more).toHaveFocus();
   });
 });
 

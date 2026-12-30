@@ -62,7 +62,8 @@ export async function providerCall(acc: OAuthAccount, p: AccountPorts, url: stri
     r = await withTimeout((signal) => p.fetch(u.toString(), {
       method: init.method ?? "GET", signal,
       headers: { Authorization: `Bearer ${token}`, ...(init.raw ? { "Content-Type": init.raw.type } : init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
-      body: init.raw ? init.raw.text : init.body ? JSON.stringify(init.body) : undefined,
+      // (a Blob, which is read as it goes: when a line dies before the answer, newer versions of Deno ask the same again by themselves, and Google may have sent the email already)
+      body: init.raw || init.body ? new Blob([init.raw?.text ?? JSON.stringify(init.body)]) : undefined,
     }), init.timeoutMs ?? CALL_MS);
   } catch (e) { throw new ProviderError(e instanceof TimeoutError ? "timeout" : "unavailable", "unreachable"); }
   if (!r.ok) {
