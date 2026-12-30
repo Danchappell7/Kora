@@ -7,6 +7,7 @@
 import { KanboLogo, AppBg } from "./primitives";
 import { FULL_HEIGHT } from "../lib/viewport";
 import type { PublicPage } from "../lib/publicPages";
+import { googleSignInEnabled } from "../auth/googleSignIn";
 
 const UPDATED = "30 December 2026";
 const CONTACT = "hello@kanbo.co.uk";
@@ -153,7 +154,7 @@ export function Support() {
       <H>Signing in</H>
       <ul style={LIST}>
         <LI><strong>Forgotten your password?</strong> Choose “Forgot password?” where you sign in, and we’ll email you a link to choose a new one. The link works once.</LI>
-        <LI><strong>Joined with Google?</strong> Choose “Continue with Google” and the same Google account as before.</LI>
+        {googleSignInEnabled() && <LI><strong>Joined with Google?</strong> Choose “Continue with Google” and the same Google account as before.</LI>}
         <LI><strong>Invited to a team?</strong> Sign in with the address your invite went to. Each address is its own Kanbo account.</LI>
       </ul>
 

@@ -1,6 +1,6 @@
 /* The privacy page. People decide by it whether to connect something, and Canva reads it before it lets Kanbo in. */
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LegalPage, PrivacyPolicy } from "./Legal";
 import { PUBLIC_PAGES, publicPageOf } from "../lib/publicPages";
 
@@ -22,6 +22,7 @@ describe("the privacy page", () => {
 });
 
 describe("the public pages", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
   it("each has its address, with or without a slash at the end, and nothing else does", () => {
     for (const p of PUBLIC_PAGES) { expect(publicPageOf(p)).toBe(p); expect(publicPageOf(`${p}/`)).toBe(p); }
     for (const p of ["", "/", "/today", "/support/more", "/privacy-policy", "/f/abc"]) expect(publicPageOf(p), p).toBeNull();
@@ -36,6 +37,10 @@ describe("the public pages", () => {
       expect(!!screen.queryByText(/^Last updated/)).toBe(p === "/privacy" || p === "/terms");
       unmount();
     }
+  });
+
+  it("speaks of Google only where people can sign in with it", () => {
+    for (const [on, shown] of [["", 0], ["true", 1]] as const) { vi.stubEnv("VITE_ENABLE_GOOGLE", on); const { unmount } = render(<LegalPage page="/support" />); expect(screen.queryAllByText("Joined with Google?")).toHaveLength(shown); unmount(); }
   });
 
   // Google asks for this page by name: the steps, what goes, what stays, and a way for somebody without the app
