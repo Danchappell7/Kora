@@ -2,7 +2,8 @@
    KANBO — what the first download can load next. The entry itself
    (main.tsx) is only React, the error boundary, toasts, monitoring and
    the stylesheet; each kind of page is its own chunk:
-     /privacy, /terms          Legal
+     /privacy, /terms,         Legal
+     /support, /delete-account
      /f/<token>                the public request form
      /unsubscribe              the CRM's unsubscribe page
      everything else           Root: the session, then the sign-in
@@ -29,8 +30,7 @@ export const PublicSite = lazyComponent(signInChunk, (m) => m.PublicSite, "Publi
 export const UpdatePasswordScreen = lazyComponent(signInChunk, (m) => m.UpdatePasswordScreen, "UpdatePasswordScreen");
 export const PendingApproval = lazyComponent(signInChunk, (m) => m.PendingApproval, "PendingApproval");
 export const AdminApp = lazyComponent(adminChunk, (m) => m.AdminApp, "AdminApp");
-export const PrivacyPolicy = lazyComponent(legalChunk, (m) => m.PrivacyPolicy, "PrivacyPolicy");
-export const Terms = lazyComponent(legalChunk, (m) => m.Terms, "Terms");
+export const LegalPage = lazyComponent(legalChunk, (m) => m.LegalPage, "LegalPage");
 export const PublicFormPage = lazyComponent(publicFormChunk, (m) => m.default, "PublicFormPage");
 export const UnsubscribePage = lazyComponent(unsubscribeChunk, (m) => m.default, "UnsubscribePage");
 export const OAuthConsentPage = lazyComponent(oauthConsentChunk, (m) => m.OAuthConsentPage, "OAuthConsentPage");

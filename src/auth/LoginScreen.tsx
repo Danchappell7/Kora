@@ -3,8 +3,9 @@
    waiting room (Supabase mode only)
    ============================================================ */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Icon, KanboLogo, AppBg } from "../components/primitives";
+import { Button, Icon, KanboLogo, AppBg } from "../components/primitives";
 import { Landing } from "../components/Landing";
+import { Agreement, PrivacyLink } from "../components/LegalLinks";
 import { useAuth } from "./AuthProvider";
 import { store } from "../data/store";
 import { FULL_HEIGHT } from "../lib/viewport";
@@ -158,6 +159,7 @@ function RequestAccessForm({ onBack, onSignIn }: { onBack: () => void; onSignIn:
           <div style={{ marginTop: 14, textAlign: "center", fontSize: 13, color: "var(--ink-3)" }}>
             Already have an account? <button type="button" onClick={onSignIn} style={linkStyle}>Sign in</button>
           </div>
+          <p style={{ margin: "14px 0 0", textAlign: "center", fontSize: 12, lineHeight: 1.5, color: "var(--ink-3)" }}>We use these details to answer your request: see our <PrivacyLink />.</p>
         </>
       )}
     </AuthPage>
@@ -318,6 +320,8 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
           <>Already have an account? <button type="button" onClick={() => go("signin")} style={linkStyle}>Sign in</button></>
         )}
       </div>
+      {/* (Google makes an account at its first sign-in too) */}
+      {mode !== "reset" && <Agreement by={mode === "signup" ? "creating an account" : "continuing"} />}
 
       {mode !== "reset" && showGoogle && (
         <details className="kgsi-about">
@@ -430,6 +434,7 @@ function SetPasswordForm() {
           {busy ? "Saving…" : invite ? "Set password and continue" : "Update password"}
         </button>
       </form>
+      {invite && <Agreement />}
       {user?.email && (
         <div style={{ marginTop: 14, textAlign: "center", fontSize: 12.5, color: "var(--ink-4)" }}>
           Not you? <button type="button" onClick={() => signOut()} style={{ ...linkStyle, fontSize: 12.5 }}>Sign out</button>
@@ -531,7 +536,40 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
       <p style={{ fontSize: 12.5, color: "var(--ink-4)", lineHeight: 1.5, margin: "16px 0 0", overflowWrap: "anywhere" }}>
         Questions? Email <a href={mailto} style={{ color: "var(--accent)", fontWeight: 600 }}>{SUPPORT_EMAIL}</a>
       </p>
+      {!released && <DeleteHere />}
     </AuthPage>
+  );
+}
+
+/** Deleting the account from the page of somebody who can't get to Settings: they're waiting, or suspended.
+ *  The same word to type, and the same request, as in Settings › Account. */
+function DeleteHere() {
+  const { signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [word, setWord] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sure = word.trim().toUpperCase() === "DELETE";
+  const remove = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sure || busy) return;
+    setBusy(true); setError(null);
+    try { await store.deleteAccount(); await signOut({ discardUnsynced: true }); }
+    catch { setBusy(false); setError("Your account couldn’t be deleted just now. Please try again in a moment."); }
+  };
+  if (!open) return <button type="button" onClick={() => setOpen(true)} style={{ ...linkStyle, color: "var(--ink-3)", fontWeight: 500, fontSize: 12.5, marginTop: 14 }}>Delete my account</button>;
+  return (
+    <form onSubmit={remove} aria-label="Delete my account" style={{ display: "flex", flexDirection: "column", gap: 10, textAlign: "left", margin: "18px 0 0", paddingTop: 18, borderTop: "1px solid var(--hairline)" }}>
+      <p style={{ fontSize: 13, lineHeight: 1.5, color: "var(--ink-2)", margin: 0 }}><strong style={{ fontWeight: 600 }}>Delete your account? This can’t be undone.</strong> Your details and personal work are deleted. Work in a team’s workspace stays with the team. <a href="/delete-account" target="_blank" rel="noopener" style={{ color: "var(--accent)" }}>More about this</a></p>
+      <TextField value={word} onChange={(e) => setWord(e.target.value)} placeholder="Type DELETE to confirm" aria-label="Type DELETE to confirm" autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={busy}
+        // eslint-disable-next-line jsx-a11y/no-autofocus
+        autoFocus />
+      {error && <ErrorText>{error}</ErrorText>}
+      <div style={{ display: "flex", gap: 10 }}>
+        <Button size="lg" style={{ flex: 1 }} disabled={busy} onClick={() => { setOpen(false); setWord(""); setError(null); }}>Cancel</Button>
+        <Button size="lg" style={{ flex: 1 }} type="submit" variant="danger" disabled={!sure} loading={busy}>{busy ? "Deleting…" : "Delete forever"}</Button>
+      </div>
+    </form>
   );
 }
 

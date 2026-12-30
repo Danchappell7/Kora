@@ -6,11 +6,12 @@ import { FullLoader } from "./components/FullLoader";
 import { initMonitoring } from "./lib/monitoring";
 import { listenForInstallPrompt } from "./lib/install";
 import { applyPublicTheme, publicFormTokenFromPath } from "./lib/publicPage";
+import { publicPageOf } from "./lib/publicPages";
 import { prefetch } from "./lib/lazyLoad";
 import { isSupabaseConfigured } from "./lib/backend";
 import { applyAppearance, loadAppearance } from "./lib/appearance";
 import {
-  Root, PrivacyPolicy, Terms, PublicFormPage, UnsubscribePage, likelySignedIn, crmArea, isCrmPath, tidyCrmAddress,
+  Root, LegalPage, PublicFormPage, UnsubscribePage, likelySignedIn, crmArea, isCrmPath, tidyCrmAddress,
   rootChunk, appChunk, signInChunk, adminChunk, legalChunk, publicFormChunk, unsubscribeChunk,
 } from "./entryChunks";
 import "./styles/fonts";
@@ -26,9 +27,9 @@ tidyCrmAddress();
 // consumer product. Everything else loads Kanbo as normal.
 const path = window.location.pathname.replace(/\/+$/, "");
 const isAdminRoute = path === "/admin";
-// Public legal pages — standalone, no auth, so the URLs are stable for Google
-// OAuth verification and footer links.
-const legal = path === "/privacy" ? "privacy" : path === "/terms" ? "terms" : null;
+// Public pages (privacy, terms, support, deleting an account) — standalone, no auth, so
+// the URLs are stable for Google, the app stores and footer links.
+const legal = publicPageOf(path);
 // Public request forms: /f/<token> is a standalone page for people without an
 // account — no auth, no app shell (f9 owns this route and src/public/).
 const publicFormToken = publicFormTokenFromPath(path);
@@ -73,7 +74,7 @@ function renderApp(): void {
           ) : isUnsubscribe ? (
             <Suspense fallback={null}><UnsubscribePage /></Suspense>
           ) : legal ? (
-            <Suspense fallback={null}>{legal === "privacy" ? <PrivacyPolicy /> : <Terms />}</Suspense>
+            <Suspense fallback={null}><LegalPage page={legal} /></Suspense>
           ) : (
             <Suspense fallback={isAdminRoute ? null : <FullLoader />}><Root admin={isAdminRoute} /></Suspense>
           )}

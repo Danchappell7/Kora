@@ -948,6 +948,12 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
           <Button size="sm" icon="arrowUpRight" onClick={leaveThen(onImport)}>Import tasks…</Button>
         </Row>
       )}
+      <Row label="Privacy and terms" desc="How Kanbo looks after your data, and what you agreed to.">
+        <span style={{ display: "flex", gap: 16 }}>
+          <a className="kset-link" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+          <a className="kset-link" href="/terms" target="_blank" rel="noopener">Terms</a>
+        </span>
+      </Row>
     </Group>
   );
 
