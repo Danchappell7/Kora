@@ -4491,7 +4491,8 @@ export default function App() {
   shellShownRef.current = shellShown;
   // Code for the places someone is likely to go next is fetched while the browser is
   // idle, once the shell is up and again on each new place (its own tabs first), then
-  // every other screen's, so the app works offline as it did when it was one file
+  // every other screen's, so the app works offline as it did when it was one file (on a
+  // phone the files came with the app: reading them all at the start only slows it down)
   const idlePlace = placeOf(route);
   useEffect(() => {
     if (!shellShown || import.meta.env.MODE === "test") return;
@@ -4500,7 +4501,7 @@ export default function App() {
     // (0048: the Schedule… / Move to… menus too, so the keyboard way to plan opens at once, and what a drop on a
     // project or a person does)
     const menus = canPrefetchAhead() ? whenIdle(() => { prefetchPlanMenus(); void import("./lib/dropMoves").catch(() => undefined); }, 8000) : () => {};
-    const stop = prefetchWhenIdle([...likelyNext(routeRef.current, ctx), ...everyScreen()]);
+    const stop = prefetchWhenIdle([...likelyNext(routeRef.current, ctx), ...(isNative() ? [] : everyScreen())]);
     return () => { menus(); stop(); };
   }, [shellShown, idlePlace, workspace, roleIn]);
   // …and a link (a tab in the page header, a crumb) starts fetching its page when
