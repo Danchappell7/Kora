@@ -2,14 +2,14 @@
    switch between, the theme, the sidebar, and leaving for Kanbo. */
 import { createContext, useContext } from "react";
 import type { CrmWorkspace } from "../access";
-import type { CrmThemeChoice } from "../../lib/crmTheme";
+import type { ThemeChoice } from "../../lib/crmTheme";
 import type { useSidebarPrefs } from "./prefs";
 
 export interface ShellInfo {
   workspaces: CrmWorkspace[]; workspace: CrmWorkspace; switchWorkspace(id: string): void;
   theme: "light" | "dark"; flipTheme(): void;
   /** what they picked, "system" included */
-  themeChoice: CrmThemeChoice; chooseTheme(c: CrmThemeChoice): void;
+  themeChoice: ThemeChoice; chooseTheme(c: ThemeChoice): void;
   /** absent where nobody signs in (this device only) */
   signOut?(): void;
   sidebar: ReturnType<typeof useSidebarPrefs>; toggleSidebar(): void;

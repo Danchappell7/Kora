@@ -5,7 +5,7 @@
    ============================================================ */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
-import { CRM_THEME_KEY, crmThemeChoice, paintTheme, saveCrmTheme, themeOf, type CrmThemeChoice, type ThemeName } from "../../lib/crmTheme";
+import { CRM_THEME_KEY, crmThemeChoice, paintTheme, saveTheme, themeOf, type ThemeChoice, type ThemeName } from "../../lib/crmTheme";
 
 const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key: string, v: string) => { try { localStorage.setItem(key, v); } catch { /* private mode: only this page remembers */ } };
@@ -37,8 +37,8 @@ export function useSidebarPrefs() {
 }
 
 /* ---------------- the theme: the CRM's own, light until someone picks (lib/crmTheme) ---------------- */
-export function useCrmTheme(): { theme: ThemeName; choice: CrmThemeChoice; choose(c: CrmThemeChoice): void; flip(): void } {
-  const [choice, setChoice] = useState<CrmThemeChoice>(crmThemeChoice);
+export function useCrmTheme(): { theme: ThemeName; choice: ThemeChoice; choose(c: ThemeChoice): void; flip(): void } {
+  const [choice, setChoice] = useState<ThemeChoice>(crmThemeChoice);
   const [theme, setTheme] = useState<ThemeName>(() => themeOf(choice));
   useEffect(() => { paintTheme(theme); }, [theme]);
   useEffect(() => {
@@ -57,7 +57,7 @@ export function useCrmTheme(): { theme: ThemeName; choice: CrmThemeChoice; choos
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
   }, []);
-  const choose = useCallback((c: CrmThemeChoice) => { saveCrmTheme(c); setChoice(c); }, []);
+  const choose = useCallback((c: ThemeChoice) => { saveTheme(CRM_THEME_KEY, c); setChoice(c); }, []);
   const flip = useCallback(() => choose(theme === "dark" ? "light" : "dark"), [choose, theme]);
   return { theme, choice, choose, flip };
 }

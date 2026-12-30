@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en-GB" data-theme="dark">
+<html lang="en-GB" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- browser chrome / status bar colour; theme-init.js keeps it in step with the theme -->
-    <meta name="theme-color" content="#18191B" />
-    <!-- apply the saved theme before first paint so there's no flash (dark is the
+    <meta name="theme-color" content="#FFFFFF" />
+    <!-- apply the saved theme before first paint so there's no flash (light is the
          default). A same-origin file, not an inline script: the CSP (script-src
-         'self') blocks inline scripts. -->
-    <script src="/theme-init.js"></script>
+         'self') blocks inline scripts. The number goes up when the file changes. -->
+    <script src="/theme-init.js?2"></script>
     <!-- favicons: the PNG for browsers without SVG favicons (its sizes= lets the
          ones that do pick the SVG); both are the brand's on-gradient knockout -->
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
@@ -19,7 +19,7 @@
     <!-- installed app (Add to Home Screen / Install): its own window, named Kanbo.
          "default" keeps the status bar out of the page (no viewport-fit=cover
          here, so content must not slide under it); iOS tints it from
-         theme-color, which theme-init.js keeps in step with Paper / Navy -->
+         theme-color, which theme-init.js keeps in step with light and dark -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Kanbo" />

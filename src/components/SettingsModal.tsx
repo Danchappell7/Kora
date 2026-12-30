@@ -26,6 +26,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useAuth } from "../auth/AuthProvider";
 import { supabase } from "../lib/supabase";
 import { ACCENTS, accentSwatch, type Appearance, type Density, type TextSize } from "../lib/appearance";
+import type { ThemeChoice } from "../lib/crmTheme";
 import { AVATAR_ACCEPT, avatarObjectPath, prepareAvatarFile, removeAvatarObjects } from "../lib/avatarUpload";
 import { PASSWORD_MIN, passwordIssue, friendlyPasswordError, friendlySignOutError } from "../lib/accountSecurity";
 import { SHORTCUTS, type Shortcut } from "../lib/nav";
@@ -91,7 +92,6 @@ type CalendarSettings = {
   onAddCalendarFor?: (email: string) => void;
 };
 
-export type ThemeChoice = "light" | "dark" | "system";
 export type SettingsSection = "profile" | "appearance" | "notifications" | "calendar" | "email" | "developers" | "workspace" | "billing" | "tags" | "shortcuts" | "data" | "account";
 
 const THEMES: SegmentedOption<ThemeChoice>[] = [

@@ -11,7 +11,8 @@ import { PlaceSkeleton, PanelSkeleton, skeletonFor } from "./components/PlaceSke
 import { Sidebar } from "./components/Sidebar";
 import { PageHeader, type PageHeaderProps } from "./components/Topbar";
 import type { DeleteMode } from "./components/DeleteProjectModal";
-import type { ThemeChoice, SettingsSection, ProfileDraft } from "./components/SettingsModal";
+import type { SettingsSection, ProfileDraft } from "./components/SettingsModal";
+import { kanboThemeChoice, paintTheme, saveTheme, THEME_KEY, type ThemeChoice } from "./lib/crmTheme";
 import { MobileNav } from "./components/MobileNav";
 import { hasAccess, BILLING_ENABLED } from "./lib/billing";
 import type { ImportRow } from "./components/ImportTasksModal";
@@ -261,16 +262,14 @@ export default function App() {
   const { error: toastError, success: toastSuccess, action: toastAction, toast } = useToast();
   const toastInfo = useCallback((m: string) => toast(m, "info"), [toast]);
   const toastInfoRef = useRef(toastInfo); toastInfoRef.current = toastInfo;
-  // "system" follows the device (theme-init.js paints it before React mounts)
-  const [theme, setTheme] = useState<ThemeChoice>(() => {
-    try { const s = localStorage.getItem("kanbo-theme"); if (s === "light" || s === "dark" || s === "system") return s; } catch { /* private mode */ }
-    return "dark"; // dark is the on-brand default; users can toggle to light
-  });
+  // light until they pick; "system" follows the device (theme-init.js paints it before React mounts)
+  const [theme, setTheme] = useState<ThemeChoice>(kanboThemeChoice);
+  const pickTheme = useCallback((t: ThemeChoice) => { saveTheme(THEME_KEY, t); setTheme(t); }, []);
   const systemDark = useMediaQuery("(prefers-color-scheme: dark)");
   const resolvedTheme: "light" | "dark" = theme === "system" ? (systemDark ? "dark" : "light") : theme;
   // the quick toggles (top bar, palette) always pick an explicit theme — worked out
   // when clicked, not in a state updater (StrictMode re-runs those mid-render)
-  const flipTheme = useCallback(() => setTheme(resolvedThemeRef.current === "dark" ? "light" : "dark"), []);
+  const flipTheme = useCallback(() => pickTheme(resolvedThemeRef.current === "dark" ? "light" : "dark"), [pickTheme]);
   const [appearance, setAppearance] = useState<Appearance>(loadAppearance);
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -762,11 +761,8 @@ export default function App() {
     setActivity((xs) => xs.map((a) => (ids.has(a.id) && !a.readAt ? { ...a, readAt: stamp } : a)));
     store.markActivityRead(unread).catch(reportError);
   }, [route.view, scopedActivity]);
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", resolvedTheme);
-    try { localStorage.setItem("kanbo-theme", theme); } catch { /* private mode */ }
-    // (theme-init.js keeps <meta name="theme-color"> in step with data-theme)
-  }, [theme, resolvedTheme]);
+  // (theme-init.js keeps <meta name="theme-color"> in step with data-theme)
+  useEffect(() => { paintTheme(resolvedTheme); }, [resolvedTheme]);
   useEffect(() => { saveAppearance(appearance); }, [appearance]);
 
   /* ---- keyboard ---- */
@@ -5464,7 +5460,7 @@ export default function App() {
         notifyPrefs={profile?.notifyPrefs ?? {}} onSaveNotifyPrefs={saveNotifyPrefs} onNotifyPrefsStored={notifyPrefsStored}
         momentum={{ prefs: onboarding.momentum, onChange: saveMomentum }}
         appearance={appearance} onChangeAppearance={setAppearance}
-        theme={theme} onChangeTheme={setTheme}
+        theme={theme} onChangeTheme={pickTheme}
         section={settingsSection} onSection={setSettingsSection} isAdmin={canWorkspaceSettings} isGuest={activeReadOnly} noCrm={!crmPlaces}
         renderWorkspace={canWorkspaceSettings ? () => (
           <>

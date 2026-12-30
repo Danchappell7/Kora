@@ -90,7 +90,7 @@ describe("Kanbo and its CRM", () => {
 
   it("the CRM is light until someone picks dark there, and Kanbo's own choice is back as they leave", async () => {
     const painted = () => document.documentElement.getAttribute("data-theme");
-    localStorage.setItem("kanbo-theme", "dark"); localStorage.removeItem("kanbo-crm-theme");
+    localStorage.setItem("kanbo-app-theme", "dark"); localStorage.removeItem("kanbo-crm-theme");
     document.documentElement.setAttribute("data-theme", "dark");
     window.history.replaceState(null, "", "/today");
     render(<Gate />);
@@ -100,7 +100,7 @@ describe("Kanbo and its CRM", () => {
     expect(painted()).toBe("light");   // from its loader on, not once its code arrives
     act(() => { window.history.replaceState(null, "", "/today"); window.dispatchEvent(new PopStateEvent("popstate")); });
     expect(painted()).toBe("dark");
-    localStorage.setItem("kanbo-crm-theme", "dark"); localStorage.setItem("kanbo-theme", "light");
+    localStorage.setItem("kanbo-crm-theme", "dark"); localStorage.setItem("kanbo-app-theme", "light");
     act(() => switchArea("/crm"));
     expect(painted()).toBe("dark");
     act(() => { window.history.replaceState(null, "", "/today"); window.dispatchEvent(new PopStateEvent("popstate")); });
@@ -146,7 +146,7 @@ describe("Kanbo and its CRM", () => {
 describe("likelySignedIn (which code main.tsx asks for first)", () => {
   const storage = (keys: string[]) => ({ length: keys.length, key: (i: number) => keys[i] ?? null });
   it("is the app for a stored session, an OAuth return, or demo mode", () => {
-    expect(likelySignedIn({ configured: true, storage: storage(["kanbo-theme", "sb-htnchiljplrnjkwimgla-auth-token"]) })).toBe(true);
+    expect(likelySignedIn({ configured: true, storage: storage(["kanbo-app-theme", "sb-htnchiljplrnjkwimgla-auth-token"]) })).toBe(true);
     expect(likelySignedIn({ configured: true, storage: storage([]), href: "https://www.kanbo.co.uk/?code=abc" })).toBe(true);
     expect(likelySignedIn({ configured: true, storage: storage([]), href: "https://www.kanbo.co.uk/#access_token=x&type=bearer" })).toBe(true);
     expect(likelySignedIn({ configured: false, storage: null })).toBe(true);

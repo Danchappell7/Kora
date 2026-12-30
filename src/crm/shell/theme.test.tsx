@@ -1,7 +1,7 @@
 /* The CRM opens light and keeps its own choice, whatever Kanbo is set to. */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { crmTheme } from "../../lib/crmTheme";
+import { crmTheme, kanboTheme, kanboThemeChoice } from "../../lib/crmTheme";
 import { useCrmTheme } from "./prefs";
 
 const painted = () => document.documentElement.getAttribute("data-theme");
@@ -9,26 +9,26 @@ beforeEach(() => { localStorage.clear(); document.documentElement.removeAttribut
 
 describe("the CRM's theme", () => {
   it("opens light, even when Kanbo is dark", () => {
-    localStorage.setItem("kanbo-theme", "dark");
+    localStorage.setItem("kanbo-app-theme", "dark");
     const { result } = renderHook(() => useCrmTheme());
     expect(result.current.theme).toBe("light");
     expect(painted()).toBe("light");
   });
 
   it("a switch to dark is remembered, and leaves Kanbo's own choice alone", () => {
-    localStorage.setItem("kanbo-theme", "light");
+    localStorage.setItem("kanbo-app-theme", "light");
     const first = renderHook(() => useCrmTheme());
     act(() => first.result.current.flip());
     expect(painted()).toBe("dark");
-    expect(localStorage.getItem("kanbo-theme")).toBe("light");
+    expect(localStorage.getItem("kanbo-app-theme")).toBe("light");
     first.unmount();
     expect(renderHook(() => useCrmTheme()).result.current.theme).toBe("dark");
   });
 
   it("follows a change made in another tab, but not a change to Kanbo's", () => {
     const { result } = renderHook(() => useCrmTheme());
-    localStorage.setItem("kanbo-theme", "dark");
-    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "kanbo-theme" })); });
+    localStorage.setItem("kanbo-app-theme", "dark");
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "kanbo-app-theme" })); });
     expect(result.current.theme).toBe("light");
     localStorage.setItem("kanbo-crm-theme", "dark");
     act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "kanbo-crm-theme" })); });
@@ -51,7 +51,7 @@ describe("before the first paint", () => {
   for (const saved of [null, "light", "dark", "system", "nonsense"]) for (const night of [false, true]) {
     it(`agrees: ${saved ?? "nothing"} picked, on a ${night ? "dark" : "light"} device`, () => {
       device = night;
-      localStorage.setItem("kanbo-theme", "dark");
+      localStorage.setItem("kanbo-app-theme", "dark");
       if (saved) localStorage.setItem("kanbo-crm-theme", saved);
       new Function(first)();
       const before = painted(), want = saved === "dark" || (saved === "system" && night) ? "dark" : "light";
@@ -59,6 +59,26 @@ describe("before the first paint", () => {
       expect(crmTheme()).toBe(want);
       renderHook(() => useCrmTheme());
       expect(painted()).toBe(before);
+    });
+  }
+
+  // (kept: what the app wrote until it opened light, "dark" for everybody who hadn't picked)
+  for (const picked of [null, "light", "dark", "system", "nonsense"]) for (const kept of [null, "light", "dark", "system"]) {
+    it(`agrees in Kanbo itself: ${picked ?? "nothing"} picked, ${kept ?? "nothing"} kept from before`, () => {
+      window.history.replaceState({}, "", "/today");
+      if (picked) localStorage.setItem("kanbo-app-theme", picked);
+      if (kept) localStorage.setItem("kanbo-theme", kept);
+      const choice = picked === "dark" || picked === "system" ? picked : !picked && kept === "system" ? "system" : "light";
+      expect(kanboThemeChoice()).toBe(choice);
+      for (device of [false, true]) {
+        new Function(first)();
+        expect(painted()).toBe(choice === "dark" || (choice === "system" && device) ? "dark" : "light");
+        expect(kanboTheme()).toBe(painted());
+      }
+      // the device's own look changes while it's open
+      device = false;
+      act(() => onChange.forEach((f) => f()));
+      expect(painted()).toBe(kanboTheme());
     });
   }
 

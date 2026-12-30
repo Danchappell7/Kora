@@ -58,14 +58,14 @@ describe("local data belongs to one account at a time", () => {
     localStorage.setItem("kanbo-templates", '[{"id":"tpl-1","name":"Theirs"}]');
     // (a project template holds a project's name, its task titles and notes)
     localStorage.setItem("kanbo-project-templates", '[{"id":"ptpl-1","name":"Acquisition of Target Co","emoji":"🔒","color":"#000","tasks":[{"title":"Draft SPA for Target Co","description":"Price £4.2m"}]}]');
-    localStorage.setItem("kanbo-theme", "light");
+    localStorage.setItem("kanbo-app-theme", "light");
     sessionStorage.setItem("kanbo-needs-password", "invite");
     t.clearLocalUserData();
     expect(t.offlineQueue.size()).toBe(0);
     expect(localStorage.getItem(t.SNAPSHOT_KEY)).toBeNull();
     expect(sessionStorage.getItem("kanbo-needs-password")).toBeNull();
     expect(localStorage.getItem(t.OWNER_KEY)).toBe("user-a");
-    expect(localStorage.getItem("kanbo-theme")).toBe("light");
+    expect(localStorage.getItem("kanbo-app-theme")).toBe("light");
 
     // the same person signs back in (after the sign-out reload): nothing to reset
     t = await freshTab();
@@ -88,7 +88,7 @@ describe("local data belongs to one account at a time", () => {
     expect(localStorage.getItem("kanbo-templates")).toBeNull();
     // (nor are user-a's project templates offered in user-b's New project)
     expect(localStorage.getItem("kanbo-project-templates")).toBeNull();
-    expect(localStorage.getItem("kanbo-theme")).toBe("light");
+    expect(localStorage.getItem("kanbo-app-theme")).toBe("light");
     // …and after that reload, no loop
     t = await freshTab();
     expect(t.claimLocalData("user-b")).toBe(false);
@@ -210,11 +210,11 @@ describe("local data belongs to one account at a time", () => {
     localStorage.setItem("sb-abcd-auth-token", "{}");
     localStorage.setItem("sb-abcd-auth-token-code-verifier", "v");
     localStorage.setItem("custom-key", "{}");
-    localStorage.setItem("kanbo-theme", "dark");
+    localStorage.setItem("kanbo-app-theme", "dark");
     t.forgetStoredSession("custom-key");
     expect(localStorage.getItem("sb-abcd-auth-token")).toBeNull();
     expect(localStorage.getItem("sb-abcd-auth-token-code-verifier")).toBeNull();
     expect(localStorage.getItem("custom-key")).toBeNull();
-    expect(localStorage.getItem("kanbo-theme")).toBe("dark");
+    expect(localStorage.getItem("kanbo-app-theme")).toBe("dark");
   });
 });

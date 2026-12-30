@@ -206,7 +206,7 @@ describe("applyPublicTheme", () => {
     let listener: (() => void) | null = null;
     const mq = { matches: false, addEventListener: vi.fn((_: string, fn: () => void) => { listener = fn; }), removeEventListener: vi.fn() };
     vi.spyOn(window, "matchMedia").mockReturnValue(mq as unknown as MediaQueryList);
-    try { localStorage.setItem("kanbo-theme", "dark"); } catch { /* ignore */ }
+    try { localStorage.setItem("kanbo-app-theme", "dark"); } catch { /* ignore */ }
     document.documentElement.setAttribute("data-theme", "dark");
     const stop = applyPublicTheme();
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");

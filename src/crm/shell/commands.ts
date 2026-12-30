@@ -6,7 +6,7 @@
    ============================================================ */
 import type { IconName } from "../../data/types";
 import type { CrmRecord, Id, Values } from "../../../supabase/functions/_shared/crm/types";
-import type { CrmThemeChoice } from "../../lib/crmTheme";
+import type { ThemeChoice } from "../../lib/crmTheme";
 import type { Crm, CrmRoute } from "../contracts";
 import { openKanboSettings } from "./leave";
 import type { ActionTarget, ShellOverlays } from "./overlays";
@@ -20,14 +20,14 @@ export interface Command {
 export interface CommandDeps {
   crm: Crm; overlays: ShellOverlays; target: ActionTarget | null; route: CrmRoute;
   go(r: CrmRoute): void; toast(message: string): void;
-  flipTheme(): void; chooseTheme(c: CrmThemeChoice): void; signOut?(): void; toggleSidebar(): void; backToKanbo(): void;
+  flipTheme(): void; chooseTheme(c: ThemeChoice): void; signOut?(): void; toggleSidebar(): void; backToKanbo(): void;
   workspaces: { id: Id; name: string }[]; switchWorkspace(id: Id): void;
   /** look up a record's missing details: useEnrich, as on its own page */
   enrich(ids: Id[]): void;
 }
 
 /** Light, dark, or whatever this device is set to: here and in the sidebar's menu. */
-export const THEMES: [CrmThemeChoice, string, IconName][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Same as this device", "settings"]];
+export const THEMES: [ThemeChoice, string, IconName][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Same as this device", "settings"]];
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 

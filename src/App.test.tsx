@@ -520,7 +520,7 @@ describe("App (demo mode)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /System/ }));
     // the test browser reports a light system theme
     await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("light"));
-    expect(localStorage.getItem("kanbo-theme")).toBe("system");
+    expect(localStorage.getItem("kanbo-app-theme")).toBe("system");
   });
 
   it("a project started from a template gets its sections and starter tasks", async () => {
@@ -624,21 +624,25 @@ describe("App (demo mode)", () => {
     expect(discard).toHaveBeenCalled();
   });
 
-  it("the quick theme toggle flips light and dark every time (also under StrictMode)", async () => {
+  it("opens light; the quick theme toggle flips light and dark every time (also under StrictMode)", async () => {
+    // (what the app kept for everybody who came by while it opened dark)
+    localStorage.setItem("kanbo-theme", "dark");
     render(<StrictMode><ToastProvider><AuthProvider><App /></AuthProvider></ToastProvider></StrictMode>);
     await waitFor(() => expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument());
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    // nobody has picked anything, so nothing says they have
+    expect(localStorage.getItem("kanbo-app-theme")).toBeNull();
     // the sidebar footer's toggle, then ⌘K's
-    fireEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
-    await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("light"));
     fireEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
     await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("dark"));
     key("k", { ctrlKey: true });
     fireEvent.change(await screen.findByRole("combobox"), { target: { value: "theme" } });
     fireEvent.click(screen.getByRole("option", { name: /Toggle .*theme/i }));
     await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("light"));
+    expect(localStorage.getItem("kanbo-app-theme")).toBe("light");
     fireEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
     await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("dark"));
-    expect(localStorage.getItem("kanbo-theme")).toBe("dark");
+    expect(localStorage.getItem("kanbo-app-theme")).toBe("dark");
   });
 
   it("guests can look but not edit: no optimistic change, one friendly toast", async () => {

@@ -9,8 +9,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#18191B",
-  "theme_color": "#18191B",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "categories": ["productivity", "business"],
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
