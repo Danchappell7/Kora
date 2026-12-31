@@ -15,7 +15,7 @@ import { asked, but, choose, connected, file, PAGE, png, WHOLE, zipped } from ".
 // (this pretend browser has no pictures: they go up as they are)
 vi.mock("./PictureField", async (real) => ({ ...(await real<typeof import("./PictureField")>()), preparePicture: async (f: File) => { if (f.name.endsWith(".svg")) throw new Error("Mail apps don’t show SVG pictures. Save it as a PNG and add that."); return { blob: f, name: f.name, w: 600, h: 400 }; }, preparePieces: async (f: File) => [{ blob: f, name: f.name, w: 1200, h: 800 }] }));
 beforeEach(async () => { await servePictures(); localStorage.clear(); sessionStorage.clear(); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 interface Page { t: TestCrm; got: Brought[]; closed: ReturnType<typeof vi.fn> }
 /** The sheet over a page that keeps what comes in. `before`: what's different about their Canva. */
@@ -48,6 +48,7 @@ const ups = (t: TestCrm) => vi.spyOn(t.backend, "mktUploadPicture");
 
 describe("their designs", () => {
   it("newest first, each with its picture, its name, what it is and when it changed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 10, 15) });   // (days are counted by the calendar: just after midnight, 50 hours ago is three of them)
     open({}, connected);
     const all = within(await list()).getAllByRole("button");
     expect(all.slice(0, 5).map((b) => b.textContent)).toEqual([/^January newsEmail · 2 hours ago$/, /^New year offerPicture · yesterday$/, /^Bring a friendPicture · 2 days ago$/, /^Open weekend poster3 pages · 4 days ago$/, /^Welcome, in two emailsEmail, 2 pages · 6 days ago$/].map((x) => expect.stringMatching(x)));
