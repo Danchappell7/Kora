@@ -100,15 +100,22 @@ public class TodayWidget extends AppWidgetProvider {
         if (me == null) keep(context, null);
         // what was ticked a moment ago stays where it is, struck through, so that a slip can be taken back
         else if (before == null || System.currentTimeMillis() - before.optLong("ticked") > MINUTE) {
+            long since = System.currentTimeMillis();
             Press.Answer answer = Press.ask(me, "/today?place=all&timezone=" + Uri.encode(TimeZone.getDefault().getID()), null, null, 4_500);
             try {
-                if (answer.status == 200) keep(context, new JSONObject(answer.words).put("user", me.optString("user")).put("got", System.currentTimeMillis()));
-                else if (answer.status == 401) keep(context, new JSONObject().put("user", me.optString("user")).put("out", true));
+                if (answer.status == 200) fresh(context, me, since, new JSONObject(answer.words).put("got", System.currentTimeMillis()));
+                else if (answer.status == 401) fresh(context, me, since, new JSONObject().put("out", true));
             } catch (JSONException unread) {
                 // the one before stays
             }
         }
         draw(context);
+    }
+
+    /** An answer from before a tick knows nothing of it: then what's there stays. */
+    private static synchronized void fresh(Context context, JSONObject me, long since, JSONObject all) throws JSONException {
+        JSONObject now = kept(context, me);
+        if (now == null || now.optLong("ticked") < since) keep(context, all.put("user", me.optString("user")));
     }
 
     private static void tick(Context context, String task) {
@@ -181,17 +188,21 @@ public class TodayWidget extends AppWidgetProvider {
         int[] ids = placed(context);
         if (ids.length == 0) return;
         JSONObject me = Notices.me(context), all = kept(context, me);
-        for (int id : ids) phone.updateAppWidget(id, page(context, me, all, phone.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180)));
-        // at midnight it's another day
-        long midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        for (int id : ids) {
+            int height = phone.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+            phone.updateAppWidget(id, page(context, me, all, height > 0 ? height : 180));
+        }
+        // a minute after a tick it goes; at midnight it's another day
+        long next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), ticked = all == null ? 0 : all.optLong("ticked");
+        if (System.currentTimeMillis() - ticked <= MINUTE) next = Math.min(next, ticked + MINUTE);
         AlarmManager clock = context.getSystemService(AlarmManager.class);
-        if (clock != null) clock.set(AlarmManager.RTC, midnight + 1_000, PendingIntent.getBroadcast(context, 0, new Intent(context, TodayWidget.class).setAction(LOOK), FLAGS));
+        if (clock != null) clock.set(AlarmManager.RTC, next + 1_000, PendingIntent.getBroadcast(context, 0, new Intent(context, TodayWidget.class).setAction(LOOK), FLAGS));
     }
 
     private static RemoteViews page(Context context, JSONObject me, JSONObject all, int height) {
         RemoteViews page = new RemoteViews(context.getPackageName(), R.layout.widget_today);
         page.setOnClickPendingIntent(android.R.id.background, open(context, "/today"));
-        page.setOnClickPendingIntent(R.id.widget_add, PendingIntent.getActivity(context, 0, new Intent(context, Capture.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK), FLAGS));
+        page.setOnClickPendingIntent(R.id.widget_add, PendingIntent.getActivity(context, 0, new Intent(context, Capture.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS));
         JSONObject day = today(all);
         JSONArray items = day == null || day.optJSONArray("items") == null ? new JSONArray() : day.optJSONArray("items");
         int left = day == null ? 0 : day.optInt("left"), room = Math.max(1, (height - 64) / 40), open = 0, done = 0;
