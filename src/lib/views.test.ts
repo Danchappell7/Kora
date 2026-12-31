@@ -40,7 +40,7 @@ describe("what a My tasks view shows", () => {
     task("mine-collab", { assigneeId: "sana", collaborators: ["me"], priority: "urgent" }),
     task("theirs", { assigneeId: "sana", priority: "urgent" }),
     task("mine-done", { priority: "urgent", status: "done", completedAt: "2026-10-08T10:00:00Z" }),
-    task("other-ws", { priority: "urgent", workspaceId: "ws-reco", projectId: "p-growth" }),
+    task("other-ws", { priority: "urgent", workspaceId: "ws-rillbrook", projectId: "p-growth" }),
     task("mine-archived", { priority: "urgent", archivedAt: "2026-10-01" }),
     task("mine-overdue", { dueDate: "2026-10-05" }),
   ];
@@ -297,7 +297,7 @@ describe("the store, in demo mode", () => {
   });
 
   it("listSavedViews returns the scope in your order", async () => {
-    const list = await listSavedViews("ws-reco");
+    const list = await listSavedViews("ws-rillbrook");
     expect(list.map((v) => v.id)).toEqual(["sv-demo-design"]);
   });
 

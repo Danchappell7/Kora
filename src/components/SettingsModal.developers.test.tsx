@@ -103,11 +103,11 @@ describe("Settings › Calendar & integrations › Notion", () => {
   });
 
   it("owners see how to connect; members see the status only", async () => {
-    const { unmount } = renderSettings({ slack: { workspaceId: "ws-reco", workspaceName: "Reco HQ", role: "owner" }, notion: { projects: [] } });
+    const { unmount } = renderSettings({ slack: { workspaceId: "ws-rillbrook", workspaceName: "Rillbrook", role: "owner" }, notion: { projects: [] } });
     goTo("Calendar");
     expect(await screen.findByLabelText("Internal Integration Secret")).toBeInTheDocument();
     unmount();
-    renderSettings({ slack: { workspaceId: "ws-reco", workspaceName: "Reco HQ", role: "member" }, notion: { projects: [] } });
+    renderSettings({ slack: { workspaceId: "ws-rillbrook", workspaceName: "Rillbrook", role: "member" }, notion: { projects: [] } });
     goTo("Calendar");
     await screen.findByText("Not connected");
     expect(screen.queryByLabelText("Internal Integration Secret")).toBeNull();

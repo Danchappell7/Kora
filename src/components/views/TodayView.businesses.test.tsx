@@ -25,7 +25,7 @@ const renderToday = (extra: Partial<TodayViewProps> = {}) => {
   return render(<ToastProvider><TodayView {...props} /></ToastProvider>);
 };
 const elsewhere: CalEvent = { id: "elsewhere-x", title: "Investor call prep", start: 9 * 60, end: 17 * 60, kind: "break",
-  elsewhere: { workspaceId: "ws-reco", name: "Reco HQ", taskId: "t-32" } };
+  elsewhere: { workspaceId: "ws-rillbrook", name: "Rillbrook", taskId: "t-32" } };
 
 beforeEach(() => {
   localStorage.clear();
@@ -47,7 +47,7 @@ describe("TodayView · across businesses", () => {
     // the one big thing can't go in the hours taken elsewhere
     expect(within(brief()).queryByText(/09:00|10:00|11:00/)).toBeNull();
     // it says where it was planned (not "calendar"), and opens its task
-    const block = screen.getByRole("button", { name: /^Investor call prep\s*, planned in Reco HQ/ });
+    const block = screen.getByRole("button", { name: /^Investor call prep\s*, planned in Rillbrook/ });
     expect(block).not.toHaveTextContent(/calendar/);
     fireEvent.click(block);
     expect(onOpen).toHaveBeenCalledWith("t-32");

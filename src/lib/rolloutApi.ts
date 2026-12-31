@@ -154,7 +154,7 @@ const demoHandovers = new Map<string, { name: string; email: string; pack: strin
 /** The demo's numbers: Foundrise taking to it, Courtside Padel getting going, Harbour quiet. */
 const DEMO_ADOPTION: Record<string, Pick<AdoptionRow, "members" | "invited" | "weeklyActive" | "doneWeek"> & { daysAgo: number }> = {
   "ws-foundrise": { members: 4, invited: 2, weeklyActive: 3, doneWeek: 9, daysAgo: 0 },
-  "ws-reco": { members: 3, invited: 0, weeklyActive: 2, doneWeek: 4, daysAgo: 1 },
+  "ws-rillbrook": { members: 3, invited: 0, weeklyActive: 2, doneWeek: 4, daysAgo: 1 },
   "ws-courtside": { members: 2, invited: 0, weeklyActive: 2, doneWeek: 3, daysAgo: 0 },
   "ws-harbour": { members: 2, invited: 0, weeklyActive: 1, doneWeek: 0, daysAgo: 6 },
   "ws-northlight": { members: 2, invited: 0, weeklyActive: 1, doneWeek: 2, daysAgo: 2 },

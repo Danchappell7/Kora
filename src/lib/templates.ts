@@ -1077,7 +1077,7 @@ const agoIso = (minutes: number) => new Date(Date.now() - minutes * 60_000).toIS
 /* The demo team's library: Maya's release checklist and Sana's design review
    shared with Foundrise, Theo's incident review there too, your own monthly
    invoice run (Personal) and customer interview (Foundrise, not shared), and
-   Maya's experiment write-up shared with Reco HQ. */
+   Maya's experiment write-up shared with Rillbrook. */
 function seedDemo(): LibraryTemplate[] {
   const row = (id: string, userId: string, workspaceId: string | null, name: string, emoji: string, shared: boolean, minutesAgo: number, body: TaskTemplateBody): LibraryTemplate =>
     ({ id, userId, workspaceId, name, emoji, shared, body, createdAt: agoIso(minutesAgo + 600), updatedAt: agoIso(minutesAgo) });
@@ -1110,7 +1110,7 @@ function seedDemo(): LibraryTemplate[] {
       subtasks: [sub("Book the call", 0), sub("Prepare the questions", 5), sub("Write up the notes", 7)],
       checklist: ["Consent to record", "Notes shared in the research doc"],
     }),
-    row("demo-tpl-experiment", "m-1", "ws-reco", "Experiment write-up", "📈", true, 60 * 90, {
+    row("demo-tpl-experiment", "m-1", "ws-rillbrook", "Experiment write-up", "📈", true, 60 * 90, {
       title: "Write up: {experiment}", priority: "medium", estimate: 60, dueOffsetDays: 4,
       subtasks: [sub("Pull the results", 0), sub("Check significance", 1), sub("Share the decision", 4, "project_owner")],
     }),

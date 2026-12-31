@@ -285,7 +285,7 @@ describe("a holding company's businesses", () => {
   });
 
   it("starts with the other businesses you run", () => {
-    expect(defaultPick(holding, { today: TODAY, businesses: ["Courtside Padel", "Reco HQ"] }).businesses).toEqual(["Courtside Padel", "Reco HQ"]);
+    expect(defaultPick(holding, { today: TODAY, businesses: ["Courtside Padel", "Rillbrook"] }).businesses).toEqual(["Courtside Padel", "Rillbrook"]);
     expect(defaultPick(fitness, { today: TODAY, businesses: ["Courtside Padel"] }).businesses).toEqual([]);
   });
 
@@ -307,10 +307,10 @@ describe("a holding company's businesses", () => {
   });
 
   it("a business already in Kanbo gets its portfolio in Personal, with its own projects beside the group's one for it", () => {
-    const projectsOf = (b: string) => (b.toLowerCase() === "reco hq" ? ["p-reco-1", "p-reco-2"] : null);
-    const plan = buildPackPlan(holding, pick(holding, { businesses: ["Reco HQ", "North Gym"] }), ctx({ projectsOf }));
+    const projectsOf = (b: string) => (b.toLowerCase() === "rillbrook" ? ["p-rillbrook-1", "p-rillbrook-2"] : null);
+    const plan = buildPackPlan(holding, pick(holding, { businesses: ["Rillbrook", "North Gym"] }), ctx({ projectsOf }));
     expect(plan.portfolios.map((pf) => [pf.name, pf.personal ?? false, pf.projectKeys, pf.projectIds ?? []])).toEqual([
-      ["Reco HQ", true, ["business-1"], ["p-reco-1", "p-reco-2"]],
+      ["Rillbrook", true, ["business-1"], ["p-rillbrook-1", "p-rillbrook-2"]],
       ["North Gym", false, ["business-2"], []],
     ]);
   });

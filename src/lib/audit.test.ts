@@ -175,9 +175,9 @@ describe("demo history: filters and keyset paging", () => {
     expect(auditEventsToCsv(events).split("\r\n").length).toBe(events.length + 2);
   });
   it("another workspace has its own, smaller history", async () => {
-    const reco = await listAuditEvents({ workspaceId: "ws-reco" });
-    expect(reco.events.length).toBeGreaterThan(3);
-    expect(reco.events.every((e) => e.workspaceId === "ws-reco")).toBe(true);
+    const rillbrook = await listAuditEvents({ workspaceId: "ws-rillbrook" });
+    expect(rillbrook.events.length).toBeGreaterThan(3);
+    expect(rillbrook.events.every((e) => e.workspaceId === "ws-rillbrook")).toBe(true);
   });
 });
 

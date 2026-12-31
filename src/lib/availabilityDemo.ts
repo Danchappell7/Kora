@@ -20,7 +20,7 @@ export function demoWeeks(): MemberWeek[] {
   return [
     { workspaceId: "ws-foundrise", userId: "m-1", weeklyHours: 32, workDays: [1, 2, 3, 4], dayStart: 9 * 60, dayEnd: 17 * 60 + 30 },
     { workspaceId: "ws-foundrise", userId: "m-3", weeklyHours: 35, workDays: [1, 2, 3, 4, 5], dayStart: 9 * 60 + 30, dayEnd: 17 * 60 + 30 },
-    { workspaceId: "ws-reco", userId: "m-1", weeklyHours: 8, workDays: [5], dayStart: 9 * 60, dayEnd: 17 * 60 },
+    { workspaceId: "ws-rillbrook", userId: "m-1", weeklyHours: 8, workDays: [5], dayStart: 9 * 60, dayEnd: 17 * 60 },
   ];
 }
 

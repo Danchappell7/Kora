@@ -2107,11 +2107,11 @@ describe("store (demo mode) — the redesign's seed and AI", () => {
 
   it("the workspace history filters by time and by the task's workspace", async () => {
     const ev = (id: string, taskId: string, h: number) => ({ id, taskId, actorId: "m-1", actorName: "Maya Lin", field: "status", oldValue: "progress", newValue: "done", createdAt: ago(h) });
-    // t-1 is in Q3 Product Launch (Foundrise), t-3 in Growth Experiments (Reco HQ), t-5 in Personal
-    const s = await demoStoreWith({ DEMO_TASK_EVENTS: [ev("e-old", "t-1", 72), ev("e-1", "t-1", 20), ev("e-2", "t-1", 2), ev("e-reco", "t-3", 3), ev("e-me", "t-5", 4), ev("e-ghost", "t-nope", 1)] });
+    // t-1 is in Q3 Product Launch (Foundrise), t-3 in Growth Experiments (Rillbrook), t-5 in Personal
+    const s = await demoStoreWith({ DEMO_TASK_EVENTS: [ev("e-old", "t-1", 72), ev("e-1", "t-1", 20), ev("e-2", "t-1", 2), ev("e-rillbrook", "t-3", 3), ev("e-me", "t-5", 4), ev("e-ghost", "t-nope", 1)] });
     const since = ago(48);
     expect((await s.listWorkspaceEventsSince("ws-foundrise", since)).map((e) => e.id)).toEqual(["e-2", "e-1"]);
-    expect((await s.listWorkspaceEventsSince("ws-reco", since)).map((e) => e.id)).toEqual(["e-reco"]);
+    expect((await s.listWorkspaceEventsSince("ws-rillbrook", since)).map((e) => e.id)).toEqual(["e-rillbrook"]);
     expect((await s.listWorkspaceEventsSince(null, since)).map((e) => e.id)).toEqual(["e-me"]);
     expect((await s.listWorkspaceEventsSince("ws-foundrise", since, 1)).map((e) => e.id)).toEqual(["e-2"]);
     expect((await s.listWorkspaceEventsSince("ws-foundrise", ago(96))).map((e) => e.id)).toEqual(["e-2", "e-1", "e-old"]);

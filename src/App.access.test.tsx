@@ -1,5 +1,5 @@
 /* The app with project access (0058), in demo mode. Foundrise has it on (Payroll & contracts is
-   private, Seed round members only), Reco HQ has it off (its guest, Leah, is on one project), Harbour
+   private, Seed round members only), Rillbrook has it off (its guest, Leah, is on one project), Harbour
    has it on with Daniel a viewer on Fee review, and Daniel is a guest at Northlight. Locks, People &
    access, New project's "Who can see this?", view-only pages, the owner's switch with its preview,
    and the guest's view. Everywhere it's off, nothing of it shows. */
@@ -416,10 +416,10 @@ describe("App · Ask Kanbo counts only what it changed", () => {
   }, 60_000);
 });
 
-describe("App · project access off (Reco HQ)", () => {
+describe("App · project access off (Rillbrook)", () => {
   // (first: the next test turns it on, and the demo keeps that)
   it("no locks, and New project doesn't ask", async () => {
-    inWs("ws-reco", "/projects");
+    inWs("ws-rillbrook", "/projects");
     await boot();
     await waitFor(() => expect(sidebarProjects()).toBeTruthy());
     expect(sidebarProjects().textContent).not.toMatch(/private|members only/);
@@ -429,7 +429,7 @@ describe("App · project access off (Reco HQ)", () => {
   });
 
   it("Settings says what turning it on does, and asks before it does", async () => {
-    inWs("ws-reco", "/today");
+    inWs("ws-rillbrook", "/today");
     await boot();
     const dialog = await openWorkspaceSettings();
     const sw = await within(dialog).findByRole("switch", { name: "Turn on project access" });
@@ -437,7 +437,7 @@ describe("App · project access off (Reco HQ)", () => {
     expect(within(dialog).getByText(/Leah Price · Customer Onboarding/)).toBeInTheDocument();
     fireEvent.click(sw);
     const ask = await within(dialog).findByRole("alertdialog");
-    expect(ask.textContent).toMatch(/^Turn on project access for Reco HQ\?/);
+    expect(ask.textContent).toMatch(/^Turn on project access for Rillbrook\?/);
     fireEvent.click(within(ask).getByRole("button", { name: "Turn it on" }));
     await waitFor(() => expect(within(dialog).getByRole("switch", { name: "Turn on project access" })).toBeChecked());
   });

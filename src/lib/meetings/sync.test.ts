@@ -32,7 +32,7 @@ describe("the demo's copy", () => {
     expect(team?.items.filter((i) => i.kind === "action")).toHaveLength(5);
     expect((await lastMeeting("ws-courtside", "leadership", ["ws-courtside"]))?.meeting.id).toBe(DEMO_LEAD_MEETING);
     // a Group meeting's last one is only one over the same businesses
-    expect(await lastMeeting("ws-foundrise", "leadership", ["ws-foundrise", "ws-reco"])).toBeNull();
+    expect(await lastMeeting("ws-foundrise", "leadership", ["ws-foundrise", "ws-rillbrook"])).toBeNull();
     const recaps = demoMeetingActivity();
     expect(recaps.map((a) => [a.kind, a.meta?.meetingId])).toEqual([["meeting", DEMO_TEAM_MEETING], ["meeting", DEMO_LEAD_MEETING]]);
     expect(new Date(recaps[0].createdAt).getDay()).not.toBe(0);   // never a Sunday
@@ -50,13 +50,13 @@ describe("the demo's copy", () => {
     expect((await start({ preset: "leadership" })).ok).toBe(true);
   });
   it("a Group meeting is the one over the same businesses, whichever hosts it: one live at a time, and the next finds the last", async () => {
-    const group = { preset: "leadership" as const, workspaceIds: ["ws-foundrise", "ws-reco"] };
+    const group = { preset: "leadership" as const, workspaceIds: ["ws-foundrise", "ws-rillbrook"] };
     const a = await start({ ...group, workspaceId: "ws-foundrise" });
     expect(a.ok).toBe(true);
-    expect(await start({ ...group, workspaceId: "ws-reco" })).toEqual({ ok: false, message: "A meeting like this is already running here. Join it instead." });
+    expect(await start({ ...group, workspaceId: "ws-rillbrook" })).toEqual({ ok: false, message: "A meeting like this is already running here. Join it instead." });
     if (!a.ok) return;
     await endMeeting(a.data.id, "m-self");
-    expect((await lastMeeting("ws-reco", "leadership", ["ws-reco", "ws-foundrise"]))?.meeting.id).toBe(a.data.id);
+    expect((await lastMeeting("ws-rillbrook", "leadership", ["ws-rillbrook", "ws-foundrise"]))?.meeting.id).toBe(a.data.id);
   });
   it("a meeting left live over 12 hours isn't offered, and the next start closes it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

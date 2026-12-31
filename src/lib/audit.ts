@@ -452,7 +452,7 @@ function demoSeed(ws: string): AuditEvent[] {
     [8 * D, "m-self", "project.deleted", "project", "Referral programme", { tasks: 5, sections: 1 }],
     [15 * D, "m-self", "member.invited", "member", email("m-1") || "maya@kanbo.app", { email: email("m-1") || "maya@kanbo.app", role: "member" }],
     [16 * D, "m-1", "member.joined", "member", name("m-1"), { email: email("m-1"), role: "member" }, "m-1"],
-    [30 * D, "m-self", "workspace.renamed", "workspace", "Reco HQ", { from: "Reco", to: "Reco HQ" }],
+    [30 * D, "m-self", "workspace.renamed", "workspace", "Rillbrook", { from: "Rillbrook", to: "Rillbrook" }],
   ];
   const actorNames: Record<string, string> = { "u-priya": "Priya Natarajan", "u-ben": "Ben Adeyemi" };
   const now = Date.now();

@@ -24,7 +24,7 @@ const DAY = 86_400_000, HOUR = 3_600_000;
 export const demoMemberId = (appId: string): Id => demoId(`member:${appId}`);
 const TEAMS: Record<string, Record<string, Member["role"]>> = {
   "ws-foundrise": { "m-self": "owner", "m-1": "member", "m-2": "member", "m-3": "member", "m-5": "guest" },
-  "ws-reco": { "m-self": "owner", "m-1": "member", "m-2": "member", "m-6": "guest" },
+  "ws-rillbrook": { "m-self": "owner", "m-1": "member", "m-2": "member", "m-6": "guest" },
   "ws-courtside": { "m-2": "owner", "m-self": "admin" },
   "ws-harbour": { "m-3": "owner", "m-self": "member" },
   "ws-northlight": { "m-4": "owner", "m-self": "guest" },

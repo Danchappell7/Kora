@@ -309,7 +309,7 @@ describe("who may do what", () => {
 });
 
 describe("the library in demo mode (in memory)", () => {
-  it("Foundrise: your templates, its shared ones (not Reco's), then the built-ins", async () => {
+  it("Foundrise: your templates, its shared ones (not Rillbrook's), then the built-ins", async () => {
     const list = await listLibraryTemplates("ws-foundrise");
     const names = list.map((t) => t.name);
     expect(names.slice(0, 5)).toEqual(["Monthly invoice run", "Customer interview", "Release checklist", "Design review", "Incident review"]);

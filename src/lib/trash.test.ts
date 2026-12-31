@@ -22,7 +22,7 @@ describe("demo bin", () => {
     const mine = await listTrash(null);
     expect(mine.length).toBeGreaterThan(1);
     expect(mine.every((t) => t.workspaceId === null)).toBe(true);
-    expect((await listTrash("ws-reco")).every((t) => t.workspaceId === "ws-reco")).toBe(true);
+    expect((await listTrash("ws-rillbrook")).every((t) => t.workspaceId === "ws-rillbrook")).toBe(true);
   });
   it("restore takes it out of the bin, with the server's note where it moved; again is 'already restored'", async () => {
     const items = await listTrash("ws-foundrise");

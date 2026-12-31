@@ -40,7 +40,7 @@ describe("demo: what's waiting", () => {
     expect(Object.keys(s).sort()).toEqual(["t-1", "t-10", "t-4", "t-9"]);
     expect(s["t-1"]).toMatchObject({ status: "pending", rule: "all", approved: 1, total: 2 });
     expect(s["t-9"].status).toBe("changes_requested");
-    expect(await listApprovalSummaries("ws-reco")).toEqual({});
+    expect(await listApprovalSummaries("ws-rillbrook")).toEqual({});
   });
 });
 
