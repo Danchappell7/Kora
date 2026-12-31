@@ -268,7 +268,7 @@ final class Touch: XCTestCase {
         shortcuts()
         share()
         widget()
-        app.activate(); sleep(3); if !thing("Open menu").isHittable { tap("Cancel"); sleep(1) }
+        app.activate(); sleep(3); if !thing("Open menu").isHittable { tap("Close"); sleep(1) }   // (New task, opened by the widget's +, closes with "Close", not "Cancel")
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")
