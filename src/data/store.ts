@@ -765,8 +765,15 @@ export interface AdminSeries { days: AdminDay[]; by_status: Record<string, numbe
 type RefData = Parameters<typeof setReferenceData>[0];
 interface Snapshot { boot: Bootstrap; ref: RefData; uid: string; savedAt: number }
 const SNAP_KEY = "kanbo-offline-snapshot";
+/** The last copy, as it was written or read: what the screen has added since goes on top of it (store.keepCopy). */
+let lastSnap: Snapshot | null = null;
+/** Too much for this device's storage: finished and archived tasks stay out, the least missed without a signal. */
+const lighter = (snap: Snapshot): Snapshot => ({ ...snap, boot: { ...snap.boot, tasks: snap.boot.tasks.filter((t) => t.status !== "done" && !t.archivedAt) } });
 function cacheSnapshot(snap: Snapshot) {
-  try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch { /* quota / private mode */ }
+  lastSnap = snap;
+  for (const copy of [snap, lighter(snap)]) {
+    try { localStorage.setItem(SNAP_KEY, JSON.stringify(copy)); return; } catch { /* quota / private mode: the copy before it stays */ }
+  }
 }
 function readSnapshot(uid: string | undefined): Snapshot | null {
   try {
@@ -777,12 +784,17 @@ function readSnapshot(uid: string | undefined): Snapshot | null {
   } catch { return null; }
 }
 const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+/* What was waiting and landed while a list was being read (coming back online does both at once). The list may have
+   been read a moment before, and the queue no longer has it when the list arrives: a task made without a signal
+   would vanish from the screen until the next reload. So it's laid over that list, like what's still waiting. */
+let landed: { at: number; op: QueuedMutation }[] = [];
+const noteLanded = (op: QueuedMutation) => { const at = Date.now(); landed = [...landed.filter((l) => at - l.at < 120_000), { at, op }]; };
 /** Fold pending offline mutations onto a task list so a reload shows the
  *  user's un-synced edits (not a pre-offline snapshot) — which also stops
  *  them re-creating a task they can't see and producing a duplicate on sync. */
-function applyQueue(tasks: Task[]): Task[] {
+function applyQueue(tasks: Task[], ops: QueuedMutation[] = offlineQueue.all()): Task[] {
   let out = tasks.slice();
-  for (const m of offlineQueue.all()) {
+  for (const m of ops) {
     if (m.kind === "create") { if (!out.some((t) => t.id === m.task.id || (m.serverId && t.id === m.serverId))) out = [m.task, ...out]; }
     else if (m.kind === "update") out = out.map((t) => t.id === m.taskId ? { ...t, ...m.patch } : t);
     else out = out.filter((t) => t.id !== m.taskId);
@@ -835,6 +847,8 @@ function clearLocalOnSignOut() {
   landedBeforePlans = [];
   claimedFor = null;
   deadRetriedFor = null;
+  lastSnap = null;
+  landed = [];
   sessionGen++;
 }
 
@@ -1604,14 +1618,17 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
         // deleted while the request was in flight: its delete is already queued
         if (!offlineQueue.ack(m.id)) continue;
         if (saved.id !== m.task.id) { offlineQueue.remapId(m.task.id, saved.id); remapPlanTask(m.task.id, saved.id); }
+        noteLanded({ ...m, task: saved, serverId: saved.id });
         remap?.(m.task.id, saved.id, saved);
       } else if (m.kind === "update") {
         await updateTaskRow(client, m.taskId, m.patch);
+        noteLanded({ ...m, patch: { ...m.patch } });
         // landed: the caller's own plan in it follows them now (one parked
         // or discarded instead never gets this far)
         if (offlineQueue.ack(m.id, m.patch)) mirrorLanded(m.taskId, m.patch, uid);
       } else {
         await deleteTaskRow(client, m.taskId);
+        noteLanded(m);
         offlineQueue.ack(m.id);
       }
       synced++;
@@ -1813,10 +1830,11 @@ export const store = {
     const sUser = sessionData.session?.user;
     const uid = sUser?.id ?? (user && user.id !== "m-self" ? user.id : undefined);
     if (!uid) throw new Error("Not authenticated");
-    const gen = sessionGen;
+    const gen = sessionGen, began = Date.now();
     // only this user's queued offline edits are applied / replayed
     scopeQueueTo(uid);
     const restore = (snap: Snapshot): Bootstrap => {
+      lastSnap = snap;
       setReferenceData(snap.ref);
       // (0058: the last load had project access's table, so its locks and roles still apply offline, and an
       // edit queued now is read back when it's sent)
@@ -2047,6 +2065,8 @@ export const store = {
     // realtime reload still in flight: don't write their workspace back to
     // this device, and don't fold anyone's queue onto it
     if (gen !== sessionGen || offlineQueue.currentUser() !== uid) return boot;
+    const sent = landed.filter((l) => l.at >= began).map((l) => l.op);
+    if (sent.length) boot.tasks = applyQueue(boot.tasks, sent);
     // cache for offline reads (write-half handled by offlineQueue). A part
     // that failed already holds the last good copy, which is kept.
     const { partial: _partial, ...complete } = boot;
@@ -2066,6 +2086,17 @@ export const store = {
     }
     // show edits still waiting in the queue rather than the server's older copy
     return offlineQueue.size() ? { ...boot, tasks: applyQueue(boot.tasks) } : boot;
+  },
+
+  /** The page is being put away: what's on the screen becomes the copy that opens without a signal. The last load
+   *  can be a while ago, and its copy doesn't have what was added since. (Nothing is written before a first load, or
+   *  when nothing has changed.) */
+  keepCopy(now: Pick<Bootstrap, "tasks" | "projects" | "tags" | "workspaces" | "members" | "sections">): void {
+    const had = lastSnap;
+    if (!supabase || !had || offlineQueue.currentUser() !== had.uid) return;
+    const same = (a: object, b: object) => a === b || (Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => (b as Record<string, unknown>)[k] === v));
+    if ((Object.keys(now) as (keyof typeof now)[]).every((k) => same(now[k], had.boot[k] ?? {}))) return;
+    cacheSnapshot({ ...had, boot: { ...had.boot, ...now }, ref: { ...had.ref, projects: now.projects, tags: now.tags, workspaces: now.workspaces } });
   },
 
   /** Register the caller's id-swap callback once, at startup, so retries the
