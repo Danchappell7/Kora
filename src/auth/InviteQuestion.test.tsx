@@ -11,7 +11,7 @@ vi.mock("../lib/monitoring", () => ({ reportError: vi.fn() }));
 vi.mock("../App", () => ({ default: () => <p>Kanbo</p> }));
 vi.mock("../lib/safety", async (actual) => ({ ...(await actual<typeof import("../lib/safety")>()), keepSafety: () => () => {} }));
 vi.mock("../lib/deviceZone", () => ({ keepZone: () => () => {} }));
-import { InviteQuestion } from "./InviteQuestion";
+import { claimsThere, InviteQuestion } from "./InviteQuestion";
 import { forgetClaim } from "./inviteClaim";
 
 const T = "c".repeat(43), ME = { id: "u1", email: "ada@people.example" };
@@ -43,6 +43,8 @@ describe("an invitation to another address", () => {
     expect(screen.queryByText("Kanbo")).toBeNull();
     expect(screen.getByRole("dialog")).toHaveTextContent("This invitation was sent to ana@acme.example. You’re signed in as ada@people.example. Join Northwind Studio with this account?");
     expect(asked()).toEqual(["invite_claim_info"]);
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Join Northwind Studio?");
+    expect(document.activeElement).toHaveTextContent(/^This invitation was sent to/);     // (not on Close: Enter would have turned it down)
     await press("Join Northwind Studio");
     expect(h.rpc).toHaveBeenLastCalledWith("claim_invite", { p_token: T });
     expect(screen.getByText("Kanbo")).toBeInTheDocument();
@@ -163,6 +165,17 @@ describe("nobody who gets in as always sees anything of it", () => {
     answers.invite_claim_info = says({ status: "gone" });
     answers.claim_invites = says(1);
     await silent();
+  });
+  it("somebody else has joined with it: whoever it was sent to is told, not left in an empty Kanbo", async () => {
+    answers.invite_claim_info = says({ status: "gone" });
+    await show();
+    expect(screen.getByRole("dialog")).toHaveTextContent("This invitation can’t be used any more. If you aren’t in the team yet, ask for a new one.");
+  });
+  it("whether the database has it, for the waiting page", async () => {
+    answers.invite_claim_info = says({ status: "gone" });
+    expect(await claimsThere()).toBe(true);
+    expect(h.rpc).toHaveBeenLastCalledWith("invite_claim_info", { p_token: "" });
+    for (const a of [{ code: "PGRST202", message: "x" }, { code: "57014", message: "x" }]) { answers.invite_claim_info = () => ({ data: null, error: a }); expect(await claimsThere()).toBe(false); }
   });
   it("no invitation: nothing is asked", async () => {
     sessionStorage.clear();

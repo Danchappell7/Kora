@@ -36,8 +36,8 @@ const h = vi.hoisted(() => {
 
 vi.mock("../lib/supabase", () => ({ supabase: h.client, isSupabaseConfigured: true }));
 vi.mock("../auth/AuthProvider", () => ({ useAuth: () => h.auth }));
-const apple = vi.hoisted(() => ({ ready: false }));
-vi.mock("../auth/AppleButton", () => ({ useAppleReady: (ask: boolean) => ask && apple.ready }));
+const apple = vi.hoisted(() => ({ ready: false as boolean | null }));
+vi.mock("../auth/AppleButton", () => ({ useAppleState: (ask: boolean) => (ask ? apple.ready : null) }));
 // "Sign out of all devices" drops every device's push subscription first, while signed in
 vi.mock("../lib/push", async (importActual) => ({
   ...(await importActual<typeof import("../lib/push")>()),
@@ -273,6 +273,7 @@ describe("Sign in with Apple", () => {
     await waitFor(() => expect(auth.connectApple).toHaveBeenCalledTimes(1));
   });
   it("is Connected for whoever has it, and the password's words name what they sign in with", async () => {
+    apple.ready = true;
     for (const [providers, words] of [[["apple"], "You sign in with Apple."], [["google", "apple"], "You sign in with Google or Apple."]] as const) {
       user.providers = [...providers]; h.state.appMeta = { providers };
       await open();
@@ -281,5 +282,8 @@ describe("Sign in with Apple", () => {
       expect(screen.getByText(new RegExp(words))).toBeInTheDocument();
       cleanup();
     }
+    // it's shown while nobody can say, and not once Apple has been switched off again
+    apple.ready = null; await open(); expect(screen.getByText("Connected")).toBeInTheDocument(); cleanup();
+    apple.ready = false; await open(); expect(screen.queryByText("Connected")).toBeNull();
   });
 });

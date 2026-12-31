@@ -94,6 +94,15 @@ describe("apple", () => {
     ENV.APPLE_SIGNIN_KEY = BASE.APPLE_SIGNIN_KEY; APP_IDS.team = ""; expect(await ping()).toEqual({ ok: true, ready: false }); APP_IDS.team = "ABCDE12345";
   });
 
+  it("asks Apple whether it takes the key, for whoever sets it up; without one it asks nothing", async () => {
+    const check = async () => (await handlers.apple(new Request("https://project.supabase.co/functions/v1/apple?action=check"))).json();
+    appleSays = (_p, form) => Response.json({ error: form.client_id === "uk.co.kanbo.web" ? "invalid_grant" : "invalid_client" }, { status: 400 });
+    expect(await check()).toEqual({ ok: true, ready: true, website: "right", app: "wrong" });
+    expect(asked).toHaveLength(2);
+    ENV.APPLE_SIGNIN_KEY = undefined; expect(await check()).toEqual({ ok: true, ready: false });
+    expect(asked).toHaveLength(2);
+  });
+
   it("sends people on to the website or the app, with their name the first time, and keeps what Apple gave for the code", async () => {
     const user = JSON.stringify({ name: { firstName: "Ada", lastName: "Li & Co #1" }, email: "ada@people.example" });
     const r = await post({ state: WEB, code: "c.secret1", id_token: TOKEN, user });
