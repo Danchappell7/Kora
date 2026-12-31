@@ -1672,7 +1672,12 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
         // landed: the caller's own plan in it follows them now (one parked
         // or discarded instead never gets this far)
         if (offlineQueue.ack(m.id, m.patch)) mirrorLanded(m.taskId, m.patch, uid);
+      } else if (m.kind === "comment" && m.gone) {
+        const { error } = await client.from("comments").delete().eq("id", m.comment.id);
+        if (error) throw error;
+        offlineQueue.ack(m.id);
       } else if (m.kind === "comment") {
+        offlineQueue.markTried(m.id);
         await insertCommentRow(client, { ...m.comment, taskId: m.taskId }, uid);
         if (offlineQueue.ack(m.id)) await commentArrived(client, m).catch(() => { /* the comment itself is there */ });
       } else {
@@ -3166,13 +3171,16 @@ export const store = {
     return (data as CommentRow[]).map(rowToComment);
   },
 
-  /** Comments on this task that wait on this device for a connection. */
+  /** Comments on this task that are on this device only: those the server turned down (refused), then those that wait for a connection. */
   waitingComments(taskId: string): Comment[] {
-    return offlineQueue.all().flatMap((m) => (m.kind === "comment" && m.taskId === taskId ? [{ ...m.comment, taskId, waiting: true }] : []));
+    const its = (m: QueuedMutation, refused?: true): Comment[] => (m.kind === "comment" && !m.gone && m.taskId === taskId ? [{ ...m.comment, taskId, waiting: true, ...(refused ? { refused } : {}) }] : []);
+    return [...offlineQueue.deadLetters().flatMap((d) => its(d.op, true)), ...offlineQueue.all().flatMap((m) => its(m))];
   },
-  /** One of those is thrown away: it was never sent. */
-  dropWaitingComment(id: string): void {
-    for (const m of offlineQueue.all()) if (m.kind === "comment" && m.comment.id === id) offlineQueue.remove(m.id);
+  /** One of those is thrown away. (If a send was started it may have arrived: then the queue takes it off the server.) */
+  dropWaitingComment(id: string): boolean {
+    const was = offlineQueue.dropComment(id);
+    if (was && offlineQueue.size() && !isOffline()) scheduleFlush();
+    return was;
   },
 
   /** `title`: the task's, for the notice to the others when it has to wait. One that waits comes back marked so. */
@@ -3184,11 +3192,11 @@ export const store = {
     }
     const c: Comment = { id: uuidv4(), taskId, authorId: userId, authorName, body, createdAt: new Date().toISOString(), mentions, parentId };
     // no connection, or what was done to its task is itself still waiting: it's sent with the rest (queued before anything is awaited: see queueOwner)
-    const wait = (owner: string): Comment => { offlineQueue.enqueueComment(c, title, owner); if (!isOffline()) scheduleFlush(); return { ...c, waiting: true }; };
+    const wait = (owner: string, tried?: boolean): Comment => { offlineQueue.enqueueComment(c, title, owner, { tried }); if (!isOffline()) scheduleFlush(); return { ...c, waiting: true }; };
     if (holdBack() || offlineQueue.hasPending(taskId)) return wait(queueOwner() ?? await authUid(userId));
     const uid = await authUid(userId);
     try { return rowToComment(await insertCommentRow(supabase, c, uid)); }
-    catch (e) { if (isNetworkError(e)) return wait(queueOwner() ?? uid); throw e; } // (it may have arrived: sent again under the same id)
+    catch (e) { if (isNetworkError(e)) return wait(queueOwner() ?? uid, true); throw e; } // (it may have arrived: sent again under the same id)
   },
   // per-task change history (status/assignee/due/priority). [] if not installed.
   async listTaskEvents(taskId: string): Promise<TaskEvent[]> {
@@ -3213,6 +3221,7 @@ export const store = {
   },
   async deleteComment(id: string): Promise<void> {
     if (!supabase) { for (const k in demoComments) demoComments[k] = demoComments[k].filter((c) => c.id !== id); return; }
+    if (store.dropWaitingComment(id)) return; // its answer was lost and it's queued to be sent again: the queue takes it off the server
     const { error } = await supabase.from("comments").delete().eq("id", id);
     if (error) throw error;
   },

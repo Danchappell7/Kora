@@ -1067,11 +1067,16 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     return () => { window.clearInterval(t); window.removeEventListener("online", again); };
   }, [threadOff]);
   const threadRef = useRef(thread); threadRef.current = thread;
-  useEffect(() => offlineQueue.subscribe(() => {
-    const shown = threadRef.current.filter((c) => c.waiting); if (!shown.length) return;
-    const left = new Set(store.waitingComments(taskId).map((c) => c.id));
-    if (shown.some((c) => !left.has(c.id))) setAsked((n) => n + 1);
-  }), [taskId]);
+  useEffect(() => {
+    const look = () => {
+      const shown = threadRef.current.filter((c) => c.waiting); if (!shown.length) return;
+      const left = new Map(store.waitingComments(taskId).map((c) => [c.id, c]));
+      if (shown.some((c) => !left.has(c.id))) setAsked((n) => n + 1);
+      else if (shown.some((c) => !!left.get(c.id)?.refused !== !!c.refused)) setThread((t) => t.map((c) => (c.waiting && left.get(c.id)) || c));
+    };
+    const queue = offlineQueue.subscribe(look), parked = offlineQueue.subscribeDeadLetters(look);
+    return () => { queue(); parked(); };
+  }, [taskId]);
   useEffect(() => {
     let cancelled = false;
     store.listComments(taskId).then((cs) => {
@@ -1081,11 +1086,12 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
       const got = new Set(cs.map((c) => c.id)), waiting = store.waitingComments(taskId).filter((c) => !got.has(c.id));
       setThread((prev) => [...cs, ...prev.filter((p) => !p.waiting && !got.has(p.id)), ...waiting]);
       setThreadOff(false);
-    }).catch((err) => { const off = isNetworkError(err); if (!off) reportError(err); if (!cancelled) setThreadOff(off); });
+    }).catch((err) => { const off = isNetworkError(err); if (!off) reportError(err); if (!cancelled && off) setThreadOff(true); }); // (some other error: still off, if it was, and asked for again)
     // (demo mode keeps its history in the seed)
     store.listTaskEvents(taskId)
       .then((es) => (es.length || store.configured ? es : DEMO_TASK_EVENTS.filter((e) => e.taskId === taskId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))))
-      .then((es) => { if (!cancelled) { setEvents(es); setEventsLoaded(true); } })
+      // (it answers with none when it can't be reached: what's shown stays)
+      .then((es) => { if (!cancelled) { setEvents((shown) => (es.length || navigator.onLine !== false ? es : shown)); setEventsLoaded(true); } })
       .catch((err) => { if (!isNetworkError(err)) reportError(err); if (!cancelled) setEventsLoaded(true); });
     return () => { cancelled = true; };
   }, [taskId, asked]);
@@ -1492,7 +1498,11 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   };
   const removeComment = (c: Comment) => {
     if (!window.confirm("Delete this comment?")) return;
-    if (c.waiting) { setThread((t) => t.filter((x) => x.id !== c.id)); store.dropWaitingComment(c.id); return; }
+    // on this device only (or sent, with its answer lost, and about to be sent again): the queue lets go of it, and nothing was counted yet
+    if (c.waiting || store.waitingComments(taskId).some((x) => x.id === c.id)) {
+      threadRef.current = threadRef.current.filter((x) => x.id !== c.id); setThread((t) => t.filter((x) => x.id !== c.id));
+      store.dropWaitingComment(c.id); return;
+    }
     // drop the comment AND its replies locally, mirroring the DB's parent_id
     // ON DELETE CASCADE so no orphaned reply lingers in the panel.
     const removed = thread.filter((x) => x.id === c.id || x.parentId === c.id), removedIds = new Set(removed.map((x) => x.id));
@@ -2333,7 +2343,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                   <div key={item.id} className="ktd-c" data-depth={item.depth}>
                     <Avatar id={c.authorId} size={item.depth ? 20 : 24} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" title="It's sent as soon as there's a connection"><span aria-hidden="true">·</span> Not sent yet</span> : stamp(c.createdAt)}</div>
+                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" title={c.refused ? "Kanbo's server turned it down. It's kept on this device until you delete it" : "It's sent as soon as there's a connection"}><span aria-hidden="true">·</span> {c.refused ? "Couldn't be sent" : "Not sent yet"}</span> : stamp(c.createdAt)}</div>
                       {editingComment === c.id ? (
                         <div style={{ marginTop: 4 }}>
                           {/* eslint-disable-next-line jsx-a11y/no-autofocus */}

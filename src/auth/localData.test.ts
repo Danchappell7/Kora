@@ -181,6 +181,46 @@ describe("local data belongs to one account at a time", () => {
     expect(back.offlineQueue.all()[1]).toMatchObject({ taskId: "t1", title: "Call the printer", userId: "user-a", comment: { id: "c1", body: "On it" } });
   });
 
+  const said = (id: string, by: string) => ({ id, taskId: "t1", authorId: by, authorName: by, body: `From ${by}`, createdAt: "2026-12-30T10:00:00Z" });
+
+  it("what someone wrote stays theirs when somebody else was here in between and the store heard of the sign-in first", async () => {
+    const t = await freshTab();
+    t.claimLocalData("user-a");
+    t.offlineQueue.enqueueComment(said("c1", "user-a"), "Call the printer", "user-a");
+    t.offlineQueue.setUser(null); // the sign-in ran out
+    const other = await freshTab();
+    other.offlineQueue.setUser("user-b"); other.claimLocalData("user-b"); other.offlineQueue.setUser(null);
+    const back = await freshTab();
+    back.offlineQueue.setUser("user-a"); // (what the store does as it hears of it)
+    back.claimLocalData("user-a");
+    expect(back.offlineQueue.all()).toEqual([expect.objectContaining({ kind: "comment", userId: "user-a", title: "Call the printer" })]);
+    expect(localStorage.getItem(back.STASH_PREFIX + "user-b")).toBeNull();
+  });
+
+  it("what was set aside under the wrong name goes to whoever made it, never out under that name", async () => {
+    localStorage.setItem("kanbo-offline-stash-user-b", JSON.stringify([
+      { id: "q-1", ts: 1, kind: "comment", taskId: "t1", title: "Call the printer", userId: "user-a", comment: said("c1", "user-a"), tried: true },
+      { id: "q-2", ts: 2, kind: "comment", taskId: "t1", title: "Call the printer", userId: "user-b", comment: said("c2", "user-b") },
+    ]));
+    const b = await freshTab();
+    b.claimLocalData("user-b");
+    expect(b.offlineQueue.all().map((m) => m.kind === "comment" && [m.userId, m.comment.id, !!m.tried])).toEqual([["user-b", "c2", false]]);
+    const a = await freshTab();
+    a.claimLocalData("user-a");
+    expect(a.offlineQueue.all().map((m) => m.kind === "comment" && [m.userId, m.comment.id, !!m.tried])).toEqual([["user-a", "c1", true]]);
+  });
+
+  it("signing out throws away what the person agreed to, though the store has turned away from them already", async () => {
+    const t = await freshTab();
+    t.claimLocalData("user-a");
+    t.offlineQueue.enqueueUpdate("t1", { title: "offline" }, "user-a");
+    t.offlineQueue.setUser(null);
+    t.clearLocalUserData("user-a");
+    const back = await freshTab();
+    back.claimLocalData("user-a"); back.offlineQueue.setUser("user-a");
+    expect(back.offlineQueue.all()).toEqual([]);
+  });
+
   const CRM = { local: ["kanbo-crm-note:una:1", "kanbo-crm-drafts", "kanbo:crm-import:x:2:y"], tab: ["kanbo-crm-chat:ws:una", "kanbo.crm.view-drafts", "kanbo.crm.workflow-steps", "kanbo.crm.workflow-draft.1"] };
   const KEPT = ["kanbo-crm-theme", "kanbo-crm-sidebar", "kanbo-crm-peek-width", "kanbo-crm-deletes:ws:una"];
   const fillCrm = () => { [...CRM.local, ...KEPT].forEach((k) => localStorage.setItem(k, "Una's")); CRM.tab.forEach((k) => sessionStorage.setItem(k, "Una's")); };

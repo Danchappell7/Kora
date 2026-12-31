@@ -433,6 +433,8 @@ export interface Comment {
   parentId?: string;   // set when this comment is a reply to another
   /** written without a connection: it's on this device only, until it's sent */
   waiting?: boolean;
+  /** one that waits and was turned down by the server: kept here with its words until it's deleted or tried again */
+  refused?: boolean;
 }
 
 export interface Attachment {
