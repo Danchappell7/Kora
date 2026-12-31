@@ -3,4 +3,6 @@
     <color name="colorPrimary">#7655F8</color>
     <color name="colorPrimaryDark">#7655F8</color>
     <color name="colorAccent">#7655F8</color>
+    <!-- behind the signs of a long press on the icon (Android asks for this grey) -->
+    <color name="offer">#F5F5F5</color>
 </resources>

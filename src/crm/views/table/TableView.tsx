@@ -8,6 +8,7 @@ import { calcsFor, calculate, columnInfo, formatCalc, groupRows, matches, sortRo
 import type { Attribute, Calc, ColumnRef, FilterGroup, Id, Row, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { sinceOf } from "../../../../supabase/functions/_shared/crm/types";
 import { TOAST_MS, useToast } from "../../../components/Toast";
+import { isNative } from "../../../lib/native";
 import { ColumnPicker, mayAddBack, RecordPicker } from "../../kit";
 import { freshCondition } from "../../kit/filterParts";
 import { valuesFromText } from "../../kit/RecordPicker";
@@ -317,7 +318,7 @@ export const ViewTable = forwardRef<TableHandle, TableViewProps>(function ViewTa
     return [
       ...(many ? [] : [
         { id: "open", label: "Open", icon: "arrowUpRight", hint: isName(col.col) ? "↵" : undefined, onSelect: () => go({ page: "record", slug: c.object.slug, id: row.record.id }) },
-        { id: "tab", label: "Open in a new tab", icon: "copy", onSelect: () => { window.open(crmPath({ page: "record", slug: c.object.slug, id: row.record.id }), "_blank", "noopener"); } },
+        ...(isNative() ? [] : [{ id: "tab", label: "Open in a new tab", icon: "copy" as const, onSelect: () => { window.open(crmPath({ page: "record", slug: c.object.slug, id: row.record.id }), "_blank", "noopener"); } }]),
         { id: "peek", label: "Open beside the table", icon: "eye", hint: col.attr?.type === "checkbox" && col.editable ? undefined : "Space", onSelect: () => p.onPeek(row, peekOrder(), true) },
         ...cellItems.map((m, i) => (i === 0 ? { ...m, divider: true } : m)),
       ] as MenuItem[]),

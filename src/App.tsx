@@ -19,7 +19,7 @@ import { hasAccess, BILLING_ENABLED } from "./lib/billing";
 import { crmLeftAt, inboxSeen } from "./lib/appBar";
 import { useBackCloses } from "./lib/backCloses";
 import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
-import { isNative, leaveFor } from "./lib/native";
+import { isNative, keysForField, leaveFor } from "./lib/native";
 import type { ImportRow } from "./components/ImportTasksModal";
 import { TAG_COLORS, resolveTagId } from "./lib/tags";
 import { TodayView } from "./components/views/TodayView";
@@ -814,7 +814,7 @@ export default function App() {
     selfManaged: settingsOpen || importOpen || welcomeOpen || onboardOpen || quickAddOpen || templateLibrary.open || !!saveTemplateFor,
   };
   const openNewTaskRef = useRef<() => void>(() => {});
-  const openCaptureRef = useRef<() => void>(() => {});
+  const openCaptureRef = useRef<(byAddress?: boolean) => void>(() => {});
   const openSettingsRef = useRef<(s?: SettingsSection) => void>(() => {});
   const openFocusRef = useRef<(start?: boolean) => void>(() => {});
   const goRef = useRef<(r: Route) => void>(() => {});
@@ -1608,16 +1608,20 @@ export default function App() {
     else toastInfo("That task doesn't exist any more, or you don't have access to it.");
   }, [tasks, toastInfo]);
 
-  // the installed app's "New task" shortcut (/today?new=1): quick capture, once tasks are
-  // loaded (openCapture keeps guests out, as the keyboard shortcut does)
-  const newTaskShortcutDone = useRef(false);
+  // the installed app's "New task" shortcut (/today?new=1), and the phone apps' (a long press on the icon: /?new=1, which can also come
+  // while Kanbo is open): once tasks are loaded, what the + opens (it keeps guests out, as the keyboard shortcut does)
+  const newTaskAsked = useRef<boolean | null>(null);   // null: the address hasn't been read yet
+  const newTaskFromAddress = useCallback(() => {
+    if (!newTaskAsked.current || tasksRef.current === null) return;
+    newTaskAsked.current = false;
+    openCaptureRef.current(true);
+  }, []);
   useEffect(() => {
-    if (newTaskShortcutDone.current || tasks === null) return;
-    newTaskShortcutDone.current = true;
+    if (tasks === null) return;
     // (takes ?new off the address if it's still there; the boot read covers a rewritten one)
-    const asked = takeNewTaskShortcut() || !!bootUrlRef.current?.newTask;
-    if (asked) openCaptureRef.current();
-  }, [tasks]);
+    if (newTaskAsked.current === null) newTaskAsked.current = takeNewTaskShortcut() || !!bootUrlRef.current?.newTask;
+    newTaskFromAddress();
+  }, [tasks, newTaskFromAddress]);
 
   // a link to one of the settings (/today?settings=notifications, from the CRM's account menu): open over the page; or to
   // a new workspace (/today?workspace=new, from the CRM, which needs one)
@@ -1636,6 +1640,7 @@ export default function App() {
   const openPath = useCallback((path: string) => {
     const u = new URL(path, window.location.origin);
     if (isCrmPath(u.pathname)) { switchArea(path); return; } // the CRM's: over there, in place (it reads ?ws= itself)
+    if (u.searchParams.get("new") === "1") { newTaskAsked.current = true; newTaskFromAddress(); return; } // over whatever is open
     const tid = u.searchParams.get("task");
     if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
     const t = (tasksRef.current ?? []).find((x) => x.id === tid);
@@ -3976,7 +3981,7 @@ export default function App() {
   /** Help › Take the tour (the TourHost mounts once a tour is wanted, and starts at step 1). */
   const startTourNow = useCallback(() => { setSidebarOpen(false); startTour({ from: "help" }); }, []);
   openNewTaskRef.current = () => openNewTask();
-  openCaptureRef.current = openCapture;
+  openCaptureRef.current = (byAddress) => { if (byAddress && isMobile) openQuickAdd(); else openCapture(); if (byAddress) keysForField(); };
   /** Import tasks: empty, or with text already in it (a paste too long for Quick capture). */
   const openImport = useCallback((text?: string) => {
     if (denyGuest([workspaceRef.current])) return;

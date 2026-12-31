@@ -72,6 +72,18 @@ final class Touch: XCTestCase {
         sleep(2); say("swipe from the edge  ->  \(see())")
     }
     func type(_ words: String) { app.typeText(words); sleep(1); say("type \"\(words)\"  ->  \(see())") }
+    /// A long press on Kanbo's icon, and one of the things it offers.
+    func fromIcon(_ what: String, _ name: String) {
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard"), icon = home.icons["Kanbo"].firstMatch
+        XCUIDevice.shared.press(.home); sleep(2)
+        for _ in 1...3 where !(icon.exists && icon.isHittable) { home.swipeLeft(); sleep(2) }
+        guard icon.exists, icon.isHittable else { say("KANBO'S ICON ISN'T THERE"); photo(name); return }
+        icon.press(forDuration: 1.4); let line = home.buttons[what].firstMatch, there = line.waitForExistence(timeout: 6); sleep(1); photo(name)
+        guard there else { say("THE ICON DOESN'T OFFER: \(what)"); XCUIDevice.shared.press(.home); return }
+        line.tap(); _ = app.wait(for: .runningForeground, timeout: 40)
+    }
+    /// The window for a new task, with the keyboard up.
+    func newTask() -> String { [thing("Add and keep going").waitForExistence(timeout: 40) ? "its window is there" : "NO WINDOW", app.keyboards.firstMatch.waitForExistence(timeout: 5) ? "with the keyboard" : "NO KEYBOARD"].joined(separator: ", ") + "  ->  \(see())" }
 
     /// Signs in as a person does: the phone's own window, the pretend Google page in it (app/ci/pretend.mjs), and back into Kanbo.
     /// Then the app is closed and opened again, and signed out of.
@@ -155,5 +167,11 @@ final class Touch: XCTestCase {
         swipeBack()
         tap("=Today", wait: 3); app.swipeUp(); sleep(1); photo("17-down")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap(); sleep(2); photo("18-clock-tapped"); say("tapped the clock")
+        // a long press on the icon: a new task while Kanbo is open behind it; then with Kanbo closed; and the Inbox
+        fromIcon("New task", "20-icon"); say("a new task from the icon: \(newTask())")
+        if app.keyboards.count > 0 { type("Order more chairs"); photo("20-icon-new"); app.typeText("\n"); sleep(2) }
+        tap("My tasks"); say("it is \(says("Order more chairs") ? "among the tasks" : "LOST")")
+        app.terminate(); fromIcon("New task", "21-icon"); say("the same with Kanbo closed: \(newTask())"); sleep(1); photo("21-icon-new")
+        fromIcon("Inbox", "22-icon"); sleep(3); say("the Inbox from the icon  ->  \(see())"); photo("22-icon-inbox")
     }
 }

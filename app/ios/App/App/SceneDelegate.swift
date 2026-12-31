@@ -1,6 +1,24 @@
+import Capacitor
 import UIKit
 
-// Deliberately empty. SwiftUI owns the window, and a scene delegate that implements
-// scene(_:openURLContexts:) would take URL delivery away from App.swift's .onOpenURL.
-// This exists so per-scene UIKit APIs that SwiftUI does not surface have somewhere to go.
-class SceneDelegate: UIResponder, UIWindowSceneDelegate {}
+/// SwiftUI owns the window. This has only what SwiftUI doesn't hand on: a long press on Kanbo's icon (what it offers is in Info.plist).
+/// Never scene(_:openURLContexts:) here: it would take links away from App.swift's .onOpenURL.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    /// Kanbo wasn't running…
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        if let asked = connectionOptions.shortcutItem { open(asked) }
+    }
+
+    /// …or it was.
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(open(shortcutItem))
+    }
+
+    /// Its type is a page of Kanbo, which gets there as a link does (arrive, in src/lib/native.ts). Capacitor holds it until the page can hear it.
+    @discardableResult
+    private func open(_ asked: UIApplicationShortcutItem) -> Bool {
+        guard let page = URL(string: "https://www.kanbo.co.uk" + asked.type) else { return false }
+        SceneDelegateProxy.shared.handle(openURL: page)
+        return true
+    }
+}

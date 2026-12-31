@@ -4,4 +4,12 @@
     <string name="title_activity_main">Kanbo</string>
     <string name="package_name">uk.co.kanbo.app</string>
     <string name="custom_url_scheme">uk.co.kanbo.app</string>
+
+    <!-- a long press on the icon: in short, and where there's room -->
+    <string name="offer_new">New task</string>
+    <string name="offer_new_long">Add a new task</string>
+    <string name="offer_search">Search</string>
+    <string name="offer_search_long">Search Kanbo</string>
+    <string name="offer_inbox">Inbox</string>
+    <string name="offer_inbox_long">Open your Inbox</string>
 </resources>

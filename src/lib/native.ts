@@ -75,8 +75,10 @@ export function arrive(raw: string): void {
   const path = u.pathname.replace(/^\/{2,}/, "/") + u.search + u.hash;
   if (isOutside(u.pathname)) openOutside(SITE + path);
   else if (AFRESH.some((k) => u.searchParams.has(k)) || u.pathname === "/link/slack") load(path);
-  else if (ready) ready(path);
-  else held = path;
+  else {
+    if (ready) ready(path); else held = path;
+    if (u.pathname === "/search") keysForField(".ksr-input", 20_000);
+  }
 }
 /** (Its own function so tests can see it: a page can't watch itself load another.) */
 let load = (path: string): void => window.location.assign(path);
@@ -84,6 +86,9 @@ let load = (path: string): void => window.location.assign(path);
 let realOpen: typeof window.open | null = null;
 /** In the phone's own browser, or whichever app the address belongs to. */
 export function openOutside(url: string): void { (realOpen ?? window.open.bind(window))(url, "_blank", "noopener"); }
+
+/** How to say where a link goes: "Open " + this. */
+export const elsewhere = (): string => (isNative() ? "in the browser" : "in a new tab");
 
 /** The phone's own mail app, with a new email to these people. */
 export function writeTo(to: string[], subject = ""): void { load(`mailto:${[...new Set(to)].map(encodeURI).join(",")}${subject && `?subject=${encodeURIComponent(subject)}`}`); }
@@ -195,6 +200,20 @@ async function handOver(a: HTMLAnchorElement): Promise<void> {
   const url = a.href, name = a.download || decodeURIComponent(new URL(url, window.location.href).pathname.split("/").pop() ?? ""), mine = blobs.get(url);
   try { await saveFile(name, mine ?? await fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })); }
   catch { if (/^https:/.test(url)) openOutside(url); }
+}
+
+/* ---------------- the keyboard ---------------- */
+
+/** Something that's opened from outside to type in (a long press on the icon) is ready for it: the caret in `field`, unless it's in one
+ *  already, and the keyboard up, which Android leaves down unless that came from a touch on the page. */
+export function keysForField(field?: string, patience = 8000): void {
+  if (!isNative()) return;
+  const until = Date.now() + patience, typing = (): boolean => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "");
+  const look = (): void => {
+    if (field && !typing()) document.querySelector<HTMLElement>(field)?.focus({ preventScroll: true });
+    if (!typing()) { if (Date.now() < until) setTimeout(look, 150); } else if (platform() === "android") ask("Keyboard", "show");
+  };
+  look();
 }
 
 /* ---------------- the start ---------------- */

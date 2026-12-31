@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { __resetNativeForTests, APP_FRONT, arrive, canPrint, fromPhone, isNative, isOurs, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, signInWindow, SITE, siteOrigin, startNative } from "./native";
+import { __resetNativeForTests, APP_FRONT, arrive, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, signInWindow, SITE, siteOrigin, startNative } from "./native";
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
 const g = globalThis as { Capacitor?: unknown };
@@ -79,6 +79,12 @@ describe("in the app", () => {
       const go = vi.fn(); const stop = onArrive(go); expect(go.mock.calls).toEqual([["/inbox"]]);
       stop(); arrive("/team"); expect(go).toHaveBeenCalledTimes(1);
       const crm = vi.fn(); onArrive(crm); expect(crm.mock.calls).toEqual([["/team"]]);
+    });
+    it("a search asked for from outside is ready to type in, once its page is there", async () => {
+      onArrive(() => {}); arrive("/inbox"); arrive("/search"); await settle();
+      document.body.innerHTML += '<input class="ksr-input">'; const field = document.querySelector("input")!;
+      await vi.waitFor(() => expect(document.activeElement).toBe(field));
+      field.blur(); await new Promise((r) => setTimeout(r, 200)); expect(document.activeElement).toBe(document.body);   // (once: after that the caret is the person's)
     });
     it("one place taking over isn't undone by the one before it leaving", () => {
       const kanbo = vi.fn(), crm = vi.fn(), stop = onArrive(kanbo); onArrive(crm); stop();
@@ -248,6 +254,15 @@ describe("in the app", () => {
       window.location.hash = "notes"; await settle(); expect(window.history.state).toEqual({ kStep: 1 });
       heard.get("App.backButton")!({}); await settle(); expect([window.location.hash, calls.some((c) => c[1] === "minimizeApp")]).toEqual(["", false]);
     });
+    it("a window that opens by itself has Android's keyboard up; an iPhone's comes with the caret", async () => {
+      const keys = () => calls.filter((c) => c[0] === "Keyboard").map((c) => c[1]);
+      inApp("android"); keysForField(); await settle(); expect(keys()).toEqual([]);
+      document.body.innerHTML += "<textarea></textarea>"; const field = document.querySelector("textarea")!; field.focus();
+      await vi.waitFor(() => expect(keys()).toEqual(["show"]));
+      calls = []; inApp("ios"); keysForField(); await settle(); expect(keys()).toEqual([]);
+      delete g.Capacitor; keysForField("textarea"); field.blur(); await settle(); expect([keys(), document.activeElement === document.body]).toEqual([[], true]);
+    });
+    it("says where a link goes", () => { expect(elsewhere()).toBe("in a new tab"); inApp(); expect(elsewhere()).toBe("in the browser"); });
     it("vibrates through the phone, which iPhones don't offer a page", () => {
       inApp(); startNative();
       navigator.vibrate(8); navigator.vibrate(20); navigator.vibrate([10, 40, 10]); navigator.vibrate(0);

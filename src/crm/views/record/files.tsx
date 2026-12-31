@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import type { CrmFile, CrmRecord, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, EmptyState, Icon, IconButton, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
+import { elsewhere } from "../../../lib/native";
 import { useCrm } from "../../data/store";
 import { MemberChip, Menu, Pop, RelTime, Skeleton } from "../../kit";
 import type { MenuItem } from "../../contracts";
@@ -106,14 +107,14 @@ function Preview({ file, files, onFile, onClose }: { file: CrmFile; files: CrmFi
       <>
         <span className="kcr-quiet">{fileSize(file.size)}</span><span className="kcr-grow" />
         {files.length > 1 && <><IconButton icon="arrowLeft" label="Previous file" onClick={() => step(-1)} /><IconButton icon="arrowRight" label="Next file" onClick={() => step(1)} /></>}
-        {src && <a className="kbtn" data-variant="secondary" data-size="md" href={src} target="_blank" rel="noopener noreferrer"><Icon name="arrowUpRight" size={16} sw={1.75} />Open in a new tab</a>}
+        {src && <a className="kbtn" data-variant="secondary" data-size="md" href={src} target="_blank" rel="noopener noreferrer"><Icon name="arrowUpRight" size={16} sw={1.75} />Open {elsewhere()}</a>}
       </>}>
       <div className="kcr-preview" onKeyDown={(e) => { if (files.length > 1 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); } }}>
         {error ? <EmptyState size="sm" title="This file didn't open" body={error} />
           : !src ? <span className="kspin" role="status" aria-label="Opening" />
             : isImage(file) ? <img src={src} alt={file.name} />
               : isPdf(file) && !blocked ? <iframe src={src} title={file.name} />
-                : <EmptyState size="sm" title={isPdf(file) ? "Open it in a new tab" : "No preview for this kind of file"} body={isPdf(file) ? "This PDF can't be shown inside the page." : "Open it in a new tab to download it."} />}
+                : <EmptyState size="sm" title={isPdf(file) ? `Open it ${elsewhere()}` : "No preview for this kind of file"} body={isPdf(file) ? "This PDF can't be shown inside the page." : `Open it ${elsewhere()} to download it.`} />}
       </div>
     </Sheet>
   );

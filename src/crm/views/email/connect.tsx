@@ -7,6 +7,7 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
+import { isNative } from "../../../lib/native";
 import type { CrmMailbox, Id, ShareLevel } from "../../../../supabase/functions/_shared/crm/types";
 import { useCrm, useSide } from "../../data/store";
 import { ShellContext } from "../../shell/ShellContext";
@@ -111,7 +112,7 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
                 {!may && <Notice>{ASK_FIRST}</Notice>}
                 {gmail.error && <Notice tone="error">{gmail.error}</Notice>}{already}
                 {away ? <p className="kce-quiet" role="status">Google is open in another tab. Choose your account there and this page carries on by itself.{!may && " If Google says access is blocked, your address hasn't been added yet."}</p>
-                  : may && <p className="kce-quiet">Google opens in a new tab and asks you to choose an account. This page stays as it is.</p>}
+                  : may && <p className="kce-quiet">Google opens {isNative() ? "over this page" : "in a new tab"} and asks you to choose an account. This page stays as it is.</p>}
                 <div className="kce-connect-acts">
                   <Button variant={may ? "primary" : "ghost"} icon="mail" loading={gmail.busy} onClick={() => toGoogle()}>{away ? "Open Google again" : may ? "Connect Gmail" : "Already added? Connect Gmail"}</Button>
                   {away && <Button variant="ghost" icon="refresh" loading={accounts.state === "loading"} onClick={accounts.reload}>I've done that</Button>}
