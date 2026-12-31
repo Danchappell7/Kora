@@ -45,6 +45,7 @@ import { WorkspaceChip, useGuestRow } from "../businesses/Businesses";
 import { emailSay, isEmailKind, HeldReplyCard } from "../email/emailInbox";
 import { emailOn, useEmailGate } from "../../lib/emailInKanbo";
 import { mayBeSaid, NOT_ALLOWED } from "../../lib/wordFilter";
+import { isFormer } from "../../lib/formerMember";
 
 const KIND_META: Record<ActivityKind, { icon: IconName; verb: string }> = {
   created:   { icon: "plus",    verb: "created" },
@@ -104,7 +105,7 @@ function actorOf(a: Activity): string | null {
   if (a.kind === "approval" || a.kind === "kudos" || a.kind === "update" || a.kind === "meeting" || a.kind === "email") return a.detail?.trim() || "Someone";
   if (a.kind !== "comment") return null;
   const d = (a.detail || "").trim();
-  if (!d || d === "Someone" || EMAIL_RE.test(d)) return d || "Someone";
+  if (!d || d === "Someone" || isFormer(d) || EMAIL_RE.test(d)) return d || "Someone";
   const k = d.toLowerCase();
   if (MEMBERS.some((m) => m.name?.trim().toLowerCase() === k || m.email?.toLowerCase() === k)) return d;
   // reads as a sentence: your own comment (even from a tab still on the old build)
@@ -150,7 +151,7 @@ function meetingCounts(a: Pick<Activity, "meta">): string {
 /** a teammate's member id from how the feed names them (name or email) */
 function memberIdByName(name: string, members?: { id: string; name: string }[]): string | null {
   const k = name.trim().toLowerCase();
-  if (!k) return null;
+  if (!k || isFormer(name)) return null; // (nobody: not even somebody who calls themselves that)
   const hit = MEMBERS.find((m) => m.name?.trim().toLowerCase() === k || m.email?.toLowerCase() === k)
     ?? members?.map((m) => getMember(m.id)).find((m) => m?.name?.trim().toLowerCase() === k);
   return hit?.id ?? null;
@@ -1383,7 +1384,7 @@ function ReplyComposer({ state, text, to, notifies, onChange, onSend, onCancel }
     el.style.height = "auto";
     el.style.height = `${Math.min(160, Math.max(40, el.scrollHeight))}px`;
   }, [text]);
-  const first = to && to !== "Someone" && !EMAIL_RE.test(to) ? to.split(/\s+/)[0] : null;
+  const first = to && to !== "Someone" && !isFormer(to) && !EMAIL_RE.test(to) ? to.split(/\s+/)[0] : null;
   const errId = `kinbox-err-${state.id}`;
   return (
     <div className="kinbox-compose">

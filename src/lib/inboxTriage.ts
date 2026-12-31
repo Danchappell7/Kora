@@ -10,6 +10,7 @@
    own order (newest first).
    ============================================================ */
 import type { Activity, ActivityKind, Task } from "../data/types";
+import { firstNameOf } from "./formerMember";
 
 /** Activity the signed-in user wrote about their own actions: history, never
  *  a notification (it doesn't count as new, and never asks anything of you). */
@@ -148,7 +149,7 @@ const join = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1
 
 /** "Sana", "Sana and Theo", "Sana, Theo and Maya", "Sana, Theo and 2 others" — first names unless two share one. */
 export function actorList(actors: string[]): string {
-  const first = (n: string) => (EMAIL.test(n) ? n : n.trim().split(/\s+/)[0] || n);
+  const first = (n: string) => (EMAIL.test(n) ? n : firstNameOf(n));
   const firsts = actors.map(first);
   const names = new Set(firsts).size === firsts.length ? firsts : actors;
   if (names.length <= 3) return join(names);

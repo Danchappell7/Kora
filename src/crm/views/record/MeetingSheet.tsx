@@ -99,12 +99,12 @@ function People({ i, over, onOpen }: { i: Interaction; over: boolean; onOpen(id:
     <section aria-label="People">
       <h3 className="kcr-h">{over ? "Who was there" : "Who's coming"} <span className="kcr-num kcr-count">{said ? `${coming} of ${i.participants.length}` : i.participants.length}</span></h3>
       <ul className="kcr-people">
-        {list.map((p) => {
+        {list.map((p, n) => {
           const member = whose.member(p.email), record = whose.record(p.email);
           return (
-            <li key={p.email}>
-              <span className="kcr-people-n">{member ? <MemberChip id={member.id} size={20} /> : record ? <RecordChip id={record.id} record={record} onOpen={onOpen} /> : <span title={p.email}>{p.name || p.email}</span>}</span>
-              {(p.name || record) && !member && <span className="kcr-quiet kcr-people-e">{p.email}</span>}
+            <li key={p.email || n}>
+              <span className="kcr-people-n">{member ? <MemberChip id={member.id} size={20} /> : record ? <RecordChip id={record.id} record={record} onOpen={onOpen} /> : <span title={p.email || undefined}>{p.name || p.email}</span>}</span>
+              {(p.name || record) && p.email && !member && <span className="kcr-quiet kcr-people-e">{p.email}</span>}
               {p.role === "organizer" && <span className="kcr-quiet">Organiser</span>}
               {p.response && <span className="kcr-answer" data-a={p.response}>{(over ? SAID : ANSWER)[p.response]}</span>}
             </li>

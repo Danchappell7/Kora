@@ -14,6 +14,8 @@ import { friendlyAuthError, linkNeedsPassword, type LinkError, type LinkType } f
 import { GoogleButton, useGoogleSignIn } from "./GoogleButton";
 import { AppleSignIn, useAppleReady } from "./AppleButton";
 import { isHiddenEmail, usesApple } from "./apple";
+import { ContentKept, useNamesGo } from "../lib/leaving";
+import { AlsoMine, KeptForTeam } from "../components/Leaving";
 import { pendingClaim } from "./inviteClaim";
 import { useOffline } from "../hooks/useOffline";
 import { friendlyGoogleError, googleSignInEnabled, usesGoogle } from "./googleSignIn";
@@ -591,24 +593,27 @@ function DeleteHere() {
   const [word, setWord] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const namesGo = useNamesGo(), [alsoMine, setAlsoMine] = useState(false);
   const sure = word.trim().toUpperCase() === "DELETE";
   const remove = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sure || busy) return;
     setBusy(true); setError(null);
-    try { await store.deleteAccount(); await signOut({ discardUnsynced: true }); }
-    catch { setBusy(false); setError("Your account couldn’t be deleted just now. Please try again in a moment."); }
+    try { await store.deleteAccount({ content: namesGo && alsoMine }); await signOut({ discardUnsynced: true }); }
+    catch (err) { setBusy(false); setError(err instanceof ContentKept ? err.message : "Your account couldn’t be deleted just now. Please try again in a moment."); }
   };
   if (!open) return <button type="button" onClick={() => setOpen(true)} style={{ ...linkStyle, color: "var(--ink-3)", fontWeight: 500, fontSize: 12.5, marginTop: 14 }}>Delete my account</button>;
   return (
     <form onSubmit={remove} aria-label="Delete my account" style={{ display: "flex", flexDirection: "column", gap: 10, textAlign: "left", margin: "18px 0 0", paddingTop: 18, borderTop: "1px solid var(--hairline)" }}>
-      <p style={{ fontSize: 13, lineHeight: 1.5, color: "var(--ink-2)", margin: 0 }}><strong style={{ fontWeight: 600 }}>Delete your account? This can’t be undone.</strong> Your details and personal work are deleted. Work in a team’s workspace stays with the team. <a href="/delete-account" target="_blank" rel="noopener" style={{ color: "var(--accent)" }}>More about this</a></p>
+      <p style={{ fontSize: 13, lineHeight: 1.5, color: "var(--ink-2)", margin: 0 }}><strong style={{ fontWeight: 600 }}>Delete your account? This can’t be undone.</strong> Your details and personal work are deleted.{namesGo ? "" : " Work in a team’s workspace stays with the team."} <a href="/delete-account" target="_blank" rel="noopener" style={{ color: "var(--accent)" }}>More about this</a></p>
+      {namesGo && <p style={{ fontSize: 13, lineHeight: 1.5, color: "var(--ink-2)", margin: 0 }}><KeptForTeam content={alsoMine} /></p>}
+      {namesGo && <AlsoMine checked={alsoMine} onChange={(on) => { setAlsoMine(on); setError(null); }} disabled={busy} />}
       <TextField value={word} onChange={(e) => setWord(e.target.value)} placeholder="Type DELETE to confirm" aria-label="Type DELETE to confirm" autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={busy}
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus />
       {error && <ErrorText>{error}</ErrorText>}
       <div style={{ display: "flex", gap: 10 }}>
-        <Button size="lg" style={{ flex: 1 }} disabled={busy} onClick={() => { setOpen(false); setWord(""); setError(null); }}>Cancel</Button>
+        <Button size="lg" style={{ flex: 1 }} disabled={busy} onClick={() => { setOpen(false); setWord(""); setAlsoMine(false); setError(null); }}>Cancel</Button>
         <Button size="lg" style={{ flex: 1 }} type="submit" variant="danger" disabled={!sure} loading={busy}>{busy ? "Deleting…" : "Delete forever"}</Button>
       </div>
     </form>

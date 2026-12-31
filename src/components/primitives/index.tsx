@@ -96,6 +96,20 @@ export function Avatar({ id, size = 24, ring }: { id: string; size?: number; rin
   );
 }
 
+/** The face beside somebody's name: their own or, for whoever isn't here any more ("Former member"), their initials on
+ *  neutral grey. Nothing for no name at all. */
+export function PersonFace({ id, name, size = 24 }: { id: string | null | undefined; name: string | undefined; size?: number }) {
+  if (id && getMember(id)) return <Avatar id={id} size={size} />;
+  if (!name) return null;
+  return (
+    <span data-face="gone" aria-hidden="true" style={{
+      width: size, height: size, borderRadius: 99, flexShrink: 0, display: "inline-grid", placeItems: "center",
+      fontFamily: "var(--font-ui)", fontWeight: 600, fontSize: Math.max(size < 20 ? 8 : 10, Math.round(size * 0.42)), lineHeight: 1, letterSpacing: "0.02em",
+      color: "var(--ink-2)", background: "var(--surface-2)", boxShadow: "0 0 0 1.5px var(--bg)",
+    }}>{memberInitials(name)}</span>
+  );
+}
+
 /** How far each disc in a stack tucks under the one before it: only as far as keeps its
  *  initials clear of that disc and its 1.5px ring. Two letters nearly fill a small disc
  *  (about 1.4× the type size at 600), so a 20px stack barely overlaps and a 32px one

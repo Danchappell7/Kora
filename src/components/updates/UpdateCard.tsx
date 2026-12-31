@@ -9,7 +9,7 @@
    delete your own replies, and leads remove any.
    ============================================================ */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Avatar, Button, DateChip, Icon, IconButton, Pill, Segmented } from "../primitives";
+import { Button, DateChip, Icon, IconButton, PersonFace, Pill, Segmented } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { getMember, getProject, KANBO_TODAY, timeAgo } from "../../data/data";
 import type { StatusKind, StatusUpdate, UpdateComment, UpdateSections } from "../../data/types";
@@ -24,6 +24,7 @@ import {
 import { resolveMentions } from "../taskDetailHelpers";
 import { PLAN_MAX, POP_STYLE, STATUS_OPTIONS, takesPlan } from "../project/StatusComposer";
 import { UpdatePlanNote } from "./UpdateDay";
+import { firstNameOf } from "../../lib/formerMember";
 import { askReport, useSafety } from "../../lib/safety";
 import { Folded } from "../safety/Folded";
 import "../project/projects.css";
@@ -31,7 +32,6 @@ import "./conversation.css";
 import "./updates.css";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /** What an edit saves: the call, the words, the sections, the plan to recover and new date (At risk and Off track
  *  only: moving the call elsewhere drops them), and who its Asks are for. */
@@ -55,7 +55,7 @@ export function UpdateSectionsList({ sections, askUserIds, me }: { sections?: Up
             {sections![k]}
             {k === "asks" && who.length > 0 && (
               <span className="kuc-for" aria-label={`For ${who.map((p) => p.name).join(", ")}`}>
-                {who.map((p) => <span key={p.id} data-me={p.id === me ? "" : undefined}>{p.id === me ? "You" : firstName(p.name)}</span>)}
+                {who.map((p) => <span key={p.id} data-me={p.id === me ? "" : undefined}>{p.id === me ? "You" : firstNameOf(p.name)}</span>)}
               </span>
             )}
           </dd>
@@ -111,7 +111,7 @@ function UpdateEditor({ update, people, onSave, onCancel }: {
             <span className="kuc-sec-who-label">Ask</span>
             {people.map((p) => (
               <button key={p.id} type="button" className="kuc-chip" aria-pressed={asks.includes(p.id)}
-                onClick={() => setAsks((xs) => (xs.includes(p.id) ? xs.filter((x) => x !== p.id) : [...xs, p.id].slice(0, 20)))}>{firstName(p.name)}</button>
+                onClick={() => setAsks((xs) => (xs.includes(p.id) ? xs.filter((x) => x !== p.id) : [...xs, p.id].slice(0, 20)))}>{firstNameOf(p.name)}</button>
             ))}
             <span className="kuc-sec-who-note">Anyone you add here hears about it under Needs your reply.</span>
           </div>
@@ -143,16 +143,15 @@ function Reply({ c, me, lead, workspaceId, onError }: { c: UpdateComment; me: st
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(c.body);
   const mine = !!me && c.authorId === me;
-  const known = c.authorId ? getMember(c.authorId) : undefined;
   const safe = useSafety();
   const save = () => editUpdateComment(c, text).then(() => setEditing(false), (e: Error) => onError(e.message));
   const remove = () => {
-    if (!window.confirm(mine ? "Delete your reply? This can't be undone." : `Remove ${firstName(c.authorName)}'s reply? This can't be undone.`)) return;
+    if (!window.confirm(mine ? "Delete your reply? This can't be undone." : `Remove ${firstNameOf(c.authorName)}'s reply? This can't be undone.`)) return;
     deleteUpdateComment(c).catch((e: Error) => onError(e.message));
   };
   return (
     <li className="kuc-c">
-      <span className="kuc-c-av">{known ? <Avatar id={c.authorId!} size={22} /> : <span className="kuc-c-initial" aria-hidden="true">{c.authorName.slice(0, 1).toUpperCase()}</span>}</span>
+      <span className="kuc-c-av"><PersonFace id={c.authorId} name={c.authorName} size={22} /></span>
       <div>
         <div className="kuc-c-head">
           <b>{mine ? "You" : c.authorName}</b>
@@ -254,7 +253,7 @@ export function UpdateCard({ update, me, canWrite, canReply = true, lead, thread
         <Pill tone={STATUS_TONES[update.status] ?? "neutral"}>{STATUS_WORDS[update.status] ?? update.status}</Pill>
         {by && (
           <span className="kpj-history-by" data-former={update.authorId && getMember(update.authorId) ? undefined : ""}>
-            {update.authorId && getMember(update.authorId) && <Avatar id={update.authorId} size={18} />}
+            <PersonFace id={update.authorId} name={by} size={18} />
             {by}
           </span>
         )}
@@ -348,7 +347,8 @@ export function UpdateCard({ update, me, canWrite, canReply = true, lead, thread
                 placeholder={people.length ? "Reply… @mention someone to ask them" : "Reply…"} onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } }} />
               <div className="kuc-reply-foot">
-                {by && !mine && <span className="kuc-reply-note">{firstName(by)} hears about it.</span>}
+                {/* (nobody hears once whoever posted it has gone) */}
+                {by && !mine && update.authorId && getMember(update.authorId) && <span className="kuc-reply-note">{firstNameOf(by)} hears about it.</span>}
                 <Button variant="primary" size="sm" onClick={() => void send()} disabled={!draft.trim() || sending} loading={sending}>Reply</Button>
               </div>
             </div>

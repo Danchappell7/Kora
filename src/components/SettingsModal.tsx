@@ -26,6 +26,8 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useAuth } from "../auth/AuthProvider";
 import { usesApple } from "../auth/apple";
 import { useAppleReady } from "../auth/AppleButton";
+import { useNamesGo } from "../lib/leaving";
+import { AlsoMine, KeptForTeam } from "./Leaving";
 import { usesGoogle } from "../auth/googleSignIn";
 import { supabase } from "../lib/supabase";
 import { ACCENTS, type Appearance, type Density, type TextSize } from "../lib/appearance";
@@ -180,7 +182,8 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   onUpload: (file: File) => Promise<string>;
   onSave: (p: ProfileDraft) => Promise<void>;
   onExport: () => void;
-  onDeleteAccount: () => Promise<void>;
+  /** `content`: their comments and files in teams go too */
+  onDeleteAccount: (content: boolean) => Promise<void>;
   notifyPrefs?: NotifyPrefs;
   onSaveNotifyPrefs?: (prefs: NotifyPrefs) => void;
   /** 0048: the notification panel saved a change itself (merge_notify_prefs) — the stored prefs, for the app's copy */
@@ -312,6 +315,8 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteWord, setDeleteWord] = useState("");
+  const [alsoMine, setAlsoMine] = useState(false);
+  const namesGo = useNamesGo(open && active === "account");
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   // password & sign-in
@@ -646,14 +651,16 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
     setDeleting(true); setDeleteError(null);
     // The face photo lives in a public bucket and doesn't go with the account,
     // so remove it (and anything uploaded in this visit) while this session
-    // can. Only this person's own "<uid>/avatar-*" files are touched.
-    const photos = [...uploadsRef.current, base.avatarUrl, avatarUrl];
-    uploadsRef.current = [];
-    await removeAvatarObjects(photos, uid);
-    try { await onDeleteAccount(); }
+    // can. Only this person's own "<uid>/avatar-*" files are touched. (With
+    // the box ticked nothing may go before all of it does: then it's left to
+    // the function, which sees to the photo as well.)
+    const photos = [...uploadsRef.current, base.avatarUrl, avatarUrl], content = namesGo && alsoMine;
+    if (!content) { uploadsRef.current = []; await removeAvatarObjects(photos, uid); }
+    try { await onDeleteAccount(content); }
     catch (err) {
       const message = err instanceof Error && err.message ? err.message : "Couldn't delete your account.";
       setDeleting(false);
+      if (content) { setDeleteError(message); return; }
       if (avatarObjectPath(avatarUrl, uid)) setAvatarUrl(null);
       if (!avatarObjectPath(base.avatarUrl, uid)) { setDeleteError(message); return; }
       // the account is still here but its saved photo is gone: stop the
@@ -1067,7 +1074,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
         <div>
           <Row label="Delete account" desc="Deletes your account and personal work. Team work stays with your team.">
             {!confirmDelete && (
-              <Button ref={deleteButtonRef} size="sm" icon="trash" className="kset-btn-signal" onClick={() => { setDeleteError(null); setDeleteWord(""); setConfirmDelete(true); }}>
+              <Button ref={deleteButtonRef} size="sm" icon="trash" className="kset-btn-signal" onClick={() => { setDeleteError(null); setDeleteWord(""); setAlsoMine(false); setConfirmDelete(true); }}>
                 Delete account
               </Button>
             )}
@@ -1077,7 +1084,8 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
               <p id="kanbo-delete-title" className="kset-panel-title">Delete your account? This can't be undone.</p>
               <ul className="kset-bullets">
                 <li><strong>Deleted for good:</strong> your profile, your profile photo, and your personal tasks and projects.</li>
-                <li><strong>Kept for your team:</strong> tasks and projects you created in team workspaces stay where they are. Your comments stay too, still showing your name.</li>
+                {namesGo ? <li><KeptForTeam content={alsoMine} /></li>
+                  : <li><strong>Kept for your team:</strong> tasks and projects you created in team workspaces stay where they are. Your comments stay too, still showing your name.</li>}
                 <li><strong>Workspaces you own</strong> pass to their next admin or, if there isn't one, to the longest-standing person left in the workspace. A workspace with nobody else in it is deleted.</li>
                 {/* (0058: the heir becomes its owner, and an owner sees every project, including the Private ones they were kept off) */}
                 {!!ownedWithAccess?.length && (
@@ -1088,6 +1096,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
                 Want a copy first?{" "}
                 <button type="button" className="kset-link" onClick={onExport}>Export my data</button>
               </p>
+              {namesGo && <AlsoMine checked={alsoMine} onChange={(on) => { setAlsoMine(on); setDeleteError(null); }} disabled={deleting} />}
               <div className="kset-field">
                 <label htmlFor="kanbo-delete-confirm">Type {DELETE_WORD} to confirm</label>
                 {/* eslint-disable-next-line jsx-a11y/no-autofocus */}

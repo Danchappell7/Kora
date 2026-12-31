@@ -385,7 +385,8 @@ function HistoryRow({ event: e, currentUserId }: { event: AuditEvent; currentUse
       <span className="khist-mark" aria-hidden="true">
         {known
           ? <span className="khist-av"><Avatar id={known.id} size={28} /></span>
-          : e.actorId
+          // (no actor and not Kanbo itself: somebody whose account is gone)
+          : e.actorId || (e.actorName !== "Kanbo" && e.actorName !== "Someone")
             ? <span className="khist-av">{memberInitials(e.actorName)}</span>
             : <span className="khist-av" data-kind="kanbo"><KanboGlyph size={14} /></span>}
         <span className="khist-badge" data-tone={mark.tone}><Icon name={mark.icon} size={10} sw={2.25} /></span>

@@ -53,7 +53,8 @@ export function useWhose(ids: Id[]): { member(email: string): Member | undefined
   return useMemo(() => {
     const by = new Map<string, CrmRecord>();
     for (const r of records.values()) for (const a of crm.attrsOf({ objectId: r.objectId })) if (a.type === "email") for (const e of [r.values[a.id]].flat()) if (typeof e === "string") by.set(e.toLowerCase(), r);
-    const member = (email: string) => crm.members.find((m) => m.email.toLowerCase() === email.toLowerCase()), record = (email: string) => by.get(email.toLowerCase());
+    // (no address: somebody whose account is gone, so nobody's)
+    const member = (email: string) => (email ? crm.members.find((m) => m.email.toLowerCase() === email.toLowerCase()) : undefined), record = (email: string) => by.get(email.toLowerCase());
     return { member, record, name: (p) => member(p.email)?.name || record(p.email)?.name || p.name || p.email };
   }, [crm, records]);
 }

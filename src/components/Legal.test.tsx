@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LegalPage, PrivacyPolicy } from "./Legal";
+import { resetLeaving } from "../lib/leaving";
 import { PUBLIC_PAGES, publicPageOf } from "../lib/publicPages";
 
 describe("the privacy page", () => {
@@ -22,7 +23,7 @@ describe("the privacy page", () => {
 });
 
 describe("the public pages", () => {
-  afterEach(() => { vi.unstubAllEnvs(); });
+  afterEach(() => { vi.unstubAllEnvs(); resetLeaving(true); });
   it("each has its address, with or without a slash at the end, and nothing else does", () => {
     for (const p of PUBLIC_PAGES) { expect(publicPageOf(p)).toBe(p); expect(publicPageOf(`${p}/`)).toBe(p); }
     for (const p of ["", "/", "/today", "/support/more", "/privacy-policy", "/f/abc"]) expect(publicPageOf(p), p).toBeNull();
@@ -44,15 +45,27 @@ describe("the public pages", () => {
   });
 
   // Google asks for this page by name: the steps, what goes, what stays, and a way for somebody without the app
-  it("says how to delete an account, what goes and what stays, and what to do when you can’t sign in", () => {
+  it.each([["before", false], ["since", true]] as const)("says how to delete an account, what goes and what stays, and what to do when you can’t sign in: %s database update 0067", (_, now) => {
+    resetLeaving(now);
     const { container } = render(<LegalPage page="/delete-account" />), says = container.textContent!;
-    for (const words of ["choose Delete account", "type DELETE", "can’t be undone", "within a month", "Your name, email address and photo", "calendars and mailboxes you connected", "They belong to the team", "still with your name", "at the bottom of the page you see when you sign in"]) expect(says).toContain(words);
+    for (const words of ["choose Delete account", "ype DELETE, and choose “Delete forever”", "can’t be undone", "within a month", "Your name, email address and photo", "calendars and mailboxes you connected", "They belong to the team", "at the bottom of the page you see when you sign in"]) expect(says).toContain(words);
+    const before = ["Read what goes and what stays, type DELETE", "Tasks, projects and files in a team’s workspace", "Comments you wrote there, still with your name."];
+    const since = ["and tick “Also delete my comments and the files I added” if you want those gone too", "Tasks, projects and pages in a team’s workspace", "Comments you wrote there and files you added, without your name, unless you tick “Also delete my comments and the files I added”.", "A report about something you wrote or shared, with the name you had then."];
+    for (const words of before) expect(says.includes(words), words).toBe(!now);
+    for (const words of since) expect(says.includes(words), words).toBe(now);
     expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toContain("mailto:hello@kanbo.co.uk?subject=Delete%20my%20account");
   });
 
   it("is where the privacy policy sends somebody who wants to leave, and it says the same", () => {
-    render(<PrivacyPolicy />);
+    resetLeaving(false);
+    const { unmount, container } = render(<PrivacyPolicy />);
     expect(screen.getByRole("link", { name: "delete your account" })).toHaveAttribute("href", "/delete-account");
-    expect(screen.getByText(/^We keep your data while your account is active/)).toHaveTextContent("stays with it, and your comments there keep your name");
+    expect(screen.getByText(/^We keep your data while your account is active/)).toHaveTextContent("stays with it, and your comments there keep your name.");
+    expect(container).not.toHaveTextContent("ask Google"); unmount();
+    // since database update 0067: without the name, and what else stays or is given back
+    resetLeaving(true);
+    render(<PrivacyPolicy />);
+    expect(screen.getByText(/^We keep your data while your account is active/)).toHaveTextContent("stays with it, without your name. So do your comments and the files you added there, unless you tick “Also delete my comments and the files I added”.");
+    expect(screen.getByText(/^A report about something you wrote/)).toHaveTextContent("until a year after it has been dealt with. If you connected Google, we also ask Google to end the permission you gave Kanbo.");
   });
 });

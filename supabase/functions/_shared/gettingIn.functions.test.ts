@@ -42,7 +42,7 @@ function table(name: string) {
   return q;
 }
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: () => ({
-  from: table, rpc: async (fn: string) => (fn !== "apple_orphans" ? { data: role, error: null } : missing.has(fn) ? { data: null, error: { code: "PGRST202", message: "Could not find the function" } } : { data: orphans, error: null }), storage: { from: () => ({ list: async () => ({ data: [], error: null }) }) },
+  from: table, rpc: async (fn: string) => (/^(storage_cleanup|leaving_)/.test(fn) ? { data: null, error: null } : fn !== "apple_orphans" ? { data: role, error: null } : missing.has(fn) ? { data: null, error: { code: "PGRST202", message: "Could not find the function" } } : { data: orphans, error: null }), storage: { from: () => ({ list: async () => ({ data: [], error: null }) }) },
   auth: {
     getUser: async () => ({ data: { user: caller }, error: null }),
     admin: {
@@ -178,7 +178,9 @@ describe("apple", () => {
 });
 
 describe("delete-account", () => {
-  const go = () => handlers.delete(new Request("https://project.supabase.co/functions/v1/delete-account", { method: "POST" }));
+  const ask = () => handlers.delete(new Request("https://project.supabase.co/functions/v1/delete-account", { method: "POST" }));
+  /** …and what it does once it has answered */
+  const go = async () => { const r = await ask(); await Promise.all(later!); return r; };
   const grants = () => [{ sub: "001.ada", client_id: "uk.co.kanbo.web", refresh_token: "r.secret" }, { sub: "001.tom", client_id: "uk.co.kanbo.web", refresh_token: "r.tom" }];
   it("ends their sign-in at Apple once the account is gone, and forgets it", async () => {
     caller = ADA; DB.apple_grants = grants();
@@ -198,15 +200,16 @@ describe("delete-account", () => {
     asked = []; missing.clear(); ENV.APPLE_SIGNIN_KEY = BASE.APPLE_SIGNIN_KEY;
     caller = { ...ADA, identities: [{ provider: "google", identity_data: { sub: "001.ada" } }] }; expect(await (await go()).json()).toEqual({ ok: true }); expect(asked).toEqual([]);
   });
-  it("waits four seconds for Apple at the most", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
+  it("doesn't wait for Apple; where nothing runs after the answer, four seconds at the most", async () => {
+    caller = ADA; DB.apple_grants = grants(); appleSays = () => new Promise(() => {});
+    expect(await (await ask()).json()).toEqual({ ok: true }); await vi.waitFor(() => expect(asked).toHaveLength(1)); asked = [];
+    vi.stubGlobal("EdgeRuntime", undefined); vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
-      caller = ADA; DB.apple_grants = grants(); appleSays = () => new Promise(() => {});
-      let done = false; const r = go().then((x) => { done = true; return x; });
+      let done = false; const r = ask().then((x) => { done = true; return x; });
       await vi.waitFor(() => expect(asked).toHaveLength(1), { interval: 1 });
       await vi.advanceTimersByTimeAsync(3900); expect(done).toBe(false);
       await vi.advanceTimersByTimeAsync(200); expect(await (await r).json()).toEqual({ ok: true });
-    } finally { vi.useRealTimers(); }
+    } finally { vi.useRealTimers(); vi.stubGlobal("EdgeRuntime", { waitUntil: (p: Promise<unknown>) => { later?.push(p); } }); }
   });
 });
 

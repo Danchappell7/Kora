@@ -5,6 +5,7 @@
 import type { Activity, Attachment, Comment, Task } from "../data/types";
 import { STATUS_META, PRIORITY_META, KANBO_TODAY, toLocalISO } from "../data/data";
 import { approvalActivityVerb, approvalEventText } from "../lib/approvals";
+import { isFormer } from "../lib/formerMember";
 import { DRAFT_PREFIX, UNSAVED_PREFIX } from "../lib/taskDrafts";
 
 export { clearTaskDrafts } from "../lib/taskDrafts";
@@ -114,7 +115,7 @@ export function activityLine(a: Pick<Activity, "kind" | "detail" | "meta">, know
   if (a.kind === "assigned") return `${who} assigned you`;
   if (a.kind === "comment") {
     const lc = who.toLowerCase();
-    const isPerson = who === "Someone" || knownNames.some((n) => n.trim().toLowerCase() === lc);
+    const isPerson = who === "Someone" || isFormer(who) || knownNames.some((n) => n.trim().toLowerCase() === lc);
     return isPerson ? `${who} commented` : `Comment: “${who}”`;
   }
   return a.detail;

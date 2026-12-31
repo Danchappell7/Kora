@@ -24,6 +24,7 @@ import { useRecordTasks } from "./tasks";
 import { linkOf } from "./files";
 import { buildTimeline, byDay, SOURCE_WORDS, TIMELINE_KINDS, type FoldedChange, type TimelineItem, type TimelineKind } from "./timelineModel";
 import { Folded } from "../../../components/safety/Folded";
+import { FORMER_MEMBER } from "../../../lib/formerMember";
 
 const PAGE = 60;
 const ICON: Record<TimelineKind, IconName> = { email: "mail", meeting: "calendar", call: "phone", activity: "check", note: "notes", task: "tasks", comment: "message", change: "pen", file: "paperclip" };
@@ -184,7 +185,7 @@ function Line({ item, record, links, on }: { item: TimelineItem; record: CrmReco
     );
     case "comment": return (
       <div className="kcr-line-b">
-        <p className="kcr-line"><Who id={item.who} /> commented{on ? ` in ${on}` : ""}</p>
+        <p className="kcr-line">{item.who ? <Who id={item.who} /> : <b>{FORMER_MEMBER}</b>} commented{on ? ` in ${on}` : ""}</p>
         <Folded by={item.who}><CommentText body={item.comment.body} mentions={item.comment.mentions} /></Folded>
         <button type="button" className="kcr-textbtn" onClick={() => links.comment(item.comment.id)}>{item.replies ? plural(item.replies, "reply", "replies") : "Reply"}{item.comment.resolvedAt ? ", resolved" : ""}</button>
       </div>

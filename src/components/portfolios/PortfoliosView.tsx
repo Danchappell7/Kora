@@ -18,7 +18,8 @@ import { accessOn } from "../../lib/projectAccess";
 import type { Task, Project, Portfolio, StatusUpdate, Workspace } from "../../data/types";
 import { projectHealth, useStableOrder, type ProjectHealth } from "../views/reportingUtils";
 import { DraftInput } from "../project/DraftInput";
-import { fmtShortDay, FORMER_MEMBER, indexTasks, isStale, oldestTaskAge, projectUpdates, statusFacts, updateAuthor, type TaskIndex } from "../../lib/statusDraft";
+import { firstNameOf } from "../../lib/formerMember";
+import { fmtShortDay, indexTasks, isStale, oldestTaskAge, projectUpdates, statusFacts, updateAuthor, type TaskIndex } from "../../lib/statusDraft";
 import { combinedProgress, progressOf } from "../../lib/countRules";
 import { mergedStatus, pillCounts, type MergedStatus } from "../../lib/honestStatus";
 import { projectRhythmState, updateFreshness, type UpdateFreshness } from "../../lib/updateRhythm";
@@ -87,8 +88,6 @@ const ONLY_YOU = "It's in your Personal space, so only you can see it. It shows 
 export const asIdentity = (pf: Portfolio): Project => ({ id: pf.id, name: pf.name, emoji: pf.emoji || "💼", color: pf.color || spectrumColor("sky"), workspaceId: pf.workspaceId ?? null });
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-/** "Maya" for Maya Lin; "Former member" stays whole */
-const firstName = (name: string) => (name === FORMER_MEMBER ? name : name.split(/\s+/)[0] || name);
 
 /** An inline "add" row: a name field with Add and Cancel. */
 function Adder({ label, placeholder, onAdd, onCancel }: { label: string; placeholder: string; onAdd: (name: string) => void; onCancel: () => void }) {
@@ -403,7 +402,7 @@ export function PortfolioTable({ rows, tasks, idx, statusUpdates, label, onOpenP
                 <span className="kpj-exec-update">
                   <MergedStatusPill m={status} />
                   {/* who said it, in words (a tooltip alone is out of reach on a phone or the keyboard) */}
-                  {latest && by && <span className="kpj-exec-by" data-former={latest.authorId && getMember(latest.authorId) ? undefined : ""}>{firstName(by)}</span>}
+                  {latest && by && <span className="kpj-exec-by" data-former={latest.authorId && getMember(latest.authorId) ? undefined : ""}>{firstNameOf(by)}</span>}
                   {latest ? <span className="kpj-exec-summary" title={by ? `${by}: ${latest.summary}` : latest.summary}>{latest.summary}</span>
                     : <span className="kpj-exec-summary">No update yet</span>}
                 </span>

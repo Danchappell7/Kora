@@ -24,6 +24,7 @@ import type { Approval, ApprovalDecision, ApprovalRule, Attachment, Member, Task
 import { Button, Icon, Pill, Segmented } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { getProject } from "../../data/data";
+import { FORMER_MEMBER } from "../../lib/formerMember";
 import {
   APPROVAL_LIMITS, APPROVAL_RULE_LABEL, approvalErrorText, approvalFailure, approvalSummary, cancelApproval, decideApproval,
   firstNameOf, listTaskApprovals, nameList, rememberApprovalTask, requestApproval,
@@ -458,7 +459,7 @@ function ApprovalCard({ approval: a, compact, headRef, nameOf, guests, attachmen
   useEffect(() => { if (confirming) keepRef.current?.focus(); }, [confirming]);
   const open = a.status === "pending";
   const mine = a.requestedBy === currentUserId;
-  const asker = mine ? "You" : nameOf(a.requestedBy, a.requestedByName);
+  const asker = mine ? "You" : nameOf(a.requestedBy, a.requestedByName ?? (a.requestedBy ? null : FORMER_MEMBER));
   const file = a.attachmentId ? attachments.find((f) => f.id === a.attachmentId) ?? null : null;
   const cancel = async () => {
     setBusy(true); setErr(null);

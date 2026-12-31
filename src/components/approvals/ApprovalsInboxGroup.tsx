@@ -21,6 +21,7 @@ import type { Approval, ApprovalDecision, ApprovalWithTask, Member, Project } fr
 import { Button, Icon, Kbd, ProjectTile, SectionLabel } from "../primitives";
 import { WorkspaceChip } from "../businesses/Businesses";
 import { APPROVAL_LIMITS, approvalActivityVerb, approvalErrorText, approvalFailure, decideApproval } from "../../lib/approvals";
+import { firstNameOf, FORMER_MEMBER } from "../../lib/formerMember";
 import { PersonMark, When, autoGrow, useAnnounce } from "./parts";
 import "./approvals.css";
 
@@ -146,7 +147,7 @@ export function ApprovalsInboxGroup({ approvals, projects, members, currentUserI
 
   const renderRow = (a: ApprovalWithTask) => {
     const title = titleOf(a);
-    const asker = nameOf(a.requestedBy, a.requestedByName);
+    const asker = nameOf(a.requestedBy, a.requestedByName ?? (a.requestedBy ? null : FORMER_MEMBER));
     const proj = a.task ? projects.find((p) => p.id === a.task!.projectId) : undefined;
     const isCursor = cursorOn === a.id;
     const isComposing = composing === a.id;
@@ -240,12 +241,13 @@ function ChangesComposer({ approval: a, value, busy, onChange, onSend, onCancel 
     el.setSelectionRange?.(el.value.length, el.value.length);
   }, []);
   useLayoutEffect(() => autoGrow(ref.current), [value]);
-  const asker = a.requestedByName?.split(/\s+/)[0] || "them";
+  // (whoever asked may be gone, and then nobody is waiting to read it)
+  const label = `What needs to change?${a.requestedBy ? ` ${a.requestedByName ? firstNameOf(a.requestedByName) : "Whoever asked"} will see this.` : ""}`;
   const over = value.trim().length > APPROVAL_LIMITS.comment;
   return (
     <div className="kapv-icompose">
       <textarea ref={ref} className="kapv-text" rows={2} value={value} disabled={busy}
-        placeholder={`What needs to change? ${asker} will see this.`} aria-label={`What needs to change? ${asker} will see this.`}
+        placeholder={label} aria-label={label}
         aria-invalid={over || undefined}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

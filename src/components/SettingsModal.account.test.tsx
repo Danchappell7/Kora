@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testing-library/react";
 import { SettingsModal } from "./SettingsModal";
+import { ContentKept, resetLeaving } from "../lib/leaving";
 
 const h = vi.hoisted(() => {
   const UID = "6f1c0d2e-1111-4a4a-9b9b-222233334444";
@@ -147,13 +148,32 @@ describe("Delete account", () => {
     fireEvent.click(screen.getByRole("button", { name: /delete forever/i }));
   };
 
-  it("says comments keep the person's name", async () => {
+  // the box's words promise that nothing has been deleted, so the photo may not go first
+  it("with the box ticked nothing goes before the account does, and it says so when that couldn't be", async () => {
+    const props = renderSettings({ onDeleteAccount: vi.fn(async () => { throw new ContentKept(); }) });
+    goTo("Account");
+    fireEvent.click(screen.getByRole("button", { name: /delete account/i }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Also delete my comments and the files I added" }));
+    fireEvent.change(screen.getByLabelText(/type delete to confirm/i), { target: { value: "DELETE" } });
+    fireEvent.click(screen.getByRole("button", { name: /delete forever/i }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(new ContentKept().message); expect(props.onDeleteAccount).toHaveBeenCalledWith(true);
+    expect(h.remove).not.toHaveBeenCalled(); expect(props.onSave).not.toHaveBeenCalled();
+    // the way on that it names: without the tick, the photo and the account as ever
+    fireEvent.click(screen.getByRole("checkbox", { name: "Also delete my comments and the files I added" })); expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /delete forever/i }));
+    await waitFor(() => expect(props.onDeleteAccount).toHaveBeenLastCalledWith(false)); expect(h.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("before database update 0067, says comments keep the person's name", async () => {
+    resetLeaving(false);
     renderSettings();
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); // session lookup
     goTo("Account");
     fireEvent.click(screen.getByRole("button", { name: /delete account/i }));
     expect(screen.getByText(/still showing your name/i)).toBeInTheDocument();
     expect(screen.queryByText(/without your name/i)).not.toBeInTheDocument();
+    resetLeaving(true);
   });
 
   it("with project access on in a workspace you own, says its next owner sees every project there (0058)", async () => {

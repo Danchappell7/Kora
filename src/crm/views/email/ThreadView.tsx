@@ -138,7 +138,7 @@ function Locked({ interaction: i, level, ownerName }: { interaction: Interaction
   return (
     <div className="kce-locked">
       <dl>
-        {i.participants.map((p) => <div key={p.email + p.role}><dt>{p.role === "from" ? "From" : p.role === "cc" ? "Cc" : "To"}</dt><dd>{p.name ? <>{p.name} <span className="kce-quiet">{p.email}</span></> : p.email}</dd></div>)}
+        {i.participants.map((p, n) => <div key={p.email ? p.email + p.role : n}><dt>{p.role === "from" ? "From" : p.role === "cc" ? "Cc" : "To"}</dt><dd>{p.name ? <>{p.name} <span className="kce-quiet">{p.email}</span></> : p.email}</dd></div>)}
         <div><dt>When</dt><dd>{whenLabel(i.at)}</dd></div>
       </dl>
       <div className="kce-locked-ask">

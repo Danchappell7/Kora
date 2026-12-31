@@ -9,6 +9,7 @@ import type { Project, StatusKind, StatusUpdate, Task } from "../data/types";
 import { localDay, projectHealth, type HealthKind } from "../components/views/reportingUtils";
 import { progressOf } from "./countRules";
 import { getMember } from "../data/data";
+import { FORMER_MEMBER } from "./formerMember";
 
 const DAY = 86400000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -71,8 +72,7 @@ export function fmtAge(days: number): string {
   return days <= 0 ? "today" : `${days}d`;
 }
 
-/** What an update says when the person who posted it has left or deleted their account. */
-export const FORMER_MEMBER = "Former member";
+export { FORMER_MEMBER }; // (what an update says when whoever posted it has left, or deleted their account)
 
 /** Who posted an update, by name: "Former member" once they've left the team or
  *  deleted their account. Undefined when the update doesn't say (made before

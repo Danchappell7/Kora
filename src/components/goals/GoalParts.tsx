@@ -13,7 +13,7 @@ import type { Goal, GoalCheckin, GoalKind, GoalLink, GoalPaceMode, GoalStatus, P
 import type { GoalProgress } from "../../lib/goalProgress";
 import { periodChoices, periodLabel, periodRange } from "../../lib/goalPeriods";
 import { paceDisagrees, type PaceRead } from "../../lib/goalPace";
-import { FORMER_MEMBER } from "../../lib/statusDraft";
+import { FORMER_MEMBER, firstNameOf } from "../../lib/formerMember";
 import type { DotTone } from "../../lib/goalFlow";
 import "./goals.css";
 
@@ -48,7 +48,7 @@ export const personName = (id: string | null | undefined, members?: WorkspaceMem
   const name = getMember(id)?.name ?? members?.find((m) => m.userId === id)?.name;
   return name?.trim() || FORMER_MEMBER;
 };
-const first = (name: string) => (name === FORMER_MEMBER ? name : name.split(/\s+/)[0] || name);
+const first = firstNameOf;
 
 /** A goal's identity, as a project tile reads one: its icon (else its name's initial) on its colour
  *  (else a hue its id picks, the same every time). */

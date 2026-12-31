@@ -255,7 +255,7 @@ export function NotePane({ note, recordId, linkedIds, interactionId = null, titl
       <footer className="kcr-note-foot">
         <div className="kcr-prop"><span className="kcr-prop-l">About</span><LinkedRecords ids={linked} label="This note is about" onChange={setLinked} onOpen={onOpenRecord} readOnly={readOnly} /></div>
         <div className="kcr-prop"><span className="kcr-prop-l">Meeting</span><MeetingPicker recordIds={linked} value={meta.interactionId} onChange={(interactionId) => void change({ interactionId })} readOnly={readOnly} /></div>
-        {current && <div className="kcr-prop"><span className="kcr-prop-l">Written by</span><span className="kcr-meta"><MemberChip id={current.createdBy} size={16} /><RelTime iso={current.createdAt} mode="date" /></span></div>}
+        {current && <div className="kcr-prop"><span className="kcr-prop-l">{current.createdBy ? "Written by" : "Written"}</span><span className="kcr-meta"><MemberChip id={current.createdBy} size={16} /><RelTime iso={current.createdAt} mode="date" /></span></div>}
       </footer>
       <Popover anchorRef={pickRef} open={picking} onClose={() => setPicking(false)} role="dialog" label="Note templates" align="end" minWidth={260}>
         {templates.state === "error" ? <p className="kcr-poptext">Templates didn't load. <button type="button" className="kcr-textbtn" onClick={templates.reload}>Try again</button></p>
