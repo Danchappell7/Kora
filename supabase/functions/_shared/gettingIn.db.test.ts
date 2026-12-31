@@ -268,10 +268,33 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     it("somebody who's in with another address can't be invited a second time at their own", async () => {
       await claim("ada", (await invited()).token);
       expect(await refused(invited("Ada@people.example"))).toMatch(/already a member/);
-      expect(await refused(invited("ana@acme.example"))).toMatch(/already a member/);
       expect(await refused(invited("tom@people.example"))).toBe("it worked");
       expect(await refused(invited("tom@people.example", "guest"))).toBe("it worked");     // (changed before he joined, as always)
       expect(await refused(as("ada", "select public.invite_member($1::uuid, 'x@acme.example')", ws))).toMatch(/not authorized/);
+    });
+  });
+
+  describe("a colleague joined with an invitation meant for somebody else", () => {
+    it("whoever it was meant for can still be invited, and joins; the colleague stays, with their own address on the row", async () => {
+      const first = await invited("ana@acme.example", "admin");
+      await claim("ada", first.token);
+      const second = await invited("Ana@acme.example", "guest");
+      expect(second.id).not.toBe(first.id);
+      expect(await row(first.id)).toMatchObject({ user_id: who.ada, status: "active", role: "admin", email: "ada@people.example" });
+      expect(await info("ada", second.token)).toMatchObject({ status: "member" });
+      who.ana = await makeUser(pg, "ana@acme.example", "Ana");
+      await sql("update auth.users set email_confirmed_at = now() where id = $1", who.ana);
+      expect((await as("ana", "select public.claim_invites() as n"))[0].n).toBe(1);
+      expect([await role("ada"), await role("ana")]).toEqual(["admin", "guest"]);
+      expect(await refused(invited("ana@acme.example"))).toMatch(/already a member/);
+    });
+    it("not where that would make two rows with one address, and nothing changes for somebody who's in with their own", async () => {
+      const { id, token } = await invited();
+      await claim("ada", token);
+      await sql("insert into public.workspace_members (workspace_id, email, role, status) values ($1, 'ada@people.example', 'member', 'invited')", ws);
+      expect(await refused(invited("ana@acme.example"))).toMatch(/already a member/);
+      expect((await row(id)).email).toBe("ana@acme.example");
+      expect(await refused(invited("adam@people.example"))).toMatch(/already a member/);
     });
   });
 

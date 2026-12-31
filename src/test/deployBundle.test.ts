@@ -148,7 +148,7 @@ describe("supabase/deploy one-paste bundles", () => {
     const done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)].map((m) => [m[1], !!m[2]] as const);
     expect(done.map((d) => d[0])).toEqual(["invite-member", "api", "mcp", "slack-app", "notion", "apple", "delete-account", "daily-reminders"]);
     for (const [f, open] of done) expect([f, open]).toEqual([f, new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = false`).test(config)]);
-    const order = ["0066-0066_one_paste.sql", "functions deploy invite-member", "`APPLE_SIGNIN_KEY`", "functions deploy apple", '"ready":true', `${APP_IDS.services},${APP_IDS.bundle}`].map((x) => step.indexOf(x));
+    const order = ["0066-0066_one_paste.sql", "functions deploy invite-member", "`APPLE_SIGNIN_KEY`", "functions deploy apple", '"website":"right"', `${APP_IDS.services},${APP_IDS.bundle}`].map((x) => step.indexOf(x));
     expect(order.every((at, i) => at > (order[i - 1] ?? 0))).toBe(true);
     // Apple is told exactly the address the function says it was called at
     expect(step).toContain("`https://htnchiljplrnjkwimgla.supabase.co/functions/v1/apple/callback`");

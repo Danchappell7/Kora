@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateKeyPairSync, verify } from "node:crypto";
 import { APP_IDS } from "./appIds.ts";
-import { appleClientSecret, appleKeysFromEnv, appleSubs, endAppleSignIns, exchangeAppleCode, retryAppleOrphans, revokeApple, type AppleGrant } from "./appleSignIn.ts";
+import { appleClientSecret, appleKeysFromEnv, appleSubs, checkAppleKey, endAppleSignIns, exchangeAppleCode, retryAppleOrphans, revokeApple, type AppleGrant } from "./appleSignIn.ts";
 import { forgetPhonePush } from "./phonepush.ts";
 
 const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
@@ -36,6 +36,18 @@ describe("what's set up", () => {
   });
   it("our own ids are the ones the website and the app are made with", () => {
     expect(APP_IDS).toMatchObject({ bundle: "uk.co.kanbo.app", services: "uk.co.kanbo.web", front: "uk.co.kanbo.app://open" });
+  });
+});
+
+describe("does Apple take the key?", () => {
+  it("a code that can't be one is refused for being that when the key is right, and the key is refused first when it isn't", async () => {
+    const asked: string[][] = [];
+    const says = (status: number, o: unknown) => (async (u: string, i: RequestInit) => { const f = new URLSearchParams(String(i.body)); asked.push([u, f.get("client_id")!, f.get("grant_type")!, String(!!f.get("client_secret"))]); return Response.json(o, { status }); }) as unknown as typeof fetch;
+    expect(await checkAppleKey(keys(), "uk.co.kanbo.web", says(400, { error: "invalid_grant" }))).toBe("right");
+    expect(await checkAppleKey(keys(), "uk.co.kanbo.app", says(400, { error: "invalid_client" }))).toBe("wrong");
+    expect(asked).toEqual(["uk.co.kanbo.web", "uk.co.kanbo.app"].map((id) => ["https://appleid.apple.com/auth/token", id, "authorization_code", "true"]));
+    for (const f of [says(503, {}), says(200, "x"), (async () => { throw new Error("offline"); }) as unknown as typeof fetch, (async () => new Response("<html>")) as unknown as typeof fetch])
+      expect(await checkAppleKey(keys(), "uk.co.kanbo.web", f)).toBe("no answer");
   });
 });
 

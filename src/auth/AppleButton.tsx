@@ -3,7 +3,7 @@
    Guidelines, Sign in with Apple): the logo and the words, black on a
    light page and white on a dark one, and never smaller than the button
    beside it: Google's height, width and shape. Kanbo's own focus ring.
-   Plus useAppleReady(): whether it may be offered (apple.ts).
+   Plus useAppleReady() and useAppleState(): whether it may be offered (apple.ts).
    ============================================================ */
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
@@ -48,18 +48,20 @@ export function AppleSignIn() {
 /** What was answered, for as long as the page stays (null: nobody could say yet). */
 let known: boolean | null = null;
 
-/** Whether Apple may be offered: false until that's certain. Asked again, sooner once there's a signal, while nobody can say. */
-export function useAppleReady(ask = true): boolean {
-  const [ready, setReady] = useState(known === true);
+/** Whether Apple may be offered: false until that's certain. */
+export const useAppleReady = (ask = true): boolean => useAppleState(ask) === true;
+/** The same, and null while nobody can say. It's asked again then, sooner once there's a signal. */
+export function useAppleState(ask = true): boolean | null {
+  const [state, setState] = useState(known);
   useEffect(() => {
-    if (!ask || known !== null) { setReady(known === true); return; }
+    if (!ask || known !== null) { setState(known); return; }
     let alive = true, again: number | undefined, wait = 5000;
     const look = () => {
       window.clearTimeout(again);
       void loadAppleReady().then((v) => {
         if (v !== null) known = v;
         if (!alive) return;
-        if (known !== null) { window.removeEventListener("online", look); setReady(known); return; }
+        if (known !== null) { window.removeEventListener("online", look); setState(known); return; }
         window.clearTimeout(again); again = window.setTimeout(look, wait); wait = Math.min(wait * 2, 60_000);
       });
     };
@@ -67,5 +69,5 @@ export function useAppleReady(ask = true): boolean {
     look();
     return () => { alive = false; window.clearTimeout(again); window.removeEventListener("online", look); };
   }, [ask]);
-  return ready;
+  return state;
 }

@@ -443,7 +443,7 @@ describe("an invitation's secret (0066)", () => {
     expect(nav.reload).toHaveBeenCalled();                        // (the last person's data is on this device)
     expect(claimKept()).toBe(CLAIM);
   });
-  it("on a set-up link: the link works as ever, and there's nothing left to ask", async () => {
+  it("on a set-up link: the link works as ever, and the invitation waits for its question (nothing is asked of whoever it was sent to, unless somebody else has used it)", async () => {
     h.auth.verifyOtp.mockImplementation(async () => {
       h.state.session = { user: { id: "u-new", email: "ana@acme.example", user_metadata: {} } };
       return { data: { session: h.state.session, user: h.state.session.user }, error: null };
@@ -454,7 +454,7 @@ describe("an invitation's secret (0066)", () => {
     fireEvent.click(screen.getByText("verify"));
     await waitFor(() => expect(text("reason")).toBe("invite"));
     expect(h.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: "th1", type: "invite" });
-    expect(claimKept()).toBeNull();
+    expect(claimKept()).toBe(CLAIM);
   });
   it("another account instead: the set-up link stays unused, the invitation waits", async () => {
     await boot(`/?token_hash=th1&type=invite&claim=${CLAIM}`);

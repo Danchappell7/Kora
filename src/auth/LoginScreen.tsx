@@ -17,6 +17,7 @@ import { isHiddenEmail, usesApple } from "./apple";
 import { ContentKept, useNamesGo } from "../lib/leaving";
 import { AlsoMine, KeptForTeam } from "../components/Leaving";
 import { pendingClaim } from "./inviteClaim";
+import { claimsThere } from "./InviteQuestion";
 import { useOffline } from "../hooks/useOffline";
 import { friendlyGoogleError, googleSignInEnabled, usesGoogle } from "./googleSignIn";
 import { isOAuthAuthorizePath, pendingOAuthRequest } from "../lib/oauthRequest";
@@ -513,6 +514,13 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
   const shownEmail = email ?? user?.email ?? null;
   // Apple hid their address, so an invitation sent to the one they have never finds them
   const hidden = isHiddenEmail(shownEmail);
+  // (0066: the link in an invitation lets them in with this account too)
+  const [byLink, setByLink] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (!suspended && !hidden) void claimsThere().then((yes) => { if (alive) setByLink(yes); });
+    return () => { alive = false; };
+  }, [suspended, hidden]);
 
   return (
     <AuthPage width={420} center label={suspended ? "Account suspended" : "Waiting for approval"}>
@@ -555,9 +563,8 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
       {!suspended && !hidden && (
         // the usual reason someone invited is stuck here: they came in with another address
         <p style={{ fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5, margin: "16px 0 0" }}>
-          {viaGoogle
-            ? "Invited with a different email? Sign out, then continue with Google and choose that account — each email is its own Kanbo account."
-            : "Invited with a different email? Sign out, then sign in with that address — each email is its own Kanbo account."}
+          Invited with a different email? {byLink ? "Open the link in your invitation in this browser, or sign" : "Sign"} out, then{" "}
+          {viaGoogle ? "continue with Google and choose that account" : "sign in with that address"}{byLink ? "." : " — each email is its own Kanbo account."}
         </p>
       )}
       <p style={{ fontSize: 12.5, color: "var(--ink-4)", lineHeight: 1.5, margin: "16px 0 0", overflowWrap: "anywhere" }}>

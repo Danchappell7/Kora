@@ -62,6 +62,15 @@ export async function exchangeAppleCode(k: AppleKeys, clientId: string, code: st
   } catch (e) { console.warn(`[apple] a code wasn't exchanged: ${(e as Error)?.name ?? "error"}`); return null; }
 }
 
+/** Does Apple take our key for this one of our two ids? Asked with a code that can't be one: Apple looks at the key first
+ *  ("invalid_client"), then at the code ("invalid_grant"). A wrong key would only show the day an account is deleted. */
+export async function checkAppleKey(k: AppleKeys, clientId: string, f: typeof fetch = fetch): Promise<"right" | "wrong" | "no answer"> {
+  try {
+    const why = reason(await (await ask(k, clientId, "/auth/token", { grant_type: "authorization_code", code: "only-checking-the-key" }, f)).json());
+    return why === "invalid_grant" ? "right" : why === "invalid_client" ? "wrong" : "no answer";
+  } catch { return "no answer"; }
+}
+
 /** Ends somebody's sign-in at Apple. Never throws. */
 export async function revokeApple(k: AppleKeys, grant: Pick<AppleGrant, "client_id" | "refresh_token">, f: typeof fetch = fetch): Promise<boolean> {
   try {
