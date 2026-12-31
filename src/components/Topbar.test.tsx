@@ -44,6 +44,10 @@ describe("PageHeader: a project's identity", () => {
     expect(screen.getByRole("button", { name: "New task" })).toBeInTheDocument();
   });
 
+  it("phone, in the app: the emoji hangs beside the menu button, never on it", () => {
+    const inset = (menu?: () => void) => { const { container, unmount } = render(<PageHeader title="Q3 Product Launch" onSearch={vi.fn()} create={makeCreate()} isMobile identity={{ project }} onMenu={menu} />); const at = container.querySelector<HTMLElement>(".kph-mcover > *")!.style.getPropertyValue("--kpc-inset"); unmount(); return at; };
+    expect([inset(vi.fn()), inset()]).toEqual(["50px", ""]);
+  });
   it("on a phone, the band scrolls away above the sticky row, which carries a 20px tile once stuck", () => {
     const { container } = render(<PageHeader title="Q3 Product Launch" onSearch={vi.fn()} create={makeCreate()} isMobile identity={{ project }} />);
     const band = container.querySelector(".kph-mcover")!;

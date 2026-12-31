@@ -72,8 +72,12 @@ const answers = async () => {
 };
 /** A long press on Kanbo's icon among the phone's apps, and one of the things it offers. */
 async function fromIcon(what, name) {
-  sh("input", "keyevent", "3"); await nap(1500); sh("input", "swipe", "540", "1900", "540", "500", "250"); await nap(2000);
-  const icon = spot("Kanbo"); if (!icon) { say("KANBO'S ICON ISN'T AMONG THE APPS"); photo(name); return; }
+  // (every phone's home screen opens its list of apps in its own way)
+  let icon = null;
+  for (const way of [["swipe", "540", "1900", "540", "500", "250"], ["keyevent", "284"], ["swipe", "540", "1500", "540", "200", "120"]]) {
+    sh("input", "keyevent", "3"); await nap(1500); sh("input", ...way); await nap(2000); icon = spot("Kanbo"); if (icon) break;
+  }
+  if (!icon) { say("KANBO'S ICON ISN'T AMONG THE APPS"); photo(name); return; }
   sh("input", "swipe", ...icon, ...icon, "1200"); await nap(1500); photo(name);
   const line = spot(what); if (!line) { say(`THE ICON DOESN'T OFFER: ${what}`); return; }
   sh("input", "tap", ...line); await nap(1000);
@@ -177,10 +181,10 @@ for (let i = 0; i < 25 && front(); i++) { sh("input", "keyevent", "4"); await na
 await nap(1200); photo("16-left"); say("left with Back");
 // a long press on the icon: a new task while Kanbo is open behind it, with the keyboard up; then with Kanbo closed; and the Inbox
 const newTask = async () => { for (let i = 0; i < 40; i++) { const now = String(await see()); if (/Quick add a task.*keyboard/.test(now)) return now; await nap(400); } return `NO WINDOW WITH A KEYBOARD  |  ${await see()}`; };
-await fromIcon("New task", "18-icon"); say(`a new task from the icon  ->  ${await newTask()}`); await type("Order more chairs"); photo("18-icon-new"); sh("input", "keyevent", "66"); await nap(1500);
+await fromIcon("Add a new task", "18-icon"); say(`a new task from the icon  ->  ${await newTask()}`); await type("Order more chairs"); photo("18-icon-new"); sh("input", "keyevent", "66"); await nap(1500);
 await tap("My tasks"); say(`it is ${(await ask(`document.body.innerText.includes("Order more chairs")`)) ? "among the tasks" : "LOST"}`);
-sh("am", "force-stop", id); await fromIcon("New task", "19-icon"); await attach(); say(`the same with Kanbo closed  ->  ${await newTask()}`); await nap(1500); photo("19-icon-new"); await back(); await back();
-await fromIcon("Inbox", "20-icon"); await nap(1500); say(`the Inbox from the icon  ->  ${await see()}`); photo("20-icon-inbox");
+sh("am", "force-stop", id); await fromIcon("Add a new task", "19-icon"); await attach(); say(`the same with Kanbo closed  ->  ${await newTask()}`); await nap(1500); photo("19-icon-new"); await back(); await back();
+await fromIcon("Open your Inbox", "20-icon"); await nap(1500); say(`the Inbox from the icon  ->  ${await see()}`); photo("20-icon-inbox");
 film.kill("SIGINT"); await nap(2500); try { sh("pkill", "-2", "screenrecord"); } catch { /* it had stopped */ } await nap(1500);
 try { adb("pull", "/sdcard/kanbo.mp4", `${out}/android-film.mp4`); } catch { say("no film"); }
 // and how long an ordinary start takes, now that the phone has settled and has run it before

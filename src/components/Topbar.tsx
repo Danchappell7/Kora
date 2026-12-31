@@ -398,7 +398,8 @@ export function PageHeader({ title, meta, leading, titleAddon, switcher, actions
       <>
         {identity && (
           <div className="kph-mcover">
-            <ProjectCover project={identity.project} size="page" height={104} tile={64} reserve={false} />
+            {/* (its picture hangs into the row below: beside the menu button, never on it) */}
+            <ProjectCover project={identity.project} size="page" height={104} tile={64} reserve={false} tileInset={onMenu ? 50 : undefined} />
           </div>
         )}
         <div ref={sentinelRef} className="kph-sentinel" aria-hidden="true" />
