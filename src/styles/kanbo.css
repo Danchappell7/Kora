@@ -868,7 +868,7 @@ label:has(> input[style*="opacity: 0"]:focus-visible) {
   }
   .kdate { position: relative; }
   /* (choices side by side scroll when there are many, and that would cut an invisible area off: these are drawn taller) */
-  .kseg { height: 36px; }
+  .kseg { height: var(--h-lg); }
 }
 
 /* ---- phone layout ---- */
