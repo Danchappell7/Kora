@@ -67,7 +67,9 @@ describe("what hasn't been sent, kept outside the web view", () => {
     q.setUser("ada"); local.claimLocalData("ada");
     expect(titles(q)).toEqual(["Set aside"]);
     vi.advanceTimersByTime(400); expect(box.has("kanbo-unsent")).toBe(true);
-    local.clearLocalUserData(); q.setUser(null); vi.advanceTimersByTime(400);
+    local.clearLocalUserData(); vi.advanceTimersByTime(400);
+    expect(box.has("kanbo-unsent")).toBe(true);   // (signed out by itself, or without a word about it: still hers)
+    local.clearLocalUserData("ada"); vi.advanceTimersByTime(400);
     expect(box.has("kanbo-unsent")).toBe(false);
   });
 
