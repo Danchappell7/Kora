@@ -48,7 +48,8 @@ export function GoogleG({ size = 20 }: { size?: number }) {
 /** For the sign-in page: the `hd` hint (null = none), whether "Continue with Google" may be used
  *  ("pending" until Supabase's public settings answer), and `whenReady()`, which waits for that
  *  answer — a press before it arrives waits too, so Google is never opened while Supabase says
- *  the provider or "Confirm email" is off. Does nothing while `enabled` is false. */
+ *  the provider or "Confirm email" is off. When it can't be asked it's asked again, sooner once
+ *  there's a signal; without one it stays "pending". Does nothing while `enabled` is false. */
 export function useGoogleSignIn(enabled: boolean): {
   hd: string | null;
   readiness: GoogleReadiness | "pending";
@@ -60,27 +61,40 @@ export function useGoogleSignIn(enabled: boolean): {
   });
   const [readiness, setReadiness] = useState<GoogleReadiness | "pending">(enabled ? "pending" : "unknown");
   const ready = useRef<Promise<GoogleReadiness> | null>(null);
+  // the public settings, straight from the project's address (no session needed)
+  const ask = useCallback(() => (ready.current = loadGoogleReadiness({
+    supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
+  })), []);
   useEffect(() => {
     if (!enabled) return;
-    let alive = true;
+    let alive = true, again: number | undefined, wait = 5000;
     let storage: Storage | null = null;
     try { storage = window.localStorage; } catch { /* blocked */ }
     const client = supabase;
     const setting = hdSetting(import.meta.env.VITE_GOOGLE_HD);
     // a fixed or switched-off hint is known already (the initial state); only "auto" asks
-    if (setting.mode === "auto" && client) {
-      loadGoogleHint({ setting, rpc: () => client.rpc("sign_in_hints"), storage })
-        .then((v) => { if (alive) setHd(v); });
-    }
-    // the public settings, straight from the project's address (no session needed)
-    const p = loadGoogleReadiness({
-      supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-      anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
-    });
-    ready.current = p;
-    void p.then((v) => { if (alive) setReadiness(v); });
-    return () => { alive = false; };
-  }, [enabled]);
-  const whenReady = useCallback(async (): Promise<GoogleReadiness> => (ready.current ? ready.current : "unknown"), []);
+    const hint = () => {
+      if (setting.mode === "auto" && client) void loadGoogleHint({ setting, rpc: () => client.rpc("sign_in_hints"), storage }).then((v) => { if (alive) setHd(v); });
+    };
+    const look = () => {
+      window.clearTimeout(again); hint();
+      void ask().then((v) => {
+        if (!alive) return;
+        if (v !== "unknown") { window.removeEventListener("online", look); setReadiness(v); return; }
+        setReadiness(navigator.onLine === false ? "pending" : v);
+        window.clearTimeout(again); again = window.setTimeout(look, wait); wait = Math.min(wait * 2, 60_000);
+      });
+    };
+    window.addEventListener("online", look);
+    look();
+    return () => { alive = false; window.clearTimeout(again); window.removeEventListener("online", look); };
+  }, [enabled, ask]);
+  const whenReady = useCallback(async (): Promise<GoogleReadiness> => {
+    const v = await (ready.current ?? "unknown");
+    if (!ready.current || v !== "unknown") return v;
+    const now = await ask(); if (now !== "unknown") setReadiness(now); // (a press is worth asking once more)
+    return now;
+  }, [ask]);
   return { hd, readiness, whenReady };
 }
