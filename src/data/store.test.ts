@@ -649,8 +649,10 @@ describe("store (supabase) — realtime resync and sign-out", () => {
     await s.bootstrap({ id: "user-a" });
     expect(localStorage.getItem("kanbo-offline-snapshot")).toBeTruthy();
     localStorage.setItem("kanbo-offline-queue", JSON.stringify([{ id: "q1", ts: 1, kind: "update", taskId: "t1", patch: { title: "x" } }]));
+    localStorage.setItem("kanbo-offline-stash-user-a", "[1]"); // parked for them (auth/localData): theirs when they're back
     fake.fireAuth("SIGNED_OUT", null);
     expect(localStorage.getItem("kanbo-offline-snapshot")).toBeNull();
+    expect(localStorage.getItem("kanbo-offline-stash-user-a")).toBe("[1]");
     expect(localStorage.getItem("kanbo-offline-queue")).toBeNull();
     expect(JSON.parse(localStorage.getItem("kanbo-offline-queue:user-a")!)).toHaveLength(1); // parked with its owner
   });
@@ -684,6 +686,102 @@ describe("store (supabase) — offline queue durability", () => {
     const stored = JSON.parse(localStorage.getItem("kanbo-offline-queue:user-a")!);
     expect(stored.map((m: { kind: string }) => m.kind)).toEqual(["create", "update", "delete", "create", "create"]);
     expect(stored.every((m: { userId: string }) => m.userId === "user-a")).toBe(true);
+  });
+
+  describe("comments", () => {
+    const T = uuidN(1);
+    /** A comments table (one row an id, a reply needs its comment) beside a tasks table whose rows say 2 comments. */
+    function server(fake: ReturnType<typeof makeFake>, opts: { loseFirstAnswer?: boolean } = {}) {
+      const rows = new Map<string, Record<string, unknown>>();
+      let lose = !!opts.loseFirstAnswer;
+      fake.setHandler((c) => {
+        if (c.table === "tasks" && c.op === "upsert") return { data: c.returning ? [{ id: (c.payload as { id: string }).id }] : null };
+        if (c.table === "tasks" && c.op === "select" && c.single) return { data: { comments: 2 } };
+        if (c.table !== "comments") return undefined;
+        if (c.op !== "insert") return { data: c.single ? rows.get(c.filters[0][2] as string) ?? null : [...rows.values()] };
+        const r = c.payload as Record<string, unknown>;
+        if (rows.has(r.id as string)) return { error: { code: "23505", message: 'duplicate key value violates unique constraint "comments_pkey"' } };
+        if (r.parent_id && !rows.has(r.parent_id as string)) return { error: { code: "23503", message: 'insert on table "comments" violates foreign key constraint "comments_parent_id_fkey"' } };
+        rows.set(r.id as string, { ...r, created_at: "2026-12-30T10:00:00Z" });
+        if (lose) { lose = false; return { error: { message: "TypeError: Failed to fetch" } }; } // it arrived, its answer didn't
+        return { data: rows.get(r.id as string) };
+      });
+      return rows;
+    }
+    const told = (fake: ReturnType<typeof makeFake>) => fake.invokes.filter((i) => i.name === "notify").map((i) => i.body);
+
+    it("one written offline waits here, and is sent with the rest; only then are the others told and is it counted", async () => {
+      const fake = makeFake();
+      const rows = server(fake);
+      const { store: s, queue } = await loadStore(fake);
+      queue.setUser("user-a");
+      goOffline();
+      const c = await s.addComment(T, "@Bo I'm on it", "user-a", "Ada", ["user-b"], undefined, "Call the printer");
+      expect(c).toMatchObject({ waiting: true, body: "@Bo I'm on it", authorId: "user-a", authorName: "Ada" });
+      expect(s.waitingComments(T)).toEqual([c]);
+      expect(s.waitingComments(uuidN(2))).toEqual([]);
+      expect([rows.size, told(fake).length]).toEqual([0, 0]);
+      expect(localStorage.getItem("kanbo-offline-queue:user-a")).toContain("I'm on it");
+      goOnline();
+      expect(await s.flushQueue()).toBe(1);
+      expect([...rows.values()]).toEqual([expect.objectContaining({ id: c.id, task_id: T, user_id: "user-a", body: "@Bo I'm on it", mentions: ["user-b"] })]);
+      expect(s.waitingComments(T)).toEqual([]);
+      expect(told(fake)).toEqual([{ kind: "mention", taskId: T, taskTitle: "Call the printer", recipientIds: ["user-b"] }, { kind: "comment", taskId: T, taskTitle: "Call the printer" }]);
+      expect(updatesSent(fake)).toEqual([{ comments: 3 }]);
+    });
+
+    it("one that arrived though its answer was lost is there once, and told once", async () => {
+      const fake = makeFake();
+      const rows = server(fake, { loseFirstAnswer: true });
+      const { store: s, queue } = await loadStore(fake);
+      expect(await s.addComment(T, "Done", "user-a", "Ada")).toMatchObject({ waiting: true });
+      await s.flushQueue();
+      expect([rows.size, queue.size(), told(fake).length]).toEqual([1, 0, 1]);
+    });
+
+    it("on a task that was made offline too, it follows it under the id the task gets", async () => {
+      const fake = makeFake();
+      const rows = server(fake);
+      const { store: s, queue } = await loadStore(fake);
+      queue.setUser("user-a");
+      goOffline();
+      await s.createTask(mkTask("t-new-1"), "user-a");
+      const first = await s.addComment("t-new-1", "First", "user-a", "Ada");
+      await s.addComment("t-new-1", "And a reply", "user-a", "Ada", [], first.id);
+      goOnline();
+      await s.flushQueue();
+      const task = (fake.calls.find((c) => c.table === "tasks" && c.op === "upsert")!.payload as { id: string }).id;
+      expect(task).toMatch(/^[0-9a-f-]{36}$/);
+      expect([...rows.values()].map((r) => [r.task_id, r.body, r.parent_id])).toEqual([[task, "First", undefined], [task, "And a reply", first.id]]);
+    });
+
+    it("a reply to a comment that has gone stands on its own", async () => {
+      const fake = makeFake();
+      const rows = server(fake);
+      const { store: s } = await loadStore(fake);
+      const c = await s.addComment(T, "Agreed", "user-a", "Ada", [], uuidN(77));
+      expect(c.waiting).toBeUndefined();
+      expect([...rows.values()]).toEqual([expect.not.objectContaining({ parent_id: uuidN(77) })]);
+    });
+
+    it("isn't sent once it's thrown away, or its task is", async () => {
+      const fake = makeFake();
+      const rows = server(fake);
+      const { store: s, queue } = await loadStore(fake);
+      queue.setUser("user-a");
+      goOffline();
+      s.dropWaitingComment((await s.addComment(T, "Never mind", "user-a", "Ada")).id);
+      expect(queue.size()).toBe(0);
+      await s.createTask(mkTask("t-new-2"), "user-a");
+      await s.addComment("t-new-2", "On a task that goes", "user-a", "Ada");
+      await s.addComment(uuidN(3), "On one Kanbo knows", "user-a", "Ada");
+      await s.deleteTask("t-new-2");
+      await s.deleteTask(uuidN(3));
+      expect(queue.all().map((m) => m.kind)).toEqual(["delete"]);
+      goOnline();
+      await s.flushQueue();
+      expect(rows.size).toBe(0);
+    });
   });
 
   it("an offline unarchive or reopen still clears the field after a trip through storage", async () => {

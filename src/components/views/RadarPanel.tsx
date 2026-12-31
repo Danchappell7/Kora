@@ -164,7 +164,7 @@ export function RadarPanel({ risks, members, readOnly, onOpen, onNudge, onPatch,
                           return (
                             <NudgeFix key={key} label={f.label} variant={variant} who={who} taskTitle={title} initialText={text}
                               onSend={(body) => onNudge(focus?.id ?? r.taskIds[0], r.memberId!, body)}
-                              onSent={() => ack(r, i, `Nudged ${firstName(who)}`)} />
+                              onSent={(waits) => ack(r, i, waits ? `${firstName(who)} is nudged once you're back online` : `Nudged ${firstName(who)}`)} />
                           );
                         }
                         if (f.kind === "firm_date" && focus) {
@@ -208,7 +208,7 @@ type Variant = "primary" | "secondary" | "ghost";
 /** Nudge / Check in: an editable @mention, posted as a comment on the task. */
 function NudgeFix({ label, variant, who, taskTitle, initialText, onSend, onSent }: {
   label: string; variant: Variant; who: string; taskTitle: string; initialText: string;
-  onSend: (text: string) => Promise<unknown>; onSent: () => void;
+  onSend: (text: string) => Promise<unknown>; /** waits: it's kept here until there's a connection */ onSent: (waits: boolean) => void;
 }) {
   const btn = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -223,13 +223,13 @@ function NudgeFix({ label, variant, who, taskTitle, initialText, onSend, onSent 
     const body = text.trim();
     if (!body || busy) return;
     setBusy(true); setError(null);
-    let posted = false;
-    try { const out = await onSend(body); posted = out !== false && out !== null; } catch { posted = false; }
+    let posted = false, waits = false;
+    try { const out = await onSend(body); posted = out !== false && out !== null; waits = !!(out as { waiting?: boolean } | null | undefined)?.waiting; } catch { posted = false; }
     setBusy(false);
     if (!posted) { edited.current = true; setError("Couldn't send the nudge. Check your connection and try again."); return; }
     edited.current = false;
     setOpen(false);
-    onSent();
+    onSent(waits);
   };
   return (
     <>

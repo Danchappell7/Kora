@@ -36,7 +36,7 @@ describe("Kanbo can't be reached", () => {
     answers((how) => { how!.meanwhile!(copy()); return new Promise((r) => { answer = r; }); });
     open("/my-tasks");
     await main();
-    expect(screen.getByText(LINE)).toHaveTextContent("Changes to tasks are saved here and sent when you're back.");
+    expect(screen.getByText(LINE)).toHaveTextContent("Changes to tasks and your comments are saved here and sent when you're back.");
     await act(async () => { answer(full); });
     await waitFor(() => expect(screen.queryByText(LINE)).toBeNull());
   });

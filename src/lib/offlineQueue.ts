@@ -5,8 +5,8 @@
    reconnect. Reads work offline via the bootstrap snapshot cache in
    store.ts; this module is the write half of "true offline support".
 
-   Only TASK mutations are queued — they're ~95% of real offline
-   activity. Everything else still requires a connection and surfaces
+   Only task changes and comments on tasks are queued — they're ~95% of
+   real offline activity. Everything else still requires a connection and surfaces
    an honest error rather than silently pretending to save.
 
    Safety rules (shared office PCs, several tabs, flaky Wi-Fi):
@@ -24,7 +24,7 @@
      remove a due date). JSON drops undefined keys, so those keys are listed
      in `unset` on the stored op and put back when it's read.
    ============================================================ */
-import type { Task } from "../data/types";
+import type { Comment, Task } from "../data/types";
 
 /** failedSince: when the op first failed to replay (cleared once it syncs). */
 interface OpBase { id: string; ts: number; attempts?: number; failedSince?: number; userId: string }
@@ -34,7 +34,9 @@ export type QueuedMutation =
    *  without creating a duplicate, and a later delete knows what to remove. */
   | (OpBase & { kind: "create"; task: Task; serverId?: string })
   | (OpBase & { kind: "update"; taskId: string; patch: Partial<Task> })
-  | (OpBase & { kind: "delete"; taskId: string });
+  | (OpBase & { kind: "delete"; taskId: string })
+  /** The comment's id is its row's, so sending it twice makes one. title: the task's, for the notice to the others. */
+  | (OpBase & { kind: "comment"; taskId: string; comment: Comment; title: string });
 
 /** retryable: it failed on something that may clear up (a gateway error or
  *  timeout), not on the data itself, so it's worth another try later. */
@@ -69,7 +71,7 @@ const deadListeners = new Set<(items: DeadLetter[]) => void>();
 const opTaskId = (m: QueuedMutation) => (m.kind === "create" ? m.task.id : m.taskId);
 const isOp = (x: unknown): x is QueuedMutation =>
   !!x && typeof x === "object" && typeof (x as QueuedMutation).id === "string" &&
-  ["create", "update", "delete"].includes((x as QueuedMutation).kind);
+  ["create", "update", "delete", "comment"].includes((x as QueuedMutation).kind);
 
 function readList<T>(key: string): T[] {
   if (!storage) return [];
@@ -231,15 +233,21 @@ export const offlineQueue = {
     persist();
   },
 
+  enqueueComment(comment: Comment, title: string, userId: string) {
+    scopeTo(userId);
+    mem.push({ id: newOpId(), ts: Date.now(), kind: "comment", taskId: comment.taskId, comment, title, userId: userId || user || "" });
+    persist();
+  },
+
   enqueueDelete(taskId: string, userId?: string) {
     scopeTo(userId);
     const who = userId || user || "";
     supersedeDead(taskId, null);
-    // a delete supersedes any queued create/update for a task created offline.
+    // a delete supersedes any queued create/update/comment for a task created offline.
     // If its create was never sent, just drop its ops. If it may already have
     // reached the server (a send was attempted), still delete that row.
     const create = mem.find((m): m is Extract<QueuedMutation, { kind: "create" }> => m.kind === "create" && m.task.id === taskId);
-    mem = mem.filter((m) => !((m.kind === "update" || m.kind === "create") && opTaskId(m) === taskId));
+    mem = mem.filter((m) => m.kind === "delete" || opTaskId(m) !== taskId);
     if (!create) mem.push({ id: newOpId(), ts: Date.now(), kind: "delete", taskId, userId: who });
     else if (create.serverId || create.attempts) mem.push({ id: newOpId(), ts: Date.now(), kind: "delete", taskId: create.serverId ?? taskId, userId: who });
     persist();
@@ -317,9 +325,8 @@ export const offlineQueue = {
     if (clientId === serverId) return;
     refresh();
     mem.forEach((m) => {
-      if (m.kind === "update" && m.taskId === clientId) m.taskId = serverId;
-      else if (m.kind === "delete" && m.taskId === clientId) m.taskId = serverId;
-      else if (m.kind === "create" && m.task.id === clientId) m.task = { ...m.task, id: serverId };
+      if (m.kind !== "create") { if (m.taskId === clientId) m.taskId = serverId; }
+      else if (m.task.id === clientId) m.task = { ...m.task, id: serverId };
     });
     persist();
   },

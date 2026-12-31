@@ -163,7 +163,8 @@ describe("local data belongs to one account at a time", () => {
   it("parks this tab's edits when the session ends elsewhere, and restores them for the same person", async () => {
     const t = await freshTab();
     t.claimLocalData("user-a");
-    t.offlineQueue.enqueueUpdate("t1", { title: "offline" });
+    t.offlineQueue.enqueueUpdate("t1", { title: "offline" }, "user-a");
+    t.offlineQueue.enqueueComment({ id: "c1", taskId: "t1", authorId: "user-a", authorName: "Ada", body: "On it", createdAt: "2026-12-30T10:00:00Z" }, "Call the printer", "user-a");
     t.parkLocalData("user-a");
     expect(t.offlineQueue.size()).toBe(0);
     // parked twice (two tabs holding the same queued op) → still one copy
@@ -172,11 +173,12 @@ describe("local data belongs to one account at a time", () => {
     localStorage.setItem(t.QUEUE_KEY, JSON.stringify(op));
     const other = await freshTab();
     other.parkLocalData("user-a");
-    expect(JSON.parse(localStorage.getItem(t.STASH_PREFIX + "user-a") || "[]")).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem(t.STASH_PREFIX + "user-a") || "[]")).toHaveLength(2);
 
     const back = await freshTab();
     back.claimLocalData("user-a");
-    expect(back.offlineQueue.all().map((m) => m.kind)).toEqual(["update"]);
+    expect(back.offlineQueue.all().map((m) => m.kind)).toEqual(["update", "comment"]);
+    expect(back.offlineQueue.all()[1]).toMatchObject({ taskId: "t1", title: "Call the printer", userId: "user-a", comment: { id: "c1", body: "On it" } });
   });
 
   const CRM = { local: ["kanbo-crm-note:una:1", "kanbo-crm-drafts", "kanbo:crm-import:x:2:y"], tab: ["kanbo-crm-chat:ws:una", "kanbo.crm.view-drafts", "kanbo.crm.workflow-steps", "kanbo.crm.workflow-draft.1"] };

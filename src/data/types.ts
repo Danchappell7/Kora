@@ -431,6 +431,8 @@ export interface Comment {
   /* emoji -> list of user ids who reacted with it */
   reactions?: Record<string, string[]>;
   parentId?: string;   // set when this comment is a reply to another
+  /** written without a connection: it's on this device only, until it's sent */
+  waiting?: boolean;
 }
 
 export interface Attachment {
