@@ -1,0 +1,242 @@
+import Capacitor
+import Security
+import UIKit
+import UserNotifications
+
+/// Kanbo's notices on an iPhone, and what the buttons under them do while Kanbo is closed.
+/// What comes in is written by supabase/functions/_shared/phonepush.ts. What a button asks for is done by the function `device`
+/// (supabase/functions/_shared/device.ts), with a key of this phone's own that the page keeps here (src/lib/phoneNotices.ts).
+final class Notices: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = Notices()
+    private let center = UNUserNotificationCenter.current()
+
+    /// Before the phone has finished starting Kanbo: it can be a press on one of these that starts it.
+    func start() {
+        let done = UNNotificationAction(identifier: "done", title: "Done")
+        let hour = UNNotificationAction(identifier: "hour", title: "In 1 Hour")
+        let move = UNNotificationAction(identifier: "move", title: "Move to Tomorrow", options: .authenticationRequired)
+        let reply = UNTextInputNotificationAction(identifier: "reply", title: "Reply", options: .authenticationRequired, textInputButtonTitle: "Send", textInputPlaceholder: "Write a reply")
+        func kind(_ name: String, _ buttons: [UNNotificationAction], hidden: String = "Something new in your Inbox") -> UNNotificationCategory {
+            UNNotificationCategory(identifier: name, actions: buttons, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden)
+        }
+        center.delegate = self
+        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour])])
+    }
+
+    // MARK: May Kanbo show any?
+
+    /// "on", "off" (the person said no: only the phone's own settings change that) or "ask"
+    func state(_ tell: @escaping (String) -> Void) {
+        center.getNotificationSettings { now in
+            switch now.authorizationStatus {
+            case .notDetermined: tell("ask")
+            case .denied: tell("off")
+            default: tell("on")
+            }
+        }
+    }
+
+    func ask(_ tell: @escaping (String) -> Void) {
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { yes, _ in tell(yes ? "on" : "off") }
+    }
+
+    // MARK: This phone's address at Apple
+
+    private var waitingForAddress: [(String?, String?) -> Void] = []
+
+    /// Apple may give a new one at any time, so it's asked for each time Kanbo is opened.
+    func address(_ tell: @escaping (String?, String?) -> Void) {
+        DispatchQueue.main.async {
+            self.waitingForAddress.append(tell)
+            UIApplication.shared.registerForRemoteNotifications()
+            #if targetEnvironment(simulator)
+            self.got(address: Data(count: 32))   // (Apple brings a test phone nothing: app/ci/pretend.mjs does)
+            #endif
+        }
+    }
+
+    func got(address: Data) { answer(address.map { String(format: "%02x", $0) }.joined(), nil) }
+    func noAddress(_ why: Error) { answer(nil, why.localizedDescription) }
+    private func answer(_ address: String?, _ why: String?) {
+        let all = waitingForAddress
+        waitingForAddress = []
+        all.forEach { $0(address, why) }
+    }
+
+    // MARK: One comes in while Kanbo is open
+
+    /// Seen, not heard; and not at all when that task is on the screen.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notice: UNNotification, withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let task = notice.request.content.userInfo["task"] as? String ?? ""
+        show(!task.isEmpty && (page?()?.absoluteString.contains("task=\(task)") ?? false) ? [] : [.banner, .list, .badge])
+    }
+
+    /// The number on Kanbo's icon. With nothing unread any more, what was about the Inbox goes from the phone's list; what's due stays.
+    func unread(_ count: Int) {
+        center.setBadgeCount(count)
+        guard count == 0 else { return }
+        center.getDeliveredNotifications { all in
+            let read = all.map(\.request).filter {
+                guard let kind = $0.content.userInfo["kind"] as? String else { return false }
+                return kind != "due" && kind != "test"
+            }
+            self.center.removeDeliveredNotifications(withIdentifiers: read.map(\.identifier))
+        }
+    }
+
+    /// what the page shows now
+    var page: (() -> URL?)?
+
+    // MARK: Somebody presses
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive press: UNNotificationResponse, withCompletionHandler ended: @escaping () -> Void) {
+        let notice = press.notification.request, said = notice.content.userInfo
+        if press.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            open(said["url"] as? String ?? "/inbox")
+            return ended()
+        }
+        // for whoever is signed in here, and nobody before them
+        guard let task = said["task"] as? String, UUID(uuidString: task) != nil, let me = Me.kept, me.user == said["user"] as? String else { return ended() }
+        var wish = Wish(path: "/task/\(task)/", body: [:], title: notice.content.title, page: said["url"] as? String ?? "/", user: me.user)
+        var again: UNNotificationRequest?
+        switch press.actionIdentifier {
+        case "done": wish.path += "done"
+        case "hour":
+            wish.path += "again"
+            again = notice
+        case "move":
+            wish.path += "move"
+            wish.body = ["date": tomorrow()]
+        case "reply":
+            let words = ((press as? UNTextInputNotificationResponse)?.userText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if words.isEmpty { return ended() }
+            wish.path += "reply"
+            wish.body = ["body": words]
+            if let to = said["comment"] as? String { wish.body["to"] = to }
+        default: return ended()
+        }
+        let more = UIApplication.shared.beginBackgroundTask(withName: "A button on a notice")
+        send(wish, me) { went in
+            func over() {
+                ended()
+                UIApplication.shared.endBackgroundTask(more)
+            }
+            if went { return over() }
+            // without a connection the phone does "In 1 Hour" itself; anything else waits for Kanbo to be opened
+            if let again { return self.center.add(UNNotificationRequest(identifier: again.identifier, content: again.content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))) { _ in DispatchQueue.main.async(execute: over) } }
+            Waiting.add(wish)
+            self.say("wait", wish, "There's no connection. This is sent when you next open Kanbo.", over)
+        }
+    }
+
+    /// The same way a link takes (App.swift). Capacitor holds it until the page can hear it.
+    private func open(_ path: String) {
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), let page = URL(string: "https://www.kanbo.co.uk" + path) else { return }
+        SceneDelegateProxy.shared.handle(openURL: page)
+    }
+
+    private func tomorrow() -> String {
+        let day = DateFormatter()
+        day.calendar = Calendar(identifier: .gregorian)
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        return day.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date())
+    }
+
+    // MARK: Asking Kanbo for it
+
+    /// true: Kanbo has answered (and if it was a no, the person has been told). false: nobody there, or not now.
+    private func send(_ wish: Wish, _ me: Me, _ ended: @escaping (Bool) -> Void) {
+        guard let url = URL(string: me.api + wish.path) else { return ended(true) }
+        var ask = URLRequest(url: url, timeoutInterval: 20)
+        ask.httpMethod = "POST"
+        ask.setValue("Bearer " + me.key, forHTTPHeaderField: "Authorization")
+        ask.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        ask.setValue(wish.id, forHTTPHeaderField: "Idempotency-Key")   // sent twice, done once
+        ask.httpBody = try? JSONSerialization.data(withJSONObject: wish.body)
+        URLSession.shared.dataTask(with: ask) { data, answer, _ in
+            DispatchQueue.main.async {
+                let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
+                if (200..<300).contains(status) { return ended(true) }
+                if status == 0 || status == 429 || status >= 500 { return ended(false) }
+                let why = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["message"] as? String
+                self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? why ?? "That didn't work. Open Kanbo to try again.") { ended(true) }
+            }
+        }.resume()
+    }
+
+    /// Written on this phone, for this phone: nothing of it goes anywhere.
+    private func say(_ what: String, _ wish: Wish, _ words: String, _ ended: @escaping () -> Void) {
+        let notice = UNMutableNotificationContent()
+        notice.title = wish.title
+        notice.body = words
+        notice.userInfo = ["url": wish.page, "user": wish.user]
+        center.add(UNNotificationRequest(identifier: "\(what)-\(wish.id)", content: notice, trigger: nil)) { _ in DispatchQueue.main.async(execute: ended) }
+    }
+
+    /// Kanbo is open again: what's waiting goes, in the order it was pressed. Each stays kept until Kanbo has answered.
+    func sendWaiting() {
+        guard !sending, let me = Me.kept else { return }
+        sending = true
+        func next() {
+            guard let wish = Waiting.all.first(where: { $0.user == me.user }) else { return sending = false }
+            send(wish, me) { [self] went in
+                if !went { return sending = false }
+                Waiting.remove(wish)
+                center.removeDeliveredNotifications(withIdentifiers: ["wait-\(wish.id)"])
+                next()
+            }
+        }
+        next()
+    }
+    private var sending = false
+
+    /// Signed out: nothing here is for the next person.
+    func leave() {
+        Waiting.keep([])
+        center.removeAllDeliveredNotifications()
+        center.removeAllPendingNotificationRequests()
+        center.setBadgeCount(0)
+        DispatchQueue.main.async { UIApplication.shared.unregisterForRemoteNotifications() }
+    }
+}
+
+/// Who's signed in on this phone, and its own key: {"key":"kanbo_dk_…","user":"<id>","api":"https://…/functions/v1/device"}, kept by the page.
+struct Me: Decodable {
+    let key: String, user: String, api: String
+    static var kept: Me? {
+        var found: CFTypeRef?
+        let asked: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "uk.co.kanbo.app.kept", kSecAttrAccount: "kanbo-phone", kSecReturnData: true]
+        guard SecItemCopyMatching(asked as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
+        return try? JSONDecoder().decode(Me.self, from: data)
+    }
+}
+
+/// Something pressed: which way it goes, and what to say if it can't.
+struct Wish: Codable {
+    var id = UUID().uuidString
+    var path: String, body: [String: String]
+    let title: String, page: String, user: String
+}
+
+/// What was pressed without a connection. It can hold a reply, so it's a file that's shut until the phone has been unlocked once, and never in a backup.
+enum Waiting {
+    private static var file: URL? {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        if let folder { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        return folder?.appendingPathComponent("waiting.json")
+    }
+    static var all: [Wish] { file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Wish].self, from: $0) } ?? [] }
+
+    static func add(_ wish: Wish) { keep(all + [wish]) }
+    static func remove(_ wish: Wish) { keep(all.filter { $0.id != wish.id }) }
+    static func keep(_ wishes: [Wish]) {
+        guard var file else { return }
+        if wishes.isEmpty { return (try? FileManager.default.removeItem(at: file)) ?? () }
+        guard let data = try? JSONEncoder().encode(wishes) else { return }
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var out = URLResourceValues()
+        out.isExcludedFromBackup = true
+        try? file.setResourceValues(out)
+    }
+}

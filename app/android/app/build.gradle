@@ -32,6 +32,9 @@ dependencies {
     implementation "androidx.browser:browser:$androidxBrowserVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // notices: what Google brings, and what a button under one asks for, sent when there's a connection
+    implementation "androidx.work:work-runtime:$androidxWorkVersion"
+    implementation "com.google.firebase:firebase-messaging:$firebaseMessagingVersion"
     implementation project(':capacitor-android')
 }
 

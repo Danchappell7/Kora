@@ -39,7 +39,7 @@ if [ -n "$in" ]; then
   rm -rf "$signs/public"; cp -R "$in" "$signs/public"; cp "$app"/public/cordova*.js "$signs/public/" 2> /dev/null
   plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$signs/Info.plist"   # (it has no https)
   codesign -f -s - --preserve-metadata=entitlements,flags "$signs"
-  LASTS=60 node "$(dirname "$0")/pretend.mjs" 9977 "$out/iphone-signin-service.txt" "$out/away" & service=$!
+  IPHONE=$u LASTS=60 node "$(dirname "$0")/pretend.mjs" 9977 "$out/iphone-signin-service.txt" "$(cd "$out" && pwd)/away" & service=$!
   xcrun simctl uninstall "$u" "$id"; xcrun simctl install "$u" "$signs"
   TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test-without-building -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testSignIn 2>&1 | tail -60 > "$out/iphone-signin-build.txt"
   xcrun simctl spawn "$u" log show --last 5m --style compact --predicate 'process == "App"' 2> /dev/null | grep -aE "⚡|rror|CAP|Kanbo|ATS|Keychain" | tail -200 > "$out/iphone-log-signin.txt"

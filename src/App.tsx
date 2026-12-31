@@ -20,6 +20,7 @@ import { crmLeftAt, inboxSeen } from "./lib/appBar";
 import { useBackCloses } from "./lib/backCloses";
 import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
 import { isNative, keysForField, leaveFor } from "./lib/native";
+import { onIcon } from "./lib/phoneNotices";
 import type { ImportRow } from "./components/ImportTasksModal";
 import { TAG_COLORS, resolveTagId } from "./lib/tags";
 import { TodayView } from "./components/views/TodayView";
@@ -1021,10 +1022,11 @@ export default function App() {
     return true;
   }, [mergeServerTasks, applyProjects, applyTags, noteSchemaBehind, refreshApprovalSummaries, refreshMyApprovals]);
 
+  const feedReadRef = useRef(false);
   /** After the lists: the Inbox, and once, their plan. */
   const readRest = async (seq: number, here: () => boolean) => {
     const feed = await store.listActivity();
-    if (here() && seq >= appliedSeqRef.current) setActivity(mergeReadState(feed));
+    if (here() && seq >= appliedSeqRef.current) { feedReadRef.current = true; setActivity(mergeReadState(feed)); }
     if (planReadRef.current) return;
     const subn = await store.getSubscription();
     if (here()) { setSubscription(subn); planReadRef.current = true; }
@@ -4622,6 +4624,9 @@ export default function App() {
   useEffect(() => {
     document.title = shellShown ? `${inboxNew > 0 ? `(${inboxNew}) ` : ""}${pageTitle} · Kanbo` : baseTitleRef.current;
   }, [shellShown, pageTitle, inboxNew]);
+  // the app: the number on its icon, for every team and its CRM
+  const unreadAll = biz.unread + Object.values(crms).reduce((n, c) => n + (c?.unread ?? 0), 0);
+  useEffect(() => { if (feedReadRef.current) onIcon(unreadAll); }, [unreadAll, activity]);
   // Screen readers hear where you've gone: a new page (a place, or another project) is
   // announced by name. A tab switch isn't: the tab you pressed already says so.
   const [announced, setAnnounced] = useState("");
@@ -5326,7 +5331,7 @@ export default function App() {
       onDropTasksOnProject={activeReadOnly ? undefined : dropOnProject} onDropTasksOnToday={activeReadOnly ? undefined : dropOnToday} viewOnlyProjects={viewOnlyProjects}
       help={(
         <Suspense fallback={null}>
-          <HelpMenu onStartTour={() => startTourNow()} onOpenShortcuts={() => openSettings("shortcuts")}
+          <HelpMenu onStartTour={() => startTourNow()} onOpenShortcuts={isNative() ? undefined : () => openSettings("shortcuts")}
             // guests can't make projects; the sample lives in Personal
             sample={activeReadOnly && workspace !== null ? null : { exists: !!onboarding.sample, busy: sampleBusy, onCreate: trySample, onRemove: removeSample }}
             setup={setupDismissedEarly ? { ...setupProgress, onShow: () => { changeOnboarding(dismissSetupChecklist(onboarding, false)); setRoute({ view: "plan" }); } } : null} />
@@ -5334,7 +5339,7 @@ export default function App() {
       )}
       myRole={myRole} guardRoute={false}
       theme={resolvedTheme} onToggleTheme={flipTheme} teamBadge={!personal && !activeReadOnly && signalRisks > 0 ? signalRisks : undefined}
-      onOpenSearch={() => openPalette()} onOpenShortcuts={() => openSettings("shortcuts")} />
+      onOpenSearch={() => openPalette()} onOpenShortcuts={isNative() ? undefined : () => openSettings("shortcuts")} />
   );
 
   return (

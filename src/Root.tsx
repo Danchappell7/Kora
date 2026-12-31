@@ -24,6 +24,7 @@ import { emailConfirmTokenFromUrl, rememberEmailConfirm } from "./lib/emailInKan
 import { rememberSettingsLink } from "./lib/settingsLink";
 import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
 import { keepZone } from "./lib/deviceZone";
+import { keepPhone } from "./lib/phoneNotices";
 import { endAsk, keepSafety, useSafety, useSafetyAsk } from "./lib/safety";
 import { prefetchWhenIdle } from "./lib/lazyLoad";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -60,6 +61,7 @@ function SafetyOf({ uid }: { uid: string | null }) {
 function Zone() {
   const { user } = useAuth(), uid = user?.id ?? null;
   useEffect(() => keepZone(uid), [uid]);
+  useEffect(() => keepPhone(uid), [uid]);
   return null;
 }
 

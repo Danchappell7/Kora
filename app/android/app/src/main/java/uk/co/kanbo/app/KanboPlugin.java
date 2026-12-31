@@ -1,31 +1,28 @@
 package uk.co.kanbo.app;
 
-import android.content.Context;
+import android.Manifest;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
-import android.util.Base64;
+import android.os.Build;
+import android.provider.Settings;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.browser.auth.AuthTabIntent;
+import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.nio.charset.StandardCharsets;
-import java.security.KeyStore;
-import java.util.Arrays;
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 /** What Kanbo asks of an Android phone that Capacitor's own plugins don't do. The page's side is src/lib/native.ts, the iPhone's is KanboPlugin.swift. */
-@CapacitorPlugin(name = "Kanbo")
+@CapacitorPlugin(name = "Kanbo", permissions = @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notices"))
 public class KanboPlugin extends Plugin {
 
     /* ---------------- signing in ---------------- */
@@ -84,40 +81,79 @@ public class KanboPlugin extends Plugin {
         });
     }
 
-    /* ---------------- kept on this phone, and only this one ---------------- */
+    /* ---------------- notices (Notices.java draws them, Press.java does what their buttons ask for) ---------------- */
 
-    private static final String KEYS = "AndroidKeyStore", LOCK = "AES/GCM/NoPadding";
-
-    private SharedPreferences shelf() {
-        return getContext().getSharedPreferences("kept", Context.MODE_PRIVATE);
+    /** May Kanbo show any: "on", "off" or "ask". With ask: true the phone asks the person first, if it hasn't yet. */
+    @PluginMethod
+    public void notices(PluginCall call) {
+        if ("ask".equals(allowed()) && Boolean.TRUE.equals(call.getBoolean("ask", false))) requestPermissionForAlias("notices", call, "answered");
+        else answered(call);
     }
 
-    /** Made on this phone, by its own chip where it has one, and never leaves it. */
-    private SecretKey key() throws Exception {
-        KeyStore keys = KeyStore.getInstance(KEYS);
-        keys.load(null);
-        SecretKey key = (SecretKey) keys.getKey("kept", null);
-        if (key != null) return key;
-        KeyGenerator maker = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYS);
-        maker.init(
-            new KeyGenParameterSpec.Builder("kept", KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build()
-        );
-        return maker.generateKey();
+    @PermissionCallback
+    private void answered(PluginCall call) {
+        call.resolve(new JSObject().put("state", allowed()));
     }
+
+    private String allowed() {
+        if (NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) return "on";
+        if (Build.VERSION.SDK_INT < 33) return "off";
+        PermissionState now = getPermissionState("notices");
+        return now == PermissionState.PROMPT || now == PermissionState.PROMPT_WITH_RATIONALE ? "ask" : "off";
+    }
+
+    /** Where Google finds this phone. Without Google's services, or before Kanbo's own values are in the app, nowhere. */
+    @PluginMethod
+    public void address(PluginCall call) {
+        try {
+            FirebaseMessaging.getInstance()
+                .getToken()
+                .addOnCompleteListener((asked) -> {
+                    if (asked.isSuccessful() && asked.getResult() != null) call.resolve(new JSObject().put("handle", asked.getResult()).put("kind", "fcm").put("env", "production"));
+                    else call.reject("Google gave no address");
+                });
+        } catch (RuntimeException notHere) {
+            // (Google brings a test phone nothing: app/ci/touch-android.mjs does)
+            boolean test = (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            if (test) call.resolve(new JSObject().put("handle", "a-test-phone").put("kind", "fcm").put("env", "production"));
+            else call.reject("Google's messages aren't set up in this app");
+        }
+    }
+
+    /** How much is unread. The number on an icon is Android's own: how many notices there are. */
+    @PluginMethod
+    public void unread(PluginCall call) {
+        Integer count = call.getInt("count", 0);
+        if (count != null && count == 0) Notices.read(getContext());
+        call.resolve();
+    }
+
+    /** Somebody signs out: nothing of theirs stays on the screen, or is sent later. */
+    @PluginMethod
+    public void leave(PluginCall call) {
+        NotificationManagerCompat.from(getContext()).cancelAll();
+        Press.forget(getContext());
+        try {
+            FirebaseMessaging.getInstance().deleteToken();
+        } catch (RuntimeException notHere) {
+            // there was none
+        }
+        call.resolve();
+    }
+
+    /** The phone's own page about Kanbo's notices. */
+    @PluginMethod
+    public void noticeSettings(PluginCall call) {
+        getActivity().startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()));
+        call.resolve();
+    }
+
+    /* ---------------- kept on this phone, and only this one (Kept.java) ---------------- */
 
     @PluginMethod
     public void keep(PluginCall call) {
         try {
-            Cipher lock = Cipher.getInstance(LOCK);
-            lock.init(Cipher.ENCRYPT_MODE, key());
-            byte[] start = lock.getIV(), hidden = lock.doFinal(call.getString("value", "").getBytes(StandardCharsets.UTF_8));
-            byte[] both = Arrays.copyOf(start, start.length + hidden.length);
-            System.arraycopy(hidden, 0, both, start.length, hidden.length);
-            shelf().edit().putString(call.getString("key", ""), Base64.encodeToString(both, Base64.NO_WRAP)).commit();
+            new Kept(getContext()).put(call.getString("key", ""), call.getString("value", ""));
             call.resolve();
         } catch (Exception e) {
             call.reject("The phone couldn't keep it", e);
@@ -126,25 +162,13 @@ public class KanboPlugin extends Plugin {
 
     @PluginMethod
     public void kept(PluginCall call) {
-        JSObject answer = new JSObject();
-        String key = call.getString("key", ""), hidden = shelf().getString(key, null);
-        if (hidden != null) {
-            try {
-                byte[] both = Base64.decode(hidden, Base64.NO_WRAP);
-                Cipher lock = Cipher.getInstance(LOCK);
-                lock.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, both, 0, 12));
-                answer.put("value", new String(lock.doFinal(both, 12, both.length - 12), StandardCharsets.UTF_8));
-            } catch (Exception lost) {
-                // the phone has lost its key (it happens after some resets): as if nothing was kept, and the person signs in again
-                shelf().edit().remove(key).commit();
-            }
-        }
-        call.resolve(answer);
+        String value = new Kept(getContext()).get(call.getString("key", ""));
+        call.resolve(value == null ? new JSObject() : new JSObject().put("value", value));
     }
 
     @PluginMethod
     public void forget(PluginCall call) {
-        shelf().edit().remove(call.getString("key", "")).commit();
+        new Kept(getContext()).drop(call.getString("key", ""));
         call.resolve();
     }
 }

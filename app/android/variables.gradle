@@ -9,6 +9,8 @@ ext {
     androidxCoreVersion = '1.19.1'
     androidxFragmentVersion = '1.9.1'
     coreSplashScreenVersion = '1.2.0'
+    androidxWorkVersion = '2.12.0'
+    firebaseMessagingVersion = '26.0.3'
     androidxWebkitVersion = '1.17.1'
     androidxWindowVersion = '1.5.1'
     junitVersion = '4.13.2'

@@ -34,6 +34,15 @@
 
         </activity>
 
+        <!-- notices: what Google brings, and a press on a button under one. No address at Google until somebody switches notifications on -->
+        <service android:name=".Messages" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".Press" android:exported="false" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -50,4 +59,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- without it the page is told there is always a connection -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- asked for when somebody switches notifications on in Kanbo's settings, never before -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

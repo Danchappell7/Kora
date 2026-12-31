@@ -80,7 +80,7 @@ final class Touch: XCTestCase {
     func type(_ words: String) { app.typeText(words); sleep(1); say("type \"\(words)\"  ->  \(see())") }
     /// A long press on Kanbo's icon, and one of the things it offers.
     func fromIcon(_ what: String, _ name: String) {
-        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard"), icon = home.icons["Kanbo"].firstMatch
+        let icon = home.icons["Kanbo"].firstMatch
         XCUIDevice.shared.press(.home); sleep(2)
         for _ in 1...3 where !(icon.exists && icon.isHittable) { home.swipeLeft(); sleep(2) }
         guard icon.exists, icon.isHittable else { say("KANBO'S ICON ISN'T THERE"); photo(name); return }
@@ -88,6 +88,58 @@ final class Touch: XCTestCase {
         guard there else { say("THE ICON DOESN'T OFFER: \(what)"); XCUIDevice.shared.press(.home); return }
         line.tap(); _ = app.wait(for: .runningForeground, timeout: 40)
     }
+    // MARK: Notices
+
+    let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    /// Something of the phone's own that says this.
+    func shown(_ words: String) -> XCUIElement { home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+    /// Apple brings a test phone nothing. pretend.mjs sees this file, and hands what Kanbo's server would send to Apple's own tool. True once it's on the screen.
+    func comes(_ buttons: String, says words: String, _ name: String) -> Bool {
+        try? "\(buttons)|Order the new sign".write(toFile: out + "/notice", atomically: true, encoding: .utf8)
+        let there = shown(words).waitForExistence(timeout: 25)
+        photo(name); say(there ? "a notice: \(shown(words).label.prefix(120))" : "NO NOTICE THAT SAYS: \(words)")
+        return there
+    }
+    /// Pressed for a while, it shows its buttons. One that has gone from the top by then is in the phone's list, which comes down from the edge.
+    func buttons(of words: String, _ name: String) -> Bool {
+        for i in 1...3 {
+            let notice = shown(words)
+            if notice.exists, notice.isHittable { notice.press(forDuration: 1.3) }
+            if home.buttons["In 1 Hour"].firstMatch.waitForExistence(timeout: 4) { sleep(1); photo(name); return true }
+            say("(no buttons yet: \(i))")
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))); sleep(2); photo("\(name)-list-\(i)")
+        }
+        say("THE NOTICE HAS NO BUTTONS"); return false
+    }
+    /// What the phone has asked Kanbo for with its own key, as the pretend service noted it.
+    func asked() -> String {
+        let lines = ((try? String(contentsOfFile: out + "/iphone-signin-service.txt", encoding: .utf8)) ?? "").components(separatedBy: "\n").filter { $0.contains("the phone asks") }
+        return lines.isEmpty ? "nothing" : lines.map { $0.components(separatedBy: "asks: ").last ?? $0 }.joined(separator: "  |  ")
+    }
+    /// Switched on in Settings, as a person does. Then one comes in while Kanbo is away, and another, and their buttons are pressed.
+    func notices() {
+        tap("Open menu"); tap("=Settings", wait: 3); tap("Notifications", wait: 3); tap("Push notifications on this device", wait: 1)
+        let yes = home.buttons["Allow"].firstMatch
+        if yes.waitForExistence(timeout: 15) { photo("in-12-asks"); yes.tap(); sleep(5) } else { say("THE PHONE DIDN'T ASK") }
+        say("notifications are \(says("Kanbo can reach this device") ? "on" : "NOT ON")"); photo("in-12-on")
+        XCUIDevice.shared.press(.home); sleep(2)
+        if comes("due", says: "Due now", "in-13-notice"), buttons(of: "Due now", "in-13-buttons") {
+            home.buttons["Done"].firstMatch.tap(); sleep(8); say("Done, on a notice  ->  asked: \(asked())")
+        }
+        XCUIDevice.shared.press(.home); sleep(2)
+        if comes("talk", says: "mentioned you", "in-14-notice"), buttons(of: "mentioned you", "in-14-buttons") {
+            home.buttons["Reply"].firstMatch.tap(); sleep(3)
+            if home.keyboards.firstMatch.waitForExistence(timeout: 8) { home.typeText("The large one"); sleep(1) } else { say("NO KEYBOARD FOR THE REPLY") }
+            photo("in-14-reply"); home.buttons["Send"].firstMatch.tap(); sleep(8); say("a reply  ->  asked: \(asked())")
+        }
+        XCUIDevice.shared.press(.home); sleep(2)
+        if comes("given", says: "assigned you a task", "in-15-notice") {
+            let notice = shown("assigned you a task"); if notice.exists, notice.isHittable { notice.tap() } else { say("(it had gone from the top)") }
+            say("a press on one opens Kanbo: \(app.wait(for: .runningForeground, timeout: 15))"); sleep(4); say("on  \(see())"); photo("in-15-open")
+        }
+        if app.state != .runningForeground { app.activate(); sleep(3) }
+    }
+
     /// The window for a new task, with the keyboard up.
     func newTask() -> String { [thing("Add and keep going").waitForExistence(timeout: 40) ? "its window is there" : "NO WINDOW", app.keyboards.firstMatch.waitForExistence(timeout: 5) ? "with the keyboard" : "NO KEYBOARD"].joined(separator: ", ") + "  ->  \(see())" }
 
@@ -141,6 +193,7 @@ final class Touch: XCTestCase {
         tap("Order the new sign"); say("its comment: \(talk())"); photo("in-11-comment")
         // a teammate's comment is reported (0064): the pretend service notes what arrived
         app.swipeUp(); sleep(1); tap("Report Leo Grant’s comment"); tap("Rude, hateful or bullying"); photo("in-11-report"); tap("Send report"); say("a report: \(says("isn't told") ? "it says thank you" : "NO THANK YOU")"); photo("in-11-reported"); tap("=Done"); swipeBack()
+        notices()
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")

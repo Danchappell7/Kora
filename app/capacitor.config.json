@@ -10,6 +10,6 @@
     "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 6000, "launchFadeOutDuration": 200, "backgroundColor": "#ffffff", "showSpinner": false },
     "Keyboard": { "resize": "none" }
   },
-  "ios": { "allowsLinkPreview": false },
+  "ios": { "allowsLinkPreview": false, "handleApplicationNotifications": false },
   "experimental": { "ios": {"spm": {"swiftToolsVersion": "6.0"}} }
 }

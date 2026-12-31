@@ -3,7 +3,8 @@
 //   node app/ci/pretend.mjs <port> <log file> [a file: while it's there, nobody answers, as with no signal]
 // With LASTS=60 a sign-in lasts a minute instead of an hour, so every time the app is opened it has run out.
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 const [port = "9977", log = "/dev/stdout", away] = process.argv.slice(2), lasts = +(process.env.LASTS ?? 3600), start = Date.now(), APP = "uk.co.kanbo.app://open";
@@ -31,6 +32,28 @@ const CRM = {
     r.values = { ...r.values, ...values }; r.updated_at = new Date().toISOString(); say(`the CRM kept a change to ${r.name}`); return r;
   }) }),
 };
+/** This phone, as Kanbo's server knows it (0065): its row, and the key it uses while Kanbo is closed. */
+const PHONE = "0a0a0a0a-0000-4000-8000-0000000000d1", KEY = `kanbo_dk_${"p".repeat(43)}`;
+Object.assign(CRM, { save_my_zone: () => true, app_device_key: () => KEY, remove_app_device: () => { say("this phone is taken off"); return null; },
+  save_app_device: (o) => { say(`this phone: ${o.p_platform}, ${o.p_name}, ${o.p_handle ? "with an address" : "no address"}${o.p_details ? "" : ", no names"}`); return PHONE; } });
+/** What its widget and the buttons on its notices ask for (supabase/functions/device). */
+function device(q, at, body, answer) {
+  if (q.headers.authorization !== `Bearer ${KEY}`) { say(`the phone asks ${at} WITHOUT ITS KEY`); return answer(401, { error: "signed_out", message: "Open Kanbo to sign in again." }); }
+  say(`the phone asks: ${q.method} ${at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, "…")}${body && Object.keys(body).length ? ` ${JSON.stringify({ ...body, to: undefined })}` : ""}${q.method === "POST" && !q.headers["idempotency-key"] ? "  <- NO KEY TO TELL IT TWICE" : ""}`);
+  const task = tables.tasks?.find((t) => at.includes(t.id));
+  if (!task) return answer(404, { error: "gone", message: "That task isn't there any more." });
+  if (at.endsWith("/done")) { task.status = "done"; task.completed_at = new Date().toISOString(); }
+  if (at.endsWith("/move")) task.due_date = body?.date;
+  if (at.endsWith("/reply")) (tables.comments ??= []).push({ id: randomUUID(), task_id: task.id, user_id: ada.id, author_name: "Ada Park", body: body?.body, mentions: [], created_at: new Date().toISOString() });
+  answer(at.endsWith("/reply") ? 201 : 200, { id: task.id, title: task.title, date: task.due_date ?? null, time: null });
+}
+/** A notice for Ada's phone, with everything Kanbo's server sends (phonepush.ts). `buttons`: due, talk or given. */
+function noticeFor(buttons, title) {
+  const task = tables.tasks?.find((t) => t.title === title) ?? tables.tasks?.at(-1) ?? { id: randomUUID(), title: "Order more chairs" };
+  const words = buttons === "due" ? [task.title, "Due now"] : buttons === "talk" ? ["Leo Grant mentioned you", task.title] : ["Leo Grant assigned you a task", task.title];
+  return { title: words[0], body: words[1], url: `/?task=${task.id}`, user: ada.id, kind: buttons === "due" ? "due" : buttons === "talk" ? "mention" : "assigned", task: task.id, tag: `${buttons}:${task.id}`, count: "3", channel: buttons === "due" ? "today" : buttons === "talk" ? "people" : "tasks", buttons, ...(buttons === "talk" ? { comment: tables.comments?.at(0)?.id } : {}) };
+}
+
 // (as at Supabase: the one before still works until its successor has been used, or an app closed halfway would be signed out)
 const codes = new Map(), refresh = new Map();
 
@@ -106,6 +129,10 @@ const server = createServer(async (q, r) => {
   if (at === "/auth/v1/user") return answer(200, ada);
   if (at === "/auth/v1/logout") { say("signed out"); refresh.clear(); return answer(204); }
   if (at.startsWith("/rest/v1/")) { if (at.endsWith("/profiles") && q.method === "GET") say(`Ada's profile asked for, ${/nobody$/.test(q.headers.authorization ?? "") ? "signed in" : "NOT signed in"}`); return rest(q, url, body, answer); }
+  if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
+  if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
+  // what Kanbo's server would send this phone: Android's test hands it over itself
+  if (at === "/notice") return answer(200, noticeFor(url.searchParams.get("buttons") ?? "due", url.searchParams.get("title")));
   if (at === "/said") { say(raw); return answer(200, {}); }
   answer(404, { message: "nothing here" });
 });
@@ -116,4 +143,13 @@ if (away) setInterval(() => {
   if (existsSync(away) === gone) return;
   gone = !gone; say(gone ? `nobody answers from here on (sign-ins renewed so far: ${renewed})` : "it answers again");
   if (gone) { server.close(); server.closeAllConnections(); } else server.listen(+port);
+}, 200);
+// the iPhone's test asks for a notice with a file, "due|Order the new sign", and Apple's own tool brings it to that phone
+const wanted = away && process.env.IPHONE ? new URL("notice", `file://${away}`) : null;
+if (wanted) setInterval(() => {
+  if (!existsSync(wanted)) return;
+  const [kind, about] = readFileSync(wanted, "utf8").split("|"); rmSync(wanted, { force: true }); if (!about) return;
+  const { title, body, count, buttons, tag, channel: _, ...rest } = noticeFor(kind, about.trim());
+  execFile("xcrun", ["simctl", "push", process.env.IPHONE, "uk.co.kanbo.app", "-"], (no) => say(no ? `THE NOTICE COULDN'T BE BROUGHT: ${no.message.slice(0, 200)}` : `a notice came in: ${title}`))
+    .stdin.end(JSON.stringify({ aps: { alert: { title, body }, badge: +count, sound: "default", "thread-id": tag, category: buttons }, ...rest }));
 }, 200);

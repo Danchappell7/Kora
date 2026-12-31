@@ -1392,7 +1392,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
   /* a menu opens over a message that's still up, never under it */
   body:has([data-kpop]) .ktoasts { z-index: 1099; }
 }
-@media (hover: none), (pointer: coarse) { .ktoast .kkbd, .kbtn .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
+@media (hover: none), (pointer: coarse) { .ktoast .kkbd, .kbtn .kkbd, .kmenu-item > .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
 
 /* ---- forced colours (Windows high contrast) ----
    Backgrounds and shadows are taken away there, and a switch, the chosen half of a segmented control, the tab

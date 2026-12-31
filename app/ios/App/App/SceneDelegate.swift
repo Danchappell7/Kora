@@ -9,6 +9,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let asked = connectionOptions.shortcutItem { open(asked) }
     }
 
+    /// What was pressed on a notice while there was no connection.
+    func sceneDidBecomeActive(_ scene: UIScene) { Notices.shared.sendWaiting() }
+
     /// …or it was.
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
         completionHandler(open(shortcutItem))

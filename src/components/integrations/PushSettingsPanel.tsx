@@ -19,6 +19,8 @@ import {
   deniedMessage, disablePush, enablePush, isPushDemo, isPushOnHere, onPushChange, pushAvailability, pushPrefKey,
   PUSH_KINDS, sendTestPush, unsupportedMessage,
 } from "../../lib/push";
+import { isNative } from "../../lib/native";
+import { phonePush } from "../../lib/phoneNotices";
 import { timedReminders } from "../../lib/deviceZone";
 import { dueLeadOf } from "../../../supabase/functions/_shared/notifyTiming.ts";
 import type { NotifyPrefs, PushAvailability } from "../../data/types";
@@ -35,13 +37,16 @@ const DUE_AT: { value: string; label: string }[] = [
   { value: "0", label: "At the time" }, { value: "10", label: "10 minutes before" }, { value: "30", label: "30 minutes before" }, { value: "60", label: "1 hour before" }, { value: "off", label: "Don't remind me" },
 ];
 
+/** A browser's notifications (lib/push), or in the phone app the phone's own (lib/phoneNotices). */
+const web = { availability: pushAvailability, isOnHere: isPushOnHere, onChange: onPushChange, enable: enablePush, disable: disablePush, test: sendTestPush, denied: deniedMessage, unsupported: unsupportedMessage };
+
 type Busy = "check" | "enable" | "disable" | "test" | null;
 interface Msg { tone: "signal" | "ok" | "neutral"; text: string }
 
 export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettingsPanelProps) {
-  const demo = isPushDemo();
+  const app = isNative(), way = app ? phonePush : web, demo = !app && isPushDemo();
   const toast = useOptionalToast();
-  const [avail, setAvail] = useState<PushAvailability>(() => pushAvailability());
+  const [avail, setAvail] = useState<PushAvailability>(() => way.availability());
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState<Busy>("check");
   const [msg, setMsg] = useState<Msg | null>(null);
@@ -53,22 +58,24 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
   const [timed, setTimed] = useState(demo);
   const offered = demo || avail !== "unconfigured";
   useEffect(() => { let here = true; if (offered) void timedReminders().then((y) => { if (here) setTimed(y); }); return () => { here = false; }; }, [offered]);
+  // the app: do its notices show names and titles, or only that there's something?
+  const [names, setNames] = useState(true);
   const setBusyBoth = (b: Busy) => { busyRef.current = b; setBusy(b); };
 
   /** re-read the browser's state (permission, subscription) */
   const refresh = useCallback(async () => {
-    const a = pushAvailability();
-    const isOn = await isPushOnHere();
+    const isOn = await way.isOnHere(), shown = app ? await phonePush.details() : true;
     if (!alive.current) return;
-    setAvail(a);
+    setAvail(way.availability());
     setOn(isOn);
+    setNames(shown);
     if (busyRef.current === "check") setBusyBoth(null);
-  }, []);
+  }, [way, app]);
 
   useEffect(() => {
     alive.current = true;
     void refresh();
-    const off = onPushChange(() => { void refresh(); });
+    const off = way.onChange(() => { void refresh(); });
     // back from the browser's site settings, or a permission changed under us
     const onVis = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("visibilitychange", onVis);
@@ -84,7 +91,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
       document.removeEventListener("visibilitychange", onVis);
       perm?.removeEventListener?.("change", onPerm);
     };
-  }, [refresh]);
+  }, [refresh, way]);
 
   if (!demo && avail === "unconfigured") return null;
 
@@ -95,7 +102,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
     say(null);
     if (on) {
       setBusyBoth("disable");
-      await disablePush();
+      await way.disable();
       if (!alive.current) return;
       setOn(false);
       setBusyBoth(null);
@@ -103,10 +110,10 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
       return;
     }
     setBusyBoth("enable");
-    const r = await enablePush();
+    const r = await way.enable();
     if (!alive.current) return;
     setBusyBoth(null);
-    const a = pushAvailability();
+    const a = way.availability();
     setAvail(a);
     if (r.ok) {
       setOn(true);
@@ -122,7 +129,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
     if (busyRef.current) return;
     setBusyBoth("test");
     say(null);
-    const r = await sendTestPush();
+    const r = await way.test();
     if (!alive.current) return;
     setBusyBoth(null);
     if (r.ok) {
@@ -138,7 +145,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
 
   const blocked = !demo && (avail === "denied" || avail === "unsupported");
   const deviceDesc = blocked
-    ? (avail === "denied" ? deniedMessage() : unsupportedMessage())
+    ? (avail === "denied" ? way.denied() : way.unsupported())
     : busy === "check" ? "Checking this device…"
     : on ? (demo ? "On. In the demo, the test notification is shown right here." : "On. Kanbo can reach this device, even when it's closed.")
     : demo ? "Try it out. The demo shows notifications on this device only."
@@ -154,7 +161,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
             <span id={descId} className="kset-row-desc">{deviceDesc}</span>
           </div>
           <div className="kset-row-ctl">
-            {blocked ? (
+            {blocked && app && avail === "denied" ? <Button size="sm" onClick={() => { void phonePush.openSettings(); }}>Open settings</Button> : blocked ? (
               <span className="kpush-state" style={{ color: avail === "denied" ? "var(--signal, var(--st-blocked))" : "var(--ink-3)" }}>
                 <Icon name={avail === "denied" ? "lock" : "alert"} size={14} sw={2} />
                 {avail === "denied" ? "Blocked" : "Not available"}
@@ -182,6 +189,12 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
           <SetRow label="Send a test notification" desc="Check one arrives, and see how it looks on this device.">
             <Button size="sm" icon="send" loading={busy === "test"} onClick={() => { void test(); }}>Send test</Button>
           </SetRow>
+        )}
+        {app && on && !blocked && (
+          <div className="kset-row">
+            <Toggle checked={names} label="Show names and titles" description="Turn this off if other people see your phone."
+              onChange={() => { const to = !names; setNames(to); void phonePush.setDetails(to).then((ok) => { if (alive.current && !ok) { setNames(!to); say({ tone: "signal", text: "That couldn't be saved. Check your connection and try again." }); } }); }} />
+          </div>
         )}
       </SetGroup>
       <SetGroup title="Push me about">

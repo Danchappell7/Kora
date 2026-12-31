@@ -3,8 +3,12 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        Notices.shared.start()
         return true
     }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken address: Data) { Notices.shared.got(address: address) }
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError why: Error) { Notices.shared.noAddress(why) }
 
     func application(
         _ application: UIApplication,

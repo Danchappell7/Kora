@@ -12,4 +12,20 @@
     <string name="offer_search_long">Search Kanbo</string>
     <string name="offer_inbox">Inbox</string>
     <string name="offer_inbox_long">Open your Inbox</string>
+
+    <!-- notices: their kinds, as the phone's settings list them; their buttons; and what's said when one couldn't do it -->
+    <string name="notices_people">Mentions, replies and requests</string>
+    <string name="notices_tasks">Tasks you’re given, comments and updates</string>
+    <string name="notices_today">What’s due</string>
+    <string name="notices_crm">CRM</string>
+    <string name="notices_done">Done</string>
+    <string name="notices_hour">In 1 Hour</string>
+    <string name="notices_move">Move to Tomorrow</string>
+    <string name="notices_reply">Reply</string>
+    <string name="notices_write">Write a reply</string>
+    <string name="notices_sending">Your reply is on its way.</string>
+    <string name="notices_no">That didn’t work. Open Kanbo to try again.</string>
+    <string name="notices_no_reply">Your reply wasn’t sent: “%1$s”</string>
+    <string name="notices_hidden">Something new in your Inbox</string>
+    <string name="notices_hidden_task">A task is due</string>
 </resources>

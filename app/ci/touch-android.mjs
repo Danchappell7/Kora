@@ -3,7 +3,7 @@
 // With "signin" it signs in instead, against app/ci/pretend.mjs.
 // What's on the page is asked through the web view's own debugging port, which only a test build has.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const out = process.argv[2], signin = process.argv[3] === "signin", id = "uk.co.kanbo.app", t0 = Date.now(), said = [];
 mkdirSync(out, { recursive: true });
@@ -64,6 +64,8 @@ const spot = (words) => {
   const b = new RegExp(`text="${words}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(sh("cat", "/sdcard/window.xml"))?.slice(1).map(Number);
   return b ? [String((b[0] + b[2]) >> 1), String((b[1] + b[3]) >> 1)] : null;
 };
+/** The same for a button of the phone's with a picture on it, by what it's called. */
+const named = (name) => { spot(name); const b = new RegExp(`content-desc="${name}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(sh("cat", "/sdcard/window.xml"))?.slice(1).map(Number); return b ? [String((b[0] + b[2]) >> 1), String((b[1] + b[3]) >> 1)] : null; };
 /** All the words on the phone's own screen (after `spot`, which reads it). */
 const words = () => [...sh("cat", "/sdcard/window.xml").matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]).join(" / ").slice(0, 400);
 /** Android's own "Kanbo isn't responding": said, and told to wait, as a person would. */
@@ -145,7 +147,28 @@ if (signin) {
   await tap("Order the new sign"); say(`its comment  ->  ${await talk()}`); await drawn(); photo("in-10-comment");
   // a teammate's comment is reported (0064): the pretend service notes what arrived
   await tap("Report Leo Grant’s comment"); await tap("Rude, hateful or bullying"); await drawn(); photo("in-10-report"); await tap("Send report"); say(`a report  ->  ${await ask(`[...document.querySelectorAll("[role=dialog]")].at(-1)?.innerText.replace(/\\s+/g, " ").slice(0, 160)`)}`); await drawn(); photo("in-10-reported"); await tap("=Done"); await back();
+  // notices: switched on in Settings, as a person does. Google brings a test phone nothing, so one "comes in" from here (TryNotice.java), with what the
+  // pretend service says Kanbo's server would send; its buttons are pressed while Kanbo is away, and the service notes what the phone asked for
+  const asked = () => readFileSync(`${out}/android-signin-service.txt`, "utf8").split("\n").filter((l) => l.includes("the phone asks")).map((l) => l.slice(l.indexOf("asks: ") + 6)).join("  |  ") || "nothing";
+  const comes = async (buttons) => {
+    const n = await (await fetch(`http://localhost:9977/notice?buttons=${buttons}&title=Order%20the%20new%20sign`)).json();
+    sh("am", "broadcast", "-n", `${id}/.TryNotice`, ...Object.entries(n).filter(([, v]) => v).flatMap(([k, v]) => ["--es", k, `'${v}'`])); await nap(1500); return n;
+  };
+  const shade = async (name) => { await nap(5000); sh("cmd", "statusbar", "expand-notifications"); await nap(2500); photo(name); };
+  const press = async (what, how = spot) => { const at = how(what); if (!at) { say(`THE PHONE DOESN'T OFFER: ${what}  |  ${words()}`); return false; } sh("input", "tap", ...at); await nap(1500); return true; };
+  await tap("Open menu"); await tap("=Settings", 2500); await tap("Notifications", 2000); await tap("Push notifications on this device", 2500);
+  if (spot("Allow")) { photo("in-12-asks"); await press("Allow"); } else say(`THE PHONE DIDN'T ASK  |  ${words()}`);
+  await nap(3500); say(`notifications  ->  ${await ask(`document.querySelector('[aria-label="Push notifications on this device"]')?.getAttribute("aria-checked") === "true" ? "on" : "NOT ON"`)}`); photo("in-12-on");
+  sh("input", "keyevent", "3"); await nap(1500);
+  await comes("due"); photo("in-13-notice"); await shade("in-13-list"); await press("Done"); await nap(4000); say(`Done, on a notice  ->  asked: ${asked()}`);
+  sh("cmd", "statusbar", "collapse"); await nap(1000); await comes("talk"); await shade("in-14-list");
+  if (await press("Reply")) { sh("input", "text", "The%slarge%sone"); await nap(1000); photo("in-14-reply"); await press("Send", named); await nap(4000); say(`a reply  ->  asked: ${asked()}`); photo("in-14-sent"); }
+  // without a connection it waits in the phone, and goes by itself
+  sh("cmd", "statusbar", "collapse"); sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); await comes("due"); await shade("in-15-list"); await press("Move to Tomorrow"); await nap(4000); say(`Move to Tomorrow, in flight mode  ->  asked: ${asked()}`);
+  sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
+  sh("cmd", "statusbar", "collapse"); await comes("given"); await shade("in-16-list"); await press("Leo Grant assigned you a task", spot); await nap(4000); say(`a press on one  ->  ${front() ? await see() : "KANBO DIDN'T OPEN"}`); photo("in-16-open"); await back();
   await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
+  await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
   process.exit(0);
 }

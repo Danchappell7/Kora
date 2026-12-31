@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+/* This phone at Kanbo's server (0065): its row, its key, and everything off it again at sign-out. */
+const rpc = vi.fn(), invoke = vi.fn();
+vi.mock("./supabase", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), functions: { invoke: (...a: unknown[]) => invoke(...a) } }, isSupabaseConfigured: true }));
+import { __resetPhoneForTests, keepPhone, leavePhone, onIcon, phonePush, phoneState, setPhone } from "./phoneNotices";
+
+const ADA = "0a0a0a0a-0000-4000-8000-000000000001", ROW = "0a0a0a0a-0000-4000-8000-0000000000d1", ROW2 = "0a0a0a0a-0000-4000-8000-0000000000d2";
+type Call = [plugin: string, method: string, o: Record<string, unknown>];
+let kept: Record<string, string>, calls: Call[], says: Record<string, (o: Record<string, unknown>) => unknown>;
+const done = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
+const asked = (fn: string) => rpc.mock.calls.filter((c) => c[0] === fn).map((c) => c[1] as Record<string, unknown>);
+const last = <T,>(all: T[]): T => all[all.length - 1];
+const mine = () => JSON.parse(kept["kanbo-phone"] ?? "null") as Record<string, unknown> | null;
+
+beforeEach(() => {
+  kept = {}; calls = []; let keys = 0;
+  says = {
+    "Kanbo.kept": (o) => (o.key as string in kept ? { value: kept[o.key as string] } : {}), "Kanbo.keep": (o) => { kept[o.key as string] = o.value as string; return {}; }, "Kanbo.forget": (o) => { delete kept[o.key as string]; return {}; },
+    "Kanbo.notices": () => ({ state: "ask" }), "Kanbo.address": () => ({ handle: "ab".repeat(32), kind: "apns", env: "production" }), "Kanbo.leave": () => ({}), "App.getInfo": () => ({ version: "1.0" }),
+  };
+  (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async (p: string, m: string, o: Record<string, unknown>) => { calls.push([p, m, o]); const f = says[`${p}.${m}`]; if (!f) throw new Error("not here"); return f(o); } };
+  rpc.mockReset().mockImplementation(async (fn: string) => (fn === "save_app_device" ? { data: ROW, error: null } : fn === "app_device_key" ? { data: `kanbo_dk_${++keys}`, error: null } : { data: null, error: null }));
+  invoke.mockReset().mockResolvedValue({ data: { ok: true, ios: true, iosSandbox: false, android: false }, error: null });
+  __resetPhoneForTests();
+});
+afterEach(() => { delete (window as { Capacitor?: unknown }).Capacitor; vi.useRealTimers(); });
+
+describe("this phone, at Kanbo's server", () => {
+  it("somebody signs in: a row without an address, and a key the phone's own code can read; nobody is asked anything", async () => {
+    keepPhone(ADA); await done();
+    expect(asked("save_app_device")).toEqual([{ p_install: kept["kanbo-install"], p_platform: "ios", p_name: "iPhone", p_version: "1.0", p_handle: null, p_handle_kind: null, p_handle_env: null, p_details: true }]);
+    expect(kept["kanbo-install"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(mine()).toMatchObject({ key: "kanbo_dk_1", user: ADA, id: ROW, on: false }); expect(mine()!.api).toMatch(/\/functions\/v1\/device$/);
+    expect(calls.filter(([, m]) => m === "notices" || m === "address")).toEqual([]);
+  });
+  it("opened again: the same key; a new sign-in, or a key a month old: a new one", async () => {
+    keepPhone(ADA)(); keepPhone(ADA); await done(); const first = mine();
+    keepPhone(ADA); await done(); expect(mine()).toEqual(first); expect(asked("app_device_key")).toHaveLength(1);
+    rpc.mockImplementation(async (fn: string) => ({ data: fn === "save_app_device" ? ROW2 : "kanbo_dk_new", error: null }));
+    keepPhone(ADA); await done(); expect(mine()).toMatchObject({ id: ROW2, key: "kanbo_dk_new" });
+    kept["kanbo-phone"] = JSON.stringify({ ...mine(), key: "kanbo_dk_old", made: Date.now() - 31 * 86_400_000 });
+    keepPhone(ADA); await done(); expect(mine()).toMatchObject({ key: "kanbo_dk_new" });
+  });
+  it("before the update is in, or without a connection: nothing is kept, and Settings has nothing to offer", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" }, status: 404 });
+    keepPhone(ADA); await done(); expect(mine()).toBeNull(); expect(await phoneState()).toBeNull();
+  });
+  it("switched on: the phone asks, and its address goes along from then on; a no stays a no", async () => {
+    keepPhone(ADA); await done();
+    says["Kanbo.notices"] = () => ({ state: "off" });
+    expect(await setPhone({ on: true })).toEqual({ allowed: "off", on: false, details: true, id: ROW });
+    says["Kanbo.notices"] = () => ({ state: "on" });
+    expect(await setPhone({ on: true })).toEqual({ allowed: "on", on: true, details: true, id: ROW });
+    expect(last(asked("save_app_device"))).toMatchObject({ p_handle: "ab".repeat(32), p_handle_kind: "apns", p_handle_env: "production" });
+    says["Kanbo.address"] = () => { throw new Error("Apple isn't there"); };
+    await setPhone({ details: false }); expect(last(asked("save_app_device"))).toMatchObject({ p_handle: "ab".repeat(32), p_details: false });
+    await setPhone({ on: false }); expect(last(asked("save_app_device"))).toMatchObject({ p_handle: null, p_handle_kind: null });
+  });
+  it("signing out: the row, the key and every notice go; without a connection the server hears of it later, through the phone", async () => {
+    keepPhone(ADA); await done(); await leavePhone();
+    expect(mine()).toBeNull(); expect(asked("remove_app_device")).toEqual([{ p_id: ROW }]); expect(calls.some(([, m]) => m === "leave")).toBe(true); expect(kept["kanbo-phone-left"]).toBeUndefined();
+    keepPhone(ADA); await done(); const key = mine()!.key;
+    rpc.mockImplementation(async (fn: string) => (fn === "remove_app_device" ? { data: null, error: { message: "Failed to fetch" } } : { data: fn === "save_app_device" ? ROW2 : "kanbo_dk_9", error: null }));
+    await leavePhone(); expect(JSON.parse(kept["kanbo-phone-left"])).toEqual([{ key, api: expect.stringMatching(/device$/) }]);
+    says["CapacitorHttp.request"] = () => ({ status: 0 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeDefined();
+    says["CapacitorHttp.request"] = () => ({ status: 204 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeUndefined();
+    expect(last(calls.filter(([p]) => p === "CapacitorHttp"))[2]).toMatchObject({ method: "DELETE", headers: { Authorization: `Bearer ${key}` } });
+  });
+  it("somebody else signs in while the first is still being told about: nothing of the first is kept", async () => {
+    let answer: (v: unknown) => void = () => {};
+    rpc.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    keepPhone(ADA); await done(); keepPhone(null); answer({ data: ROW, error: null }); await done();
+    expect(mine()).toBeNull();
+  });
+  it("the number on the icon: a moment later, the last one only; again when Kanbo comes to the front, for a notice has counted since", async () => {
+    says["Kanbo.unread"] = () => ({}); const numbers = () => calls.filter(([, m]) => m === "unread").map(([, , o]) => o.count);
+    const stop = keepPhone(ADA); await done(); vi.useFakeTimers();
+    onIcon(2); onIcon(3); expect(numbers()).toEqual([]); vi.advanceTimersByTime(1500); expect(numbers()).toEqual([3]);
+    onIcon(3); vi.advanceTimersByTime(5000); expect(numbers()).toEqual([3]);
+    document.dispatchEvent(new Event("visibilitychange")); vi.advanceTimersByTime(1500); expect(numbers()).toEqual([3, 3]);
+    onIcon(0); vi.advanceTimersByTime(1500); expect(numbers()).toEqual([3, 3, 0]); stop();
+  });
+  it("the website has none of this", async () => {
+    delete (window as { Capacitor?: unknown }).Capacitor; keepPhone(ADA); await done(); await leavePhone();
+    expect(rpc).not.toHaveBeenCalled(); expect(await phoneState()).toBeNull();
+  });
+});
+
+describe("Settings › Notifications, in the app", () => {
+  it("nothing is offered until Kanbo has a way to phones like this one; asked once, and never without the row", async () => {
+    invoke.mockResolvedValue({ data: { ok: true, ios: false, iosSandbox: false, android: true }, error: null });
+    keepPhone(ADA); await done(); expect(await phonePush.isOnHere()).toBe(false); expect(phonePush.availability()).toBe("unconfigured");
+    expect(invoke).toHaveBeenCalledWith("notify", { body: { kind: "push_status" } }); await phonePush.isOnHere(); expect(invoke).toHaveBeenCalledTimes(1);
+    __resetPhoneForTests(); invoke.mockResolvedValue({ data: { ios: true }, error: null }); const heard = vi.fn(); phonePush.onChange(heard);
+    keepPhone(ADA); await done(); expect(await phonePush.isOnHere()).toBe(false); expect(phonePush.availability()).toBe("ready"); expect(heard).toHaveBeenCalledTimes(1);
+  });
+  it("on: asked by the phone, saved, and tried out on this phone alone", async () => {
+    keepPhone(ADA); await done(); let yes = false; says["Kanbo.notices"] = (o) => { yes ||= !!o.ask; return { state: yes ? "on" : "ask" }; };
+    expect(await phonePush.enable()).toEqual({ ok: true }); expect(await phonePush.isOnHere()).toBe(true);
+    invoke.mockClear(); expect(await phonePush.test()).toEqual({ ok: true, message: "Test notification sent." }); expect(invoke).toHaveBeenCalledWith("notify", { body: { kind: "test", device: ROW } });
+    expect(await phonePush.setDetails(false)).toBe(true); expect(await phonePush.details()).toBe(false);
+    await phonePush.disable(); expect(await phonePush.isOnHere()).toBe(false);
+  });
+  it("a no, no answer, no address, no connection: each says so, and nothing is left half on", async () => {
+    keepPhone(ADA); await done();
+    says["Kanbo.notices"] = () => ({ state: "off" }); expect(await phonePush.enable()).toMatchObject({ ok: false, reason: "denied" }); expect(phonePush.availability()).toBe("denied");
+    says["Kanbo.notices"] = () => ({ state: "ask" }); expect(await phonePush.enable()).toMatchObject({ ok: false, reason: "dismissed" });
+    says["Kanbo.notices"] = () => ({ state: "on" }); says["Kanbo.address"] = () => { throw new Error("Apple isn't there"); };
+    expect(await phonePush.enable()).toMatchObject({ ok: false, reason: "failed", message: expect.stringMatching(/couldn't be set up/) }); expect(mine()).toMatchObject({ on: false });
+    rpc.mockResolvedValue({ data: null, error: { message: "Failed to fetch" } }); expect(await phonePush.enable()).toMatchObject({ ok: false, message: expect.stringMatching(/connection/) });
+    invoke.mockResolvedValue({ data: null, error: { message: "x" } }); expect((await phonePush.test()).ok).toBe(false);
+  });
+});

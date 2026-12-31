@@ -2,6 +2,7 @@ import AuthenticationServices
 import Capacitor
 import Security
 import UIKit
+import UserNotifications
 
 /// What Kanbo asks of an iPhone that Capacitor's own plugins don't do. The page's side is src/lib/native.ts, Android's is KanboPlugin.java.
 @objc(KanboPlugin)
@@ -10,7 +11,8 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
     let jsName = "Kanbo"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(#selector(signIn(_:))), CAPPluginMethod(#selector(look(_:))),
-        CAPPluginMethod(#selector(keep(_:))), CAPPluginMethod(#selector(kept(_:))), CAPPluginMethod(#selector(forget(_:)))
+        CAPPluginMethod(#selector(keep(_:))), CAPPluginMethod(#selector(kept(_:))), CAPPluginMethod(#selector(forget(_:))),
+        CAPPluginMethod(#selector(notices(_:))), CAPPluginMethod(#selector(address(_:))), CAPPluginMethod(#selector(unread(_:))), CAPPluginMethod(#selector(leave(_:))), CAPPluginMethod(#selector(noticeSettings(_:)))
     ]
 
     /// The Keychain outlives the app: somebody who deletes Kanbo and installs it again starts signed out.
@@ -54,6 +56,46 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
         let theme = call.getString("theme")
         DispatchQueue.main.async {
             self.bridge?.viewController?.view.window?.overrideUserInterfaceStyle = theme == "dark" ? .dark : theme == "light" ? .light : .unspecified
+            call.resolve([:])
+        }
+    }
+
+    // MARK: Notices (Notices.swift does the rest)
+
+    /// May Kanbo show any: "on", "off" or "ask". With ask: true the phone asks the person first, if it hasn't yet.
+    @objc func notices(_ call: CAPPluginCall) {
+        let tell = { (state: String) in call.resolve(["state": state]) }
+        call.getBool("ask") == true ? Notices.shared.ask(tell) : Notices.shared.state(tell)
+    }
+
+    /// Where Apple finds this phone. A build run from Xcode has its address at Apple's other door.
+    @objc func address(_ call: CAPPluginCall) {
+        #if DEBUG
+        let door = "sandbox"
+        #else
+        let door = "production"
+        #endif
+        Notices.shared.address { address, why in
+            if let address { call.resolve(["handle": address, "kind": "apns", "env": door]) } else { call.reject(why ?? "Apple gave no address") }
+        }
+    }
+
+    /// The number on Kanbo's icon.
+    @objc func unread(_ call: CAPPluginCall) {
+        Notices.shared.unread(max(0, call.getInt("count") ?? 0))
+        call.resolve([:])
+    }
+
+    /// Somebody signs out.
+    @objc func leave(_ call: CAPPluginCall) {
+        Notices.shared.leave()
+        call.resolve([:])
+    }
+
+    /// The phone's own page about Kanbo's notices.
+    @objc func noticeSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let page = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(page) }
             call.resolve([:])
         }
     }

@@ -22,6 +22,7 @@ import { UnsyncedSignOutDialog } from "./UnsyncedSignOutDialog";
 import { clearTaskDrafts } from "../lib/taskDrafts";
 import { clearCrmData } from "../lib/crmLocal";
 import { disablePush, watchPushSession } from "../lib/push";
+import { leavePhone } from "../lib/phoneNotices";
 import { googleQueryParams, oauthRedirectTo } from "./googleSignIn";
 
 type PasswordReason = "invite" | "recovery";
@@ -233,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // this device's push row goes while the session can still delete it (never
       // throws; ~6 s at worst, usually milliseconds). Every sign-out comes through here.
       await disablePush();
+      await leavePhone();
       // (before another tab hears of the sign-out: it would set what still waits aside for their return)
       if (discard) discardUnsynced(discard);
       let failed = false;
