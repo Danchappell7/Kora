@@ -19,6 +19,7 @@ import { isNative } from "../../lib/native";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
 import type { Access } from "../access";
 import type { Crm, CrmRoute } from "../contracts";
+import { aiShown } from "../data/backend";
 import { copyPageTurned, copyShown, onCopyShown } from "../data/copy";
 import { useCrm, useRecordNames } from "../data/store";
 import { Menu, Skeleton } from "../kit";
@@ -145,7 +146,7 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
               <Suspense fallback={<PageLoading />}><PageFor route={route} /></Suspense>
             </ErrorBoundary>
           </main>
-          {route.page !== "ask" && !phone && <AskInHeader page={main} />}
+          {route.page !== "ask" && !phone && aiShown(crm) && <AskInHeader page={main} />}
           {phone && inApp && <AppTop page={main} here={route.page === "notifications"} drawer={drawer} onMenu={() => setDrawer(true)} />}
           <PeekSlot />
           {!phone && <MakeRoom onTight={onTight} />}

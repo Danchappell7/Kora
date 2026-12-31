@@ -12,6 +12,7 @@ import { Icon, IconButton, Kbd } from "../../components/primitives";
 import type { IconName } from "../../data/types";
 import type { CrmList, Favorite, Id } from "../../../supabase/functions/_shared/crm/types";
 import type { CrmRoute, MenuItem } from "../contracts";
+import { aiShown } from "../data/backend";
 import { useCrm, useRecord, useRecordNames, useSide } from "../data/store";
 import { Menu, ObjectIcon, RecordAvatar } from "../kit";
 import { CrmLink, go, plainClick, useCrmRoute } from "../router";
@@ -161,7 +162,7 @@ export function Sidebar({ rail = false, onNavigate }: { rail?: boolean; /** the 
 
       <div className="kcs-foot">
         <ImportSign as={rail ? "rail" : "row"} onDone={done} />
-        {shell.phone && route.page !== "ask"
+        {!aiShown(crm) ? null : shell.phone && route.page !== "ask"
           // about the page they're on, on top of it; the page of its own is one tap further
           ? <div className="kcs-item"><button type="button" className="kcs-link" aria-haspopup="dialog" onClick={() => { done(); ov.openAsk(); }}><span className="kcs-link-ico" aria-hidden="true">{glyph("kanbo")}</span><span className="kcs-link-label">Ask Kanbo</span></button></div>
           : row(place("ask"))}

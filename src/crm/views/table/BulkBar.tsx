@@ -13,7 +13,7 @@ import { Segmented } from "../../../components/primitives";
 import { Button, IconButton, Sheet } from "../../../components/primitives/kit";
 import type { IconName } from "../../../data/types";
 import type { ColumnInfo, EvalCtx, MenuItem } from "../../contracts";
-import { aiOff } from "../../data/backend";
+import { aiOff, aiShown } from "../../data/backend";
 import { emailHere } from "../email/mayConnect";
 import { Menu, ValueField, useConfirm } from "../../kit";
 import { ColumnPickBody } from "../../kit/ColumnPicker";
@@ -65,7 +65,7 @@ export function useRowActions(c: Collection, ctx: EvalCtx, onExport: (rows: Row[
   const [editing, setEditing] = useState<Row[] | null>(null);
   const canEdit = c.recordLevel >= 2 || c.level >= 2;
   const canEmail = useMemo(() => c.attrs.some((a) => a.type === "email") || c.attrs.some((a) => a.type === "record" && (a.config.objects ?? []).some((o) => crm.object(o)?.slug === "people")), [c.attrs, crm]);
-  const aiAttrs = useMemo(() => c.attrs.filter((a) => a.config.ai && c.canEdit(a)), [c]);
+  const aiAttrs = useMemo(() => (aiShown(crm) ? c.attrs.filter((a) => a.config.ai && c.canEdit(a)) : []), [c, crm]);
   const enrichable = c.attrs.some((a) => !a.listId && a.config.enrich) && c.recordLevel >= 2;
 
   const off = aiOff(crm), needsAi = (run: () => void) => { if (off) toast.toast(off); else run(); };

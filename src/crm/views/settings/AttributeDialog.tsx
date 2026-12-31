@@ -11,14 +11,14 @@ import { CURRENCIES, currencyLabel, slugify } from "../../../../supabase/functio
 import { Button, Icon, Segmented, Sheet, Toggle } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { Crm, Src } from "../../contracts";
-import { aiOff, type CrmBackend } from "../../data/backend";
+import { aiOff, aiShown, type CrmBackend } from "../../data/backend";
 import { useCrm, useRows } from "../../data/store";
 import { AttrIcon, ObjectIcon, OptionPill, ValueField, useConfirm } from "../../kit";
 import { CrmLink } from "../../router";
 import { everyAttr } from "../record/pageConfig";
 import { Check, Choices, Field, Note, an, count, escapeTo, lower, objectOfSrc, useSave } from "./bits";
 import {
-  CAN_DEFAULT, CAN_MULTI, CAN_UNIQUE, KINDS, backName, clashes, findKinds, freeTitle, holdSeveral, isDerived, kindOf, missing, readableAttrs, relationEffect, relationSentence, selfSentence, valueIn, type Kind,
+  CAN_DEFAULT, CAN_MULTI, CAN_UNIQUE, backName, clashes, findKinds, freeTitle, holdSeveral, isDerived, kindOf, kindsFor, missing, readableAttrs, relationEffect, relationSentence, selfSentence, valueIn, type Kind,
 } from "./attributeModel";
 import { AiTry } from "./AiTry";
 import { FormulaEditor, FormulaPreview, useFormulaCheck } from "./FormulaEditor";
@@ -56,9 +56,9 @@ function Kinds({ src, title, onPick, onClose }: { src: Src; title: string; onPic
   const [at, setAt] = useState(0);
   const field = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null);
   const on = src.listId ? crm.list(src.listId)?.name : objectOfSrc(crm, src)?.plural;
-  const found = useMemo(() => findKinds(q, crm.objects.filter((o) => o.enabled)), [q, crm.objects]);
+  const ai = aiShown(crm), found = useMemo(() => findKinds(q, crm.objects.filter((o) => o.enabled), ai), [q, crm.objects, ai]);
   const typed = q.trim();
-  const rest = KINDS.filter((k) => !found.kinds.includes(k));
+  const rest = kindsFor(ai).filter((k) => !found.kinds.includes(k));
   const groups = [...(typed ? [{ name: "Best match", kinds: found.kinds }] : []), ...[...new Set(rest.map((k) => k.group))].map((g) => ({ name: g as string, kinds: rest.filter((k) => k.group === g) }))];
   const order = groups.flatMap((g) => g.kinds);
   const lit = typed ? order[Math.min(at, order.length - 1)] : at > 0 ? order[at - 1] : undefined;

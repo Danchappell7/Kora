@@ -35,9 +35,9 @@ describe("Kanbo's AI in the phone app", () => {
     expect(answer.mock.calls).toEqual([[true], [false], [false]]);
   });
   it("the web is asked about companies there, not about people", () => {
-    const site = [{ type: "domain" }];
-    expect([mayResearch("people", []), mayResearch("companies", site), mayResearch("deals", [])]).toEqual([true, true, false]);
+    const site = [{ type: "domain" }], on = { ai: true };
+    expect([mayResearch("people", [], on), mayResearch("companies", site, on), mayResearch("deals", [], on)]).toEqual([true, true, false]);
     inApp();
-    expect([mayResearch("people", site), mayResearch("companies", site)]).toEqual([false, true]);
+    expect([mayResearch("people", site, on), mayResearch("companies", site, on)]).toEqual([false, true]);
   });
 });

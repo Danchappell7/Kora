@@ -14,6 +14,7 @@ import type { IconName } from "../../data/types";
 import { useSafety } from "../../lib/safety";
 import type { ActivityHit, CrmRecord } from "../../../supabase/functions/_shared/crm/types";
 import { nameRank } from "../data/near";
+import { aiShown } from "../data/backend";
 import { useCrm, useRecordNames } from "../data/store";
 import { ObjectIcon, RecordAvatar, RelTime } from "../kit";
 import { recordStanding } from "../kit/RecordPicker";
@@ -153,7 +154,7 @@ export function Palette({ onClose }: { onClose(): void }) {
       ...(placesFirst ? [commandGroup, recordGroup] : [recordGroup, commandGroup]),
       ...SAID.map((g): Group => ({ key: `said-${g.heading}`, heading: g.heading, items: heard.filter((h) => g.what.includes(h.what)).map((hit) => ({ kind: "said", key: `${hit.what}:${hit.id}`, hit })) })),
       { key: "near", heading: NEAR_NAMES, items: similar.near.filter((r) => !seen.has(r.id)).map(recordItem) },
-      { key: "ask", items: [{ kind: "ask", key: "ask", text: query }] },
+      { key: "ask", items: aiShown(crm) ? [{ kind: "ask", key: "ask", text: query }] : [] },
     ];
   }, [query, commands, recents, recentIds, found, similar.near, said, asks, target, crm]);
 

@@ -5,13 +5,15 @@ import "@testing-library/jest-dom/vitest";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiError } from "../../../../supabase/functions/_shared/crm/ai";
+import { answerAi } from "../../../lib/appearance";
 import type { CrmRecord } from "../../../../supabase/functions/_shared/crm/types";
 import { newBlock } from "../../../../supabase/functions/_shared/crm/workflow";
-import { aiOff } from "../../data/backend";
-import { useRecord } from "../../data/store";
+import { aiOff, aiShown } from "../../data/backend";
+import { useCrm, useRecord } from "../../data/store";
 import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { crmPath, useCrmRoute, type CrmRoute } from "../../router";
 import { OverlaysProvider, useOverlays } from "../../shell/overlays";
+import { mayResearch } from "../../shell/nav";
 import { askNext } from "../../shell/prefs";
 import { dock, type ComposeQuery } from "../email/drafts";
 import { RecordCalls } from "../record/calls";
@@ -157,5 +159,69 @@ describe("without a key for AI", () => {
     at({ page: "settings", section: "general" });
     await said();
     await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "General" })).toBeInTheDocument());
+  });
+});
+
+describe("in the phone app, where it can't work yet, nothing of it is there", () => {
+  const phone = window as { Capacitor?: unknown };
+  beforeEach(() => { phone.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async () => ({}), addListener: () => ({ remove() {} }) }; });
+  afterEach(() => { delete phone.Capacitor; });
+  // (its words one by one: joined up, two neighbours would read as one)
+  const none = () => expect(document.body.innerHTML.replace(/<[^>]*>/g, " ")).not.toMatch(/\bAI\b|Ask Kanbo|Anthropic/);
+
+  it("where it works it's there, and says how to switch it on until this person has said yes", async () => {
+    const off = { ai: false, aiThere: false }, mine = { ai: false, aiThere: true }, on = { ai: true, aiThere: true }, site = [{ type: "domain" }];
+    expect([off, mine, on].map(aiShown)).toEqual([false, true, true]); expect([off, mine, on].map((x) => mayResearch("companies", site, x))).toEqual([false, true, true]);
+    expect(aiOff({ functions: true, ...mine })).toMatch(/You can switch it on in Kanbo/); expect(aiOff({ functions: true, ...off })).toBe(OFF);
+    const seen: unknown[] = [], Look = () => { const { ai, aiThere } = useCrm(); seen.push({ ai, aiThere }); return null; };
+    for (const [server, yes] of [[true, null], [true, true], [false, true]] as const) {
+      localStorage.clear(); if (yes !== null) answerAi(yes);
+      const c = makeTestCrm({ ai: server }), { unmount } = render(<c.Wrapper><Look /></c.Wrapper>); await waitFor(() => expect(seen).toHaveLength(1)).catch(() => {}); seen.splice(0, seen.length - 1); unmount();
+      expect(seen.splice(0)).toEqual([{ ai: server && yes === true, aiThere: server }]);
+    }
+    delete phone.Capacitor;
+    expect(aiShown(off)).toBe(true);
+  });
+  it("not on a record, nor with its calls", async () => {
+    await t.backend.saveCall({ title: "First words", at: new Date().toISOString(), recordIds: [t.record("Castleford Homes").id], transcript: "Ann: Hello" });
+    const { unmount } = show(<Live name="Castleford Homes">{(r) => <><AiSummary record={r} /><RecordCalls record={r} canWrite onOpenRecord={() => {}} /></>}</Live>);
+    fireEvent.click(await screen.findByRole("button", { name: /First words/ }));
+    await screen.findByRole("button", { name: "More for this call" }); none();
+    unmount();
+    show(<LogCall recordIds={[t.record("Castleford Homes").id]} onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Paste" }));
+    fireEvent.change(screen.getByLabelText("Transcript"), { target: { value: "Ann: Hello" } });
+    none();
+  });
+  it("not in a table, although an attribute is one it would fill", async () => {
+    await t.backend.saveAttribute({ objectId: t.object("companies").id, title: "In a line", type: "text", config: { ai: { kind: "summarize", prompt: "", inputs: [] } } });
+    at({ page: "object", slug: "companies" });
+    await act(() => t.engine().reloadModel());
+    await screen.findAllByRole("rowheader");
+    fireEvent.contextMenu(document.querySelector('.kct-body [data-r="0"][data-c="0"]')!);
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent).join()).not.toMatch(/\bAI\b/);
+  });
+  it("not among the workflows, their steps or their templates", async () => {
+    const { unmount } = at({ page: "workflows" });
+    await screen.findByText("Hand over a won deal"); none();
+    expect(screen.queryByRole("textbox", { name: "Describe what you want done" })).toBeNull();
+    expect(screen.queryByText("Catch unhappy customers in notes")).toBeNull(); expect(screen.queryByText(/More templates appear when/)).toBeNull();
+    unmount();
+    const w = await t.backend.saveWorkflow({ name: "By hand", draft: { trigger: { type: "manual", config: {} }, first: null, blocks: {} } });
+    at({ page: "workflows", id: w.id });
+    await act(() => t.engine().reloadModel());
+    await screen.findByRole("button", { name: "Test" });
+    expect(screen.queryByRole("button", { name: /Describe it in words/ })).toBeNull();
+  });
+  it.each(["general", "data", "objects", "templates"] as const)("not in Settings (%s)", async (section) => {
+    at({ page: "settings", section });
+    await screen.findByRole("heading", { level: 1 }); await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    none(); expect(screen.queryByRole("tab", { name: "Calls" })).toBeNull();
+  });
+  it("not among the kinds of attribute", async () => {
+    show(<AttributeDialog src={{ objectId: t.object("companies").id }} onClose={() => {}} />);
+    const field = await screen.findByRole("textbox", { name: "Name it, or search kinds of attribute" });
+    expect(screen.getByText("Formula")).toBeInTheDocument(); none();
+    fireEvent.change(field, { target: { value: "ai" } }); none();
   });
 });

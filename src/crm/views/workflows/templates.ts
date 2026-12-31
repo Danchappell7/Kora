@@ -7,6 +7,8 @@
 import type { Attribute, BlockType, Condition, FilterGroup, FilterOp, Id, RelativeRange, TriggerType, WorkflowBlock, WorkflowGraph } from "../../../../supabase/functions/_shared/crm/types";
 import { defaultConfig, newBlock } from "../../../../supabase/functions/_shared/crm/workflow";
 import type { Crm } from "../../contracts";
+import { aiShown } from "../../data/backend";
+import { byAi } from "./catalog";
 import { SAMPLE_BODY } from "./sample";
 
 export interface WorkflowTemplate {
@@ -207,5 +209,7 @@ export const TEMPLATES: WorkflowTemplate[] = [
     ]); },
   },
 ];
+/** All there are here: where AI isn't shown, without the ones it does a step of. */
+export const everyTemplate = (crm: Pick<Crm, "ai" | "aiThere">): WorkflowTemplate[] => (aiShown(crm) ? TEMPLATES : TEMPLATES.filter((t) => !t.shows.some(byAi)));
 /** What can be offered here, given the objects switched on. */
-export const templatesFor = (crm: Crm): WorkflowTemplate[] => TEMPLATES.filter((t) => t.needs.every((slug) => crm.object(slug)?.enabled));
+export const templatesFor = (crm: Crm): WorkflowTemplate[] => everyTemplate(crm).filter((t) => t.needs.every((slug) => crm.object(slug)?.enabled));

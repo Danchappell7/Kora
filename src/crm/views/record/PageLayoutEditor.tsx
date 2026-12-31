@@ -11,6 +11,7 @@ import { columnInfo, forView } from "../../../../supabase/functions/_shared/crm/
 import { Button, Icon, IconButton, Sheet, Toggle } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { useCrm } from "../../data/store";
+import { aiShown } from "../../data/backend";
 import { AttrIcon, ColumnPicker, Menu, useConfirm } from "../../kit";
 import { ACTION_INFO, ALL_ACTIONS, defaultPage, dropSection, everyAttr, isRelationTab, MAX_HIGHLIGHTS, move, pageFor, placeAttr, TAB_INFO, type PageAction } from "./pageConfig";
 
@@ -121,7 +122,7 @@ export function PageLayoutEditor({ objectId, onClose }: PageLayoutEditorProps) {
           </ul>
           <Button ref={addRef} size="sm" icon="plus" disabled={lit.length >= MAX_HIGHLIGHTS} onClick={() => setAdding(true)}>{lit.length >= MAX_HIGHLIGHTS ? "Six is the most" : "Add a highlight"}</Button>
           <ColumnPicker src={{ objectId }} anchorRef={addRef} open={adding} onClose={() => setAdding(false)} onPick={(c) => { setAdding(false); if (!lit.some((x) => colId(x) === colId(c))) light([...lit, c]); }} />
-          <Toggle checked={page.showSummary} onChange={(showSummary) => change({ ...page, showSummary })} label="AI summary" description="A few lines on where things stand, on Overview" />
+          {aiShown(crm) && <Toggle checked={page.showSummary} onChange={(showSummary) => change({ ...page, showSummary })} label="AI summary" description="A few lines on where things stand, on Overview" />}
         </Block>
 
         <Block title="Tabs" hint="Type over a relationship's name to call its tab something else.">

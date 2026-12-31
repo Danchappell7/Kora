@@ -16,6 +16,7 @@ import { useBackCloses } from "../../../lib/backCloses";
 import type { CrmMailbox, CrmRecord, Id, MailFile } from "../../../../supabase/functions/_shared/crm/types";
 import { SEND_LIMITS } from "../../../../supabase/functions/_shared/crm/sequence";
 import type { MenuItem } from "../../contracts";
+import { aiShown } from "../../data/backend";
 import { useCrm, useRecordNames, useSide } from "../../data/store";
 import { Menu, RecordAvatar, TokenField } from "../../kit";
 import { CrmLink } from "../../router";
@@ -412,7 +413,7 @@ function ComposeWindow({ win }: { win: DockWindow }) {
                 <input ref={picker} type="file" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(e) => { attach([...(e.target.files ?? [])]); e.target.value = ""; }} />
                 <IconButton icon="paperclip" label={crm.functions ? "Attach files" : "Attach files (switches on once setup is finished)"} disabled={!crm.functions} onClick={() => picker.current?.click()} />
                 <TemplateButton draft={draft} onUse={(p) => { set(p); window.setTimeout(() => focusWords(root.current), 0); }} />
-                <IconButton icon="sparkles" label={crm.ai ? "Draft with AI" : `Draft with AI (${crm.functions ? "AI isn't set up yet" : "switches on once setup is finished"})`} pressed={ai} disabled={!crm.ai} onClick={() => setAi(!ai)} />
+                {aiShown(crm) && <IconButton icon="sparkles" label={crm.ai ? "Draft with AI" : `Draft with AI (${crm.functions ? "AI isn't set up yet" : "switches on once setup is finished"})`} pressed={ai} disabled={!crm.ai} onClick={() => setAi(!ai)} />}
                 <IconButton icon="eye" label={showSide ? "Hide preview" : "Preview"} pressed={showSide} onClick={() => showPreview(!showSide)} badge={gaps.length || undefined} />
                 </>}
                 <span className="kce-grow" />

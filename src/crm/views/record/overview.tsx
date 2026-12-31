@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ColumnRef, CrmRecord, Id, RecordPageConfig, Row } from "../../../../supabase/functions/_shared/crm/types";
 import { columnInfo, forView } from "../../../../supabase/functions/_shared/crm/filter";
 import { AiFlag, AiMark, Button, Icon, IconButton, Vellum } from "../../../components/primitives";
-import { aiOff } from "../../data/backend";
+import { aiOff, aiShown } from "../../data/backend";
 import { useCrm, useNow, useSide } from "../../data/store";
 import { AttrIcon, RelTime, Skeleton, ValueField } from "../../kit";
 import { useOverlays } from "../../shell/overlays";
@@ -62,6 +62,7 @@ export function AiSummary({ record }: { record: CrmRecord }) {
   // (the button says it)
   const failed = why?.replace(/(\S)\s+Try again\.$/, "$1") ?? null;
   const busy = again || (ask && side.state === "loading" && !side.data);
+  if (!aiShown(crm)) return null;
   if (!crm.ai) return <p className="kcr-hint" role="note"><AiMark size={14} /><span>{aiOff(crm)}</span></p>;
   if (!data && !busy && !failed) return <div className="kcr-hint"><AiMark size={14} /><span>A few lines on where things stand, from the email, meetings and notes here.</span><Button size="sm" onClick={() => setAsk(true)}>Summarise</Button></div>;
   return (

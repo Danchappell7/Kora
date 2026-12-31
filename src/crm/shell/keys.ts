@@ -7,6 +7,7 @@
 import { useEffect, useRef } from "react";
 import { undoLast } from "../../lib/undoStack";
 import type { Crm, CrmRoute } from "../contracts";
+import { aiShown } from "../data/backend";
 import { go } from "../router";
 import { nextPart } from "../views/table/beside";
 import { goKey, writableObjects } from "./nav";
@@ -42,7 +43,7 @@ export function useShellKeys(deps: KeyDeps): void {
         return;
       }
       if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") {
-        if (modal() && !ov.askOpen) return;
+        if ((modal() && !ov.askOpen) || !aiShown(crm)) return;
         e.preventDefault();
         // on Ask's own page there's nothing to open beside it: straight to the box
         if (route.page === "ask") document.querySelector<HTMLElement>("#main textarea")?.focus(); else ov.toggleAsk();

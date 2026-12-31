@@ -6,6 +6,7 @@ import { Button, EmptyState, IconButton, Sheet, Tabs } from "../../../components
 import { useToast } from "../../../components/Toast";
 import { parseDocBody } from "../../../lib/docs";
 import { useCrm, useSide } from "../../data/store";
+import { aiShown } from "../../data/backend";
 import { MemberChip, Skeleton, useConfirm } from "../../kit";
 import { go } from "../../router";
 import { Templates as EmailTemplates } from "../email/Templates";
@@ -15,10 +16,11 @@ import "../record/record.css";
 import { Block, Field, Note, escapeTo } from "./bits";
 
 export function TemplatesSection({ tab }: { tab?: string }) {
-  const at = tab === "notes" || tab === "calls" ? tab : "email";
+  // (a call's template is for the summary AI writes)
+  const calls = aiShown(useCrm()), at = tab === "notes" || (tab === "calls" && calls) ? tab : "email";
   return (
     <>
-      <Tabs label="Templates" mode="tabs" value={at} items={[{ id: "email", label: "Emails" }, { id: "notes", label: "Notes" }, { id: "calls", label: "Calls" }]} onChange={(v) => go({ page: "settings", section: "templates", id: v === "email" ? undefined : v }, { replace: true })} />
+      <Tabs label="Templates" mode="tabs" value={at} items={[{ id: "email", label: "Emails" }, { id: "notes", label: "Notes" }, ...(calls ? [{ id: "calls", label: "Calls" }] : [])]} onChange={(v) => go({ page: "settings", section: "templates", id: v === "email" ? undefined : v }, { replace: true })} />
       {at === "email" ? <Block body="Write an email once, use it from any record. Names, companies and other details fill themselves in."><EmailTemplates /></Block> : at === "notes" ? <NoteTemplates /> : <CallTemplates />}
     </>
   );

@@ -273,6 +273,8 @@ export const wantsFirstStep = (p: WorkflowProblem) => p.blockId === "trigger" &&
 export const WEB_OFF = "Web research is off. An admin can turn it on in Settings.";
 export const SLACK_OFF = "Slack isn't connected. An admin can connect it in Kanbo's settings.";
 const BY_AI = new Set<BlockType>(["ai_prompt", "ai_classify", "ai_summarize", "web_research"]);
+/** Does AI do this step? */
+export const byAi = (type: string): boolean => BY_AI.has(type as BlockType);
 type Setup = Partial<Pick<Crm, "settings" | "functions" | "ai">>;
 /** Why a step of this kind would stop every time, as things are set up now. Null: it wouldn't. `slack`: is it connected? Null: not known. */
 export const stepOff = (type: BlockType, crm: Setup, slack: boolean | null): string | null =>

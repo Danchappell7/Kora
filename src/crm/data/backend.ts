@@ -57,12 +57,18 @@ export interface Boot {
   functions: boolean;
   /** can AI be used: the function is there, and has a key for it (aiOff says why not) */
   ai: boolean;
+  /** in the phone app, where `ai` also needs this person's yes: would it work with one? (engine.ts) */
+  aiThere?: boolean;
   /** Campaigns is switched on here. Missing: it's off, or that couldn't be read. */
   campaigns?: boolean;
 }
 /** Why AI can't be used here yet, so a screen can say so before anybody types a question. Null when it can. */
-export const aiOff = (crm: Pick<Boot, "functions" | "ai">): string | null =>
-  !crm.functions ? "Email, AI and automations switch on once setup is finished." : crm.ai ? null : isNative() && loadAppearance().ai === false ? "Kanbo’s AI is off in this app. You can switch it on in Kanbo: Settings › Appearance." : "AI isn't set up for this workspace yet. Kanbo needs an Anthropic key first.";
+export const aiOff = (crm: Pick<Boot, "functions" | "ai" | "aiThere">): string | null =>
+  !crm.functions ? "Email, AI and automations switch on once setup is finished." : crm.ai ? null : isNative() && crm.aiThere !== false && loadAppearance().ai === false ? "Kanbo’s AI is off in this app. You can switch it on in Kanbo: Settings › Appearance." : "AI isn't set up for this workspace yet. Kanbo needs an Anthropic key first.";
+
+/** Is AI shown at all? The website says how to switch it on; the phone app leaves it out where it can't work yet: the stores take no
+ *  buttons that lead nowhere. Where it only needs this person's yes it's there, and says how to switch it on (aiOff). */
+export const aiShown = (crm: { ai?: boolean; aiThere?: boolean }): boolean => !isNative() || crm.ai !== false || !!crm.aiThere;
 
 /** `create` with an id: a new one, to be made under that id (so sending it twice can't make two).
  *  `from`: what a cell that holds several (several.ts) said when the change to it was made. What was added and taken away then

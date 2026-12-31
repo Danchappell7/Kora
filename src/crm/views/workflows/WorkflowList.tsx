@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import type { Workflow, WorkflowRun } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, Icon, IconButton, Pill } from "../../../components/primitives";
 import type { MenuItem } from "../../contracts";
+import { aiShown } from "../../data/backend";
 import { useCrm, useNow, useSide } from "../../data/store";
 import { CrmPage, Menu } from "../../kit";
 import { CrmLink, go } from "../../router";
@@ -17,7 +18,7 @@ import { byActivity, useKindNames } from "./MoreFields";
 import { DescribeNew } from "./Describe";
 import { hasChanges, RUN_LABEL, STATE_LABEL, stateOf, workflowStats } from "./stats";
 import { Switch } from "./Switch";
-import { TEMPLATES, templatesFor, type WorkflowTemplate } from "./templates";
+import { everyTemplate, templatesFor, type WorkflowTemplate } from "./templates";
 import { TRIGGERS } from "../../../../supabase/functions/_shared/crm/workflow";
 import { useSeesRuns } from "./useVersions";
 import { SETUP_NOTE } from "./words";
@@ -45,10 +46,10 @@ export function WorkflowList() {
         {!all.length && (
           <div className="kcw-hello">
             <h2>Let the routine work do itself</h2>
-            <p>Choose what starts a workflow, then what happens next, step by step. Try it on a real record before you turn it on. Say what you want below, start from a template, or from nothing.</p>
+            <p>Choose what starts a workflow, then what happens next, step by step. Try it on a real record before you turn it on. {aiShown(crm) ? "Say what you want below, start from a template, or from nothing." : "Start from a template, or from nothing."}</p>
           </div>
         )}
-        {canMake && <DescribeNew onDraft={(d) => act.create({ name: d.name.trim().slice(0, 120) || UNNAMED, description: d.said.slice(0, 600), draft: d.graph, notes: d.notes }, "described").then((made) => { if (!made) throw new Error("The draft was ready but didn't save. Try again."); })} />}
+        {canMake && aiShown(crm) && <DescribeNew onDraft={(d) => act.create({ name: d.name.trim().slice(0, 120) || UNNAMED, description: d.said.slice(0, 600), draft: d.graph, notes: d.notes }, "described").then((made) => { if (!made) throw new Error("The draft was ready but didn't save. Try again."); })} />}
         {all.length > 0 && (
           <div className="kcw-list-wrap">
             <table className="kcw-list">
@@ -70,7 +71,7 @@ export function WorkflowList() {
                 <span className="kcw-tpl-use">Start</span>
               </button>
             </div>
-            {templates.length < TEMPLATES.length && <p className="kcw-note kcw-more-tpl">More templates appear when People, Companies and Deals are all switched on in Settings.</p>}
+            {templates.length < everyTemplate(crm).length && <p className="kcw-note kcw-more-tpl">More templates appear when People, Companies and Deals are all switched on in Settings.</p>}
           </section>
         )}
       </div>

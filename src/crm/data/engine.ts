@@ -401,7 +401,7 @@ export class CrmEngine {
 
   private setBoot(came: Boot): void {
     // in the phone app: no Campaigns (that's work for a large screen), and the AI only after their yes
-    const next = isNative() ? { ...came, campaigns: false, ai: came.ai && loadAppearance().ai !== false } : came, prev = this.boot;
+    const next = isNative() ? { ...came, campaigns: false, aiThere: came.ai, ai: came.ai && loadAppearance().ai !== false } : came, prev = this.boot;
     // parts that didn't change keep their identity
     const boot = { ...next };
     let changed = !prev;

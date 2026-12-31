@@ -10,10 +10,11 @@ import { Icon, IconButton } from "../../../components/primitives";
 import { Popover } from "../../../components/primitives/Popover";
 import { useToast } from "../../../components/Toast";
 import type { MenuItem } from "../../contracts";
+import { aiShown } from "../../data/backend";
 import { useCrm } from "../../data/store";
 import { Menu } from "../../kit";
 import { Canvas, type CanvasHandle, type Selection } from "./Canvas";
-import { cardFor, firstToFill, iconOf, loopFoot, PICK_BLOCKS, settle, toneOf, wantsFirstStep, type problemsOf } from "./catalog";
+import { byAi, cardFor, firstToFill, iconOf, loopFoot, PICK_BLOCKS, settle, toneOf, wantsFirstStep, type problemsOf } from "./catalog";
 import { byActivity, useKindNames, useProjectNames } from "./MoreFields";
 import { clipWords, heldClip, holdClip } from "./clipboard";
 import { EditorContext } from "./context";
@@ -177,11 +178,11 @@ export function Editor({ wf, draft, readOnly, problems, testing, onTesting, test
   }, [undo, redo, readOnly]);
 
   /* ---- the menus ---- */
-  const clip = adding ? heldClip(me) : null;
+  const clip = adding ? heldClip(me) : null, withAi = aiShown(crm);
   const options = useMemo<PickOption[]>(() => [
     ...(clip ? [{ id: "paste", label: `Paste ${clipWords(clip)}`, group: "Copied", icon: "copy" as const, tone: "data" as const }] : []),
-    ...PICK_BLOCKS.map((b) => ({ id: b.type, label: b.title, hint: b.description, group: b.group, keywords: b.keywords, icon: iconOf(b.type), tone: toneOf(b.type) })),
-  ], [clip]);
+    ...PICK_BLOCKS.filter((b) => withAi || !byAi(b.type)).map((b) => ({ id: b.type, label: b.title, hint: b.description, group: b.group, keywords: b.keywords, icon: iconOf(b.type), tone: toneOf(b.type) })),
+  ], [clip, withAi]);
   const items = useMemo<MenuItem[]>(() => {
     if (!menu || !graph.blocks[menu]) return [];
     const id = menu, under = subtree(graph, id).length - 1, held = heldClip(me);
@@ -223,7 +224,7 @@ export function Editor({ wf, draft, readOnly, problems, testing, onTesting, test
                 <IconButton icon="undo" size="sm" className="kcw-redo" disabled={!draft.redoLabel} label={draft.redoLabel ? `Redo ${draft.redoLabel}` : "Nothing to redo"} onClick={redo} />
               </div>
             )} />
-          {!readOnly && !testing && <DescribeChange graph={graph} onDraft={redrawn} />}
+          {!readOnly && !testing && withAi && <DescribeChange graph={graph} onDraft={redrawn} />}
           {n > 0 && !readOnly && !testing && (
             <div className="kcw-issues">
               <button ref={issuesRef} type="button" className="kbtn" data-variant="secondary" data-size="sm" aria-haspopup="dialog" aria-expanded={issues} onClick={() => onIssues(!issues)}><Icon name="alert" size={14} sw={1.75} /><span className="kbtn-label">{n === 1 ? "1 thing to finish" : `${n} things to finish`}</span></button>

@@ -7,9 +7,10 @@ import type { IconName } from "../../data/types";
 import type { CrmObject } from "../../../supabase/functions/_shared/crm/types";
 import { isNative } from "../../lib/native";
 import type { Crm, CrmRoute } from "../contracts";
+import { aiShown } from "../data/backend";
 import { emailHere } from "../views/email/mayConnect";
 
-export interface Place { id: string; label: string; icon: IconName; route: CrmRoute; g?: string; words: string; /** only where this is on */ when?(crm: Pick<Crm, "campaigns">): boolean }
+export interface Place { id: string; label: string; icon: IconName; route: CrmRoute; g?: string; words: string; /** only where this is on */ when?(crm: Pick<Crm, "campaigns"> & Partial<Pick<Crm, "ai" | "aiThere">>): boolean }
 
 /** Every page there is, in sidebar order. What to show is placesFor()'s to say: some are only for the workspaces that have them. */
 export const PLACES: Place[] = [
@@ -23,11 +24,11 @@ export const PLACES: Place[] = [
   { id: "reports", label: "Reports", icon: "chart", route: { page: "reports" }, g: "r", words: "reports dashboards charts insights forecast" },
   { id: "sequences", label: "Sequences", icon: "send", route: { page: "sequences" }, g: "s", words: "sequences outreach cadence automations" },
   { id: "workflows", label: "Workflows", icon: "zap", route: { page: "workflows" }, g: "w", words: "workflows automation rules triggers" },
-  { id: "ask", label: "Ask Kanbo", icon: "kanbo", route: { page: "ask" }, g: "a", words: "ask kanbo ai assistant question" },
+  { id: "ask", label: "Ask Kanbo", icon: "kanbo", route: { page: "ask" }, g: "a", words: "ask kanbo ai assistant question", when: aiShown },
   { id: "settings", label: "Settings", icon: "settings", route: { page: "settings", section: "general" }, g: ",", words: "settings preferences configure" },
 ];
 
-type Has = Pick<Crm, "campaigns"> & Partial<Pick<Crm, "backend" | "mailboxes" | "me">>;
+type Has = Pick<Crm, "campaigns"> & Partial<Pick<Crm, "backend" | "mailboxes" | "me" | "ai" | "aiThere">>;
 /** The pages this workspace has. */
 export const placesFor = (crm: Has): Place[] => PLACES.filter((p) => (!p.when || p.when(crm)) && ((p.id !== "emails" && p.id !== "sequences") || emailHere(crm)));
 
@@ -157,4 +158,4 @@ export function keysFor(crm: Has): KeyGroup[] {
 }
 /** Can the web be asked about this one? It needs a name the web might know. (Not about people in the phone app: Apple allows no app
  *  that gathers what others wrote about somebody.) */
-export const mayResearch = (slug: string, attrs: readonly { type: string }[]): boolean => (slug === "people" ? !isNative() : attrs.some((a) => a.type === "domain"));
+export const mayResearch = (slug: string, attrs: readonly { type: string }[], crm: Partial<Pick<Crm, "ai" | "aiThere">>): boolean => aiShown(crm) && (slug === "people" ? !isNative() : attrs.some((a) => a.type === "domain"));

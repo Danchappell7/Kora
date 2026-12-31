@@ -41,9 +41,9 @@ const auth = vi.hoisted(() => ({ configured: true, signOut: vi.fn() }));
 vi.mock("../../auth/AuthProvider", () => ({ useAuth: () => auth }));
 const key = (k: string, o: KeyboardEventInit = {}, el: Element | Window = window) => fireEvent.keyDown(el, { key: k, ...o });
 const side = () => screen.getByRole("complementary", { name: "Sidebar" });
-async function open(path = "/crm", before?: (c: TestCrm) => void) {
+async function open(path = "/crm", before?: (c: TestCrm) => void, opts: Parameters<typeof makeTestCrm>[0] = {}) {
   window.history.replaceState({}, "", path);
-  crm = makeTestCrm();
+  crm = makeTestCrm(opts);
   before?.(crm);
   const C = crm.Wrapper;
   render(<C><Shell access={{ workspaces: [space, { ...space, id: "ws-2", name: "Second" }], workspace: space, choose: vi.fn() }} theme={theme} /></C>);
@@ -356,6 +356,24 @@ describe("Back", () => {
       expect(switchArea).toHaveBeenCalledWith("/tasks");
       expect(crmLeftAt()).toBe("/crm/o/deals");              // …and its button comes back to where they were
     } finally { delete (window as { Capacitor?: unknown }).Capacitor; sessionStorage.clear(); }
+  });
+
+  it.each([false, true])("in the app the menu, the search and the keys lead to Ask Kanbo only where AI works (%s)", async (ai) => {
+    wide(375);
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    localStorage.setItem("kanbo-ai", "on");
+    try {
+      await open("/crm", undefined, { ai });
+      fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+      const menu = within(await screen.findByRole("dialog", { name: "Menu" }));
+      expect(menu.getByRole("link", { name: "Settings" })).toBeInTheDocument(); expect(!!menu.queryByRole("button", { name: "Ask Kanbo" })).toBe(ai);
+      fireEvent.click(menu.getByRole("button", { name: "Search" }));
+      const box = await screen.findByRole("combobox", { name: "Search records, pages and actions" }), offered = () => screen.queryAllByRole("option").map((o) => o.textContent).join("|");
+      for (const words of ["Castleford", "ask"]) { fireEvent.change(box, { target: { value: words } }); await beat(); expect(offered().includes("Ask Kanbo")).toBe(ai); }
+      fireEvent.keyDown(box, { key: "Escape" }); await beat();
+      key("j", { metaKey: true }); await beat();
+      expect(!!screen.queryByRole("complementary", { name: "Ask beside" })).toBe(ai);
+    } finally { delete (window as { Capacitor?: unknown }).Capacitor; sessionStorage.clear(); localStorage.clear(); }
   });
 
   it("on a phone closes the record that covers the page, then the menu, and only then leaves", async () => {

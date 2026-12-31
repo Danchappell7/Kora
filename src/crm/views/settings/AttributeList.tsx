@@ -4,12 +4,13 @@ import type { Attribute, Id, ViewColumn } from "../../../../supabase/functions/_
 import { Button, EmptyState, Icon, IconButton, Pill } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { MenuItem, Src } from "../../contracts";
+import { aiShown } from "../../data/backend";
 import { useCrm } from "../../data/store";
 import { AttrIcon, Menu, useConfirm } from "../../kit";
 import { slugify } from "../../../../supabase/functions/_shared/crm/values";
 import { everyAttr } from "../record/pageConfig";
 import { AttributeDialog, KindIcon, type AttributeDialogProps } from "./AttributeDialog";
-import { KINDS, fillFirstView, guessKind, plainAttribute, readyAsNamed, usedIn, type Kind } from "./attributeModel";
+import { KINDS, fillFirstView, guessKind, kindsFor, plainAttribute, readyAsNamed, usedIn, type Kind } from "./attributeModel";
 import { Block, Grip, SortList, count, lower, moved, objectOfSrc, typeLabel, useSave, type SortHandle } from "./bits";
 
 export function AttributeList({ src, canEdit }: { src: Src; canEdit: boolean }) {
@@ -107,7 +108,7 @@ function QuickAdd({ src, onAdded, inputRef, focusFirst, onDialog }: { src: Src; 
   const [said, setSaid] = useState(""), twinId = useId();
   const siblings = everyAttr(crm.attributes, src);
   const guess = useMemo(() => guessKind(title, crm.objects.filter((o) => o.enabled)), [title, crm.objects]);
-  const kind = picked ?? guess?.kind ?? KINDS[0];
+  const kind = picked ?? guess?.kind ?? KINDS[0], kinds = kindsFor(aiShown(crm));
   const t = title.trim();
   const twin = t ? siblings.find((a) => a.title.trim().toLowerCase() === t.toLowerCase()) : undefined;
   const clear = () => { setTitle(""); setPicked(null); };
@@ -137,7 +138,7 @@ function QuickAdd({ src, onAdded, inputRef, focusFirst, onDialog }: { src: Src; 
       {t && (
         <>
           <select className="kfield kcx-quick-kind" data-size="sm" aria-label={`What ${t} holds`} value={kind.id} onChange={(e) => setPicked(KINDS.find((k) => k.id === e.target.value) ?? null)}>
-            {[...new Set(KINDS.map((k) => k.group))].map((g) => <optgroup key={g} label={g}>{KINDS.filter((k) => k.group === g).map((k) => <option key={k.id} value={k.id}>{k.title}</option>)}</optgroup>)}
+            {[...new Set(kinds.map((k) => k.group))].map((g) => <optgroup key={g} label={g}>{kinds.filter((k) => k.group === g).map((k) => <option key={k.id} value={k.id}>{k.title}</option>)}</optgroup>)}
           </select>
           <Button type="submit" size="sm" disabled={!!twin}>{readyAsNamed(kind) ? "Add" : "Next"}</Button>
         </>

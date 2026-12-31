@@ -66,13 +66,15 @@ export function guessKind(name: string, objects: readonly { id: Id; singular: st
   const hit = NAMED.find(([, re]) => re.test(t));
   return hit ? { kind: byId(hit[0]) } : null;
 }
+/** What an attribute can be, here: without the ones AI fills in, where AI isn't shown. */
+export const kindsFor = (ai: boolean): Kind[] => (ai ? KINDS : KINDS.filter((k) => !k.make.config?.ai));
 /** Kinds for what was typed, best first: by their own name, then by what the words suggest. `named` when it could be the attribute's name, and not only the start of a kind's. */
-export function findKinds(text: string, objects: readonly { id: Id; singular: string; plural: string }[] = []): { kinds: Kind[]; target?: Id; named: boolean } {
+export function findKinds(text: string, objects: readonly { id: Id; singular: string; plural: string }[] = [], ai = true): { kinds: Kind[]; target?: Id; named: boolean } {
   const t = text.trim().toLowerCase();
   if (!t) return { kinds: [], named: false };
-  const titled = KINDS.filter((k) => k.title.toLowerCase().startsWith(t) || k.title.toLowerCase().split(/[ -]/).some((w) => t.length > 1 && w.startsWith(t)));
+  const all = kindsFor(ai), titled = all.filter((k) => k.title.toLowerCase().startsWith(t) || k.title.toLowerCase().split(/[ -]/).some((w) => t.length > 1 && w.startsWith(t)));
   const guess = guessKind(t, objects);
-  const worded = KINDS.filter((k) => k.words.split(" ").some((w) => w.startsWith(t)) || (t.length > 2 && k.body.toLowerCase().includes(t)));
+  const worded = all.filter((k) => k.words.split(" ").some((w) => w.startsWith(t)) || (t.length > 2 && k.body.toLowerCase().includes(t)));
   const kinds = [...new Set([...titled, ...(guess ? [guess.kind] : []), ...worded])];
   return { kinds: kinds.length ? kinds : [KINDS[0]], target: guess?.target, named: !KINDS.some((k) => k.title.toLowerCase().startsWith(t) && k.title.toLowerCase() !== t) };
 }

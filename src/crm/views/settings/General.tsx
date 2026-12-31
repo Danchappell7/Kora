@@ -3,7 +3,7 @@ import type { CrmSettings } from "../../../../supabase/functions/_shared/crm/typ
 import { Icon } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { CrmRoute } from "../../contracts";
-import { aiOff } from "../../data/backend";
+import { aiOff, aiShown } from "../../data/backend";
 import { useCrm, useSide } from "../../data/store";
 import { Skeleton } from "../../kit";
 import { CrmLink } from "../../router";
@@ -35,7 +35,7 @@ export function GeneralSection() {
   ];
   return (
     <>
-      {!crm.ai && <Note>{aiOff(crm)} Everything else works now.</Note>}
+      {!crm.ai && aiShown(crm) && <Note>{aiOff(crm)} Everything else works now.</Note>}
       <Block title="Currency" body="New currency attributes start with this. Ones you already have keep theirs.">
         <div className="kcx-narrow">
           {crm.isAdmin
@@ -43,7 +43,7 @@ export function GeneralSection() {
             : <><p className="kcx-static">{crm.settings.currency}</p><AdminsOnly /></>}
         </div>
       </Block>
-      <AboutUs />
+      {aiShown(crm) && <AboutUs />}
       <Block title="Everything else">
         <div className="kcx-places">
           {places.map((p) => <CrmLink key={p.to} className="kcx-place" to={{ page: "settings", section: p.to }}><Icon name={p.icon} size={16} sw={1.75} /><span><strong>{p.title}</strong><span>{p.body}</span></span></CrmLink>)}

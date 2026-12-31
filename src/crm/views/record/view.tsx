@@ -117,7 +117,7 @@ export function RecordActions({ record, setup, room, onCustomise, onDeleted, ext
   const { object, page, canWrite, attrs } = setup;
   // only what this kind of record can have: a lookup needs somewhere to put what it finds, the web needs a name it might know
   const enrichable = canWrite && attrs.some((a) => a.config.enrich);
-  const searchable = mayResearch(object.slug, attrs);
+  const searchable = mayResearch(object.slug, attrs, crm);
   const run: Record<PageAction, () => void> = {
     compose: () => overlays.compose({ recordIds: [record.id] }),
     note: () => overlays.newNote({ recordId: record.id }),

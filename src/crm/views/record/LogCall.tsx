@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CrmCall, Id, Interaction, KindAttr, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, DateChip, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { aiOff } from "../../data/backend";
+import { aiOff, aiShown } from "../../data/backend";
 import { useCrm } from "../../data/store";
 import { AnyIcon, MemberChip, MemberPicker, Skeleton, useConfirm } from "../../kit";
 import { go } from "../../router";
@@ -184,7 +184,7 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
             <div className="kcr-tab-head"><span className="kcr-label">Transcript</span><span className="kcr-grow" />{transcript === null ? <><Button size="sm" variant="ghost" onClick={() => setTranscript("")}>Paste</Button><Button size="sm" variant="ghost" icon="paperclip" onClick={() => file.current?.click()}>Upload</Button></> : <Button size="sm" variant="ghost" onClick={() => setTranscript(null)}>Remove</Button>}</div>
             {transcript !== null && <textarea className="kfield" rows={6} autoFocus={!transcript} aria-label="Transcript" value={transcript} placeholder="Paste it here" onChange={(e) => setTranscript(e.target.value)} />}
             {transcript === null && <p className="kcr-quiet">Paste it, or drop a .txt, .vtt or .srt file here.</p>}
-            {transcript?.trim() ? (crm.ai ? <label className="kcr-tick"><input type="checkbox" checked={summarise} onChange={(e) => setSummarise(e.target.checked)} />Write a summary and action points</label> : <p className="kcr-quiet">{aiOff(crm)}</p>) : null}
+            {transcript?.trim() && aiShown(crm) ? (crm.ai ? <label className="kcr-tick"><input type="checkbox" checked={summarise} onChange={(e) => setSummarise(e.target.checked)} />Write a summary and action points</label> : <p className="kcr-quiet">{aiOff(crm)}</p>) : null}
             <input ref={file} type="file" hidden accept={TRANSCRIPT_TYPES.join(",")} aria-label="Upload a transcript" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
           </div>
         )}

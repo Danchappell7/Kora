@@ -9,6 +9,7 @@ import { isNative, siteOrigin } from "../../lib/native";
 import type { CrmRecord, Id, Values } from "../../../supabase/functions/_shared/crm/types";
 import type { ThemeChoice } from "../../lib/crmTheme";
 import type { Crm, CrmRoute } from "../contracts";
+import { aiShown } from "../data/backend";
 import { openKanboSettings } from "./leave";
 import type { ActionTarget, ShellOverlays } from "./overlays";
 import { emailHere } from "../views/email/mayConnect";
@@ -64,7 +65,7 @@ export function buildCommands(d: CommandDeps): Command[] {
     const src = t.src ?? { objectId: object.id };
     if (t.from === "peek") add("here", "open", "Open the full page", "arrowUpRight", () => d.go({ page: "record", slug: object.slug, id: ids[0] }), { words: "open page" });
     if (object.slug !== "deals" || one) add("here", "compose", one ? "Write an email" : "Email them", "mail", () => ov.compose({ recordIds: ids }), { hint: "C", words: "compose message send" });
-    if (d.route.page !== "ask") add("here", "ask", one ? `Ask Kanbo about ${first.name || "this record"}` : "Ask Kanbo about them", "kanbo", () => ov.openAsk(), { hint: "⌘J", words: "ai question assistant summary" });
+    if (d.route.page !== "ask" && aiShown(crm)) add("here", "ask", one ? `Ask Kanbo about ${first.name || "this record"}` : "Ask Kanbo about them", "kanbo", () => ov.openAsk(), { hint: "⌘J", words: "ai question assistant summary" });
     if (one) add("here", "note", "New note", "notes", () => ov.newNote({ recordId: ids[0] }), { hint: "N", words: "write note" });
     add("here", "task", "New task", "tasks", () => ov.newTask({ recordIds: ids }), { hint: "T", words: "follow up to do reminder" });
     add("here", "call", "Log a call", "phone", () => ov.logCall({ recordIds: ids }), { words: "phone meeting activity" });
@@ -84,7 +85,7 @@ export function buildCommands(d: CommandDeps): Command[] {
       // the rest of its own More menu, on the same terms (views/record/view.tsx)
       const attrs = crm.attrsOf({ objectId: object.id });
       if (canWrite && attrs.some((a) => a.config.enrich)) add("here", "enrich", "Look up missing details", "refresh", () => d.enrich(ids), { words: "enrich fill in logo" });
-      if (mayResearch(object.slug, attrs)) add("here", "research", "Research on the web", "search", () => ov.research(first), { words: "look up search internet ai" });
+      if (mayResearch(object.slug, attrs, crm)) add("here", "research", "Research on the web", "search", () => ov.research(first), { words: "look up search internet ai" });
       // (ticked rows have Delete on their own bar, which asks first when there are many)
       if (canWrite && t.from !== "selection") add("here", "delete", `Delete ${object.singular.toLowerCase()}`, "trash", () => ov.deleteRecord(ids[0]), { words: "remove bin" });
     }
@@ -120,7 +121,7 @@ export function buildCommands(d: CommandDeps): Command[] {
 
   /* ---- do ---- */
   if (crm.unread > 0) add("do", "read-all", "Mark every notification read", "check", () => { void crm.act.model((b) => b.markNoticesRead("all")).then(() => d.toast("All caught up")); }, { words: "clear inbox" });
-  if (!t && d.route.page !== "ask") add("do", "ask", "Ask Kanbo, beside the page", "kanbo", () => ov.openAsk(), { hint: "⌘J", words: "ai question assistant" });
+  if (!t && d.route.page !== "ask" && aiShown(crm)) add("do", "ask", "Ask Kanbo, beside the page", "kanbo", () => ov.openAsk(), { hint: "⌘J", words: "ai question assistant" });
   add("do", "theme", "Switch between light and dark", "moon", d.flipTheme, { words: "toggle theme appearance night day" });
   for (const [c, label, icon] of THEMES) add("do", `theme-${c}`, label, icon, () => d.chooseTheme(c), { words: "theme appearance colour mode", crumb: "Theme" });
   add("do", "sidebar", "Hide or show the sidebar", "menu", d.toggleSidebar, { hint: "[", words: "collapse navigation" });

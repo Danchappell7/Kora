@@ -4,6 +4,7 @@ import type { CrmObject, OptionColor } from "../../../../supabase/functions/_sha
 import { Button, Icon, IconButton, Pill, Segmented, Sheet, Tabs } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { MenuItem } from "../../contracts";
+import { aiShown } from "../../data/backend";
 import { useCrm, useRows } from "../../data/store";
 import { AttrIcon, IconPicker, Menu, ObjectIcon, useConfirm } from "../../kit";
 import { CrmLink, go } from "../../router";
@@ -202,7 +203,7 @@ function PageSummary({ object: o, canEdit }: { object: CrmObject; canEdit: boole
         <div className="kcx-mock-cols">
           <div className="kcx-mock-main">
             <div className="kcx-mock-tabs">{visibleTabs(page, attrs).map((t, i) => <span key={t.id} data-on={i === 0 || undefined}>{t.label}</span>)}</div>
-            {page.showSummary && crm.functions && <div className="kcx-mock-sum">Summary, written by AI</div>}
+            {page.showSummary && crm.functions && aiShown(crm) && <div className="kcx-mock-sum">Summary, written by AI</div>}
             <div className="kcx-mock-hl">{page.highlights.map((h, i) => { const c = columnInfo(h, ctx); return c ? <span key={i}><AttrIcon type={c.attr?.type ?? "text"} size={12} />{c.title}</span> : null; })}</div>
           </div>
           <div className="kcx-mock-side">{page.sections.filter((s) => s.attrs.length).map((s) => <div key={s.id}><b>{s.title}</b>{s.attrs.slice(0, 7).map((a) => <span key={a}>{title(a)}</span>)}{s.attrs.length > 7 && <i>{count(s.attrs.length - 7, "more", "more")}</i>}</div>)}</div>

@@ -9,7 +9,7 @@ import { AiFlag, AiMark, Button, EmptyState, Icon, IconButton, Vellum } from "..
 import { useToast } from "../../../components/Toast";
 import { useBackCloses } from "../../../lib/backCloses";
 import { askReport, useSafety } from "../../../lib/safety";
-import { aiOff } from "../../data/backend";
+import { aiOff, aiShown } from "../../data/backend";
 import { emailHere } from "../email/mayConnect";
 import { useCrm, useSide } from "../../data/store";
 import { MemberChip, Menu, RecordChip, RelTime, Skeleton } from "../../kit";
@@ -206,7 +206,7 @@ export function CallDetail({ call: c, canWrite, onChange, onDeleted, lead, onOpe
             {c.transcript && <Button ref={chooseRef} size="sm" variant="ghost" icon="refresh" iconRight={templates.length ? "chevronDown" : undefined} loading={busy} aria-haspopup={templates.length ? "menu" : undefined} aria-expanded={templates.length ? choosing : undefined} onClick={() => (templates.length ? setChoosing(true) : void summarise())}>Summarise again</Button>}
           </p>}
         </Vellum>
-      ) : c.transcript && canWrite ? (
+      ) : c.transcript && canWrite && aiShown(crm) ? (
         crm.ai
           ? <div className="kcr-hint"><AiMark size={14} thinking={busy} /><span>{busy ? "Reading the transcript…" : "Get a short summary and the action points."}</span><Button ref={chooseRef} size="sm" loading={busy} iconRight={templates.length ? "chevronDown" : undefined} aria-haspopup={templates.length ? "menu" : undefined} aria-expanded={templates.length ? choosing : undefined} onClick={() => (templates.length ? setChoosing(true) : void summarise())}>Summarise</Button></div>
           : <p className="kcr-hint" role="note"><AiMark size={14} /><span>{aiOff(crm)}</span></p>
