@@ -101,6 +101,7 @@ export const HELP_CSS = `
 .khelp-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .khelp-aside { flex-shrink: 0; margin-left: auto; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .khelp-kbd { display: inline-flex; margin-left: auto; }
+@media (hover: none), (pointer: coarse) { .khelp-kbd { display: none; } }
 .kmenu-item > .khelp-ico { color: var(--icon-quiet); }
 .kmenu-item.khelp-two { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; align-items: flex-start; white-space: normal; }
 .kmenu-item.khelp-two > svg, .kmenu-item.khelp-two > .kspin { margin-top: 2px; }

@@ -110,7 +110,7 @@ const NOTIF_ROWS: { key: string; label: string; hint: string }[] = [
   APPROVAL_NOTIFY_ROW,
   // 0048: in-app pref "kudos" (the database checks it), email "kudos_email" (the notify function)
   { key: "kudos", label: "Kudos", hint: "A teammate thanks you for something you finished." },
-  { key: "due", label: "Due-date reminders", hint: "Sent by email only." },
+  { key: "due", label: "Due-date reminders", hint: "By email. They’re not kept in the Inbox." },
   // 0053: email "update_email" (daily-reminders and notify); 0054: in-app "update" (the database checks it for
   // updates posted on your projects and replies on yours; an Ask that names you follows Mentions). Someone else's
   // update on your project is in the Inbox and the daily digest only: email and push are for what needs you.
