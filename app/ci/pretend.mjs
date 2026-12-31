@@ -55,6 +55,7 @@ function device(q, at, body, answer) {
   const task = tables.tasks?.find((t) => at.includes(t.id));
   if (!task) return answer(404, { error: "gone", message: "That task isn't there any more." });
   if (at.endsWith("/done")) { task.status = "done"; task.completed_at = new Date().toISOString(); }
+  if (at.endsWith("/reopen")) { task.status = "todo"; task.completed_at = null; }
   if (at.endsWith("/move")) task.due_date = body?.date;
   if (at.endsWith("/reply")) (tables.comments ??= []).push({ id: randomUUID(), task_id: task.id, user_id: ada.id, author_name: "Ada Park", body: body?.body, mentions: [], created_at: new Date().toISOString() });
   answer(at.endsWith("/reply") ? 201 : 200, { id: task.id, title: task.title, date: task.due_date ?? null, time: null });

@@ -60,6 +60,19 @@
             </intent-filter>
         </service>
 
+        <!-- today's tasks on the Home Screen -->
+        <receiver
+            android:name=".TodayWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget" />
+        </receiver>
+
         <!-- notices: what Google brings, and a press on a button under one. No address at Google until somebody switches notifications on -->
         <service android:name=".Messages" android:exported="false">
             <intent-filter>

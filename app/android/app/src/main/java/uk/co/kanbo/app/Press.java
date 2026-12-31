@@ -116,20 +116,22 @@ public class Press extends BroadcastReceiver {
         String words = "";
     }
 
-    /** One question to Kanbo, with this phone's key. `id`: sent twice, done once. Never on the thread that draws. */
+    /** One question to Kanbo, with this phone's key. Without a body it only asks; `id`: sent twice, done once. Never on the thread that draws. */
     static Answer ask(JSONObject me, String path, String body, String id, int patience) {
         Answer answer = new Answer();
         HttpURLConnection line = null;
         try {
             line = (HttpURLConnection) new URL(me.optString("api") + path).openConnection();
-            line.setRequestMethod("POST");
             line.setConnectTimeout(patience);
             line.setReadTimeout(patience);
-            line.setDoOutput(true);
             line.setRequestProperty("Authorization", "Bearer " + me.optString("key"));
-            line.setRequestProperty("Content-Type", "application/json");
-            line.setRequestProperty("Idempotency-Key", id);
-            line.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
+            if (body != null) {
+                line.setRequestMethod("POST");
+                line.setDoOutput(true);
+                line.setRequestProperty("Content-Type", "application/json");
+                line.setRequestProperty("Idempotency-Key", id);
+                line.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
+            }
             int status = line.getResponseCode();
             answer.words = read(status >= 400 ? line.getErrorStream() : line.getInputStream());
             answer.status = status;
@@ -145,7 +147,7 @@ public class Press extends BroadcastReceiver {
         if (from == null) return "";
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         byte[] some = new byte[2048];
-        for (int n; (n = from.read(some)) > 0 && all.size() < 20_000; ) all.write(some, 0, n);
+        for (int n; (n = from.read(some)) > 0 && all.size() < 200_000; ) all.write(some, 0, n);
         return all.toString("UTF-8");
     }
 
@@ -205,6 +207,7 @@ public class Press extends BroadcastReceiver {
             boolean reply = path.endsWith("/reply");
             if (status >= 200 && status < 300) {
                 if (reply) Notices.clear(context, tag);
+                TodayWidget.refresh(context);
                 return Result.success();
             }
             if ((status == 0 || status == 429 || status >= 500) && getRunAttemptCount() < 20) return Result.retry();

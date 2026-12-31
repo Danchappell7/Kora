@@ -5,4 +5,12 @@
     <color name="colorAccent">#7655F8</color>
     <!-- behind the signs of a long press on the icon (Android asks for this grey) -->
     <color name="offer">#F5F5F5</color>
+    <!-- on the Home Screen it follows the phone, light or dark (values-night) -->
+    <color name="widget_page">#FFFFFF</color>
+    <color name="widget_ink">#232529</color>
+    <color name="widget_quiet">#5C5E63</color>
+    <color name="widget_ring">#8E9095</color>
+    <color name="widget_late">#BC2924</color>
+    <color name="widget_sign">#7655F8</color>
+    <color name="widget_soft">#1A7655F8</color>
 </resources>

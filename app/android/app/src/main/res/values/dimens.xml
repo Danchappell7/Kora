@@ -2,4 +2,5 @@
 <resources>
     <!-- "Add a task": as wide as a phone (-1 is what Android calls match_parent) -->
     <dimen name="sheet">-1px</dimen>
+    <dimen name="widget_corner">20dp</dimen>
 </resources>

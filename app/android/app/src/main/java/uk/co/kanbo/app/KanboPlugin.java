@@ -1,6 +1,8 @@
 package uk.co.kanbo.app;
 
 import android.Manifest;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
@@ -148,12 +150,21 @@ public class KanboPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Offers to put today's tasks on the Home Screen: the phone asks the person. Answers whether it could ask. */
+    @PluginMethod
+    public void widget(PluginCall call) {
+        AppWidgetManager phone = AppWidgetManager.getInstance(getContext());
+        boolean asked = phone.isRequestPinAppWidgetSupported() && phone.requestPinAppWidget(new ComponentName(getContext(), TodayWidget.class), null, null);
+        call.resolve(new JSObject().put("asked", asked));
+    }
+
     /* ---------------- kept on this phone, and only this one (Kept.java) ---------------- */
 
     @PluginMethod
     public void keep(PluginCall call) {
         try {
             new Kept(getContext()).put(call.getString("key", ""), call.getString("value", ""));
+            if ("kanbo-phone".equals(call.getString("key"))) TodayWidget.refresh(getContext());
             call.resolve();
         } catch (Exception e) {
             call.reject("The phone couldn't keep it", e);
@@ -169,6 +180,7 @@ public class KanboPlugin extends Plugin {
     @PluginMethod
     public void forget(PluginCall call) {
         new Kept(getContext()).drop(call.getString("key", ""));
+        if ("kanbo-phone".equals(call.getString("key"))) TodayWidget.refresh(getContext());
         call.resolve();
     }
 }

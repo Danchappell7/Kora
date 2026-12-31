@@ -34,6 +34,6 @@ adb shell dumpsys package com.android.chrome | grep -m1 versionName | sed 's/^ *
 adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
 adb logcat -c
 adb install -r "$in"
-timeout 720 node "$here/touch-android.mjs" "$out" signin || echo "signing in stopped early"
+timeout 840 node "$here/touch-android.mjs" "$out" signin || echo "signing in stopped early"
 adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo|CustomTabs|AuthTab" | head -300 > "$out/android-log-signin.txt"
 kill $service; rm -f "$out/away"; adb shell cmd connectivity airplane-mode disable; cat "$out/android-signin-service.txt"

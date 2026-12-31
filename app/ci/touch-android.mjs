@@ -176,8 +176,15 @@ if (signin) {
   sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); share("", "Ask about the lights"); await nap(3500); await press("Add"); photo("in-19-later"); await nap(3000); say(`shared in flight mode  ->  ${window()}  |  asked: ${asked()}`);
   sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
   await open();
+  // today's tasks on the Home Screen (TodayWidget.java): offered by Kanbo, put there, a task ticked and the tick taken back
+  say(`a place on the Home Screen  ->  ${await ask(`window.Capacitor.nativePromise("Kanbo", "widget", {}).then((a) => a.asked ? "the phone asks" : "THE PHONE CAN'T")`)}`); await nap(3500); spot("Add"); say(`it says  ->  ${words()}`); photo("in-21-offered");
+  for (const yes of ["Add to home screen", "Add to Home screen", "Add automatically", "Add"]) if (spot(yes)) { await press(yes); break; }
+  await nap(2500); sh("input", "keyevent", "3"); await nap(7000); spot("Today"); if (!/ left/.test(words())) { sh("input", "swipe", "900", "1200", "150", "1200", "250"); await nap(2500); spot("Today"); }
+  photo("in-21-widget"); say(`on the Home Screen  ->  ${words()}`);
+  if (await press('Mark [^"]+ as done', named)) { await nap(600); photo("in-22-ticked"); await nap(5000); spot("Today"); say(`ticked there  ->  ${words()}  |  asked: ${asked()}`); await press('Reopen [^"]+', named); await nap(5000); spot("Today"); say(`and taken back  ->  ${words()}`); photo("in-22-back"); }
+  await open();
   await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
-  sh("input", "keyevent", "3"); sh("cmd", "statusbar", "click-tile", tile); await nap(3500); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000);
+  sh("input", "keyevent", "3"); sh("cmd", "statusbar", "click-tile", tile); await nap(3500); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000); spot("Today"); say(`the Home Screen, signed out  ->  ${words()}`); photo("in-23-home");
   await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
   process.exit(0);

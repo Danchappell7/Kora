@@ -26,6 +26,13 @@ public class MainActivity extends BridgeActivity {
         offer();
     }
 
+    /** What was changed here is on the Home Screen as soon as somebody sees it. */
+    @Override
+    public void onStop() {
+        super.onStop();
+        TodayWidget.refresh(this);
+    }
+
     @Override
     public void onConfigurationChanged(Configuration now) {
         super.onConfigurationChanged(now);

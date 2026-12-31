@@ -42,4 +42,23 @@
     <string name="capture_no">That didn’t work. Open Kanbo to try again.</string>
     <string name="capture_sign_in">Open Kanbo and sign in first.</string>
     <string name="capture_open">Open Kanbo</string>
+
+    <!-- today's tasks on the Home Screen (TodayWidget.java) -->
+    <string name="widget_name">Today</string>
+    <string name="widget_about">See what’s due today and tick it off.</string>
+    <string name="widget_left">%1$d left</string>
+    <string name="widget_more">+%1$d more</string>
+    <string name="widget_none">Nothing due today</string>
+    <string name="widget_clear">All done for today</string>
+    <string name="widget_waiting">Today isn’t here yet. Open Kanbo.</string>
+    <string name="widget_sign_in">Open Kanbo and sign in to see your day.</string>
+    <string name="widget_late">Overdue</string>
+    <string name="widget_tick">Mark %1$s as done</string>
+    <string name="widget_untick">Reopen %1$s</string>
+    <string name="widget_not_saved">Not saved. You’re offline.</string>
+    <string name="widget_updated">Updated %1$s</string>
+    <string name="widget_one">Send the invoice</string>
+    <string name="widget_two">Call the printer</string>
+    <string name="widget_three">3 left</string>
+    <string name="widget_four">Check the brief</string>
 </resources>

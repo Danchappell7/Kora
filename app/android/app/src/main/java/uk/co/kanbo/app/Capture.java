@@ -149,6 +149,7 @@ public class Capture extends AppCompatActivity {
                     finish();
                 } else if (answer.status >= 200 && answer.status < 300) {
                     Toast.makeText(kanbo, getString(R.string.capture_added, added(answer.words, said)), Toast.LENGTH_LONG).show();
+                    TodayWidget.refresh(kanbo);
                     finish();
                 } else {
                     add.setText(R.string.capture_add);
