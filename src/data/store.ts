@@ -63,6 +63,8 @@ export interface Bootstrap {
    *  good copy cached on this device (or empty), not the server's, so a
    *  caller that already has them on screen should keep its own. */
   partial?: BootPartial;
+  /** the server couldn't be asked: this device's last copy */
+  copy?: true;
 }
 export interface BootPartial { profile?: true; projects?: true; tags?: true; workspaces?: true; members?: true }
 
@@ -783,6 +785,12 @@ function readSnapshot(uid: string | undefined): Snapshot | null {
   } catch { return null; }
 }
 const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+/** There's a connection, it says, but nothing comes back: a tunnel, a lift, a hotel's sign-in page. Until something does, a
+ *  change is written down here before it's sent, as it is without a signal. */
+let outOfReach = false;
+const holdBack = () => isOffline() || outOfReach;
+/** How long the first load may take before this device's copy goes up meanwhile. */
+const COPY_AFTER_MS = 3000;
 /* What was waiting and landed while a list was being read (coming back online does both at once). The list may have
    been read a moment before, and the queue no longer has it when the list arrives: a task made without a signal
    would vanish from the screen until the next reload. So it's laid over that list, like what's still waiting. */
@@ -800,8 +808,21 @@ function applyQueue(tasks: Task[], ops: QueuedMutation[] = offlineQueue.all()): 
   }
   return out;
 }
+/** This device's copy, as a first load would have it, with what's still waiting to be sent laid over it. */
+function restoreCopy(uid: string, snap: Snapshot): Bootstrap {
+  lastSnap = snap;
+  setReferenceData(snap.ref);
+  // (0058: the last load had project access's table, so its locks and roles still apply offline, and an
+  // edit queued now is read back when it's sent)
+  if (snap.boot.projectMembers !== undefined) noteAccessSchema(snap.boot.projectMembers !== null);
+  noteAccessGate(uid, snap.boot.workspaces ?? [], snap.boot.members ?? [], (snap.boot.tasks ?? []).map((t) => [t.id, t.workspaceId ?? null]));
+  // their plans as last loaded on this device, with any unsaved writes
+  restorePlanState(uid);
+  mirrorLandedBeforePlans(uid);
+  return { ...snap.boot, tasks: mergeOwnPlans(applyQueue(snap.boot.tasks), uid, todayISO()), defaultWorkspace: resolveDefaultWorkspace(uid, snap.boot.workspaces), copy: true };
+}
 /** True for fetch/network failures (offline), so we fall back to cache instead of erroring. */
-const isNetworkError = (e: unknown) =>
+export const isNetworkError = (e: unknown) =>
   isOffline() || (e instanceof TypeError) || /fetch|network|Failed to fetch|load failed/i.test(String((e as Error)?.message ?? e));
 
 /* ---------- session scoping ---------- */
@@ -848,6 +869,7 @@ function clearLocalOnSignOut() {
   deadRetriedFor = null;
   lastSnap = null;
   landed = [];
+  outOfReach = false;
   sessionGen++;
 }
 
@@ -1630,7 +1652,7 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
         noteLanded(m);
         offlineQueue.ack(m.id);
       }
-      synced++;
+      synced++; outOfReach = false;
     } catch (e) {
       if (isNetworkError(e)) break; // still offline — stop, keep the rest
       blocked.add(taskId);
@@ -1751,7 +1773,24 @@ async function syncProjectPeople(client: SupabaseClient, projectId: string, want
 export const store = {
   configured: isSupabaseConfigured,
 
-  async bootstrap(user: AuthedUser | null): Promise<Bootstrap> {
+  /** Everything Kanbo opens with.
+   *  `meanwhile`: for a page with nothing on it yet. With a weak signal the answer can take a minute, so after three seconds
+   *  this device's copy goes up, and the answer replaces it when it comes.
+   *  `again`: there's something on the screen, newer than any copy. Without an answer it stays as it is, and this throws. */
+  async bootstrap(user: AuthedUser | null, { again = false, meanwhile }: { again?: boolean; meanwhile?: (copy: Bootstrap) => void } = {}): Promise<Bootstrap> {
+    const me = supabase && user && user.id !== "m-self" ? user.id : null, gen = sessionGen;
+    let shown = again;
+    const show = !me || !meanwhile ? undefined : setTimeout(() => {
+      const snap = gen === sessionGen ? readSnapshot(me) : null;
+      if (!snap) return;
+      shown = outOfReach = true;
+      scopeQueueTo(me);
+      meanwhile(restoreCopy(me, snap));
+    }, COPY_AFTER_MS);
+    try { return await store.freshBoot(user, () => shown); } finally { clearTimeout(show); }
+  },
+  /** (bootstrap's own: ask that) */
+  async freshBoot(user: AuthedUser | null, onScreen: () => boolean): Promise<Bootstrap> {
     if (!supabase) {
       // demo mode — seeded in-memory data + rich reference set, fixed "self" user
       if (demoWorkspaces.length === 0) demoWorkspaces = WORKSPACES.map((w) => ({ ...w }));
@@ -1823,33 +1862,30 @@ export const store = {
         automationRules: seedCopy(DEMO_RULES), forms: seedCopy(DEMO_FORMS),
       };
     }
+    const held = user && user.id !== "m-self" ? user.id : undefined;
+    // Without a signal: this device's copy instead of failing, and before the session is asked for. (That takes half a
+    // minute once the sign-in is over an hour old: it's renewed first.)
+    if (held && isOffline()) {
+      if (onScreen()) throw new TypeError("Failed to fetch");
+      const snap = readSnapshot(held);
+      if (snap) { scopeQueueTo(held); return restoreCopy(held, snap); }
+    }
     // resolve the REAL authenticated user from the live session — robust to a
     // stale "m-self" placeholder lingering in app/auth state.
-    const { data: sessionData } = await supabase.auth.getSession();
+    const { data: sessionData, error: askErr } = await supabase.auth.getSession();
     const sUser = sessionData.session?.user;
-    const uid = sUser?.id ?? (user && user.id !== "m-self" ? user.id : undefined);
+    const uid = sUser?.id ?? held;
     if (!uid) throw new Error("Not authenticated");
     const gen = sessionGen, began = Date.now();
     // only this user's queued offline edits are applied / replayed
     scopeQueueTo(uid);
-    const restore = (snap: Snapshot): Bootstrap => {
-      lastSnap = snap;
-      setReferenceData(snap.ref);
-      // (0058: the last load had project access's table, so its locks and roles still apply offline, and an
-      // edit queued now is read back when it's sent)
-      if (snap.boot.projectMembers !== undefined) noteAccessSchema(snap.boot.projectMembers !== null);
-      noteAccessGate(uid, snap.boot.workspaces ?? [], snap.boot.members ?? [], (snap.boot.tasks ?? []).map((t) => [t.id, t.workspaceId ?? null]));
-      // their plans as last loaded on this device, with any unsaved writes
-      restorePlanState(uid);
-      mirrorLandedBeforePlans(uid);
-      return { ...snap.boot, tasks: mergeOwnPlans(applyQueue(snap.boot.tasks), uid, todayISO()), defaultWorkspace: resolveDefaultWorkspace(uid, snap.boot.workspaces) };
-    };
-
-    // Offline reload: restore the cached snapshot instead of failing. The
-    // session above is read from local storage, so it resolves offline too.
-    if (isOffline()) {
-      const snap = readSnapshot(uid);
-      if (snap) return restore(snap);
+    // The sign-in couldn't be renewed, so nothing else can be asked either: without one the database answers "nothing
+    // here", and an empty list must not pass for theirs.
+    if (!sUser && askErr) {
+      outOfReach = true;
+      const snap = onScreen() ? null : readSnapshot(uid);
+      if (snap) return restoreCopy(uid, snap);
+      throw new TypeError("Failed to fetch");
     }
 
     // claim any pending workspace invites for this email — once per user per
@@ -1905,10 +1941,13 @@ export const store = {
     } catch (e) {
       // connection dropped after we thought we were online — fall back to the
       // last good snapshot rather than wiping the screen.
-      const snap = prior();
-      if (snap && isNetworkError(e)) return restore(snap);
+      if (!isNetworkError(e)) throw e;
+      outOfReach = !isOffline();
+      const snap = onScreen() ? null : prior();
+      if (snap) return restoreCopy(uid, snap);
       throw e;
     }
+    outOfReach = false;
 
     const { data: projData, error: projErr } = await supabase.from("projects").select("*");
     let projects = (projErr && failed("projects", projErr)?.projects)
@@ -1934,10 +1973,11 @@ export const store = {
     if (wsRows.length) noteRolloutSchema(wsRows.some((w) => "rollout" in w));
     // 0058: project access is read and set once the switch's column comes back (and then its table is
     // there too: a "missing" remembered from before is forgotten, so the members load with it)
+    let accessIn: boolean | undefined;
     if (wsRows.length) {
       const has = wsRows.some((w) => "project_access" in w);
       if (has && !accessSchema()) accessTableMissingAt = 0;
-      noteAccessSchema(has && !accessFnsGone());
+      noteAccessSchema(accessIn = has && !accessFnsGone());
     }
     const { data: memData, error: memErr } = await supabase.from("workspace_members").select("*");
     const members = (memErr && failed("members", memErr)?.members)
@@ -2034,7 +2074,9 @@ export const store = {
       mirrorLandedBeforePlans(uid);
     }
 
-    // 0058: where a write that matches nothing may be a refusal (a team workspace that isn't yours)
+    // 0058: where a write that matches nothing may be a refusal (a team workspace that isn't yours).
+    // (Whether it's there at all once more: the copy may have gone up while this was loading.)
+    if (accessIn !== undefined) noteAccessSchema(accessIn);
     noteAccessGate(uid, workspaces, members, taskRows.map((r) => [r.id, r.workspace_id ?? null]));
 
     const ref: RefData = { members: [self, ...teammates], projects, workspaces, events: [], tags };
@@ -2288,10 +2330,11 @@ export const store = {
       return id === t.id && parentId === t.parentId ? t : { ...t, id, parentId };
     });
     // offline: queue before anything is awaited (see queueOwner)
-    if (isOffline()) {
+    if (holdBack()) {
       const owner = queueOwner() ?? await authUid(userId);
       const mine = withIds.map((t) => stampCreator(t, owner));
       offlineQueue.enqueueCreates(mine, owner);
+      if (!isOffline()) scheduleFlush();
       return mine;
     }
     const uid = await authUid(userId);
@@ -2346,7 +2389,7 @@ export const store = {
     // offline — or queued ops on this id still waiting (e.g. an undone
     // delete): queue behind them so they apply in order, and keep the client
     // id. Queued before anything is awaited (see queueOwner).
-    if (isOffline() || offlineQueue.hasPending(t.id)) {
+    if (holdBack() || offlineQueue.hasPending(t.id)) {
       const owner = queueOwner() ?? await authUid(userId);
       const mine = stampCreator(t, owner);
       offlineQueue.enqueueCreate(mine, owner);
@@ -2384,7 +2427,7 @@ export const store = {
     // them, so a stale queued value can't be replayed over this newer one
     // Queued before anything is awaited (see queueOwner). Its plan is
     // mirrored when the replay lands it.
-    if (isOffline() || offlineQueue.hasPending(id)) {
+    if (holdBack() || offlineQueue.hasPending(id)) {
       offlineQueue.enqueueUpdate(id, patch, queueOwner() ?? await authUid(""));
       if (!isOffline()) scheduleFlush();
       return;
@@ -2401,7 +2444,7 @@ export const store = {
 
   async deleteTask(id: string): Promise<void> {
     if (!supabase) return;
-    if (isOffline() || offlineQueue.hasPending(id)) {
+    if (holdBack() || offlineQueue.hasPending(id)) {
       offlineQueue.enqueueDelete(id, queueOwner() ?? await authUid(""));
       if (!isOffline()) scheduleFlush();
       return;
