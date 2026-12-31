@@ -96,6 +96,15 @@ describe("Report", () => {
     expect(screen.getByRole("radio", { name: "Rude, hateful or bullying" })).toBeChecked();
     expect(screen.getByLabelText("Anything else we should know? (optional)")).toHaveValue("twice now");
   });
+  it("by somebody who has gone: nobody to tell, and nobody to block", async () => {
+    open(); act(() => askReport({ ...COMMENT, userId: null, name: "Former member" }));
+    const box = screen.getByRole("dialog", { name: "Report this comment" });
+    expect(within(box).getByText("Former member")).toBeInTheDocument();
+    expect(box).toHaveTextContent("Northwind Studio's owner and admins and Kanbo's team see this report, with your name on it.");
+    expect(box).not.toHaveTextContent("isn't told");
+    choose("Spam or a scam"); await send();
+    expect(screen.queryByRole("button", { name: /^Block/ })).toBeNull();
+  });
   it("a second one starts empty", async () => {
     open(); act(() => askReport(COMMENT));
     choose("Spam or a scam");

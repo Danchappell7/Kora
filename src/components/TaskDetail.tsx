@@ -108,6 +108,8 @@ const PANEL_CSS = `
 }
 [data-theme="dark"] .ktd { box-shadow: none; }
 .ktd[data-mobile="true"] { width: 100%; border-left: 0; box-shadow: none; animation-name: ktdUp; }
+/* (opened straight from a link or a notification, a phone would draw the keyboard's ring round the whole screen) */
+@media (hover: none) and (pointer: coarse) { .ktd:focus-visible { outline: none; } }
 @keyframes ktdIn { from { opacity: 0.35; translate: 16px 0; } }
 @keyframes ktdUp { from { opacity: 0.35; translate: 0 24px; } }
 .ktd-inner { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -943,7 +945,7 @@ export function TaskDetail(props: TaskDetailProps) {
     <>
       <style>{PANEL_CSS}</style>
       {!isDocked && !isMobile && <div className="ktd-scrim" aria-hidden="true" onClick={onClose} />}
-      {/* no outline override: when Escape parks focus on the panel itself,
+      {/* no outline override, except on touch screens: when Escape parks focus on the panel itself,
           keyboard users see the global focus ring (drawn just inside the edge) */}
       <div ref={trapRef} role="dialog" aria-modal={!isDocked} aria-label={`Task: ${task.title}`} tabIndex={-1} data-tour="task-panel"
         className={proj ? "ktd kp" : "ktd"} style={proj ? projectIdentity(proj).style : undefined} data-project={proj ? proj.id : undefined}

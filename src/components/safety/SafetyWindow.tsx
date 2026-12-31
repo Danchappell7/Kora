@@ -40,7 +40,8 @@ function Report({ open, target: t }: { open: boolean; target: ReportTarget }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
-  const first = firstOf(t.name), team = !!t.workspaceId && !onlyKanbo;
+  const first = t.userId ? firstOf(t.name) : "";          // ("Former member" is nobody to tell, or to block)
+  const team = !!t.workspaceId && !onlyKanbo;
   const where = t.workspaceName?.trim() || WORKSPACES.find((w) => !!w.id && w.id === t.workspaceId)?.name || "This workspace";
   const mustSay = t.type === "other" || reason === "other";
   const send = async () => {
@@ -66,7 +67,7 @@ function Report({ open, target: t }: { open: boolean; target: ReportTarget }) {
     <Sheet open={open} onClose={endAsk} label={TITLE[t.type]} title={t.type === "person" && t.name ? `Report ${t.name}` : TITLE[t.type]} width={480}
       footer={<><Button variant="ghost" onClick={endAsk}>Cancel</Button><Button variant="primary" loading={busy} onClick={send}>Send report</Button></>}>
       {t.text?.trim() && t.type !== "person" && (
-        <figure className="ksafe-quote">{t.name && <figcaption>{t.name}</figcaption>}<blockquote>{t.text.trim()}</blockquote></figure>
+        <figure className="ksafe-quote">{t.name && <figcaption>{t.name}</figcaption>}<blockquote>{t.text.trim().replace(/\n\s*\n+/g, "\n")}</blockquote></figure>
       )}
       <fieldset className="ksafe-set" aria-describedby={error ? `${id}-e` : undefined}>
         <legend>What's wrong?</legend>

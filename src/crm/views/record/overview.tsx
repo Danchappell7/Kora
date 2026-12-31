@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ColumnRef, CrmRecord, Id, RecordPageConfig, Row } from "../../../../supabase/functions/_shared/crm/types";
 import { columnInfo, forView } from "../../../../supabase/functions/_shared/crm/filter";
-import { AiMark, Button, Icon, IconButton, Vellum } from "../../../components/primitives";
+import { AiFlag, AiMark, Button, Icon, IconButton, Vellum } from "../../../components/primitives";
 import { aiOff } from "../../data/backend";
 import { useCrm, useNow, useSide } from "../../data/store";
 import { AttrIcon, RelTime, Skeleton, ValueField } from "../../kit";
@@ -65,8 +65,8 @@ export function AiSummary({ record }: { record: CrmRecord }) {
   if (!crm.ai) return <p className="kcr-hint" role="note"><AiMark size={14} /><span>{aiOff(crm)}</span></p>;
   if (!data && !busy && !failed) return <div className="kcr-hint"><AiMark size={14} /><span>A few lines on where things stand, from the email, meetings and notes here.</span><Button size="sm" onClick={() => setAsk(true)}>Summarise</Button></div>;
   return (
-    <Vellum>
-      <div className="kcr-sum-h"><h3 className="kcr-h"><AiMark size={14} thinking={busy} /> Summary</h3><span className="kcr-grow" />{data && !busy && <><RelTime iso={data.at} className="kcr-when" /><IconButton icon="refresh" size="sm" label="Write it again" onClick={() => void refresh()} /></>}</div>
+    <Vellum flag={false}>
+      <div className="kcr-sum-h"><h3 className="kcr-h"><AiMark size={14} thinking={busy} /> Summary</h3><span className="kcr-grow" />{data && !busy && <><RelTime iso={data.at} className="kcr-when" /><AiFlag text={data.text} /><IconButton icon="refresh" size="sm" label="Write it again" onClick={() => void refresh()} /></>}</div>
       {busy && !data ? <Skeleton rows={3} kind="text" label="Writing a summary" />
         : failed && !data ? <p className="kcr-quiet">{failed} <button type="button" className="kcr-textbtn" onClick={() => { if (error) void refresh(); else side.reload(); }}>Try again</button></p>
           : <p className="kcr-words">{data?.text}</p>}

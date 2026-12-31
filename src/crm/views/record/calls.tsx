@@ -5,7 +5,7 @@
    ============================================================ */
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { CallTemplate, CrmCall, CrmNote, CrmRecord, Id, Interaction } from "../../../../supabase/functions/_shared/crm/types";
-import { AiMark, Button, EmptyState, Icon, IconButton, Vellum } from "../../../components/primitives";
+import { AiFlag, AiMark, Button, EmptyState, Icon, IconButton, Vellum } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { useBackCloses } from "../../../lib/backCloses";
 import { aiOff } from "../../data/backend";
@@ -195,8 +195,8 @@ export function CallDetail({ call: c, canWrite, onChange, onDeleted, lead, onOpe
       </p>
 
       {c.summary ? (
-        <Vellum>
-          <h3 className="kcr-h"><AiMark size={14} thinking={busy} /> {busy ? "Reading the transcript…" : "Summary"}</h3>
+        <Vellum flag={false}>
+          <div className="kcr-sum-h"><h3 className="kcr-h"><AiMark size={14} thinking={busy} /> {busy ? "Reading the transcript…" : "Summary"}</h3><span className="kcr-grow" />{!busy && <AiFlag text={c.summary} />}</div>
           <p className="kcr-words">{c.summary}</p>
           {canWrite && crm.ai && <p className="kcr-btns kcr-call-acts">
             <Button size="sm" icon="mail" loading={writing} onClick={() => void followUp()}>Write a follow-up</Button>

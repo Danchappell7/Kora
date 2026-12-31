@@ -7,9 +7,11 @@ import { resetSafety, useSafetyAsk, type SafetyAsk } from "../../../lib/safety";
 import { useRecord } from "../../data/store";
 import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { OverlaysProvider } from "../../shell/overlays";
+import { RecordCalls } from "./calls";
 import { Comments } from "./comments";
 import { RecordFiles } from "./files";
 import { RecordNotes } from "./notes";
+import { AiSummary } from "./overview";
 import { RecordPage } from "./RecordPage";
 
 vi.mock("../../../entryChunks", async (real) => ({ ...(await real<object>()), switchArea: vi.fn() }));
@@ -110,6 +112,22 @@ describe("files", () => {
     fireEvent.click(await screen.findByRole("button", { name: `More for ${mine.name}` }));
     expect(await screen.findByRole("menuitem", { name: /^Rename/ })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Report" })).toBeNull();
+  });
+});
+
+describe("what the AI wrote", () => {
+  it("a record's summary and a call's can be reported, each with its own words and to Kanbo only", async () => {
+    const flag = () => screen.getByRole("button", { name: "Report what the AI wrote" });
+    await show("Castleford Homes", (r) => <AiSummary record={r} />);
+    const words = (await screen.findByText(/^Family housebuilder/, undefined, { timeout: 4000 })).textContent;
+    fireEvent.click(flag());
+    expect(target()).toEqual({ type: "ai_answer", text: words });
+    cleanup();
+    await show("Castleford Homes", (r) => <RecordCalls record={r} canWrite />);
+    fireEvent.click(await screen.findByText("Budget and timings with Castleford"));
+    const call = (await screen.findAllByText(/^The board is behind the plan/)).map((e) => e.textContent)[0];
+    fireEvent.click(flag());
+    expect(target()).toEqual({ type: "ai_answer", text: call });
   });
 });
 

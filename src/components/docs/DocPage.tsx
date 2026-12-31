@@ -20,6 +20,7 @@ import {
 } from "../../lib/docs";
 import { copyText, useOptionalToast } from "../rituals/shared";
 import { DocEditor, DocSaveIndicator, type DocEditorHandle, type DocMakeTask } from "./DocEditor";
+import { blockPlainText } from "../../lib/docBlocks";
 import { askReport, useSafety } from "../../lib/safety";
 import "../project/projects.css";
 import "./docs.css";
@@ -167,7 +168,7 @@ export function DocPage({ project, docId, members, tasks, currentUserId, readOnl
 
   const reportDoc = () => askReport({
     type: "doc", id: doc.id, workspaceId: project.workspaceId ?? null, userId: doc.createdBy ?? undefined, name: doc.createdBy ? nameOf(doc.createdBy) : undefined,
-    text: [doc.title || "Untitled", editorRef.current?.markdown() ?? ""].filter(Boolean).join("\n\n").slice(0, 4000),
+    text: [doc.title || "Untitled", ...doc.body.map((b) => blockPlainText(b, nameOf))].filter(Boolean).join("\n").slice(0, 4000),
   });
   const exportMd = () => {
     const md = editorRef.current?.markdown() ?? "";

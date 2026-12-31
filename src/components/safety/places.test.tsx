@@ -154,7 +154,7 @@ describe("a project, its updates and its documents", () => {
     fireEvent.click(screen.getByRole("button", { name: "More for this doc" }));
     fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Report doc" }));
     expect(target()).toMatchObject({ type: "doc", id: "doc-launch-brief", workspaceId: LAUNCH.workspaceId ?? null });
-    expect(target()?.text).toMatch(/^Launch brief\n\n/);
+    expect(target()?.text).toMatch(/^Launch brief\n[^#>*]/);      // (its words, without marks for headings and the like)
   });
 });
 

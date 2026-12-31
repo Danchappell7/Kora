@@ -319,6 +319,10 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     expect((await sql("select to_regclass('public.content_reports') as a, to_regclass('public.user_blocks') as b"))[0]).toEqual({ a: null, b: null });
     expect(await sql("select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'rb\\_%' or p.proname in ('has_blocked', 'report_content', 'agree_to'))")).toEqual([]);
     const t = await task("ada"); await comment("tom", t, "As before"); expect(await inbox("ada", t)).toEqual(["comment"]);
-    await applyFile(pg, FILE); expect(await all()).toEqual([]);
+    // the owner's paste, run as one like the dashboard does: its last answer is the row they look at
+    const paste = readFileSync(new URL("../../deploy/0064-0064_one_paste.sql", import.meta.url), "utf8");
+    const answers = ((await (pg as Any).exec(`begin;\n${paste}\ncommit;`)) as { rows: Any[] }[]).filter((r) => r.rows.length);
+    expect(answers[answers.length - 1].rows).toEqual([{ "0064": true, "not true": "none" }]);
+    expect(await all()).toEqual([]);
   });
 });

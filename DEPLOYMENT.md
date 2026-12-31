@@ -1771,6 +1771,48 @@ select id, name from public.workspaces order by name;
   in **Contacts** first), and every link in every email ever sent stops for good,
   **Unsubscribe** too. To remove the CRM as well (Step 24.6), do this one first.
 
+### Step 26: Report and Block (database update 0064)
+
+People can report what somebody wrote, a file, a person or something the AI wrote,
+and they can block a teammate. Apple and Google both ask for this before they take
+the phone app. **Nobody sees any of it until you've run this update.** It can go
+before or after Step 25, there's nothing to deploy, and there's no secret to add.
+
+1. **Run the database update.** This copies it:
+
+   ```bash
+   pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0064_one_paste.sql
+   ```
+
+   Paste it into <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>
+   and press **Run**. The result is one row: `0064` says `true` and `not true` says
+   `none`. (If it stops with an error, nothing has changed.)
+2. **Look at it.** Reload <https://www.kanbo.co.uk> and open a task where somebody
+   else has commented: under their comment it now says **Report**.
+
+**Where the reports go**
+
+- The workspace's owner and admins get a line in their Inbox and an email, and find
+  the report under **Settings › Reports**. **Open** takes them to where it was, and
+  there they can now remove anybody's comment or file on a task. The workspace's
+  history says who removed whose.
+- You get an email too, and find every report under
+  <https://www.kanbo.co.uk/admin#reports>. Some were sent to Kanbo only, because
+  they're about somebody who runs the workspace: nobody there knows about those, so
+  they're yours to deal with.
+- The emails say only that something was reported, never who or what. The person
+  it's about is never told, by Kanbo.
+- Look at them within a day. The app stores expect a quick answer.
+
+**What Block does.** The other person's comments, mentions and kudos stop reaching
+whoever blocked them: Inbox, email, phone and CRM. In shared work their words are
+folded away. Tasks they assign and approvals they ask for still arrive. Only the
+person who blocked sees it, under **Settings › Account**.
+
+**To undo:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0064_report_block_undo.sql`,
+paste, **Run**. It deletes every report and every block, and the record of who agreed
+to the Terms and when.
+
 ---
 
 ## Reference
