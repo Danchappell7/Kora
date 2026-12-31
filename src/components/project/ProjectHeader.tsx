@@ -221,9 +221,11 @@ export function ProjectActions({ project, tasks, statusUpdates, canManage, readO
     { id: "about", label: "Details", icon: "notes", run: run(() => onTab("about")) },
     ...(!readOnly ? [{ id: "rules", label: "Rules", icon: "zap" as IconName, run: run(() => onTab("rules")) }] : []),
     { id: "requests", label: "Requests", icon: "inbox", run: run(() => onTab("requests")) },
-    ...(safe.on ? [{ id: "flag", label: "Report project", icon: "flag" as IconName, run: run(() => askReport({ type: "project", id: project.id, text: [project.name, project.description].filter(Boolean).join("\n\n"), workspaceId: project.workspaceId ?? null })) }] : []),
     { id: "report", label: "Print report", icon: "arrowUpRight", run: run(() => printProjectReport(project, tasks.filter((t) => t.projectId === project.id && !t.archivedAt))) },
   ];
+  /** a team's project (0064). Kept apart from "Print report", which is another sort of report */
+  const mayFlag = safe.on && !!project.workspaceId;
+  const flag: MenuItem = { id: "flag", label: "Report project", icon: "flag", sepBefore: true, run: run(() => askReport({ type: "project", id: project.id, text: [project.name, project.description].filter(Boolean).join("\n\n"), workspaceId: project.workspaceId ?? null })) };
   if (!readOnly) {
     if (onDuplicate) items.push({ id: "duplicate", label: "Duplicate", icon: "copy", run: run(() => onDuplicate(project.id)), sepBefore: true });
     items.push({
@@ -237,13 +239,14 @@ export function ProjectActions({ project, tasks, statusUpdates, canManage, readO
         setSaved(tpl ? "saved" : "failed"); // says so in place (and closes once saved)
       },
     });
+    if (mayFlag) items.push(flag);
     if (onArchive) items.push({
       id: "archive", label: "Archive project", icon: "archive", sepBefore: true,
       run: run(() => { if (window.confirm(`Archive "${project.name}"? It's hidden but kept, and you can restore it from the sidebar.`)) onArchive(project.id); }),
     });
     // any member may archive (it's restorable); deleting is for whoever runs the project
     if (onDelete && canManage) items.push({ id: "delete", label: "Delete project", icon: "trash", tone: "danger", sepBefore: !onArchive, run: run(() => onDelete(project.id)) });
-  }
+  } else if (mayFlag) items.push(flag);
 
   return (
     <div className="kpj-actions">

@@ -34,6 +34,7 @@ import {
 import { markdownToBlocks } from "../../../lib/docs";
 import { docSig, hashText, mapTextOffset } from "../../../lib/presence";
 import { seenBottom } from "../../../lib/seen";
+import { useGrow } from "../../../hooks/useGrow";
 import { NoteChanged } from "../../data/backend";
 import { A_RECORD } from "../../data/noteText";
 import { useCrm, useRecordNames } from "../../data/store";
@@ -734,7 +735,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readOnly]);
 
-  useLayoutEffect(() => { const t = titleRef.current; if (t) { t.style.height = "auto"; t.style.height = `${t.scrollHeight}px`; } }, [content.title]);
+  useGrow(titleRef, content.title);
 
   useImperativeHandle(ref, () => ({
     flush: () => saver.flush(),

@@ -64,6 +64,7 @@ import { shortNames } from "../presence/core";
 import { PresenceAvatars } from "../presence/PresenceAvatars";
 import { FLASH_MS, RemoteCarets, type RemoteEdit } from "../presence/RemoteCarets";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useGrow } from "../../hooks/useGrow";
 import { copyText } from "../rituals/shared";
 import { caretOnEdgeLine, caretRect, getSelectionOffsets, readSpans, renderSpans, setSelectionOffsets } from "./docDom";
 import { draftWhen, forgetDocDraft, keepDocDraft, peekDocDraft, takeDocDraft, type DocDraft } from "./docDrafts";
@@ -1360,12 +1361,7 @@ export const DocEditor = forwardRef<DocEditorHandle, DocEditorProps>(function Do
   };
 
   /* ---- the title ---- */
-  useLayoutEffect(() => {
-    const t = titleRef.current;
-    if (!t) return;
-    t.style.height = "auto";
-    t.style.height = `${t.scrollHeight}px`;
-  }, [content.title]);
+  useGrow(titleRef, content.title);
 
   /* ---- conflict / gone ---- */
   const reloadTheirs = () => {

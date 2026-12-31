@@ -236,7 +236,7 @@ export function DocPage({ project, docId, members, tasks, currentUserId, readOnl
           <button type="button" className="kmenu-item" onClick={() => { setMenuOpen(false); exportMd(); }}><Icon name="arrowUpRight" size={16} sw={1.75} />Export as Markdown</button>
           <button type="button" className="kmenu-item" onClick={() => { setMenuOpen(false); void copyMd(); }}><Icon name="copy" size={16} sw={1.75} />Copy as Markdown</button>
           <button type="button" className="kmenu-item" onClick={() => { setMenuOpen(false); editorRef.current?.openHistory(); }}><Icon name="clock" size={16} sw={1.75} />Version history</button>
-          {safe.on && (
+          {safe.on && project.workspaceId && (
             <button type="button" className="kmenu-item" onClick={() => { setMenuOpen(false); reportDoc(); }}><Icon name="flag" size={16} sw={1.75} />Report doc</button>
           )}
           {manage && <hr className="kmenu-sep" />}

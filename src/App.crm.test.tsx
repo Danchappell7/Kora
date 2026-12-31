@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import App from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import { ToastProvider } from "./components/Toast";
-import { TASKS } from "./data/data";
+import { TASKS, WORKSPACES } from "./data/data";
 import { AREA_EVENT } from "./entryChunks";
 import { openSample } from "./crm/data/demoInKanbo";
 import { takeHanded } from "./lib/crmHandover";
@@ -150,5 +150,16 @@ describe("App · to the CRM", () => {
     const settings = await screen.findByRole("dialog", { name: /settings/i });
     expect(within(settings).getByRole("heading", { name: "Notifications" })).toBeInTheDocument();
     expect(window.location.search).not.toContain("settings");
+  });
+
+  it("the email about a report opens Settings › Reports in that workspace, whichever one they were in", async () => {
+    // (signed in to the demo's first workspace; the report is from another of theirs)
+    const other = WORKSPACES.filter((w) => w.id)[1]!;
+    window.history.replaceState(null, "", `/today?settings=reports&ws=${other.id}`);
+    await boot();
+    const settings = await screen.findByRole("dialog", { name: /settings/i });
+    expect(within(settings).getByRole("heading", { name: "Reports" })).toBeInTheDocument();
+    expect(await within(settings).findByText(new RegExp(`a person in ${other.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, you'll find it here`))).toBeInTheDocument();
+    expect(window.location.search).toBe("");
   });
 });

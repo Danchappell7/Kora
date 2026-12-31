@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { takeNewWorkspaceLink, takeSettingsLink } from "./settingsLink";
+import { takeNewWorkspaceLink, takeSettingsLink, takeSettingsWorkspace } from "./settingsLink";
 
 const at = (path: string) => window.history.replaceState(null, "", path);
 afterEach(() => at("/"));
@@ -17,6 +17,18 @@ describe("takeSettingsLink", () => {
     expect(window.location.search).toBe("");
     at("/today");
     expect(takeSettingsLink()).toBeNull();
+  });
+});
+
+describe("the link in the email about a report", () => {
+  it("names the section and the workspace, each taken once", () => {
+    at("/today?settings=reports&ws=ws-1&task=t1");
+    expect(takeSettingsLink()).toBe("reports");
+    expect(takeSettingsWorkspace()).toBe("ws-1");
+    expect(window.location.pathname + window.location.search).toBe("/today?task=t1");
+    expect(takeSettingsWorkspace()).toBeNull();
+    at("/today?settings=reports&ws=");
+    expect(takeSettingsWorkspace()).toBeNull();
   });
 });
 

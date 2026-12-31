@@ -15,6 +15,7 @@ import type { UpdateComment } from "../data/types";
 import { DEMO_UPDATE_THREADS, getMember } from "../data/data";
 import { errText } from "./rowUtils";
 import { supabase } from "./supabase";
+import { mayBeSaid, NOT_ALLOWED } from "./wordFilter";
 
 /** The six reactions an update takes (the database allows these only). */
 export const UPDATE_REACTIONS = ["👍", "❤️", "🎉", "👀", "✅", "🚀"] as const;
@@ -138,6 +139,7 @@ export const threadOf = (m: ReadonlyMap<string, UpdateThread>, id: string): Upda
 export async function addUpdateComment(updateId: string, body: string, mentions: string[], me: string): Promise<UpdateComment> {
   const text = body.trim().slice(0, COMMENT_MAX);
   if (!text) throw new ConversationError("failed", "Write something first.");
+  if (!mayBeSaid(text)) throw new ConversationError("failed", NOT_ALLOWED);
   if (!supabase) {
     const c: UpdateComment = { id: `uc-local-${++seq}`, updateId, authorId: me, authorName: getMember(me)?.name ?? "You", body: text,
       mentions: [...new Set(mentions)].filter((m) => m !== me), createdAt: new Date().toISOString(), editedAt: null };
@@ -158,6 +160,7 @@ export async function addUpdateComment(updateId: string, body: string, mentions:
 export async function editUpdateComment(c: UpdateComment, body: string): Promise<UpdateComment> {
   const text = body.trim().slice(0, COMMENT_MAX);
   if (!text) throw new ConversationError("failed", "A reply can't be empty. Delete it instead.");
+  if (!mayBeSaid(text)) throw new ConversationError("failed", NOT_ALLOWED);
   let next: UpdateComment = { ...c, body: text, editedAt: new Date().toISOString() };
   if (supabase) {
     const { data, error } = await supabase.from("status_update_comments").update({ body: text }).eq("id", c.id).select(COMMENT_COLUMNS);

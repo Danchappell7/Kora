@@ -17,6 +17,7 @@ import {
 import { Popover } from "./primitives/Popover";
 import { useFocusTrap, isEditableTarget } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useGrow } from "../hooks/useGrow";
 import { TagPicker } from "./TagPicker";
 import { useToast } from "./Toast";
 import { isNetworkError, store } from "../data/store";
@@ -48,6 +49,7 @@ import { SlackSourceChip } from "./slack/SlackSourceChip";
 import { OffTag } from "./availability/OffChip";
 import { emailOn, useEmailGate } from "../lib/emailInKanbo";
 import { askReport, useSafety } from "../lib/safety";
+import { mayBeSaid, NOT_ALLOWED } from "../lib/wordFilter";
 import { Folded } from "./safety/Folded";
 
 // 0046: Notion pages on a task, loaded when a task first opens (it renders nothing until it knows there's something to show)
@@ -1166,20 +1168,9 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     return unsub;
   }, [taskId]);
 
-  // auto-grow the title textarea to fit long titles instead of clipping them
-  useEffect(() => {
-    const el = titleRef.current;
-    if (el) { el.style.height = "auto"; if (el.scrollHeight) el.style.height = el.scrollHeight + "px"; }
-  }, [titleBuf]);
-  // …and the comment box, up to about seven lines
-  useEffect(() => {
-    const el = commentRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    if (!el.scrollHeight) return;
-    el.style.height = Math.min(el.scrollHeight, 150) + "px";
-    el.style.overflowY = el.scrollHeight > 150 ? "auto" : "hidden";
-  }, [comment]);
+  // a long title is shown whole, never clipped; the comment box grows to about seven lines
+  useGrow(titleRef, titleBuf);
+  useGrow(commentRef, comment, 150);
 
   /* ---------- saving the title / description ---------- */
   const serverTask = () => liveTasksRef.current.find((t) => t.id === task.id);
@@ -1457,6 +1448,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   const sendComment = async () => {
     const v = comment.trim();
     if (!v || posting) return;
+    if (!mayBeSaid(v)) { toast?.error(NOT_ALLOWED); return; }
     const forTask = task.id;
     const mentions = resolveMentions(v, picked, mentionable);
     // only reply to a comment that's really in this task's thread
@@ -1502,6 +1494,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   };
   const saveCommentEdit = (c: Comment) => {
     const v = editDraft.trim();
+    if (!mayBeSaid(v)) { toast?.error(NOT_ALLOWED); return; }
     endCommentEdit(c.id);
     if (!v || v === c.body) return;
     setThread((t) => t.map((x) => x.id === c.id ? { ...x, body: v } : x));
