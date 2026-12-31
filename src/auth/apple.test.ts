@@ -157,7 +157,7 @@ describe("in the iPhone and Android app", () => {
     await vi.advanceTimersByTimeAsync(1100); vi.useRealTimers();
     expect(await closed).toEqual({ closed: true });
     window.history.replaceState(null, "", "/?apple=1" + new URL(from(page)).hash);
-    vi.resetModules();
+    vi.resetModules(); sessionStorage.clear();     // (the phone shut the app: what a tab keeps is gone)
     const again = await import("./apple");
     expect(window.location.search + window.location.hash).toBe("");
     expect(again.takeAppleBack("connect")).toEqual({ why: "connect", user: "u1", answer: { token: TOKEN, nonce: expect.any(String) } });
