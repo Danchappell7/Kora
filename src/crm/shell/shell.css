@@ -123,9 +123,11 @@ body:has(.kcs-side):has([data-kpop]) .ktoasts { z-index: 1099; }
 .kcs-slot-badge { position: absolute; top: -5px; left: 14px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-fill, var(--accent)); color: var(--on-accent); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg-deep); }
 .kcs-slot-plus { display: grid; place-items: center; width: 48px; height: 40px; border: 1px solid var(--accent-edge); border-radius: var(--r-md, 8px); background: var(--accent-fill); color: var(--on-accent); box-sizing: border-box; }
 /* the app: the menu, search and notifications are in the page's own top bar, and the page's first button keeps only its sign there */
-.kcs-top-menu { order: -1; margin: 0 -6px 0 -8px; }
-.kcs-top-end { flex: none; display: flex; margin: 0 -6px 0 -8px; }
-.kcs[data-app] .kck-page-head { flex-wrap: nowrap; }
+.kcs-top-menu { order: -1; margin: 0 -12px 0 -14px; }
+.kcs-top-end { order: 1; flex: none; display: flex; margin: 0 -12px; }   /* (last, also when a page's own buttons come later) */
+.kcs-top-menu.kibtn, .kcs-top-end > .kibtn { width: 44px; height: 44px; }
+.kcs-top-end .kibtn-badge { top: 3px; right: 1px; }
+.kcs[data-app] .kck-page-head { flex-wrap: nowrap; min-height: 56px; padding-block: 6px; }
 .kcs[data-app] .kck-page-where { flex: 1 1 0; }
 .kcs[data-app] .kck-page-head:has(> .kcs-top-menu) .kck-page-icon { display: none; }
 .kcs[data-app] .kck-page-head:has(> .kcs-top-menu) .kck-page-actions { gap: 0; }
