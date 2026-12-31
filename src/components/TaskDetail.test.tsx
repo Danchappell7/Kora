@@ -896,7 +896,7 @@ describe("TaskDetail — comments without a connection", () => {
     await setup();
     expect(screen.getByText("On my way")).toBeInTheDocument();
     expect(screen.getByText("Not sent yet")).toBeInTheDocument();
-    expect(screen.getByText("Comments and history will show here once there's a connection.")).toBeInTheDocument();
+    expect(screen.getByText("Comments, files and history will show here once there's a connection.")).toBeInTheDocument();
     expect(["Reply to Me", "Edit", "Delete"].map((name) => !!screen.queryByRole("button", { name }))).toEqual([false, false, true]);
     // sent: the thread is read again
     sent = [mine(), mine({ id: "c-2", authorId: "u2", authorName: "Maya Lin", body: "Great" })]; waiting = [];
