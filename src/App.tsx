@@ -5621,7 +5621,7 @@ export default function App() {
       {(tourWanted || shouldAutoStartTour(onboarding, { isNewAccount })) && !forCrm && profile?.suspended !== true && (
         <ErrorBoundary inline floating name="tour">
           <Suspense fallback={null}>
-            <TourHost role={tourRole} onboarding={onboarding} onChange={changeOnboarding} isNewAccount={isNewAccount}
+            <TourHost role={tourRole} onboarding={onboarding} onChange={changeOnboarding} isNewAccount={isNewAccount} hold={welcomeOpen || onboardOpen}
               context={{ team: workspace !== null, projectId: rollout.updateProject?.id ?? null }}
               onNavigate={(r) => setRoute(r)}
               onOpenTask={(id) => { const t = (seenRef.current ?? []).find((x) => x.id === id); if (t) setWorkspace(t.workspaceId ?? null); setDetailId(id); }} />

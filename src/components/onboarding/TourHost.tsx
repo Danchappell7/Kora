@@ -16,7 +16,8 @@
      around / Not now); a tour asked for (Help, the first-run dialog's
      hand-over) starts straight at step 1. A part-way tour resumes.
    • It never opens over a dialog: it waits until none is open (the
-     first-run dialogs, a task panel on a phone…).
+     first-run dialogs, a task panel on a phone…), nor between two of
+     them (`hold`: the next one's code may still be on its way).
    • The card is a NON-modal dialog: the real UI stays usable, so "press
      Q" or "press P" can be tried for real while it's up. Escape (focus in
      the card) skips; ← / → move; focus stays on the button you pressed and
@@ -50,6 +51,8 @@ export interface TourHostProps {
   onNavigate?: (route: Route) => void;
   /** a step that shows the task panel asks the app to open a task (the sample project's first, if any) */
   onOpenTask?: (taskId: string) => void;
+  /** another first-day dialog is still to come: don't start by itself yet */
+  hold?: boolean;
   /** where it runs (0057): in a team workspace the tour shows the team's rhythm too (Waiting on, Pulse, Goals, updates) */
   context?: TourContext;
 }
@@ -77,7 +80,7 @@ const touchFirst = (vw: number) => vw < DOCK_BELOW || media("(pointer: coarse)")
 const viewportNow = (): Size => ({ width: window.innerWidth, height: window.innerHeight });
 const MINUTES_WORD = ["zero", "one", "two", "three", "four", "five"][TOUR_MINUTES] ?? String(TOUR_MINUTES);
 
-export function TourHost({ role, onboarding, onChange, isNewAccount, onNavigate, onOpenTask, context }: TourHostProps) {
+export function TourHost({ role, onboarding, onChange, isNewAccount, onNavigate, onOpenTask, hold, context }: TourHostProps) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [index, setIndex] = useState(0);
   const [announce, setAnnounce] = useState("");
@@ -90,8 +93,8 @@ export function TourHost({ role, onboarding, onChange, isNewAccount, onNavigate,
   const step: TourStep | null = phase === "running" ? steps[at] ?? null : null;
 
   // the latest props for the callbacks (they're inline arrows in the host)
-  const latest = useRef({ role, onboarding, onChange, onNavigate, onOpenTask });
-  latest.current = { role, onboarding, onChange, onNavigate, onOpenTask };
+  const latest = useRef({ role, onboarding, onChange, onNavigate, onOpenTask, hold });
+  latest.current = { role, onboarding, onChange, onNavigate, onOpenTask, hold };
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
@@ -129,7 +132,7 @@ export function TourHost({ role, onboarding, onChange, isNewAccount, onNavigate,
     const since = Date.now();
     const go = () => {
       if (queued.current !== q) return true;
-      if (otherModalOpen() && !(q.explicit && Date.now() - since > WAIT_EXPLICIT_MAX_MS)) return false;
+      if (q.explicit ? otherModalOpen() && Date.now() - since <= WAIT_EXPLICIT_MAX_MS : latest.current.hold || otherModalOpen()) return false;
       queued.current = null;
       const ae = document.activeElement;
       returnTo.current = ae instanceof HTMLElement && ae !== document.body && !cardRef.current?.contains(ae) ? ae : null;
