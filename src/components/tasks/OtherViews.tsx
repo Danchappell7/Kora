@@ -1579,6 +1579,10 @@ export function CalendarView({ tasks, onOpen, onPatch, connections = [], externa
   const [monthOffset, setMonthOffset] = useState(0);
   const [weekOffset, setWeekOffset] = useState(0);
   const periodAtSwitch = useRef<CalendarPeriod | null>(null); // where the last month ↔ week switch left each view
+  // a phone's list opens at today; the days before come on request, the last of them first
+  const [earlier, setEarlier] = useState(false);
+  const lastBefore = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { if (earlier) { lastBefore.current?.focus({ preventScroll: true }); lastBefore.current?.scrollIntoView?.({ block: "start" }); } }, [earlier]);
   const [dayPop, setDayPop] = useState<{ iso: string; anchor: HTMLElement } | null>(null);
   const [dropDay, setDropDay] = useState<string | null>(null);
   const viewMonth = new Date(KANBO_TODAY.getFullYear(), KANBO_TODAY.getMonth() + monthOffset, 1);
@@ -1605,7 +1609,7 @@ export function CalendarView({ tasks, onOpen, onPatch, connections = [], externa
       <IconButton icon="chevronLeft" size="sm" label="Previous month" onClick={() => setMonthOffset((m) => m - 1)} />
       <span className="ktv-range" aria-live="polite">{monthLabel}</span>
       <IconButton icon="chevronRight" size="sm" label="Next month" onClick={() => setMonthOffset((m) => m + 1)} />
-      {monthOffset !== 0 && <Button variant="ghost" size="sm" onClick={() => setMonthOffset(0)}>Today</Button>}
+      {(monthOffset !== 0 || earlier) && <Button variant="ghost" size="sm" onClick={() => { setMonthOffset(0); setEarlier(false); }}>Today</Button>}
     </div>
   ) : (
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -1661,13 +1665,17 @@ export function CalendarView({ tasks, onOpen, onPatch, connections = [], externa
 
   // ---- mobile: an agenda list (the 7-col grid can't fit a phone) ----
   if (isMobile) {
+    // (this month always goes two weeks on, or its last days would show nothing to come)
+    const now = monthOffset === 0, today = KANBO_TODAY.getDate();
     const agenda: { d: number; iso: string; tasks: Task[]; events: ExternalEvent[] }[] = [];
-    for (let d = 1; d <= daysInMonth; d++) {
+    for (let d = 1; d <= (now ? Math.max(daysInMonth, today + 13) : daysInMonth); d++) {
       const di = iso(d);
       const dt = tasksByDay.get(di) ?? [];
       const de = evByDate[di] ?? [];
-      if (dt.length || de.length) agenda.push({ d, iso: di, tasks: dt, events: de });
+      if (dt.length || de.length || (now && d === today)) agenda.push({ d, iso: di, tasks: dt, events: de });
     }
+    const before = now ? agenda.filter((x) => x.d < today) : [], shown = now && !earlier ? agenda.slice(before.length) : agenda;
+    const empty = agenda.every((x) => !x.tasks.length && !x.events.length);
     return (
       <div className="ktv ktv-cal">
         <div className="ktv-cal-head">
@@ -1676,11 +1684,13 @@ export function CalendarView({ tasks, onOpen, onPatch, connections = [], externa
         </div>
         {legendBar}
         {prompt}
-        {agenda.length === 0 ? (
+        {before.length > 0 && !earlier && <Button className="ktv-agenda-before" variant="ghost" onClick={() => setEarlier(true)}>Earlier this month</Button>}
+        {empty ? (
           <EmptyState art="calendar" title="Nothing scheduled this month" body="Tasks with a due date, and your connected calendar's events, show up here." />
-        ) : agenda.map((day) => (
+        ) : shown.map((day) => (
           <div key={day.iso} className="ktv-agenda-day">
-            <h3 data-today={day.iso === todayIso || undefined}>{dayLabel(day.iso, "long")}{day.iso === todayIso && <span className="ktv-mono">Today</span>}</h3>
+            <h3 ref={day === before[before.length - 1] ? lastBefore : undefined} tabIndex={day === before[before.length - 1] ? -1 : undefined} data-today={day.iso === todayIso || undefined}>{dayLabel(day.iso, "long")}{day.iso === todayIso && <span className="ktv-mono">Today</span>}</h3>
+            {!day.events.length && !day.tasks.length && <p className="ktv-agenda-none">Nothing scheduled</p>}
             {day.events.map((e) => (
               <div key={e.id} className="ktv-agenda-item" data-event="true" style={calInk(eventColour(e))} title={evTitle(e, fmtTime(e))}>
                 <Icon name="calendar" size={14} />
