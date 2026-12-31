@@ -52,6 +52,8 @@ export interface TeamReport {
   excerpt: string; reason: string; note: string | null; by: string; doneAt: string | null; doneBy: string;
   /** the comment, file, task… is still where it was; null when that can't be said */
   stillThere: boolean | null;
+  /** it's in a project this admin can't open (0058) */
+  shut: boolean;
 }
 
 export class SafetyError extends Error {}
@@ -98,6 +100,20 @@ export async function loadSafety(uid: string | null): Promise<void> {
   set({ on: true, blocked: new Set((data ?? []).map((r) => String((r as { blocked_id: unknown }).blocked_id))) });
 }
 
+/** Asked again when it may have changed, or was never answered: the connection is back, the page is looked at again after a
+ *  while, or another tab has just blocked somebody. */
+const AGAIN_MS = 5 * 60_000;
+export function keepSafety(uid: string | null): () => void {
+  let read = Date.now();
+  const again = () => { read = Date.now(); void loadSafety(uid); };
+  const seen = () => { if (document.visibilityState === "visible" && Date.now() - read > AGAIN_MS) again(); };
+  const other = (e: StorageEvent) => { if (e.key === KEY && e.newValue && uid && owner === uid) { state = kept(uid); listeners.forEach((fn) => fn()); } };
+  again();
+  if (!supabase || !uid) return () => {};
+  window.addEventListener("online", again); document.addEventListener("visibilitychange", seen); window.addEventListener("storage", other);
+  return () => { window.removeEventListener("online", again); document.removeEventListener("visibilitychange", seen); window.removeEventListener("storage", other); };
+}
+
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 const failure = (e: { code?: string; message?: string }, what: string): SafetyError => {
   const m = e.message ?? "";
@@ -113,6 +129,7 @@ export async function block(id: string): Promise<void> {
   if (supabase) {
     if (offline()) throw failure({}, "Blocking someone");
     const { error } = await supabase.from("user_blocks").insert({ blocked_id: id });
+    if (error?.code === "42501") throw new SafetyError("You don't work with them any more, so there's nothing to block.");
     if (error && error.code !== "23505") throw failure(error, "Blocking someone");           // (23505: blocked already)
   }
   set({ ...state, blocked: new Set([...state.blocked, id]) });
@@ -130,18 +147,28 @@ export async function unblock(id: string): Promise<void> {
 
 let demo: (TeamReport & { ws: string | null; onlyKanbo: boolean })[] = [];
 
-export async function report(t: ReportTarget, a: { reason: Reason; note: string; onlyKanbo: boolean }): Promise<void> {
+/** Would Kanbo's own copy of a report about this person reach them? (They look after Kanbo, and nobody else does.)
+ *  Null: that can't be said just now, so the window doesn't promise it. */
+export async function reaches(userId: string): Promise<boolean | null> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.rpc("report_reaches", { p_user: userId });
+  return error || typeof data !== "boolean" ? null : data;
+}
+
+/** `team`: how many of the people who run the workspace have it now. */
+export async function report(t: ReportTarget, a: { reason: Reason; note: string; onlyKanbo: boolean }): Promise<{ team: number }> {
   if (!supabase) {
     demo = [{ id: `r${demo.length + 1}`, createdAt: new Date().toISOString(), type: t.type, subjectId: t.id ?? null, userId: t.userId ?? null, name: t.name ?? "", title: "", link: null,
-      excerpt: t.text ?? "", reason: a.reason, note: a.note.trim() || null, by: "you", doneAt: null, doneBy: "", stillThere: null, ws: t.workspaceId ?? null, onlyKanbo: a.onlyKanbo }, ...demo];
-    return;
+      excerpt: t.text ?? "", reason: a.reason, note: a.note.trim() || null, by: "you", doneAt: null, doneBy: "", stillThere: null, shut: false, ws: t.workspaceId ?? null, onlyKanbo: a.onlyKanbo }, ...demo];
+    return { team: t.workspaceId && !a.onlyKanbo ? 1 : 0 };
   }
   if (offline()) throw failure({}, "A report");
-  const { error } = await supabase.rpc("report_content", {
+  const { data, error } = await supabase.rpc("report_content", {
     p_type: t.type, p_id: t.id ?? null, p_reason: a.reason, p_note: a.note.trim().slice(0, 2000) || null, p_only_kanbo: a.onlyKanbo,
     p_workspace: t.workspaceId ?? null, p_text: t.id ? null : t.text?.slice(0, 4000) ?? null,
   });
   if (error) throw failure(error, "A report");
+  return { team: Number((data as { team?: unknown } | null)?.team) || 0 };
 }
 
 /** What was reported in a workspace: for its owner and admins. */
@@ -153,7 +180,7 @@ export async function teamReports(workspaceId: string): Promise<TeamReport[]> {
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     id: s(r.id), createdAt: s(r.created_at), type: s(r.subject_type) as Reported, subjectId: s(r.subject_id) || null, userId: s(r.subject_user) || null, name: s(r.subject_name),
     title: s(r.title), link: s(r.link).startsWith("/") ? s(r.link) : null, excerpt: s(r.excerpt), reason: s(r.reason), note: s(r.note) || null, by: s(r.reporter_name),
-    doneAt: s(r.done_at) || null, doneBy: s(r.done_by), stillThere: typeof r.still_there === "boolean" ? r.still_there : null,
+    doneAt: s(r.done_at) || null, doneBy: s(r.done_by), stillThere: typeof r.still_there === "boolean" ? r.still_there : null, shut: r.shut === true,
   }));
 }
 export async function setTeamReportDone(id: string, done: boolean): Promise<void> {
@@ -171,7 +198,8 @@ const askers = new Set<() => void>();
 const say = (next: SafetyAsk | null) => { ask = next; askers.forEach((fn) => fn()); };
 export const askReport = (target: ReportTarget): void => say({ n: ++asked, kind: "report", target });
 export const askBlock = (id: string, name: string): void => say({ n: ++asked, kind: "block", id, name });
-export const endAsk = (): void => say(null);
+/** Close it. With a number: only that one, not another opened in the meantime. */
+export const endAsk = (n?: unknown): void => { if (typeof n !== "number" || ask?.n === n) say(null); };
 export const useSafetyAsk = (): SafetyAsk | null => useSyncExternalStore((fn) => { askers.add(fn); return () => { askers.delete(fn); }; }, () => ask, () => ask);
 
 /** For tests: as at the start. */

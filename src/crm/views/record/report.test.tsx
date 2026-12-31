@@ -1,5 +1,5 @@
 /* Report in the CRM (0064): on what others wrote, never on your own, and not at all until the update has run. */
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CrmRecord } from "../../../../supabase/functions/_shared/crm/types";
@@ -7,6 +7,7 @@ import { resetSafety, useSafetyAsk, type SafetyAsk } from "../../../lib/safety";
 import { useRecord } from "../../data/store";
 import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { OverlaysProvider } from "../../shell/overlays";
+import { useReport } from "../../shell/useReport";
 import { RecordCalls } from "./calls";
 import { Comments } from "./comments";
 import { RecordFiles } from "./files";
@@ -127,7 +128,34 @@ describe("what the AI wrote", () => {
     fireEvent.click(await screen.findByText("Budget and timings with Castleford"));
     const call = (await screen.findAllByText(/^The board is behind the plan/)).map((e) => e.textContent)[0];
     fireEvent.click(flag());
-    expect(target()).toEqual({ type: "ai_answer", text: call });
+    expect(target()?.type).toBe("ai_answer");
+    expect(target()?.text?.startsWith(call!)).toBe(true);
+    // …and its action points with it: the AI wrote those too
+    const points = (await crm.backend.calls({ recordId: crm.record("Castleford Homes").id })).find((c) => c.title === "Budget and timings with Castleford")!.actions;
+    expect(points.length).toBeGreaterThan(0);
+    for (const p of points) expect(target()?.text).toContain(p);
+  });
+  it("what was said in a call can be reported too, by its title; not before 0064", async () => {
+    await show("Castleford Homes", (r) => <RecordCalls record={r} canWrite />);
+    fireEvent.click(await screen.findByText("Budget and timings with Castleford"));
+    const open = async () => { fireEvent.click((await screen.findAllByRole("button", { name: /^More/ })).pop()!); return (await screen.findAllByRole("menuitem")).map((m) => m.textContent); };
+    expect(await open()).toContain("Report call");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Report call" }));
+    expect(target()).toMatchObject({ type: "other", workspaceId: crm.workspaceId, text: "A call: Budget and timings with Castleford" });
+    act(() => resetSafety({ on: false }));
+    expect(await open()).not.toContain("Report call");
+  });
+});
+
+describe("something of your own that others write in too", () => {
+  it("is about nobody else when it's reported", async () => {
+    crm = makeTestCrm(); me = (await crm.backend.boot(crm.workspaceId)).me.id;
+    const { result } = renderHook(() => useReport(), { wrapper: crm.Wrapper });
+    render(<Asked />);
+    act(() => result.current!("crm_record", "r1", { by: me, text: "Castleford Homes" }));
+    expect(target()).toMatchObject({ type: "crm_record", id: "r1", userId: null, name: undefined });
+    act(() => result.current!("crm_record", "r1", { by: "somebody", text: "Castleford Homes" }));
+    expect(target()).toMatchObject({ userId: "somebody" });
   });
 });
 

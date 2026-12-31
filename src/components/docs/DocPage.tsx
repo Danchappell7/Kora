@@ -167,7 +167,7 @@ export function DocPage({ project, docId, members, tasks, currentUserId, readOnl
   const unsaved = leaving && leaving !== "checking" ? leaving : null;
 
   const reportDoc = () => askReport({
-    type: "doc", id: doc.id, workspaceId: project.workspaceId ?? null, userId: doc.createdBy ?? undefined, name: doc.createdBy ? nameOf(doc.createdBy) : undefined,
+    type: "doc", id: doc.id, workspaceId: project.workspaceId ?? null, userId: doc.createdBy === currentUserId ? undefined : doc.createdBy ?? undefined, name: doc.createdBy && doc.createdBy !== currentUserId ? nameOf(doc.createdBy) : undefined,
     text: [doc.title || "Untitled", ...doc.body.map((b) => blockPlainText(b, nameOf))].filter(Boolean).join("\n").slice(0, 4000),
   });
   const exportMd = () => {

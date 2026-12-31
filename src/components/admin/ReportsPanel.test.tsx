@@ -51,6 +51,11 @@ describe("/admin › Reports", () => {
     expect(h.calls[2]).toEqual(["admin_report_done", { p_id: "r1", p_done: false }]);
     expect(screen.getByText("2 open")).toBeInTheDocument();
   });
+  it("one from outside a workspace came to Kanbo only, too", async () => {
+    h.state.list = { data: [{ ...ROW, workspace_name: null, subject_type: "ai_answer", subject_name: "" }], error: null };
+    await open();
+    expect(screen.getByRole("listitem")).toHaveTextContent("Sent to Kanbo only");
+  });
   it("stays as it was, and says so, when that didn't work", async () => {
     h.state.list = { data: [ROW], error: null }; h.state.done = { message: "not authorized" };
     await open();

@@ -57,6 +57,15 @@ describe("hover-revealed row actions", () => {
   // (the sidebar's project actions live in Sidebar.tsx; Sidebar.test.tsx guards them)
 });
 
+describe("Kanbo's mark beside a team's name", () => {
+  it("keeps its own corners: only a team's picture is rounded off", () => {
+    const src = readFileSync(`${cwd()}/src/components/Sidebar.tsx`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const rounded = [...src.matchAll(/([^{}]*\.ksb-ws-mark[^{}]*)\{([^{}]*)\}/g)].filter((m) => /border-radius/.test(m[2])).flatMap((m) => m[1].split(",").map((s) => s.trim()));
+    expect(rounded).toContain(".ksb-ws-mark > img");
+    expect(rounded.filter((s) => /\bsvg\b/.test(s))).toEqual([]);
+  });
+});
+
 describe("rules that match React's inline border:none", () => {
   // Chrome serialises style.border = "none" as longhands in the style
   // attribute ("border-width: medium; border-style: none; …"); a selector

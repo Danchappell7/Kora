@@ -16,7 +16,8 @@ const h = vi.hoisted(() => {
 });
 vi.mock("./supabase", () => ({ supabase: h.client, isSupabaseConfigured: true }));
 
-import { block, loadSafety, report, resetSafety, safety, setTeamReportDone, teamReports, unblock } from "./safety";
+import { renderHook } from "@testing-library/react";
+import { askReport, block, endAsk, keepSafety, loadSafety, reaches, report, resetSafety, safety, setTeamReportDone, teamReports, unblock, useSafetyAsk } from "./safety";
 
 const kept = () => JSON.parse(localStorage.getItem("kanbo-blocked") ?? "null");
 const signal = (on: boolean) => vi.spyOn(navigator, "onLine", "get").mockReturnValue(on);
@@ -92,7 +93,7 @@ describe("blocking", () => {
     expect(safety().blocked.has("tom")).toBe(true);
   });
   it("doesn't pretend when it wasn't saved", async () => {
-    h.state.write = { code: "42501", message: "new row violates row-level security policy" };
+    h.state.write = { code: "XX000", message: "something of the database's own" };
     await expect(block("tom")).rejects.toThrow("That didn't work. Try again in a moment.");
     expect(safety().blocked.has("tom")).toBe(false);
     signal(false);
@@ -102,7 +103,81 @@ describe("blocking", () => {
   });
 });
 
+describe("blocking somebody who has left", () => {
+  it("says why it can't be done, instead of asking them to try again for ever", async () => {
+    await loadSafety("ada");
+    h.state.write = { code: "42501", message: "new row violates row-level security policy" };
+    await expect(block("tom")).rejects.toThrow("You don't work with them any more, so there's nothing to block.");
+    expect(safety().blocked.has("tom")).toBe(false);
+  });
+});
+
+describe("asked again", () => {
+  const reads = () => h.calls.filter(([what]) => what === "read").length;
+  const visible = (v: "visible" | "hidden") => { vi.spyOn(document, "visibilityState", "get").mockReturnValue(v); document.dispatchEvent(new Event("visibilitychange")); };
+  it("when the connection is back, and when the page is looked at after a while; not after it's closed", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    h.state.blocks = { data: null, error: { message: "Failed to fetch" } };
+    const stop = keepSafety("ada");
+    await vi.waitFor(() => expect(reads()).toBe(1));
+    expect(safety().on).toBe(false);
+    h.state.blocks = { data: [{ blocked_id: "tom" }], error: null };
+    window.dispatchEvent(new Event("online"));
+    await vi.waitFor(() => expect(safety()).toEqual({ on: true, blocked: new Set(["tom"]) }));
+    visible("visible");                                                         // (a moment later: no need)
+    expect(reads()).toBe(2);
+    now.mockReturnValue(1_000_000 + 6 * 60_000);
+    visible("hidden"); expect(reads()).toBe(2);
+    visible("visible"); expect(reads()).toBe(3);
+    stop();
+    window.dispatchEvent(new Event("online"));
+    expect(reads()).toBe(3);
+  });
+  it("another tab's block holds here too, for the same person only", async () => {
+    const stop = keepSafety("ada");
+    await vi.waitFor(() => expect(safety().on).toBe(true));
+    const other = (uid: string) => { const v = JSON.stringify({ uid, on: true, blocked: ["tom"] }); localStorage.setItem("kanbo-blocked", v); window.dispatchEvent(new StorageEvent("storage", { key: "kanbo-blocked", newValue: v })); };
+    other("bea"); expect(safety().blocked.size).toBe(0);
+    other("ada"); expect(safety().blocked.has("tom")).toBe(true);
+    stop();
+  });
+  it("nobody signed in: nothing is asked", async () => {
+    keepSafety(null)();
+    expect(reads()).toBe(0);
+  });
+});
+
+describe("the window that's open", () => {
+  it("only the one that asks for it is closed", () => {
+    const { result, rerender } = renderHook(() => useSafetyAsk());
+    askReport({ type: "comment", id: "c1", workspaceId: "ws" }); rerender();
+    const first = result.current!.n;
+    askReport({ type: "comment", id: "c2", workspaceId: "ws" }); rerender();
+    endAsk(first); rerender();
+    expect(result.current).toMatchObject({ target: { id: "c2" } });
+    endAsk(result.current!.n); rerender();
+    expect(result.current).toBeNull();
+  });
+});
+
 describe("reporting", () => {
+  it("says how many of the workspace's own have it, which is the database's to know", async () => {
+    h.state.rpc = { data: { id: "r1", team: 2 }, error: null };
+    expect(await report({ type: "task", id: "t1", workspaceId: "ws" }, { reason: "spam", note: "", onlyKanbo: false })).toEqual({ team: 2 });
+    h.state.rpc = { data: null, error: null };
+    expect(await report({ type: "task", id: "t1", workspaceId: "ws" }, { reason: "spam", note: "", onlyKanbo: false })).toEqual({ team: 0 });
+  });
+  it("asks whether Kanbo's copy would reach them; no answer isn't a no", async () => {
+    h.state.rpc = { data: false, error: null };
+    expect(await reaches("tom")).toBe(false);
+    expect(h.calls).toEqual([["rpc", "report_reaches", { p_user: "tom" }]]);
+    h.state.rpc = { data: true, error: null };
+    expect(await reaches("tom")).toBe(true);
+    h.state.rpc = { data: null, error: { message: "Failed to fetch" } };
+    expect(await reaches("tom")).toBeNull();
+    h.state.rpc = { data: null, error: null };
+    expect(await reaches("tom")).toBeNull();
+  });
   it("sends which thing it is, not its words (the database reads those itself)", async () => {
     await report({ type: "comment", id: "c1", workspaceId: "ws", text: "what it says", userId: "tom", name: "Tom Okoro" }, { reason: "rude", note: "  he always does this ", onlyKanbo: true });
     expect(h.calls).toEqual([["rpc", "report_content", { p_type: "comment", p_id: "c1", p_reason: "rude", p_note: "he always does this", p_only_kanbo: true, p_workspace: "ws", p_text: null }]]);
@@ -130,7 +205,7 @@ describe("what a workspace's owner and admins see", () => {
     const [a, b] = await teamReports("ws");
     expect(h.calls).toEqual([["rpc", "workspace_reports", { p_workspace: "ws" }]]);
     expect(a).toEqual({ id: "r1", createdAt: "2026-12-31T04:00:00Z", type: "comment", subjectId: "c1", userId: "tom", name: "Tom Okoro", title: "Order the new sign", link: "/?task=t1",
-      excerpt: "what it said", reason: "rude", note: null, by: "Ada Park", doneAt: null, doneBy: "", stillThere: true });
+      excerpt: "what it said", reason: "rude", note: null, by: "Ada Park", doneAt: null, doneBy: "", stillThere: true, shut: false });
     expect(b).toMatchObject({ link: null, stillThere: null, note: "twice now", doneBy: "Bea Hall" });
   });
   it("can be marked as dealt with, and says so when that failed", async () => {

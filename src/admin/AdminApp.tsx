@@ -75,11 +75,11 @@ export function AdminApp() {
           <KanboLogo size={26} />
           <span style={{ fontFamily: "var(--font-head)", fontSize: 16, fontWeight: 600, letterSpacing: "-0.02em" }}>Kanbo</span>
           <span style={{ padding: "2px 8px", borderRadius: 7, background: "var(--accent-dim)", color: "var(--accent)", fontSize: 11, fontWeight: 600, fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.08em" }}>Admin</span>
-          <div style={{ flex: 1 }} />
+          <div style={{ flex: "1 1 0" }} />
           {auth.configured && auth.user && (
             <>
-              <span style={{ fontSize: 12.5, color: "var(--ink-4)" }}>{auth.user.email}</span>
-              <button className="btn btn-ghost" onClick={auth.signOut} style={{ padding: "7px 12px", fontSize: 13 }}><Icon name="logout" size={14} /> Sign out</button>
+              <span title={auth.user.email} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12.5, color: "var(--ink-4)" }}>{auth.user.email}</span>
+              <button className="btn btn-ghost" onClick={auth.signOut} style={{ flexShrink: 0, whiteSpace: "nowrap", padding: "7px 12px", fontSize: 13 }}><Icon name="logout" size={14} /> Sign out</button>
             </>
           )}
         </header>

@@ -274,8 +274,6 @@ Deno.serve(async (req) => {
     };
     const store = supabaseQueueStore(supa);
     const base = { kind: ev, bundleKey: `task:${taskId}`, taskId, actorId, actorName, title } as const;
-    const tally: Record<string, number> = {};
-    let sent = 0, pushed = 0;
     for (const id of recips) {
       // can't read the profile right now: the defaults, as before (a fresh event is never lost to it)
       const person = await readRecipient(supa, id).catch(() => DEFAULT_RECIPIENT);
@@ -286,27 +284,24 @@ Deno.serve(async (req) => {
       if (push && env.vapid && (!pushTo || pushTo.has(id))) {
         const vapid = env.vapid;
         const n: Notice = { ...base, userId: id, channel: "push", eventKey: `${ev}:${eventKey}`, payload: { v: 1, line, url: path, push } };
-        const r = await deliverNotice(n, {
+        await deliverNotice(n, {
           store, now, prefs: person.prefs, snoozedUntil,
           send: async ({ recorded }) => {
             const res = await pushToUser(supa, id, push, vapid, recorded ? {} : { allow: pushOnce(id) });
             return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
           },
         });
-        tally[`push:${r.result}`] = (tally[`push:${r.result}`] ?? 0) + 1;
-        if (r.result === "sent") pushed++;
       }
       if (!mail) continue; // push-only set-up: no email
       const emailKey = eventKey ?? `a:${taskId}:${id}:${Math.floor(Date.now() / 600_000)}`;
       const n: Notice = { ...base, userId: id, channel: "email", eventKey: `${ev}:${emailKey}`, payload: { v: 1, line, url: path, email: mail } };
-      const r = await deliverNotice(n, {
+      await deliverNotice(n, {
         store, now, prefs: person.prefs, snoozedUntil,
         send: () => sendMail(supa, env, id, mail.subject, mail.html, taskId),
       });
-      tally[`email:${r.result}`] = (tally[`email:${r.result}`] ?? 0) + 1;
-      if (r.result === "sent") sent++;
     }
-    return await sideDrain(supa, env, json({ ok: true, sent, pushed, outcomes: tally }));
+    // (nothing about who got it: whoever blocked them doesn't, and that isn't theirs to know: 0064)
+    return await sideDrain(supa, env, json({ ok: true }));
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500);
   }
@@ -540,28 +535,25 @@ async function kudosNotice(supa: Supa, req: Request, body: Record<string, unknow
   const base = { kind: "kudos", bundleKey: `task:${t.id}`, taskId: t.id, actorId, actorName, title: oneLine(taskTitle || "a task") } as const;
   const snoozedUntil = await readSnoozedUntil(supa, id, t.id).catch(() => null);
   const now = new Date();
-  let sent = 0, pushed = 0;
   if (env.vapid) {
     const vapid = env.vapid;
     const push = kudosPush(actorName, k.emoji, k.note, taskTitle, t.id);
-    const r = await deliverNotice({ ...base, userId: id, channel: "push", eventKey: `kudos:${k.id}`, payload: { v: 1, line, url: path, push } }, {
+    await deliverNotice({ ...base, userId: id, channel: "push", eventKey: `kudos:${k.id}`, payload: { v: 1, line, url: path, push } }, {
       store, now, prefs: person.prefs, snoozedUntil,
       send: async () => {
         const res = await pushToUser(supa, id, push, vapid);
         return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
       },
     });
-    if (r.result === "sent") pushed++;
   }
   if (env.resendKey) {
     const mail = kudosEmail(actorName, k.emoji, k.note, taskTitle, link);
-    const r = await deliverNotice({ ...base, userId: id, channel: "email", eventKey: `kudos:${k.id}`, payload: { v: 1, line, url: path, email: mail } }, {
+    await deliverNotice({ ...base, userId: id, channel: "email", eventKey: `kudos:${k.id}`, payload: { v: 1, line, url: path, email: mail } }, {
       store, now, prefs: person.prefs, snoozedUntil,
       send: () => sendMail(supa, env, id, mail.subject, mail.html),
     });
-    if (r.result === "sent") sent++;
   }
-  return json({ ok: true, sent, pushed });
+  return json({ ok: true });          // (as above)
 }
 
 /** kind "update_ask" (0053): email + push to a project's owner for the ask the caller just made. Everything comes from

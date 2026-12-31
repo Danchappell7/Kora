@@ -80,7 +80,8 @@ import { momentumCounts } from "./lib/brief";
 import type { AskAction, AskContext } from "./lib/askTypes";
 import { isPushOnHere, listenForPushMessages } from "./lib/push";
 import { installState, isStandalone, promptInstall, takeNewTaskShortcut } from "./lib/install";
-import { takeNewWorkspaceLink, takeSettingsLink, takeSettingsWorkspace } from "./lib/settingsLink";
+import { takeNewWorkspaceLink, takeSettingsLink } from "./lib/settingsLink";
+import { mayBeSaid, NOT_ALLOWED } from "./lib/wordFilter";
 // 0048 (the UX wave): drag to plan, the guided first run, shared views, drops on projects and people, quick add
 import { DragLayer } from "./lib/dnd";
 import { todayListPatches } from "./components/dnd/todayNav";
@@ -1607,9 +1608,9 @@ export default function App() {
   useEffect(() => {
     if (settingsLinkDone.current || tasks === null) return;
     settingsLinkDone.current = true;
-    const section = takeSettingsLink(), about = section ? takeSettingsWorkspace() : null;
+    const link = takeSettingsLink(), about = link?.workspace;
     if (about && workspacesRef.current.some((w) => w.id === about)) setWorkspace(about);
-    if (section) openSettingsRef.current(section);
+    if (link) openSettingsRef.current(link.section);
     if (takeNewWorkspaceLink()) setNewWorkspaceOpen("crm");
   }, [tasks]);
 
@@ -2678,6 +2679,8 @@ export default function App() {
 
   /* ---- comments, checklists, sub-tasks, dependencies ---- */
   const addComment = useCallback(async (taskId: string, body: string, mentions: string[] = [], parentId?: string): Promise<Comment | null> => {
+    // (the comment box and the Inbox say so themselves; anywhere else a comment comes from, it's said here)
+    if (!mayBeSaid(body)) { toastError(NOT_ALLOWED); return null; }
     const t = tasksRef.current?.find((x) => x.id === taskId);
     const authorName = getMember(userIdRef.current)?.name || "You";
     try {

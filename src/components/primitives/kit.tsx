@@ -909,22 +909,22 @@ export function AiFlag({ text, className }: { text?: string; className?: string 
 }
 
 /** The surface for MODEL-WRITTEN text only (Ask answers, drafted updates, AI summaries). `flag={false}`: its Report
- *  button is somewhere else, beside its other buttons. */
-export function Vellum({ children, provenance, style, flag = true }: { children: ReactNode; provenance?: { summary: string; details?: string[] }; style?: CSSProperties; flag?: boolean }) {
+ *  button is somewhere else, beside its other buttons. `said`: what the AI wrote, when that isn't what's in here. */
+export function Vellum({ children, provenance, style, flag = true, said }: { children: ReactNode; provenance?: { summary: string; details?: string[] }; style?: CSSProperties; flag?: boolean; said?: string }) {
   return (
     <div className="kvellum" style={style}>
       {children}
-      <VellumFoot provenance={provenance} flag={flag} />
+      <VellumFoot provenance={provenance} flag={flag} said={said} />
     </div>
   );
 }
-export function VellumFoot({ provenance, flag = true }: { provenance?: { summary: string; details?: string[] }; flag?: boolean }) {
+export function VellumFoot({ provenance, flag = true, said }: { provenance?: { summary: string; details?: string[] }; flag?: boolean; said?: string }) {
   const { on } = useSafety();
   if (!provenance && !(flag && on)) return null;
   return (
     <div className="kvellum-foot">
       {provenance && <Provenance summary={provenance.summary} details={provenance.details} />}
-      {flag && <AiFlag className="kvellum-flag" />}
+      {flag && <AiFlag className="kvellum-flag" text={said} />}
     </div>
   );
 }

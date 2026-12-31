@@ -11,6 +11,7 @@ import { Avatar, Icon, IconButton, Pill, ProjectLock, ProjectTile, projectLocked
 import { getMember, getProject, timeAgo } from "../../data/data";
 import { periodLabel } from "../../lib/goalPeriods";
 import { splitHighlights } from "../../lib/searchRows";
+import { useSafety } from "../../lib/safety";
 import { CHIP_ICON, chipSpoken } from "../../lib/search/chips";
 import type { SearchChipKind, SearchHit } from "../../data/types";
 
@@ -172,12 +173,17 @@ const GOAL_STATUS_WORDS = { on_track: "On track", at_risk: "At risk", off_track:
 
 /** One comment, doc, project, goal or person: avatar or icon, a title line, the excerpt, when. */
 export function HitRow({ hit, rowId, cursor, onOpen, projectOf, workspaceName }: HitRowProps) {
+  const { blocked } = useSafety();
   const snippetRuns: Runs = splitHighlights(hit.snippet);
   const snippetText = plainRuns(snippetRuns);
   const project = projectOf?.(hit.projectId);
   const when = hit.updatedAt ? timeAgo(hit.updatedAt) : "";
   let av: ReactNode, say: ReactNode, sub: ReactNode, aria = "", side: ReactNode = null;
-  if (hit.kind === "comment") {
+  if (hit.kind === "comment" && blocked.has(hit.comment?.authorId ?? "")) {
+    av = <span className="ksr-av" data-kind="icon" aria-hidden="true"><Icon name="message" size={14} sw={1.75} /></span>;
+    say = <><span className="ksr-dim" style={{ flexShrink: 0 }}>Comment from someone you blocked, on</span><HighlightTitle className="ksr-t" text={hit.title || "Untitled task"} /></>;
+    aria = `Comment from someone you blocked, on ${plainRuns(splitHighlights(hit.title)) || "Untitled task"}${when ? `, ${when}` : ""}`;
+  } else if (hit.kind === "comment") {
     const name = hit.comment?.authorName || getMember(hit.comment?.authorId ?? "")?.name || "Someone";
     const known = hit.comment?.authorId && getMember(hit.comment.authorId);
     av = known ? <span className="ksr-av"><Avatar id={hit.comment!.authorId!} size={28} /></span> : <span className="ksr-av">{initials(name)}</span>;

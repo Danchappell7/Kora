@@ -29,6 +29,7 @@
 .ksafe-show { height: 24px; margin: 0; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; font: 500 12px/1 var(--font-ui); color: var(--ink-2); cursor: pointer; }
 .ksafe-show:hover { background: var(--fill-1); color: var(--ink); }
 @media (pointer: coarse) { .ksafe-show { height: 32px; } }
+.ksafe-shown { min-width: 0; border-radius: 6px; }
 
 /* Settings › Reports */
 .ksafe-reports { display: grid; gap: 12px; margin: 0; padding: 0 0 24px; list-style: none; }
@@ -42,3 +43,4 @@
 .ksafe-r-said { max-height: 120px; margin: 0; padding: 8px 12px; overflow-y: auto; border-radius: 8px; background: var(--fill-1); font: 400 13px/20px var(--font-ui); color: var(--ink); overflow-wrap: anywhere; white-space: pre-line; }
 .ksafe-r-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 400 12px/18px var(--font-ui); color: var(--ink-3); }
 .ksafe-r-foot > span { flex: 1 1 200px; min-width: 0; }
+.ksafe-r-acts { display: flex; gap: 8px; margin-left: auto; }

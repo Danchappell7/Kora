@@ -103,15 +103,19 @@ describe("supabase/deploy one-paste bundles", () => {
     for (const f of all) expect(config, f).toMatch(new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = false`));
   });
 
-  it("Report and Block's paste is 0064 alone, made from today's file, and its step copies that and deploys nothing", () => {
+  it("Report and Block's paste is 0064 alone, made from today's file; its step fetches and copies that, and the two functions come after it", () => {
     expect(reports === bundle("0064", "0064"), "run: node scripts/bundle-migrations.mjs 0064 0064").toBe(true);
     expect(reports).toContain("-- >>>>>>>>>> 0064_report_block.sql");
     expect(reports.trimEnd().endsWith(`) m) as "not true";`)).toBe(true);
     expect(/^\s*(begin|commit|rollback)\s*;/im.test(reports)).toBe(false);
     const step = /\n### Step \d+: Report and Block[\s\S]*?(?=\n### Step |\n## )/.exec(doc)?.[0] ?? "";
-    expect(step).toContain("pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0064_one_paste.sql");
+    expect(step).toContain("cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0064_one_paste.sql");
     expect(step).toContain("pbcopy < ~/Downloads/kora-app/supabase/rollback/0064_report_block_undo.sql");
-    expect(step).not.toContain("functions deploy");
+    // notify is called with the person's own sign-in, daily-reminders by the clock (supabase/config.toml says so too)
+    const done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)].map((m) => [m[1], !!m[2]]);
+    expect(done).toEqual([["notify", false], ["daily-reminders", true]]);
+    expect(step.indexOf("functions deploy")).toBeGreaterThan(step.indexOf("0064-0064_one_paste.sql"));
+    expect(step).toContain('echo "Both are in"; unset SUPABASE_ACCESS_TOKEN');
   });
 
   it("a VERIFY select ends at its semicolon, so notes written after it (as in 0058) don't break the final check", () => {

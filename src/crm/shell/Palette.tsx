@@ -11,6 +11,7 @@ import { Icon, IconButton, Kbd } from "../../components/primitives";
 import { useToast } from "../../components/Toast";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import type { IconName } from "../../data/types";
+import { useSafety } from "../../lib/safety";
 import type { ActivityHit, CrmRecord } from "../../../supabase/functions/_shared/crm/types";
 import { nameRank } from "../data/near";
 import { useCrm, useRecordNames } from "../data/store";
@@ -50,11 +51,12 @@ function Marked({ text, q }: { text: string; q: string }): JSX.Element {
 const fromAWord = (s: string) => (/^[a-z]/.test(s) && s.includes(" ") ? `…${s.slice(s.indexOf(" ") + 1)}` : s);
 /** What somebody wrote or said: its title, the words around the match, whose record it's on and when. */
 function Said({ hit: h, q, about }: { hit: ActivityHit; q: string; about?: string }): JSX.Element {
+  const hush = useSafety().blocked.has(h.userId ?? "") && h.what === "comment";
   return <>
     <span className="kcs-pal-ico" aria-hidden="true"><Icon name={SAID_ICON[h.what]} size={16} sw={1.75} /></span>
     <span className="kcs-pal-said">
-      <span className="kcs-pal-label"><Marked text={h.title || "Untitled"} q={q} /></span>
-      {h.snippet.trim() && <span className="kcs-pal-snip"><Marked text={fromAWord(h.snippet.trim())} q={q} /></span>}
+      <span className="kcs-pal-label">{hush ? "Comment from someone you blocked" : <Marked text={h.title || "Untitled"} q={q} />}</span>
+      {!hush && h.snippet.trim() && <span className="kcs-pal-snip"><Marked text={fromAWord(h.snippet.trim())} q={q} /></span>}
     </span>
     <span className="kcs-pal-meta">{about}{about ? " · " : ""}<RelTime iso={h.at} /></span>
   </>;

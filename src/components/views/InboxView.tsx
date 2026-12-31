@@ -44,6 +44,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { WorkspaceChip, useGuestRow } from "../businesses/Businesses";
 import { emailSay, isEmailKind, HeldReplyCard } from "../email/emailInbox";
 import { emailOn, useEmailGate } from "../../lib/emailInKanbo";
+import { mayBeSaid, NOT_ALLOWED } from "../../lib/wordFilter";
 
 const KIND_META: Record<ActivityKind, { icon: IconName; verb: string }> = {
   created:   { icon: "plus",    verb: "created" },
@@ -798,6 +799,7 @@ export function InboxView({
     const t = a && taskOf(a);
     const body = r ? (drafts[r.id] ?? "").trim() : "";
     if (!r || !row || !a || !t || !body || !onReply || r.sending) return;
+    if (!mayBeSaid(body)) { setReply({ ...r, error: NOT_ALLOWED }); return; }
     // a reply to a mention goes back to whoever mentioned you; anything else is a plain comment
     const mentionId = a.kind === "mention" && !row.bundle ? memberIdByName(actorOf(a) ?? "", members) : null;
     const mentions = mentionId && mentionId !== currentUserId ? [mentionId] : undefined;

@@ -7,6 +7,22 @@ const SECTIONS: Record<SettingsSection, true> = {
   workspace: true, reports: true, billing: true, tags: true, shortcuts: true, data: true, account: true,
 };
 
+const KEPT = "kanbo:settings-link", KEPT_MS = 30 * 60_000;
+/** Opened signed out: kept in this tab, as signing in with Google comes back to the home page (Root, before the sign-in page). */
+export function rememberSettingsLink(now = Date.now()): void {
+  try {
+    const q = new URL(window.location.href).searchParams, settings = q.get("settings");
+    if (settings) sessionStorage.setItem(KEPT, JSON.stringify({ settings, ws: q.get("ws"), at: now }));
+  } catch { /* storage blocked: the address still says it, unless they sign in with Google */ }
+}
+function kept(now = Date.now()): { settings: string; ws: string | null } | null {
+  try {
+    const k = JSON.parse(sessionStorage.getItem(KEPT) ?? "null") as { settings?: unknown; ws?: unknown; at?: unknown } | null;
+    sessionStorage.removeItem(KEPT);
+    return k && typeof k.settings === "string" && now - Number(k.at) < KEPT_MS ? { settings: k.settings, ws: typeof k.ws === "string" ? k.ws : null } : null;
+  } catch { return null; }
+}
+
 /** What the address asks for by this name, taken off the address so a reload doesn't ask again. */
 function take(name: string): string | null {
   if (typeof window === "undefined") return null;
@@ -21,14 +37,13 @@ function take(name: string): string | null {
   }
 }
 
-/** The section the address asks for. Null: none, or not one of ours. */
-export function takeSettingsLink(): SettingsSection | null {
-  const asked = take("settings");
-  return asked !== null && Object.prototype.hasOwnProperty.call(SECTIONS, asked) ? (asked as SettingsSection) : null;
+/** The section the address asks for (or asked for before they signed in), and the workspace it's about:
+ *  /today?settings=reports&ws=<id>, the email about a report (0064). Null: none, or not one of ours. */
+export function takeSettingsLink(): { section: SettingsSection; workspace: string | null } | null {
+  const before = kept(), here = take("settings"), asked = here ?? before?.settings ?? null;
+  if (asked === null || !Object.prototype.hasOwnProperty.call(SECTIONS, asked)) return null;
+  return { section: asked as SettingsSection, workspace: (here !== null ? take("ws") : before?.ws) || null };
 }
-
-/** …and the workspace it's about: /today?settings=reports&ws=<id> (the email about a report, 0064). Null: whichever they're in. */
-export const takeSettingsWorkspace = (): string | null => take("ws") || null;
 
 /** /today?workspace=new: the CRM's "Create a workspace in Kanbo" (src/crm/CrmApp.tsx). Kanbo's New workspace window. */
 export const takeNewWorkspaceLink = (): boolean => take("workspace") === "new";

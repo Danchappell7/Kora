@@ -1776,19 +1776,33 @@ select id, name from public.workspaces order by name;
 People can report what somebody wrote, a file, a person or something the AI wrote,
 and they can block a teammate. Apple and Google both ask for this before they take
 the phone app. **Nobody sees any of it until you've run this update.** It can go
-before or after Step 25, there's nothing to deploy, and there's no secret to add.
+before or after Step 25, and there's no secret to add.
 
-1. **Run the database update.** This copies it:
+1. **Run the database update.** Paste this into Terminal. It fetches the new files and
+   copies the update, and it shows nothing when it has worked:
 
    ```bash
-   pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0064_one_paste.sql
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0064_one_paste.sql
    ```
 
-   Paste it into <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>
-   and press **Run**. The result is one row: `0064` says `true` and `not true` says
-   `none`. (If it stops with an error, nothing has changed.)
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0064` **true**, `not true` **none**. (If it stops with an
+   error, nothing has changed: wait a minute and run it again, or send me what it
+   says.)
 2. **Look at it.** Reload <https://www.kanbo.co.uk> and open a task where somebody
    else has commented: under their comment it now says **Report**.
+3. **Renew two functions, the next time you have a Supabase token ready** (Step 25,
+   number 2, says how to get one). Everything above works without this. It makes the
+   daily email say what was reported and why, and it closes a small gap: without it,
+   somebody who knows how to read what a website's server answers could work out that
+   a person has blocked them.
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy notify --project-ref $R --use-api && supabase functions deploy daily-reminders --no-verify-jwt --project-ref $R --use-api && echo "Both are in"; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+   It ends with **Both are in**. If it stops before that, run it again.
 
 **Where the reports go**
 
@@ -1800,18 +1814,22 @@ before or after Step 25, there's nothing to deploy, and there's no secret to add
   <https://www.kanbo.co.uk/admin#reports>. Some were sent to Kanbo only, because
   they're about somebody who runs the workspace: nobody there knows about those, so
   they're yours to deal with.
-- The emails say only that something was reported, never who or what. The person
-  it's about is never told, by Kanbo.
+- The emails say what kind of thing it was, in which workspace and why. They never
+  say what it said, or anybody's name.
+- The person it's about isn't told. The one exception is you: if somebody reports you
+  and nobody else looks after Kanbo, you see it, and the window tells them so.
 - Look at them within a day. The app stores expect a quick answer.
 
 **What Block does.** The other person's comments, mentions and kudos stop reaching
-whoever blocked them: Inbox, email, phone and CRM. In shared work their words are
+whoever blocked them: Inbox, email, phone and CRM. In shared work their comments are
 folded away. Tasks they assign and approvals they ask for still arrive. Only the
-person who blocked sees it, under **Settings › Account**.
+person who blocked sees it, under **Settings › Account**. The person they blocked
+isn't told.
 
 **To undo:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0064_report_block_undo.sql`,
 paste, **Run**. It deletes every report and every block, and the record of who agreed
-to the Terms and when.
+to the Terms and when. (If you ever run the update again after that, everybody starts
+with nobody blocked.)
 
 ---
 

@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { ExtractTasksSheet, toRows } from "./ExtractTasksSheet";
 import { ToastProvider } from "./Toast";
 import { KANBO_TODAY, toLocalISO } from "../data/data";
 import type { AiOutcome, ExtractedTask } from "../lib/askTypes";
+import { endAsk, useSafetyAsk } from "../lib/safety";
 import type { Project, Task } from "../data/types";
 
 const PROJECTS: Project[] = [
@@ -164,6 +165,11 @@ describe("ExtractTasksSheet", () => {
     expect(screen.getByText("Kanbo found 3 actions. Check who owns each one, then create them.")).toBeInTheDocument();
     expect(screen.getByText(/From 6 lines of notes/)).toBeInTheDocument();
     expect(screen.queryByText("Found on-device")).toBeNull();
+    // (reporting it takes what the AI wrote along: the tasks, which are in the list below, not Kanbo's own sentence)
+    const asked = renderHook(() => useSafetyAsk());
+    fireEvent.click(screen.getByRole("button", { name: "Report what the AI wrote" }));
+    expect(asked.result.current).toMatchObject({ target: { type: "ai_answer", text: "Send the brief to the agency\nBook the launch venue\nChase legal" } });
+    act(() => endAsk());
     expect(within(rowFor(list, "Book the launch venue")).getByText("Priya · Not in this workspace")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Create 3 tasks" }));
     expect(onCreate.mock.calls[0][0]).toEqual([

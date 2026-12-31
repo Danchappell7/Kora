@@ -7,7 +7,7 @@ const said = (s: string) => s.replace(/[a-z]/gi, (c) => { const b = c < "a" ? 65
 
 describe("words nobody may write to a colleague", () => {
   it("finds them, however they're dressed up", () => {
-    for (const w of ["avttre", "AVTTREF", "Avttn", "avtttttn", "a1ttre", "av66re".replace(/6/g, "t"), "jrgonpxf", "Tbyyljbt? ab: cvxrl", "tlccbf!!", "gbjryurnq.", "(xvxr)", "xvxrf", "snttbg"]) {
+    for (const w of ["avttre", "AVTTREF", "Avttn", "avtttttn", "a1ttre", "av66re".replace(/6/g, "t"), "jrgonpxf", "Tbyyljbt? ab: cvxrl", "tlccbf!!", "gbjryurnq.", "(xvxrf)", "tbbxf", "snttbg"]) {
       expect(hasSlur(said(w)), w).toBe(true);
     }
     expect(hasSlur(`Tell the ${said("jrgonpx")} to wait`)).toBe(true);
@@ -21,12 +21,15 @@ describe("words nobody may write to a colleague", () => {
     }
   });
   it("somebody may be called that: only when it isn't written like a name, and never for an address or a link", () => {
-    const name = said("Xvxr"), small = said("xvxr");
+    const name = said("Urro"), small = said("urro");
     expect(hasSlur(`Gracias ${name}`)).toBe(false);
     expect(hasSlur(`@${name} López will do it`)).toBe(false);
     expect(hasSlur(`Write to ${small}.lopez@acme.example or https://people.example/${small}`)).toBe(false);
     expect(hasSlur(`that ${small}`)).toBe(true);
     expect(hasSlur(name.toUpperCase())).toBe(true);
+  });
+  it("ordinary Swahili, Korean names and a nickname aren't refused", () => {
+    for (const w of ["zxr jnxr", "xvgnoh punxr av xvxr", "Xvz Zva-tbbx", "Tbbx-Wva Lbb", "Cnpb l xvxr", "XVXR"].map(said)) expect(hasSlur(w), w).toBe(false);
   });
   it("goes through a long comment at once", () => {
     const long = "Can you look at the plan for the shop and tell me what you think? ".repeat(150);

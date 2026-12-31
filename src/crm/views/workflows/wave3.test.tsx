@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /* Describing one in words, who may change it, versions, runs that carry on, questions, and the newer steps. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { endAsk, useSafetyAsk } from "../../../lib/safety";
 import type { WorkflowBlock, WorkflowGraph, WorkflowRun } from "../../../../supabase/functions/_shared/crm/types";
 import { newBlock, outcomesOf, validateGraph } from "../../../../supabase/functions/_shared/crm/workflow";
 import { CrmError } from "../../data/backend";
@@ -45,6 +46,11 @@ describe("describing a workflow in words", () => {
     expect(await screen.findByText("I chose tomorrow for the date.")).toBeTruthy();
     const w = seen.workflows.find((x) => x.name === "Greet new companies")!;
     expect(w.published).toBeNull();
+    // (what the AI drafted can be reported from here, like everything else it writes)
+    const asked = renderHook(() => useSafetyAsk());
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "Report what the AI wrote" })); });
+    expect(asked.result.current).toMatchObject({ target: { type: "ai_answer", text: "A workflow drafted from a description: Greet new companies\nI chose tomorrow for the date." } });
+    act(() => endAsk());
     fireEvent.click(screen.getByRole("button", { name: "Close these notes" }));
     expect(screen.queryByText("I chose tomorrow for the date.")).toBeNull();
   });

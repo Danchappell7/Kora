@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { CrmNotice, CrmRecord, Source } from "../../../../supabase/functions/_shared/crm/types";
 import { makeTestCrm, type TestCrm, type TestCrmOptions } from "../../data/testkit";
+import { resetSafety } from "../../../lib/safety";
 import { CrmError } from "../../data/backend";
 import { noteRecent } from "../../shell/prefs";
 import { HomePage } from "./HomePage";
@@ -333,6 +334,22 @@ function ask(c: TestCrm) {
   s.notices.set("asks", { ...base, id: "asks", kind: "email_request", title: "Theo asked to read an email", link: "/crm/emails", actor: theo.id, action: { kind: "email_access", interactionId: email.id, userId: theo.id, state: "open" } });
   s.notices.set("choose", { ...base, id: "choose", kind: "workflow", title: "Discount over 20%", link: "/crm/workflows", actor: null, action: { kind: "approval", runId: "run", blockId: "b", question: "Approve it?", choices: [{ id: "yes", label: "Approve" }, { id: "no", label: "Turn down" }], state: "open" } });
 }
+describe("notifications from somebody you've blocked since", () => {
+  it("say that they wrote, not what", async () => {
+    show("notifications", undefined, (c) => {
+      const s = c.backend.space, base = { workspaceId: c.workspaceId, userId: s.me.id, readAt: null, createdAt: new Date().toISOString(), action: null, link: "/crm" };
+      s.notices.set("m1", { ...base, id: "m1", kind: "mention", title: "Theo mentioned you on Castleford Homes", body: "You never read these", actor: "theo" } as unknown as CrmNotice);
+      s.notices.set("m2", { ...base, id: "m2", kind: "mention", title: "Bea mentioned you on Castleford Homes", body: "Lovely news", actor: "bea" } as unknown as CrmNotice);
+    });
+    expect(await screen.findByText("You never read these")).toBeInTheDocument();
+    act(() => resetSafety({ blocked: new Set(["theo"]) }));
+    try {
+      expect(screen.queryByText("You never read these")).toBeNull();
+      expect(screen.getByText("Lovely news")).toBeInTheDocument();
+    } finally { act(() => resetSafety()); }
+  });
+});
+
 const rowOf = (text: string | RegExp) => screen.getByText(text, { selector: ".kcs-row-title" }).closest<HTMLElement>("[data-notice]")!;
 
 describe("what a notification asks", () => {

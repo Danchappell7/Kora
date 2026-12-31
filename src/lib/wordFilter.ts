@@ -15,9 +15,9 @@ export const print = (s: string): string => {
 /** never, also with an s or z at the end */
 const ALWAYS = new Set(["29krqq48gq9", "2an9oh2fhrj", "fczestqpo1", "1xrcwerfzyj", "20pqn2ul52w", "nfbfdvsr9d", "yu7ia21spl", "16xmqfxze3k", "g68s6r4hz6", "odwcrgc5sr", "1ntllclsdhj", "tke2fk5yjv", "z8e4cdlrtk", "1i59lhb4cz0"]);
 /** somebody can be called this: only when it isn't written like a name */
-const NOT_A_NAME = new Set(["1mvk3ss0qf8", "203f4cis43s", "29io4u9y554"]);
-/** only just so (the plural is a dish) */
-const JUST_SO = new Set(["1stcheg892i"]);
+const NOT_A_NAME = new Set(["29io4u9y554"]);
+/** only just so: the plural of the first is a dish; one of the others is an ordinary word in Swahili, and both are names, but not in the plural */
+const JUST_SO = new Set(["1stcheg892i", "1tiejo7900f", "j7897ce66g"]);
 
 const LETTER: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", $: "s", "!": "i" };
 

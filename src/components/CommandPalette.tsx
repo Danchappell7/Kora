@@ -43,6 +43,7 @@ import { hasSearchText } from "../lib/searchQuery";
 import { removeChipFromInput } from "../lib/searchNL";
 import { CHIP_ICON, chipSpoken } from "../lib/search/chips";
 import { splitHighlights } from "../lib/searchRows";
+import { useSafety } from "../lib/safety";
 import { highlightRuns } from "../lib/search/highlight";
 import { EMPTY_PANEL, resolveSearch } from "../lib/search/searchSpec";
 import { useUniversalSearch, localReasonText } from "../lib/search/useUniversalSearch";
@@ -404,6 +405,7 @@ export function CommandPalette({
   useEffect(() => { if (open && !ask) document.getElementById(optId(sel))?.scrollIntoView?.({ block: "nearest" }); }, [sel, open, ask]);
 
   /* ---------------- results ---------------- */
+  const { blocked } = useSafety();
   const groups = useMemo<Group[]>(() => {
     if (!open) return [];
     // workspace names are only worth showing when results can span several
@@ -468,6 +470,7 @@ export function CommandPalette({
     }
     const taskItems: Item[] = taskRows.map(taskItem);
     const hitItem = (h: SearchHit): Item => {
+      if (h.kind === "comment" && blocked.has(h.comment?.authorId ?? "")) return { kind: "comment", hit: h, label: "Comment from someone you blocked", where: h.title };
       if (h.kind === "comment") {
         const runs = splitHighlights(h.snippet);
         return { kind: "comment", hit: h, label: runs.map((r) => r.text).join("") || h.title, where: [h.comment?.authorName, h.title].filter(Boolean).join(" · ") };
@@ -546,7 +549,7 @@ export function CommandPalette({
       { key: "actions", heading: "Actions", items: actionItems },
     ];
   }, [open, query, q, tasks, projects, workspaces, onOpenProject, onSearchAll, canCreateProject, canSeeGroup, guest, canApply, recent, recentTaskIds, openedHere, personal, askFirst, ctx.today,
-    hits, literal, onOpenDoc, onOpenPerson, onOpenComment, onOpenTask, onGo, goals, onOpenGoal]);
+    hits, literal, onOpenDoc, onOpenPerson, onOpenComment, onOpenTask, onGo, goals, onOpenGoal, blocked]);
 
   const items = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   // real matches: tasks, projects, places and actions (not the Ask row, and not "See all results")
@@ -742,6 +745,10 @@ export function CommandPalette({
       case "search":
         return row(it, <span className="kcmd-label">{it.label}</span>, { icon: <Icon name="search" size={16} sw={1.75} /> });
       case "comment": {
+        if (blocked.has(it.hit.comment?.authorId ?? "")) return row(it, <>
+          <span className="kcmd-label">{it.label}<span className="sr-only">, on {it.hit.title}</span></span>
+          {it.where && <span className="kcmd-meta" aria-hidden="true">{it.where}</span>}
+        </>, { icon: <Icon name="message" size={16} sw={1.75} />, name: `${it.label}, on ${it.hit.title}` });
         const runs = splitHighlights(it.hit.snippet);
         const author = it.hit.comment?.authorId && getMember(it.hit.comment.authorId) ? it.hit.comment.authorId : null;
         return row(it, <>

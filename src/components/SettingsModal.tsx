@@ -39,7 +39,7 @@ import { disablePushEverywhere, isPushDemo, pushAvailability } from "../lib/push
 import { NotificationPrefsPanel } from "./settings/NotificationPrefsPanel";
 import type { EmailPlaceGroup } from "./settings/EmailPanel";
 import { emailOn, emailWaiting, useEmailGate } from "../lib/emailInKanbo";
-import { useSafety } from "../lib/safety";
+import { askReport, useSafety } from "../lib/safety";
 import { UnblockButton } from "./safety/UnblockButton";
 import type { MomentumPrefs } from "../data/types";
 
@@ -1043,12 +1043,15 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
       </Group>
 
       {safe.on && (
-        <Group title="Blocked people">
+        <Group title="Report and block">
+          <Row label="Report something" desc="For anything without a Report button of its own, like a name or a picture.">
+            <Button size="sm" icon="flag" onClick={() => askReport({ type: "other", workspaceId: slack?.workspaceId ?? null, workspaceName: slack?.workspaceName })}>Report</Button>
+          </Row>
           {[...safe.blocked].map((id) => {
             const name = getMember(id)?.name ?? "Someone you no longer work with";
-            return <Row key={id} label={name} desc="Their comments and mentions don't reach you."><UnblockButton id={id} name={name} /></Row>;
+            return <Row key={id} label={name} desc="Blocked: their comments and mentions don't reach you."><UnblockButton id={id} name={name} /></Row>;
           })}
-          {!safe.blocked.size && <Row label="Nobody" desc={`To block someone, ${isGuest ? "report one of their comments and choose Block" : "open them under Team"}. Their comments and mentions then stop reaching you.`} />}
+          {!safe.blocked.size && <Row label="Nobody blocked" desc={`To block someone, ${isGuest ? "report one of their comments and choose Block" : "open them under Team"}. Their comments and mentions then stop reaching you.`} />}
         </Group>
       )}
 

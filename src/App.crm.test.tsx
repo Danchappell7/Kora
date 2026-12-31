@@ -159,7 +159,7 @@ describe("App · to the CRM", () => {
     await boot();
     const settings = await screen.findByRole("dialog", { name: /settings/i });
     expect(within(settings).getByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    expect(await within(settings).findByText(new RegExp(`a person in ${other.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, you'll find it here`))).toBeInTheDocument();
+    expect(await within(settings).findByText(new RegExp(`Reports from ${other.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} show here`))).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });
 });

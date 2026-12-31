@@ -4,6 +4,7 @@ import { CommandPalette } from "./CommandPalette";
 import { setReferenceData } from "../data/data";
 import { SEARCH_MARK_START as S, SEARCH_MARK_END as E } from "../lib/searchRows";
 import { resetSearchServerMemory } from "../lib/search/useUniversalSearch";
+import { resetSafety } from "../lib/safety";
 import type { AskContext } from "../lib/askTypes";
 import type { Comment, Member, Project, SearchHit, Task } from "../data/types";
 
@@ -75,6 +76,20 @@ describe("⌘K search", () => {
     expect(onGo).toHaveBeenCalledWith({ view: "project", projectId: "p-q4", tab: "docs", docId: "d1" });
     fireEvent.click(commentRow);
     expect(onOpenTask).toHaveBeenCalledWith("t3");
+  });
+
+  it("a comment by somebody you've blocked: that it's there, not what it says or whose it is", () => {
+    resetSafety({ blocked: new Set(["m-3"]) });
+    const onOpenTask = vi.fn();
+    try {
+      open({ comments, docs, onOpenTask });
+      type("pric");
+      const row = within(screen.getByRole("group", { name: "Comments" })).getByRole("option");
+      expect(row).toHaveAccessibleName("Comment from someone you blocked, on Hiring plan");
+      expect(row).not.toHaveTextContent(/before we hire|Sana/);
+      fireEvent.click(row);
+      expect(onOpenTask).toHaveBeenCalledWith("t3");
+    } finally { resetSafety(); }
   });
 
   it("people: by name or the start of an email", () => {

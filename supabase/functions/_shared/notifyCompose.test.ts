@@ -63,6 +63,19 @@ describe("the morning due list", () => {
   });
 });
 
+describe("what the notify function answers", () => {
+  it("never says who got a comment's or a kudos' notice: somebody who has blocked its writer didn't, and that isn't the writer's to know (0064)", async () => {
+    const nodeFs = "node:fs", { readFileSync } = (await import(/* @vite-ignore */ nodeFs)) as { readFileSync: (p: string, enc: string) => string };
+    const src = readFileSync("supabase/functions/notify/index.ts", "utf8");
+    const kudos = src.slice(src.indexOf("const push = kudosPush("), src.indexOf("/** kind \"update_ask\""));
+    expect(kudos.length).toBeGreaterThan(500);
+    expect(kudos).toContain("return json({ ok: true });");
+    expect(kudos).not.toMatch(/\bsent\b,|\bpushed\b/);
+    expect(src).not.toMatch(/outcomes/);
+    expect(src).toContain("return await sideDrain(supa, env, json({ ok: true }));");
+  });
+});
+
 describe("the daily digest", () => {
   const item = (id: string, kind: string, task: string | null, detail: string, at: string, title = task === "deck" ? "Launch deck" : "Q3 budget"): DigestItem =>
     ({ id, kind, task_id: task, task_title: title, detail, created_at: `2026-10-09T0${at}:00:00Z` });
@@ -82,6 +95,11 @@ describe("the daily digest", () => {
       ["Q3 budget", ["Theo mentioned you", "1 comment from Maya"]],
       ["Launch deck", ["New request via Launch requests", "2 comments from Theo and Sana"]],
     ]);
+  });
+
+  it("a report says what for, as its line in the Inbox does (0064)", () => {
+    const about = (id: string, what: string, why: string) => item(id, "report", null, why, id, what);
+    expect(digestThreads([about("1", "A comment", "Rude, hateful or bullying")]).map((t) => [t.title, t.lines])).toEqual([["A comment", ["was reported: Rude, hateful or bullying"]]]);
   });
 
   it("the email: updates then what's due; nothing to say → no email", () => {

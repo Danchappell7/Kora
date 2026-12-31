@@ -1,14 +1,17 @@
 /* Report and Block where they're met in Kanbo: a task, its comments and files, a document, a project and its updates, the Inbox,
    the history, Settings and a teammate's page. Without update 0064 none of it shows. */
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../auth/AuthProvider";
 import { MEMBERS, PROJECTS } from "../../data/data";
 import { store } from "../../data/store";
-import type { Activity, Attachment, Comment, Project, StatusUpdate, Task, WorkspaceMember } from "../../data/types";
+import type { Activity, Attachment, Comment, Kudos, Project, StatusUpdate, Task, WorkspaceMember } from "../../data/types";
 import { resetDemoDocs } from "../../lib/docs";
 import { resetSafety, useSafetyAsk, type SafetyAsk } from "../../lib/safety";
+import * as momentum from "../../lib/momentum";
 import { DocPage } from "../docs/DocPage";
+import { KudosButton } from "../momentum/KudosButton";
+import { useWorkspaceKudos } from "../momentum/useKudos";
 import { AiFlag, Vellum } from "../primitives";
 import { ProjectActions } from "../project/ProjectHeader";
 import { SettingsModal } from "../SettingsModal";
@@ -17,6 +20,8 @@ import { ToastProvider } from "../Toast";
 import { UpdateCard } from "../updates/UpdateCard";
 import { InboxView } from "../views/InboxView";
 
+/** (not written out: the list itself is fingerprints, too) */
+const SLUR = "jrgonpx".replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 97 + 13) % 26) + 97));
 let asked: SafetyAsk | null = null;
 function Asked() { asked = useSafetyAsk(); return null; }
 const target = () => (asked?.kind === "report" ? asked.target : null);
@@ -153,8 +158,14 @@ describe("a project, its updates and its documents", () => {
     await screen.findByRole("textbox", { name: "Title" });
     fireEvent.click(screen.getByRole("button", { name: "More for this doc" }));
     fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Report doc" }));
-    expect(target()).toMatchObject({ type: "doc", id: "doc-launch-brief", workspaceId: LAUNCH.workspaceId ?? null });
+    expect(target()).toMatchObject({ type: "doc", id: "doc-launch-brief", workspaceId: LAUNCH.workspaceId ?? null, userId: undefined, name: undefined });      // (your own, though others may have written in it)
     expect(target()?.text).toMatch(/^Launch brief\n[^#>*]/);      // (its words, without marks for headings and the like)
+    cleanup();
+    render(<><DocPage project={LAUNCH} docId="doc-launch-brief" members={MEMBERS} tasks={[]} currentUserId="m-3" readOnly={false} onBack={vi.fn()} onMakeTask={vi.fn()} onOpenTask={vi.fn()} /><Asked /></>);
+    await screen.findByRole("textbox", { name: "Title" });
+    fireEvent.click(screen.getByRole("button", { name: "More for this doc" }));
+    fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Report doc" }));
+    expect(target()).toMatchObject({ type: "doc", userId: "m-self", name: "Daniel Okai" });
   });
 });
 
@@ -171,12 +182,46 @@ describe("what the AI wrote", () => {
     fireEvent.click(inside); expect(target()?.text).toBe("We're nearly on track.");
     fireEvent.click(given); expect(target()?.text).toBe("Question: when?\n\nAnswer: Tuesday");
   });
+  it("isn't the words around it: a plan's tasks are further down the page than the line that says the AI wrote them", () => {
+    render(<><Vellum said={"Order the sign\nHang it"}><p>Kanbo wrote this from your goal.</p></Vellum><Asked /></>);
+    fireEvent.click(screen.getByRole("button", { name: "Report what the AI wrote" }));
+    expect(target()).toEqual({ type: "ai_answer", text: "Order the sign\nHang it" });
+  });
   it("has no button when it's somewhere else, nor before 0064", () => {
     const { rerender } = render(<Vellum flag={false}><p>Hello</p></Vellum>);
     expect(screen.queryByRole("button")).toBeNull();
     off();
     rerender(<Vellum><p>Hello</p></Vellum>);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("kudos", () => {
+  const TASK_DONE = { id: "t-24", title: "Record product demo video", status: "done" as const, assigneeId: "m-2", workspaceId: "ws-foundrise" };
+  const kudo = (id: string, fromUser: string): Kudos => ({ id, taskId: "t-24", workspaceId: "ws-foundrise", fromUser, toUser: "m-self", emoji: "🎉", note: null, createdAt: "2026-12-30T10:00:00Z" });
+  it("a note with a word that isn't allowed isn't sent, and says so until it's changed", async () => {
+    const give = spy(vi.spyOn(momentum, "giveKudos"));
+    render(<KudosButton task={TASK_DONE} currentUserId="m-self" recipientName="Theo Vance" kudos={[]} />);
+    const btn = screen.getByRole("button", { name: /Kudos for Theo/ });
+    fireEvent.contextMenu(btn);
+    const dlg = screen.queryByRole("dialog") ?? (fireEvent.click(screen.getByRole("button", { name: /note|Pick/i })), screen.getByRole("dialog"));
+    const note = within(dlg).getByRole("textbox");
+    fireEvent.change(note, { target: { value: `You ${SLUR}` } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Send kudos" }));
+    expect(within(dlg).getByRole("alert")).toHaveTextContent("There's a word in that we don't allow in Kanbo.");
+    expect(give).not.toHaveBeenCalled();
+    fireEvent.change(note, { target: { value: "Lovely work" } });
+    expect(within(dlg).queryByRole("alert")).toBeNull();
+  });
+  it("from somebody you've blocked aren't counted or shown", async () => {
+    spy(vi.spyOn(momentum, "listKudos")).mockResolvedValue([kudo("k1", "m-1"), kudo("k2", "m-3")]);
+    const { result } = renderHook(() => useWorkspaceKudos("ws-foundrise"));
+    await vi.waitFor(() => expect(result.current.kudos.map((k) => k.id)).toEqual(["k1", "k2"]));
+    const all = result.current.kudos;
+    act(() => resetSafety({ blocked: new Set(["m-1"]) }));
+    expect(result.current.kudos.map((k) => k.id)).toEqual(["k2"]);
+    act(() => resetSafety());
+    expect(result.current.kudos).toBe(all);          // (nobody blocked: the very same list, so nothing is drawn again)
   });
 });
 
@@ -200,17 +245,27 @@ describe("Settings", () => {
     const maya = MEMBERS.find((m) => m.name === "Maya Lin")!;
     resetSafety({ blocked: new Set([maya.id, "somebody-who-left"]) });
     settings({ section: "account" });
-    expect(await screen.findByText("Blocked people")).toBeInTheDocument();
+    expect(await screen.findByText("Report and block")).toBeInTheDocument();
     expect(screen.getByText("Someone you no longer work with")).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Unblock Maya Lin" })); });
     expect(screen.queryByRole("button", { name: "Unblock Maya Lin" })).toBeNull();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Unblock Someone you no longer work with" })); });
-    expect(screen.getByText("Nobody")).toBeInTheDocument();
+    expect(screen.getByText("Nobody blocked")).toBeInTheDocument();
+  });
+  it("has a Report for whatever has none of its own: in the workspace you're in, or to Kanbo", async () => {
+    const { unmount } = settings({ section: "account", slack: { workspaceId: "ws", workspaceName: "Northwind Studio" } });
+    render(<Asked />);
+    fireEvent.click(await screen.findByRole("button", { name: "Report" }));
+    expect(target()).toEqual({ type: "other", workspaceId: "ws", workspaceName: "Northwind Studio" });
+    unmount();
+    settings({ section: "account" });
+    fireEvent.click(await screen.findByRole("button", { name: "Report" }));
+    expect(target()).toEqual({ type: "other", workspaceId: null, workspaceName: undefined });
   });
   it("says nothing about blocking before 0064", async () => {
     resetSafety({ on: false });
     settings({ section: "account" });
-    expect(screen.queryByText("Blocked people")).toBeNull();
+    expect(screen.queryByText("Report and block")).toBeNull();
   });
   it("has Reports for an owner or an admin, and nobody else", () => {
     const { unmount } = settings({ isAdmin: true, renderReports: () => <p>the reports</p>, section: "reports" });

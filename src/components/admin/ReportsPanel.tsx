@@ -70,7 +70,7 @@ export function ReportsPanel() {
               <div className="ksafe-r-head">
                 <b>{r.subject_type === "person" ? whose || "A person" : `${reportedLabel(r.subject_type)}${whose ? ` by ${whose}` : ""}`}</b>
                 <Pill tone={r.done_at ? "neutral" : r.reason === "threat" ? "signal" : "warn"}>{reasonLabel(r.reason)}</Pill>
-                {r.only_kanbo && <Pill tone="neutral">Sent to Kanbo only</Pill>}
+                {(r.only_kanbo || !r.workspace_name) && <Pill tone="neutral">Sent to Kanbo only</Pill>}
               </div>
               <p className="ksafe-r-at">{[r.workspace_name && `In ${r.workspace_name}`, r.title && r.title !== r.excerpt && r.title].filter(Boolean).join(" · ")}</p>
               {r.excerpt && <blockquote className="ksafe-r-said">{r.excerpt}</blockquote>}

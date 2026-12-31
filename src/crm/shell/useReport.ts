@@ -10,5 +10,8 @@ export type ReportIt = (type: Extract<Reported, `crm_${string}`>, id: Id, of: { 
 export function useReport(): ReportIt | null {
   const crm = useCrm(), shell = useContext(ShellContext), { on } = useSafety();
   if (!on) return null;
-  return (type, id, { by, text }) => askReport({ type, id, text, workspaceId: crm.workspaceId, workspaceName: shell?.workspace.name, userId: by, name: by ? crm.member(by)?.name : undefined });
+  return (type, id, { by: whose, text }) => {
+    const by = whose === crm.me.id ? null : whose;
+    askReport({ type, id, text, workspaceId: crm.workspaceId, workspaceName: shell?.workspace.name, userId: by, name: by ? crm.member(by)?.name : undefined });
+  };
 }

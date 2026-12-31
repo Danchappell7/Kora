@@ -45,10 +45,10 @@ export function TeamReports({ workspaceId, workspaceName, onOpen }: TeamReportsP
 
   if (error) return <EmptyState size="sm" art="layers" title="Couldn't open the reports" body={error} action={<Button size="sm" onClick={() => void load()}>Try again</Button>} />;
   if (!rows) return <p className="ksafe-who" role="status">Looking for reports…</p>;
-  if (!rows.length) return <EmptyState size="sm" art="layers" title="Nothing has been reported" body={`When someone reports a comment, a task, a file or a person in ${workspaceName}, you'll find it here and in your Inbox.`} />;
+  if (!rows.length) return <EmptyState size="sm" art="layers" title="No reports for you to look at" body={`Reports from ${workspaceName} show here and in your Inbox. Ones sent to Kanbo only don't.`} />;
   return (
     <>
-      <p className="kset-intro">What people in {workspaceName} have reported. The person it's about isn't told. Open it to see it where it was, and to remove a comment or a file.</p>
+      <p className="kset-intro">What people in {workspaceName} have reported. They aren't sent to the person they're about. Open one to see it where it was, and to remove a comment or a file.</p>
       <ul className="ksafe-reports" aria-label="Reports">
         {rows.map((r) => (
           <li key={r.id} className="ksafe-report ksafe-card" data-done={r.doneAt ? "" : undefined}>
@@ -60,9 +60,11 @@ export function TeamReports({ workspaceId, workspaceName, onOpen }: TeamReportsP
             {r.excerpt && <blockquote className="ksafe-r-said">{r.excerpt}</blockquote>}
             {r.note && <p className="ksafe-r-note">Their note: {r.note}</p>}
             <div className="ksafe-r-foot">
-              <span>{r.by ? `Reported by ${r.by}` : "Reported"}, {when.format(new Date(r.createdAt))}{r.doneAt ? `. Dealt with${r.doneBy ? ` by ${r.doneBy}` : ""}` : ""}{r.stillThere === false ? ". It isn't there any more" : ""}</span>
-              {r.link && r.stillThere !== false && <Button size="sm" variant="ghost" onClick={() => onOpen(r.link!)}>Open</Button>}
-              <Button size="sm" variant={r.doneAt ? "ghost" : "secondary"} loading={busy === r.id} onClick={() => void done(r, !r.doneAt)}>{r.doneAt ? "Open again" : "Mark as dealt with"}</Button>
+              <span>{r.by ? `Reported by ${r.by}` : "Reported"}, {when.format(new Date(r.createdAt))}{r.doneAt ? `. Dealt with${r.doneBy ? ` by ${r.doneBy}` : ""}` : ""}{r.stillThere === false ? ". It isn't there any more" : r.shut ? ". It's in a project you can't open: ask someone in it to remove it" : ""}</span>
+              <div className="ksafe-r-acts">
+                {r.link && r.stillThere !== false && <Button size="sm" variant="ghost" onClick={() => onOpen(r.link!)}>Open</Button>}
+                <Button size="sm" variant={r.doneAt ? "ghost" : "secondary"} loading={busy === r.id} onClick={() => void done(r, !r.doneAt)}>{r.doneAt ? "Open again" : "Mark as dealt with"}</Button>
+              </div>
             </div>
           </li>
         ))}
