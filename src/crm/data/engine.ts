@@ -17,7 +17,7 @@ import { loadAppearance } from "../../lib/appearance";
 import { isNative } from "../../lib/native";
 import { pushUndo, undoPlace } from "../../lib/undoStack";
 import type { Crm, CrmActions, EvalCtx, LoadState, OneChange, Src } from "../contracts";
-import { CrmError, newUuid, type Boot, type CrmBackend, type EntryPatch, type LiveEvent, type RecordPatch } from "./backend";
+import { CrmError, newUuid, notInCopy, type Boot, type CrmBackend, type EntryPatch, type LiveEvent, type RecordPatch } from "./backend";
 import { Layer } from "./layer";
 import { fromBoth, holdsSeveral, onto } from "./several";
 
@@ -906,6 +906,11 @@ export class CrmEngine {
     };
     return { base, ctx, state, retry: () => this.lookUpAgain() };
   }
+  /** No answer came for these. Forget we asked, so the next look (or coming back online) tries again. */
+  private unheard(ids: Id[]): void {
+    ids.forEach((id) => this.asked.delete(id));
+    this.tx(() => { ids.forEach((id) => { if (!this.records.server(id)) { this.absent.add(id); this.emit(`r:${id}`); } }); this.settle(ids, true); });
+  }
   private async fetchRecords(ids: Id[], soon = false): Promise<void> {
     const todo = [...new Set(ids)];
     todo.forEach((id) => { this.asked.add(id); this.coming.add(id); });
@@ -915,8 +920,9 @@ export class CrmEngine {
         const went = new Set(part.filter((id) => this.records.isGone(id))); // seen deleted, and asked for since: if it's there, it was put back
         const rows = await this.raw.recordsById(part);
         const put = () => { for (const r of rows) this.records.put(r, went.has(r.id)); this.settle(there); };
-        const there = new Set(rows.map((r) => r.id)), lost = part.filter((id) => !there.has(id));
+        const there = new Set(rows.map((r) => r.id)), unsaid = new Set(notInCopy.get(rows)), lost = part.filter((id) => !there.has(id) && !unsaid.has(id));
         if (soon) this.later(() => this.land(put)); else this.land(put);
+        if (unsaid.size) this.unheard([...unsaid]);
         if (!lost.length) return;
         await this.trace(lost);
         this.land(() => {
@@ -925,9 +931,7 @@ export class CrmEngine {
           this.settle(lost);
         });
       } catch {
-        // a network blip: forget we asked, so the next look (or coming back online) tries again
-        part.forEach((id) => this.asked.delete(id));
-        this.tx(() => { part.forEach((id) => { if (!this.records.server(id)) { this.absent.add(id); this.emit(`r:${id}`); } }); this.settle(part, true); });
+        this.unheard(part);
       } finally { const go = this.idQueue.shift(); if (go) go(); else this.idLanes--; } // its place goes straight to the next one
     }));
   }

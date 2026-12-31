@@ -78,7 +78,9 @@ const inTime = <T>(answer: Promise<T>, q: Asked, ms: number) => new Promise<{ v:
 /** `raw`, with what it last said kept under `who` (a person and a workspace). `still`: are they signed in as they were? */
 export function withCopy(raw: CrmBackend, who: string, shelf: Shelf, still: () => boolean = () => true): CrmBackend {
   const copy = keeper(who, shelf, still);
-  let workspace: Id | null = null, lastBoot: Boot | null = null, onReconnect: (() => void) | undefined;
+  let workspace: Id | null = null, onReconnect: (() => void) | undefined;
+  /** how it's set up: as Kanbo last said it, or as it was kept */
+  let model: Kept<Boot> | null = null;
   /** The last opening, over or not. What Kanbo says then (who's asking, which workflows are on) is needed for all the rest. */
   let opening: Promise<unknown> | null = null, opened = false, openedAt = 0;
   /** away: nothing answers, since `awayFrom`. lied: the phone said there's no connection, and an answer came all the same. */
@@ -99,8 +101,8 @@ export function withCopy(raw: CrmBackend, who: string, shelf: Shelf, still: () =
   const tryNow = (atOnce = false) => {
     stopTrying();
     const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
-    if (hidden || !workspace || (!atOnce && asking.has(BOOT) && Date.now() - openedAt < 15_000)) return tryLater();
-    open().catch(() => { if (away) tryLater(); });
+    if (!hidden && workspace && (atOnce || !asking.has(BOOT) || Date.now() - openedAt >= 15_000)) open().catch(() => {});
+    tryLater(); // (a question may never be answered at all; the first answer ends the trying)
   };
   const gone = () => { if (!away) { away = true; awayFrom = Date.now(); if (awayFrom - wasBack > 2 * 60_000) tries = 0; } tryLater(); say(); };
   /** What's on the screen from here is read afresh. */
@@ -140,7 +142,7 @@ export function withCopy(raw: CrmBackend, who: string, shelf: Shelf, still: () =
       if (codeOf(e) !== "CRM_FORBIDDEN") return;
       // not theirs to open any more: nothing of it stays here, and a page that's open on what was kept hears it
       const tell = away || stale.has(BOOT);
-      copy.forget(); lastBoot = null; stale.clear(); real.clear(); away = false; stopTrying(); say();
+      copy.forget(); model = null; stale.clear(); real.clear(); away = false; stopTrying(); say();
       if (tell) onReconnect?.();
     });
     return p;
@@ -148,13 +150,20 @@ export function withCopy(raw: CrmBackend, who: string, shelf: Shelf, still: () =
   /** Nothing else is asked before Kanbo has been opened, or couldn't be. */
   const ready = async (): Promise<void> => { if (!opening && workspace) open().catch(() => {}); await opening; };
   /** How it's set up now. What they can't open any more goes from this phone too. */
-  async function bootCame(b: Boot): Promise<Boot> {
-    const had = lastBoot ?? (await copy.answer<Boot>(BOOT))?.v;
-    const less = had ? [...had.objects.filter((o) => !b.objects.some((x) => x.id === o.id)).map((o) => `r:${o.id}`), ...had.lists.filter((l) => !b.lists.some((x) => x.id === l.id)).map((l) => `e:${l.id}`)] : [];
-    if (less.length) copy.dropTables(less);
-    lastBoot = b; opened = true; copy.keep(BOOT, b);
+  function bootCame(b: Boot): Boot {
+    const swap = (had?: Boot) => {
+      const less = had ? [...had.objects.filter((o) => !b.objects.some((x) => x.id === o.id)).map((o) => `r:${o.id}`), ...had.lists.filter((l) => !b.lists.some((x) => x.id === l.id)).map((l) => `e:${l.id}`)] : [];
+      if (less.length) copy.dropTables(less);
+      copy.keep(BOOT, b);
+    };
+    if (model) swap(model.v); else void copy.answer<Boot>(BOOT).then((c) => { if (model?.v === b) swap(c?.v); }); // (the phone's storage holds nothing up)
+    model = { at: Date.now(), v: b }; opened = true;
     return b;
   }
+  const keptModel = async (): Promise<Kept<Boot> | null> => {
+    const c = model ?? await copy.answer<Boot>(BOOT);
+    return (model ??= c && Object.keys(NEEDED).every((x) => x in c.v) ? c : null);
+  };
 
   const quick = (k: string) => (k === BOOT || k.startsWith(TABLE)) && !real.has(k);
   const patience = () => (Date.now() - saved < SAVED_LATELY_MS ? AFTER_SAVING_MS : Math.min(SLOW_MOST_MS, Math.max(SLOW_MS, usual * 2)));
@@ -207,16 +216,13 @@ export function withCopy(raw: CrmBackend, who: string, shelf: Shelf, still: () =
 
   type Any = (...a: never[]) => unknown;
   const own: Partial<Record<Call, Any>> = {
-    boot: (ws: Id) => {
-      workspace = ws;
-      return answered<Boot>(BOOT, open, async () => { const c = await copy.answer<Boot>(BOOT); if (!c || Object.keys(NEEDED).some((x) => !(x in c.v))) return null; lastBoot ??= c.v; return c; });
-    },
+    boot: (ws: Id) => { workspace = ws; return answered<Boot>(BOOT, open, keptModel); },
     records: (objectId: Id, onPage?: (rows: CrmRecord[]) => void) => rowsOf<CrmRecord>(`r:${objectId}`, recordTable, (page) => raw.records(objectId, page), onPage),
     entries: (listId: Id, onPage?: (rows: CrmEntry[]) => void) => rowsOf<CrmEntry>(`e:${listId}`, entryTable, (page) => raw.entries(listId, page), onPage),
     recordsById: (ids: Id[]) => {
       const k = BY_ID + ids.join();
       return answered<CrmRecord[]>(k, (q) => ask(k, async () => { const rows = await raw.recordsById(ids); copy.keepRows(rows, recordTable); return rows; }, q), async () => {
-        const c = await copy.byIds(ids, (lastBoot?.objects ?? []).map((o) => `r:${o.id}`));
+        const c = await copy.byIds(ids, (model?.v.objects ?? []).map((o) => `r:${o.id}`));
         if (c?.v.not.length) notInCopy.set(c.v.rows, c.v.not);
         return c && { at: c.at, v: c.v.rows };
       });
