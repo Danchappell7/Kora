@@ -18,6 +18,7 @@
    ============================================================ */
 import { useState, useEffect, useRef, useId, lazy, Suspense, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type CSSProperties } from "react";
 import { isNative } from "../lib/native";
+import { aiThere } from "../lib/aiThere";
 import { createPortal } from "react-dom";
 import { Icon, Collapse, avatarDisc, Button, IconButton, Toggle, EmptyState, Segmented, Kbd, type SegmentedOption } from "./primitives";
 import { getMember, memberInitials } from "../data/data";
@@ -444,6 +445,9 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
     el?.focus({ preventScroll: true });
   }, [pushed, phone]);
 
+  // (the app shows no switch for an AI that isn't there: asked each time Settings opens)
+  const [ai, setAi] = useState(!isNative());
+  useEffect(() => { if (open && isNative()) void aiThere().then(setAi); }, [open]);
   if ((!open && !leaving) || typeof document === "undefined") return null;
   const closing = !open;
 
@@ -782,10 +786,12 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
               <Toggle checked={appearance.suggestions !== false} onChange={(v) => setLook({ suggestions: v })}
                 label="Show Kanbo suggestions on Today" description="A suggested plan, drawn as dashed blocks. Nothing moves until you accept it." />
             </div>
-            <div className="kset-row">
-              <Toggle checked={appearance.ai !== false} onChange={(v) => setLook({ ai: v })}
-                label="Use Kanbo AI" description={isNative() ? "The AI is Claude, made by Anthropic. When it’s on, they’re sent the tasks, notes, emails and records each answer needs. When it’s off, nothing is sent." : "When off, Kanbo uses on-device rules only and sends nothing to the AI service."} />
-            </div>
+            {(ai || appearance.ai !== false) && (
+              <div className="kset-row">
+                <Toggle checked={appearance.ai !== false} onChange={(v) => setLook({ ai: v })}
+                  label="Use Kanbo AI" description={isNative() ? "The AI is Claude, made by Anthropic. When it’s on, they’re sent the tasks, notes, emails and records each answer needs. When it’s off, nothing is sent." : "When off, Kanbo uses on-device rules only and sends nothing to the AI service."} />
+              </div>
+            )}
           </Group>
           {momentum && (
             <Group title="Streak and wins">

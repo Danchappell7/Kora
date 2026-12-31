@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { __resetAiThereForTests } from "../lib/aiThere";
 import { aiUnasked, answerAi, DEFAULT_APPEARANCE, loadAppearance, saveAppearance } from "../lib/appearance";
 import { mayResearch } from "../crm/shell/nav";
 import { AiAsk } from "./AiAsk";
 
 const w = window as { Capacitor?: unknown };
 const inApp = () => { w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" }; };
-beforeEach(() => localStorage.clear());
-afterEach(() => { delete w.Capacitor; localStorage.clear(); });
+/** What the server says to "is there an AI?" (undefined: nobody answers). */
+const server = (ai?: boolean) => { const asks = vi.fn(async (_at: string) => { if (ai === undefined) throw new TypeError("Failed to fetch"); return new Response(JSON.stringify({ ok: true, ai })); }); vi.stubGlobal("fetch", asks); return asks; };
+beforeEach(() => { localStorage.clear(); __resetAiThereForTests(); vi.stubEnv("VITE_SUPABASE_URL", "https://kanbo.example"); });
+afterEach(() => { delete w.Capacitor; localStorage.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("Kanbo's AI in the phone app", () => {
   it("is off until they've said yes, and asked only once", () => {
@@ -25,14 +28,33 @@ describe("Kanbo's AI in the phone app", () => {
     saveAppearance({ ...DEFAULT_APPEARANCE, ai: false });
     expect(loadAppearance().ai).toBe(false);
   });
-  it("says who gets it and what, before anything is sent; closing it is a no", () => {
-    const answer = vi.fn();
+  it("says who gets it and what, before anything is sent; closing it is a no", async () => {
+    const answer = vi.fn(), asks = server(true);
     render(<AiAsk open onAnswer={answer} />);
-    const said = screen.getByRole("dialog", { name: "Use Kanbo’s AI?" });
+    const said = await screen.findByRole("dialog", { name: "Use Kanbo’s AI?" });
+    expect(asks.mock.calls.map(([at]) => at)).toEqual(["https://kanbo.example/functions/v1/crm?action=ping"]);
     expect(said).toHaveTextContent("made by Anthropic"); expect(said).toHaveTextContent("tasks, notes, emails and records");
     fireEvent.click(screen.getByRole("button", { name: "Use the AI" })); fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     fireEvent.keyDown(said, { key: "Escape" });
     expect(answer.mock.calls).toEqual([[true], [false], [false]]);
+  });
+  it("asks nobody about an AI that isn't there, and looks again the next time", async () => {
+    const quiet = async (ai?: boolean) => { const asks = server(ai), shown = render(<AiAsk open onAnswer={() => {}} />); await vi.waitFor(() => expect(asks).toHaveBeenCalled()); await act(async () => { await new Promise((r) => setTimeout(r, 30)); }); const there = !!screen.queryByRole("dialog"); shown.unmount(); return there; };
+    expect(await quiet(undefined)).toBe(false);           // no connection: not known, so asked again
+    expect(await quiet(false)).toBe(false);               // no key for it
+    __resetAiThereForTests();                             // (Kanbo opened again, with a key by now)
+    expect(await quiet(true)).toBe(true);
+  });
+  it("not in the middle of things: an answer that took its time waits for the next opening", async () => {
+    let say = (_r: Response) => {}; vi.stubGlobal("fetch", () => new Promise<Response>((done) => { say = done; }));
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    try {
+      const shown = render(<AiAsk open onAnswer={() => {}} />); now.mockReturnValue(4_000);
+      await act(async () => { say(new Response(`{"ok":true,"ai":true}`)); await new Promise((r) => setTimeout(r, 30)); });
+      shown.rerender(<AiAsk open={false} onAnswer={() => {}} />); shown.rerender(<AiAsk open onAnswer={() => {}} />);
+      await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally { now.mockRestore(); }
   });
   it("the web is asked about companies there, not about people", () => {
     const site = [{ type: "domain" }], on = { ai: true };

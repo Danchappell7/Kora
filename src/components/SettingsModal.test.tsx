@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testi
 import { SettingsModal, type SettingsSection } from "./SettingsModal";
 import { WorkspaceSettingsPanel } from "./views/TeamView";
 import { AuthProvider } from "../auth/AuthProvider";
+import { __resetAiThereForTests } from "../lib/aiThere";
 import type { Workspace } from "../data/types";
 
 type Props = Parameters<typeof SettingsModal>[0];
@@ -169,6 +170,20 @@ describe("Settings → Appearance", () => {
     expect(onChangeAppearance).toHaveBeenLastCalledWith(expect.objectContaining({ ai: false }));
     fireEvent.click(screen.getByRole("switch", { name: "Show Kanbo suggestions on Today" }));
     expect(onChangeAppearance).toHaveBeenLastCalledWith(expect.objectContaining({ suggestions: false }));
+  });
+
+  it("in the phone app: no switch for an AI that isn't there, unless it's on and could be switched off", async () => {
+    const w = window as { Capacitor?: unknown }, name = "Use Kanbo AI";
+    const shown = async (key: boolean, ai: boolean) => {
+      __resetAiThereForTests();
+      const asks = vi.fn(async () => new Response(JSON.stringify({ ok: true, ai: key }))); vi.stubGlobal("fetch", asks);
+      renderSettings({ appearance: { ...appearance, ai }, onChangeAppearance: vi.fn() }); goTo("Appearance");
+      await waitFor(() => expect(asks).toHaveBeenCalled()); await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+      const there = !!screen.queryByRole("switch", { name }); cleanup(); return there;
+    };
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async () => ({}) }; vi.stubEnv("VITE_SUPABASE_URL", "https://kanbo.example");
+    try { expect([await shown(false, false), await shown(true, false), await shown(false, true)]).toEqual([false, true, true]); }
+    finally { delete w.Capacitor; vi.unstubAllGlobals(); vi.unstubAllEnvs(); __resetAiThereForTests(); }
   });
 
   it("picks an accent from a radio group, arrows included", () => {

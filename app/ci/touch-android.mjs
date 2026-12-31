@@ -100,11 +100,15 @@ async function tap(name, wait = 1800) {
   if (!Array.isArray(p)) { say(`NOT THERE: ${name}  |  ${await see()}`); return; }
   sh("input", "tap", String(Math.round(p[0] + at0[0])), String(Math.round(p[1] + at0[1]))); await nap(wait); say(`tap ${name}  ->  ${await see()}`);
 }
+/** The first tap after Kanbo has opened can come before a slow test machine has drawn it: then once more, and it's said. */
+const settled = async (name) => { await tap(name); if (!(await see()).includes(name)) { say("(that tap came too early: once more)"); await tap(name); } };
 const back = async () => { sh("input", "keyevent", "4"); await nap(1500); say(`Back  ->  ${await see()}`); };
 const swipe = async () => { sh("input", "swipe", "2", "1300", "760", "1300", "260"); await nap(1700); say(`swipe from the edge  ->  ${await see()}`); };
 const type = async (words) => { sh("input", "text", words.replaceAll(" ", "%s")); await nap(1200); say(`type "${words}"  ->  ${await see()}`); };
 
 sh("settings", "put", "secure", "show_ime_with_hard_keyboard", "1");
+// (the phone's own word about "too many notifications at once" would stand over Kanbo's, and fold it away)
+try { sh("settings", "put", "system", "notification_cooldown_enabled", "0"); } catch { /* an older phone has no such thing */ }
 sh("am", "force-stop", id); sh("pm", "clear", id);
 // a phone that has only just been switched on is busy with itself for a while: Kanbo starts on one that has settled
 const idle = async () => { const now = () => sh("cat", "/proc/stat").split("\n")[0].trim().split(/\s+/).slice(1).map(Number), a = now(); await nap(2000); const b = now(); return Math.round((100 * (b[3] - a[3])) / b.reduce((n, x, i) => n + x - a[i], 0)); };
@@ -141,7 +145,7 @@ if (signin) {
   // a comment there: it waits on its task, is still on it when Kanbo is opened again, and goes off once there's a connection
   const talk = () => ask(`[...document.querySelectorAll(".ktd-c")].map((x) => x.querySelector(".ktd-c-body")?.innerText + (x.innerText.includes("Not sent yet") ? " (not sent yet)" : "")).join(", ") || "NO COMMENTS"`);
   await tap("Order the new sign"); await tap("Add a comment"); await type("The first one is in"); await tap("Send comment"); if (/keyboard$/.test(await see())) await back(); say(`a comment there  ->  ${await talk()}`); await drawn(); photo("in-8-flight-comment"); await back();
-  await open(); await heading(/^(My tasks|Today)/); await tap("My tasks"); say(`closed and opened again  ->  ${await page()}`); photo("in-9-flight-again");
+  await open(); await heading(/^(My tasks|Today)/); await settled("My tasks"); await drawn(); say(`closed and opened again  ->  ${await page()}`); photo("in-9-flight-again");
   await tap("Order the new sign"); say(`its comment  ->  ${await talk()}`); await drawn(); photo("in-9-flight-comment"); await back();
   sh("cmd", "connectivity", "airplane-mode", "disable"); rmSync(`${out}/away`, { force: true }); await nap(12000); say(`back online  ->  ${await page()}`); photo("in-10-back-online");
   await tap("Order the new sign"); say(`its comment  ->  ${await talk()}`); await drawn(); photo("in-10-comment");
@@ -154,19 +158,25 @@ if (signin) {
     const n = await (await fetch(`http://localhost:9977/notice?buttons=${buttons}&title=Order%20the%20new%20sign`)).json();
     sh("am", "broadcast", "-n", `${id}/.TryNotice`, ...Object.entries(n).filter(([, v]) => v).flatMap(([k, v]) => ["--es", k, `'${v}'`])); await nap(1500); return n;
   };
-  const shade = async (name) => { await nap(5000); sh("cmd", "statusbar", "expand-notifications"); await nap(2500); photo(name); };
+  // (one that isn't at the top of the list, or lies with others of Kanbo's, is folded away: opened, as a person would)
+  const shade = async (name, wanted) => {
+    await nap(5000); sh("cmd", "statusbar", "expand-notifications"); await nap(2500);
+    for (let i = 0; i < 3 && !spot(wanted); i++) { const fold = named("Expand"); if (!fold) break; sh("input", "tap", ...fold); await nap(1500); }
+    photo(name);
+  };
+  const clean = async () => { sh("cmd", "statusbar", "expand-notifications"); await nap(1800); const all = spot("Clear all"); if (all) sh("input", "tap", ...all); await nap(1200); sh("cmd", "statusbar", "collapse"); await nap(800); };
   const press = async (what, how = spot) => { const at = how(what); if (!at) { say(`THE PHONE DOESN'T OFFER: ${what}  |  ${words()}`); return false; } sh("input", "tap", ...at); await nap(1500); return true; };
   await tap("Open menu"); await tap("=Settings", 2500); await tap("Notifications", 2000); await tap("Push notifications on this device", 2500);
   if (spot("Allow")) { photo("in-12-asks"); await press("Allow"); } else say(`THE PHONE DIDN'T ASK  |  ${words()}`);
   await nap(3500); say(`notifications  ->  ${await ask(`document.querySelector('[aria-label="Push notifications on this device"]')?.getAttribute("aria-checked") === "true" ? "on" : "NOT ON"`)}`); photo("in-12-on");
-  sh("input", "keyevent", "3"); await nap(1500);
-  await comes("due"); photo("in-13-notice"); await shade("in-13-list"); await press("Done"); await nap(4000); say(`Done, on a notice  ->  asked: ${asked()}`);
-  sh("cmd", "statusbar", "collapse"); await nap(1000); await comes("talk"); await shade("in-14-list");
+  sh("input", "keyevent", "3"); await nap(1500); await clean();
+  await comes("due"); photo("in-13-notice"); await shade("in-13-list", "Done"); await press("Done"); await nap(4000); say(`Done, on a notice  ->  asked: ${asked()}`);
+  await clean(); await comes("talk"); await shade("in-14-list", "Reply");
   if (await press("Reply")) { sh("input", "text", "The%slarge%sone"); await nap(1000); photo("in-14-reply"); await press("Send", named); await nap(4000); say(`a reply  ->  asked: ${asked()}`); photo("in-14-sent"); }
   // without a connection it waits in the phone, and goes by itself
-  sh("cmd", "statusbar", "collapse"); sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); await comes("due"); await shade("in-15-list"); await press("Move to Tomorrow"); await nap(4000); say(`Move to Tomorrow, in flight mode  ->  asked: ${asked()}`);
+  await clean(); sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); await comes("due"); await shade("in-15-list", "Move to Tomorrow"); await press("Move to Tomorrow"); await nap(4000); say(`Move to Tomorrow, in flight mode  ->  asked: ${asked()}`);
   sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
-  sh("cmd", "statusbar", "collapse"); await comes("given"); await shade("in-16-list"); await press("Leo Grant assigned you a task", spot); await nap(4000); say(`a press on one  ->  ${front() ? await see() : "KANBO DIDN'T OPEN"}`); photo("in-16-open"); await back();
+  await clean(); await comes("given"); await shade("in-16-list", "Leo Grant assigned you a task"); await press("Leo Grant assigned you a task", spot); await nap(4000); say(`a press on one  ->  ${front() ? await see() : "KANBO DIDN'T OPEN"}`); photo("in-16-open"); await back();
   // "Add a task" over whatever is on the screen (Capture.java): from the tile among the quick settings, with what another app shares, and without a connection
   const tile = `${id}/${id}.AddTile`, share = (name, text) => sh("am", "start", "-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.SUBJECT", `'${name}'`, "--es", "android.intent.extra.TEXT", `'${text}'`, "-n", `${id}/.Capture`);
   const window = () => { spot("Add"); return words(); };

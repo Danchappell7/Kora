@@ -1,11 +1,21 @@
 /* The iPhone and Android app asks once before Kanbo's AI is used at all: who it is, and what it's sent. (Apple 5.1.2(i): say where
    people's data goes, an outside AI included, and get their yes first.) Until then, and after "Not now", Kanbo's own rules on the
    phone do the work and nothing is sent. The answer is changed in Settings › Appearance. */
+import { useEffect, useRef, useState } from "react";
+import { aiThere } from "../lib/aiThere";
 import { AiMark, Button, Sheet } from "./primitives";
 
 export function AiAsk({ open, onAnswer }: { open: boolean; onAnswer(yes: boolean): void }) {
+  // only about an AI that's there. An answer that takes its time would open this in the middle of things: then it waits for the next time
+  const [there, setThere] = useState(false), late = useRef(false);
+  useEffect(() => {
+    if (!open || there || late.current) return;
+    let gone = false; const since = Date.now();
+    void aiThere().then((yes) => { if (gone || !yes) return; if (Date.now() - since < 2500) setThere(true); else late.current = true; });
+    return () => { gone = true; };
+  }, [open, there]);
   return (
-    <Sheet open={open} onClose={() => onAnswer(false)} width={420} label="Use Kanbo’s AI?" title="Use Kanbo’s AI?"
+    <Sheet open={open && there} onClose={() => onAnswer(false)} width={420} label="Use Kanbo’s AI?" title="Use Kanbo’s AI?"
       footer={<><Button variant="ghost" onClick={() => onAnswer(false)}>Not now</Button><Button variant="primary" onClick={() => onAnswer(true)}>Use the AI</Button></>}>
       <div style={{ display: "grid", gap: 12, fontSize: 14, lineHeight: "21px", color: "var(--ink-2)", textWrap: "pretty" }}>
         <p style={{ margin: 0, display: "flex", gap: 10 }}><span style={{ flex: "none", paddingTop: 2 }}><AiMark size={16} /></span><span>It writes your morning brief, plans projects, sums up calls and answers questions about your work.</span></p>
