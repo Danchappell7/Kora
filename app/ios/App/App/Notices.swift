@@ -91,6 +91,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive press: UNNotificationResponse, withCompletionHandler ended: @escaping () -> Void) {
         let notice = press.notification.request, said = notice.content.userInfo
+        mark("a notice was pressed")
         if press.actionIdentifier == UNNotificationDefaultActionIdentifier {
             open(said["url"] as? String ?? "/inbox")
             return ended()
@@ -154,9 +155,11 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         ask.setValue("application/json", forHTTPHeaderField: "Content-Type")
         ask.setValue(wish.id, forHTTPHeaderField: "Idempotency-Key")   // sent twice, done once
         ask.httpBody = try? JSONSerialization.data(withJSONObject: wish.body)
+        mark("asking for a notice")
         URLSession.shared.dataTask(with: ask) { data, answer, _ in
             DispatchQueue.main.async {
                 let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
+                mark("answered: \(status)")
                 if (200..<300).contains(status) { return ended(true) }
                 if status == 0 || status == 429 || status >= 500 { return ended(false) }
                 let why = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["message"] as? String

@@ -15,8 +15,11 @@ struct AddTask: AppIntent {
 
     static var parameterSummary: some ParameterSummary { Summary("Add \(\.$words) to Kanbo") }
 
+    init() { mark("the shortcut was asked for") }
+
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        .result(dialog: IntentDialog(stringLiteral: await add()))
+        mark("the shortcut has its words")
+        return .result(dialog: IntentDialog(stringLiteral: await add()))
     }
 
     private func add() async -> String {

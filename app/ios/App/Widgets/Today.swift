@@ -60,25 +60,40 @@ struct Today: Codable {
         }
     }
 
+    /// Shown at once, then asked of Kanbo, and put back when it doesn't take it.
     static func tick(_ id: String) async {
         guard let me = Me.kept, var all = kept(for: me.user) else { return }
-        for d in all.days.indices {
-            guard let i = all.days[d].items.firstIndex(where: { $0.id == id }) else { continue }
-            let item = all.days[d].items[i]
-            switch await Door.ask(me, "/task/\(id)/\(item.done ? "reopen" : "done")", "POST", item.done ? ["was": item.was ?? "todo"] : [:]) {
-            case .done(let said):
-                all.days[d].items[i].done.toggle()
-                all.days[d].items[i].was = said["was"] as? String
-                all.days[d].items[i].again = said["next"] != nil
-                all.days[d].left = max(0, all.days[d].left + (item.done ? 1 : -1))
-                all.failed = nil
-            case .no(let why): all.failed = why
-            case .nobody: all.failed = "Not saved. You're offline."
-            }
-            all.ticked = Date()
-            all.keep()
-            return
+        func place(in all: Today) -> (Int, Int)? {
+            for d in all.days.indices { if let i = all.days[d].items.firstIndex(where: { $0.id == id }) { return (d, i) } }
+            return nil
         }
+        guard let (d, i) = place(in: all) else { return }
+        let item = all.days[d].items[i]
+        all.days[d].items[i].done.toggle()
+        all.days[d].left = max(0, all.days[d].left + (item.done ? 1 : -1))
+        all.failed = nil
+        all.ticked = Date()
+        all.keep()
+        WidgetCenter.shared.reloadAllTimelines()
+        mark("a tick is shown")
+        let answer = await Door.ask(me, "/task/\(id)/\(item.done ? "reopen" : "done")", "POST", item.done ? ["was": item.was ?? "todo"] : [:])
+        mark("a tick was answered")
+        // (read again: another one may have been ticked meanwhile)
+        guard var now = kept(for: me.user), let (e, k) = place(in: now) else { return }
+        func back(_ why: String) {
+            now.days[e].items[k].done = item.done
+            now.days[e].left = max(0, now.days[e].left + (item.done ? -1 : 1))
+            now.failed = why
+        }
+        switch answer {
+        case .done(let said):
+            now.days[e].items[k].was = said["was"] as? String
+            now.days[e].items[k].again = said["next"] != nil
+        case .no(let why): back(why)
+        case .nobody: back("Not saved. You're offline.")
+        }
+        now.ticked = Date()
+        now.keep()
     }
 }
 

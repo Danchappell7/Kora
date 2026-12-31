@@ -6,6 +6,13 @@ import WidgetKit
 import Capacitor
 #endif
 
+/// When something happened, for the test phone's log only, and never what it was about. (Nothing at all in the build for the store.)
+func mark(_ what: String) {
+    #if DEBUG
+    NSLog("Kanbo: %@", what)
+    #endif
+}
+
 /// What Kanbo, its widgets and its window for sharing have in common: who's signed in here, and one question to Kanbo.
 
 /// Who's signed in on this phone, and its own key: {"key":"kanbo_dk_…","user":"<id>","api":"https://…/functions/v1/device"}, kept by the page.

@@ -46,6 +46,8 @@ if [ -n "$in" ]; then
   xcrun simctl uninstall "$u" "$id"; xcrun simctl install "$u" "$signs"
   TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test-without-building -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testSignIn 2>&1 | tail -60 > "$out/iphone-signin-build.txt"
   xcrun simctl spawn "$u" log show --last 5m --style compact --predicate 'process == "App"' 2> /dev/null | grep -aE "⚡|rror|CAP|Kanbo|ATS|Keychain" | tail -200 > "$out/iphone-log-signin.txt"
+  # when each step happened inside Kanbo (mark, in Shared/Device.swift)
+  xcrun simctl spawn "$u" log show --last 20m --style compact --predicate 'eventMessage BEGINSWITH "Kanbo: "' 2> /dev/null | cut -c1-160 | tail -80 > "$out/iphone-marks.txt"
   kill $service; rm -f "$out/away"; cat "$out/iphone-signin-service.txt"; grep -E "error|passed|failed" "$out/iphone-signin-build.txt" | tail -6
 fi
 for p in "$out"/iphone-touch-*.png; do sips -Z 1500 "$p" > /dev/null 2>&1; done

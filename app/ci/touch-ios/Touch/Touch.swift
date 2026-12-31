@@ -119,6 +119,19 @@ final class Touch: XCTestCase {
         let lines = ((try? String(contentsOfFile: out + "/iphone-signin-service.txt", encoding: .utf8)) ?? "").components(separatedBy: "\n").filter { $0.contains("the phone asks") }
         return lines.isEmpty ? "nothing" : lines.map { $0.components(separatedBy: "asks: ").last ?? $0 }.joined(separator: "  |  ")
     }
+    /// How long until Kanbo's service has heard it: a number, never "it'll have got there".
+    func heard(_ what: String, _ most: Double = 45) -> String {
+        let since = Date()
+        while Date().timeIntervalSince(since) < most { if asked().contains(what) { return String(format: "heard after %.0f s", Date().timeIntervalSince(since)) }; usleep(400_000) }
+        return "NOT HEARD WITHIN \(Int(most)) s"
+    }
+    /// What another program shows, read in one go. (Asked one by one, it fails when the page changes meanwhile, and the test ends there.)
+    func labels(_ of: XCUIApplication, _ most: Int = 600) -> String {
+        var all: [String] = []
+        func add(_ it: XCUIElementSnapshot) { if !it.label.isEmpty, all.last != it.label { all.append(it.label) }; for one in it.children { add(one) } }
+        if let it = try? of.snapshot() { add(it) }
+        return String(all.joined(separator: " / ").prefix(most))
+    }
     /// Switched on in Settings, as a person does. Then one comes in while Kanbo is away, and another, and their buttons are pressed.
     func notices() {
         tap("Open menu"); tap("=Settings", wait: 3); tap("Shortcuts", wait: 3); photo("in-11-shortcuts"); tap("All settings", wait: 2)
@@ -128,13 +141,13 @@ final class Touch: XCTestCase {
         say("notifications are \(says("Kanbo can reach this device") ? "on" : "NOT ON")"); photo("in-12-on")
         XCUIDevice.shared.press(.home); sleep(2)
         if comes("due", says: "Due now", "in-13-notice"), buttons(of: "Due now", "in-13-buttons") {
-            home.buttons["Done"].firstMatch.tap(); sleep(8); say("Done, on a notice  ->  asked: \(asked())")
+            home.buttons["Done"].firstMatch.tap(); say("Done, on a notice  ->  \(heard("/done"))")
         }
         XCUIDevice.shared.press(.home); sleep(2)
         if comes("talk", says: "mentioned you", "in-14-notice"), buttons(of: "mentioned you", "in-14-buttons") {
             home.buttons["Reply"].firstMatch.tap(); sleep(3)
             if home.keyboards.firstMatch.waitForExistence(timeout: 8) { home.typeText("The large one"); sleep(1) } else { say("NO KEYBOARD FOR THE REPLY") }
-            photo("in-14-reply"); home.buttons["Send"].firstMatch.tap(); sleep(8); say("a reply  ->  asked: \(asked())")
+            photo("in-14-reply"); home.buttons["Send"].firstMatch.tap(); say("a reply  ->  \(heard("/reply"))")
         }
         XCUIDevice.shared.press(.home); sleep(2)
         if comes("given", says: "assigned you a task", "in-15-notice") {
@@ -147,7 +160,7 @@ final class Touch: XCTestCase {
     /// Today's tasks on the Home Screen (Widgets/), put there and ticked off as a person does.
     func widget() {
         func part(_ words: String) -> XCUIElement { home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
-        func seen() -> String { home.descendants(matching: .any).allElementsBoundByIndex.prefix(160).map(\.label).filter { !$0.isEmpty }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.joined(separator: " / ").prefix(600).description }
+        func seen() -> String { labels(home) }
         XCUIDevice.shared.press(.home); sleep(2); XCUIDevice.shared.press(.home); sleep(2)
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); sleep(2); photo("in-18-edit")
         for word in ["Edit", "Add Widget"] { let it = home.buttons[word].firstMatch; if it.waitForExistence(timeout: 4) { it.tap(); sleep(2) } else { say("no “\(word)” here  ->  \(seen())") } }
@@ -163,14 +176,14 @@ final class Touch: XCTestCase {
         sleep(8); photo("in-20-widget"); say("on the Home Screen  ->  \(seen())")
         let ring = part("Mark ")
         guard ring.exists else { say("NOTHING TO TICK  ->  asked: \(asked())"); return }
-        let it = ring.label; ring.tap(); sleep(6); photo("in-20-ticked"); say("\(it)  ->  \(part("Reopen ").exists ? part("Reopen ").label : "NOT TICKED")  |  asked: \(asked())")
+        let it = ring.label; ring.tap(); usleep(900_000); photo("in-20-ticked"); let since = Date(); _ = part("Reopen ").waitForExistence(timeout: 20); say(String(format: "the tick shows after %.0f s more; ", Date().timeIntervalSince(since)) + heard("/done", 20)); sleep(3); photo("in-20-ticked-later"); say("\(it)  ->  \(part("Reopen ").exists ? part("Reopen ").label : "NOT TICKED")  |  asked: \(asked())")
         if part("Add a task").exists { part("Add a task").tap(); sleep(6); photo("in-20-add"); say("its +  ->  \(app.state == .runningForeground ? "Kanbo opened" : "KANBO DIDN'T OPEN")") }
     }
     /// A page is shared from the phone's browser, and becomes a task there (Share.swift).
     func share() {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         func part(_ words: String, all: Bool = false) -> XCUIElement { safari.descendants(matching: .any).matching(NSPredicate(format: all ? "label == %@" : "label CONTAINS %@", words)).firstMatch }
-        func seen() -> String { safari.descendants(matching: .any).allElementsBoundByIndex.prefix(160).map(\.label).filter { !$0.isEmpty }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.joined(separator: " / ").prefix(600).description }
+        func seen() -> String { labels(safari) }
         guard let page = URL(string: "http://localhost:9977/prices") else { return }
         safari.open(page); sleep(8)
         for word in ["Continue", "Not Now", "Close"] { let it = safari.buttons[word].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(2) } }
@@ -194,7 +207,7 @@ final class Touch: XCTestCase {
     func shortcuts() {
         let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
         func part(_ words: String) -> XCUIElement { other.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
-        func all() -> String { other.descendants(matching: .any).allElementsBoundByIndex.prefix(140).map(\.label).filter { !$0.isEmpty }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.joined(separator: " / ").prefix(700).description }
+        func all() -> String { labels(other, 700) }
         other.launch(); sleep(6)
         for i in 1...3 { if let on = ["Continue", "Get Started", "Not Now", "OK"].map({ other.buttons[$0].firstMatch }).first(where: { $0.exists && $0.isHittable }) { photo("in-16-shortcuts-first-\(i)"); on.tap(); sleep(2) } }
         say("the Shortcuts app  ->  \(all())"); photo("in-16-shortcuts")
@@ -204,10 +217,20 @@ final class Touch: XCTestCase {
         for _ in 1...6 where !part("Add a Task").exists { if part("Kanbo").exists, part("Kanbo").isHittable { part("Kanbo").tap() } else { other.swipeUp() }; sleep(2) }
         photo("in-16-shortcuts-kanbo")
         guard part("Add a Task").exists else { say("SHORTCUTS DOESN'T OFFER IT  ->  \(all())"); app.activate(); sleep(3); return }
-        part("Add a Task").tap(); sleep(4); photo("in-17-asks"); say("Add a Task  ->  \(all())")
-        for box in [other, home] where box.keyboards.firstMatch.exists { box.typeText("Call the printer tomorrow at 10"); sleep(1); photo("in-17-typed"); break }
-        for box in [other, home] { if let done = ["Done", "Submit", "Add"].map({ box.buttons[$0].firstMatch }).first(where: { $0.exists && $0.isHittable }) { done.tap(); break } }
-        sleep(7); photo("in-17-added"); say("added by voice or shortcut  ->  asked: \(asked())")
+        // its question comes up in a window of the phone's own, whichever program that is
+        part("Add a Task").tap(); let since = Date(); var asks: XCUIApplication?
+        let programs = ["com.apple.springboard", "com.apple.shortcuts", "com.apple.ShortcutsUI", "com.apple.siri"].map { XCUIApplication(bundleIdentifier: $0) }
+        while asks == nil, Date().timeIntervalSince(since) < 45 {
+            asks = programs.first { ($0.state == .runningForeground || $0.state == .runningBackground) && labels($0, 4000).contains("What needs doing?") }
+            if asks == nil { usleep(500_000) }
+        }
+        photo("in-17-asks")
+        guard let asks else { say("THE SHORTCUT DOESN'T ASK  ->  \(all())"); app.activate(); sleep(3); return }
+        say(String(format: "the shortcut asks what needs doing after %.0f s", Date().timeIntervalSince(since)))
+        let field = asks.textFields.firstMatch, words = field.exists ? field : asks.textViews.firstMatch
+        if words.exists { words.tap(); sleep(1); words.typeText("Call the printer tomorrow at 10"); sleep(1); photo("in-17-typed") } else { say("NOWHERE TO TYPE IT  ->  \(labels(asks))") }
+        let done = asks.buttons["Done"].firstMatch; if done.exists { done.tap() }
+        say("added by the shortcut  ->  \(heard("POST /task {"))"); photo("in-17-added")
         app.activate(); sleep(3)
     }
 
