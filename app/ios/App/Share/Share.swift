@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 final class ShareController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
+        mark("the window for sharing opens")
         let page = UIHostingController(rootView: ShareView(read: { [weak self] in await self?.taken() ?? Taken() }, leave: { [weak self] added in
             if added { self?.extensionContext?.completeRequest(returningItems: nil) } else { self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled)) }
         }))
@@ -103,6 +104,7 @@ struct ShareView: View {
         .task {
             let came = await read()
             (words, shared, note) = (came.title, came.title, came.note)
+            mark("the window has what was shared")
             typing = true
         }
     }

@@ -177,6 +177,8 @@ final class Touch: XCTestCase {
         let ring = part("Mark ")
         guard ring.exists else { say("NOTHING TO TICK  ->  asked: \(asked())"); return }
         let it = ring.label; ring.tap(); usleep(900_000); photo("in-20-ticked"); let since = Date(); _ = part("Reopen ").waitForExistence(timeout: 20); say(String(format: "the tick shows after %.0f s more; ", Date().timeIntervalSince(since)) + heard("/done", 20)); sleep(3); photo("in-20-ticked-later"); say("\(it)  ->  \(part("Reopen ").exists ? part("Reopen ").label : "NOT TICKED")  |  asked: \(asked())")
+        // (the words can be right while the picture still shows the old list: looked at later once more, and after going away and coming back)
+        sleep(12); photo("in-20-ticked-much-later"); app.activate(); sleep(3); XCUIDevice.shared.press(.home); sleep(4); photo("in-20-ticked-back"); say("\u{2026}away and back  ->  \(labels(home, 260))")
         if part("Add a task").exists { part("Add a task").tap(); sleep(6); photo("in-20-add"); say("its +  ->  \(app.state == .runningForeground ? "Kanbo opened" : "KANBO DIDN'T OPEN")") }
     }
     /// A page is shared from the phone's browser, and becomes a task there (Share.swift).
@@ -198,7 +200,7 @@ final class Touch: XCTestCase {
         guard ours.exists else { say("SHARING DOESN'T OFFER KANBO  ->  \(seen())"); app.activate(); sleep(3); return }
         ours.tap(); sleep(5); photo("in-22-window"); say("shared from Safari  ->  \(seen())")
         let add = safari.buttons["Add"].firstMatch
-        if add.waitForExistence(timeout: 6) { add.tap(); sleep(1); photo("in-22-added"); sleep(5) } else { say("ITS WINDOW HAS NO “Add”") }
+        if add.waitForExistence(timeout: 12) { sleep(1); photo("in-22-filled"); add.tap(); sleep(1); photo("in-22-added"); sleep(5) } else { say("ITS WINDOW HAS NO “Add”") }
         say("shared and added  ->  \(heard("/prices"))  |  asked: \(asked())")
         app.activate(); sleep(3)
     }
@@ -299,6 +301,11 @@ final class Touch: XCTestCase {
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")
+        // Apple's own sheet. This phone has no Apple Account, so nobody gets in: what the phone says to that, and what Kanbo says after it
+        guard thing("Continue with Apple").waitForExistence(timeout: 10) else { say("NO BUTTON FOR APPLE"); photo("in-24-apple"); return }
+        photo("in-24-apple"); tap("Continue with Apple", wait: 7); photo("in-24-asks"); say("Continue with Apple  ->  the phone: \(labels(home, 260))")
+        for name in ["Close", "Cancel", "Not Now", "OK"] { let button = home.buttons[name].firstMatch; if button.exists { button.tap(); sleep(3); break } }
+        photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
     }
 
     func testKanbo() {

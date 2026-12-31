@@ -6,11 +6,11 @@ import UserNotifications
 
 /// What Kanbo asks of an iPhone that Capacitor's own plugins don't do. The page's side is src/lib/native.ts, Android's is KanboPlugin.java.
 @objc(KanboPlugin)
-final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentationContextProviding {
+final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentationContextProviding, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     let identifier = "KanboPlugin"
     let jsName = "Kanbo"
     let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(#selector(signIn(_:))), CAPPluginMethod(#selector(look(_:))),
+        CAPPluginMethod(#selector(signIn(_:))), CAPPluginMethod(#selector(apple(_:))), CAPPluginMethod(#selector(appleState(_:))), CAPPluginMethod(#selector(look(_:))),
         CAPPluginMethod(#selector(keep(_:))), CAPPluginMethod(#selector(kept(_:))), CAPPluginMethod(#selector(forget(_:))),
         CAPPluginMethod(#selector(notices(_:))), CAPPluginMethod(#selector(address(_:))), CAPPluginMethod(#selector(unread(_:))), CAPPluginMethod(#selector(leave(_:))), CAPPluginMethod(#selector(noticeSettings(_:)))
     ]
@@ -47,6 +47,60 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         bridge?.viewController?.view.window ?? ASPresentationAnchor()
+    }
+
+    // MARK: Sign in with Apple
+
+    private var sheet: ASAuthorizationController?
+    private var asked: CAPPluginCall?
+
+    /// Apple's own sheet. `nonce` is the SHA-256 of a number only the page knows. Answers with the token and the code, and the first time
+    /// only with the person's name, or with nothing when they closed it.
+    @objc func apple(_ call: CAPPluginCall) {
+        guard let nonce = call.getString("nonce"), !nonce.isEmpty else { return call.reject("No nonce") }
+        DispatchQueue.main.async {
+            if self.asked != nil { return call.reject("Apple's window is open already") }
+            let ask = ASAuthorizationAppleIDProvider().createRequest()
+            ask.requestedScopes = [.fullName, .email]
+            ask.nonce = nonce
+            let sheet = ASAuthorizationController(authorizationRequests: [ask])
+            sheet.delegate = self
+            sheet.presentationContextProvider = self
+            self.asked = call
+            self.sheet = sheet
+            sheet.performRequests()
+        }
+    }
+
+    private func closed() -> CAPPluginCall? {
+        defer { asked = nil; sheet = nil }
+        return asked
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        let call = closed(), words = { (data: Data?) in data.flatMap { String(data: $0, encoding: .utf8) } }
+        guard let who = authorization.credential as? ASAuthorizationAppleIDCredential, let token = words(who.identityToken) else { call?.reject("Apple sent no token"); return }
+        var answer = ["token": token, "user": who.user]
+        answer["code"] = words(who.authorizationCode)
+        if let name = who.fullName.map({ PersonNameComponentsFormatter.localizedString(from: $0, style: .default) }), !name.isEmpty { answer["name"] = name }
+        call?.resolve(answer)
+    }
+
+    /// "unknown" is mostly a phone that isn't signed in to an Apple Account itself: the page says so.
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        let call = closed(), why = (error as? ASAuthorizationError)?.code
+        if why == .canceled { call?.resolve([:]) } else { call?.reject(why == .unknown ? "apple_unknown" : "apple_failed") }
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        bridge?.viewController?.view.window ?? ASPresentationAnchor()
+    }
+
+    /// "off": this person has told Apple, in the phone's Settings, that Kanbo may no longer sign them in. Anything else is no reason to do something.
+    @objc func appleState(_ call: CAPPluginCall) {
+        ASAuthorizationAppleIDProvider().getCredentialState(forUserID: call.getString("user") ?? "") { state, _ in
+            call.resolve(["state": state == .revoked ? "off" : "on"])
+        }
     }
 
     // MARK: Light and dark

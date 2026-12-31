@@ -54,7 +54,7 @@ export const isOurs = (u: URL): boolean => (u.protocol === window.location.proto
 /** The website's own pages: opened there, in the phone's browser. */
 const isOutside = (path: string): boolean => !!publicPageOf(path) || /^\/(unsubscribe|admin|oauth|f|e|mcp)(\/|$)/i.test(path);
 /** Read only while the page loads, so these need a fresh one. */
-const AFRESH = ["token_hash", "error", "code", "email_confirm", "calendar", "mail", "photo", "settings", "workspace"];
+const AFRESH = ["token_hash", "claim", "error", "code", "email_confirm", "calendar", "mail", "photo", "settings", "workspace"];
 
 /** An address sent to the app, as one of the website's. (Swapped by hand: older Android web views read an address with a front of its own differently.) */
 const asOurs = (raw: string): string => (raw.toLowerCase().startsWith(APP_FRONT) ? SITE + "/" + raw.slice(APP_FRONT.length).replace(/^\/+/, "") : raw);
@@ -73,6 +73,7 @@ export function arrive(raw: string): void {
   try { u = new URL(asOurs(raw), SITE); } catch { return; }
   if (!isOurs(u)) return;
   if (away && raw !== asOurs(raw)) { away(u); return; }   // (what they went to sign in for)
+  if (/^#apple=/.test(u.hash)) return;                     // (Apple's answer, and nobody is waiting for it any more: it's no use, and no page)
   const path = u.pathname.replace(/^\/{2,}/, "/") + u.search + u.hash;
   if (isOutside(u.pathname)) openOutside(SITE + path);
   else if (AFRESH.some((k) => u.searchParams.has(k)) || u.pathname === "/link/slack") load(path);
@@ -130,6 +131,11 @@ export async function signInWindow(url: string): Promise<URL | null> {
     // an older browser opens a tab instead. Then the address comes as a link to the app, about when the tab goes
     return await Promise.race([byLink, new Promise<null>((done) => { setTimeout(done, 1000, null); })]);
   } finally { away = null; }
+}
+/** Apple's own sheet, on an iPhone. `nonce` is what Apple writes into its answer (src/auth/apple.ts). Null when the person closed it. */
+export async function appleSheet(nonce: string): Promise<{ token: string; user: string; code?: string; name?: string } | null> {
+  const a = await phone("Kanbo", "apple", { nonce });
+  return typeof a.token === "string" ? (a as { token: string; user: string; code?: string; name?: string }) : null;
 }
 /** Off to another site to allow something (a calendar, a mailbox, a photo). On the website this page goes there and comes back
  *  to an address that's read as it loads; the app opens a window over this page. False: they closed it, and nothing has changed. */

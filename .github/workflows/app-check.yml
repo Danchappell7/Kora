@@ -45,6 +45,7 @@ jobs:
           VITE_SUPABASE_URL: http://localhost:9977
           VITE_SUPABASE_ANON_KEY: nobody
           VITE_ENABLE_GOOGLE: "true"
+          VITE_APPLE_PAGE: http://localhost:9977/apple/authorize
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: www
@@ -56,7 +57,7 @@ jobs:
   ios:
     needs: web
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 80
     continue-on-error: true
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer

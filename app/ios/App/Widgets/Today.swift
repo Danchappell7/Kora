@@ -4,7 +4,7 @@ import WidgetKit
 
 /// Today's tasks as the function `device` gives them (GET /today, supabase/functions/_shared/device.ts), with what's been ticked here since.
 struct Today: Codable {
-    struct Item: Codable, Identifiable {
+    struct Item: Codable, Identifiable, Equatable {
         let id: String, title: String
         let time: String?, place: String?
         let overdue: Bool
@@ -13,7 +13,7 @@ struct Today: Codable {
         /// what it was before it was ticked here; and whether that made the next one of a series
         var was: String?, again: Bool?
     }
-    struct Day: Codable {
+    struct Day: Codable, Equatable {
         let date: String
         var left: Int
         var items: [Item]

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { __resetNativeForTests, APP_FRONT, arrive, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, shareLink, signInWindow, SITE, siteOrigin, startNative } from "./native";
+import { __resetNativeForTests, APP_FRONT, appleSheet, arrive, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, shareLink, signInWindow, SITE, siteOrigin, startNative } from "./native";
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
 const g = globalThis as { Capacitor?: unknown };
@@ -159,6 +159,19 @@ describe("in the app", () => {
       expect([go.mock.calls.length, loads.length]).toEqual([0, 0]);          // (…and it isn't taken for a page)
       arrive(APP_FRONT + "/tasks"); expect(go).toHaveBeenCalledWith("/tasks");
     });
+    it("Apple has a sheet of its own on an iPhone: its answer, and nothing when it's closed", async () => {
+      let answer: unknown = { token: "a.b.c", user: "001.x", code: "c1", name: "Ada Park" }; inApp("ios", () => answer);
+      expect(await appleSheet("abc123")).toEqual(answer); expect(calls).toEqual([["Kanbo", "apple", { nonce: "abc123" }]]);
+      answer = {}; expect(await appleSheet("abc123")).toBeNull();
+    });
+    it("on Android Apple's answer comes back after the #, and one nobody waits for goes nowhere", async () => {
+      inApp("android", () => ({ url: APP_FRONT + "#apple=1&state=app.s&id_token=a.b.c" }));
+      expect((await signInWindow("https://appleid.apple.com/auth/authorize"))!.hash).toBe("#apple=1&state=app.s&id_token=a.b.c");
+      const go = vi.fn(); onArrive(go);
+      arrive(APP_FRONT + "#apple=1&state=app.s&id_token=a.b.c"); arrive(SITE + "/#apple=1&error=failed");
+      expect([go.mock.calls.length, loads.length, opened.length]).toEqual([0, 0, 0]);
+    });
+    it("an invitation's link is read as Kanbo starts", () => { inApp("ios"); arrive(`${SITE}/?claim=${"x".repeat(43)}`); expect(loads).toEqual([`/?claim=${"x".repeat(43)}`]); });
     it("a phone that closed Kanbo meanwhile finishes when it opens again", () => { inApp("android"); arrive(APP_FRONT + "?code=abc"); expect(loads).toEqual(["/?code=abc"]); });
   });
 

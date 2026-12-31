@@ -70,7 +70,7 @@ function noticeFor(buttons, title) {
 }
 
 // (as at Supabase: the one before still works until its successor has been used, or an app closed halfway would be signed out)
-const codes = new Map(), refresh = new Map();
+const codes = new Map(), refresh = new Map(); let apple = {};
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 function session(from) {
@@ -114,7 +114,7 @@ const server = createServer(async (q, r) => {
   const answer = (status, what) => { r.writeHead(status, { ...cors, "content-type": "application/json" }); r.end(status === 204 ? undefined : JSON.stringify(what)); };
   if (q.method === "OPTIONS") return answer(204);
 
-  if (at === "/auth/v1/settings") return answer(200, { external: { google: true, email: true }, disable_signup: false, mailer_autoconfirm: false });
+  if (at === "/auth/v1/settings") return answer(200, { external: { google: true, apple: true, email: true }, disable_signup: false, mailer_autoconfirm: false });
   if (at === "/auth/v1/authorize") {
     const p = url.searchParams, code = randomUUID();
     codes.set(code, p.get("code_challenge"));
@@ -122,6 +122,18 @@ const server = createServer(async (q, r) => {
     // the whole page is the button, so a test can press anywhere. (Google's own page ends in the same two steps: a press, then an address that sends you on)
     r.writeHead(200, { "content-type": "text/html" });
     return r.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Pretend Google</title><a href="/auth/v1/callback?code=${code}&to=${encodeURIComponent(p.get("redirect_to") ?? "")}" style="position:fixed;inset:0;display:grid;place-items:center;font:600 24px system-ui;text-decoration:none;color:#232529;background:#fff"><span>Pretend Google<br><small style="font-weight:400">Continue as Ada Park</small></span></a>`);
+  }
+  // Apple's page and what our function "apple" makes of its answer, in one. (An iPhone shows Apple's own sheet instead, and needs neither.)
+  if (at === "/functions/v1/apple") return answer(200, { ok: true, ready: true });
+  if (at === "/apple/authorize") {
+    const p = url.searchParams; apple = { state: p.get("state") ?? "", nonce: p.get("nonce") ?? "" };
+    say(`Apple's page is open: ${p.get("scope")}, ${p.get("response_mode")}, state ${/^(web|app)\.[\w-]{43}$/.test(apple.state) ? "as agreed" : "NOT AS AGREED"}, back to ${p.get("redirect_uri")}`);
+    r.writeHead(200, { "content-type": "text/html" });
+    return r.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Pretend Apple</title><a href="/apple/back" style="position:fixed;inset:0;display:grid;place-items:center;font:600 24px system-ui;text-decoration:none;color:#232529;background:#fff">Pretend Apple: press to continue</a>`);
+  }
+  if (at === "/apple/back") {
+    r.writeHead(303, { location: `${apple.state.startsWith("app.") ? APP : "http://localhost:5190/"}#apple=1&state=${encodeURIComponent(apple.state)}&id_token=${encodeURIComponent("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIwMDEucHJldGVuZCJ9.c2lnbmVk")}&name=Ada%20Park` });
+    return r.end();
   }
   // a page in the phone's browser, to be shared into Kanbo
   if (at === "/prices") { r.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return r.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Shop signs, prices</title><body style="font:17px system-ui;margin:24px"><h1>Shop signs</h1><p>Small 60 × 40 cm<p>Medium 90 × 60 cm<p>Large 120 × 80 cm`); }
@@ -136,6 +148,11 @@ const server = createServer(async (q, r) => {
       const mine = body?.refresh_token, known = refresh.has(mine);
       if (known) { refresh.delete(refresh.get(mine)); refresh.set(mine, undefined); renewed++; } else say("a sign-in to renew: NOT KNOWN");
       return known ? answer(200, session(mine)) : answer(400, { code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
+    }
+    if (url.searchParams.get("grant_type") === "id_token") {
+      const right = body?.provider === "apple" && createHash("sha256").update(String(body?.nonce ?? "")).digest("hex") === apple.nonce; apple = {};
+      say(`Apple's token came, ${right ? "with the number that belongs to it" : "WITH THE WRONG NUMBER"}`);
+      return right ? answer(200, session()) : answer(400, { code: "bad_nonce", msg: "Nonces mismatch" });
     }
     const asked = codes.get(body?.auth_code), secret = String(body?.code_verifier ?? "");
     const right = !!asked && (createHash("sha256").update(secret).digest("base64url") === asked || secret === asked);
