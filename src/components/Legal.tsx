@@ -1,10 +1,13 @@
 /* ============================================================
-   KANBO — public Privacy Policy & Terms pages. Standalone, signed-out
-   accessible (loaded directly at /privacy and /terms from main.tsx) so the
-   URLs are stable for Google OAuth verification and footer links.
+   KANBO — the public pages: Privacy Policy, Terms, help and support, and
+   how to delete an account. Standalone, signed-out accessible (loaded at
+   their addresses, lib/publicPages.ts, from main.tsx) so the URLs are
+   stable for Google, the app stores and footer links.
    ============================================================ */
 import { KanboLogo, AppBg } from "./primitives";
 import { FULL_HEIGHT } from "../lib/viewport";
+import type { PublicPage } from "../lib/publicPages";
+import { googleSignInEnabled } from "../auth/googleSignIn";
 
 const UPDATED = "30 December 2026";
 const CONTACT = "hello@kanbo.co.uk";
@@ -19,11 +22,15 @@ function H({ children }: { children: React.ReactNode }) {
 function P({ children }: { children: React.ReactNode }) {
   return <p style={{ fontSize: 14.5, lineHeight: 1.7, color: "var(--ink-2)", margin: "0 0 12px" }}>{children}</p>;
 }
+function A({ href, children }: { href: string; children: React.ReactNode }) {
+  return <a href={href} style={{ color: "var(--accent-text)" }}>{children}</a>;
+}
 function LI({ children }: { children: React.ReactNode }) {
   return <li style={{ fontSize: 14.5, lineHeight: 1.7, color: "var(--ink-2)", marginBottom: 6 }}>{children}</li>;
 }
 
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+/** `dated`: the words somebody agreed to, so they say when they last changed. */
+function Shell({ title, dated, children }: { title: string; dated?: boolean; children: React.ReactNode }) {
   return (
     <div style={wrap}>
       <AppBg grid />
@@ -37,7 +44,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
         </nav>
         <div style={inner}>
           <h1 style={{ fontSize: "clamp(28px, 4vw, 38px)", fontWeight: 600, letterSpacing: "-0.024em", margin: "20px 0 6px" }}>{title}</h1>
-          <p style={{ fontSize: 13, color: "var(--ink-4)", marginBottom: 8 }}>Last updated {UPDATED}</p>
+          {dated && <p style={{ fontSize: 13, color: "var(--ink-4)", marginBottom: 8 }}>Last updated {UPDATED}</p>}
           {children}
           <p style={{ fontSize: 13.5, color: "var(--ink-4)", marginTop: 36, borderTop: "1px solid var(--hairline)", paddingTop: 18 }}>
             Questions? Email <a href={`mailto:${CONTACT}`} style={{ color: "var(--accent)" }}>{CONTACT}</a>.
@@ -50,7 +57,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
 
 export function PrivacyPolicy() {
   return (
-    <Shell title="Privacy Policy">
+    <Shell title="Privacy Policy" dated>
       <P>Kanbo (“we”, “us”) is a productivity app that turns your tasks into a planned day. This policy explains what we collect, why, and the choices you have. We aim to collect as little as possible.</P>
 
       <H>Who we are</H>
@@ -81,12 +88,12 @@ export function PrivacyPolicy() {
       <H>Your rights</H>
       <ul style={{ paddingLeft: 20, margin: "0 0 12px" }}>
         <LI><strong>Export:</strong> download your data at any time from your account settings, and the CRM’s from its own settings.</LI>
-        <LI><strong>Delete:</strong> delete your account and its data at any time; you can also disconnect a calendar, a mailbox or Canva to remove its tokens.</LI>
+        <LI><strong>Delete:</strong> <A href="/delete-account">delete your account</A> and its data at any time; you can also disconnect a calendar, a mailbox or Canva to remove its tokens.</LI>
         <LI><strong>Access &amp; correction:</strong> you can view and edit your information in the app, or contact us for help.</LI>
       </ul>
 
       <H>Data retention</H>
-      <P>We keep your data while your account is active. When you delete your account, we delete your associated data, except where we’re required to retain limited records by law.</P>
+      <P>We keep your data while your account is active. When you delete your account, we delete your associated data, except where we’re required to retain limited records by law. What you made in a team’s workspace belongs to the team and stays with it, and your comments there keep your name.</P>
 
       <H>Cookies</H>
       <P>Kanbo uses only the storage needed to keep you signed in and remember your preferences. We don’t use third-party advertising cookies.</P>
@@ -102,7 +109,7 @@ export function PrivacyPolicy() {
 
 export function Terms() {
   return (
-    <Shell title="Terms of Service">
+    <Shell title="Terms of Service" dated>
       <P>These terms govern your use of Kanbo. By creating an account or using the service, you agree to them.</P>
 
       <H>Early access</H>
@@ -135,3 +142,68 @@ export function Terms() {
     </Shell>
   );
 }
+
+const LIST: React.CSSProperties = { paddingLeft: 20, margin: "0 0 12px" };
+const Mail = ({ subject }: { subject?: string }) => <A href={`mailto:${CONTACT}${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`}>{CONTACT}</A>;
+
+export function Support() {
+  return (
+    <Shell title="Help and support">
+      <P>Stuck, found something that doesn’t work, or have an idea? Email <Mail />. Tell us what you were doing, what you saw, and which phone or computer you use. A screenshot helps.</P>
+
+      <H>Signing in</H>
+      <ul style={LIST}>
+        <LI><strong>Forgotten your password?</strong> Choose “Forgot password?” where you sign in, and we’ll email you a link to choose a new one. The link works once.</LI>
+        {googleSignInEnabled() && <LI><strong>Joined with Google?</strong> Choose “Continue with Google” and the same Google account as before.</LI>}
+        <LI><strong>Invited to a team?</strong> Sign in with the address your invite went to. Each address is its own Kanbo account.</LI>
+      </ul>
+
+      <H>Your data</H>
+      <ul style={LIST}>
+        <LI><strong>Take a copy:</strong> in Kanbo, open Settings, then Data, and choose Export.</LI>
+        <LI><strong>Disconnect a calendar:</strong> open Settings, then Calendar &amp; integrations.</LI>
+        <LI><strong>Delete your account:</strong> you can do it yourself. <A href="/delete-account">Here’s how, and what happens to your work</A>.</LI>
+      </ul>
+
+      <H>Something isn’t right</H>
+      <P>To report something that somebody wrote or shared in Kanbo, or a problem with security, email <Mail subject="Report" /> with “Report” as the subject. Say where you saw it, and we’ll look into it.</P>
+    </Shell>
+  );
+}
+
+export function DeleteAccount() {
+  return (
+    <Shell title="Delete your Kanbo account">
+      <P>You can delete your Kanbo account yourself, at any time. It happens straight away and can’t be undone.</P>
+
+      <H>How to do it</H>
+      <ol style={LIST}>
+        <LI>Sign in to Kanbo and open Settings.</LI>
+        <LI>Choose Account. At the bottom, under “Danger zone”, choose Delete account.</LI>
+        <LI>Read what goes and what stays, type DELETE, and choose “Delete forever”.</LI>
+      </ol>
+      <P>Still waiting to be let in, or is your account suspended? You’ll find “Delete my account” at the bottom of the page you see when you sign in.</P>
+
+      <H>If you can’t sign in</H>
+      <P>Email <Mail subject="Delete my account" /> from the address you use for Kanbo, with “Delete my account” as the subject. We’ll check that it’s you, delete the account within a month, and tell you when it’s done.</P>
+
+      <H>What is deleted</H>
+      <ul style={LIST}>
+        <LI>Your name, email address and photo, and your way of signing in.</LI>
+        <LI>Your personal tasks and projects, and any workspace with nobody else in it.</LI>
+        <LI>The calendars and mailboxes you connected, with the permission they gave Kanbo.</LI>
+      </ul>
+
+      <H>What stays</H>
+      <ul style={LIST}>
+        <LI>Tasks, projects and files in a team’s workspace, and what the team’s CRM holds. They belong to the team.</LI>
+        <LI>Comments you wrote there, still with your name.</LI>
+        <LI>A team’s workspace that you own: it passes to its next admin or, if there isn’t one, to the longest-standing person in it.</LI>
+      </ul>
+      <P>Want a copy of your tasks and projects first? In Settings, choose Data, then Export.</P>
+    </Shell>
+  );
+}
+
+const PAGE: Record<PublicPage, () => JSX.Element> = { "/privacy": PrivacyPolicy, "/terms": Terms, "/support": Support, "/delete-account": DeleteAccount };
+export function LegalPage({ page }: { page: PublicPage }) { const Page = PAGE[page]; return <Page />; }

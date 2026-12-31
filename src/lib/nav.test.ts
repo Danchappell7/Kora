@@ -142,8 +142,8 @@ describe("aliases and odd addresses", () => {
     }
   });
 
-  it("never claim /admin, /privacy or /terms", () => {
-    for (const p of ["/admin", "/admin/", "/privacy", "/terms"]) {
+  it("never claim /admin or a public page", () => {
+    for (const p of ["/admin", "/admin/", "/privacy", "/terms", "/support", "/delete-account", "/delete-account/"]) {
       expect(routeOf(p), p).toBeNull();
       expect(canonicalPath(p), p).toBeNull();
     }

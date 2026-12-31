@@ -12,6 +12,7 @@
 
 import { toTop } from "./appBar";
 import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
+import { publicPageOf } from "./publicPages";
 
 type Data = Record<string, unknown>;
 interface Shell {
@@ -47,7 +48,7 @@ export const siteOrigin = (): string => (isNative() ? SITE : window.location.ori
 export const isOurs = (u: URL): boolean => (u.protocol === window.location.protocol && u.host === window.location.host) || (isNative() && u.origin === SITE);
 
 /** The website's own pages: opened there, in the phone's browser. */
-const OUTSIDE = /^\/(privacy|terms|unsubscribe|admin|oauth|f|e|mcp)(\/|$)/i;
+const isOutside = (path: string): boolean => !!publicPageOf(path) || /^\/(unsubscribe|admin|oauth|f|e|mcp)(\/|$)/i.test(path);
 /** Read only while the page loads, so these need a fresh one. */
 const AFRESH = ["token_hash", "error", "code", "email_confirm", "calendar", "mail", "photo", "settings", "workspace"];
 
@@ -69,7 +70,7 @@ export function arrive(raw: string): void {
   if (!isOurs(u)) return;
   if (away && raw !== asOurs(raw)) { away(u); return; }   // (what they went to sign in for)
   const path = u.pathname.replace(/^\/{2,}/, "/") + u.search + u.hash;
-  if (OUTSIDE.test(u.pathname)) openOutside(SITE + path);
+  if (isOutside(u.pathname)) openOutside(SITE + path);
   else if (AFRESH.some((k) => u.searchParams.has(k)) || u.pathname === "/link/slack") load(path);
   else if (ready) ready(path);
   else held = path;
@@ -102,7 +103,7 @@ function guardWindows(): void {
     if (a.hasAttribute("download")) { e.preventDefault(); void handOver(a); return; }
     let u: URL;
     try { u = new URL(a.href, window.location.href); } catch { return; }
-    if (isOurs(u) && (a.target === "_blank" || u.host !== window.location.host || OUTSIDE.test(u.pathname))) { e.preventDefault(); arrive(u.pathname + u.search + u.hash); }
+    if (isOurs(u) && (a.target === "_blank" || u.host !== window.location.host || isOutside(u.pathname))) { e.preventDefault(); arrive(u.pathname + u.search + u.hash); }
   }, true);
 }
 

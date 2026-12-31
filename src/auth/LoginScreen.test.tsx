@@ -4,9 +4,10 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 const h = vi.hoisted(() => ({
   auth: {} as Record<string, unknown>,
   getProfile: vi.fn(),
+  deleteAccount: vi.fn(),
 }));
 vi.mock("./AuthProvider", () => ({ useAuth: () => h.auth }));
-vi.mock("../data/store", () => ({ store: { getProfile: h.getProfile, createAccessRequest: vi.fn() } }));
+vi.mock("../data/store", () => ({ store: { getProfile: h.getProfile, deleteAccount: h.deleteAccount, createAccessRequest: vi.fn() } }));
 
 import { LoginScreen, UpdatePasswordScreen, PendingApproval } from "./LoginScreen";
 
@@ -120,6 +121,42 @@ describe("PendingApproval", () => {
     fireEvent.click(screen.getByRole("button", { name: /Check again/ }));
     expect(await screen.findByText(/Not yet/)).toBeInTheDocument();
     expect(h.getProfile).toHaveBeenCalledWith("u1");
+  });
+
+  // neither can get to Settings, where everybody else does it
+  it.each([["waiting", false], ["suspended", true]] as const)("lets somebody who's %s delete their account, once they've typed the word", async (_, suspended) => {
+    const a = mockAuth(); h.deleteAccount.mockReset().mockResolvedValue(undefined);
+    render(<PendingApproval email="sam@company.com" onSignOut={() => {}} suspended={suspended} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    const word = screen.getByLabelText("Type DELETE to confirm"), forever = screen.getByRole("button", { name: "Delete forever" });
+    expect(word).toHaveFocus(); expect(forever).toBeDisabled(); expect(screen.getByRole("link", { name: "More about this" })).toHaveAttribute("href", "/delete-account");
+    fireEvent.change(word, { target: { value: "delet" } }); fireEvent.submit(word); expect(forever).toBeDisabled(); expect(h.deleteAccount).not.toHaveBeenCalled();
+    fireEvent.change(word, { target: { value: " delete " } }); fireEvent.click(forever);
+    await waitFor(() => expect(a.signOut).toHaveBeenCalledWith({ discardUnsynced: true })); expect(h.deleteAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays signed in and says so when the account couldn't be deleted, and Cancel puts it away", async () => {
+    const a = mockAuth(); h.deleteAccount.mockReset().mockRejectedValue(new Error("no"));
+    render(<PendingApproval email="sam@company.com" onSignOut={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } }); fireEvent.click(screen.getByRole("button", { name: "Delete forever" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("couldn’t be deleted just now"); expect(a.signOut).not.toHaveBeenCalled(); expect(screen.getByRole("button", { name: "Delete forever" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" })); expect(screen.queryByLabelText("Type DELETE to confirm")).toBeNull(); expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("what somebody agrees to", () => {
+  const terms = () => screen.queryByRole("link", { name: "Terms" }), privacy = () => screen.queryByRole("link", { name: "Privacy Policy" });
+  it("is said, with both papers, wherever an account may be made, and not where a password is reset", () => {
+    mockAuth(); render(<LoginScreen />);
+    expect(screen.getByText(/^By continuing, you agree/)).toBeInTheDocument();
+    for (const [a, to] of [[terms(), "/terms"], [privacy(), "/privacy"]] as const) { expect(a).toHaveAttribute("href", to); expect(a).toHaveAttribute("target", "_blank"); }
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" })); expect(screen.getByText(/^By creating an account, you agree/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" })); fireEvent.click(screen.getByRole("button", { name: "Forgot password?" })); expect(terms()).toBeNull();
+  });
+  it("is said to somebody invited, who only chooses a password, and not to somebody with an account already", () => {
+    mockAuth({ recovery: true, passwordReason: "invite" }); const { unmount } = render(<UpdatePasswordScreen />); expect(terms()).toBeTruthy(); expect(privacy()).toBeTruthy(); unmount();
+    mockAuth({ recovery: true, passwordReason: "recovery" }); render(<UpdatePasswordScreen />); expect(terms()).toBeNull();
   });
 });
 

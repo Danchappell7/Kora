@@ -32,6 +32,7 @@
    ============================================================ */
 import * as Sentry from "@sentry/react";
 import { BUILD_INFO } from "./buildInfo";
+import { publicPageOf } from "./publicPages";
 
 const dsn = (import.meta.env.VITE_SENTRY_DSN as string | undefined)?.trim() || undefined;
 export const monitoringEnabled = Boolean(dsn);
@@ -328,7 +329,7 @@ export function surfaceOf(pathname: string): "app" | "admin" | "public-form" | "
   const p = pathname.replace(/\/+$/, "");
   if (p === "/admin") return "admin";
   if (/^\/f\//.test(p)) return "public-form";
-  if (p === "/privacy" || p === "/terms") return "legal";
+  if (publicPageOf(p)) return "legal";
   return "app";
 }
 

@@ -245,7 +245,7 @@ describe("routes, environment and sampling", () => {
     for (const op of ["bootstrap", "realtime-open", "listProjectAttachments-sign", "confirmWorkspaceGone", "schema-behind", undefined]) expect(isSaveOp(op)).toBe(false);
     expect(surfaceOf("/admin")).toBe("admin");
     expect(surfaceOf("/f/abc")).toBe("public-form");
-    expect(surfaceOf("/privacy")).toBe("legal");
+    for (const p of ["/privacy", "/terms/", "/support", "/delete-account"]) expect(surfaceOf(p), p).toBe("legal");
     expect(surfaceOf("/today")).toBe("app");
   });
 

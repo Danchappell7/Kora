@@ -1,15 +1,16 @@
 // Uses the app as a finger does, in the emulator that's running: opens it, taps, types, goes back, and photographs each step.
-//   node app/ci/touch-android.mjs <folder for the pictures>        (the app is installed already)
+//   node app/ci/touch-android.mjs <folder for the pictures> [signin]        (the app is installed already)
+// With "signin" it signs in instead, against app/ci/pretend.mjs.
 // What's on the page is asked through the web view's own debugging port, which only a test build has.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const out = process.argv[2], id = "uk.co.kanbo.app", t0 = Date.now(), said = [];
+const out = process.argv[2], signin = process.argv[3] === "signin", id = "uk.co.kanbo.app", t0 = Date.now(), said = [];
 mkdirSync(out, { recursive: true });
 const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 27, stdio: ["ignore", "pipe", "ignore"] });
 const sh = (...a) => adb("shell", ...a).toString();
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
-const say = (what) => { said.push(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${what}`); console.log(said.at(-1)); writeFileSync(`${out}/android-touch.txt`, said.join("\n") + "\n"); };
+const say = (what) => { said.push(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${what}`); console.log(said.at(-1)); writeFileSync(`${out}/android-${signin ? "signin" : "touch"}.txt`, said.join("\n") + "\n"); };
 const photo = (name) => writeFileSync(`${out}/android-touch-${name}.png`, adb("exec-out", "screencap", "-p"));
 
 let ws = null, n = 0; const waiting = new Map();
@@ -69,13 +70,35 @@ const type = async (words) => { sh("input", "text", words.replaceAll(" ", "%s"))
 
 sh("settings", "put", "secure", "show_ime_with_hard_keyboard", "1");
 sh("am", "force-stop", id); sh("pm", "clear", id);
-const film = spawn("adb", ["shell", "screenrecord", "--time-limit", "170", "--size", "540x1200", "--bit-rate", "1500000", "/sdcard/kanbo.mp4"], { stdio: "ignore" });
+// a phone that has only just been switched on is busy with itself for a while: Kanbo starts on one that has settled
+const idle = async () => { const now = () => sh("cat", "/proc/stat").split("\n")[0].trim().split(/\s+/).slice(1).map(Number), a = now(); await nap(2000); const b = now(); return Math.round((100 * (b[3] - a[3])) / b.reduce((n, x, i) => n + x - a[i], 0)); };
+let free = 0, calm = 0; for (let i = 0; i < 40 && calm < 2; i++) { free = await idle(); calm = free > 70 ? calm + 1 : 0; } say(`the phone is ${free}% idle`);
+
+const heading = async (wanted) => { for (let i = 0; i < 80; i++) { const now = String(await ask(`(document.querySelector("h1")?.innerText ?? "") + " | " + document.body?.innerText.replace(/\\s+/g, " ").slice(0, 90)`)); if (wanted.test(now)) return now; await nap(400); } return `NEVER CAME: ${wanted}  |  ${await see()}`; };
+if (signin) {
+  const open = async () => { sh("am", "force-stop", id); sh("am", "start", "-n", `${id}/.MainActivity`); await attach(); };
+  await open(); say("opened  ->  " + await heading(/Continue with Google/)); at0 = await corner() ?? at0; photo("in-1-first");
+  await tap("Continue with Google", 7000); photo("in-2-window");
+  sh("input", "tap", "540", "1300"); await nap(4000); photo("in-3-back"); say(`the window has gone: ${front()}  ->  ` + await heading(/Today/));   // the whole page in the window is its button
+  await open(); say("closed and opened again  ->  " + await heading(/Today/)); await nap(1500); photo("in-4-again");
+  await tap("Skip for now"); await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-5-out");
+  await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
+  process.exit(0);
+}
+
 sh("am", "start", "-n", `${id}/.MainActivity`); say("started, as on the very first day");
 await attach(); say("reached the page");
 let was = ""; for (let i = 0; i < 240; i++) {
   const now = await ask(`[document.readyState, document.visibilityState, document.querySelector("h1")?.innerText ?? "no heading", document.body.innerText.replace(/\\s+/g, " ").slice(0, 50), performance.getEntriesByType("resource").length + " files"].join(" | ")`);
   if (now !== was) { say(now); was = now; } if (/\| Today \|/.test(now)) break; await nap(250);
 }
+const film = spawn("adb", ["shell", "screenrecord", "--time-limit", "170", "--size", "540x1200", "--bit-rate", "1500000", "/sdcard/kanbo.mp4"], { stdio: "ignore" });
+// how much of that was Kanbo at work, and how much was waiting for a turn on the test machine: the page's own thread knows
+try {
+  const pid = sh("pidof", "-s", "com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0").trim() || /(\d+) \S*sandboxed_process/.exec(sh("ps", "-A", "-o", "PID,NAME"))?.[1];
+  const [, ran, waited] = /CrRendererMain (\d+) (\d+)/.exec(sh("su", "0", "sh", "-c", `'for t in /proc/${pid}/task/*; do echo $(cat $t/comm) $(cat $t/schedstat); done'`)) ?? [];
+  say(ran ? `the page's thread worked for ${(ran / 1e9).toFixed(1)} s and waited for a turn for ${(waited / 1e9).toFixed(1)} s` : `no such thread in ${pid}`);
+} catch (e) { say(`the page's thread couldn't be asked: ${String(e.message).slice(0, 120)}`); }
 say("busy for: " + await ask(`new Promise((done) => { new PerformanceObserver((l) => done(l.getEntries().map((e) => Math.round(e.startTime) + "+" + Math.round(e.duration)).join(" ") || "never long")).observe({ type: "longtask", buffered: true }); setTimeout(() => done("not told"), 2000); })`));
 await nap(1500); for (let i = 0; i < 4; i++) { await answers(); const c = await corner(); if (c) { at0 = c; break; } } photo("1-today");
 say("the page starts at " + at0.join(",") + " of " + sh("wm", "size").trim() + "; " + await ask(`"hover " + matchMedia("(hover: hover)").matches + ", finger " + matchMedia("(pointer: coarse)").matches + ", clock " + getComputedStyle(document.body).paddingTop + ", " + innerWidth + "x" + innerHeight + ", its bar takes " + (innerWidth - document.documentElement.clientWidth) + "px, " + navigator.userAgent.match(/Chrome\\S+/)`));
@@ -85,11 +108,11 @@ await tap("Finalise Q3 launch"); await swipe(); photo("4-swiped");
 await tap("Open menu"); photo("5-menu"); await tap("Projects"); photo("6-projects"); await back();
 await tap("Add a task"); photo("7-new"); await type("Call the printer tomorrow"); photo("8-typed"); await back(); await back(); photo("9-after");
 await tap("CRM", 3500); photo("10-crm"); await tap("Open menu"); await tap("Companies", 2500); photo("11-companies"); await tap("Gantry Works", 2500); photo("12-company");
-await tap("Note", 2500); await type("They open in spring"); photo("13-note"); await back(); await back(); say(await see());
+await tap("Add a note", 2500); await type("They open in spring"); photo("13-note"); await back(); await back(); say(await see());
 await tap("CRM"); await tap("Search"); await type("harbour"); photo("14-search"); await back(); await back();
 await tap("Today", 2500); photo("15-today");
 for (let i = 0; i < 25 && front(); i++) { sh("input", "keyevent", "4"); await nap(600); if (i === 24) say("still here after 25 presses of Back"); }
-photo("16-left"); say("left with Back");
+await nap(1200); photo("16-left"); say("left with Back");
 film.kill("SIGINT"); await nap(2500); try { sh("pkill", "-2", "screenrecord"); } catch { /* it had stopped */ } await nap(1500);
 try { adb("pull", "/sdcard/kanbo.mp4", `${out}/android-film.mp4`); } catch { say("no film"); }
 // and how long an ordinary start takes, now that the phone has settled and has run it before

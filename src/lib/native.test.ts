@@ -90,8 +90,8 @@ describe("in the app", () => {
       expect(loads).toEqual(["/?token_hash=a&type=email", "/today?settings=calendar", "/?calendar=done", "/link/slack?t=1"]);
     });
     it("leaves the website's own pages to the phone's browser", () => {
-      for (const x of ["/privacy", "/terms", "/f/abc", "/unsubscribe?x=1", "/admin", "/oauth/authorize"]) arrive(x);
-      expect(opened).toEqual(["/privacy", "/terms", "/f/abc", "/unsubscribe?x=1", "/admin", "/oauth/authorize"].map((x) => SITE + x));
+      for (const x of ["/privacy", "/terms", "/support", "/delete-account", "/f/abc", "/unsubscribe?x=1", "/admin", "/oauth/authorize"]) arrive(x);
+      expect(opened).toEqual(["/privacy", "/terms", "/support", "/delete-account", "/f/abc", "/unsubscribe?x=1", "/admin", "/oauth/authorize"].map((x) => SITE + x));
     });
     it("takes nothing that isn't ours", () => {
       const go = vi.fn(); onArrive(go);

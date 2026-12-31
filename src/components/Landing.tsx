@@ -251,6 +251,7 @@ export function Landing({ onGetStarted, onSignIn, signupDisabled }: {
             <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 18 }}>
               <a href="/privacy" style={{ color: "var(--ink-3)", fontSize: 13.5, fontWeight: 500, fontFamily: "var(--font-display)", textDecoration: "none" }}>Privacy</a>
               <a href="/terms" style={{ color: "var(--ink-3)", fontSize: 13.5, fontWeight: 500, fontFamily: "var(--font-display)", textDecoration: "none" }}>Terms</a>
+              <a href="/support" style={{ color: "var(--ink-3)", fontSize: 13.5, fontWeight: 500, fontFamily: "var(--font-display)", textDecoration: "none" }}>Support</a>
               <button onClick={onSignIn} style={{ border: "none", background: "transparent", color: "var(--ink-3)", cursor: "pointer", fontSize: 13.5, fontWeight: 500, fontFamily: "var(--font-display)" }}>Sign in →</button>
             </div>
           </div>

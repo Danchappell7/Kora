@@ -17,11 +17,12 @@
 
    Old addresses (/home, /plan, /analytics …) are aliases: they
    resolve to a route, and canonicalPath() names the address to
-   replaceState to. /admin, /privacy and /terms are never the app's,
+   replaceState to. /admin and the public pages (publicPages.ts) are never the app's,
    nor is /crm (and all under it): the CRM is its own area (src/crm).
    ============================================================ */
 import type { Route, ViewId, ProjectTab } from "../app-types";
 import type { IconName } from "../data/types";
+import { PUBLIC_PAGES } from "./publicPages";
 
 export type PlaceId = "today" | "inbox" | "mail" | "calendar" | "tasks" | "projects" | "team";
 
@@ -166,7 +167,7 @@ const TASKS_TABS = ["waiting", "done"] as const;           // "open" is the bare
 const DUE_FOCUS = ["today", "overdue", "week"] as const;
 /** The CRM (src/crm): a link away, never a Route. Not for guests. G K crosses over, and back again. */
 export const CRM_LINK: { path: string; label: string; icon: IconName; hint: string } = { path: "/crm", label: "CRM", icon: "briefcase", hint: "G K" };
-const NOT_THE_APPS = new Set(["/admin", "/privacy", "/terms"]);
+const NOT_THE_APPS = new Set<string>(["/admin", ...PUBLIC_PAGES]);
 const RESERVED = { has: (path: string) => NOT_THE_APPS.has(path) || path === CRM_LINK.path || path.startsWith(`${CRM_LINK.path}/`) };
 
 const isOneOf = <T extends string>(list: readonly T[], v: string | null | undefined): v is T => !!v && (list as readonly string[]).includes(v);

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Opens the built app in the emulator that's running, goes to a few pages by the app's own links, and photographs them.
-#   bash app/ci/pictures-android.sh <app.apk> <folder for the pictures>
+#   bash app/ci/pictures-android.sh <app.apk> <folder for the pictures> [the same app, made to sign in with pretend.mjs]
 set -u
-apk=$1 out=$2 id=uk.co.kanbo.app
+apk=$1 out=$2 in=${3:-} id=uk.co.kanbo.app here=$(dirname "$0")
 mkdir -p "$out"
 photo() { adb exec-out screencap -p > "$out/android-$1.png"; }
 go() { adb shell am start -W -a android.intent.action.VIEW -d "'$id://open/$1'" "$id" > /dev/null; }
@@ -10,7 +10,7 @@ adb shell dumpsys package com.google.android.webview | grep -m1 versionName | te
 adb install -r "$apk"
 # first as a finger uses it, from nothing, as on the very first day
 adb logcat -c
-timeout 400 node "$(dirname "$0")/touch-android.mjs" "$out" || echo "the touches stopped early"
+timeout 480 node "$here/touch-android.mjs" "$out" || echo "the touches stopped early"
 adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo" | head -400 > "$out/android-log-touch.txt"
 # then by its links
 adb logcat -c
@@ -24,3 +24,16 @@ adb shell input keyevent BACK; sleep 3; photo 8-back
 adb shell am force-stop "$id"; sleep 1; go inbox; sleep 10; photo 9-inbox
 adb shell input keyevent HOME; sleep 2; photo 0-home
 adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo" | tail -250 > "$out/android-log.txt"
+
+# signing in: the pretend service runs here, and the phone's own "localhost" is led to it
+[ -n "$in" ] || exit 0
+node "$here/pretend.mjs" 9977 "$out/android-signin-service.txt" & service=$!
+adb reverse tcp:9977 tcp:9977
+adb shell dumpsys package com.android.chrome | grep -m1 versionName | sed 's/^ */Chrome /' | tee -a "$out/webview.txt"
+# (without the browser's own welcome, which a phone in use has long had)
+adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
+adb logcat -c
+adb install -r "$in"
+timeout 240 node "$here/touch-android.mjs" "$out" signin || echo "signing in stopped early"
+adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo|CustomTabs|AuthTab" | head -300 > "$out/android-log-signin.txt"
+kill $service; cat "$out/android-signin-service.txt"

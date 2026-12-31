@@ -35,10 +35,22 @@ jobs:
       - run: npm ci --no-audit --no-fund && npx vite build --outDir app/www --emptyOutDir
         env:
           VITE_NATIVE: "1"
+      # the same once more, for signing in: it asks a pretend service on the test machine (app/ci/pretend.mjs), so its page may too
+      - run: |
+          npx vite build --outDir app/www-in --emptyOutDir
+          perl -pi -e "s#connect-src 'self'#connect-src 'self' http://localhost:9977 ws://localhost:9977#" app/www-in/index.html
+          grep -q "connect-src 'self' http://localhost:9977" app/www-in/index.html
+        env:
+          VITE_NATIVE: "1"
+          VITE_SUPABASE_URL: http://localhost:9977
+          VITE_SUPABASE_ANON_KEY: nobody
+          VITE_ENABLE_GOOGLE: "true"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: www
-          path: app/www
+          path: |
+            app/www
+            app/www-in
           retention-days: 3
 
   ios:
@@ -58,11 +70,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: www
-          path: app/www
+          path: app
       - name: Make the project
         run: |
           mkdir -p out && cd app
-          { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && npx cap sync ios; } > ../out/ios-setup.txt 2>&1 || { cat ../out/ios-setup.txt; exit 1; }
+          { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && node ci/pack.mjs www-in && npx cap sync ios; } > ../out/ios-setup.txt 2>&1 || { cat ../out/ios-setup.txt; exit 1; }
           cp package-lock.json ../out/
           git status --short . > ../out/changed.txt
           mkdir -p ../out/capacitor && cp -R node_modules/@capacitor/ios ../out/capacitor/ios || true
@@ -73,7 +85,7 @@ jobs:
       - if: always()
         run: tail -120 build.txt > out/ios-build.txt || true
       - name: Pictures
-        run: bash app/ci/pictures-ios.sh build/Build/Products/Debug-iphonesimulator/App.app out/pictures 2>&1 | tee out/ios-pictures.txt
+        run: bash app/ci/pictures-ios.sh build/Build/Products/Debug-iphonesimulator/App.app out/pictures app/www-in 2>&1 | tee out/ios-pictures.txt
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,18 +120,22 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: www
-          path: app/www
+          path: app
       - name: Make the project
         run: |
           mkdir -p out && cd app
-          { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && npx cap sync android; } > ../out/android-setup.txt 2>&1 || { cat ../out/android-setup.txt; exit 1; }
+          { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && node ci/pack.mjs www-in && npx cap sync android; } > ../out/android-setup.txt 2>&1 || { cat ../out/android-setup.txt; exit 1; }
           git status --short . > ../out/changed.txt
           mkdir -p ../out/capacitor && cp -R node_modules/@capacitor/android/capacitor/src/main ../out/capacitor/android || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list 2>&1 | grep -E 'system-images;android-(3[6-9]|4)' > ../out/phones-there-are.txt || true
       - name: Build
         run: |
           set -o pipefail
-          cd app/android && ./gradlew --no-daemon assembleDebug 2>&1 | tee ../../build.txt | tail -5
+          cd app/android && ./gradlew assembleDebug 2>&1 | tee ../../build.txt | tail -5
+          cp app/build/outputs/apk/debug/app-debug.apk ../../kanbo.apk
+          # …and once more with the pages that sign in
+          here=app/src/main/assets; mv $here/public ../../public-was; cp -R ../www-in $here/public; cp ../../public-was/cordova*.js $here/public/ || true
+          ./gradlew assembleDebug 2>&1 | tail -3; cp app/build/outputs/apk/debug/app-debug.apk ../../kanbo-in.apk; ./gradlew --stop > /dev/null
       - if: always()
         run: tail -120 build.txt > out/android-build.txt || true
       - name: Let the emulator use the machine's own processor
@@ -137,7 +153,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          script: bash app/ci/pictures-android.sh app/android/app/build/outputs/apk/debug/app-debug.apk out/pictures
+          script: bash app/ci/pictures-android.sh kanbo.apk out/pictures kanbo-in.apk
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

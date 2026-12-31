@@ -1,8 +1,8 @@
 #!/bin/bash
 # Opens the built app in a simulator, goes to a few pages by the app's own links, and photographs them.
-#   bash app/ci/pictures-ios.sh <App.app> <folder for the pictures>
+#   bash app/ci/pictures-ios.sh <App.app> <folder for the pictures> [the pages made to sign in with pretend.mjs]
 set -u
-app=$1 out=$2 id=uk.co.kanbo.app
+app=$1 out=$2 in=${3:-} id=uk.co.kanbo.app
 mkdir -p "$out"
 # the newest system that has this phone (the foldable one has a system of its own, with the same number)
 u=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | (.key | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") // empty | [(.a, .b) | tonumber]) as $v | .value[] | select(.name == "iPhone 18 Pro") | {v: $v, udid}] | sort_by(.v) | last | .udid // empty')
@@ -30,8 +30,21 @@ xcrun simctl spawn "$u" log show --last 10m --style compact --predicate 'process
 # …and as a finger uses it (touch-ios), filmed
 xcrun simctl io "$u" recordVideo --codec h264 --force "$out/iphone-film.mp4" 2> /dev/null &
 film=$!
-TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch CODE_SIGN_IDENTITY=- 2>&1 | tail -60 > "$out/iphone-touch-build.txt"
+TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testKanbo CODE_SIGN_IDENTITY=- 2>&1 | tail -60 > "$out/iphone-touch-build.txt"
 kill -INT $film; wait $film
+
+# signing in: the same app with those pages in it. The pretend service runs here, and a simulator's "localhost" is this machine
+if [ -n "$in" ]; then
+  signs="$(dirname "$app")/signs-in/App.app"; mkdir -p "$(dirname "$signs")"; cp -R "$app" "$signs"
+  rm -rf "$signs/public"; cp -R "$in" "$signs/public"; cp "$app"/public/cordova*.js "$signs/public/" 2> /dev/null
+  plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$signs/Info.plist"   # (it has no https)
+  codesign -f -s - --preserve-metadata=entitlements,flags "$signs"
+  node "$(dirname "$0")/pretend.mjs" 9977 "$out/iphone-signin-service.txt" & service=$!
+  xcrun simctl uninstall "$u" "$id"; xcrun simctl install "$u" "$signs"
+  TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test-without-building -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testSignIn 2>&1 | tail -60 > "$out/iphone-signin-build.txt"
+  xcrun simctl spawn "$u" log show --last 5m --style compact --predicate 'process == "App"' 2> /dev/null | grep -aE "⚡|rror|CAP|Kanbo|ATS|Keychain" | tail -200 > "$out/iphone-log-signin.txt"
+  kill $service; cat "$out/iphone-signin-service.txt"; grep -E "error|passed|failed" "$out/iphone-signin-build.txt" | tail -6
+fi
 for p in "$out"/iphone-touch-*.png; do sips -Z 1500 "$p" > /dev/null 2>&1; done
 grep -E "error|TEST|passed|failed" "$out/iphone-touch-build.txt" | tail -12
 xcrun simctl shutdown "$u"

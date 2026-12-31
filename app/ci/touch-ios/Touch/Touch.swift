@@ -4,12 +4,12 @@ import XCTest
 final class Touch: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "uk.co.kanbo.app")
     let out = ProcessInfo.processInfo.environment["OUT"] ?? NSTemporaryDirectory()
-    var said: [String] = []
+    var said: [String] = [], log = "/iphone-touch.txt"
     let start = Date()
 
     func say(_ what: String) {
         said.append(String(format: "%6.1f s  ", Date().timeIntervalSince(start)) + what)
-        try? (said.joined(separator: "\n") + "\n").write(toFile: out + "/iphone-touch.txt", atomically: true, encoding: .utf8)
+        try? (said.joined(separator: "\n") + "\n").write(toFile: out + log, atomically: true, encoding: .utf8)
     }
     func photo(_ name: String) {
         let picture = XCUIScreen.main.screenshot()
@@ -39,6 +39,28 @@ final class Touch: XCTestCase {
     }
     func type(_ words: String) { app.typeText(words); sleep(1); say("type \"\(words)\"  ->  \(see())") }
 
+    /// Signs in as a person does: the phone's own window, the pretend Google page in it (app/ci/pretend.mjs), and back into Kanbo.
+    /// Then the app is closed and opened again, and signed out of.
+    func testSignIn() {
+        continueAfterFailure = true
+        log = "/iphone-signin.txt"
+        app.launch()
+        _ = thing("Continue with Google").waitForExistence(timeout: 60); sleep(1); say("opened  ->  \(see())"); photo("in-1-first")
+        tap("Continue with Google", wait: 1)
+        // the phone asks first whether Kanbo may use that address to sign in
+        let go = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Continue"]
+        if go.waitForExistence(timeout: 15) { photo("in-2-asks"); go.tap(); say("the phone asked, and Continue was pressed") } else { say("the phone didn't ask  |  \(see())") }
+        sleep(5); photo("in-3-window")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()   // the whole page in the window is its button
+        let welcome = thing("Skip for now")
+        say("back in Kanbo: \(welcome.waitForExistence(timeout: 30))"); sleep(2); say("signed in  ->  \(see())"); photo("in-4-signed-in")
+        app.terminate(); app.launch()
+        say("closed and opened again, still signed in: \(welcome.waitForExistence(timeout: 30))  ->  \(see())"); photo("in-5-again")
+        tap("Skip for now"); tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-6-out")
+        app.terminate(); app.launch()
+        say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")
+    }
+
     func testKanbo() {
         continueAfterFailure = true
         app.launchEnvironment["KANBO_SWIPE_LOG"] = out + "/iphone-swipe.txt"
@@ -53,7 +75,7 @@ final class Touch: XCTestCase {
         swipeBack(); photo("9-after")
         tap("CRM", wait: 4); photo("10-crm"); tap("Open menu"); tap("Companies", wait: 3); photo("11-companies")
         tap("Gantry Works", wait: 3); photo("12-company")
-        tap("Note", wait: 3); photo("13-note"); if app.keyboards.count > 0 { type("They open in spring"); photo("13-note-typed") }
+        tap("Add a note", wait: 3); photo("13-note"); if app.keyboards.count > 0 { type("They open in spring"); photo("13-note-typed") }
         swipeBack(); photo("14-after-note"); swipeBack(); photo("15-back")
         tap("CRM"); tap("Search"); if app.keyboards.count > 0 { type("harbour") }; photo("16-search"); swipeBack()
         tap("Today", wait: 3); app.swipeUp(); sleep(1); photo("17-down")
