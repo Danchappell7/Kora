@@ -892,6 +892,8 @@ describe("TaskDetail — comments without a connection", () => {
   const spies: { mockRestore: () => void }[] = [];
   const spy = <T extends { mockRestore: () => void }>(x: T): T => { spies.push(x); return x; };
   afterEach(() => { spies.splice(0).forEach((x) => x.mockRestore()); });
+  /** (the thread is in order of time: two made in the same moment would be in either) */
+  const EARLIER = new Date(Date.now() - 3600_000).toISOString();
   const mine = (over: Partial<Comment> = {}): Comment => ({ id: "c-1", taskId: "t1", authorId: "u1", authorName: "Me", body: "On my way", createdAt: new Date().toISOString(), ...over });
 
   it("one that waits says so, can only be thrown away, and is a comment like any other once it's sent", async () => {
@@ -940,7 +942,7 @@ describe("TaskDetail — comments without a connection", () => {
     spy(vi.spyOn(store, "waitingComments")).mockImplementation(() => waiting);
     spy(vi.spyOn(offlineQueue, "subscribe")).mockImplementation((fn) => { tell = () => fn(0); return () => {}; });
     spy(vi.spyOn(store, "dropWaitingComment")).mockImplementation(() => { waiting = []; tell(); return true; });
-    const list = spy(vi.spyOn(store, "listComments")).mockResolvedValue([mine({ id: "c-0", body: "Read before" })]);
+    const list = spy(vi.spyOn(store, "listComments")).mockResolvedValue([mine({ id: "c-0", body: "Read before", createdAt: EARLIER })]);
     vi.spyOn(window, "confirm").mockReturnValue(true);
     await setup();
     fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[1]);
@@ -961,7 +963,7 @@ describe("TaskDetail — comments without a connection", () => {
     expect(screen.queryByText("On my way")).toBeNull();
     expect(del).toHaveBeenCalledWith("c-1");
     expect(props.onPatch).toHaveBeenLastCalledWith("t1", { comments: 2 }); // (it was counted as it arrived)
-    await act(async () => { answer([mine(), mine({ id: "c-0", body: "Read before" })]); });
+    await act(async () => { answer([mine(), mine({ id: "c-0", body: "Read before", createdAt: EARLIER })]); });
     expect([screen.queryByText("On my way"), screen.getByText("Read before").textContent]).toEqual([null, "Read before"]);
   });
 
