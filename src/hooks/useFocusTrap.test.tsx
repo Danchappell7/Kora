@@ -95,6 +95,24 @@ describe("useFocusTrap", () => {
     expect(document.activeElement).toBe(screen.getByText("Inside"));
   });
 
+  it("on a phone, opens without the focus in a field, which would bring up the keyboard over it, unless that field asks for it", () => {
+    const before = window.matchMedia;
+    const layout = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return (this as HTMLElement).parentElement; } });
+    const phone = (is: boolean) => { window.matchMedia = ((q: string) => ({ matches: is && q === "(pointer: coarse)", media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia; };
+    function Ask({ asks }: { asks?: boolean }) {
+      const ref = useFocusTrap<HTMLDivElement>(true, () => {});
+      return <div ref={ref} role="dialog" aria-label="Name it"><input aria-label="Name" data-autofocus={asks ? "" : undefined} /><button>Save</button></div>;
+    }
+    try {
+      phone(false);
+      const mouse = render(<Ask />); expect(document.activeElement).toBe(screen.getByLabelText("Name")); mouse.unmount();
+      phone(true);
+      const touch = render(<Ask />); expect(document.activeElement).toBe(screen.getByRole("dialog")); touch.unmount();
+      render(<Ask asks />); expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+    } finally { window.matchMedia = before; Object.defineProperty(HTMLElement.prototype, "offsetParent", layout); }
+  });
+
   it("pulls focus back when it escapes to the page behind", () => {
     render(<Harness onEsc={() => {}} autofocus />);
     const name = screen.getByLabelText("Name");

@@ -88,6 +88,18 @@ describe("WelcomeModal", () => {
     expect(screen.getByRole("button", { name: /Continue/ })).toBeDisabled();
   });
 
+  it("on a phone, brings up the keyboard only for a name that's still to be typed", () => {
+    const before = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)", media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      const known = render(<WelcomeModal open canSkip initialFirst="Sam" onClose={() => {}} onSaveProfile={vi.fn(async () => {})} />);
+      expect(screen.getByLabelText("First name")).not.toHaveFocus(); expect(screen.getByRole("dialog")).toHaveFocus();
+      known.unmount();
+      render(<WelcomeModal open onClose={() => {}} onSaveProfile={vi.fn(async () => {})} />);
+      expect(screen.getByLabelText("First name")).toHaveFocus();
+    } finally { window.matchMedia = before; }
+  });
+
   it("lets Escape close once a name exists", () => {
     const onClose = vi.fn();
     render(<WelcomeModal open canSkip initialFirst="Sam" onClose={onClose} onSaveProfile={vi.fn(async () => {})} />);

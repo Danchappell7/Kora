@@ -18,6 +18,7 @@ import { useState, useEffect, useRef } from "react";
 import { KanboLogo, Button } from "./primitives";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { declineTour, startTour } from "../lib/onboarding";
+import { byTouch } from "../lib/touch";
 import { FIRST_RUN_CSS, PlaceList, TourHandover } from "./OnboardingModal";
 import type { IconName } from "../data/types";
 
@@ -95,6 +96,8 @@ export function WelcomeModal({ open, onClose, onSaveProfile, name, initialFirst,
   const missing = !!error && !firstName.trim();
   // a second step follows the name: the rhythm (no tour) or the hand-over (offerTour)
   const twoSteps = !tourAvailable || offerTour;
+  // on a phone the keyboard comes up only for a name that's still to be typed: with one there, it's a look and a press
+  const typing = !initialFirst?.trim() || !byTouch();
 
   const saveName = async () => {
     const f = firstName.trim(), l = lastName.trim();
@@ -133,7 +136,7 @@ export function WelcomeModal({ open, onClose, onSaveProfile, name, initialFirst,
                 <div className="konb-field">
                   <label htmlFor="kanbo-onb-first">First name</label>
                   {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
-                  <input ref={firstRef} id="kanbo-onb-first" className="konb-input" autoFocus data-autofocus value={firstName}
+                  <input ref={firstRef} id="kanbo-onb-first" className="konb-input" autoFocus={typing} data-autofocus={typing || undefined} value={firstName}
                     onChange={(e) => { edited.current = true; setFirstName(e.target.value); if (error) setError(null); }}
                     placeholder="First name" autoComplete="given-name" aria-invalid={missing || undefined} aria-describedby={error ? "kanbo-onb-error" : undefined} />
                 </div>
