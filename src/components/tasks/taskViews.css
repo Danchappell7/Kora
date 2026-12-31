@@ -452,7 +452,7 @@
   .ktv-row .ktv-cluster { grid-column: 2; margin-left: 0; gap: 10px; justify-content: flex-start; min-width: 0; }
   .ktv-row .ktv-meta { display: none; }
   .ktv-row .ktv-proj { width: auto; max-width: 45%; }
-  .ktv-row .ktv-due { min-width: 0; order: -1; }
+  .ktv-row .ktv-due { flex: none; min-width: 0; order: -1; } /* (short of room, the project's name gives way) */
   .ktv-row .ktv-due:empty, .ktv-row .ktv-due:has(.kdate[data-empty="true"]) { display: none; }
   .ktv-row .ktv-avatar { margin-left: auto; }
   .ktv-row .ktv-trig:is([data-hidden="true"], [data-quiet="true"]):not([aria-expanded="true"]) { display: none; }
