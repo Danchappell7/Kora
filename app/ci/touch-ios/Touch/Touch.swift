@@ -55,7 +55,7 @@ final class Touch: XCTestCase {
     func after(_ words: String) -> String {
         let lines = app.webViews.firstMatch.debugDescription.components(separatedBy: "\n")
         guard let at = lines.lastIndex(where: { $0.contains(words) }) else { return "-" }
-        return lines[(at + 1)..<min(at + 7, lines.count)].map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " | ")
+        return lines[at..<min(at + 7, lines.count)].map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " | ")
     }
     /// The CRM from what was kept on the phone: from when it is, and how much of a table or a company is there.
     func crm() -> String { [says("This is how it was") ? "it says from when it is" : "no line", says("Harbour & Vale") ? "the company" : "NO COMPANY", says("Tom Okoro") ? "a name from it" : "no name", says("Discovery call") ? "its next meeting" : "no meeting"].joined(separator: ", ") }

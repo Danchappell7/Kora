@@ -255,6 +255,8 @@ export function startNative(): void {
   // the bar at the bottom gives way to the keyboard (native.css)
   hear("Keyboard", "keyboardWillShow", () => { page.dataset.keyboard = ""; });
   hear("Keyboard", "keyboardWillHide", () => { delete page.dataset.keyboard; });
+  // (put away while Kanbo is out of sight, Android doesn't say so: the bar would stay away until the next time)
+  document.addEventListener("visibilitychange", () => { if (document.hidden && platform() === "android") delete page.dataset.keyboard; });
 
   hear("SystemBars", "statusTap", toTop);
 

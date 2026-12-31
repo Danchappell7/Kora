@@ -234,6 +234,13 @@ describe("in the app", () => {
         } finally { vi.useRealTimers(); }
       });
     });
+    it("Android puts the keyboard away while Kanbo is out of sight and says nothing: the bar at the bottom is there again all the same", () => {
+      inApp("android"); startNative(); heard.get("Keyboard.keyboardWillShow")!({});
+      document.dispatchEvent(new Event("visibilitychange")); expect(document.documentElement.dataset.keyboard).toBe("");   // (still in sight)
+      const out = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange")); out.mockRestore();
+      expect(document.documentElement.dataset.keyboard).toBeUndefined();
+    });
     it("a link from another app goes to its place; the keyboard is written on the page", () => {
       inApp(); startNative(); const go = vi.fn(); onArrive(go);
       heard.get("App.appUrlOpen")!({ url: `${APP_FRONT}/tasks` }); heard.get("App.appUrlOpen")!({}); expect(go.mock.calls).toEqual([["/tasks"]]);
