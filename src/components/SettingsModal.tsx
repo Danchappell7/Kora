@@ -818,7 +818,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
                 {/* due reminders come from the daily job (email, and push below once it's on), never in-app
                     (0054: project updates have an Inbox switch: posted updates and replies) */}
                 <td>{r.key === "due"
-                  ? <span className="kset-na"><span aria-hidden="true">–</span><span className="sr-only">Not available in the app</span></span>
+                  ? <span className="kset-na"><span aria-hidden="true">–</span><span className="sr-only">Not kept in the Inbox</span></span>
                   : <PrefCheck checked={prefOn(r.key)} onChange={() => togglePref(r.key)} label={`${r.label} in-app`} disabled={!onSaveNotifyPrefs} />}</td>
                 <td><PrefCheck checked={prefOn(`${r.key}_email`)} onChange={() => togglePref(`${r.key}_email`)} label={`${r.label} email`} disabled={!onSaveNotifyPrefs} /></td>
               </tr>
