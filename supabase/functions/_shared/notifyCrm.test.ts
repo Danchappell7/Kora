@@ -13,7 +13,7 @@ const APP = "https://k.test";
 describe("what it says", () => {
   it("one reads as itself, escaped, with a way in and a way to switch it off", () => {
     const m = composeCrm([n({ title: "<b>Maya</b> mentioned you", body: "see <script>" })], APP);
-    expect(m.push).toEqual({ title: "<b>Maya</b> mentioned you", body: "see <script>", url: `/crm/tasks?ws=${W}`, tag: "crm-n1" });
+    expect(m.push).toEqual({ title: "<b>Maya</b> mentioned you", body: "see <script>", phoneBody: "Open the CRM to see it.", url: `/crm/tasks?ws=${W}`, tag: "crm-n1" });
     expect(m.email!.html).not.toMatch(/<script>|<b>Maya/);
     expect(m.email!.html).toContain(`${APP}/crm/tasks?ws=${W}`);
     expect(m.email!.text).toContain("Kanbo › Settings › Notifications");

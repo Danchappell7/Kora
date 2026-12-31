@@ -43,7 +43,8 @@ import {
   NOTIFY_BUNDLE_WINDOW_SEC, planDelivery, resolveNotifyPrefs, type DeliveryPlan, type NotifyChannel, type NotifyKind, type ResolvedNotifyPrefs,
 } from "./notifyTiming.ts";
 import { ABOUT_MAX_PROJECTS, composeBundle, dueEmail, type Composed, type NoticePayload, type UpdateAbout } from "./notifyCompose.ts";
-import { dueDigestPush, pushToUser, type PushMessage, type VapidKeys } from "./webpush.ts";
+import type { PushSenders } from "./phonepush.ts";
+import { dueDigestPush, pushToUser, type PushMessage } from "./webpush.ts";
 import { sendEmail } from "./email.ts";
 import { REPLY_HEADERS, REPLYABLE_KINDS, replyAddressFor, withReplyNote } from "./emailReply.ts";
 import { AccessLookupFailed } from "./projectAccess.ts";
@@ -216,6 +217,9 @@ export interface DrainDeps {
   /** the CRM's notices (ids) this person may still be told about, with their words (0062) — throws when it can't tell.
    *  Without it none of them is sent: there'd be nothing to check them by */
   crmNotices?(userId: string, ids: string[]): Promise<CrmNotice[]>;
+  /** a reminder at a task's own time (dueAt.ts): is it still open and still theirs, and still due then (`at`; null: "In 1 Hour",
+   *  which only asks the first two)? Throws when it can't tell. Without it none of them is sent */
+  stillDue?(userId: string, taskId: string, at: string | null): Promise<boolean>;
   /** throws when it can't tell */
   snoozedUntil(userId: string, taskId: string): Promise<Date | null>;
   send(userId: string, channel: NotifyChannel, msg: Composed): Promise<SendOutcome>;
@@ -244,6 +248,9 @@ export function composeGroup(rows: readonly QueueRow[], appUrl: string): Compose
 }
 
 function composeGroupBody(rows: readonly QueueRow[], appUrl: string): Composed {
+  // (of a task's own reminders, the newest says it all)
+  const timed = rows.filter(dueTimeOf);
+  if (timed.length) return { push: timed[timed.length - 1].payload.push as PushMessage | undefined, ttl: REMINDER_LIFE_MS / 1000 };
   if (rows.length === 1) {
     const p = (rows[0].payload ?? {}) as Partial<NoticePayload>;
     if (p.due) {
@@ -271,6 +278,15 @@ export function updateAboutOf(payload: unknown): UpdateAbout | null {
     out[k] = a[k] as string;
   }
   return out;
+}
+
+/** a reminder at a task's own time isn't sent later than this */
+export const REMINDER_LIFE_MS = 3_600_000;
+/** Is this row one of those, for which time (null: "In 1 Hour"), and from when does its hour count? */
+function dueTimeOf(r: QueueRow): { at: string | null; since: number } | null {
+  const p = (r.payload ?? {}) as Partial<NoticePayload>, made = Date.parse(r.created_at);
+  if (r.kind !== "due" || !r.task_id) return null;
+  return typeof p.at === "string" ? { at: p.at, since: made } : p.again === true ? { at: null, since: made + REMINDER_LIFE_MS } : null;
 }
 
 const groupKey = (r: QueueRow) => `${r.user_id}\u0000${r.channel}\u0000${r.bundle_key}`;
@@ -353,6 +369,20 @@ export async function drainQueue(d: DrainDeps): Promise<DrainReport> {
           if (!about || !(await memo(seesUpdate, `${userId}:${JSON.stringify(about)}`, () => check(userId, about)))) { drop.push(r); continue; }
         }
         if (r.kind === "digest") { keep.push(r); continue; }
+        const timed = dueTimeOf(r);
+        if (timed) {
+          // late is no use: an hour after its moment (quiet hours, sends that failed) it's the morning list's
+          const end = timed.since + REMINDER_LIFE_MS;
+          if (now.getTime() > end || !who.prefs.channel("due", channel) || !d.stillDue || !(await d.stillDue(userId, r.task_id!, timed.at))) { drop.push(r); continue; }
+          if (timed.at === null) { keep.push(r); continue; }   // they asked for this one an hour ago
+          const quiet = await memo(snoozed, `${userId}:${r.task_id}`, () => d.snoozedUntil(userId, r.task_id!));
+          // (`asks`: the daily digest is about what others do, not about their own three o'clock)
+          const plan = planDelivery({ kind: "due", channel, now, prefs: who.prefs, snoozedUntil: quiet, asks: true });
+          if (plan.action === "send") keep.push(r);
+          else if (plan.action === "hold" && plan.until.getTime() <= end) (hold.get(plan.until.getTime()) ?? hold.set(plan.until.getTime(), []).get(plan.until.getTime())!).push(r);
+          else drop.push(r);
+          continue;
+        }
         const until = r.task_id ? await memo(snoozed, `${userId}:${r.task_id}`, () => d.snoozedUntil(userId, r.task_id!)) : null;
         // it's due now: only the person's switches, snoozes, digest choice and quiet hours can still stop it
         const plan = planDelivery({ kind: r.kind, channel, now, prefs: who.prefs, snoozedUntil: until });
@@ -539,7 +569,7 @@ export function replanHeld(rows: readonly HeldRow[], prefs: ResolvedNotifyPrefs,
   const out: { id: number; until: Date }[] = [];
   const soon = now.getTime() + WINDOW_MS;
   for (const r of rows) {
-    if (r.sent_at || r.claimed_at || r.last_error || r.kind === "digest") continue;
+    if (r.sent_at || r.claimed_at || r.last_error || r.kind === "digest" || r.bundle_key?.startsWith("due_at:")) continue;   // ("In 1 Hour" is in an hour)
     const at = Date.parse(r.deliver_after);
     if (!Number.isFinite(at) || at <= soon) continue;
     const plan = planDelivery({ kind: isCrmRow(r) ? "crm" : r.kind, channel: r.channel, now, prefs });
@@ -572,13 +602,13 @@ export async function rescheduleHeld(db: ServiceDb, userId: string, prefs: Resol
   return moved;
 }
 
-export interface SenderEnv { resendKey?: string | null; from?: string | null; vapid: VapidKeys | null }
+export interface SenderEnv { resendKey?: string | null; from?: string | null; senders: PushSenders | null }
 
 /** Send one composed message to one person on one channel (with a Reply-To when it may have one: see composeGroup). */
 export async function sendComposed(db: ServiceDb, userId: string, channel: NotifyChannel, msg: ComposedNotice, env: SenderEnv): Promise<SendOutcome> {
   if (channel === "push") {
-    if (!env.vapid || !msg.push) return "nothing";
-    const r = await pushToUser(db, userId, msg.push, env.vapid, { ttl: 12 * 3600 });
+    if (!env.senders || !msg.push) return "nothing";
+    const r = await pushToUser(db, userId, msg.push, env.senders, { ttl: msg.ttl ?? 12 * 3600, ...(msg.ttl ? { urgency: "high" as const } : {}) });
     return r.sent > 0 ? "sent" : r.failed > 0 || r.readFailed ? "failed" : "nothing";
   }
   if (!env.resendKey || !msg.email) return "nothing";
@@ -675,6 +705,11 @@ export function supabaseDrainDeps(db: ServiceDb, env: SenderEnv & { appUrl: stri
         if (Array.isArray(later) && later.length) return false;
       }
       return true;
+    },
+    async stillDue(userId, taskId, at) {
+      const { data: t, error } = await db.from("tasks").select("status,due_date,due_time,assignee_id,archived_at").eq("id", taskId).maybeSingle();
+      if (error) throw new LookupFailed("task", error);
+      return !!t && !t.archived_at && t.status !== "done" && String(t.assignee_id) === userId && (at === null || `${t.due_date}T${t.due_time}` === at);
     },
     visibleTasks: (userId, taskIds) => checked("project access", () => access.visibleTaskIds(userId, taskIds)),
     crmNotices: (userId, ids) => crmNoticesOut(db, userId, { ids }),

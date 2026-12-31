@@ -25,7 +25,7 @@ describe("lone notices", () => {
 describe("bundles", () => {
   it("one kind: '3 comments on Launch deck from Sana and Theo', the push replacing the task's last one", () => {
     const c = composeBundle([row("comment", "Sana Rao", "1"), row("comment", "Theo Vance", "2"), row("comment", "Sana Rao", "3")], "https://www.kanbo.co.uk");
-    expect(c.push).toEqual({ title: "3 comments on Launch deck", body: "From Sana and Theo", url: `/?task=${T}`, tag: `task-${T}`, kind: "comment" });
+    expect(c.push).toEqual({ title: "3 comments on Launch deck", body: "From Sana and Theo", url: `/?task=${T}`, tag: `task-${T}`, kind: "comment", task: T, buttons: "talk" });
     expect(c.email?.subject).toBe("3 comments on Launch deck from Sana and Theo");
     expect(c.email?.html).toContain(`href="https://www.kanbo.co.uk/?task=${T}"`);
     expect(c.email?.text).toContain("Theo Vance commented");
@@ -72,7 +72,10 @@ describe("what the notify function answers", () => {
     expect(kudos).toContain("return json({ ok: true });");
     expect(kudos).not.toMatch(/\bsent\b,|\bpushed\b/);
     expect(src).not.toMatch(/outcomes/);
-    expect(src).toContain("return await sideDrain(supa, env, json({ ok: true }));");
+    expect(src).toContain("return res.told ? await sideDrain(supa, env, json({ ok: true })) : json(res.body, res.status);");
+    // (and why nobody was told says nothing of anybody either)
+    const told = readFileSync("supabase/functions/_shared/taskNotices.ts", "utf8");
+    expect([...told.matchAll(/none\("([^"]+)"\)/g)].map((m) => m[1])).toEqual(["archived", "no recent comment"]); expect(told).toContain("export type TaskNoticeResult = { told: true } | ");
   });
 });
 
@@ -147,7 +150,7 @@ describe("the daily digest", () => {
 describe("kudos notices (0048: notify { kind: 'kudos' })", () => {
   it("push: who, the emoji, the task and the note, opening the task", () => {
     expect(kudosPush("Theo Vance", "👏", "Great work", "Launch deck", "t-1")).toEqual({
-      title: "Theo Vance sent you 👏", body: "For Launch deck: “Great work”", url: "/?task=t-1", tag: "kudos-t-1", kind: "kudos",
+      title: "Theo Vance sent you 👏", body: "For Launch deck: “Great work”", phoneBody: "For Launch deck", url: "/?task=t-1", tag: "kudos-t-1", kind: "kudos", task: "t-1",
     });
     expect(kudosPush("", "🙌", null, "", "t-2")).toMatchObject({ title: "Someone sent you 🙌", body: "For a task" });
   });

@@ -53,9 +53,16 @@
 // still be in the workspace. Prefs "update_email" / "update_push"; quiet
 // hours and bundling apply. (_shared/updateNotices decides who and when.)
 //
-// { kind: "test", endpoint? } sends Settings' test notification to the
-// caller's own device(s): 200 { ok, sent } · 409 { reason: "no_subscription" }
+// { kind: "test", endpoint? | device? } sends Settings' test notification to
+// the caller's own device(s), or to that one browser or phone (a row of
+// app_devices, 0065): 200 { ok, sent } · 409 { reason: "no_subscription" }
 // · 429 { reason: "rate_limited" } · 503 { reason: "unconfigured" }.
+//
+// { kind: "push_status" }: which ways to a device are set up, true or false
+// each: { ok, web, ios, iosSandbox, android }. For the phone app's Settings.
+//
+// Who hears of an assignment, a mention or a comment, and in what words, is
+// _shared/taskNotices.ts: the phone's own door (device) tells them the same.
 //
 // { kind: "approval", approvalId } (0047): after the caller asks for approval
 // or decides. Who hears what comes from the approval row alone
@@ -102,22 +109,19 @@
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hit, KEY_PREFIX } from "../_shared/limits.ts";
-import {
-  assignmentEventKey, isAllowedPushEndpoint, PUSH_EVENT_WINDOW_SEC, pushOnceKeys, pushToUser, taskEventPush, TEST_PUSH,
-  vapidFromEnv, type AssigneeEvent, type PushMessage, type VapidKeys,
-} from "../_shared/webpush.ts";
+import { sendersFromEnv, type PushSenders } from "../_shared/phonepush.ts";
+import { isAllowedPushEndpoint, pushToUser, TEST_PUSH, type PushMessage } from "../_shared/webpush.ts";
 import {
   APPROVAL_EVENT_WINDOW_SEC, approvalEmail, approvalNoticeText, approvalPush, planApprovalNotice, type ApprovalRow, type ReviewerRow,
 } from "../_shared/approvalNotify.ts";
-import { eventEmail, kudosEmail, kudosPush, noticeLine, postedLine, updateAskEmail, updateAskPush, updatePostedEmail, updatePostedPush } from "../_shared/notifyCompose.ts";
+import { kudosEmail, kudosPush, noticeLine, postedLine, updateAskEmail, updateAskPush, updatePostedEmail, updatePostedPush } from "../_shared/notifyCompose.ts";
 import {
   DEFAULT_RECIPIENT, deliverNotice, drainQueue, readRecipient, readSnoozedUntil, rescheduleHeld, supabaseDrainDeps, supabaseQueueStore,
-  type Notice, type SendOutcome,
 } from "../_shared/notifyQueue.ts";
 import { ASK_FRESH_MS, askOwnerVerdict, askVerdict, POSTED_FRESH_MS, postedRecipients, postedVerdict, type AskRow, type PostedRow, type UpdateProjectRow } from "../_shared/updateNotices.ts";
 import { noticeAccess } from "../_shared/notifyCrm.ts";
 import { projectNoticeGate, taskNoticeGate } from "../_shared/notifyAccess.ts";
-import { noticeRequestBody, replyAddressFor } from "../_shared/emailReply.ts";
+import { MAX_RECIPIENTS, NOTICE_LIMIT, sendMail, sendTaskNotice, type NoticeEnv as Env } from "../_shared/taskNotices.ts";
 
 const EVENT_KINDS = new Set(["assigned", "mention", "comment"]);
 
@@ -127,20 +131,12 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_RECIPIENTS = 25;
 /** what each event call drains on the side */
 const SIDE_DRAIN = 25;
 
-interface TaskRow {
-  id: string; title: string | null; user_id: string; workspace_id: string | null; project_id: string | null; assignee_id: string | null;
-  followers: string[] | null; collaborators: string[] | null; archived_at: string | null; created_at: string | null;
-}
 /** the task an approval or kudos is on */
 interface NoticeTaskRow { id: string; title: string | null; archived_at: string | null; workspace_id: string | null; project_id: string | null }
-/** roles that may change tasks (0041 can_write); guests are read-only */
-const WRITERS = new Set(["owner", "admin", "member"]);
 
-interface Env { resendKey: string | undefined; from: string; appUrl: string; vapid: VapidKeys | null }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -153,21 +149,22 @@ Deno.serve(async (req) => {
       from: Deno.env.get("REMINDER_FROM") ?? "Kanbo <onboarding@resend.dev>",
       appUrl: (Deno.env.get("APP_URL") ?? "").replace(/\/+$/, ""),
       // push is optional: null (skipped quietly) until the VAPID secrets are set
-      vapid: vapidFromEnv((k) => Deno.env.get(k)),
+      senders: sendersFromEnv((k) => Deno.env.get(k)),
     };
 
     const body = await req.json().catch(() => ({}));
     const kind = String(body?.kind ?? "");
     const supa = createClient(url, serviceKey);
     if (kind === "drain") return await drain(supa, req, serviceKey, env, body);
-    if (kind === "test") return await testPush(supa, req, body, env.vapid);
+    if (kind === "test") return await testPush(supa, req, body, env.senders);
+    if (kind === "push_status") return await pushStatus(supa, req, env.senders);
     if (kind === "replan") return await replan(supa, req, env);
     if (kind === "approval") return await sideDrain(supa, env, await approvalNotice(supa, req, body, env));
     if (kind === "kudos") return await sideDrain(supa, env, await kudosNotice(supa, req, body, env));
     if (kind === "update_ask") return await sideDrain(supa, env, await updateAskNotice(supa, req, body, env));
     if (kind === "status_update") return await sideDrain(supa, env, await statusUpdateNotice(supa, req, body, env));
 
-    if (!env.resendKey && !env.vapid) return json({ error: "no RESEND_API_KEY" }, 400);
+    if (!env.resendKey && !env.senders) return json({ error: "no RESEND_API_KEY" }, 400);
     const taskId = String(body?.taskId ?? "");
     if (!EVENT_KINDS.has(kind)) return json({ error: "bad kind" }, 400);
     if (!UUID.test(taskId)) return json({ error: "bad taskId" }, 400);
@@ -177,131 +174,13 @@ Deno.serve(async (req) => {
     const actor = await signedInActor(supa, req);
     if (actor instanceof Response) return actor;
     const { actorId, who, ap } = actor;
-    const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, { windowSec: 600, max: 150 });
+    const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, NOTICE_LIMIT);
     if (!volume.allowed) return json({ error: "too many notifications — slow down", retryAfter: volume.retryAfter }, 429);
     const actorName = `${ap?.first_name ?? ""} ${ap?.last_name ?? ""}`.trim() || who?.user?.email || "Someone";
 
-    // the task — title/recipients come from here, never from the request
-    const { data: t } = await supa.from("tasks")
-      .select("id,title,user_id,workspace_id,project_id,assignee_id,followers,collaborators,archived_at,created_at")
-      .eq("id", taskId).maybeSingle<TaskRow>();
-    if (!t) return json({ error: "task not found" }, 404);
-    if (t.archived_at) return json({ ok: true, sent: 0, note: "archived" });
-
-    // who can see this task: its creator (personal) or active workspace members
-    const members = new Set<string>();
-    let actorRole = "none";
-    if (t.workspace_id) {
-      const { data: ms } = await supa.from("workspace_members").select("user_id,role")
-        .eq("workspace_id", t.workspace_id).eq("status", "active");
-      for (const m of ms ?? []) {
-        if (!m.user_id) continue;
-        members.add(m.user_id);
-        if (m.user_id === actorId) actorRole = String(m.role ?? "none");
-      }
-      const { data: ws } = await supa.from("workspaces").select("owner_id").eq("id", t.workspace_id).maybeSingle();
-      if (ws?.owner_id) { members.add(ws.owner_id); if (ws.owner_id === actorId) actorRole = "owner"; }
-    } else {
-      members.add(t.user_id);
-      if (t.user_id === actorId) actorRole = "owner";
-    }
-    if (!members.has(actorId)) return json({ error: "not allowed" }, 403);
-    // only someone who can change tasks can have assigned one (guests can still comment)
-    if (ev === "assigned" && !WRITERS.has(actorRole)) return json({ error: "not allowed" }, 403);
-    // Project access (0058): they must be able to see this task (and edit it, to have assigned it)
-    const access = noticeAccess(supa);
-    const seen = await taskNoticeGate(access, { actorId, task: t, recipients: [], needsEdit: ev === "assigned", notFound: "task not found" });
-    if (!seen.ok) return json(seen.body, seen.status);
-
-    // recipients by event, from the database
-    let recips: string[] = [];
-    // the event this call is about: push needs proof (null → no push); email falls back to a 10-minute key
-    let eventKey: string | null = null;
-    let pushTo: Set<string> | null = null;
-    if (ev === "assigned") {
-      // email: the app fires this alongside the save, so the row may not show
-      // the new assignee yet — accept the named assignee too (still members-only below)
-      const named = Array.isArray(body?.recipientIds) ? body.recipientIds.slice(0, 3).map(String) : [];
-      recips = [t.assignee_id ?? "", ...named];
-      // push: only the assignee the database has, and only if it shows this
-      // person just made that assignment
-      if (t.assignee_id) {
-        const since = new Date(Date.now() - PUSH_EVENT_WINDOW_SEC * 1000).toISOString();
-        const { data: evs } = await supa.from("task_events").select("id,actor_id,new_value,created_at")
-          .eq("task_id", taskId).eq("field", "assignee").eq("actor_id", actorId).gte("created_at", since)
-          .order("created_at", { ascending: false }).limit(5);
-        eventKey = assignmentEventKey(t, (evs ?? []) as AssigneeEvent[], actorId);
-        pushTo = new Set([String(t.assignee_id)]);
-      }
-    } else {
-      // the actor's most recent comment on this task (the one that triggered this)
-      const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const { data: c } = await supa.from("comments").select("id,mentions,created_at")
-        .eq("task_id", taskId).eq("user_id", actorId).gte("created_at", since)
-        .order("created_at", { ascending: false }).limit(1).maybeSingle();
-      const mentioned = ((c?.mentions as string[] | null) ?? []).map(String);
-      if (!c) return json({ ok: true, sent: 0, note: "no recent comment" });
-      if (c.id) eventKey = `c:${c.id}`;
-      if (ev === "mention") {
-        recips = mentioned;
-      } else {
-        // creator, assignee, collaborators, followers — minus anyone who already
-        // gets the (more specific) mention email for this same comment
-        recips = [t.user_id, t.assignee_id ?? "", ...(t.collaborators ?? []), ...(t.followers ?? [])]
-          .filter((id) => !mentioned.includes(id));
-      }
-    }
-    recips = [...new Set(recips.map(String))]
-      .filter((id) => UUID.test(id) && id !== actorId && members.has(id))
-      .slice(0, MAX_RECIPIENTS);
-    // ...and only people who can see it are told (a project may be Members only or Private)
-    const told = await taskNoticeGate(access, { actorId, task: t, recipients: recips, callerChecked: true, notFound: "task not found" });
-    if (!told.ok) return json(told.body, told.status);
-    recips = told.recipients;
-
-    const title = oneLine(t.title || "a task");
-    const path = `/?task=${encodeURIComponent(taskId)}`;
-    const link = env.appUrl ? `${env.appUrl}${path}` : "";
-    const push = env.vapid && eventKey ? taskEventPush(ev, actorName, t.title || "", taskId) : null;
-    const mail = env.resendKey ? eventEmail(ev, actorName, t.title || "", link) : null;
-    const line = noticeLine(ev, actorName);
-    // without the queue (0048 not run): the old guard — once per recipient per event, at most once a minute per task and kind
-    const pushOnce = (id: string) => async () => {
-      for (const k of pushOnceKeys(id, taskId, ev, eventKey!)) {
-        if (!(await hit(supa, `${KEY_PREFIX}${k.key}`, { windowSec: k.windowSec })).allowed) return false;
-      }
-      return true;
-    };
-    const store = supabaseQueueStore(supa);
-    const base = { kind: ev, bundleKey: `task:${taskId}`, taskId, actorId, actorName, title } as const;
-    for (const id of recips) {
-      // can't read the profile right now: the defaults, as before (a fresh event is never lost to it)
-      const person = await readRecipient(supa, id).catch(() => DEFAULT_RECIPIENT);
-      if (!person) continue;   // suspended, not approved, or gone
-      const snoozedUntil = await readSnoozedUntil(supa, id, taskId).catch(() => null);
-      const now = new Date();
-      // push: every device they switched on — when the event is proven and this person may get it
-      if (push && env.vapid && (!pushTo || pushTo.has(id))) {
-        const vapid = env.vapid;
-        const n: Notice = { ...base, userId: id, channel: "push", eventKey: `${ev}:${eventKey}`, payload: { v: 1, line, url: path, push } };
-        await deliverNotice(n, {
-          store, now, prefs: person.prefs, snoozedUntil,
-          send: async ({ recorded }) => {
-            const res = await pushToUser(supa, id, push, vapid, recorded ? {} : { allow: pushOnce(id) });
-            return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
-          },
-        });
-      }
-      if (!mail) continue; // push-only set-up: no email
-      const emailKey = eventKey ?? `a:${taskId}:${id}:${Math.floor(Date.now() / 600_000)}`;
-      const n: Notice = { ...base, userId: id, channel: "email", eventKey: `${ev}:${emailKey}`, payload: { v: 1, line, url: path, email: mail } };
-      await deliverNotice(n, {
-        store, now, prefs: person.prefs, snoozedUntil,
-        send: () => sendMail(supa, env, id, mail.subject, mail.html, taskId),
-      });
-    }
+    const res = await sendTaskNotice(supa, env, { actorId, actorName, ev, taskId, recipientIds: body?.recipientIds });
     // (nothing about who got it: whoever blocked them doesn't, and that isn't theirs to know: 0064)
-    return await sideDrain(supa, env, json({ ok: true }));
+    return res.told ? await sideDrain(supa, env, json({ ok: true })) : json(res.body, res.status);
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500);
   }
@@ -309,25 +188,6 @@ Deno.serve(async (req) => {
 
 // deno-lint-ignore no-explicit-any
 type Supa = any;
-
-/** Resend, for one person (their address from auth, never from the request). With a task (assigned,
- *  mention, comment, approval) it may carry a Reply-To so the person can answer by email (0060): only
- *  when 0060 is in, switched on, and they can comment; otherwise the request is exactly as before. */
-async function sendMail(supa: Supa, env: Env, userId: string, subject: string, html: string, taskId?: string): Promise<SendOutcome> {
-  if (!env.resendKey) return "nothing";
-  const { data: u } = await supa.auth.admin.getUserById(userId);
-  const email = u?.user?.email;
-  if (!email) return "nothing";
-  const replyTo = taskId ? await replyAddressFor(supa, userId, taskId) : null;
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.resendKey}`, "Content-Type": "application/json" },
-    body: noticeRequestBody(env.from, email, subject, html, replyTo),
-  });
-  if (res.ok) return "sent";
-  console.error("resend", res.status, await res.text().catch(() => ""));
-  return "failed";
-}
 
 /** After an event: send a few held notices that are due (the schedule does the rest). */
 async function sideDrain(supa: Supa, env: Env, res: Response): Promise<Response> {
@@ -366,7 +226,7 @@ async function replan(supa: Supa, req: Request, env: Env): Promise<Response> {
     return json({ error: "couldn't check held notifications — they'll still arrive", reason: "unavailable" }, 503);
   }
   const res = json({ ok: true, moved });
-  return moved > 0 && (env.resendKey || env.vapid) ? await sideDrain(supa, env, res) : res;
+  return moved > 0 && (env.resendKey || env.senders) ? await sideDrain(supa, env, res) : res;
 }
 
 /** The caller: a real, signed-in, active account (else the error response). */
@@ -380,17 +240,26 @@ async function signedInActor(supa: Supa, req: Request) {
   return { actorId, who, ap };
 }
 
-/** Settings › Notifications › "Send a test notification": to the caller's own
- *  device(s) only (this one when the app names its endpoint). Never held: it's a test. */
-async function testPush(supa: Supa, req: Request, body: Record<string, unknown>, vapid: VapidKeys | null): Promise<Response> {
+/** What notices can go through on this server, for Settings in the app: a switch that can't do anything isn't offered. Yes or no, nothing else. */
+async function pushStatus(supa: Supa, req: Request, senders: PushSenders | null): Promise<Response> {
   const actor = await signedInActor(supa, req);
   if (actor instanceof Response) return actor;
-  if (!vapid) return json({ error: "push notifications aren't set up", reason: "unconfigured" }, 503);
+  return json({ ok: true, web: !!senders?.vapid, ios: !!senders?.apns?.production, iosSandbox: !!senders?.apns?.sandbox, android: !!senders?.fcm });
+}
+
+/** Settings › Notifications › "Send a test notification": to the caller's own
+ *  device(s) only (this one when it names itself: a browser by its endpoint, a
+ *  phone by its row, 0065). Never held: it's a test. */
+async function testPush(supa: Supa, req: Request, body: Record<string, unknown>, senders: PushSenders | null): Promise<Response> {
+  const actor = await signedInActor(supa, req);
+  if (actor instanceof Response) return actor;
+  if (!senders) return json({ error: "push notifications aren't set up", reason: "unconfigured" }, 503);
   const limit = await hit(supa, `${KEY_PREFIX}push-test:${actor.actorId}`, { windowSec: 600, max: 5 });
   if (!limit.allowed) return json({ error: "too many test notifications", reason: "rate_limited", retryAfter: limit.retryAfter }, 429);
   const endpoint = typeof body?.endpoint === "string" ? body.endpoint : undefined;
   if (endpoint !== undefined && !isAllowedPushEndpoint(endpoint)) return json({ error: "bad endpoint", reason: "no_subscription" }, 409);
-  const r = await pushToUser(supa, actor.actorId, TEST_PUSH, vapid, { endpoint, ttl: 300, urgency: "high" });
+  const device = body?.device === undefined ? undefined : String(body.device);
+  const r = await pushToUser(supa, actor.actorId, TEST_PUSH, senders, { endpoint, device, ttl: 300, urgency: "high" });
   if (r.total === 0 || r.total === r.pruned) return json({ error: "this device isn't subscribed", reason: "no_subscription" }, 409);
   if (r.sent === 0) return json({ error: "the push service didn't accept it", reason: "push_failed" }, 502);
   return json({ ok: true, sent: r.sent });
@@ -413,13 +282,13 @@ async function teamRoles(supa: Supa, workspaceId: string): Promise<Map<string, s
 
 /** kind "approval": email + push for a request or a decision the caller just made (0047). */
 async function approvalNotice(supa: Supa, req: Request, body: Record<string, unknown>, env: Env): Promise<Response> {
-  if (!env.resendKey && !env.vapid) return json({ error: "no RESEND_API_KEY" }, 400);
+  if (!env.resendKey && !env.senders) return json({ error: "no RESEND_API_KEY" }, 400);
   const approvalId = String(body?.approvalId ?? "");
   if (!UUID.test(approvalId)) return json({ error: "bad approvalId" }, 400);
   const actor = await signedInActor(supa, req);
   if (actor instanceof Response) return actor;
   const { actorId, who, ap } = actor;
-  const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, { windowSec: 600, max: 150 });
+  const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, NOTICE_LIMIT);
   if (!volume.allowed) return json({ error: "too many notifications — slow down", retryAfter: volume.retryAfter }, 429);
   const actorName = `${ap?.first_name ?? ""} ${ap?.last_name ?? ""}`.trim() || who?.user?.email || "Someone";
 
@@ -456,7 +325,7 @@ async function approvalNotice(supa: Supa, req: Request, body: Record<string, unk
   const path = `/?task=${encodeURIComponent(t.id)}`;
   const link = env.appUrl ? `${env.appUrl}${path}` : "";
   const mail = approvalEmail(plan, actorName, taskTitle, link);
-  const push: PushMessage | null = env.vapid ? approvalPush(plan, actorName, taskTitle, t.id, a.id) : null;
+  const push: PushMessage | null = env.senders ? approvalPush(plan, actorName, taskTitle, t.id, a.id) : null;
   const text = approvalNoticeText(plan, actorName, taskTitle);
   const line = `${oneLine(actorName).slice(0, 60) || "Someone"} ${text.lead.replace(/ (on|for)$/, "")}`.trim();
   const store = supabaseQueueStore(supa);
@@ -470,12 +339,12 @@ async function approvalNotice(supa: Supa, req: Request, body: Record<string, unk
     if (!once.allowed) continue;
     const snoozedUntil = await readSnoozedUntil(supa, id, t.id).catch(() => null);
     const now = new Date();
-    if (push && env.vapid) {
-      const vapid = env.vapid;
+    if (push && env.senders) {
+      const senders = env.senders;
       const r = await deliverNotice({ ...base, userId: id, channel: "push", eventKey: `approval:${plan.eventKey}`, payload: { v: 1, line, url: path, push } }, {
         store, now, prefs: person.prefs, snoozedUntil,
         send: async () => {
-          const res = await pushToUser(supa, id, push, vapid);
+          const res = await pushToUser(supa, id, push, senders);
           return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
         },
       });
@@ -498,13 +367,13 @@ const KUDOS_FRESH_MS = 10 * 60 * 1000;
  *  the kudos row (give_kudos made it, with its rules); only its giver may ask, once per kudos; the recipient's
  *  kudos prefs, quiet hours, digest, snoozes and bundling apply as for any notice. */
 async function kudosNotice(supa: Supa, req: Request, body: Record<string, unknown>, env: Env): Promise<Response> {
-  if (!env.resendKey && !env.vapid) return json({ error: "no RESEND_API_KEY" }, 400);
+  if (!env.resendKey && !env.senders) return json({ error: "no RESEND_API_KEY" }, 400);
   const kudosId = String(body?.kudosId ?? "");
   if (!UUID.test(kudosId)) return json({ error: "bad kudosId" }, 400);
   const actor = await signedInActor(supa, req);
   if (actor instanceof Response) return actor;
   const { actorId, who, ap } = actor;
-  const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, { windowSec: 600, max: 150 });
+  const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, NOTICE_LIMIT);
   if (!volume.allowed) return json({ error: "too many notifications — slow down", retryAfter: volume.retryAfter }, 429);
   const { data: k } = (await supa.from("kudos").select("id,task_id,workspace_id,from_user,to_user,emoji,note,created_at")
     .eq("id", kudosId).maybeSingle()) as { data: { id: string; task_id: string; workspace_id: string; from_user: string; to_user: string; emoji: string; note: string | null; created_at: string } | null };
@@ -535,13 +404,13 @@ async function kudosNotice(supa: Supa, req: Request, body: Record<string, unknow
   const base = { kind: "kudos", bundleKey: `task:${t.id}`, taskId: t.id, actorId, actorName, title: oneLine(taskTitle || "a task") } as const;
   const snoozedUntil = await readSnoozedUntil(supa, id, t.id).catch(() => null);
   const now = new Date();
-  if (env.vapid) {
-    const vapid = env.vapid;
+  if (env.senders) {
+    const senders = env.senders;
     const push = kudosPush(actorName, k.emoji, k.note, taskTitle, t.id);
     await deliverNotice({ ...base, userId: id, channel: "push", eventKey: `kudos:${k.id}`, payload: { v: 1, line, url: path, push } }, {
       store, now, prefs: person.prefs, snoozedUntil,
       send: async () => {
-        const res = await pushToUser(supa, id, push, vapid);
+        const res = await pushToUser(supa, id, push, senders);
         return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
       },
     });
@@ -561,13 +430,13 @@ async function kudosNotice(supa: Supa, req: Request, body: Record<string, unknow
  *  the project and be in its workspace, and not as a guest (_shared/updateNotices). The owner's "update" prefs, quiet
  *  hours, digest and bundling apply. */
 async function updateAskNotice(supa: Supa, req: Request, body: Record<string, unknown>, env: Env): Promise<Response> {
-  if (!env.resendKey && !env.vapid) return json({ error: "no RESEND_API_KEY" }, 400);
+  if (!env.resendKey && !env.senders) return json({ error: "no RESEND_API_KEY" }, 400);
   const askId = String(body?.askId ?? "");
   if (!UUID.test(askId)) return json({ error: "bad askId" }, 400);
   const actor = await signedInActor(supa, req);
   if (actor instanceof Response) return actor;
   const { actorId, who, ap } = actor;
-  const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, { windowSec: 600, max: 150 });
+  const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, NOTICE_LIMIT);
   if (!volume.allowed) return json({ error: "too many notifications — slow down", retryAfter: volume.retryAfter }, 429);
   const { data: a } = (await supa.from("update_asks").select("id,project_id,workspace_id,asked_by,owner_id,created_at")
     .eq("id", askId).maybeSingle()) as { data: AskRow | null };
@@ -600,13 +469,13 @@ async function updateAskNotice(supa: Supa, req: Request, body: Record<string, un
   const about = { projects: [p.id], askId: a.id };
   const now = new Date();
   let sent = 0, pushed = 0;
-  if (env.vapid) {
-    const vapid = env.vapid;
+  if (env.senders) {
+    const senders = env.senders;
     const push = updateAskPush(actorName, name, p.id);
     const r = await deliverNotice({ ...base, userId: id, channel: "push", eventKey: `update_ask:${a.id}`, payload: { v: 1, line, url: path, push, about } }, {
       store, now, prefs: person.prefs,
       send: async () => {
-        const res = await pushToUser(supa, id, push, vapid);
+        const res = await pushToUser(supa, id, push, senders);
         return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
       },
     });
@@ -629,13 +498,13 @@ async function updateAskNotice(supa: Supa, req: Request, body: Record<string, un
  *  update; every recipient must still be in the workspace (_shared/updateNotices). Their "update" prefs, quiet hours,
  *  digest and bundling apply. */
 async function statusUpdateNotice(supa: Supa, req: Request, body: Record<string, unknown>, env: Env): Promise<Response> {
-  if (!env.resendKey && !env.vapid) return json({ error: "no RESEND_API_KEY" }, 400);
+  if (!env.resendKey && !env.senders) return json({ error: "no RESEND_API_KEY" }, 400);
   const updateId = String(body?.updateId ?? "");
   if (!UUID.test(updateId)) return json({ error: "bad updateId" }, 400);
   const actor = await signedInActor(supa, req);
   if (actor instanceof Response) return actor;
   const { actorId, who, ap } = actor;
-  const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, { windowSec: 600, max: 150 });
+  const volume = await hit(supa, `${KEY_PREFIX}notify:${actorId}`, NOTICE_LIMIT);
   if (!volume.allowed) return json({ error: "too many notifications — slow down", retryAfter: volume.retryAfter }, 429);
   const { data: u } = (await supa.from("status_updates").select("id,project_id,workspace_id,author_id,summary,status,sections,ask_user_ids,created_at")
     .eq("id", updateId).maybeSingle()) as { data: (PostedRow & { summary: string; status: string; sections: Record<string, unknown> | null }) | null };
@@ -671,13 +540,13 @@ async function statusUpdateNotice(supa: Supa, req: Request, body: Record<string,
     if (!person) continue;
     const line = postedLine(posted, true);
     const now = new Date();
-    if (env.vapid) {
-      const vapid = env.vapid;
+    if (env.senders) {
+      const senders = env.senders;
       const push = updatePostedPush(posted);
       const r = await deliverNotice({ ...base, userId: id, channel: "push", eventKey: `status_update:${u.id}`, payload: { v: 1, line, url: path, push, about } }, {
         store, now, prefs: person.prefs,
         send: async () => {
-          const res = await pushToUser(supa, id, push, vapid);
+          const res = await pushToUser(supa, id, push, senders);
           return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
         },
       });

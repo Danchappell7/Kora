@@ -168,6 +168,18 @@ export async function dueTasksTheySee(access: ProjectAccess, userId: string, ids
 
 /** An archived project, as the due list and the digest read it (with the service role): where it is. */
 export interface ArchivedProject { workspaceId: string | null; owner: string | null }
+/** projects among these tasks' that are archived, with where each is (inArchivedProject says which task is in one) */
+// deno-lint-ignore no-explicit-any
+export async function archivedProjectIds(db: { from(table: string): any }, tasks: readonly { project_id: string | null }[]): Promise<Map<string, ArchivedProject>> {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const ids = [...new Set(tasks.map((t) => t.project_id).filter((p): p is string => !!p && uuid.test(p)))];
+  const out = new Map<string, ArchivedProject>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db.from("projects").select("id,workspace_id,user_id").in("id", ids.slice(i, i + 200)).not("archived_at", "is", null);
+    for (const p of data ?? []) out.set(p.id, { workspaceId: p.workspace_id ?? null, owner: p.user_id ?? null });
+  }
+  return out;
+}
 /**
  * Is a task on `person`'s due list in an archived project (left off the list, as the app hides it)? A
  * project counts only where the task really is in it: a team task's own workspace's, or, for a Personal

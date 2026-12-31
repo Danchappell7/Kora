@@ -10,6 +10,7 @@ import {
   MAX_PAYLOAD_BYTES, pushDueDigest, pushToUser, safePushPath, sendWebPush, taskEventPush, TEST_PUSH, vapidAuthHeader, vapidFromEnv,
   vapidKeysMatch, VAPID_MAX_TTL_SEC, type PushMessage, type VapidKeys,
 } from "./webpush.ts";
+import type { PushSenders } from "./phonepush.ts";
 
 const B = (s: string) => Buffer.from(b64urlDecode(s));
 
@@ -216,8 +217,9 @@ describe("messages", () => {
 
   it("task events name who did what, and link to the task", () => {
     expect(taskEventPush("assigned", "Ana Lima", "Write the brief", "t-1")).toEqual({
-      title: "Ana Lima assigned you a task", body: "Write the brief", url: "/?task=t-1", tag: "task-t-1", kind: "assigned",
+      title: "Ana Lima assigned you a task", body: "Write the brief", url: "/?task=t-1", tag: "task-t-1", kind: "assigned", task: "t-1", buttons: "given",
     });
+    expect(taskEventPush("comment", "Ben", "Brief", "t-1", "c-9")).toMatchObject({ task: "t-1", comment: "c-9", buttons: "talk" });
     expect(taskEventPush("mention", "", "  ", "t 2")).toMatchObject({ title: "Someone mentioned you", body: "A task", url: "/?task=t%202" });
     expect(taskEventPush("comment", "Ben", "Fix\nthe\tform", "t-3").title).toBe("Ben commented");
     expect(taskEventPush("comment", "Ben", "Fix\nthe\tform", "t-3").body).toBe("Fix the form");
@@ -328,6 +330,9 @@ describe("sendWebPush", () => {
   });
 });
 
+/** only browsers set up */
+const web = (vapid: VapidKeys): PushSenders => ({ vapid, apns: null, fcm: null });
+
 describe("pushToUser", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -348,7 +353,7 @@ describe("pushToUser", () => {
       return new Response("", { status: s.endsWith("/ok") ? 201 : s.endsWith("/gone") ? 410 : 503 });
     }) as unknown as typeof globalThis.fetch;
     const now = Date.UTC(2026, 9, 4, 8, 0);
-    const r = await pushToUser(db, "u1", TEST_PUSH, v, { fetch, now });
+    const r = await pushToUser(db, "u1", TEST_PUSH, web(v), { fetch, now });
     expect(r).toEqual({ total: 4, sent: 1, failed: 1, pruned: 2 });
     expect(db.rows.map((x) => x.id).sort()).toEqual(["1", "3", "5"]);
     expect(db.rows.find((x) => x.id === "1")?.last_ok_at).toBe(new Date(now).toISOString());
@@ -364,7 +369,7 @@ describe("pushToUser", () => {
       { id: "2", user_id: "u1", ...browserSub("https://fcm.googleapis.com/fcm/send/b") },
     ];
     const fetch = vi.fn(async () => new Response("", { status: 201 })) as unknown as typeof globalThis.fetch;
-    const r = await pushToUser(db, "u1", TEST_PUSH, v, { fetch, endpoint: "https://fcm.googleapis.com/fcm/send/b" });
+    const r = await pushToUser(db, "u1", TEST_PUSH, web(v), { fetch, endpoint: "https://fcm.googleapis.com/fcm/send/b" });
     expect(r).toEqual({ total: 1, sent: 1, failed: 0, pruned: 0 });
   });
 
@@ -373,14 +378,14 @@ describe("pushToUser", () => {
     const fetch = vi.fn(async () => new Response("", { status: 201 })) as unknown as typeof globalThis.fetch;
     const none = new FakeDb();
     const allowNone = vi.fn(async () => true);
-    expect(await pushToUser(none, "u1", TEST_PUSH, v, { fetch, allow: allowNone })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0 });
+    expect(await pushToUser(none, "u1", TEST_PUSH, web(v), { fetch, allow: allowNone })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0 });
     expect(allowNone).not.toHaveBeenCalled(); // no device: no de-duplication write either
     const db = new FakeDb();
     db.rows = [{ id: "1", user_id: "u1", ...browserSub("https://fcm.googleapis.com/fcm/send/a") }];
-    expect(await pushToUser(db, "u1", TEST_PUSH, v, { fetch, allow: async () => false })).toEqual({ total: 1, sent: 0, failed: 0, pruned: 0, skipped: true });
-    expect(await pushToUser(db, "u1", TEST_PUSH, v, { fetch, allow: async () => { throw new Error("db down"); } })).toMatchObject({ sent: 0, skipped: true });
+    expect(await pushToUser(db, "u1", TEST_PUSH, web(v), { fetch, allow: async () => false })).toEqual({ total: 1, sent: 0, failed: 0, pruned: 0, skipped: true });
+    expect(await pushToUser(db, "u1", TEST_PUSH, web(v), { fetch, allow: async () => { throw new Error("db down"); } })).toMatchObject({ sent: 0, skipped: true });
     expect(fetch).not.toHaveBeenCalled();
-    expect(await pushToUser(db, "u1", TEST_PUSH, v, { fetch, allow: async () => true })).toEqual({ total: 1, sent: 1, failed: 0, pruned: 0 });
+    expect(await pushToUser(db, "u1", TEST_PUSH, web(v), { fetch, allow: async () => true })).toEqual({ total: 1, sent: 1, failed: 0, pruned: 0 });
   });
 
   it("says so when the devices couldn't be read (so a queued notice is tried again, not marked sent)", async () => {
@@ -389,7 +394,7 @@ describe("pushToUser", () => {
     const fetch = vi.fn() as unknown as typeof globalThis.fetch;
     const db = new FakeDb();
     db.broken = true;
-    expect(await pushToUser(db, "u1", TEST_PUSH, v, { fetch })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0, readFailed: true });
+    expect(await pushToUser(db, "u1", TEST_PUSH, web(v), { fetch })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0, readFailed: true });
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -399,10 +404,10 @@ describe("pushToUser", () => {
     const fetch = vi.fn() as unknown as typeof globalThis.fetch;
     const missing = new FakeDb();
     missing.missing = true;
-    expect(await pushToUser(missing, "u1", TEST_PUSH, v, { fetch })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0 });
+    expect(await pushToUser(missing, "u1", TEST_PUSH, web(v), { fetch })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0 });
     const db = new FakeDb();
     db.rows = [{ id: "1", user_id: "u1", ...browserSub("https://fcm.googleapis.com/fcm/send/a") }];
-    expect(await pushToUser(db, "u1", TEST_PUSH, { ...v, privateKey: vapidKeys().privateKey }, { fetch })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0 });
+    expect(await pushToUser(db, "u1", TEST_PUSH, web({ ...v, privateKey: vapidKeys().privateKey }), { fetch })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0 });
     expect(fetch).not.toHaveBeenCalled();
     expect(db.rows).toHaveLength(1);
     expect(warn).toHaveBeenCalled();
@@ -428,7 +433,7 @@ describe("pushDueDigest (daily-reminders' morning push)", () => {
     expect(db.rows.slice(0, db.maxRows).some((r) => r.user_id === "ana" || r.user_id === "bob")).toBe(false);
     const fetch = status(201);
     const out: Record<string, string> = {};
-    for (const user of ["spam", "ana", "bob"]) out[user] = await pushDueDigest(db, user, due, today, v, slot(), { fetch });
+    for (const user of ["spam", "ana", "bob"]) out[user] = await pushDueDigest(db, user, due, today, web(v), slot(), { fetch });
     expect(out).toEqual({ spam: "not-delivered", ana: "sent", bob: "sent" });
     const hosts = (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => new URL(String(c[0])).host);
     expect(hosts.sort()).toEqual(["fcm.googleapis.com", "web.push.apple.com"]); // junk is never contacted
@@ -442,31 +447,31 @@ describe("pushDueDigest (daily-reminders' morning push)", () => {
     const v = vapidKeys();
     const none = new FakeDb();
     const s0 = slot();
-    expect(await pushDueDigest(none, "ana", due, today, v, s0, { fetch: status(201) })).toBe("no-device");
+    expect(await pushDueDigest(none, "ana", due, today, web(v), s0, { fetch: status(201) })).toBe("no-device");
     expect(s0.claim).not.toHaveBeenCalled(); // no device: no write at all
 
     const db = new FakeDb();
     db.rows = [{ id: "1", user_id: "ana", ...browserSub("https://fcm.googleapis.com/fcm/send/a") }];
     const never = status(201);
     const s1 = slot(false);
-    expect(await pushDueDigest(db, "ana", due, today, v, s1, { fetch: never })).toBe("already");
+    expect(await pushDueDigest(db, "ana", due, today, web(v), s1, { fetch: never })).toBe("already");
     expect(never).not.toHaveBeenCalled();
     expect(s1.unclaim).not.toHaveBeenCalled();
 
     const s2 = slot();
-    expect(await pushDueDigest(db, "ana", due, today, v, s2, { fetch: status(503) })).toBe("not-delivered");
+    expect(await pushDueDigest(db, "ana", due, today, web(v), s2, { fetch: status(503) })).toBe("not-delivered");
     expect(s2.claim).toHaveBeenCalledTimes(1);
     expect(s2.unclaim).toHaveBeenCalledTimes(1); // a re-run today may try again
 
     const s3 = slot();
     const ok = vi.fn(async (_u: string | URL | Request, _i?: RequestInit) => new Response("", { status: 201 }));
-    expect(await pushDueDigest(db, "ana", due, today, v, s3, { fetch: ok as unknown as typeof globalThis.fetch })).toBe("sent");
+    expect(await pushDueDigest(db, "ana", due, today, web(v), s3, { fetch: ok as unknown as typeof globalThis.fetch })).toBe("sent");
     expect(s3.unclaim).not.toHaveBeenCalled();
     expect((ok.mock.calls[0][1]?.headers as Record<string, string>).TTL).toBe(String(12 * 3600));
 
     db.failUpdate = true; // delivered, then the database fell over
     const s4 = slot();
-    expect(await pushDueDigest(db, "ana", due, today, v, s4, { fetch: status(201) })).toBe("not-delivered");
+    expect(await pushDueDigest(db, "ana", due, today, web(v), s4, { fetch: status(201) })).toBe("not-delivered");
     expect(s4.unclaim).toHaveBeenCalledTimes(1);
   });
 });

@@ -27,6 +27,9 @@
 //     per person. Up to 200 a run, started within 40 seconds (the scheduler
 //     waits 55); what it doesn't reach goes straight back for the next run.
 //     Its claim outlasts any run, so a slow one is never sent twice.
+//     Before that it puts in the queue what's due at this very moment: a task
+//     with a time of day rings at that time (0065, _shared/dueAt.ts). If that
+//     goes wrong, what's held is sent all the same.
 //
 // Project access (0058): this runs with the service role, so it checks the
 // projects itself. A due list and a digest name only tasks the person can
@@ -61,7 +64,8 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hit, KEY_PREFIX, release, sweep } from "../_shared/limits.ts";
-import { dueDigestPush, pushDueDigest, pushToUser, vapidFromEnv, type VapidKeys } from "../_shared/webpush.ts";
+import { sendersFromEnv, type PushSenders } from "../_shared/phonepush.ts";
+import { dueDigestPush, pushDueDigest, pushToUser } from "../_shared/webpush.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { addDays, digestDue, digestMoment, digestParts, localParts, NOTIFY_KINDS, resolveNotifyPrefs, type NotifyKind } from "../_shared/notifyTiming.ts";
 import { digestEmail, digestThreads, dueEmail, filterDigestItems, type DigestItem, type DigestUpdate, type DueTask } from "../_shared/notifyCompose.ts";
@@ -69,7 +73,8 @@ import { digestUpdates, emptyRhythmReport, ownerPrefs, remindOwner, updateOwners
 import { deliverNotice, drainQueue, supabaseDrainDeps, supabaseQueueStore, type SendOutcome } from "../_shared/notifyQueue.ts";
 import { AccessLookupFailed } from "../_shared/projectAccess.ts";
 import { crmNoticesOut, crmNotSaid, noticeAccess, type CrmNotice } from "../_shared/notifyCrm.ts";
-import { digestItemProjects, dueTasksTheySee, inArchivedProject, projectsTheySee, scopeKey, type ArchivedProject, type DigestScope } from "../_shared/notifyAccess.ts";
+import { archivedProjectIds, digestItemProjects, dueTasksTheySee, inArchivedProject, projectsTheySee, scopeKey, type DigestScope } from "../_shared/notifyAccess.ts";
+import { queueDueAt } from "../_shared/dueAt.ts";
 import { emailHousekeepingDaily } from "../_shared/emailReply.ts";
 
 interface TaskRow {
@@ -84,7 +89,7 @@ const HELD_DUE_TASKS = 25;
 const DRAIN_LIMIT = 200;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface Env { resendKey: string | undefined; from: string; appUrl: string; tz: string; vapid: VapidKeys | null }
+interface Env { resendKey: string | undefined; from: string; appUrl: string; tz: string; senders: PushSenders | null }
 
 Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -96,7 +101,7 @@ Deno.serve(async (req) => {
     appUrl: (Deno.env.get("APP_URL") ?? "").replace(/\/+$/, ""),
     tz: Deno.env.get("REMINDER_TZ") ?? "Europe/London",
     // push is optional: null (skipped quietly) until the VAPID secrets are set
-    vapid: vapidFromEnv((k) => Deno.env.get(k)),
+    senders: sendersFromEnv((k) => Deno.env.get(k)),
   };
 
   // ---- scheduler-only ----
@@ -104,13 +109,20 @@ Deno.serve(async (req) => {
   const secret = req.headers.get("x-cron-secret") ?? "";
   const authed = (!!serviceKey && safeEq(bearer, serviceKey)) || (!!cronSecret && safeEq(secret, cronSecret));
   if (!authed) return json({ error: "unauthorized" }, 401);
-  if (!env.resendKey && !env.vapid) return json({ error: "no RESEND_API_KEY" }, 400);
+  if (!env.resendKey && !env.senders) return json({ error: "no RESEND_API_KEY" }, 400);
 
   const body = await req.json().catch(() => ({}));
   const mode = String(body?.mode ?? new URL(req.url).searchParams.get("mode") ?? "due");
   const supa = createClient(url, serviceKey);
   try {
-    if (mode === "drain") return json({ mode, ...(await drainQueue(supabaseDrainDeps(supa, { ...env, limit: DRAIN_LIMIT }))) });
+    if (mode === "drain") {
+      // tasks whose own time has come (0065) go in first, so they leave in this run
+      const timed = env.senders ? await queueDueAt(supa, supabaseQueueStore(supa), new Date()).catch((e) => {
+        console.warn("[drain] due times:", String((e as Error)?.message ?? e));
+        return { queued: 0 };
+      }) : { queued: 0 };
+      return json({ mode, ...(await drainQueue(supabaseDrainDeps(supa, { ...env, limit: DRAIN_LIMIT }))), dueNow: timed.queued });
+    }
     if (mode === "digest") return json({ mode, ...(await digests(supa, env)), rhythm: await rhythm(supa, env) });
     if (mode !== "due") return json({ error: "bad mode" }, 400);
     await emailHousekeepingDaily(supa);   // 0060 (email in Kanbo), once a day; nothing without it
@@ -126,7 +138,7 @@ type Supa = any;
 /* ---------------------------- due (daily) ---------------------------- */
 
 async function dueReminders(supa: Supa, env: Env): Promise<Response> {
-  const { resendKey, from, appUrl, tz, vapid } = env;
+  const { resendKey, from, appUrl, tz, senders } = env;
   // "today" in the team's timezone, not UTC (YYYY-MM-DD)
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
@@ -173,7 +185,7 @@ async function dueReminders(supa: Supa, env: Env): Promise<Response> {
   // person). Devices are then read per person, never in one shared batch: a
   // batch is capped at the API's row limit, so one person with many rows
   // could push everyone after them out of it.
-  let pushOn = !!vapid;
+  let pushOn = !!senders;
   if (pushOn) {
     const { error } = await supa.from("push_subscriptions").select("id").limit(1);
     if (error) { console.warn("[push] subscriptions unavailable:", String(error.message)); pushOn = false; }
@@ -213,16 +225,16 @@ async function dueReminders(supa: Supa, env: Env): Promise<Response> {
     // push: one per person per day, to every device they switched on (their
     // 20 newest). The day's slot is taken only once they have a device, and
     // freed again if nothing reached one, so a re-run today may try again.
-    if (vapid && pushOn) {
+    if (senders && pushOn) {
       const pushKey = `${KEY_PREFIX}digest-push:${userId}:${today}`;
       const r = await deliverNotice({ ...base, channel: "push", payload }, {
         store, now, prefs,
         send: async ({ recorded }): Promise<SendOutcome> => {
           if (recorded) {
-            const res = await pushToUser(supa, userId, dueDigestPush(list, today), vapid, { ttl: 12 * 3600 });
+            const res = await pushToUser(supa, userId, dueDigestPush(list, today), senders, { ttl: 12 * 3600 });
             return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
           }
-          const outcome = await pushDueDigest(supa, userId, list, today, vapid, {
+          const outcome = await pushDueDigest(supa, userId, list, today, senders, {
             claim: async () => (await hit(supa, pushKey, { windowSec: 36 * 3600 })).allowed,
             unclaim: () => release(supa, pushKey),
           });
@@ -264,17 +276,6 @@ async function dueReminders(supa: Supa, env: Env): Promise<Response> {
 /** a task of the CRM's opens in the CRM (its workspace's) */
 const crmMark = (inCrm: ReadonlySet<string>, t: { id: string; workspace_id: string | null }): Pick<DueTask, "crm"> =>
   (t.workspace_id && inCrm.has(t.id.toLowerCase()) ? { crm: t.workspace_id } : {});
-
-/** projects among these tasks' that are archived, with where each is (inArchivedProject says which task is in one) */
-async function archivedProjectIds(supa: Supa, tasks: { project_id: string | null }[]): Promise<Map<string, ArchivedProject>> {
-  const projIds = [...new Set(tasks.map((t) => t.project_id).filter((p): p is string => !!p && UUID.test(p)))];
-  const out = new Map<string, ArchivedProject>();
-  for (let i = 0; i < projIds.length; i += 200) {
-    const { data } = await supa.from("projects").select("id,workspace_id,user_id").in("id", projIds.slice(i, i + 200)).not("archived_at", "is", null);
-    for (const p of data ?? []) out.set(p.id, { workspaceId: p.workspace_id ?? null, owner: p.user_id ?? null });
-  }
-  return out;
-}
 
 /* ---------------------------- the daily digest ---------------------------- */
 
@@ -408,26 +409,26 @@ async function mailDigest(env: Env, email: string, mail: ReturnType<typeof diges
  *  that's theirs (_shared/updateReminders: who's owed one, and the once-a-day claim). */
 async function rhythm(supa: Supa, env: Env) {
   const report = emptyRhythmReport();
-  if (!env.resendKey && !env.vapid) return { ...report, note: "no senders" };
+  if (!env.resendKey && !env.senders) return { ...report, note: "no senders" };
   // before 0053 there are no update days
   const probe = await supa.from("workspaces").select("update_rhythm").limit(1);
   if (probe.error) return { ...report, note: "update days need 0053" };
   const owners = await updateOwners(supa);
-  let pushOn = !!env.vapid;
+  let pushOn = !!env.senders;
   if (pushOn) {
     const { error } = await supa.from("push_subscriptions").select("id").limit(1);
     if (error) pushOn = false;
   }
   // everyone's prefs in one read, so an owner outside their 09:00–18:00 costs nothing more
   const prefs = await ownerPrefs(supa, owners);
-  const vapid = pushOn ? env.vapid : null;
+  const senders = pushOn ? env.senders : null;
   const resendKey = env.resendKey;
   const deps: RemindDeps = {
     db: supa, store: supabaseQueueStore(supa), now: new Date(), appUrl: env.appUrl,
     claim: async (key) => (await hit(supa, key, { windowSec: 36 * 3600 })).allowed,
     release: (key) => release(supa, key),
-    push: vapid ? async (ownerId, push) => {
-      const res = await pushToUser(supa, ownerId, push, vapid, { ttl: 12 * 3600 });
+    push: senders ? async (ownerId, push) => {
+      const res = await pushToUser(supa, ownerId, push, senders, { ttl: 12 * 3600 });
       return res.sent > 0 ? "sent" : res.failed > 0 || res.readFailed ? "failed" : "nothing";
     } : undefined,
     email: resendKey ? async (ownerId, mail): Promise<SendOutcome> => {

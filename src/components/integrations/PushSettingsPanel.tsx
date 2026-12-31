@@ -11,7 +11,7 @@
    Mount (integrator): in SettingsModal's notifications section, under the
    In-app / Email table, with the same notifyPrefs / onSaveNotifyPrefs.
    ============================================================ */
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button, Icon, Pill, Toggle } from "../primitives";
 import { SetGroup, SetNote, SetRow } from "./settingsBits";
 import { useOptionalToast } from "../rituals/shared";
@@ -19,6 +19,8 @@ import {
   deniedMessage, disablePush, enablePush, isPushDemo, isPushOnHere, onPushChange, pushAvailability, pushPrefKey,
   PUSH_KINDS, sendTestPush, unsupportedMessage,
 } from "../../lib/push";
+import { timedReminders } from "../../lib/deviceZone";
+import { dueLeadOf } from "../../../supabase/functions/_shared/notifyTiming.ts";
 import type { NotifyPrefs, PushAvailability } from "../../data/types";
 import "./push.css";
 
@@ -27,6 +29,11 @@ export interface PushSettingsPanelProps {
   /** saves the whole prefs object (SettingsModal's onSaveNotifyPrefs) */
   onSaveNotifyPrefs?: (prefs: NotifyPrefs) => void;
 }
+
+/** how long before a task's own time (0065): notify_prefs.due_at, in minutes; false is never */
+const DUE_AT: { value: string; label: string }[] = [
+  { value: "0", label: "At the time" }, { value: "10", label: "10 minutes before" }, { value: "30", label: "30 minutes before" }, { value: "60", label: "1 hour before" }, { value: "off", label: "Don't remind me" },
+];
 
 type Busy = "check" | "enable" | "disable" | "test" | null;
 interface Msg { tone: "signal" | "ok" | "neutral"; text: string }
@@ -42,6 +49,10 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
   const alive = useRef(true);
   const descId = "kpush-d" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const busyRef = useRef<Busy>("check");
+  // can it remind at a task's own time yet? (the choice shows once it can)
+  const [timed, setTimed] = useState(demo);
+  const offered = demo || avail !== "unconfigured";
+  useEffect(() => { let here = true; if (offered) void timedReminders().then((y) => { if (here) setTimed(y); }); return () => { here = false; }; }, [offered]);
   const setBusyBoth = (b: Busy) => { busyRef.current = b; setBusy(b); };
 
   /** re-read the browser's state (permission, subscription) */
@@ -175,10 +186,27 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
       </SetGroup>
       <SetGroup title="Push me about">
         {PUSH_KINDS.map((k) => (
-          <div key={k.key} className="kset-row">
-            <Toggle checked={prefOn(pushPrefKey(k.key))} onChange={() => togglePref(pushPrefKey(k.key))}
-              label={k.label} description={k.hint} disabled={!onSaveNotifyPrefs} />
-          </div>
+          <Fragment key={k.key}>
+            <div className="kset-row">
+              <Toggle checked={prefOn(pushPrefKey(k.key))} onChange={() => togglePref(pushPrefKey(k.key))}
+                label={k.label} description={k.key === "due" && timed ? "What's due, each morning, and a task with a time when it's time." : k.hint} disabled={!onSaveNotifyPrefs} />
+            </div>
+            {k.key === "due" && timed && prefOn(pushPrefKey("due")) && (
+              <div className="kset-row kpush-sub">
+                <div className="kset-row-text">
+                  <label htmlFor={`${descId}-at`} className="kset-row-label">Tasks with a time</label>
+                  <span id={`${descId}-at-d`} className="kset-row-desc">Not during your quiet hours.</span>
+                </div>
+                <div className="kset-row-ctl">
+                  <select id={`${descId}-at`} className="kset-input kpush-at" aria-describedby={`${descId}-at-d`} disabled={!onSaveNotifyPrefs}
+                    value={String(dueLeadOf(notifyPrefs) ?? "off")}
+                    onChange={(e) => onSaveNotifyPrefs?.({ ...notifyPrefs, due_at: e.target.value === "off" ? false : Number(e.target.value) })}>
+                    {DUE_AT.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
+          </Fragment>
         ))}
       </SetGroup>
       <SetNote>

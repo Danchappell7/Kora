@@ -120,13 +120,13 @@ describe("held notices: which may carry a Reply-To", () => {
       const db = (answer: unknown) => ({ from: () => null, rpc: async () => answer, auth: { admin: { getUserById: async () => ({ data: { user: { email: "a@b.co" } } }) } } });
       const msg = { email: { subject: "S", html: "<p>h</p>", text: "t" }, taskId: T };
       resetReplyLookup();
-      await sendComposed(db({ data: null, error: { code: "PGRST202" } }), U, "email", msg, { resendKey: "k", from: "F", vapid: null });
+      await sendComposed(db({ data: null, error: { code: "PGRST202" } }), U, "email", msg, { resendKey: "k", from: "F", senders: null });
       expect(sent[0]).toBe(JSON.stringify({ from: "F", to: "a@b.co", subject: "S", html: "<p>h</p>", text: "t" }));
       resetReplyLookup();
-      await sendComposed(db({ data: ADDR, error: null }), U, "email", msg, { resendKey: "k", from: "F", vapid: null });
+      await sendComposed(db({ data: ADDR, error: null }), U, "email", msg, { resendKey: "k", from: "F", senders: null });
       const b = JSON.parse(sent[1]);
       expect([b.reply_to, b.headers["Auto-Submitted"], b.text.endsWith(REPLY_NOTE)]).toEqual([ADDR, "auto-generated", true]);
-      await sendComposed(db({ data: ADDR, error: null }), U, "email", { email: msg.email }, { resendKey: "k", from: "F", vapid: null });
+      await sendComposed(db({ data: ADDR, error: null }), U, "email", { email: msg.email }, { resendKey: "k", from: "F", senders: null });
       expect(sent[2]).toBe(sent[0]);
     } finally {
       vi.unstubAllGlobals();

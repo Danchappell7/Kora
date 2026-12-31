@@ -77,7 +77,7 @@ describe("the words", () => {
   });
   it("the push links to the task and collapses per request", () => {
     const m = approvalPush(plan("requested"), "Sana", "Homepage copy", "t 1", "ap1");
-    expect(m).toEqual({ title: "Sana asked for your approval", body: "Homepage copy", url: "/?task=t%201", tag: "approval-ap1", kind: "approval" });
+    expect(m).toEqual({ title: "Sana asked for your approval", body: "Homepage copy", url: "/?task=t%201", tag: "approval-ap1", kind: "approval", task: "t 1" });
     expect(approvalPush(plan("approved", "approved"), "Olive", "", "t", "a").title).toBe("Olive approved it");
     expect(approvalPush(plan("approved", "pending"), "Olive", "", "t", "a").body).toBe("A task");
     expect(JSON.parse(new TextDecoder().decode(encodePushMessage(m))).kind).toBe("approval");
