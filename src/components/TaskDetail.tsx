@@ -1056,8 +1056,8 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     if (!descEditing) { const d = task.description ?? ""; setDesc(d); descBase.current = d; }
   }, [task.description, descEditing]);
 
-  // load the comment thread + change history for this task: as it opens, again when nothing answered (threadOff), and
-  // once a comment that waited for a connection has been sent
+  // load the comment thread + change history for this task: as it opens, again when nothing answered (threadOff; its files
+  // and approvals are asked for again with it), and once a comment that waited for a connection has been sent
   const [threadOff, setThreadOff] = useState(false);
   const [asked, setAsked] = useState(0);
   useEffect(() => {
@@ -1098,13 +1098,13 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     let cancelled = false;
     const load = () => store.listAttachments(taskId)
       .then((fs) => { if (!cancelled) { setFiles([...fs]); filesLoadedAt.current = Date.now(); } })
-      .catch(reportError);
+      .catch((err) => { if (!isNetworkError(err)) reportError(err); });
     load();
     const iv = window.setInterval(load, FILES_REFRESH_MS);
     const onVis = () => { if (document.visibilityState === "visible" && Date.now() - filesLoadedAt.current > 10 * 60 * 1000) load(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { cancelled = true; window.clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
-  }, [taskId]);
+  }, [taskId, asked]);
 
   // an approval asked, decided or cancelled (here or by someone else): its history entry joins the timeline
   useEffect(() => {
@@ -2291,7 +2291,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
           <Suspense fallback={null}>
             <ApprovalPanel task={task} members={approvalPeople} guestIds={approvalGuests} currentUserId={currentUserId} readOnly={readOnly}
               canDecide={canComment} canReview={reviewers}
-              attachments={files} refreshKey={approvalTick} onChange={() => { setApprovalHistoryTick((n) => n + 1); onApprovalsChange?.(); }} />
+              attachments={files} refreshKey={approvalTick + asked} onChange={() => { setApprovalHistoryTick((n) => n + 1); onApprovalsChange?.(); }} />
           </Suspense>
         )}
 
@@ -2389,7 +2389,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                 );
               })}
             </div>
-            {threadOff && <p className="ktd-off">Comments and history will show here once there's a connection.</p>}
+            {threadOff && <p className="ktd-off">Comments, files and history will show here once there's a connection.</p>}
           </section>
         )}
       </div>

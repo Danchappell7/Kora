@@ -64,7 +64,7 @@ export function ApprovalPanel({ task, members, guestIds = [], currentUserId, rea
   const ids = "kapv" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const workspaceId = task.workspaceId ?? getProject(task.projectId)?.workspaceId ?? null;
   const [list, setList] = useState<Approval[] | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "error" | "unavailable">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "error" | "off" | "unavailable">("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
@@ -102,7 +102,10 @@ export function ApprovalPanel({ task, members, guestIds = [], currentUserId, rea
       (l) => { if (live) { setList([...l].sort(newestFirst)); setState("ready"); setLoadError(null); } },
       (e) => {
         if (!live) return;
-        if (approvalFailure(e) === "unavailable") { setState("unavailable"); return; }
+        const why = approvalFailure(e);
+        if (why === "unavailable") { setState("unavailable"); return; }
+        // no signal: the page says so already, and it's asked again once there is one (refreshKey)
+        if (why === "network" && navigator.onLine === false) { setState("off"); return; }
         setState("error"); setLoadError(approvalErrorText(e, "load"));
       },
     );
@@ -116,7 +119,7 @@ export function ApprovalPanel({ task, members, guestIds = [], currentUserId, rea
     (f === "start" ? startRef.current : headRef.current)?.focus({ preventScroll: false });
   });
 
-  if (!workspaceId || state === "unavailable") return null;
+  if (!workspaceId || state === "unavailable" || (state === "off" && !list)) return null;
 
   const all = list ?? [];
   const pending = all.find((a) => a.status === "pending") ?? null;
