@@ -32,6 +32,30 @@ describe("how long ago", () => {
   });
 });
 
+describe("a place", () => {
+  const show = (value: object, compact?: boolean) => {
+    const t = makeTestCrm(), at = t.attr("companies", "primary_location");
+    const record = { id: "r1", objectId: t.object("companies").id, name: "Acme", values: { [at.id]: value } } as unknown as CrmRecord;
+    render(<ValueView col={{ attr: at.id }} row={{ record, entry: null }} compact={compact} />, { wrapper: t.Wrapper });
+    return screen.queryByRole("link", { name: "Open in Maps" })?.getAttribute("href") ?? null;
+  };
+  const acme = { line1: "1 High Street", city: "York", postcode: "YO1 1AA", country: "GB" };
+  it("opens in Maps: Apple's on an iPhone, Google's elsewhere", () => {
+    expect(show(acme)).toBe("https://www.google.com/maps/search/?api=1&query=1%20High%20Street%2C%20York%2C%20YO1%201AA%2C%20United%20Kingdom");
+    expect(screen.getByText(/1 High Street, York/)).toBeInTheDocument();
+    cleanup();
+    const phone = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)");
+    expect(show(acme)).toBe("https://maps.apple.com/?q=1%20High%20Street%2C%20York%2C%20YO1%201AA%2C%20United%20Kingdom");
+    phone.mockRestore();
+  });
+  it("has no way there in a table's cell, or when it's only a country", () => {
+    expect(show(acme, true)).toBeNull();
+    cleanup();
+    expect(show({ country: "GB" })).toBeNull();
+    expect(screen.getByText("United Kingdom")).toBeInTheDocument();
+  });
+});
+
 describe("an email address", () => {
   const show = async (t: TestCrm, cell?: "resting" | "chosen") => {
     const { email, record, to } = await lonely(t);

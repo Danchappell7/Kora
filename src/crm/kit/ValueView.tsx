@@ -1,7 +1,8 @@
 /* ============================================================
    KANBO CRM KIT: how every kind of value reads. In a table cell (compact) it
    is one line, and chips that don't fit become "+n"; in a panel it takes the
-   room it needs. Emails, phones and links act (mail, call, open) and copy.
+   room it needs. Emails, phones and links act (mail, call, open) and copy;
+   a place opens in Maps.
    ============================================================ */
 import { useContext, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import { cellText, columnAttribute, columnInfo, resolve } from "../../../supabase/functions/_shared/crm/filter";
@@ -16,7 +17,7 @@ import { Icon } from "../../components/primitives/Icon";
 import { useToast } from "../../components/Toast";
 import { LinkStop, stop, useClip } from "./base";
 import { MemberChip, OptionPill, RecordAvatar, RecordChip, RelTime, StrengthMeter, dayText, fullTime } from "./atoms";
-import { AnyIcon } from "./glyphs";
+import { AnyIcon, AttrIcon } from "./glyphs";
 import { useOverlaysMaybe } from "./overlay";
 import type { ValueViewProps } from "./types";
 
@@ -139,6 +140,13 @@ function LinkValue({ type, value, chip, compact, recordId }: { type: Linkish; va
   );
 }
 
+/** A place in the maps of whatever they're holding: Apple's on an iPhone or iPad, Google's elsewhere. A country alone is nowhere to go. */
+const mapOf = (l: LocationValue): string | null => {
+  if (!l.line1 && !l.city && !l.postcode) return null;
+  const words = encodeURIComponent(formatLocation(l));
+  return /iPhone|iPad/.test(navigator.userAgent) ? `https://maps.apple.com/?q=${words}` : `https://www.google.com/maps/search/?api=1&query=${words}`;
+};
+
 const strings = (v: Value): string[] => Array.isArray(v) ? v : typeof v === "string" ? [v] : [];
 
 /* ---------------- one value of one type ---------------- */
@@ -185,7 +193,13 @@ export function AttrValue({ type, attr, value, compact, onOpenRecord, since, rec
     case "location": {
       const l = value as LocationValue, flag = flagOf(l.country);
       const text = compact ? [l.city ?? l.region ?? l.line1 ?? l.postcode, countryName(l.country)].filter(Boolean).join(", ") : formatLocation(l);
-      return <span className="kck-text" data-compact={compact || undefined} title={compact ? formatLocation(l) : undefined}>{flag && <span className="kck-flag" aria-hidden="true">{flag}</span>}{text}</span>;
+      const map = compact ? null : mapOf(l);
+      return (
+        <span className="kck-text" data-compact={compact || undefined} title={compact ? formatLocation(l) : undefined}>
+          {flag && <span className="kck-flag" aria-hidden="true">{flag}</span>}{text}
+          {map && <a className="kck-way" href={map} target="_blank" rel="noopener noreferrer" aria-label="Open in Maps" title="Open in Maps" onClick={stop}><AttrIcon type="location" size={14} /></a>}
+        </span>
+      );
     }
     case "id": return <span className="kck-linkv"><span className="kck-mono">{String(value)}</span><CopyButton text={String(value)} what="ID" /></span>;
     default: {
