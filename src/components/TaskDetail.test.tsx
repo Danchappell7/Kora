@@ -325,6 +325,27 @@ describe("TaskDetail — actions", () => {
     expect(props.onDelete).toHaveBeenCalledWith("t1");
   });
 
+  it("in the phone app, its link goes out through the phone's own Share, and is copied if there's none", async () => {
+    const sent: unknown[] = [], write = vi.fn(() => Promise.resolve()); let can = true;
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async (plugin: string, method: string, o: unknown) => { if (plugin === "Share") { if (!can) throw new Error("not implemented"); sent.push([method, o]); } return {}; } };
+    const real = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
+    try {
+      await setup({}, { toasts: true });
+      expect(screen.queryByRole("button", { name: "Copy link to task" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Share link" }));
+      await waitFor(() => expect(sent).toEqual([["share", { title: "Write brief", text: "Write brief", url: "https://www.kanbo.co.uk/?task=t1" }]]));
+      expect(write).not.toHaveBeenCalled();
+      can = false;
+      fireEvent.click(screen.getByRole("button", { name: "Share link" }));
+      await waitFor(() => expect(write).toHaveBeenCalledWith("https://www.kanbo.co.uk/?task=t1"));
+      expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    } finally {
+      delete (window as { Capacitor?: unknown }).Capacitor;
+      if (real) Object.defineProperty(navigator, "clipboard", real); else delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
   it("keeps Duplicate, Archive and Delete under ⋯, and Escape closes only the menu", async () => {
     const onDuplicate = vi.fn(), onArchive = vi.fn();
     const { props } = await setup({ onDuplicate, onArchive, onToggleFollow: vi.fn() });

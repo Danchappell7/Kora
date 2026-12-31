@@ -1601,12 +1601,13 @@ const SETTINGS_CSS = `
   .ksheet-layer.kset-layer { padding: 0; align-items: stretch; }
   .ksheet.kset {
     flex-direction: column; width: 100%; height: 100%; border-radius: 0; box-shadow: none; animation-name: ksheetUp;
-    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: 0;
   }
   .kset-head { height: 52px; padding: 0 8px 0 16px; }
   .kset-head > .kibtn:first-child { margin-left: -8px; }
-  .kset-scroll { padding: 8px 16px 32px; }
-  .kset-foot { padding: 12px 16px; }
+  /* the page runs on under the phone's home bar, as its own apps' do, and ends above it */
+  .kset-scroll { padding: 8px 16px calc(32px + env(safe-area-inset-bottom, 0px)); }
+  .kset-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
   /* the note takes what the buttons leave (two lines if it must); the question gets a line of its own */
   .kset-foot-text { flex: 1 1 0; }
   .kset-foot[data-state="ask"] .kset-foot-text { flex-basis: 100%; }

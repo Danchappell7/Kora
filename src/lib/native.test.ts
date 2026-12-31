@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { __resetNativeForTests, APP_FRONT, arrive, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, signInWindow, SITE, siteOrigin, startNative } from "./native";
+import { __resetNativeForTests, APP_FRONT, arrive, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, shareLink, signInWindow, SITE, siteOrigin, startNative } from "./native";
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
 const g = globalThis as { Capacitor?: unknown };
@@ -191,6 +191,17 @@ describe("in the app", () => {
       inApp("ios", ([, m]) => { if (m === "share") throw new Error("Share canceled"); return m === "getUri" ? { uri: "u" } : {}; });
       await expect(saveFile("", new Blob([]))).resolves.toBeUndefined();
       expect(files().map((c) => c[1])).toEqual(["writeFile", "getUri", "share"]); expect(files()[0][2].path).toBe("out/Kanbo");
+    });
+    it("a link goes to the phone's sheet too: closing it is an answer, a phone that can't is told apart", async () => {
+      inApp("android");
+      expect(await shareLink("Order the sign", `${SITE}/?task=t1`)).toBe(true);
+      expect(files()).toEqual([["Share", "share", { title: "Order the sign", text: "Order the sign", url: "https://www.kanbo.co.uk/?task=t1" }]]);
+      inApp("ios", () => { throw new Error("Share canceled"); });
+      expect(await shareLink("a", "b")).toBe(true);
+      inApp("ios", () => { throw new Error("\"Share\" plugin is not implemented on ios"); });
+      expect(await shareLink("a", "b")).toBe(false);
+      delete g.Capacitor;
+      expect(await shareLink("a", "b")).toBe(false);
     });
     it("a download is caught, though its address is taken back in the same breath", async () => {
       inApp("ios", ([, m]) => (m === "getUri" ? { uri: "u" } : {})); startNative();

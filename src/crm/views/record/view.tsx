@@ -4,7 +4,7 @@
    the body of each tab.
    ============================================================ */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { siteOrigin } from "../../../lib/native";
+import { isNative, shareLink, siteOrigin } from "../../../lib/native";
 import type { Attribute, CrmFile, CrmObject, CrmRecord, Id, RecordPageConfig, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { filterRows, forView, sortRows } from "../../../../supabase/functions/_shared/crm/filter";
 import { formatPhone } from "../../../../supabase/functions/_shared/crm/values";
@@ -136,12 +136,14 @@ export function RecordActions({ record, setup, room, onCustomise, onDeleted, ext
   const rung = () => { if (logs) toast.action(`Called ${clip(record.name) || "them"}?`, "Log the call", run.call, { key: "crm-rang", ms: 30_000 }); };
   const short: Partial<Record<PageAction, string>> = { compose: "Email", note: "Note", task: "Task", call: "Call", list: "List", sequence: "Sequence", workflow: "Workflow" };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(siteOrigin() + crmPath({ page: "record", slug: object.slug, id: record.id })); toast.success("Link copied"); } catch { toast.error("Your browser didn't let us copy. Copy it from the address bar."); }
+    const url = siteOrigin() + crmPath({ page: "record", slug: object.slug, id: record.id });
+    if (isNative() && await shareLink(record.name || object.singular, url)) return;
+    try { await navigator.clipboard.writeText(url); toast.success("Link copied"); } catch { toast.error("Your browser didn't let us copy. Copy it from the address bar."); }
   };
   const report = useReport();
   const items: MenuItem[] = [
     ...under.map((a) => ({ id: a, label: ACTION_INFO[a].label, icon: ACTION_INFO[a].icon, onSelect: run[a] })),
-    { id: "copy", label: "Copy link", icon: "link", divider: under.length > 0, onSelect: () => void copy() },
+    { id: "copy", label: isNative() ? "Share link" : "Copy link", icon: isNative() ? "share" : "link", divider: under.length > 0, onSelect: () => void copy() },
     ...(report ? [{ id: "report", label: `Report ${object.singular.toLowerCase()}`, icon: "flag", onSelect: () => report("crm_record", record.id, { by: record.createdBy, text: record.name }) }] : []),
     ...(enrichable ? [{ id: "enrich", label: "Look up missing details", icon: "refresh", divider: true, onSelect: () => void enrich([record.id]) }] : []),
     ...(searchable ? [{ id: "research", label: "Research on the web", icon: "search", divider: !enrichable, onSelect: () => setSheet("research") }] : []),

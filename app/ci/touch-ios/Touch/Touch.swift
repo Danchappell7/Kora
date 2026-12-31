@@ -69,7 +69,9 @@ final class Touch: XCTestCase {
         // (last its words alone: a choice in a list can be nothing more to XCTest)
         let button = thing(name), other = opener(name), third = starter(name), words = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == %@", name)).firstMatch
         guard button.waitForExistence(timeout: 7) || other.waitForExistence(timeout: 5) || third.waitForExistence(timeout: 2) || words.exists else { say("NOT THERE: \(name)  |  \(see())"); return }
-        (button.exists ? button : other.exists ? other : third.exists ? third : words).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let it = button.exists ? button : other.exists ? other : third.exists ? third : words
+        for _ in 1...6 where it.frame.midY > app.frame.height - 44 { app.swipeUp(velocity: .slow); sleep(1) }   // (what's below the edge is brought up first)
+        it.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(wait); say("tap \(name)  ->  \(see())")
     }
     func swipeBack(hold: TimeInterval = 0.05) {
@@ -196,7 +198,10 @@ final class Touch: XCTestCase {
         other.launch(); sleep(6)
         for i in 1...3 { if let on = ["Continue", "Get Started", "Not Now", "OK"].map({ other.buttons[$0].firstMatch }).first(where: { $0.exists && $0.isHittable }) { photo("in-16-shortcuts-first-\(i)"); on.tap(); sleep(2) } }
         say("the Shortcuts app  ->  \(all())"); photo("in-16-shortcuts")
-        for _ in 1...3 where !part("Add a Task").exists { if part("Kanbo").exists { part("Kanbo").tap() } else { other.swipeUp() }; sleep(2) }
+        // (it opens on the person's own ones; what apps bring is a page back, at the end)
+        let back = other.buttons["Library"].firstMatch; if back.exists, back.isHittable { back.tap(); sleep(3) }
+        photo("in-16-shortcuts-library"); say("its first page  ->  \(all())")
+        for _ in 1...6 where !part("Add a Task").exists { if part("Kanbo").exists, part("Kanbo").isHittable { part("Kanbo").tap() } else { other.swipeUp() }; sleep(2) }
         photo("in-16-shortcuts-kanbo")
         guard part("Add a Task").exists else { say("SHORTCUTS DOESN'T OFFER IT  ->  \(all())"); app.activate(); sleep(3); return }
         part("Add a Task").tap(); sleep(4); photo("in-17-asks"); say("Add a Task  ->  \(all())")

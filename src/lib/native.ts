@@ -190,6 +190,11 @@ export async function saveFile(name: string, file: Blob): Promise<void> {
   const { uri } = await phone("Filesystem", "getUri", { path, directory });
   try { await phone("Share", "share", { files: [uri] }); } catch { /* they closed the sheet */ }
 }
+/** A page of Kanbo, sent on through the phone's own sheet: Messages, Mail, whatever they have. False: this phone couldn't, so copy the link instead. */
+export async function shareLink(title: string, url: string): Promise<boolean> {
+  try { await phone("Share", "share", { title, text: title, url }); return true; }
+  catch (e) { return /cancel/i.test(String((e as { message?: unknown } | null)?.message ?? e)); }   // (they closed the sheet)
+}
 /** What's behind the page's own blob: addresses. A download is over before its address could be read again: some are taken back in the same breath. */
 const blobs = new Map<string, Blob>();
 function rememberBlobs(): void {

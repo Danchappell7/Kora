@@ -3,13 +3,13 @@
    480px on the right. Docked beside the list at ≥ 1280px (no scrim,
    and the list stays live), an overlay with a soft dim below that,
    and a full-screen sheet on phones.
-   Header: breadcrumb · Follow · Copy link · ⋯ · Close.
+   Header: breadcrumb · Follow · Copy link (Share, in the phone app) · ⋯ · Close.
    Body: title, property list, "Kanbo suggests", description,
    sub-tasks, dependencies, files and one activity timeline, with the
    composer pinned underneath. Empty sections stay out of the way.
    ============================================================ */
 import { useState, useEffect, useRef, useMemo, useId, forwardRef, useImperativeHandle, lazy, Suspense } from "react";
-import { siteOrigin } from "../lib/native";
+import { isNative, shareLink, siteOrigin } from "../lib/native";
 import type { ReactNode, RefObject, MutableRefObject, Dispatch, SetStateAction, KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Icon, Avatar, AvatarStack, Check, EmojiPicker, Button, IconButton, Kbd, StatusGlyph, PriorityGlyph,
@@ -1552,10 +1552,13 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
       toast?.success("Link copied");
     };
     const fallback = () => { window.prompt("Copy this link to the task", url); };
-    try {
-      const p = navigator.clipboard?.writeText(url);
-      if (p) p.then(ok, fallback); else fallback();
-    } catch { fallback(); }
+    const copy = () => {
+      try {
+        const p = navigator.clipboard?.writeText(url);
+        if (p) p.then(ok, fallback); else fallback();
+      } catch { fallback(); }
+    };
+    if (isNative()) void shareLink(task.title, url).then((went) => { if (!went) copy(); }); else copy();
   };
   const saveAsTemplate = () => {
     saveTemplate({ name: task.title, title: task.title, priority: task.priority, tags: task.tags, focusMin: task.focusMin, recurrence: task.recurrence ?? "none", description: desc });
@@ -1871,7 +1874,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
           </Suspense>
         )}
         {onToggleFollow && <IconButton icon="bell" size="sm" label="Follow task" pressed={following} onClick={() => onToggleFollow(task.id)} />}
-        <IconButton icon={copied ? "check" : "link"} size="sm" label="Copy link to task" onClick={copyLink} />
+        <IconButton icon={copied ? "check" : isNative() ? "share" : "link"} size="sm" label={isNative() ? "Share link" : "Copy link to task"} onClick={copyLink} />
         <ActionsMenu actions={actions} open={actionsOpen} setOpen={setActionsOpen} />
         <span className="ktd-vsep" aria-hidden="true" />
         <IconButton icon="x" size="sm" label="Close task" className="ktd-tip-end" onClick={onClose} />
