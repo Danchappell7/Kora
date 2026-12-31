@@ -82,6 +82,8 @@ const sameUser = (a: AuthValue["user"], b: AuthValue["user"]) =>
 // Read the landing URL once, synchronously at load — before supabase-js
 // consumes (and clears) an #access_token hash.
 const BOOT = typeof window !== "undefined" && isSupabaseConfigured ? readAuthUrl(window.location.href) : null;
+/** On the way in, from an email or from Google: who's signed in here is about to change. */
+const ARRIVING = !!BOOT && (!!BOOT.pendingLink || !!BOOT.implicitType || /[?#&](access_token|code)=/.test(window.location.search + window.location.hash));
 
 function readPasswordReason(): PasswordReason | null {
   try {
@@ -96,6 +98,20 @@ const isNetworkFailure = (e: { name?: string; status?: number; message?: string 
   e.name === "AuthRetryableFetchError" || e.status === 0 || /failed to fetch|network|load failed/i.test(e.message ?? "");
 /** the client's persisted-session key (GoTrueClient keeps it on a protected field) */
 const authStorageKey = () => (supabase?.auth as unknown as { storageKey?: string } | undefined)?.storageKey ?? null;
+
+/** Who's signed in here, as this device keeps it. The library would first renew a sign-in that has run out (an hour is
+ *  enough); without a signal, or with a weak one, it tries that for half a minute and then says "nobody". This only decides
+ *  what's drawn: for every answer the server still wants a sign-in that's good. */
+async function keptUser(): Promise<User | null> {
+  const { storage, storageKey } = (supabase?.auth ?? {}) as unknown as { storage?: { getItem(key: string): string | null | Promise<string | null> }; storageKey?: string };
+  if (!storage || !storageKey) return null;
+  try {
+    const kept = JSON.parse((await storage.getItem(storageKey)) ?? "null") as { user?: User; refresh_token?: string } | null;
+    return kept?.refresh_token && kept.user?.id ? kept.user : null;
+  } catch { return null; }
+}
+/** How long the library may take before Kanbo opens with who's kept here. */
+const ASK_MS = 1500;
 
 /** Has the server stopped recognising this session (account deleted, session
  *  revoked)? Queued edits can then never sync, so there's nothing to protect. */
@@ -166,14 +182,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) return;
-    let alive = true;
+    let alive = true, told = false;
+    const open = (u: User | null) => { told = true; if (!alive) return; adopt(u); if (!reloading.current) setLoading(false); };
+    const soon = ARRIVING ? undefined : setTimeout(() => { void keptUser().then((u) => { if (u && !told) open(u); }); }, navigator.onLine === false ? 0 : ASK_MS);
     supabase.auth.getSession()
-      .then(({ data }) => { if (alive) adopt(data.session?.user ?? null); })
-      .catch(() => { /* treat as signed out */ })
-      .finally(() => { if (alive && !reloading.current) setLoading(false); });
+      // (it couldn't ask: they're still signed in here)
+      .then(async ({ data, error }) => open(data.session?.user ?? (error && isNetworkFailure(error) ? await keptUser() : null)))
+      .catch(() => { if (!told) open(null); });
     // fires on sign-in, sign-out, and token refresh/expiry → keeps the UI gated
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") setPasswordReason("recovery");
+      // (at the start it also says "nobody" when it couldn't ask; getSession above tells the two apart)
+      if (event === "INITIAL_SESSION" && !session) return;
       adopt(session?.user ?? null);
     });
     // Another tab dropped the stored session without a sign-out broadcast
@@ -182,7 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (e.key && e.newValue === null && pageUid.current && isAuthStorageKey(e.key, authStorageKey())) adopt(null);
     };
     window.addEventListener("storage", onStorage);
-    return () => { alive = false; sub.subscription.unsubscribe(); window.removeEventListener("storage", onStorage); };
+    return () => { alive = false; clearTimeout(soon); sub.subscription.unsubscribe(); window.removeEventListener("storage", onStorage); };
   }, [adopt, setPasswordReason]);
 
   // The push sign-out guard, for the life of the page: when nobody is signed in (or

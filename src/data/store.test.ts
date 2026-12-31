@@ -911,6 +911,83 @@ describe("store (supabase) — offline queue durability", () => {
     expect(localStorage.getItem("kanbo-offline-snapshot")).toBeNull();
   });
 
+  describe("when nothing answers", () => {
+    const list = (...rows: unknown[]) => (c: FakeCall) => (c.table === "tasks" && c.op === "select" ? { data: rows } : undefined);
+    const lost = { error: { message: "TypeError: Failed to fetch" } };
+    /** loaded once before, and the page opened afresh since: only this device's copy is there */
+    async function openedAgain(handler: Parameters<ReturnType<typeof makeFake>["setHandler"]>[0] = () => undefined) {
+      const fake = makeFake();
+      fake.setHandler(list(taskRow(uuidN(1))));
+      await (await loadStore(fake)).store.bootstrap({ id: "user-a" });
+      fake.calls.length = 0;
+      fake.setHandler(handler);
+      return { fake, ...await loadStore(fake) };
+    }
+    const titles = (b: Bootstrap) => b.tasks.map((t) => t.title);
+
+    it("no signal, and a sign-in that has run out: opens at once, without asking who it is", async () => {
+      const { fake, store: s } = await openedAgain();
+      fake.client.auth.getSession = () => new Promise(() => {}); // renewing it, for half a minute
+      goOffline();
+      const b = await s.bootstrap({ id: "user-a" });
+      expect([titles(b), b.copy]).toEqual([["Row " + uuidN(1)], true]);
+      await expect(s.bootstrap({ id: "user-a" }, { again: true })).rejects.toThrow("Failed to fetch"); // what's on the screen is newer
+    });
+
+    it("a sign-in that can't be renewed: the copy, and nothing is asked without one (the database would say there's nothing)", async () => {
+      const { fake, store: s } = await openedAgain(list());
+      fake.client.auth.getSession = (async () => ({ data: { session: null }, error: { message: "Failed to fetch", status: 0 } })) as never;
+      const b = await s.bootstrap({ id: "user-a" });
+      expect([titles(b), b.copy, fake.calls]).toEqual([["Row " + uuidN(1)], true, []]);
+      expect(JSON.parse(localStorage.getItem("kanbo-offline-snapshot")!).boot.tasks).toHaveLength(1);
+      expect(JSON.parse(localStorage.getItem("kanbo-offline-snapshot")!).boot.copy).toBeUndefined();
+    });
+
+    it("a weak signal: the copy goes up after three seconds, and the answer replaces it when it comes", async () => {
+      const { fake, store: s } = await openedAgain(list(taskRow(uuidN(1)), taskRow(uuidN(2))));
+      let answer = () => {};
+      const slow = new Promise<void>((r) => { answer = r; }), rpc = fake.client.rpc;
+      fake.client.rpc = (name: string, args?: unknown) => slow.then(() => rpc(name, args)); // (the first thing asked)
+      const meanwhile = vi.fn();
+      const load = s.bootstrap({ id: "user-a" }, { meanwhile });
+      await vi.advanceTimersByTimeAsync(2_900);
+      expect(meanwhile).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(titles(meanwhile.mock.calls[0][0] as Bootstrap)).toEqual(["Row " + uuidN(1)]);
+      answer();
+      const b = await load;
+      expect([titles(b), b.copy]).toEqual([["Row " + uuidN(1), "Row " + uuidN(2)], undefined]);
+      expect(meanwhile).toHaveBeenCalledTimes(1);
+    });
+
+    it("a quick answer: no copy in between", async () => {
+      const { store: s } = await openedAgain(list(taskRow(uuidN(2))));
+      const meanwhile = vi.fn();
+      expect(titles(await s.bootstrap({ id: "user-a" }, { meanwhile }))).toEqual(["Row " + uuidN(2)]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(meanwhile).not.toHaveBeenCalled();
+    });
+
+    it("a later load that gets nothing back leaves the screen alone; the first one opens with the copy", async () => {
+      const { store: s } = await openedAgain((c) => (c.table === "tasks" ? lost : undefined));
+      expect((await s.bootstrap({ id: "user-a" })).copy).toBe(true);
+      await expect(s.bootstrap({ id: "user-a" }, { again: true })).rejects.toMatchObject({ message: expect.stringContaining("Failed to fetch") });
+    });
+
+    it("from then on a change is written down before it's sent, until something answers", async () => {
+      const { fake, store: s, queue } = await openedAgain((c) => (c.table === "tasks" ? lost : undefined));
+      await s.bootstrap({ id: "user-a" });
+      const sent = () => fake.calls.filter((c) => c.op === "update").length;
+      await s.updateTask(uuidN(1), { title: "Changed in the tunnel" });
+      expect([queue.size(), sent()]).toEqual([1, 0]);
+      fake.setHandler((c) => (c.table === "tasks" && c.op === "update" ? { data: [{ id: uuidN(1) }] } : undefined));
+      await vi.advanceTimersByTimeAsync(2_100); // it's tried again by itself
+      expect([queue.size(), sent()]).toEqual([0, 1]);
+      await s.updateTask(uuidN(1), { title: "Changed above ground" });
+      expect([queue.size(), sent()]).toEqual([0, 2]);
+    });
+  });
+
   it("keeps a copy without what's finished when there's no room for all of it, and the old one when even that is too much", async () => {
     const fake = makeFake();
     let rows = [taskRow(uuidN(1)), { ...taskRow(uuidN(2)), status: "done" }];
