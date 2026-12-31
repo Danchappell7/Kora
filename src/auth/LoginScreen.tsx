@@ -12,6 +12,7 @@ import { FULL_HEIGHT } from "../lib/viewport";
 import { TextField, PasswordField } from "./AuthFields";
 import { friendlyAuthError, type LinkError, type LinkType } from "./authLinks";
 import { GoogleButton, useGoogleSignIn } from "./GoogleButton";
+import { useOffline } from "../hooks/useOffline";
 import { friendlyGoogleError, googleSignInEnabled, usesGoogle } from "./googleSignIn";
 import { isOAuthAuthorizePath, pendingOAuthRequest } from "../lib/oauthRequest";
 import { isSlackLinkPath } from "../lib/slackLinkToken";
@@ -184,6 +185,7 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
   // the address that still has to confirm its email (offer to resend the link)
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  const offline = useOffline();
   const googleOn = googleSignInEnabled();
   const { hd, readiness, whenReady } = useGoogleSignIn(googleOn);
   // shown while Supabase's settings are on their way (no jump in the layout), gone if they say no
@@ -251,7 +253,7 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
     // the provider or "Confirm email" is off (then the button goes and this explains)
     if ((await whenReady()) !== "ready") {
       setGoogleBusy(false);
-      setError("Google sign-in isn’t available right now. Sign in with your email and password.");
+      if (navigator.onLine !== false) setError("Google sign-in isn’t available right now. Sign in with your email and password."); // (offline is said already)
       return;
     }
     const res = await signInWithGoogle({ hd: withHint ? hd : null });
@@ -266,6 +268,11 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
     <AuthPage label={subtitle}>
       {onBack && <BackHome onBack={onBack} />}
       <Brand subtitle={subtitle} />
+      {offline && (
+        <p role="status" style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 16px", padding: "10px 12px", borderRadius: 8, background: "var(--fill-1)", fontSize: 13, lineHeight: 1.45, color: "var(--ink-2)" }}>
+          <Icon name="alert" size={16} style={{ flexShrink: 0, color: "var(--ink-3)" }} />You’re offline. Connect to the internet to {mode === "signin" ? "sign in" : "go on"}.
+        </p>
+      )}
       {banner && <LinkBanner error={banner} />}
       {mode === "reset" && (
         <p style={{ fontSize: 13, color: "var(--ink-3)", lineHeight: 1.5, margin: "-6px 0 14px" }}>Enter your email and we’ll send you a link to choose a new password.</p>

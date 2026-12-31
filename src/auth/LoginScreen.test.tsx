@@ -243,6 +243,38 @@ describe("Sign in with Google", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument());
   });
 
+  it("opened without a signal: it says so, the button stays, and works once there is one", async () => {
+    vi.stubEnv("VITE_ENABLE_GOOGLE", "true");
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fetchMock.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
+    const a = mockAuth();
+    render(<LoginScreen />);
+    expect(screen.getByRole("status")).toHaveTextContent("You’re offline. Connect to the internet to sign in.");
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continue with Google" })).toBeEnabled());
+    expect(a.signInWithGoogle).not.toHaveBeenCalled();
+    expect(screen.queryByText(/isn’t available right now/)).toBeNull();
+    onLine.mockRestore(); settingsSay(true, false);
+    const asked = fetchMock.mock.calls.length;
+    act(() => { window.dispatchEvent(new Event("online")); });
+    expect(screen.queryByText(/You’re offline/)).toBeNull();
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBe(asked + 1));
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    await waitFor(() => expect(a.signInWithGoogle).toHaveBeenCalledWith({ hd: null }));
+  });
+
+  it("when nobody answered, a press asks once more before it gives up", async () => {
+    vi.stubEnv("VITE_ENABLE_GOOGLE", "true");
+    let first: (e: Error) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((_, no) => { first = no; }));
+    const a = mockAuth();
+    render(<LoginScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    await act(async () => { first(new TypeError("Failed to fetch")); });
+    await waitFor(() => expect(a.signInWithGoogle).toHaveBeenCalledWith({ hd: null }));
+    expect(screen.getByRole("button", { name: "Opening Google…" })).toBeDisabled();
+  });
+
   it("a press before Supabase answers waits for it, and never opens Google if Confirm email turns out to be off", async () => {
     vi.stubEnv("VITE_ENABLE_GOOGLE", "true");
     let reply: (r: Response) => void = () => {};
