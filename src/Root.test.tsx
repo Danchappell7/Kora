@@ -141,6 +141,34 @@ describe("Kanbo and its CRM", () => {
     window.removeEventListener("beforeunload", hold); window.removeEventListener("kanbo:area", moved);
     window.history.replaceState(null, "", "/"); sessionStorage.clear();
   });
+
+  it("something unsaved in the phone app, where no browser asks: Kanbo asks, and a no stays", () => {
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    window.history.replaceState(null, "", "/crm/reports");
+    const hold = (e: Event) => e.preventDefault(), moved = vi.fn();
+    const asked = vi.spyOn(window, "confirm").mockReturnValue(false);
+    window.addEventListener("kanbo:area", moved);
+    try {
+      switchArea("/inbox");   // nothing unsaved: not a word
+      expect(asked).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe("/inbox");
+      window.history.replaceState(null, "", "/crm/reports"); moved.mockClear();
+      window.addEventListener("beforeunload", hold);
+      switchArea("/inbox");
+      expect(asked).toHaveBeenCalledWith(expect.stringContaining("would be lost"));
+      expect(moved).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe("/crm/reports");
+      asked.mockReturnValue(true);
+      switchArea("/inbox");
+      expect(moved).toHaveBeenCalledTimes(1);
+      expect(window.location.pathname).toBe("/inbox");
+    } finally {
+      asked.mockRestore();
+      delete (window as { Capacitor?: unknown }).Capacitor;
+      window.removeEventListener("beforeunload", hold); window.removeEventListener("kanbo:area", moved);
+      window.history.replaceState(null, "", "/"); sessionStorage.clear();
+    }
+  });
 });
 
 describe("likelySignedIn (which code main.tsx asks for first)", () => {

@@ -14,6 +14,7 @@
    signed in never downloads it either.
    ============================================================ */
 import { chunk, lazyComponent, type Chunk } from "./lib/lazyLoad";
+import { isNative } from "./lib/native";
 
 export const rootChunk = chunk(() => import("./Root"));
 export const appChunk = chunk(() => import("./App"));
@@ -55,7 +56,7 @@ export function tidyCrmAddress(): void {
 /** Root's gate listens for this (and for Back): the address now belongs to the other area. */
 export const AREA_EVENT = "kanbo:area";
 /** Between Kanbo and the CRM. In the page when nothing would be lost, so it's instant and saves on their way carry on;
- *  when something is unsaved, as an ordinary page load, so the browser asks first as it always does. */
+ *  when something is unsaved, as an ordinary page load, so the browser asks first as it always does (the phone app asks itself). */
 export function switchArea(href: string): void {
   const { pathname, search } = window.location;
   if (isCrmPath(href.split(/[?#]/)[0]) && !isCrmPath(pathname)) {
@@ -63,7 +64,11 @@ export function switchArea(href: string): void {
   }
   const leaving = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(leaving);
-  if (leaving.defaultPrevented) { window.location.assign(href); return; }
+  if (leaving.defaultPrevented) {
+    if (!isNative()) { window.location.assign(href); return; }
+    // (an iPhone's app would leave without a word: no browser is there to ask. A pressed notice comes this way too)
+    if (!window.confirm("Leave this page? What you haven’t saved here would be lost.")) return;
+  }
   window.history.pushState({}, "", href);
   window.dispatchEvent(new Event(AREA_EVENT));
 }
