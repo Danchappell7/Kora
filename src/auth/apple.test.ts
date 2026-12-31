@@ -108,6 +108,81 @@ describe("what came back", () => {
   });
 });
 
+describe("in the iPhone and Android app", () => {
+  const w = window as { Capacitor?: unknown };
+  let asked: [string, Record<string, unknown>][];
+  const phone = (on: "ios" | "android", answer: (o: Record<string, unknown>) => unknown) => {
+    asked = [];
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => on, nativePromise: async (_: string, method: string, o: Record<string, unknown>) => { asked.push([method, o]); return answer(o); } };
+  };
+  /** what our function sends back for the page that was opened */
+  const from = (url: unknown, over: Record<string, string> = {}) =>
+    "uk.co.kanbo.app://open#" + new URLSearchParams({ apple: "1", state: new URL(String(url)).searchParams.get("state")!, id_token: TOKEN, ...over }).toString();
+  beforeEach(() => { localStorage.clear(); vi.stubEnv("VITE_SUPABASE_URL", "https://x.supabase.co"); });
+  afterEach(() => { delete w.Capacitor; localStorage.clear(); });
+
+  it("an iPhone shows Apple's own sheet: it gets the nonce's digest, Supabase the nonce itself, and nothing is kept", async () => {
+    phone("ios", () => ({ token: TOKEN, user: "001.x", code: "c0de", name: " Ada  Lovelace " }));
+    const a = await apple.askApple("in") as { nonce: string };
+    expect(a).toEqual({ token: TOKEN, nonce: expect.stringMatching(/^[\w-]{43}$/), code: "c0de", name: "Ada Lovelace" });
+    expect(asked).toEqual([["apple", { nonce: await hex(a.nonce) }]]);
+    expect([sessionStorage.length, localStorage.length]).toEqual([0, 0]);
+  });
+  it("closing the sheet says nothing, and an iPhone without an Apple Account says what to look at", async () => {
+    phone("ios", () => ({}));
+    expect(await apple.askApple("in")).toEqual({ closed: true });
+    phone("ios", () => { throw new Error("apple_unknown"); });
+    expect(await apple.askApple("in")).toEqual({ error: expect.stringContaining("Apple Account in its Settings") });
+    phone("ios", () => { throw new Error("apple_failed"); });
+    expect(await apple.askApple("in")).toEqual({ error: "That sign-in with Apple didn’t complete. Please try again." });
+  });
+  it("Android opens Apple's page in the phone's window, and takes only the answer to its own question", async () => {
+    phone("android", (o) => ({ url: from(o.url, { name: "Ada Park" }) }));
+    const a = await apple.askApple("in") as { nonce: string }, u = new URL(String(asked[0]![1].url));
+    expect(a).toEqual({ token: TOKEN, nonce: expect.any(String), name: "Ada Park" });
+    expect(u.searchParams.get("state")).toMatch(/^app\.[\w-]{43}$/);
+    expect(u.searchParams.get("nonce")).toBe(await hex(a.nonce));
+    expect(localStorage.length).toBe(0);
+    phone("android", (o) => ({ url: from(o.url, { state: `app.${"x".repeat(43)}` }) }));
+    expect(await apple.askApple("in")).toHaveProperty("error");
+    phone("android", (o) => ({ url: from(o.url, { error: "cancelled", id_token: "" }) }));
+    expect(await apple.askApple("in")).toEqual({ closed: true });
+  });
+  it("Android shut Kanbo meanwhile: the app that starts with the answer finishes it, once", async () => {
+    let page = "";
+    phone("android", (o) => { page = String(o.url); return {}; });
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const closed = apple.askApple("connect", "u1");
+    await vi.waitFor(() => expect(page).not.toBe(""));
+    await vi.advanceTimersByTimeAsync(1100); vi.useRealTimers();
+    expect(await closed).toEqual({ closed: true });
+    window.history.replaceState(null, "", "/?apple=1" + new URL(from(page)).hash);
+    vi.resetModules();
+    const again = await import("./apple");
+    expect(window.location.search + window.location.hash).toBe("");
+    expect(again.takeAppleBack("connect")).toEqual({ why: "connect", user: "u1", answer: { token: TOKEN, nonce: expect.any(String) } });
+    expect(again.takeAppleBack("connect")).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+  it("an iPhone may offer it once Supabase has Apple on: its sheet doesn't need our function. Android asks both", async () => {
+    const got: string[] = [];
+    const ask = { supabaseUrl: "https://x.supabase.co", anonKey: "k", fetch: (async (u: RequestInfo | URL) => {
+      got.push(new URL(String(u)).pathname);
+      return new Response(JSON.stringify(String(u).includes("settings") ? { external: { apple: true }, mailer_autoconfirm: false } : { ok: true, ready: false }));
+    }) as typeof fetch };
+    phone("ios", () => ({})); expect(await loadAppleReady(ask)).toBe(true);
+    expect(got).toEqual(["/auth/v1/settings"]);
+    phone("android", () => ({})); expect(await loadAppleReady(ask)).toBe(false);
+  });
+  it("the iPhone's code goes to our function, and nobody notices when it can't", async () => {
+    const invoke = vi.fn(async (_: string, __: unknown) => { throw new Error("offline"); }), client = { functions: { invoke } } as unknown as Parameters<typeof apple.keepCode>[0];
+    apple.keepCode(client, { token: TOKEN, nonce: "n", code: "c0de" });
+    expect(invoke.mock.calls).toEqual([["apple", { body: { action: "code", code: "c0de" } }]]);
+    for (const a of [{ token: TOKEN, nonce: "n" }, { closed: true }, { error: "x" }, { left: true }] as const) apple.keepCode(client, a);
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("on to Supabase", () => {
   const auth = (over: object = {}) => ({
     signInWithIdToken: vi.fn(async () => ({ data: { user: { id: "u1", user_metadata: {} }, session: {} }, error: null })),

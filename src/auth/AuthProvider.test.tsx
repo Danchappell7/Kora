@@ -466,6 +466,22 @@ describe("in the iPhone and Android app", () => {
     expect(h.auth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
+  it("Apple's own sheet signs them in, and its code goes to our function after that", async () => {
+    const w2 = w.Capacitor as { nativePromise: (p: string, m: string, o: object) => Promise<unknown> }, before = w2.nativePromise;
+    w2.nativePromise = async (p, m, o) => (m === "apple" ? { token: "a.b.c", user: "001", code: "c0de" } : before(p, m, o));
+    h.auth.signInWithIdToken.mockImplementationOnce(async () => { signedIn("u7"); await emit("SIGNED_IN"); return { data: { user: h.state.session!.user }, error: null }; });
+    await boot("/");
+    await act(async () => { fireEvent.click(screen.getByText("apple")); });
+    await waitFor(() => expect(text("reset")).toBe("{}"));
+    expect(h.auth.signInWithIdToken).toHaveBeenCalledWith({ provider: "apple", token: "a.b.c", nonce: expect.any(String) });
+    expect(h.invoke).toHaveBeenCalledWith("apple", { body: { action: "code", code: "c0de" } });
+    h.invoke.mockClear();
+    h.auth.signInWithIdToken.mockResolvedValueOnce({ data: {}, error: { message: "Provider is not enabled" } });
+    await act(async () => { fireEvent.click(screen.getByText("apple")); });
+    await waitFor(() => expect(text("reset")).toContain("isn’t switched on yet"));
+    expect(h.invoke).not.toHaveBeenCalled();
+  });
+
   it("finishes the sign-in when the phone had closed Kanbo meanwhile, and says so when it's too late", async () => {
     signedIn("u5");
     await boot("/?code=abc");

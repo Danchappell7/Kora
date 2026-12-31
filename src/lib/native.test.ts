@@ -168,8 +168,14 @@ describe("in the app", () => {
       inApp("android", () => ({ url: APP_FRONT + "#apple=1&state=app.s&id_token=a.b.c" }));
       expect((await signInWindow("https://appleid.apple.com/auth/authorize"))!.hash).toBe("#apple=1&state=app.s&id_token=a.b.c");
       const go = vi.fn(); onArrive(go);
+      localStorage.removeItem("kanbo-apple");
       arrive(APP_FRONT + "#apple=1&state=app.s&id_token=a.b.c"); arrive(SITE + "/#apple=1&error=failed");
       expect([go.mock.calls.length, loads.length, opened.length]).toEqual([0, 0, 0]);
+    });
+    it("Android had closed Kanbo while Apple's page was open: it starts again with the answer, if it had asked", () => {
+      inApp("android"); localStorage.setItem("kanbo-apple", "{}");
+      arrive(APP_FRONT + "#apple=1&state=app.s&id_token=a.b.c"); localStorage.removeItem("kanbo-apple");
+      expect(loads).toEqual(["/?apple=1#apple=1&state=app.s&id_token=a.b.c"]);
     });
     it("an invitation's link is read as Kanbo starts", () => { inApp("ios"); arrive(`${SITE}/?claim=${"x".repeat(43)}`); expect(loads).toEqual([`/?claim=${"x".repeat(43)}`]); });
     it("a phone that closed Kanbo meanwhile finishes when it opens again", () => { inApp("android"); arrive(APP_FRONT + "?code=abc"); expect(loads).toEqual(["/?code=abc"]); });

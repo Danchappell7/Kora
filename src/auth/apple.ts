@@ -56,7 +56,7 @@ export const appleNav = { leave(url: string): void { window.location.assign(url)
 
 /** Ask Apple who this is. `user`: whose account it's to be connected to. */
 export async function askApple(why: AppleWhy, user?: string): Promise<AppleAnswer> {
-  if (platform() !== "web") return askOnThePhone();
+  if (platform() !== "web") return askOnThePhone(why, user);
   try {
     const kept: Kept = { state: `web.${random()}`, nonce: random(), why, ...(user ? { user } : {}), at: Date.now() };
     const url = appleAddress(base(), kept.state, await sha256(kept.nonce));
@@ -66,16 +66,21 @@ export async function askApple(why: AppleWhy, user?: string): Promise<AppleAnswe
   } catch { return { error: "Your browser is blocking what Sign in with Apple needs. Allow storage for this site, or sign in another way." }; }
 }
 
-/** In the app: the iPhone's own sheet, or Apple's page in the phone's window. The answer comes back to this very call, so nothing is kept. */
-async function askOnThePhone(): Promise<AppleAnswer> {
+/** In the app: the iPhone's own sheet, or on Android Apple's page in the phone's window. The answer comes back to this very call;
+ *  only when the phone shut Kanbo meanwhile does it start the app anew (native.ts › arrive), so Android keeps the secret till then. */
+async function askOnThePhone(why: AppleWhy, user?: string): Promise<AppleAnswer> {
   try {
-    const nonce = random(), digest = await sha256(nonce), at = Date.now();
+    const nonce = random(), digest = await sha256(nonce);
     if (platform() === "ios") {
       const a = await appleSheet(digest), name = tidyName(a?.name ?? null);
       return a ? { token: a.token, nonce, ...(name ? { name } : {}), ...(a.code ? { code: a.code } : {}) } : { closed: true };
     }
-    const state = `app.${random()}`, back = await signInWindow(appleAddress(base(), state, digest));
-    return back ? readAppleReturn(back.hash, JSON.stringify({ state, nonce, why: "in", at }), Date.now())?.answer ?? { error: DIDNT_COMPLETE } : { closed: true };
+    const kept: Kept = { state: `app.${random()}`, nonce, why, ...(user ? { user } : {}), at: Date.now() }, raw = JSON.stringify(kept);
+    try { shelf().setItem(APPLE_KEY, raw); } catch { /* full: it works while Kanbo stays open */ }
+    const back = await signInWindow(appleAddress(base(), kept.state, digest));
+    if (!back) return { closed: true };
+    forgetApple();
+    return readAppleReturn(back.hash, raw, Date.now())?.answer ?? { error: DIDNT_COMPLETE };
   } catch (e) {
     return { error: /apple_unknown/.test(String((e as Error | null)?.message)) ? "Apple couldn’t sign you in. Check that this iPhone is signed in to your Apple Account in its Settings, then try again." : DIDNT_COMPLETE };
   }
@@ -113,17 +118,20 @@ export function readAppleReturn(hash: string, raw: string | null, now: number): 
   return { ...back, answer: { token, nonce: kept.nonce, ...(name ? { name } : {}) } };
 }
 
+/** This tab's; in the app, which has only one page and may be shut in between, the phone's. */
+const shelf = (): Storage => (platform() === "web" ? sessionStorage : localStorage);
+
 function takeReturn(): AppleReturn | null {
   const { hash, pathname, search } = window.location;
   if (!/^#apple=1(&|$)/.test(hash)) return null;
-  try { window.history.replaceState(window.history.state, "", pathname + search); } catch { /* it works once anyway */ }
+  try { window.history.replaceState(window.history.state, "", pathname + (search === "?apple=1" ? "" : search)); } catch { /* it works once anyway */ }
   let raw: string | null = null;
-  try { raw = sessionStorage.getItem(APPLE_KEY); } catch { /* blocked: then nobody asked */ }
+  try { raw = shelf().getItem(APPLE_KEY); } catch { /* blocked: then nobody asked */ }
   forgetApple();
   return readAppleReturn(hash, raw, Date.now());
 }
 /** Nothing Apple still sends is for this tab any more. */
-export function forgetApple(): void { try { sessionStorage.removeItem(APPLE_KEY); } catch { /* blocked */ } }
+export function forgetApple(): void { try { shelf().removeItem(APPLE_KEY); } catch { /* blocked */ } }
 
 let back: AppleReturn | null = typeof window === "undefined" ? null : takeReturn();
 /** What Apple sent back to this page, if it's for this. */

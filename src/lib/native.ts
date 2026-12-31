@@ -73,7 +73,10 @@ export function arrive(raw: string): void {
   try { u = new URL(asOurs(raw), SITE); } catch { return; }
   if (!isOurs(u)) return;
   if (away && raw !== asOurs(raw)) { away(u); return; }   // (what they went to sign in for)
-  if (/^#apple=/.test(u.hash)) return;                     // (Apple's answer, and nobody is waiting for it any more: it's no use, and no page)
+  if (/^#apple=/.test(u.hash)) {                            // (Apple's answer. The phone had shut Kanbo meanwhile: auth/apple.ts takes it as the page loads, if it's the one that was asked for)
+    if (localStorage.getItem("kanbo-apple")) load("/?apple=1" + u.hash);
+    return;
+  }
   const path = u.pathname.replace(/^\/{2,}/, "/") + u.search + u.hash;
   if (isOutside(u.pathname)) openOutside(SITE + path);
   else if (AFRESH.some((k) => u.searchParams.has(k)) || u.pathname === "/link/slack") load(path);
