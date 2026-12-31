@@ -664,7 +664,8 @@ export default function App() {
     const onHide = () => { if (document.visibilityState === "hidden") keep(); };
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", keep);
-    return () => { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", keep); };
+    // (and left for the CRM, which takes this page away: what changed a moment ago isn't in the copy yet)
+    return () => { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", keep); keep(); };
   }, []);
   // …and a few seconds after a change: a phone can close the app, or run out of battery, without putting it away first
   useEffect(() => { const t = setTimeout(() => keepCopyRef.current(), KEEP_COPY_MS); return () => clearTimeout(t); }, [tasks, projects, tags, workspaces, wsMembers, sections]);

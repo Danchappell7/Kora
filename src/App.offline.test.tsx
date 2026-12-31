@@ -27,7 +27,7 @@ const answers = (...list: ((how?: How) => Promise<Bootstrap>)[]) => {
   let n = 0;
   return vi.spyOn(store, "bootstrap").mockImplementation((_user, how) => list[Math.min(n++, list.length - 1)](how as How));
 };
-const open = (path: string) => { window.history.replaceState(null, "", path); render(<ToastProvider><AuthProvider><App /></AuthProvider></ToastProvider>); };
+const open = (path: string) => { window.history.replaceState(null, "", path); return render(<ToastProvider><AuthProvider><App /></AuthProvider></ToastProvider>); };
 const main = () => screen.findByRole("navigation", { name: "Main" });
 
 describe("Kanbo can't be reached", () => {
@@ -84,6 +84,18 @@ describe("Kanbo can't be reached", () => {
     vi.useRealTimers();
     await act(async () => { answer(full); });
     await main();
+  });
+
+  it("the copy is written a few seconds after a change, and at once when Kanbo is left for the CRM", async () => {
+    answers(() => Promise.resolve(full));
+    const keep = vi.spyOn(store, "keepCopy").mockImplementation(() => {});
+    const { unmount } = open("/my-tasks");
+    await main();
+    keep.mockClear();
+    unmount();
+    expect(keep).toHaveBeenCalledTimes(1);
+    expect(keep.mock.calls[0][0].tasks.map((t) => t.id)).toEqual(full.tasks.map((t) => t.id));
+    keep.mockRestore();
   });
 
   it("a later load that gets nothing back leaves the page as it is, and says so the second time", async () => {
