@@ -95,7 +95,7 @@ export function useLookups(): Lookups {
 }
 
 /** One record, kept up to date. Loads it if it isn't here yet; `state` is "error" when it's gone or not yours to see. */
-export function useRecord(id: Id | null): { record: CrmRecord | undefined; state: LoadState } {
+export function useRecord(id: Id | null): { record: CrmRecord | undefined; state: LoadState; /** no answer came: it may well be there */ unsure?: boolean } {
   const e = useEngine();
   const sub = useCallback((cb: () => void) => (id ? e.onRecord(id, cb) : () => {}), [e, id]);
   const get = useCallback(() => (id ? e.recordState(id) : NONE), [e, id]);
@@ -104,6 +104,8 @@ export function useRecord(id: Id | null): { record: CrmRecord | undefined; state
   return snap;
 }
 const NONE: { record: CrmRecord | undefined; state: LoadState } = { record: undefined, state: "ready" };
+/** Asks once more for a record no answer came for. */
+export function useLookAgain(): (id: Id) => void { const e = useEngine(); return useCallback((id: Id) => e.lookFor(id), [e]); }
 
 /** One row by its record id (or, in a list, its entry id): re-renders only when that row changes. */
 export function useRow(src: Src, rowId: Id): Row | undefined {

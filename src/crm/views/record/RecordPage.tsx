@@ -7,10 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CrmRecord, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, EmptyState, Segmented } from "../../../components/primitives";
 import type { CrmRoute } from "../../contracts";
-import { useCrm, useRecord } from "../../data/store";
+import { useCrm, useLookAgain, useRecord } from "../../data/store";
 import { CrmPage, ObjectIcon, Skeleton } from "../../kit";
 import { crmPath, go } from "../../router";
-import { cx, isTyping, useRoom } from "./bits";
+import { cx, Fail, isTyping, useRoom } from "./bits";
 import { useComments } from "./comments";
 import { PageLayoutEditor } from "./PageLayoutEditor";
 import { SameAs } from "./SameAs";
@@ -21,7 +21,7 @@ export interface RecordPageProps { route: Extract<CrmRoute, { page: "record" }> 
 
 export function RecordPage({ route }: RecordPageProps): JSX.Element {
   const crm = useCrm();
-  const { record, state } = useRecord(route.id);
+  const { record, state, unsure } = useRecord(route.id), again = useLookAgain();
   const object = crm.object(record?.objectId ?? route.slug);
   const view = useOneView(record, route.id);
   // an old address, whose object was renamed or whose record was merged into another: put right quietly. (Merged while it's open, it waits for
@@ -42,7 +42,7 @@ export function RecordPage({ route }: RecordPageProps): JSX.Element {
   if (state === "loading") return <div className="kcr-page"><div className="kcr-loading"><Skeleton rows={8} label="Loading the record" /></div></div>;
   return (
     <CrmPage title={object?.singular ?? "Record"} icon={object ? <ObjectIcon icon={object.icon} color={object.color} /> : undefined} crumbs={object ? [{ label: object.plural, to: { page: "object", slug: object.slug } }] : undefined}>
-      <EmptyState art="search" title="This record isn't here" body="It may have been deleted, or you may not have access to it." action={<Button onClick={() => go(object ? { page: "object", slug: object.slug } : { page: "home" })}>{object ? `See all ${object.plural.toLowerCase()}` : "Go home"}</Button>} />
+      {unsure ? <Fail what={object ? `This ${object.singular.toLowerCase()}` : "This record"} onRetry={() => again(route.id)} /> : <EmptyState art="search" title="This record isn't here" body="It may have been deleted, or you may not have access to it." action={<Button onClick={() => go(object ? { page: "object", slug: object.slug } : { page: "home" })}>{object ? `See all ${object.plural.toLowerCase()}` : "Go home"}</Button>} />}
       <Unsent recordId={route.id} />
     </CrmPage>
   );

@@ -90,6 +90,21 @@ describe("a record's page", () => {
     expect(window.location.pathname).toBe("/crm/o/companies");
   });
 
+  it("without an answer says that it didn't load, never that it may have been deleted, and asks again", async () => {
+    for (const beside of [false, true]) {
+      crm = makeTestCrm();
+      const W = crm.Wrapper, { id } = crm.record("Castleford Homes");
+      crm.backend.failNext("recordsById");
+      render(<W><OverlaysProvider idle={false}>{beside ? <RecordPeek id={id} siblings={[]} onClose={vi.fn()} onNavigate={vi.fn()} /> : <RecordPage route={{ page: "record", slug: "companies", id }} />}</OverlaysProvider></W>);
+      expect(await screen.findByText(beside ? "This record didn't load" : "This company didn't load")).toBeTruthy();
+      expect(document.body.textContent).not.toMatch(/deleted|isn't here/);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect((await screen.findAllByText("Castleford Homes")).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/didn't load/)).toBeNull();
+      cleanup();
+    }
+  });
+
   it("goes to the next one in the list it was opened from, and J does too", async () => {
     crm = makeTestCrm();
     const [a, b] = [crm.record("Castleford Homes"), crm.record("Stratum Software")];
