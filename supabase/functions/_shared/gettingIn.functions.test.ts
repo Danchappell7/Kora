@@ -134,6 +134,8 @@ describe("apple", () => {
     expect(asked).toEqual([]);
     const long = where(await post({ state: WEB, id_token: TOKEN, user: JSON.stringify({ name: { firstName: "A".repeat(200), lastName: 7 } }) })).got.name;
     expect(long).toHaveLength(80);
+    const cut = await post({ state: WEB, id_token: TOKEN, user: JSON.stringify({ name: { firstName: "A".repeat(78) + "\u{1F600}", lastName: "Li" } }) });
+    expect([cut.status, where(cut).got.name]).toEqual([303, "A".repeat(78) + "…"]);     // (half an emoji would have stopped them on the way back)
     expect(where(await post({ state: WEB, id_token: TOKEN, user: "{nonsense" })).got).not.toHaveProperty("name");
   });
 

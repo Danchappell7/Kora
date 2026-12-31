@@ -256,6 +256,22 @@ describe("Sign in with Apple", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("already belongs to another");
     expect(screen.getByRole("button", { name: "Connect" })).toBeEnabled();
   });
+  it("asks about a name that isn't saved before it leaves for Apple, and leaves once that's settled", async () => {
+    apple.ready = true; auth.connectApple = vi.fn(async () => ({}));
+    const { onSave } = renderSettings();
+    goTo("Profile");
+    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "Augusta" } });
+    goTo("Account"); await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const question = screen.getByRole("group", { name: "Save profile changes before closing?" });
+    expect(auth.connectApple).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
+    expect(auth.connectApple).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save and close" })); });
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ firstName: "Augusta" }));
+    await waitFor(() => expect(auth.connectApple).toHaveBeenCalledTimes(1));
+  });
   it("is Connected for whoever has it, and the password's words name what they sign in with", async () => {
     for (const [providers, words] of [[["apple"], "You sign in with Apple."], [["google", "apple"], "You sign in with Google or Apple."]] as const) {
       user.providers = [...providers]; h.state.appMeta = { providers };

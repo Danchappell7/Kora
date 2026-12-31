@@ -8,15 +8,8 @@ drop function if exists public.invite_claim_info(text);
 drop function if exists public.apple_orphans(int);
 drop table if exists public.invite_claims;
 drop table if exists public.apple_grants;
--- 0042's own version again
-drop policy if exists "see members of my workspaces" on public.workspace_members;
-create policy "see members of my workspaces" on public.workspace_members
-  for select using (
-    public.is_member(workspace_id)
-    or user_id = auth.uid()
-    or lower(email) = (select public.my_confirmed_email())
-    or exists (select 1 from public.workspaces w where w.id = workspace_id and w.owner_id = auth.uid())
-  );
+-- 0066's policy on workspace_members stays. It's stricter than 0042's and needs nothing that goes: without it,
+-- whoever signs up with an invited address could read the row of the person who joined with that invitation.
 -- 0041's own version again
 create or replace function public.invite_member(p_ws uuid, p_email text, p_name text default '', p_role text default 'member')
 returns public.workspace_members

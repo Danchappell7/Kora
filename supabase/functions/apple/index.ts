@@ -63,8 +63,9 @@ async function keep(req: Request, code: string): Promise<void> {
 function nameOf(user: string | null): string {
   try {
     const n = (JSON.parse(user ?? "") as { name?: { firstName?: unknown; lastName?: unknown } }).name, word = (v: unknown) => (typeof v === "string" ? v : "");
+    // (last: half an emoji, where it was cut. encodeURIComponent would refuse it, and with it the way back)
     // deno-lint-ignore no-control-regex
-    return oneLine(`${word(n?.firstName)} ${word(n?.lastName)}`.replace(/[\u0000-\u001f\u007f]/g, " "), 80);
+    return oneLine(`${word(n?.firstName)} ${word(n?.lastName)}`.replace(/[\u0000-\u001f\u007f]/g, " "), 80).replace(/[\ud800-\udfff]/gu, "");
   } catch { return ""; }
 }
 
