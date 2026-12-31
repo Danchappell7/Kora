@@ -16,3 +16,12 @@ html[data-keyboard] .kmnav, html[data-keyboard] .kcs-bar { display: none; }
 
 /* a finger resting on a button or a link means Kanbo's own menu, never the phone's preview of a web address */
 html[data-native] :is(a, button, [role="button"], nav, [role="tab"]) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* a swipe from the iPhone's left edge, where nothing on the page can go with the finger: an arrow comes out of the edge (lib/edgeSwipe.ts) */
+.kedge {
+  position: fixed; left: -40px; z-index: var(--z-toast, 140); display: grid; place-items: center; width: 36px; height: 36px; pointer-events: none;
+  border: 1px solid var(--hairline); border-radius: 50%; background: var(--bg); color: var(--ink-3); box-shadow: 0 4px 14px -4px oklch(0.2 0.006 265 / 0.25);
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
+.kedge[data-on] { background: var(--accent); border-color: transparent; color: #fff; }
+.kedge[data-gone] { transition: translate 200ms ease-out; }

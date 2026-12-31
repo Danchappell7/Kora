@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 import Capacitor
 
 public struct CapacitorView: UIViewControllerRepresentable {
@@ -11,95 +12,45 @@ public struct CapacitorView: UIViewControllerRepresentable {
 
 /// Capacitor's screen, with what people expect of an iPhone.
 final class KanboViewController: CAPBridgeViewController {
+    private var edge: EdgeSwipe?
     override func capacitorDidLoad() {
-        // a swipe from the left edge goes back (src/lib/backSteps.ts says what back is)
-        webView?.allowsBackForwardNavigationGestures = true
+        if let webView { edge = EdgeSwipe(webView) }
         bridge?.registerPluginInstance(KanboPlugin())
     }
-
-    #if DEBUG
-    private var probe: SwipeProbe?
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        guard probe == nil, let file = ProcessInfo.processInfo.environment["KANBO_SWIPE_LOG"], let web = webView, let window = view.window else { return }
-        probe = SwipeProbe(web, window, file)
-    }
-    #endif
 }
 
-#if DEBUG
-import WebKit
-import UIKit.UIGestureRecognizerSubclass
+/// A swipe from the left edge goes back. The page is told where the finger is, and does the rest (src/lib/edgeSwipe.ts, which also says
+/// why WebKit's own swipe stays off).
+final class EdgeSwipe: NSObject, UIGestureRecognizerDelegate {
+    private weak var web: WKWebView?
 
-/// For the test only, which names a file in KANBO_SWIPE_LOG: writes down what a swipe from the left edge meets. XCUITest's drags
-/// don't start WebKit's own recogniser, so when that hasn't begun the swipe is played as WebKit's own tests play it: past the
-/// recogniser, but through the same question (is there anything to go back to?) and the same step back.
-final class SwipeProbe: UIGestureRecognizer, UIGestureRecognizerDelegate {
-    private let web: WKWebView, file: String, plain = UIScreenEdgePanGestureRecognizer(), start = Date()
-    private var began = false, fromEdge = false, moves = 0
-
-    init(_ web: WKWebView, _ window: UIWindow, _ file: String) {
-        self.web = web; self.file = file
-        super.init(target: nil, action: nil)
-        plain.edges = .left
-        for g in [self, plain] as [UIGestureRecognizer] { g.delegate = self; g.cancelsTouchesInView = false; g.delaysTouchesEnded = false; window.addGestureRecognizer(g) }
-        for g in webKits + [plain] { g.addTarget(self, action: #selector(told(_:))) }
-        say("ready  WebKit \(Bundle(for: WKWebView.self).infoDictionary?["CFBundleVersion"] ?? "?")  " + all())
+    init(_ web: WKWebView) {
+        self.web = web
+        super.init()
+        web.allowsBackForwardNavigationGestures = false
+        let pan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swiped(_:)))
+        pan.edges = .left
+        pan.delegate = self
+        web.addGestureRecognizer(pan)
     }
 
-    private var webKits: [UIScreenEdgePanGestureRecognizer] { (web.gestureRecognizers ?? []).compactMap { $0 as? UIScreenEdgePanGestureRecognizer } }
-    private func say(_ what: String) {
-        let line = Data((String(format: "%7.2f s  ", Date().timeIntervalSince(start)) + what + "\n").utf8)
-        if let f = FileHandle(forWritingAtPath: file) { f.seekToEndOfFile(); f.write(line); f.closeFile() } else { try? line.write(to: URL(fileURLWithPath: file)) }
-    }
-    private func all() -> String {
-        let list = web.backForwardList
-        return "allows \(web.allowsBackForwardNavigationGestures), canGoBack \(web.canGoBack), behind \(list.backList.map { $0.url.absoluteString }), here \(list.currentItem?.url.absoluteString ?? "nothing"), "
-            + webKits.map { "\(type(of: $0)) edges \($0.edges.rawValue) on \($0.isEnabled) state \($0.state.rawValue)" }.joined(separator: ", ")
-    }
+    /// Everything open over a page is a step of its own (src/lib/backSteps.ts), so there's something behind whenever there's something to close.
+    func gestureRecognizerShouldBegin(_ pan: UIGestureRecognizer) -> Bool { web?.canGoBack == true }
+    /// Nothing on the page scrolls along (each list in it has a scroller of its own), and a button that lights up under the finger doesn't stop it.
+    func gestureRecognizer(_ pan: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer }
+    func gestureRecognizer(_ pan: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { !(other is UIPanGestureRecognizer) }
 
-    @objc private func told(_ g: UIGestureRecognizer) {
-        if g !== plain, g.state == .began { began = true }
-        if g.state != .changed { say("\(g === plain ? "a plain edge recogniser" : "WebKit's recogniser") now says \(g.state.rawValue)") }
-    }
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard let t = touches.first else { return }
-        let x = t.location(in: nil).x
-        fromEdge = x < 5; began = false; moves = 0
-        guard fromEdge else { return }
-        let mark = t.responds(to: NSSelectorFromString("_edgeType")) ? t.value(forKey: "_edgeType") : nil
-        say("down at x \(x), edge mark \(mark ?? "?"), " + all())
-    }
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard fromEdge, moves < 4, let t = touches.first else { return }
-        moves += 1
-        say("at x \(t.location(in: nil).x): " + webKits.map { "edges \($0.edges.rawValue) state \($0.state.rawValue)\(t.gestureRecognizers?.contains($0) == true ? "" : ", no longer following")" }.joined(separator: "; "))
-    }
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        state = .failed
-        guard fromEdge else { return }
-        say("up; WebKit's recogniser began: \(began)")
-        if !began { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.play() } }
-    }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        state = .failed
-        if fromEdge { say("the touch was cancelled; WebKit's recogniser began: \(began)") }
-    }
-
-    private func ask(_ name: String) -> Bool? {
-        let s = NSSelectorFromString(name)
-        guard web.responds(to: s), let call = web.method(for: s) else { return nil }
-        return unsafeBitCast(call, to: (@convention(c) (AnyObject, Selector) -> Bool).self)(web, s)
-    }
-    private func play() {
-        let may = ask("_beginBackSwipeForTesting")
-        say("WebKit lets a back swipe begin: \(may.map { "\($0)" } ?? "no such call")")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            if may == true { _ = self.ask("_completeBackSwipeForTesting") } else { self.web.goBack() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.say("after \(may == true ? "that swipe" : "goBack()"): " + self.all()) }
+    @objc private func swiped(_ pan: UIScreenEdgePanGestureRecognizer) {
+        guard let web else { return }
+        let x = max(0, pan.translation(in: web).x), y = pan.location(in: web).y
+        switch pan.state {
+        case .began: tell("start", x, y)
+        case .changed: tell("move", x, y)
+        // where the finger was heading as it let go, not only where it was
+        case .ended: tell(x + pan.velocity(in: web).x * 0.2 > web.bounds.width * 0.4 ? "back" : "stay", x, y)
+        case .cancelled, .failed: tell("stay", x, y)
+        default: break
         }
     }
+    private func tell(_ what: String, _ x: CGFloat, _ y: CGFloat) { web?.evaluateJavaScript("window.kanboEdge?.('\(what)', \(Int(x)), \(Int(y)))", completionHandler: nil) }
 }
-#endif

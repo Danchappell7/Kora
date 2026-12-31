@@ -100,6 +100,7 @@ export interface ShellOverlays extends Overlays {
 
 interface Peeked { id: Id; siblings: Id[]; tab?: string; close(): void; go(id: Id): void }
 const PeekCtx = createContext<Peeked | null>(null);
+const PEEK = { get current() { return document.querySelector<HTMLElement>(".kcr-peek"); } };
 export const usePeeking = (): boolean => useContext(PeekCtx) !== null;
 /** The record that's open beside the page, if one is. */
 export const useBeside = (): Id | null => useContext(PeekCtx)?.id ?? null;
@@ -223,7 +224,7 @@ export function OverlaysProvider({ children, idle = true }: { children: ReactNod
   }, [push, drop, paletteOpen, askKey, celebrate]);
 
   const beside = useMemo<Peeked | null>(() => (peeked ? { ...peeked, close: () => setPeeked(null), go: (id) => setPeeked((p) => (p ? { ...p, id } : p)) } : null), [peeked]);
-  useBackCloses(!!peeked, () => setPeeked(null));   // on a phone it covers the page (every dialog says the same for itself: useFocusTrap)
+  useBackCloses(!!peeked, () => setPeeked(null), PEEK);   // on a phone it covers the page (every dialog says the same for itself: useFocusTrap)
 
   useEffect(() => (idle ? prefetchWhenIdle(OVERLAY_CHUNKS) : undefined), [idle]);
 

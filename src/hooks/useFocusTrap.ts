@@ -82,7 +82,7 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onEscape?: 
   // render and steal focus back to the previously-focused element.
   const escRef = useRef(onEscape);
   escRef.current = onEscape;
-  useBackCloses(active && !!onEscape, () => escRef.current?.());   // a phone's Back, where that's turned on (backSteps.ts)
+  useBackCloses(active && !!onEscape, () => escRef.current?.(), ref);   // a phone's Back, where that's turned on (backSteps.ts)
   const fieldEscRef = useRef(options?.fieldEscape);
   fieldEscRef.current = options?.fieldEscape;
   const startRef = useRef(options?.initialFocus);

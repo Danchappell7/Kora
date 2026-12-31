@@ -12,7 +12,9 @@
 
 import { toTop } from "./appBar";
 import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
+import { hearEdgeSwipes } from "./edgeSwipe";
 import { publicPageOf } from "./publicPages";
+import { backFromAway, keepWhileAway } from "./whileAway";
 
 type Data = Record<string, unknown>;
 interface Shell {
@@ -201,9 +203,12 @@ export function startNative(): void {
   if (!isNative()) return;
   const page = document.documentElement;
   page.dataset.native = platform();
+  backFromAway();
+  keepWhileAway();
   rememberBlobs();
   guardWindows();
   countSteps();
+  if (platform() === "ios") hearEdgeSwipes();
 
   // vibration: iPhones have none for pages, and Android's is coarse. Every place in Kanbo asks through this.
   try {
