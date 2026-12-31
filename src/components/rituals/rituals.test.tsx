@@ -235,6 +235,16 @@ describe("ShutdownSheet — step 3, blockers", () => {
     await waitFor(() => expect(props.onComment).toHaveBeenCalledWith("Send the interview brief", "Blocked: Stuck on the rota"));
   });
 
+  it("a word that isn't allowed isn't posted, and says so", async () => {
+    const { props } = shutdown(), words = `Waiting on that ${"jrgonpx".replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 97 + 13) % 26) + 97))}`;
+    next(); next();
+    fireEvent.change(screen.getByLabelText("What's blocking you?"), { target: { value: words } });
+    fireEvent.click(screen.getByRole("button", { name: /Post blocker/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("There's a word in that we don't allow in Kanbo.");
+    expect(props.onComment).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("What's blocking you?")).toHaveValue(words);
+  });
+
   it("a post that fails keeps what you wrote", async () => {
     shutdown({ onComment: vi.fn().mockResolvedValue(null) });
     next(); next();

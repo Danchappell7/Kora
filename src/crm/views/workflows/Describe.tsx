@@ -5,7 +5,7 @@
    ============================================================ */
 import { useEffect, useId, useRef, useState } from "react";
 import type { Id, WorkflowGraph } from "../../../../supabase/functions/_shared/crm/types";
-import { Button, Icon, IconButton } from "../../../components/primitives";
+import { AiFlag, Button, Icon, IconButton } from "../../../components/primitives";
 import { Popover } from "../../../components/primitives/Popover";
 import { aiOff } from "../../data/backend";
 import { useCrm } from "../../data/store";
@@ -78,11 +78,12 @@ export function DescribeChange({ graph, onDraft }: { graph: WorkflowGraph; onDra
 }
 
 /** What to check in a draft Kanbo made, above its steps until it's put away. */
-export function DraftNotes({ notes, onClose }: { notes: string[]; onClose(): void }) {
+export function DraftNotes({ name, notes, onClose }: { name: string; notes: string[]; onClose(): void }) {
   return (
     <div className="kcw-banner kcw-notes" role="status">
       <Icon name="sparkles" size={14} sw={1.75} />
       <div><b>Drafted from your description. Check it before you publish.</b>{notes.length === 1 ? <p>{notes[0]}</p> : notes.length > 1 && <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}</div>
+      <AiFlag text={[`A workflow drafted from a description: ${name}`, ...notes].join("\n")} />
       <IconButton icon="x" size="sm" label="Close these notes" onClick={onClose} />
     </div>
   );

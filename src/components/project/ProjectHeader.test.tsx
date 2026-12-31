@@ -206,7 +206,7 @@ describe("ProjectActions — the ⋯ menu", () => {
     open();
     const menu = screen.getByRole("menu", { name: "Actions for Alpha" });
     expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(
-      ["Details", "Rules", "Requests", "Print report", "Duplicate", "Save as template", "Archive project", "Delete project"]);
+      ["Details", "Rules", "Requests", "Print report", "Duplicate", "Save as template", "Report project", "Archive project", "Delete project"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Details" }));
     expect(onTab).toHaveBeenCalledWith("about");
     open();
@@ -231,7 +231,7 @@ describe("ProjectActions — the ⋯ menu", () => {
     expect(screen.queryByRole("button", { name: "Post update" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Draft update" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Project actions" }));
-    expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Details", "Requests", "Print report"]);
+    expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Details", "Requests", "Print report", "Report project"]);
   });
 
   it("saves the project as a template on this device when the shell doesn't", () => {

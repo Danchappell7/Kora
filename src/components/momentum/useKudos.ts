@@ -3,9 +3,11 @@
    listKudos), read again when realtime says they changed (debounced),
    and patched at once after this person gives or takes one back. [u10]
    Personal (null) reads nothing. Before 0048: an empty list, quietly.
+   None from anybody you've blocked (0064).
    ============================================================ */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Kudos, KudosFailure } from "../../data/types";
+import { useSafety } from "../../lib/safety";
 import { kudosFailure, listKudos, replaceTaskKudos, subscribeKudos } from "../../lib/momentum";
 
 export interface WorkspaceKudos {
@@ -57,6 +59,7 @@ export function useWorkspaceKudos(workspaceId: string | null | undefined, opts: 
   }, []);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
 
-  const current = state.key === key;
-  return { kudos: current ? state.kudos : EMPTY, loading: current ? state.loading : !!key, failure: current ? state.failure : null, replaceFor, reload };
+  const current = state.key === key, { blocked } = useSafety();
+  const kudos = useMemo(() => (blocked.size && state.kudos.some((k) => blocked.has(k.fromUser)) ? state.kudos.filter((k) => !blocked.has(k.fromUser)) : state.kudos), [state.kudos, blocked]);
+  return { kudos: current ? kudos : EMPTY, loading: current ? state.loading : !!key, failure: current ? state.failure : null, replaceFor, reload };
 }

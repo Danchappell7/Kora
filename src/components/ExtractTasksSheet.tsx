@@ -292,7 +292,7 @@ function FoundHeader({ found, members }: { found: Found; members: number }) {
   const facts = plural(n, "action");
   if (found.source === "ai") {
     return (
-      <Vellum style={{ marginBottom: 16 }} provenance={{
+      <Vellum style={{ marginBottom: 16 }} said={found.rows.map((r) => r.title).join("\n")} provenance={{
         summary: `From ${plural(found.lines, "line")} of notes`,
         details: [
           `Read by Kanbo from ${plural(found.lines, "line")} of notes`,

@@ -15,7 +15,7 @@
    only once 0054 is known to be in: before it nobody could be told).
    ============================================================ */
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
-import { AiMark, Button, DateChip, Provenance, Segmented } from "../primitives";
+import { AiMark, Button, DateChip, Segmented, VellumFoot } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { KANBO_TODAY, todayISO } from "../../data/data";
 import type { Project, StatusKind, StatusUpdate, Task, UpdateSections } from "../../data/types";
@@ -398,7 +398,7 @@ export function ComposerPanel({ c, onCancel, textRef, title, people }: {
       {/* one wrapper either way, so the field never remounts (and never drops focus) as Kanbo's words arrive or go */}
       <div className={c.source === "ai" ? "kvellum" : "kpj-draft"}>
         {field}
-        {c.source === "ai" && <Provenance summary={`from this week's ${changes}`} details={factLines(facts)} />}
+        {c.source === "ai" && <VellumFoot provenance={{ summary: `from this week's ${changes}`, details: factLines(facts) }} />}
       </div>
       {c.source === "template" && (
         <p className="kpj-composer-note">{c.note ?? `Drafted on this device from this week's ${changes}.`} Edit it before you post.</p>

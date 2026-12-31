@@ -8,6 +8,7 @@
    ============================================================ */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { AiFlag } from "../../../components/primitives";
 import { Button, Icon, IconButton, Pill, Popover } from "./ui";
 import { useToast } from "../../../components/Toast";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
@@ -637,7 +638,7 @@ function AiPanel({ hasText, recordId, draft, onDraft, onClose }: { hasText: bool
         {(hasText ? AI_EDIT_CHIPS : AI_CHIPS).map((c) => <button key={c} type="button" className="kce-offer" disabled={busy} onClick={() => void run(c)}>{c}</button>)}
       </div>
       {error && <p className="kce-field-error" role="alert">{error}</p>}
-      <p className="kce-quiet">Kanbo reads what the CRM knows about them. Check it before you send.</p>
+      <div className="kce-ai-foot"><p className="kce-quiet">Kanbo reads what the CRM knows about them. Check it before you send.</p>{was && <AiFlag text={[draft.subject, draft.body].filter(Boolean).join("\n\n")} />}</div>
     </form>
   );
 }

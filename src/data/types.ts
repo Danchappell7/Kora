@@ -459,9 +459,10 @@ export interface Attachment {
  *    (0054; no task — meta.statusUpdateId / projectId, or meta.portfolioId; detail = who)
  *  "email" … "email_dropped": Email in Kanbo (0060): a reply by email on a task (detail = who), an email waiting on a
  *    task (detail = its sender's address), your emailed reply to confirm, an email of yours that couldn't be sent
- *    (detail = to whom; meta.failure), and an email to Kanbo that wasn't added (detail = meta.reason; maybe no task) */
+ *    (detail = to whom; meta.failure), and an email to Kanbo that wasn't added (detail = meta.reason; maybe no task)
+ *  "report": something was reported in a workspace you run (0064; no task — meta.workspaceId; the title says what, detail why) */
 export type ActivityKind = "created" | "status" | "completed" | "reopened" | "comment" | "deleted" | "assigned" | "mention" | "integration" | "approval" | "doc_mention" | "kudos" | "update" | "meeting"
-  | "email" | "email_held" | "email_reply_held" | "email_failed" | "email_dropped";
+  | "email" | "email_held" | "email_reply_held" | "email_failed" | "email_dropped" | "report";
 
 /** activity.meta (0047): what an Inbox item points at beyond its task. Parsed by lib/activityMeta. */
 export interface ActivityMeta {
@@ -1250,7 +1251,9 @@ export type AuditAction =
   | "api_key.created" | "api_key.revoked"
   | "webhook.created" | "webhook.deleted"
   // 0058 project access
-  | "project_access.on" | "project_access.off" | "project_access.settings" | "project.visibility" | "project.member";
+  | "project_access.on" | "project_access.off" | "project_access.settings" | "project.visibility" | "project.member"
+  // 0064: an owner or an admin took away what somebody else added
+  | "comment.removed" | "file.removed";
 export type AuditTargetKind = "task" | "project" | "member" | "workspace" | "integration" | "api_key" | "webhook";
 export interface AuditEvent {
   id: string;

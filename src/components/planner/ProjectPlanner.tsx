@@ -648,7 +648,7 @@ function Source({ draft, drafted, people }: { draft: PlanDraft; drafted: { goal:
       "Nothing is created until you choose Create",
     ];
     return (
-      <Vellum provenance={{ summary: `${plural(draft.tasks.length, "task")} from your goal`, details }}>
+      <Vellum provenance={{ summary: `${plural(draft.tasks.length, "task")} from your goal`, details }} said={[draft.name, ...draft.tasks.map((t) => t.title)].filter(Boolean).join("\n")}>
         <p className="kpl-source">Kanbo drafted this plan. Check the owners, dates and estimates, then create it.</p>
       </Vellum>
     );

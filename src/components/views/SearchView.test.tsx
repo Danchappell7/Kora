@@ -5,6 +5,7 @@ import { setReferenceData, dayOffset } from "../../data/data";
 import { smartListQuery } from "../../lib/smartLists";
 import { SEARCH_MARK_START as S, SEARCH_MARK_END as E } from "../../lib/searchRows";
 import { resetSearchServerMemory } from "../../lib/search/useUniversalSearch";
+import { resetSafety } from "../../lib/safety";
 import type { Task, Project, Member, SavedSearch, Comment, SearchHit } from "../../data/types";
 
 vi.mock("../../lib/exportTasks", () => ({ exportTasksCsv: vi.fn(), printTasks: vi.fn() }));
@@ -563,6 +564,20 @@ describe("everything, grouped", () => {
     expect(h.onOpenDoc).toHaveBeenCalledWith("d1", "p-live");
     fireEvent.click(screen.getByRole("button", { name: /^Sarah Price/ }));
     expect(h.onOpenPerson).toHaveBeenCalledWith("u-sarah");
+  });
+
+  it("a comment by somebody you've blocked: that it's there, not what it says or whose it is", () => {
+    resetSafety({ blocked: new Set(["u-sarah"]) });
+    const h = handlers();
+    try {
+      renderSearch({ tasks, comments, docs, ...h });
+      typeIn("pric");
+      const row = screen.getByRole("button", { name: /^Comment from someone you blocked, on Hiring plan/ });
+      expect(row).not.toHaveTextContent(/before we hire|Sarah/);
+      expect(screen.queryByRole("button", { name: /^Comment by/ })).toBeNull();
+      fireEvent.click(row);
+      expect(h.onOpenComment).toHaveBeenCalledWith("b", "c1");
+    } finally { resetSafety(); }
   });
 
   it("kinds nobody can open aren't offered; onGo opens them when given", () => {

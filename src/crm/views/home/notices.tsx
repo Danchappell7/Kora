@@ -5,6 +5,7 @@ import { Button, Icon, IconButton } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { IconName } from "../../../data/types";
 import { useSwipeRow } from "../../../lib/gestures";
+import { useSafety } from "../../../lib/safety";
 import type { CrmNotice, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { useCrm, useSide } from "../../data/store";
 import { MemberChip, Menu, RelTime } from "../../kit";
@@ -151,12 +152,14 @@ export function NoticeRow({ notice: n, acts, compact }: { notice: CrmNotice; act
   // a finger: right to read or unread it, left for Delete
   const swipe = useSwipeRow({ onSwipeRight: flip, onSwipeLeft: () => {}, revealWidth: 88, hostRef: box });
   const href = placeOf(n);
+  // (from before they were blocked: that they wrote stays, what they wrote doesn't)
+  const hush = useSafety().blocked.has(n.actor ?? "") && (n.kind === "mention" || n.kind === "reply");
   const context = (e: MouseEvent) => { e.preventDefault(); setMenu(true); };
   const inside = <>
     <span className="kcs-notice-ico" aria-hidden="true">{n.actor ? <MemberChip id={n.actor} nameless size={20} /> : <Icon name={ICON[n.kind] ?? "bell"} size={16} sw={1.75} />}</span>
     <span className="kcs-row-main">
       <span className="kcs-row-title">{!n.readAt && <span className="sr-only">Unread: </span>}{n.title}</span>
-      {n.body && <span className="kcs-row-sub">{n.body}</span>}
+      {n.body && !hush && <span className="kcs-row-sub">{n.body}</span>}
     </span>
     <RelTime iso={n.createdAt} className="kcs-row-side" />
   </>;

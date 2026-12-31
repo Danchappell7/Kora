@@ -22,6 +22,7 @@ import { markJustCompleted, wasJustCompleted } from "./celebrate";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { toOklch } from "../../lib/contrast";
 import { KANBO_TODAY, PRIORITY_META, STATUS_META, presetDate, toLocalISO } from "../../data/data";
+import { askReport, useSafety } from "../../lib/safety";
 import type { IconName, Priority, Status } from "../../data/types";
 
 const cx = (...xs: Array<string | false | null | undefined>) => xs.filter(Boolean).join(" ");
@@ -889,12 +890,41 @@ export function Provenance({ summary, details }: { summary: string; details?: st
   );
 }
 
-/** The surface for MODEL-WRITTEN text only (Ask answers, drafted updates, AI summaries). */
-export function Vellum({ children, provenance, style }: { children: ReactNode; provenance?: { summary: string; details?: string[] }; style?: CSSProperties }) {
+/** Report what the AI wrote (0064), to Kanbo only: beside its words, wherever they are. `text` when the words aren't
+ *  simply what's on the surface around it. */
+export function AiFlag({ text, className }: { text?: string; className?: string }) {
+  const { on } = useSafety();
+  const ref = useRef<HTMLButtonElement>(null);
+  if (!on) return null;
+  const said = (): string => {
+    const parts = [...(ref.current?.closest(".kvellum")?.childNodes ?? [])].map((n) => {
+      if (!(n instanceof HTMLElement)) return n.textContent ?? "";
+      if (n.matches(".kvellum-foot, .kprov, style")) return "";
+      const typed = n.matches("textarea") ? n : n.querySelector("textarea");
+      return (typed as HTMLTextAreaElement | null)?.value ?? n.innerText ?? n.textContent ?? "";
+    });
+    return parts.map((p) => p.trim()).filter(Boolean).join("\n\n");
+  };
+  return <IconButton ref={ref} icon="flag" size="sm" className={className} label="Report what the AI wrote" onClick={() => askReport({ type: "ai_answer", text: (text ?? said()).slice(0, 4000) })} />;
+}
+
+/** The surface for MODEL-WRITTEN text only (Ask answers, drafted updates, AI summaries). `flag={false}`: its Report
+ *  button is somewhere else, beside its other buttons. `said`: what the AI wrote, when that isn't what's in here. */
+export function Vellum({ children, provenance, style, flag = true, said }: { children: ReactNode; provenance?: { summary: string; details?: string[] }; style?: CSSProperties; flag?: boolean; said?: string }) {
   return (
     <div className="kvellum" style={style}>
       {children}
+      <VellumFoot provenance={provenance} flag={flag} said={said} />
+    </div>
+  );
+}
+export function VellumFoot({ provenance, flag = true, said }: { provenance?: { summary: string; details?: string[] }; flag?: boolean; said?: string }) {
+  const { on } = useSafety();
+  if (!provenance && !(flag && on)) return null;
+  return (
+    <div className="kvellum-foot">
       {provenance && <Provenance summary={provenance.summary} details={provenance.details} />}
+      {flag && <AiFlag className="kvellum-flag" text={said} />}
     </div>
   );
 }

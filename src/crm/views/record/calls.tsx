@@ -3,17 +3,19 @@
    call is logged here, with its transcript pasted or uploaded, a
    summary and action points by AI, and each point one click from a task.
    ============================================================ */
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CallTemplate, CrmCall, CrmNote, CrmRecord, Id, Interaction } from "../../../../supabase/functions/_shared/crm/types";
-import { AiMark, Button, EmptyState, Icon, IconButton, Vellum } from "../../../components/primitives";
+import { AiFlag, AiMark, Button, EmptyState, Icon, IconButton, Vellum } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { useBackCloses } from "../../../lib/backCloses";
+import { askReport, useSafety } from "../../../lib/safety";
 import { aiOff } from "../../data/backend";
 import { emailHere } from "../email/mayConnect";
 import { useCrm, useSide } from "../../data/store";
 import { MemberChip, Menu, RecordChip, RelTime, Skeleton } from "../../kit";
 import { go } from "../../router";
 import { useOverlays } from "../../shell/overlays";
+import { ShellContext } from "../../shell/ShellContext";
 import { ActivityMenu, ActivityTitle, deleteLogged, Guests, noteHome } from "./activity";
 import { justAfter, poke, sayError, toNowAndBack, useAround, useDeleteWithUndo, useGone, usePaged, useWithoutGone, type Paged } from "./around";
 import { Fail, MoreBelow, relatedForComms, ShowMore } from "./bits";
@@ -149,7 +151,7 @@ export async function readTranscript(file: File): Promise<{ text: string; durati
 /** One call: what was agreed, who said what, and the points that need doing. */
 export function CallDetail({ call: c, canWrite, onChange, onDeleted, lead, onOpenRecord }: { call: CrmCall; canWrite: boolean; onChange(c: CrmCall): void; onDeleted(): void; lead?: ReactNode; onOpenRecord?(id: Id): void }) {
   const crm = useCrm();
-  const overlays = useOverlays();
+  const overlays = useOverlays(), shell = useContext(ShellContext), { on } = useSafety();
   const toast = useToast();
   const remove = useDeleteWithUndo();
   const [busy, setBusy] = useState(false);
@@ -196,8 +198,8 @@ export function CallDetail({ call: c, canWrite, onChange, onDeleted, lead, onOpe
       </p>
 
       {c.summary ? (
-        <Vellum>
-          <h3 className="kcr-h"><AiMark size={14} thinking={busy} /> {busy ? "Reading the transcript…" : "Summary"}</h3>
+        <Vellum flag={false}>
+          <div className="kcr-sum-h"><h3 className="kcr-h"><AiMark size={14} thinking={busy} /> {busy ? "Reading the transcript…" : "Summary"}</h3><span className="kcr-grow" />{!busy && <AiFlag text={[c.summary, ...c.actions].join("\n")} />}</div>
           <p className="kcr-words">{c.summary}</p>
           {canWrite && crm.ai && <p className="kcr-btns kcr-call-acts">
             <Button size="sm" icon="mail" loading={writing} onClick={() => void followUp()}>Write a follow-up</Button>
@@ -262,6 +264,8 @@ export function CallDetail({ call: c, canWrite, onChange, onDeleted, lead, onOpe
         ...(crm.ai && (c.transcript || c.summary) ? [{ id: "follow", label: "Write a follow-up", icon: "mail", onSelect: () => void followUp() }] : []),
         ...(c.interactionId ? [{ id: "edit", label: "Edit", icon: "pen", onSelect: () => void edit() }, { id: "about", label: "Who it was with", icon: "users", onSelect: () => overlays.openMeeting(c.interactionId!) }] : []),
         ...(c.transcript ? [{ id: "copy", label: "Copy the transcript", icon: "copy", onSelect: () => { void navigator.clipboard?.writeText(c.transcript); } }, { id: "file", label: "Replace the transcript", icon: "paperclip", onSelect: () => file.current?.click() }] : []),
+        // (a transcript is what people said: there's no kind of its own for it, so they say what's wrong)
+        ...(on ? [{ id: "report", label: "Report call", icon: "flag" as const, divider: true, onSelect: () => askReport({ type: "other", workspaceId: crm.workspaceId, workspaceName: shell?.workspace.name, text: `A call: ${c.title}` }) }] : []),
         { id: "delete", label: "Delete call", icon: "trash", danger: true, divider: true, onSelect: () => { onDeleted(); remove({ id: c.id, message: "Call deleted", commit: () => deleteLogged(crm.backend, { activityId: c.interactionId, callId: c.id }), left: c.interactionId ? ["activity", c.interactionId] : ["call", c.id], done: () => { poke("calls", c.recordIds); poke("interactions", c.recordIds); } }); } },
       ]} />
     </article>

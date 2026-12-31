@@ -11,6 +11,7 @@ import { Button, Icon, ProjectDot, SectionLabel, Sheet, StatusGlyph, projectPain
 import { getMember, getProject, todayISO } from "../../data/data";
 import type { Task } from "../../data/types";
 import { pushUndo } from "../../lib/undoStack";
+import { mayBeSaid, NOT_ALLOWED } from "../../lib/wordFilter";
 import {
   addDaysISO, beforeMove, closingLine, dayInColour, finishedToday, fmtMinutes, leftoverChoices, leftovers, markShutdownDone,
   movePatch, nextWeekISO, shortDay, shutdownSummary, type DaySegment, type LeftoverMove,
@@ -156,6 +157,7 @@ export function ShutdownSheet({ open, onClose, tasks, currentUserId, userName, o
   const postBlocker = async () => {
     const text = blocker.text.trim();
     if (!text || !blocker.taskId || blocker.sending) return;
+    if (!mayBeSaid(text)) { setBlocker((b) => ({ ...b, error: NOT_ALLOWED })); return; }
     setBlocker((b) => ({ ...b, sending: true, error: "" }));
     let ok = false;
     try { ok = (await onComment(blocker.taskId, `Blocked: ${text}`)) !== null; } catch { ok = false; }

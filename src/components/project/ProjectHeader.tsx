@@ -31,6 +31,7 @@ import { UpdateCard, type UpdateEditPatch } from "../updates/UpdateCard";
 import { markUpdatesSeen, useUpdateConversation, threadOf } from "../../lib/updateConversation";
 import { PeopleAccess, accessSummary, type PeopleAccessProps } from "./PeopleAccess";
 import { accessOn, canManagePeople, memberRole, roleOf, visibilityOf, VISIBILITY_LABEL } from "../../lib/projectAccess";
+import { askReport, useSafety } from "../../lib/safety";
 import "./projects.css";
 
 export type { AiStatus, PostStatus } from "./StatusComposer";
@@ -214,6 +215,7 @@ export function ProjectActions({ project, tasks, statusUpdates, canManage, readO
     c.startFresh();
   };
   const run = (fn: () => void) => () => { setMenuOpen(false); fn(); };
+  const safe = useSafety();
   const items: MenuItem[] = [
     ...(!readOnly && onPlanTasks ? [{ id: "plan", label: "Add tasks with Kanbo", icon: "kanbo" as IconName, run: run(onPlanTasks) }] : []),
     ...(!readOnly && onEditIdentity ? [{ id: "identity", label: "Edit identity", icon: "palette" as IconName, run: run(() => setIdentityOpen(true)) }] : []),
@@ -222,6 +224,9 @@ export function ProjectActions({ project, tasks, statusUpdates, canManage, readO
     { id: "requests", label: "Requests", icon: "inbox", run: run(() => onTab("requests")) },
     ...(canPrint() ? [{ id: "report", label: "Print report", icon: "arrowUpRight" as IconName, run: run(() => printProjectReport(project, tasks.filter((t) => t.projectId === project.id && !t.archivedAt))) }] : []),
   ];
+  /** a team's project (0064). Kept apart from "Print report", which is another sort of report */
+  const mayFlag = safe.on && !!project.workspaceId;
+  const flag: MenuItem = { id: "flag", label: "Report project", icon: "flag", sepBefore: true, run: run(() => askReport({ type: "project", id: project.id, text: [project.name, project.description].filter(Boolean).join("\n\n"), workspaceId: project.workspaceId ?? null })) };
   if (!readOnly) {
     if (onDuplicate) items.push({ id: "duplicate", label: "Duplicate", icon: "copy", run: run(() => onDuplicate(project.id)), sepBefore: true });
     items.push({
@@ -235,13 +240,14 @@ export function ProjectActions({ project, tasks, statusUpdates, canManage, readO
         setSaved(tpl ? "saved" : "failed"); // says so in place (and closes once saved)
       },
     });
+    if (mayFlag) items.push(flag);
     if (onArchive) items.push({
       id: "archive", label: "Archive project", icon: "archive", sepBefore: true,
       run: run(() => { if (window.confirm(`Archive "${project.name}"? It's hidden but kept, and you can restore it from the sidebar.`)) onArchive(project.id); }),
     });
     // any member may archive (it's restorable); deleting is for whoever runs the project
     if (onDelete && canManage) items.push({ id: "delete", label: "Delete project", icon: "trash", tone: "danger", sepBefore: !onArchive, run: run(() => onDelete(project.id)) });
-  }
+  } else if (mayFlag) items.push(flag);
 
   return (
     <div className="kpj-actions">

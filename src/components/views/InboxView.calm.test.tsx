@@ -118,6 +118,20 @@ describe("bundles", () => {
   });
 });
 
+describe("a reply from here", () => {
+  it("with a word that isn't allowed isn't sent, stays in the box, and says why", async () => {
+    vi.useRealTimers();
+    const onReply = vi.fn().mockResolvedValue({ id: "c9" }), words = `What a ${"jrgonpx".replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 97 + 13) % 26) + 97))}`;
+    inbox(comments(), { onReply });
+    fireEvent.click(screen.getByRole("button", { name: "Reply to “Launch deck”" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Reply" }), { target: { value: words } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^Send/ })); });
+    expect(onReply).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Reply" })).toHaveValue(words);
+    expect(screen.getByText(/^There's a word in that we don't allow in Kanbo\./)).toBeInTheDocument();
+  });
+});
+
 describe("thread snoozes", () => {
   it("snoozes the whole thread — later items on it stay quiet too — and brings it back when it ends", async () => {
     const { rerender, props } = inbox([act_({ id: "c1", detail: "Sana Rao" }), act_({ id: "a1", kind: "assigned", detail: "Maya Lin", taskId: "t2", taskTitle: "Q3 budget" })]);

@@ -20,7 +20,7 @@ import { useState, useEffect, useRef, useId, lazy, Suspense, type ReactNode, typ
 import { isNative } from "../lib/native";
 import { createPortal } from "react-dom";
 import { Icon, Collapse, avatarDisc, Button, IconButton, Toggle, EmptyState, Segmented, Kbd, type SegmentedOption } from "./primitives";
-import { memberInitials } from "../data/data";
+import { getMember, memberInitials } from "../data/data";
 import type { IconName, CalendarConnection, CalendarWarning, CalProvider, ExtCalendar, NotifyPrefs, Project, Role, Subscription, TagDef } from "../data/types";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -40,6 +40,8 @@ import { disablePushEverywhere, isPushDemo, pushAvailability } from "../lib/push
 import { NotificationPrefsPanel } from "./settings/NotificationPrefsPanel";
 import type { EmailPlaceGroup } from "./settings/EmailPanel";
 import { emailOn, emailWaiting, useEmailGate } from "../lib/emailInKanbo";
+import { askReport, useSafety } from "../lib/safety";
+import { UnblockButton } from "./safety/UnblockButton";
 import type { MomentumPrefs } from "../data/types";
 
 // 0046: loaded when first shown, so the API reference, webhooks and Notion stay out of the first download.
@@ -93,7 +95,7 @@ type CalendarSettings = {
   onAddCalendarFor?: (email: string) => void;
 };
 
-export type SettingsSection = "profile" | "appearance" | "notifications" | "calendar" | "email" | "developers" | "workspace" | "billing" | "tags" | "shortcuts" | "data" | "account";
+export type SettingsSection = "profile" | "appearance" | "notifications" | "calendar" | "email" | "developers" | "workspace" | "reports" | "billing" | "tags" | "shortcuts" | "data" | "account";
 
 const THEMES: SegmentedOption<ThemeChoice>[] = [
   { value: "light", label: "Light", icon: "sun" }, { value: "dark", label: "Dark", icon: "moon" }, { value: "system", label: "System", icon: "settings" },
@@ -129,6 +131,7 @@ const SECTIONS = ([
   { id: "email", label: "Email", icon: "mail" },
   { id: "developers", label: "Developers", icon: "command" },
   { id: "workspace", label: "Workspace", icon: "briefcase", sep: true },
+  { id: "reports", label: "Reports", icon: "flag" },
   { id: "billing", label: "Billing", icon: "zap", sep: true },
   { id: "tags", label: "Tags", icon: "layers" },
   { id: "shortcuts", label: "Shortcuts", icon: "keyboard", sep: true },
@@ -165,7 +168,7 @@ const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
 
 export function SettingsModal({ open, onClose, initial, email, color, onUpload, onSave, onExport, onDeleteAccount, notifyPrefs = {}, onSaveNotifyPrefs, appearance, onChangeAppearance, theme, onChangeTheme,
-  section, onSection, renderWorkspace, tagsPanel, calendar, slack, notion, developers, billing, onImport, isAdmin, isGuest, onGoPeople, onSignOut,
+  section, onSection, renderWorkspace, renderReports, tagsPanel, calendar, slack, notion, developers, billing, onImport, isAdmin, isGuest, onGoPeople, onSignOut,
   onNotifyPrefsStored, momentum, ownedWithAccess, emailInKanbo, noCrm }: {
   open: boolean;
   onClose: () => void;
@@ -192,6 +195,8 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   onSection?: (s: SettingsSection) => void;
   /** Settings › Workspace (admins only): the workspace's logo, name and Close workspace */
   renderWorkspace?: () => ReactNode;
+  /** Settings › Reports (0064; owners and admins only): what people in the workspace have reported */
+  renderReports?: () => ReactNode;
   /** Settings › Tags: TagManagerModal's props */
   tagsPanel?: {
     tags: Record<string, TagDef>;
@@ -249,7 +254,9 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   /* ---------- which section ---------- */
   const emailGate = useEmailGate();
   const emailShown = !!emailInKanbo && (emailOn(emailGate) || (!!emailInKanbo.isAdmin && emailWaiting(emailGate)));
+  const safe = useSafety();
   const available = SECTIONS.filter((s) => (s.id !== "workspace" || (!!isAdmin && !!renderWorkspace && !isGuest))
+    && (s.id !== "reports" || (!!isAdmin && !!renderReports && !isGuest))
     && (s.id !== "developers" || (!!developers && !isGuest))
     && (s.id !== "email" || emailShown));
   const [inner, setInner] = useState<SettingsSection>(section ?? DEFAULT_SECTION);
@@ -1036,6 +1043,19 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
         )}
       </Group>
 
+      {safe.on && (
+        <Group title="Report and block">
+          <Row label="Report something" desc="For anything without a Report button of its own, like a name or a picture.">
+            <Button size="sm" icon="flag" onClick={() => askReport({ type: "other", workspaceId: slack?.workspaceId ?? null, workspaceName: slack?.workspaceName })}>Report</Button>
+          </Row>
+          {[...safe.blocked].map((id) => {
+            const name = getMember(id)?.name ?? "Someone you no longer work with";
+            return <Row key={id} label={name} desc="Blocked: their comments and mentions don't reach you."><UnblockButton id={id} name={name} /></Row>;
+          })}
+          {!safe.blocked.size && <Row label="Nobody blocked" desc={`To block someone, ${isGuest ? "report one of their comments and choose Block" : "open them under Team"}. Their comments and mentions then stop reaching you.`} />}
+        </Group>
+      )}
+
       {/* the danger zone is always last */}
       <Group title="Danger zone" danger>
         <div>
@@ -1092,6 +1112,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
       case "email": return emailSection();
       case "developers": return developersSection();
       case "workspace": return workspaceSection();
+      case "reports": return <Suspense fallback={null}>{renderReports?.()}</Suspense>;
       case "billing": return billingSection();
       case "tags": return tagsSection();
       case "shortcuts": return shortcutsSection();

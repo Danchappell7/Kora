@@ -288,6 +288,8 @@ export function digestThreads(items: readonly DigestItem[]): DigestThread[] {
         const left = [d > 0 ? plural(d, "decision") : "", a > 0 ? plural(a, "action") : ""].filter(Boolean).join(" and ");
         lines.push(`${ppl || "Someone"} shared the recap${left ? `: ${left}` : ""}`);
       }
+      // 0064: something was reported in a workspace they run
+      else if (kind === "report") lines.push(xs.length === 1 ? `was reported: ${oneLine(xs[0].detail, 80)}` : `reported ${xs.length} times`);
       else if (kind === "integration") lines.push(oneLine(xs[0].detail || "An integration needs you", 120));
       else lines.push(plural(xs.length, "update"));
     }

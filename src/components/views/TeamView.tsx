@@ -24,6 +24,8 @@ import { usePersonDropTarget } from "../../lib/dropActions";
 import { useAvailability } from "../availability/useAvailability";
 import { OffChip } from "../availability/OffChip";
 import { AvailabilityPanel } from "../availability/AvailabilityPanel";
+import { askBlock, askReport, useSafety } from "../../lib/safety";
+import { UnblockButton } from "../safety/UnblockButton";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -347,6 +349,7 @@ function MemberProfile({ m, name, isSelf, role, workspace, tasks, inviteOptions,
   handTo?: { id: string; name: string }[];
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const safe = useSafety();
   const memberId = m.userId ?? "";
   const assigned = tasks.filter((t) => t.assigneeId === memberId && !t.archivedAt);
   const openTasks = assigned.filter((t) => t.status !== "done").sort((a, b) => b.aiScore - a.aiScore);
@@ -464,6 +467,15 @@ function MemberProfile({ m, name, isSelf, role, workspace, tasks, inviteOptions,
             </ul>
           )}
         </div>
+
+        {safe.on && m.status === "active" && memberId && !isSelf && workspace && (
+          <div className="kprof-safe">
+            {safe.blocked.has(memberId)
+              ? <><p className="kprof-hint">You've blocked {first}. Their comments and mentions don't reach you.</p><UnblockButton id={memberId} name={first} /></>
+              : <Button variant="ghost" size="sm" onClick={() => askBlock(memberId, name)}>Block {first}</Button>}
+            <Button variant="ghost" size="sm" icon="flag" onClick={() => askReport({ type: "person", id: memberId, workspaceId: workspace, userId: memberId, name })}>Report {first}</Button>
+          </div>
+        )}
 
         {((m.status === "active" && role === "owner" && onTransferOwnership && m.role !== "owner") || canLeaveOrRemove) && (
           <div className="kprof-danger">
@@ -1156,6 +1168,8 @@ const PEOPLE_CSS = `
   color: var(--ink); font: 500 14px/20px var(--font-ui, var(--font-display)); text-align: left; cursor: pointer; }
 .kprof-task:hover { background: var(--fill-1); }
 .kprof-task > .truncate { flex: 1; min-width: 0; }
+.kprof-safe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.kprof-safe .kprof-hint { flex-basis: 100%; }
 .kprof-danger { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--hairline); }
 .kprof-remove { color: var(--signal, var(--st-blocked)) !important; }
 .kprof-confirm { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--r-md, 8px); background: var(--fill-1); }

@@ -47,7 +47,8 @@ describe("an update and its conversation", () => {
     unmount();
 
     const member = card();
-    expect(screen.queryByRole("button", { name: "Update actions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Update actions" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Report update"]);      // (0064)
     member.unmount();
 
     const onDelete = vi.fn();

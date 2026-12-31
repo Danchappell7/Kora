@@ -14,6 +14,7 @@ import type { MenuItem } from "../../contracts";
 import { poke, sayError, useAround, useDeleteWithUndo, useQuickSave, useWithoutGone } from "./around";
 import { Fail } from "./bits";
 import { fileSize, plural } from "./dates";
+import { useReport } from "../../shell/useReport";
 
 export const MAX_FILE = 25 * 1024 * 1024;
 const isImage = (f: Pick<CrmFile, "mime" | "name">) => /^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(f.mime);
@@ -147,6 +148,7 @@ function AddLink({ onAdd, onClose }: { onAdd(name: string, url: string): Promise
 /** One file or link: its name opens it, F2 or the menu renames it. */
 function FileRow({ file: f, canWrite, onShow, onRename, onDelete }: { file: CrmFile; canWrite: boolean; onShow(f: CrmFile): void; onRename(name: string): void; onDelete(): void }) {
   const toast = useToast();
+  const crm = useCrm(), report = useReport();
   const [naming, setNaming] = useState(false), [menu, setMenu] = useState(false);
   const more = useRef<HTMLButtonElement>(null), row = useRef<HTMLLIElement>(null), done = useRef(false);
   const link = linkOf(f);
@@ -162,6 +164,7 @@ function FileRow({ file: f, canWrite, onShow, onRename, onDelete }: { file: CrmF
   const items: MenuItem[] = [
     { id: "open", label: link ? "Open link" : "Open", icon: "arrowUpRight", onSelect: () => { if (link) window.open(link, "_blank", "noopener,noreferrer"); else onShow(f); } },
     ...(link ? [{ id: "copy", label: "Copy link", icon: "copy", onSelect: () => { void navigator.clipboard?.writeText(link).then(() => toast.success("Link copied"), () => toast.error("The link didn't copy.")); } }] : []),
+    ...(report && f.createdBy !== crm.me.id ? [{ id: "report", label: "Report", icon: "flag", divider: true, onSelect: () => report("crm_file", f.id, { by: f.createdBy, text: link ? `${f.name}\n${link}` : f.name }) }] : []),
     ...(canWrite ? [{ id: "rename", label: "Rename", icon: "pen", hint: "F2", onSelect: start }, { id: "delete", label: "Delete", icon: "trash", danger: true, divider: true, onSelect: onDelete }] : []),
   ];
   return (

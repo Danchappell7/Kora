@@ -41,6 +41,9 @@ describe("sentences", () => {
       "api_key.revoked": describeAuditEvent(ev("api_key.revoked", {}, { targetTitle: "Zapier" })),
       "webhook.created": describeAuditEvent(ev("webhook.created", { host: "hooks.zapier.com", events: ["task.created"] }, { targetTitle: "hooks.zapier.com" })),
       "webhook.deleted": describeAuditEvent(ev("webhook.deleted", { host: "hooks.zapier.com" })),
+      "comment.removed": describeAuditEvent(ev("comment.removed", { whose: "Sana Rao" })),
+      "comment.removed (nobody's)": describeAuditEvent(ev("comment.removed")),
+      "file.removed": describeAuditEvent(ev("file.removed", { whose: "Sana Rao" })),
       "later action": describeAuditEvent(ev("doc.shared", {}, { targetTitle: "Brief" })),
     };
     expect(lines).toEqual({
@@ -66,6 +69,9 @@ describe("sentences", () => {
       "api_key.revoked": "Olive Owner revoked the API key “Zapier”",
       "webhook.created": "Olive Owner added a webhook to hooks.zapier.com",
       "webhook.deleted": "Olive Owner deleted the webhook to hooks.zapier.com",
+      "comment.removed": "Olive Owner removed Sana Rao’s comment from “Homepage copy”",
+      "comment.removed (nobody's)": "Olive Owner removed a comment from “Homepage copy”",
+      "file.removed": "Olive Owner removed Sana Rao’s file from “Homepage copy”",
       "later action": "Olive Owner · doc.shared · Brief",
     });
   });

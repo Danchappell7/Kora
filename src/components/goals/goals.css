@@ -99,6 +99,7 @@
   box-shadow: -12px 0 32px -16px oklch(0.2 0.006 265 / 0.18);
   animation: kgxIn var(--d-3, 240ms) var(--ease); outline-offset: -3px; font-family: var(--kpj-font);
 }
+@media (hover: none) and (pointer: coarse) { .kgx:focus-visible { outline: none; } }
 [data-theme="dark"] .kgx { box-shadow: none; }
 .kgx[data-mobile="true"] { width: 100%; border-left: 0; box-shadow: none; animation-name: kgxUp; }
 @keyframes kgxIn { from { opacity: 0.35; translate: 16px 0; } }

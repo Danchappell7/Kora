@@ -33,6 +33,7 @@ import { rememberSiblings, siblingsOf } from "./siblings";
 import { RelationTab } from "./relation";
 import { RecordTasks, useRecordTasks } from "./tasks";
 import { Timeline, type TimelineLinks } from "./timeline";
+import { useReport } from "../../shell/useReport";
 
 const ForgetPerson = lazy(() => import("./ForgetPerson"));
 const Research = lazy(() => import("./Research"));
@@ -137,9 +138,11 @@ export function RecordActions({ record, setup, room, onCustomise, onDeleted, ext
   const copy = async () => {
     try { await navigator.clipboard.writeText(siteOrigin() + crmPath({ page: "record", slug: object.slug, id: record.id })); toast.success("Link copied"); } catch { toast.error("Your browser didn't let us copy. Copy it from the address bar."); }
   };
+  const report = useReport();
   const items: MenuItem[] = [
     ...under.map((a) => ({ id: a, label: ACTION_INFO[a].label, icon: ACTION_INFO[a].icon, onSelect: run[a] })),
     { id: "copy", label: "Copy link", icon: "link", divider: under.length > 0, onSelect: () => void copy() },
+    ...(report ? [{ id: "report", label: `Report ${object.singular.toLowerCase()}`, icon: "flag", onSelect: () => report("crm_record", record.id, { by: record.createdBy, text: record.name }) }] : []),
     ...(enrichable ? [{ id: "enrich", label: "Look up missing details", icon: "refresh", divider: true, onSelect: () => void enrich([record.id]) }] : []),
     ...(searchable ? [{ id: "research", label: "Research on the web", icon: "search", divider: !enrichable, onSelect: () => setSheet("research") }] : []),
     ...extra,

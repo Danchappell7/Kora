@@ -49,10 +49,15 @@ export const AUDIT_ACTION_INFO: Readonly<Record<AuditAction, { label: string; gr
   "project_access.settings":  { label: "Project access settings",   group: "Workspace" },
   "project.visibility":       { label: "Who can see a project",     group: "Tasks and projects" },
   "project.member":           { label: "Project people",            group: "Tasks and projects" },
+  // 0064: what an owner or an admin took away
+  "comment.removed":          { label: "Comment removed",           group: "Tasks and projects" },
+  "file.removed":             { label: "File removed",              group: "Tasks and projects" },
 };
 export const AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_INFO) as AuditAction[];
 /** 0058's own actions: nothing can have done them before 0058 is in (the Action filter leaves them out till then) */
 export const isAccessAction = (a: string): boolean => a.startsWith("project_access.") || a === "project.visibility" || a === "project.member";
+/** and 0064's */
+export const isRemovalAction = (a: string): boolean => a === "comment.removed" || a === "file.removed";
 /** The page size the UI asks for, and the most one query may return. */
 export const AUDIT_PAGE = 100;
 export const AUDIT_PAGE_MAX = 500;
@@ -288,6 +293,10 @@ export function auditParts(e: AuditEvent, opts: { you?: string | null } = {}): A
       const on = e.action === "integration.connected";
       const where = on ? (d.provider === "slack" ? text(d.channel) : d.provider === "notion" && text(d.notion_workspace) ? quoted(text(d.notion_workspace)) : null) : null;
       return [actor, ` ${on ? "connected" : "disconnected"} ${provider}${where ? ` (${where})` : ""}`];
+    }
+    case "comment.removed": case "file.removed": {
+      const by = text(d.whose), what = e.action === "comment.removed" ? "comment" : "file";
+      return by ? [actor, " removed ", { strong: by }, `’s ${what} from ${quoted(title)}`] : [actor, ` removed a ${what} from ${quoted(title)}`];
     }
     case "api_key.created": return [actor, ` created the API key ${quoted(title)}`];
     case "api_key.revoked": return [actor, ` revoked the API key ${quoted(title)}`];

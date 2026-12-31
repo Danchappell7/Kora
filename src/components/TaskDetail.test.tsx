@@ -95,7 +95,7 @@ describe("TaskDetail — Escape after editing", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit description" }));
   });
 
-  it("still closes on Escape after you delete the comment whose reply you were editing", async () => {
+  it("a reply you're editing stays when its comment is deleted, and Escape still gives up the edit first, then closes", async () => {
     let n = 0;
     const onAddComment = vi.fn(async (taskId: string, body: string, _m?: string[], parentId?: string) => ({
       id: "c" + (++n), taskId, authorId: "u1", authorName: "Me", body, createdAt: new Date().toISOString(), parentId,
@@ -109,8 +109,14 @@ describe("TaskDetail — Escape after editing", () => {
     await act(async () => { send(box); });
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]);      // edit the reply
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);    // delete its parent (takes the reply too)
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);    // delete its parent (the reply stays, a comment of its own: 0040)
+    expect(screen.queryByText("Parent")).toBeNull();
+    const edit = screen.getByLabelText("Edit comment") as HTMLTextAreaElement;
+    expect(edit.value).toBe("Child");
+    fireEvent.keyDown(edit, { key: "Escape" });
+    expect(props.onClose).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Edit comment")).toBeNull();
+    expect(screen.getByText("Child")).toBeInTheDocument();
     const close = screen.getByRole("button", { name: "Close task" });
     act(() => close.focus());
     fireEvent.keyDown(close, { key: "Escape" });
@@ -330,10 +336,10 @@ describe("TaskDetail — actions", () => {
     expect(head).not.toHaveAttribute("data-menu-open");
     openActions();
     expect(head).toHaveAttribute("data-menu-open", "true");    // (hushes the header's tooltips, which sit where the menu opens)
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Duplicate", "Save as template", "Attach file", "Archive", "Delete"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Duplicate", "Save as template", "Attach file", "Report task", "Archive", "Delete"]);
     // the items keep the names they had as header buttons
     expect(screen.getAllByRole("menuitem").map((m) => m.getAttribute("aria-label") ?? m.textContent))
-      .toEqual(["Duplicate task", "Save as template", "Attach file", "Archive “Write brief”", "Delete “Write brief”"]);
+      .toEqual(["Duplicate task", "Save as template", "Attach file", "Report task", "Archive “Write brief”", "Delete “Write brief”"]);
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Duplicate task" }));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Save as template" }));
@@ -415,7 +421,7 @@ describe("TaskDetail — read-only (guests)", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Assignee/ })).toBeNull();
     openActions();
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Save as template"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Save as template", "Report task"]);
     expect(screen.queryByTitle("Delete task")).toBeNull();
     expect(screen.queryByRole("button", { name: "Add dependency" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit description" })).toBeNull();

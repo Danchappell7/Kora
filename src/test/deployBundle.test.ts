@@ -10,6 +10,7 @@ import upTo57 from "../../supabase/deploy/0051-0057_one_paste.sql?raw";
 import upTo58 from "../../supabase/deploy/0051-0058_one_paste.sql?raw";
 import crm from "../../supabase/deploy/crm_one_paste.sql?raw";
 import campaigns from "../../supabase/deploy/0063-0063_one_paste.sql?raw";
+import reports from "../../supabase/deploy/0064-0064_one_paste.sql?raw";
 import clock from "../../supabase/schedules/campaigns.sql?raw";
 import doc from "../../DEPLOYMENT.md?raw";
 import config from "../../supabase/config.toml?raw";
@@ -100,6 +101,21 @@ describe("supabase/deploy one-paste bundles", () => {
     const all = ["campaigns", "campaign-events", "crm", "mail"], done = all.map((f) => at(`supabase functions deploy ${f} --no-verify-jwt`));
     expect(paste).toBeLessThan(Math.min(...done)); expect(Math.max(...done)).toBeLessThan(job);
     for (const f of all) expect(config, f).toMatch(new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = false`));
+  });
+
+  it("Report and Block's paste is 0064 alone, made from today's file; its step fetches and copies that, and the two functions come after it", () => {
+    expect(reports === bundle("0064", "0064"), "run: node scripts/bundle-migrations.mjs 0064 0064").toBe(true);
+    expect(reports).toContain("-- >>>>>>>>>> 0064_report_block.sql");
+    expect(reports.trimEnd().endsWith(`) m) as "not true";`)).toBe(true);
+    expect(/^\s*(begin|commit|rollback)\s*;/im.test(reports)).toBe(false);
+    const step = /\n### Step \d+: Report and Block[\s\S]*?(?=\n### Step |\n## )/.exec(doc)?.[0] ?? "";
+    expect(step).toContain("cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0064_one_paste.sql");
+    expect(step).toContain("pbcopy < ~/Downloads/kora-app/supabase/rollback/0064_report_block_undo.sql");
+    // notify is called with the person's own sign-in, daily-reminders by the clock (supabase/config.toml says so too)
+    const done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)].map((m) => [m[1], !!m[2]]);
+    expect(done).toEqual([["notify", false], ["daily-reminders", true]]);
+    expect(step.indexOf("functions deploy")).toBeGreaterThan(step.indexOf("0064-0064_one_paste.sql"));
+    expect(step).toContain('echo "Both are in"; unset SUPABASE_ACCESS_TOKEN');
   });
 
   it("a VERIFY select ends at its semicolon, so notes written after it (as in 0058) don't break the final check", () => {

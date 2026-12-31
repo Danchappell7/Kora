@@ -3,12 +3,14 @@
    (they're told), reactions, resolve and reopen, edit, delete with
    undo. What's half-written stays while you look around.
    ============================================================ */
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { CrmComment, CrmEntry, CrmRecord, Id, Member } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, EmojiPicker, EmptyState, Icon, IconButton } from "../../../components/primitives";
 import { Popover } from "../../../components/primitives/Popover";
 import { resolveMentions } from "../../../components/taskDetailHelpers";
+import { useGrow } from "../../../hooks/useGrow";
 import { filterMembers } from "../../../lib/docBlocks";
+import { mayBeSaid, NOT_ALLOWED } from "../../../lib/wordFilter";
 import { useCrm } from "../../data/store";
 import { MemberChip, Menu, RelTime, Skeleton } from "../../kit";
 import { poke, useAround, useDeleteWithUndo, useQuickSave, useWithoutGone } from "./around";
@@ -17,6 +19,8 @@ import { plural } from "./dates";
 import { canRead, listNames } from "./notes";
 import { mentionAt } from "./quickAdd";
 import { useToast } from "../../../components/Toast";
+import { Folded } from "../../../components/safety/Folded";
+import { useReport } from "../../shell/useReport";
 
 const QUICK = ["👍", "🎉", "❤️", "👀"];
 const draftKey = (me: Id, slot: string) => `kanbo-crm-comment:${me}:${slot}`;
@@ -53,6 +57,7 @@ export function CommentBox({ slot, initial = "", placeholder, action, onSend, on
   onSend(body: string, mentions: Id[]): void | Promise<unknown>; onCancel?(): void; autoFocus?: boolean; /** the record it's about */ on?: Pick<CrmRecord, "objectId">;
 }) {
   const crm = useCrm();
+  const toast = useToast();
   const key = slot ? draftKey(crm.me.id, slot) : null;
   const [text, setText] = useState(() => initial || (key ? readDraftText(key) : ""));
   const [at, setAt] = useState<{ from: number; query: string; active: number } | null>(null);
@@ -65,17 +70,7 @@ export function CommentBox({ slot, initial = "", placeholder, action, onSend, on
   const object = on && crm.object(on.objectId);
   const untold = object && text.includes("@") ? resolveMentions(text, picked.current, people).flatMap((x) => { const m = crm.member(x); return m && x !== crm.me.id && !canRead(object.access, m) ? [m.name.split(/\s+/)[0]!] : []; }) : [];
   const sent = useRef(false);
-  const fit = useCallback(() => { const t = ref.current; if (t && t.clientWidth) { t.style.height = "auto"; t.style.height = `${Math.min(t.scrollHeight, 280)}px`; } }, []);
-  useLayoutEffect(fit, [fit, text]);
-  // the lines break somewhere else at another width (a panel dragged, a phone turned, a page still being laid out)
-  useEffect(() => {
-    const t = ref.current;
-    if (!t || typeof ResizeObserver === "undefined") return;
-    let was = 0;
-    const ro = new ResizeObserver(() => { if (t.clientWidth !== was) { was = t.clientWidth; fit(); } });
-    ro.observe(t);
-    return () => ro.disconnect();
-  }, [fit]);
+  useGrow(ref, text, 280);
   useEffect(() => { if (autoFocus) { const t = ref.current; t?.focus(); t?.setSelectionRange(t.value.length, t.value.length); } }, [autoFocus]);
   // where the cursor goes once new words are drawn: before the next letter typed, not a moment after, or the first few land the wrong way round
   const caretTo = useRef<number | null>(null);
@@ -97,6 +92,7 @@ export function CommentBox({ slot, initial = "", placeholder, action, onSend, on
   const send = () => {
     const body = text.trim();
     if (!body || sent.current) return;
+    if (!mayBeSaid(body)) { toast?.error(NOT_ALLOWED); return; }
     sent.current = true;
     const mentions = resolveMentions(body, picked.current, people);
     change("");
@@ -155,11 +151,13 @@ function One({ c, on, reply, found, canWrite, onEdit, onDelete, onReact, onReply
   const [emoji, setEmoji] = useState(false);
   const more = useRef<HTMLButtonElement>(null), add = useRef<HTMLButtonElement>(null);
   const mine = c.createdBy === crm.me.id;
+  const report = useReport();
   const reactions = Object.entries(c.reactions).filter(([, ids]) => ids.length);
   const items = [
     ...(mine ? [{ id: "edit", label: "Edit", icon: "pen", onSelect: () => setEditing(c.body) }] : []),
     { id: "copy", label: "Copy the words", icon: "copy", onSelect: () => { void navigator.clipboard?.writeText(c.body); } },
-    ...(mine || crm.isAdmin ? [{ id: "delete", label: "Delete", icon: "trash", danger: true, divider: true, onSelect: onDelete }] : []),
+    ...(report && !mine ? [{ id: "report", label: "Report", icon: "flag", divider: true, onSelect: () => report("crm_comment", c.id, { by: c.createdBy, text: c.body }) }] : []),
+    ...(mine || crm.isAdmin ? [{ id: "delete", label: "Delete", icon: "trash", danger: true, divider: mine || !report, onSelect: onDelete }] : []),
   ];
   return (
     <div className="kcr-comment" data-reply={reply || undefined} data-focus={found || undefined} id={`comment-${c.id}`}>
@@ -183,7 +181,7 @@ function One({ c, on, reply, found, canWrite, onEdit, onDelete, onReact, onReply
           // not saved: the box comes back with the words still in it
           return b === c.body ? Promise.resolve(c) : onEdit(b, m).then((ok) => { if (ok === undefined) setEditing(b); return ok; });
         }} />
-        : <CommentText body={c.body} mentions={c.mentions} />}
+        : <Folded by={c.createdBy} what="Comment"><CommentText body={c.body} mentions={c.mentions} /></Folded>}
       {on && <p className="kcr-when kcr-comment-on">In {on}</p>}
       {reactions.length > 0 && (
         <div className="kcr-reactions">

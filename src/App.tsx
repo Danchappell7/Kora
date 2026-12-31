@@ -85,6 +85,7 @@ import type { AskAction, AskContext } from "./lib/askTypes";
 import { isPushOnHere, listenForPushMessages } from "./lib/push";
 import { installState, isStandalone, promptInstall, takeNewTaskShortcut } from "./lib/install";
 import { takeNewWorkspaceLink, takeSettingsLink } from "./lib/settingsLink";
+import { mayBeSaid, NOT_ALLOWED } from "./lib/wordFilter";
 // 0048 (the UX wave): drag to plan, the guided first run, shared views, drops on projects and people, quick add
 import { DragLayer } from "./lib/dnd";
 import { todayListPatches } from "./components/dnd/todayNav";
@@ -136,9 +137,12 @@ import {
 import { PeopleFacesProvider, type FacePerson } from "./components/people/EventFaces";
 import { isNewAccount as photoNewAccount, photoSnoozed, snoozePhoto } from "./lib/profilePhoto";
 import { takeConnectFrom } from "./lib/mail/connectFrom";
+import { useSafety } from "./lib/safety";
+import type { TeamReportsProps } from "./components/safety/TeamReports";
 
-// Settings › Workspace › History loads with that section: a chunk that can't be
-// fetched shows nothing there (the rest of Settings carries on)
+// Settings › Workspace › History loads with that section, and so does Settings › Reports: a chunk that can't
+// be fetched shows nothing there (the rest of Settings carries on)
+const TeamReports = lazy<React.ComponentType<TeamReportsProps>>(() => import("./components/safety/TeamReports").then((m) => ({ default: m.TeamReports }), () => ({ default: () => null })));
 const HistoryLog = lazy<React.ComponentType<HistoryLogProps>>(() => import("./components/bin/HistoryLog").then((m) => ({ default: m.HistoryLog }), () => ({ default: () => null })));
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -765,8 +769,8 @@ export default function App() {
       || (a.kind === "doc_mention" && docMentionInWorkspace(a, projects, workspace))
       // 0054: a project update (no task) belongs to its project's workspace (a portfolio's: its portfolio's)
       || (a.kind === "update" && updateItemWorkspace(a, projects, portfolios) === workspace)
-      // 0056: a meeting's recap, to its business
-      || (a.kind === "meeting" && !!a.meta?.workspaceId && a.meta.workspaceId === workspace));
+      // 0056: a meeting's recap, to its business; 0064: something reported, likewise
+      || ((a.kind === "meeting" || a.kind === "report") && !!a.meta?.workspaceId && a.meta.workspaceId === workspace));
   }, [tasks, activity, workspace, projects, portfolios]);
   const scopedActivityRef = useRef<Activity[]>([]); scopedActivityRef.current = scopedActivity;
   // unread = not read on the server (any device), and not your own actions
@@ -910,6 +914,7 @@ export default function App() {
   // 0060 Email in Kanbo: asked once per session (and again when Settings opens). Any error, or "off", hides all of
   // it and nothing else is asked (lib/emailInKanbo; demo mode asks nothing). Signing out or in as someone else asks again.
   const emailGate = useEmailGate();
+  const safe = useSafety();
   const emailShown = emailOn(emailGate);
   useEffect(() => {
     if (!authUserId) return;
@@ -1620,14 +1625,15 @@ export default function App() {
   useEffect(() => {
     if (settingsLinkDone.current || tasks === null) return;
     settingsLinkDone.current = true;
-    const section = takeSettingsLink();
-    if (section) openSettingsRef.current(section);
+    const link = takeSettingsLink(), about = link?.workspace;
+    if (about && workspacesRef.current.some((w) => w.id === about)) setWorkspace(about);
+    if (link) openSettingsRef.current(link.section);
     if (takeNewWorkspaceLink()) setNewWorkspaceOpen("crm");
   }, [tasks]);
 
   // a push notification clicked while Kanbo is open routes here, in place: a task opens
   // like the ?task= deep link, anything else (Today) is a route
-  useEffect(() => listenForPushMessages((path) => {
+  const openPath = useCallback((path: string) => {
     const u = new URL(path, window.location.origin);
     if (isCrmPath(u.pathname)) { switchArea(path); return; } // the CRM's: over there, in place (it reads ?ws= itself)
     const tid = u.searchParams.get("task");
@@ -1636,7 +1642,9 @@ export default function App() {
     if (t) { setWorkspace(t.workspaceId ?? null); setDetailId(tid); }
     else if (requestReloadRef.current) { askedTaskRef.current = { id: tid, since: reloadSeqRef.current }; requestReloadRef.current(); } // (it may be new: ask first)
     else toastInfoRef.current("That task doesn't exist any more, or you don't have access to it.");
-  }), []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => listenForPushMessages(openPath), [openPath]);
 
   // load connected calendars on sign-in, and handle the OAuth round-trip return
   useEffect(() => {
@@ -2688,6 +2696,8 @@ export default function App() {
 
   /* ---- comments, checklists, sub-tasks, dependencies ---- */
   const addComment = useCallback(async (taskId: string, body: string, mentions: string[] = [], parentId?: string): Promise<Comment | null> => {
+    // (the comment box and the Inbox say so themselves; anywhere else a comment comes from, it's said here)
+    if (!mayBeSaid(body)) { toastError(NOT_ALLOWED); return null; }
     const t = tasksRef.current?.find((x) => x.id === taskId);
     const authorName = getMember(userIdRef.current)?.name || "You";
     try {
@@ -4994,7 +5004,8 @@ export default function App() {
   const wsTaskIds = new Set(tasks.filter((t) => (t.workspaceId ?? null) === workspace).map((t) => t.id));
   const inboxArchived = archivedRev >= 0 ? [...archivedHereRef.current.values()].map((p) => p.item)
     .filter((a) => ((a.kind === "integration" || a.kind === "email_dropped") && !a.taskId) || (!!a.taskId && wsTaskIds.has(a.taskId)) || (a.kind === "doc_mention" && docMentionInWorkspace(a, projects, workspace))
-      || (a.kind === "update" && updateItemWorkspace(a, projects, portfolios) === workspace))
+      || (a.kind === "update" && updateItemWorkspace(a, projects, portfolios) === workspace)
+      || (a.kind === "report" && !!a.meta?.workspaceId && a.meta.workspaceId === workspace))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
   // Workload and Radar: guests' work shows, but they carry no team capacity
   const loadMembers = assignees.map((a) => ({ ...a, guest: wsMembers.some((m) => m.userId === a.id && (m.workspaceId ?? null) === workspace && m.role === "guest") || undefined }));
@@ -5144,6 +5155,8 @@ export default function App() {
         }}
         // 0056: a meeting's recap opens it
         onOpenMeeting={(a) => { if (a.meta?.meetingId) requestMeetingOpen(a.meta.meetingId); }}
+        // 0064: something reported opens Settings › Reports, in its workspace
+        onOpenReport={(a) => { const ws = a.meta?.workspaceId; if (ws && ws !== workspace) setWorkspace(ws); openSettings("reports"); }}
         // 0048: bundles and the quiet-hours line follow your prefs ("Change" opens them); snoozes look after themselves
         notifyPrefs={profile?.notifyPrefs} onOpenNotificationSettings={() => openSettings("notifications")}
         onOpenEmailSettings={() => openSettings("email")} />;
@@ -5489,6 +5502,7 @@ export default function App() {
           <Suspense fallback={<PanelSkeleton mobile={isMobile} />}>
           <TaskDetail taskId={detailId} ai={aiOn} onApprovalsChange={onApprovalsChange} tasks={seen} tags={tags} activity={activity} members={wsMembers} currentUserId={currentUserId} onClose={() => setDetailId(null)} onOpenTask={setDetailId} projects={projects} onToggle={toggleTask} onPatch={guardedPatch} onDelete={deleteTask} onDuplicate={duplicateTask} onArchive={archiveTask} onUnarchive={unarchiveTask} onToggleSubtask={toggleSubtask} onAddSubtask={addSubtask} onCreateTag={createTag} onDeleteTag={deleteTag} onAddComment={addComment} onFocus={focusTask} onAddDependency={addDependency} onRemoveDependency={removeDependency} onToggleFollow={toggleFollow} onToggleTaskReaction={toggleTaskReaction} onToggleCollaborator={toggleCollaborator} customFields={customFields.filter((f) => f.projectId === detailTask?.projectId)} onCreateCustomField={createCustomField} onDeleteCustomField={deleteCustomField} sections={sections.filter((s) => s.projectId === detailTask?.projectId)} onCreateSection={createSection} onConvertComment={(body, pid) => { quickAddTask({ title: body.slice(0, 200), projectId: pid }); toastSuccess("Comment added as a task"); }}
             readOnly={detailReadOnly} canComment={detailRank >= 2} canAttach={detailRank >= 3 || (detailGated && detailRank >= 2)} people={detailPeople} reviewers={detailReviewers} audienceNote={detailAudience} notionClosed={detailNotionClosed}
+            moderates={["owner", "admin"].includes(roleIn(detailTask?.workspaceId ?? projectWs(detailTask?.projectId)) ?? "")}
             canMoveTo={(pid) => projectRank(pid, accessCtx) >= 3}
             docked={docked && !isMobile} onStartFocus={focusTask} onOpenProject={(pid) => setRoute({ view: "project", projectId: pid })}
             onSaveAsTemplate={(id) => setSaveTemplateFor(id)}
@@ -5575,6 +5589,7 @@ export default function App() {
         appearance={appearance} onChangeAppearance={setAppearance}
         theme={theme} onChangeTheme={pickTheme}
         section={settingsSection} onSection={setSettingsSection} isAdmin={canWorkspaceSettings} isGuest={activeReadOnly} noCrm={!crmPlaces}
+        renderReports={canWorkspaceSettings && safe.on && workspace ? () => <TeamReports workspaceId={workspace} workspaceName={activeWsName} onOpen={(path) => { closeSettings(); openPath(path); }} /> : undefined}
         renderWorkspace={canWorkspaceSettings ? () => (
           <>
             {/* 0053: the day project updates are due here (before the workspace's own details, which end with Close workspace) */}

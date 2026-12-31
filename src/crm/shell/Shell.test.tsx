@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { makeTestCrm, type TestCrm } from "../data/testkit";
+import { resetSafety } from "../../lib/safety";
 import { useOverlays, type ShellOverlays } from "./overlays";
 import { Palette } from "./Palette";
 import { Shortcuts } from "./Shortcuts";
@@ -729,6 +730,24 @@ describe("⌘K", () => {
     fireEvent.change(await box(), { target: { value: "zebra" } });
     fireEvent.click(within(await screen.findByRole("group", { name: "Notes" })).getByRole("option"));
     expect(window.location.pathname).toBe("/crm/notes/n9");
+  });
+
+  it("a comment by somebody you've blocked: that it's there, not what it says", async () => {
+    await open("/crm", (c) => {
+      const s = c.backend.space, r = [...s.records.values()][0].id, at = new Date().toISOString();
+      vi.spyOn(c.backend, "searchActivity").mockImplementation(async (q) => q !== "zebra" ? [] : [
+        { what: "comment", id: "x1", title: "Zebra again", snippet: "Nobody wants your zebra", at, userId: "tom", recordIds: [r] },
+        { what: "comment", id: "x2", title: "The zebra is lovely", snippet: "", at, userId: "bea", recordIds: [r] },
+      ]);
+    });
+    act(() => resetSafety({ blocked: new Set(["tom"]) }));
+    try {
+      key("k", { metaKey: true });
+      fireEvent.change(await box(), { target: { value: "zebra" } });
+      const rows = await waitFor(() => { const x = screen.getAllByRole("option").map((o) => o.textContent ?? "").filter((t) => /zebra is lovely|someone you blocked/.test(t)); expect(x).toHaveLength(2); return x; });
+      expect(rows.join()).toContain("Comment from someone you blocked");
+      expect(document.body.textContent).not.toMatch(/Zebra again|Nobody wants/);
+    } finally { act(() => resetSafety()); }
   });
 
   it("a late answer to an old question is dropped, and records still show when that search fails", async () => {

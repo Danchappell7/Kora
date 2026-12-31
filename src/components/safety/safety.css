@@ -1,0 +1,46 @@
+/* KANBO — Report, Block, and what they fold away (components/safety) */
+.ksafe-p { margin: 0 0 12px; font: 400 14px/22px var(--font-ui); color: var(--ink-2); }
+.ksafe-p:last-child { margin-bottom: 0; }
+.ksafe-quote { margin: 0 0 20px; padding: 10px 12px; border-radius: 8px; background: var(--fill-1); }
+.ksafe-quote figcaption { font: 500 12px/18px var(--font-ui); color: var(--ink-3); }
+.ksafe-quote blockquote {
+  max-height: 104px; margin: 0; overflow-y: auto;
+  font: 400 13px/20px var(--font-ui); color: var(--ink-2); overflow-wrap: anywhere; white-space: pre-line;
+}
+.ksafe-set { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.ksafe-set legend, .ksafe-label { display: block; margin: 0 0 6px; padding: 0; font: 500 13px/20px var(--font-ui); color: var(--ink); }
+.ksafe-opt { display: flex; align-items: flex-start; gap: 10px; margin: 0 -8px; padding: 6px 8px; border-radius: 8px; font: 400 14px/20px var(--font-ui); color: var(--ink); cursor: pointer; }
+.ksafe-opt:hover { background: var(--fill-1); }
+.ksafe-opt input { flex-shrink: 0; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.ksafe-opt small { display: block; font: 400 13px/18px var(--font-ui); color: var(--ink-3); }
+.ksafe-opt[data-check] { margin-top: 12px; }
+.ksafe-note {
+  display: block; box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--hairline-strong); border-radius: 8px;
+  background: var(--surface); font: 400 14px/20px var(--font-ui); color: var(--ink); resize: vertical;
+}
+.ksafe-now { display: flex; gap: 8px; margin: 0 0 16px; padding: 8px 12px; border-radius: 8px; background: color-mix(in oklch, var(--warn) 10%, transparent); font: 400 13px/20px var(--font-ui); color: var(--ink); }
+.ksafe-now svg { flex-shrink: 0; margin-top: 2px; color: var(--warn); }
+.ksafe-who, .ksafe-err { margin: 14px 0 0; font: 400 13px/20px var(--font-ui); color: var(--ink-3); }
+.ksafe-err { color: var(--signal); }
+@media (pointer: coarse) { .ksafe-opt { padding-top: 11px; padding-bottom: 11px; } .ksafe-note { font-size: 16px; } }
+
+/* what someone you've blocked wrote: one quiet line, there if you want it */
+.ksafe-fold { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; font: 400 13px/24px var(--font-ui); color: var(--ink-3); }
+.ksafe-show { height: 24px; margin: 0; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; font: 500 12px/1 var(--font-ui); color: var(--ink-2); cursor: pointer; }
+.ksafe-show:hover { background: var(--fill-1); color: var(--ink); }
+@media (pointer: coarse) { .ksafe-show { height: 32px; } }
+.ksafe-shown { min-width: 0; border-radius: 6px; }
+
+/* Settings › Reports */
+.ksafe-reports { display: grid; gap: 12px; margin: 0; padding: 0 0 24px; list-style: none; }
+.ksafe-report { display: grid; gap: 8px; min-width: 0; }
+.ksafe-card { padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 12px; }
+.ksafe-report[data-done] :is(b, .ksafe-r-said, .ksafe-r-note) { color: var(--ink-3); }
+.ksafe-r-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font: 500 14px/20px var(--font-ui); color: var(--ink); }
+.ksafe-r-head b { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.ksafe-r-at, .ksafe-r-note { margin: 0; font: 400 13px/20px var(--font-ui); color: var(--ink-3); overflow-wrap: anywhere; }
+.ksafe-r-note { color: var(--ink-2); }
+.ksafe-r-said { max-height: 120px; margin: 0; padding: 8px 12px; overflow-y: auto; border-radius: 8px; background: var(--fill-1); font: 400 13px/20px var(--font-ui); color: var(--ink); overflow-wrap: anywhere; white-space: pre-line; }
+.ksafe-r-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 400 12px/18px var(--font-ui); color: var(--ink-3); }
+.ksafe-r-foot > span { flex: 1 1 200px; min-width: 0; }
+.ksafe-r-acts { display: flex; gap: 8px; margin-left: auto; }

@@ -35,7 +35,7 @@ export const STASH_PREFIX = "kanbo-offline-stash-";
  *  templates hold a project's name, task titles and notes, which may be a
  *  project the next person can't see). Kept across your own sign-out and
  *  sign-in. ("kanbo-filters" is the name before filters were kept per list.) */
-export const PER_ACCOUNT_KEYS = ["kanbo-filters", "kanbo-inbox-seen", "kanbo-onboarded", "kanbo-templates", "kanbo-project-templates"];
+export const PER_ACCOUNT_KEYS = ["kanbo-blocked", "kanbo-filters", "kanbo-inbox-seen", "kanbo-onboarded", "kanbo-templates", "kanbo-project-templates"];
 /** the same, kept under one key per list or page: task-list filters are
  *  "kanbo-filters:<my | project id>" (lib/taskOps filtersKey) */
 export const PER_ACCOUNT_PREFIXES = ["kanbo-filters:"];

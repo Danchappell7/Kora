@@ -26,6 +26,7 @@ import {
   canGiveKudos, giveKudos, kudosCooldownLeft, kudosProblemText, kudosTookBack, KUDOS_EMOJI, KUDOS_NOTE_MAX, nameList,
   rememberKudosTask, takeBackKudos, updateKudos,
 } from "../../lib/momentum";
+import { mayBeSaid, NOT_ALLOWED } from "../../lib/wordFilter";
 import { firstWord, nameFrom, trapTab } from "./shared";
 import "./momentum.css";
 
@@ -266,7 +267,12 @@ function KudosPicker({ anchorRef, onClose, who, title, mine, others, nameOf, bus
     setEmoji(KUDOS_EMOJI[j]);
     opts.current[j]?.focus();
   };
-  const send = () => { if (!busy && !unchanged) onSend(emoji, note.trim() || null); };
+  const [refused, setRefused] = useState(false);
+  const send = () => {
+    if (busy || unchanged) return;
+    if (!mayBeSaid(note)) { setRefused(true); return; }
+    onSend(emoji, note.trim() || null);
+  };
 
   return (
     <Popover open anchorRef={anchorRef} onClose={onClose} role="dialog" label={`Kudos for ${who}`} align="end" minWidth={260} initialFocus={checkedRef}>
@@ -287,10 +293,11 @@ function KudosPicker({ anchorRef, onClose, who, title, mine, others, nameOf, bus
         <div className="kkudos-field">
           <label htmlFor={`${uid}-note`}>Note (optional)<span aria-hidden="true">{note.length}/{KUDOS_NOTE_MAX}</span></label>
           <input id={`${uid}-note`} className="kkudos-input" type="text" maxLength={KUDOS_NOTE_MAX} value={note} placeholder="Great work on this"
-            aria-describedby={`${uid}-left`} autoComplete="off"
-            onChange={(ev) => setNote(ev.target.value.slice(0, KUDOS_NOTE_MAX))}
+            aria-describedby={refused ? `${uid}-no` : `${uid}-left`} aria-invalid={refused || undefined} autoComplete="off"
+            onChange={(ev) => { setNote(ev.target.value.slice(0, KUDOS_NOTE_MAX)); setRefused(false); }}
             onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.nativeEvent.isComposing) { ev.preventDefault(); send(); } }} />
           <span id={`${uid}-left`} className="sr-only">{KUDOS_NOTE_MAX - note.length} characters left</span>
+          {refused && <p id={`${uid}-no`} role="alert" className="kkudos-no">{NOT_ALLOWED}</p>}
         </div>
         {others.length > 0 && (
           <ul className="kkudos-who" aria-label="Kudos so far">

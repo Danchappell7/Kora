@@ -74,7 +74,8 @@ main[tabindex="-1"]:focus { outline: none; }
 /* each workspace's signals: unread (a count) and needs you (a dot); the switcher itself wears a dot
    while another workspace has either */
 .ksb-ws-mark { position: relative; overflow: visible; }
-.ksb-ws-mark > img, .ksb-ws-mark > svg { border-radius: var(--r-sm, 6px); }
+/* (a picture of the team's own; Kanbo's mark is drawn with its corners) */
+.ksb-ws-mark > img { border-radius: var(--r-sm, 6px); }
 .ksb-ws-ping { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-fill, var(--accent)); box-shadow: 0 0 0 2px var(--bg-deep); }
 .ksb-ws-ping[data-tone="warn"] { background: var(--warn); }
 .ksb-wsi-sig { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
