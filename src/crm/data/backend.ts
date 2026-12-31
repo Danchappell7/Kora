@@ -74,6 +74,9 @@ export interface UpsertResult { row: number; id: Id | null; outcome: "created" |
 export interface Unfinished { left?: number; why?: "allowance" | "time" | "busy" }
 export type New<T> = Omit<T, "id" | "workspaceId" | "createdAt" | "updatedAt" | "createdBy"> & { id?: Id };
 
+/** Records given from the phone's own copy (copy.ts), and those that were asked for with them and aren't in it. Whether these are still there, only Kanbo knows. */
+export const notInCopy = new WeakMap<CrmRecord[], Id[]>();
+
 export type LiveEvent =
   | { type: "records"; objectId: Id; upserted: CrmRecord[]; deleted: Id[] }
   | { type: "entries"; listId: Id; upserted: CrmEntry[]; deleted: Id[] }

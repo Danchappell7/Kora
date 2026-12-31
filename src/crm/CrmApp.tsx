@@ -18,16 +18,19 @@ import type { Plan } from "../data/types";
 import { PendingApproval } from "../entryChunks";
 import { applyAppearance, loadAppearance } from "../lib/appearance";
 import { isSupabaseConfigured } from "../lib/backend";
-import { crmHeard, noteCrm, useForgetOnSignOut } from "../lib/crmLocal";
+import { crmHeard, noteCrm, signedOutAt, useForgetOnSignOut } from "../lib/crmLocal";
 import { crmReady } from "../lib/crmReady";
 import { CRM_LEFT } from "../lib/crmSetup";
 import { chunk, lazyComponent } from "../lib/lazyLoad";
 import { reportError } from "../lib/monitoring";
+import { isNative } from "../lib/native";
 import { clearUndo } from "../lib/undoStack";
 import { isKanboAdmin, isOfflineNow, useCrmAccess, type Access } from "./access";
 import { holdForMenu } from "./holdMenu";
 import { onNotificationClick, openNotice, type Places } from "./notificationClicks";
 import type { CrmBackend, CrmError } from "./data/backend";
+import { withCopy } from "./data/copy";
+import { thePhone } from "./data/copyShelf";
 import { CrmProvider } from "./data/store";
 import { createSupabaseBackend } from "./data/supabaseBackend";
 import { leaveForKanbo } from "./shell/leave";
@@ -42,7 +45,13 @@ let shared: CrmBackend | null = null;
 /** The real one is one per workspace: each knows only its own, so work still finishing in the workspace someone has just
  *  left can never send what's written in the next one to the wrong place. */
 const real = new Map<string, CrmBackend>();
-const realFor = (workspaceId: string): CrmBackend => { let b = real.get(workspaceId); if (!b) real.set(workspaceId, b = createSupabaseBackend()); return b; };
+function realFor(workspaceId: string, uid: string): CrmBackend {
+  // (in the app with what was last read kept on the phone: that's one person's, until they sign out)
+  const shelf = isNative() ? thePhone() : null, since = shelf ? signedOutAt() : "", key = shelf ? `${uid}|${workspaceId}|${since}` : workspaceId;
+  let b = real.get(key);
+  if (!b) { b = createSupabaseBackend(); if (shelf) b = withCopy(b, `${uid}|${workspaceId}`, shelf, () => signedOutAt() === since); real.set(key, b); }
+  return b;
+}
 type WithData = { children(data: CrmBackend): JSX.Element };
 /** The sample workspace, its own chunk: nobody with a real account downloads it. */
 const DemoData = lazyComponent(chunk(() => import("./data/demoInKanbo")),
@@ -55,7 +64,7 @@ export default function CrmApp({ backend }: CrmAppProps) {
   return <Suspense fallback={<FullLoader />}><DemoData>{(data) => <Area dataFor={() => data} />}</DemoData></Suspense>;
 }
 
-function Area({ dataFor }: { dataFor(workspaceId: string): CrmBackend }) {
+function Area({ dataFor }: { dataFor(workspaceId: string, uid: string): CrmBackend }) {
   const access = useCrmAccess();
   const theme = useCrmTheme();
   const { workspace } = access;
@@ -86,7 +95,7 @@ function Area({ dataFor }: { dataFor(workspaceId: string): CrmBackend }) {
   if (access.state === "guest" || !workspace) return <Guest names={access.guestOf} />;
   return (
     <ErrorBoundary name="crm" onHome={() => leaveForKanbo()} homeLabel="Back to Kanbo">
-      <CrmProvider key={workspace.id} workspaceId={workspace.id} backend={dataFor(workspace.id)} loading={<FullLoader />}
+      <CrmProvider key={workspace.id} workspaceId={workspace.id} backend={dataFor(workspace.id, access.uid)} loading={<FullLoader />}
         failed={(e, retry) => <BootFailed error={e} retry={retry} access={access} />}>
         <Opened />
         <Shell access={access} theme={theme} />

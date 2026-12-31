@@ -9,6 +9,8 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 const PREFIXES = ["kanbo-crm-", "kanbo.crm.", "kanbo:crm-"];
 /** When somebody last signed out on this browser. Written after the clearing, so every tab can tell it has happened. */
 const SIGNED_OUT = "kanbo-crm-signed-out";
+/** In the phone app: what was last read in the CRM (crm/data/copy.ts). */
+export const COPY_DB = "kanbo-crm-copy";
 /** How the CRM looks on this device, and those that hold only ids or a time, each under its owner's id: the getting-started
  *  list put away, the confetti already seen, and deletes a closed tab still has to send (crm/data/engine.ts, and
  *  crm/views/ask/later.ts: a note deleted just before signing out would be back at the next sign-in). */
@@ -27,10 +29,14 @@ export function clearCrmData(where: "tab" | "all" = "all"): void {
   for (const get of where === "tab" ? [() => sessionStorage] : [() => sessionStorage, () => localStorage]) {
     try { const s = get(); for (const k of textKeys(s)) s.removeItem(k); } catch { /* storage blocked */ }
   }
-  if (where === "all") { try { localStorage.setItem(SIGNED_OUT, `${Date.now()}.${Math.random().toString(36).slice(2)}`); } catch { /* storage blocked */ } }
+  if (where === "all") {
+    try { localStorage.setItem(SIGNED_OUT, `${Date.now()}.${Math.random().toString(36).slice(2)}`); } catch { /* storage blocked */ }
+    try { if (typeof indexedDB !== "undefined") indexedDB.deleteDatabase(COPY_DB); } catch { /* storage blocked */ }
+  }
 }
 
-const signedOutAt = (): string => { try { return localStorage.getItem(SIGNED_OUT) ?? ""; } catch { return ""; } };
+/** Another answer than before: somebody has signed out since. */
+export const signedOutAt = (): string => { try { return localStorage.getItem(SIGNED_OUT) ?? ""; } catch { return ""; } };
 const textNow = (): Map<string, string> => { const m = new Map<string, string>(); try { for (const k of textKeys(localStorage)) m.set(k, localStorage.getItem(k) ?? ""); } catch { /* blocked */ } return m; };
 
 /**

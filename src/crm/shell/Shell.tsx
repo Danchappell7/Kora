@@ -4,7 +4,7 @@
    beside it, and everything that opens on top. It also keeps the tab's
    title, the records you last opened, and the single keys.
    ============================================================ */
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { useAuth } from "../../auth/AuthProvider";
@@ -19,6 +19,7 @@ import { isNative } from "../../lib/native";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
 import type { Access } from "../access";
 import type { Crm, CrmRoute } from "../contracts";
+import { copyPageTurned, copyShown, onCopyShown } from "../data/copy";
 import { useCrm, useRecordNames } from "../data/store";
 import { Menu, Skeleton } from "../kit";
 import { CrmLink, crmPath, go, mayLeave, useCrmRoute } from "../router";
@@ -102,6 +103,7 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
   useLayoutEffect(() => {
     if (lastPlace.current === place) return;
     lastPlace.current = place;
+    copyPageTurned();
     main.current?.scrollTo?.({ top: 0 });
     setDrawer(false);
     // what was clicked may have gone with what was here, or go with the dialog that led here: the keyboard carries on from the new page
@@ -272,7 +274,19 @@ function Offline() {
     window.addEventListener("online", on); window.addEventListener("offline", gone);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", gone); };
   }, []);
-  return off ? <p className="kcs-offline" role="status"><Icon name="alert" size={14} sw={1.75} />You're offline. You can keep reading; changes can't be saved until you're back.</p> : null;
+  // (in the app, from when what was kept on the phone is: data/copy.ts)
+  const from = useSyncExternalStore(onCopyShown, copyShown);
+  if (!off && from === null) return null;
+  return (
+    <p className="kcs-offline" role="status"><Icon name="alert" size={14} sw={1.75} />{from === null ? "You're offline. You can keep reading; changes can't be saved until you're back."
+      : `${off ? "You're offline." : "Can't reach Kanbo just now."} This is how it was ${keptAt(from, new Date())}. Changes need a connection.`}</p>
+  );
+}
+/** "at 14:05" · "yesterday at 14:05" · "on 12 December at 14:05" */
+export function keptAt(from: number, now: Date): string {
+  const d = new Date(from), days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / 86_400_000);
+  const day = days <= 0 ? "" : days === 1 ? "yesterday " : `on ${d.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} `;
+  return `${day}at ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 /* ---------------- the phone ---------------- */

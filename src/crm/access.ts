@@ -13,8 +13,10 @@ import type { Profile, Role, Subscription } from "../data/types";
 import { isCrmPath } from "../entryChunks";
 import { BILLING_ENABLED, hasAccess } from "../lib/billing";
 import { reportError } from "../lib/monitoring";
+import { isNative } from "../lib/native";
 import { supabase } from "../lib/supabase";
 import { lastWorkspaceKey } from "../lib/taskOps";
+import { thePhone, tidyCopies } from "./data/copyShelf";
 
 export interface CrmWorkspace { id: string; name: string; logoUrl: string | null; role: Role }
 
@@ -134,6 +136,21 @@ export function accessState(l: Pick<Loaded, "profile" | "admin" | "subscription"
  *  (It only decides what's drawn. What anyone may read or change is the database's to say, every time.) */
 let known: { uid: string; loaded: Loaded } | null = null;
 export const __forgetAccess = () => { known = null; };
+/** In the app it's kept on the phone as well, so that the CRM opens without a signal, and at once with one. (Signing out clears it: lib/crmLocal.ts.) */
+const KEPT = "kanbo-crm-access";
+function kept(uid: string): Loaded | null {
+  if (known?.uid === uid) return known.loaded;
+  if (!isNative()) return null;
+  try { const k = JSON.parse(localStorage.getItem(KEPT) ?? "null") as { uid: string; loaded: Loaded } | null; return k?.uid === uid && Array.isArray(k.loaded?.workspaces) ? k.loaded : null; } catch { return null; }
+}
+function keep(uid: string, loaded: Loaded): void {
+  known = { uid, loaded };
+  if (!isNative()) return;
+  const p = loaded.profile;
+  try { localStorage.setItem(KEPT, JSON.stringify({ uid, loaded: { ...loaded, profile: p && { approved: p.approved, suspended: p.suspended } } })); } catch { /* storage full or blocked */ }
+  const shelf = thePhone(), theirs = accessState(loaded);
+  if (shelf) void tidyCopies(shelf, uid, theirs === "ready" || theirs === "unpaid" ? loaded.workspaces.map((w) => w.id) : []).catch(() => { /* next time */ });
+}
 /** Kanbo's own admin, who sets up its Google connection: not a workspace's. */
 export const isKanboAdmin = (): boolean => !!known?.loaded.admin;
 
@@ -141,7 +158,7 @@ export function useCrmAccess(): Access {
   const { user } = useAuth();
   const uid = user?.id ?? "";
   // (with no CRM to open last time, there's nothing to open at once: they may be back from making a workspace)
-  const [loaded, setLoaded] = useState<Loaded | null>(() => (known?.uid === uid && known.loaded.workspaces.length ? known.loaded : null));
+  const [loaded, setLoaded] = useState<Loaded | null>(() => { const l = kept(uid); return l?.workspaces.length ? l : null; });
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState<string | null>(namedWorkspace);
   const [tries, setTries] = useState(0);
@@ -152,7 +169,7 @@ export function useCrmAccess(): Access {
     const run = ++alive.current;
     setFailed(false);
     loadAll(uid).then(
-      (l) => { known = { uid, loaded: l }; if (alive.current === run) setLoaded(l); },
+      (l) => { keep(uid, l); if (alive.current === run) setLoaded(l); },
       (e: unknown) => { if (alive.current !== run) return; if (!isOfflineNow()) reportError(e, { op: "crmAccess" }); setFailed(true); },
     );
     return () => { alive.current++; };
@@ -166,12 +183,14 @@ export function useCrmAccess(): Access {
   }, [loaded, uid]);
 
   const retry = useCallback(() => { setLoaded(null); setTries((n) => n + 1); }, []);
-  // offline when it failed: try again by itself the moment the connection is back
+  // offline when it failed: try again by itself the moment the connection is back (behind what's open, if it is)
+  const open = !!loaded;
   useEffect(() => {
     if (!failed) return;
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
-  }, [failed, retry]);
+    const again = () => { if (open) setTries((n) => n + 1); else retry(); };
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [failed, open, retry]);
 
   const choose = useCallback((id: string) => { writeLast(uid, id); setPicked(id); }, [uid]);
 
