@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Icon } from "../../../components/primitives";
 import { Popover } from "../../../components/primitives/Popover";
+import { byTouch } from "../../../lib/touch";
 import type { IconName } from "../../../data/types";
 import type { Tone } from "./Canvas";
 
@@ -29,8 +30,8 @@ export function searchOptions<T extends Pick<PickOption, "label" | "hint" | "key
   }).filter((x): x is { o: T; i: number; score: number } => !!x).sort((a, b) => b.score - a.score || a.i - b.i).map((x) => x.o);
 }
 
-/** Without a mouse, a focused search box brings up the keyboard over half the list: leave it until it's tapped. */
-export const byTouch = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)")?.matches;
+/** (used here to leave the search box alone until it's tapped) */
+export { byTouch };
 
 export function Picker(p: PickerProps) {
   const find = useRef<HTMLInputElement>(null);

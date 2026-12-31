@@ -504,6 +504,21 @@ describe("a workflow's runs", () => {
   });
 });
 
+describe("opened while nobody could say who's signed in (no signal, and the sign-in had run out)", () => {
+  it("hears everyone else's changes from the moment that's known again, over one connection", async () => {
+    vi.useFakeTimers();
+    const t = fake(HOME, null), session = { access_token: "token", user: { id: ME } };
+    let tell: (event: string, now: object | null) => void = () => {};
+    Object.assign(t.client.auth, { onAuthStateChange: (cb: typeof tell) => { tell = cb; return { data: { subscription: { unsubscribe() {} } } }; } });
+    const off = t.b.subscribe(WS, () => {});
+    tell("INITIAL_SESSION", null); await vi.advanceTimersByTimeAsync(10); expect(t.client.channel).not.toHaveBeenCalled();
+    tell("TOKEN_REFRESHED", session); expect(t.client.channel).not.toHaveBeenCalled(); // (not from inside the sign-in's own work)
+    await vi.advanceTimersByTimeAsync(10); expect(t.client.channel).toHaveBeenCalledTimes(1);
+    tell("TOKEN_REFRESHED", session); await vi.advanceTimersByTimeAsync(10); expect(t.client.channel).toHaveBeenCalledTimes(1);
+    off();
+  });
+});
+
 describe("a workflow two people have open", () => {
   const FLOW = "88888888-0000-4000-8000-000000000001", at = (s: number) => `2026-12-01T09:00:0${s}.120000Z`;
   const row = (s: number, more: object = {}) => ({ id: FLOW, workspace_id: WS, name: "Greeter", description: "", draft: { trigger: { type: "manual", config: {} }, first: null, blocks: {} }, published: null, version: 0, enabled: false, created_by: ME, created_at: at(0), updated_at: at(s), ...more });

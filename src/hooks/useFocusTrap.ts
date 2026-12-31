@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { useBackCloses } from "../lib/backCloses";
+import { byTouch } from "../lib/touch";
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -52,7 +53,8 @@ export interface FocusTrapOptions {
  * focus to the previously-focused element on close.
  *
  * - On activate, focus moves inside: to `initialFocus`, else `[data-autofocus]`,
- *   else the first focusable element — unless a child already took focus
+ *   else the first focusable element (on a phone, where a field with the focus
+ *   opens the keyboard, not a field nobody asked for) — unless a child already took focus
  *   (autoFocus), or a dialog that opened on top in the same render owns it.
  * - Tab / Shift+Tab wrap; focus that escapes (screen-reader navigation, a
  *   click on the page behind) is pulled back while this is the top trap. When
@@ -131,8 +133,8 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onEscape?: 
       const chosen = startRef.current?.current;
       if (chosen) focusEl(chosen);
       if (chosen && el.contains(document.activeElement)) return;
-      const first = el.querySelector<HTMLElement>("[data-autofocus]") ?? focusable()[0];
-      if (first) focusEl(first); else focusContainer();
+      const asked = el.querySelector<HTMLElement>("[data-autofocus]"), first = asked ?? focusable()[0];
+      if (first && (asked || !isEditableTarget(first) || !byTouch())) focusEl(first); else focusContainer();
     };
 
     // initial focus (effects run after children's autoFocus, so respect it) —

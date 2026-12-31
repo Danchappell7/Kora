@@ -439,7 +439,10 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
         }
       });
     };
-    void db.auth.getSession().then(({ data }) => { const uid = data.session?.user.id; if (uid && !over) open(uid); }, () => {});
+    // once, as whoever is signed in: now, or when that's known again (out of reach for a moment, nobody can say who it is)
+    let opened = false;
+    const openAs = (uid: Id | undefined) => { if (!uid || over || opened) return; opened = true; open(uid); };
+    void db.auth.getSession().then(({ data }) => openAs(data.session?.user.id), () => {});
 
     // whatever is due (workflows, sequence steps, emails) runs while the app is open, without waiting for the scheduler
     let soon: ReturnType<typeof setTimeout> | null = null, last = 0, running = false;
@@ -455,7 +458,10 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
     // with no live connection nothing says that something was taken away from them, or given: looked at once a minute until there is one
     const deaf = setInterval(() => { if ((first || dropped) && (typeof document === "undefined" || document.visibilityState !== "hidden")) tell({ type: "schema" }); }, DEAF_MS);
 
-    const signIn = db.auth.onAuthStateChange?.((_event, session) => { token = session?.access_token ?? null; });
+    const signIn = db.auth.onAuthStateChange?.((_event, session) => {
+      token = session?.access_token ?? null;
+      if (session && !opened) setTimeout(() => openAs(session.user.id)); // (never from inside: the sign-in is held until this is done)
+    });
     return () => {
       signIn?.data.subscription.unsubscribe();
       over = true; tell = () => {}; pumpSoon = () => {};
