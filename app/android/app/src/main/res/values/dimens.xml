@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "Add a task": as wide as a phone (-1 is what Android calls match_parent) -->
+    <dimen name="sheet">-1px</dimen>
+</resources>

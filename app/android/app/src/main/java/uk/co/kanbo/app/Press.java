@@ -75,21 +75,28 @@ public class Press extends BroadcastReceiver {
         } catch (JSONException never) {
             return;
         }
+        if (!send(context, "/task/" + task + "/" + way, body.toString(), UUID.randomUUID().toString(), said.getString("title"), said.getString("url"), said.getString("user"), tag)) {
+            Notices.say(context, Notices.or(said.getString("title"), "Kanbo"), context.getString(R.string.notices_no), Notices.or(said.getString("url"), "/inbox"), tag, false);
+            return;
+        }
+        if (!"reply".equals(what)) Notices.clear(context, tag);
+    }
+
+    /** Goes off as soon as there's a connection, and is kept by the phone until then. False: it's too long to keep (ten thousand letters). */
+    static boolean send(Context context, String path, String body, String id, String title, String page, String user, String tag) {
         Data wish;
         try {
             wish = new Data.Builder()
-                .putString("path", "/task/" + task + "/" + way)
-                .putString("body", body.toString())
-                .putString("id", UUID.randomUUID().toString())
-                .putString("title", said.getString("title"))
-                .putString("page", said.getString("url"))
-                .putString("user", said.getString("user"))
+                .putString("path", path)
+                .putString("body", body)
+                .putString("id", id)
+                .putString("title", title)
+                .putString("page", page)
+                .putString("user", user)
                 .putString("tag", tag)
                 .build();
         } catch (IllegalStateException tooLong) {
-            // (pages of words, pasted into a reply: the phone keeps no more than ten thousand letters)
-            Notices.say(context, Notices.or(said.getString("title"), "Kanbo"), context.getString(R.string.notices_no), Notices.or(said.getString("url"), "/inbox"), tag, false);
-            return;
+            return false;
         }
         OneTimeWorkRequest.Builder send = new OneTimeWorkRequest.Builder(Send.class)
             .setInputData(wish)
@@ -99,7 +106,47 @@ public class Press extends BroadcastReceiver {
         // (before Android 12 "at once" would need a notice of its own while it's sent)
         if (Build.VERSION.SDK_INT >= 31) send.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST);
         WorkManager.getInstance(context).enqueue(send.build());
-        if (!"reply".equals(what)) Notices.clear(context, tag);
+        return true;
+    }
+
+    /** What Kanbo said. status 0: nobody there. */
+    static final class Answer {
+
+        int status;
+        String words = "";
+    }
+
+    /** One question to Kanbo, with this phone's key. `id`: sent twice, done once. Never on the thread that draws. */
+    static Answer ask(JSONObject me, String path, String body, String id, int patience) {
+        Answer answer = new Answer();
+        HttpURLConnection line = null;
+        try {
+            line = (HttpURLConnection) new URL(me.optString("api") + path).openConnection();
+            line.setRequestMethod("POST");
+            line.setConnectTimeout(patience);
+            line.setReadTimeout(patience);
+            line.setDoOutput(true);
+            line.setRequestProperty("Authorization", "Bearer " + me.optString("key"));
+            line.setRequestProperty("Content-Type", "application/json");
+            line.setRequestProperty("Idempotency-Key", id);
+            line.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
+            int status = line.getResponseCode();
+            answer.words = read(status >= 400 ? line.getErrorStream() : line.getInputStream());
+            answer.status = status;
+        } catch (IOException nobody) {
+            answer.status = 0;
+        } finally {
+            if (line != null) line.disconnect();
+        }
+        return answer;
+    }
+
+    private static String read(InputStream from) throws IOException {
+        if (from == null) return "";
+        ByteArrayOutputStream all = new ByteArrayOutputStream();
+        byte[] some = new byte[2048];
+        for (int n; (n = from.read(some)) > 0 && all.size() < 20_000; ) all.write(some, 0, n);
+        return all.toString("UTF-8");
     }
 
     private static boolean connected(Context context) {
@@ -153,26 +200,8 @@ public class Press extends BroadcastReceiver {
             String path = getInputData().getString("path"), body = getInputData().getString("body"), tag = getInputData().getString("tag");
             JSONObject me = Notices.me(context);
             if (me == null || path == null || body == null || !me.optString("user").equals(getInputData().getString("user"))) return Result.success();
-            int status;
-            String answer = "";
-            HttpURLConnection line = null;
-            try {
-                line = (HttpURLConnection) new URL(me.optString("api") + path).openConnection();
-                line.setRequestMethod("POST");
-                line.setConnectTimeout(15_000);
-                line.setReadTimeout(20_000);
-                line.setDoOutput(true);
-                line.setRequestProperty("Authorization", "Bearer " + me.optString("key"));
-                line.setRequestProperty("Content-Type", "application/json");
-                line.setRequestProperty("Idempotency-Key", getInputData().getString("id")); // sent twice, done once
-                line.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
-                status = line.getResponseCode();
-                if (status >= 400) answer = read(line.getErrorStream());
-            } catch (IOException nobody) {
-                status = 0;
-            } finally {
-                if (line != null) line.disconnect();
-            }
+            Answer answer = ask(me, path, body, getInputData().getString("id"), 20_000);
+            int status = answer.status;
             boolean reply = path.endsWith("/reply");
             if (status >= 200 && status < 300) {
                 if (reply) Notices.clear(context, tag);
@@ -181,20 +210,12 @@ public class Press extends BroadcastReceiver {
             if ((status == 0 || status == 429 || status >= 500) && getRunAttemptCount() < 20) return Result.retry();
             String why = "";
             try {
-                why = reply ? context.getString(R.string.notices_no_reply, new JSONObject(body).optString("body")) : new JSONObject(answer).optString("message");
+                why = reply ? context.getString(R.string.notices_no_reply, new JSONObject(body).optString("body")) : new JSONObject(answer.words).optString("message");
             } catch (JSONException none) {
                 // the plain words then
             }
             Notices.say(context, Notices.or(getInputData().getString("title"), "Kanbo"), Notices.or(why, context.getString(R.string.notices_no)), Notices.or(getInputData().getString("page"), "/inbox"), tag, false);
             return Result.success();
-        }
-
-        private static String read(InputStream from) throws IOException {
-            if (from == null) return "";
-            ByteArrayOutputStream all = new ByteArrayOutputStream();
-            byte[] some = new byte[2048];
-            for (int n; (n = from.read(some)) > 0 && all.size() < 20_000; ) all.write(some, 0, n);
-            return all.toString("UTF-8");
         }
     }
 }

@@ -28,4 +28,18 @@
     <string name="notices_no_reply">Your reply wasn’t sent: “%1$s”</string>
     <string name="notices_hidden">Something new in your Inbox</string>
     <string name="notices_hidden_task">A task is due</string>
+
+    <!-- "Add a task": the tile among the quick settings, and what other apps share (Capture.java) -->
+    <string name="capture_task">Add a task</string>
+    <string name="capture_share">Add to Kanbo</string>
+    <string name="capture_what">What needs doing?</string>
+    <string name="capture_note">Notes</string>
+    <string name="capture_cancel">Cancel</string>
+    <string name="capture_add">Add</string>
+    <string name="capture_adding">Adding…</string>
+    <string name="capture_added">Added: %1$s</string>
+    <string name="capture_later">Saved on this phone. It’s added when you’re back online.</string>
+    <string name="capture_no">That didn’t work. Open Kanbo to try again.</string>
+    <string name="capture_sign_in">Open Kanbo and sign in first.</string>
+    <string name="capture_open">Open Kanbo</string>
 </resources>

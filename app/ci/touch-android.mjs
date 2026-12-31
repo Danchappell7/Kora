@@ -167,7 +167,17 @@ if (signin) {
   sh("cmd", "statusbar", "collapse"); sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); await comes("due"); await shade("in-15-list"); await press("Move to Tomorrow"); await nap(4000); say(`Move to Tomorrow, in flight mode  ->  asked: ${asked()}`);
   sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
   sh("cmd", "statusbar", "collapse"); await comes("given"); await shade("in-16-list"); await press("Leo Grant assigned you a task", spot); await nap(4000); say(`a press on one  ->  ${front() ? await see() : "KANBO DIDN'T OPEN"}`); photo("in-16-open"); await back();
+  // "Add a task" over whatever is on the screen (Capture.java): from the tile among the quick settings, with what another app shares, and without a connection
+  const tile = `${id}/${id}.AddTile`, share = (name, text) => sh("am", "start", "-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.SUBJECT", `'${name}'`, "--es", "android.intent.extra.TEXT", `'${text}'`, "-n", `${id}/.Capture`);
+  const window = () => { spot("Add"); return words(); };
+  sh("input", "keyevent", "3"); sh("cmd", "statusbar", "add-tile", tile); await nap(2500); sh("cmd", "statusbar", "expand-settings"); await nap(3000); photo("in-17-tile"); sh("cmd", "statusbar", "click-tile", tile); await nap(4000);
+  say(`the tile  ->  ${window()}`); photo("in-17-window"); sh("input", "text", "Call%sthe%sprinter%stomorrow%sat%s10"); await nap(1200); photo("in-17-typed"); await press("Add"); photo("in-17-added"); await nap(3000); say(`added there  ->  ${window()}  |  asked: ${asked()}`);
+  share("Shop signs, prices", "https://signs.example/prices"); await nap(3500); say(`shared from another app  ->  ${window()}`); photo("in-18-shared"); await press("Add"); await nap(3000); say(`added  ->  asked: ${asked()}`);
+  sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); share("", "Ask about the lights"); await nap(3500); await press("Add"); photo("in-19-later"); await nap(3000); say(`shared in flight mode  ->  ${window()}  |  asked: ${asked()}`);
+  sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
+  await open();
   await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
+  sh("input", "keyevent", "3"); sh("cmd", "statusbar", "click-tile", tile); await nap(3500); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000);
   await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
   process.exit(0);

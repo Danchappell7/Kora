@@ -34,6 +34,32 @@
 
         </activity>
 
+        <!-- "Add a task" over whatever is on the screen: what another app shares, and the tile among the quick settings -->
+        <activity
+            android:name=".Capture"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Sheet"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".AddTile"
+            android:exported="true"
+            android:icon="@drawable/add"
+            android:label="@string/capture_task"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- notices: what Google brings, and a press on a button under one. No address at Google until somebody switches notifications on -->
         <service android:name=".Messages" android:exported="false">
             <intent-filter>
