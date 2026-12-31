@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { backCloses } from "./backSteps";
 import { hearEdgeSwipes, swiped } from "./edgeSwipe";
+import { useSwipeRow } from "./gestures";
+import { down, installPointerEvent, moveTo, up } from "../components/phone/testPointer";
 
 const whole = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight, x: 0, y: 0, toJSON: () => ({}) };
 let closed: number, refuses: boolean;
@@ -60,6 +62,20 @@ describe("anything else", () => {
     swiped("start", 12, 200); swiped("back", 300, 200); expect(back).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(arrow()).toBeNull());
   });
+});
+
+it("whatever the finger had begun on the page is off: going back doesn't complete the task it started on", () => {
+  installPointerEvent(); hearEdgeSwipes();
+  const done = vi.fn();
+  const Row = () => { const row = useSwipeRow({ onSwipeRight: done }); return <div data-testid="row" {...row.bind}>Send the brief</div>; };
+  render(<Row />); const row = screen.getByTestId("row"), back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+  const go = (edge: boolean) => {
+    down(row, 40, 300); moveTo(row, 60, 300); if (edge) act(() => swiped("start", 20, 300));
+    for (const x of [120, 200, 300]) { moveTo(row, x, 300); if (edge) swiped("move", x - 40, 300); }
+    up(row, 300, 300); if (edge) swiped("back", 260, 300);
+  };
+  go(true); expect(back).toHaveBeenCalledTimes(1); expect(done).not.toHaveBeenCalled(); expect(row.style.transform).toBe("");
+  go(false); expect(done).toHaveBeenCalledTimes(1);   // the row's own swipe is as it was
 });
 
 it("the phone finds it by name", () => {

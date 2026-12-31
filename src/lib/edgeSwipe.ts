@@ -20,9 +20,18 @@ function covering(): HTMLElement | null {
   return el && r && r.left < 2 && r.top < 2 && r.right > window.innerWidth - 2 && r.bottom > window.innerHeight - 2 ? el : null;
 }
 
+/** The finger that's down, and what it's on. */
+let finger: { on: EventTarget | null; id: number } | null = null;
+const pressed = (e: PointerEvent) => { finger = { on: e.target, id: e.pointerId }; };
+/** The page has felt this finger too, and may have begun something with it (a row that's swiped to complete it). It's going back, so that's off. */
+function callOff(): void {
+  const f = finger; finger = null;
+  if (f?.on && typeof PointerEvent === "function") f.on.dispatchEvent(new PointerEvent("pointercancel", { pointerId: f.id, pointerType: "touch", isPrimary: true, bubbles: true }));
+}
+
 /** `x`: how far the finger has come. `y`: how far down the screen it is. */
 export function swiped(what: Swiped, x = 0, y = 0): void {
-  if (what === "start") panel = covering();
+  if (what === "start") { callOff(); panel = covering(); }
   if (panel) follow(panel, what, x); else point(what, x, y);
 }
 
@@ -66,4 +75,7 @@ function point(what: Swiped, x: number, y: number): void {
 }
 
 /** In the iPhone app, before anything is drawn. */
-export function hearEdgeSwipes(): void { (window as Window & { kanboEdge?: typeof swiped }).kanboEdge = swiped; }
+export function hearEdgeSwipes(): void {
+  (window as Window & { kanboEdge?: typeof swiped }).kanboEdge = swiped;
+  document.addEventListener("pointerdown", pressed, { capture: true, passive: true });
+}

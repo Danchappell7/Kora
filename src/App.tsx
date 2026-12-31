@@ -4671,7 +4671,7 @@ export default function App() {
   const photoOpen = clear && !profile?.avatarUrl && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
   // the app asks about the AI once, and never straight after something else that greeted them: then it waits for the next time
   if (welcomeOpen || onboardOpen || photoOpen || tourWanted) greeted.current = true;
-  const aiAskOpen = clear && !greeted.current && !aiAnswered && aiUnasked();
+  const aiAskOpen = clear && online && !stale && !greeted.current && !aiAnswered && aiUnasked();
   const navCtx: NavCtx = { personal, guest: activeReadOnly, admin: isAdmin, group: biz.group };
   guestKeysRef.current = activeReadOnly;
   const aiOn = appearance.ai !== false;
