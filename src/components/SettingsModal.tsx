@@ -1027,7 +1027,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
           </Collapse>
         </div>
 
-        <AppleRow connected={viaApple} ask={dirty ? requestClose : undefined} />
+        <AppleRow connected={viaApple} ask={dirty && !isNative() ? requestClose : undefined} />{/* (the app stays where it is) */}
 
         {/* demo mode has no sessions to end (App hides Sign out there too) */}
         {auth.configured && (
