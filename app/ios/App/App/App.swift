@@ -8,7 +8,9 @@ struct CapacitorApp: App {
     var body: some Scene {
         WindowGroup {
             CapacitorView()
-                .ignoresSafeArea()
+                // under the clock and the home bar, but not under the keyboard: without a word in there SwiftUI keeps the page as tall as
+                // the phone, and what's at the bottom of it (a window with its buttons) is behind the keys
+                .ignoresSafeArea(.container)
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }

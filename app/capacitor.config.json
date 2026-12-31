@@ -8,7 +8,7 @@
   "android": { "minWebViewVersion": 111 },
   "plugins": {
     "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 6000, "launchFadeOutDuration": 200, "backgroundColor": "#ffffff", "showSpinner": false },
-    "Keyboard": { "resize": "native" }
+    "Keyboard": { "resize": "none" }
   },
   "ios": { "allowsLinkPreview": false },
   "experimental": { "ios": {"spm": {"swiftToolsVersion": "6.0"}} }

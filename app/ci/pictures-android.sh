@@ -27,13 +27,13 @@ adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo" | tail -250 >
 
 # signing in: the pretend service runs here, and the phone's own "localhost" is led to it
 [ -n "$in" ] || exit 0
-node "$here/pretend.mjs" 9977 "$out/android-signin-service.txt" & service=$!
+LASTS=60 node "$here/pretend.mjs" 9977 "$out/android-signin-service.txt" "$out/away" & service=$!
 adb reverse tcp:9977 tcp:9977
 adb shell dumpsys package com.android.chrome | grep -m1 versionName | sed 's/^ */Chrome /' | tee -a "$out/webview.txt"
 # (without the browser's own welcome, which a phone in use has long had)
 adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
 adb logcat -c
 adb install -r "$in"
-timeout 240 node "$here/touch-android.mjs" "$out" signin || echo "signing in stopped early"
+timeout 420 node "$here/touch-android.mjs" "$out" signin || echo "signing in stopped early"
 adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo|CustomTabs|AuthTab" | head -300 > "$out/android-log-signin.txt"
-kill $service; cat "$out/android-signin-service.txt"
+kill $service; rm -f "$out/away"; adb shell cmd connectivity airplane-mode disable; cat "$out/android-signin-service.txt"

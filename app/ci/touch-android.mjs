@@ -3,7 +3,7 @@
 // With "signin" it signs in instead, against app/ci/pretend.mjs.
 // What's on the page is asked through the web view's own debugging port, which only a test build has.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
 const out = process.argv[2], signin = process.argv[3] === "signin", id = "uk.co.kanbo.app", t0 = Date.now(), said = [];
 mkdirSync(out, { recursive: true });
@@ -36,17 +36,23 @@ const ask = (js, patience = 8000) => new Promise((done) => {
 const see = () => ask(`(() => { const on = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
   const over = [...document.querySelectorAll("[role=dialog],[role=alertdialog],[role=menu]")].filter(on).map((e) => e.getAttribute("aria-label") || document.getElementById(e.getAttribute("aria-labelledby") || "")?.innerText || e.getAttribute("role"));
   return location.pathname + location.search + "  " + ([...document.querySelectorAll("h1")].find(on)?.innerText ?? "(no heading)") + (over.length ? "  over it: " + over.join(", ") : "") + (document.documentElement.dataset.keyboard === undefined ? "" : "  keyboard"); })()`);
-/** Where a control is on the screen, by the start of its name. */
+/** Where a control is on the screen, by the start of its name (or all of it: "=Add a task"). */
 const place = (name) => ask(`(() => { const e = [...document.querySelectorAll("button,a,[role=button],[role=menuitem],input,textarea,[contenteditable]")].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden" && !x.closest("[inert]"))
-  .find((x) => (x.getAttribute("aria-label") || x.getAttribute("placeholder") || x.innerText || "").trim().startsWith(${JSON.stringify(name)})); if (!e) return null;
+  .find((x) => (x.getAttribute("aria-label") || x.getAttribute("placeholder") || x.innerText || "").trim()${name[0] === "=" ? ` === ${JSON.stringify(name.slice(1))}` : `.startsWith(${JSON.stringify(name)})`}); if (!e) return null;
   const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + Math.min(r.height / 2, 24)) * devicePixelRatio]; })()`);
 /** Where the page starts on the screen (under the clock on older web views, at the very top on newer ones): asked with one tap that the page is told to swallow. */
-async function corner() {
+async function felt1() {
   const felt = ask(`new Promise((done) => { const kinds = ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "mouseup", "click"], stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === "pointerdown") at = [e.clientX * devicePixelRatio, e.clientY * devicePixelRatio]; if (e.type === "pointerup") setTimeout(end, 700); };
     let at = null; const end = () => { for (const k of kinds) removeEventListener(k, stop, { capture: true }); done(at); }; for (const k of kinds) addEventListener(k, stop, { capture: true, passive: false }); setTimeout(end, 7000); })`);
   await nap(600); sh("input", "tap", "540", "1200"); const at = await felt;
   if (!Array.isArray(at)) { say(`that tap wasn't felt: ${at}`); return null; }
   return [Math.round(540 - at[0]), Math.round(1200 - at[1])];
+}
+/** Asked until two answers agree: while the app is still growing into the screen a tap is felt somewhere else. */
+async function corner() {
+  let last = null;
+  for (let i = 0; i < 6; i++) { const now = await felt1(); if (now && last && Math.abs(now[0] - last[0]) < 3 && Math.abs(now[1] - last[1]) < 3) return now; if (last) say(`the page seems to have moved: ${last} and then ${now}`); last = now; await nap(500); }
+  return last;
 }
 let at0 = [0, 0];
 const front = () => /topResumedActivity=.*uk\.co\.kanbo/.test(sh("dumpsys", "activity", "activities"));
@@ -77,13 +83,26 @@ let free = 0, calm = 0; for (let i = 0; i < 40 && calm < 2; i++) { free = await 
 const heading = async (wanted) => { for (let i = 0; i < 80; i++) { const now = String(await ask(`(document.querySelector("h1")?.innerText ?? "") + " | " + document.body?.innerText.replace(/\\s+/g, " ").slice(0, 90)`)); if (wanted.test(now)) return now; await nap(400); } return `NEVER CAME: ${wanted}  |  ${await see()}`; };
 if (signin) {
   const open = async () => { sh("am", "force-stop", id); sh("am", "start", "-n", `${id}/.MainActivity`); await attach(); };
-  await open(); say("opened  ->  " + await heading(/Continue with Google/)); at0 = await corner() ?? at0; photo("in-1-first");
-  await tap("Continue with Google", 7000); photo("in-2-window");
+  await open(); say("opened  ->  " + await heading(/Continue with Google/)); at0 = await corner() ?? at0; say(`the page starts at ${at0.join(",")}`); photo("in-1-first");
+  await tap("Continue with Google", 7000);
+  for (let i = 0; i < 2 && front(); i++) { say(`NO WINDOW OPENED (what has the focus: ${await ask("document.activeElement?.outerHTML.slice(0, 90)")}): pressed again`); photo(`in-2-nothing-${i + 1}`); await tap("Continue with Google", 7000); }
+  photo("in-2-window");
   sh("input", "tap", "540", "1300"); await nap(4000); photo("in-3-back"); say(`the window has gone: ${front()}  ->  ` + await heading(/Today/));   // the whole page in the window is its button
   await open(); say("closed and opened again  ->  " + await heading(/Today/)); await nap(1500); photo("in-4-again");
+  // typing in that window: it moves up, and its buttons stay in sight
+  await tap("First name"); say(`typing a name: ${await ask(`(() => { const b = [...document.querySelectorAll("button")].find((x) => x.innerText.trim() === "Skip for now"); return b ? "Skip for now ends at " + Math.round(b.getBoundingClientRect().bottom) + " of the " + innerHeight + " above the keyboard" : "no such button"; })()`)}`); photo("in-5-typing"); await back();
   // what a new person is asked first, one window after another
   for (let i = 1; i <= 6; i++) { let no = null; for (let k = 0; k < 6 && !no; k++) { for (const b of ["Skip for now", "Not now", "Later"]) if (Array.isArray(await place(b))) { no = b; break; } if (!no) await nap(500); } if (!no) break; photo(`in-5-asked-${i}`); await tap(no); }
-  await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-6-out");
+  // a task; then flight mode, with a sign-in that has run out (pretend.mjs): closed and opened, another task, closed and opened again, and back
+  const page = () => ask(`[navigator.onLine ? "online" : "offline", document.querySelector("#main > [role=status]")?.innerText.trim() || "no line", ["Order the new sign", "Call the printer"].filter((t) => document.body.innerText.includes(t)).join(" and ") || "no tasks"].join("  |  ")`);
+  const add = async (words) => { await tap("=Add a task"); await type(words); sh("input", "keyevent", "66"); await nap(2000); };
+  await tap("My tasks"); await add("Order the new sign"); say(`online  ->  ${await page()}`); photo("in-6-online");
+  sh("cmd", "connectivity", "airplane-mode", "enable"); writeFileSync(`${out}/away`, ""); await nap(3000); say(`flight mode  ->  ${await page()}`);
+  let t2 = Date.now(); await open(); say(`closed and opened  ->  ${await heading(/^(My tasks|Today)/)}  after ${((Date.now() - t2) / 1000).toFixed(1)} s`); await nap(1500); photo("in-7-flight");
+  await tap("My tasks"); await add("Call the printer"); say(`added there  ->  ${await page()}`); photo("in-8-flight-added");
+  await open(); await heading(/^(My tasks|Today)/); await tap("My tasks"); say(`closed and opened again  ->  ${await page()}`); photo("in-9-flight-again");
+  sh("cmd", "connectivity", "airplane-mode", "disable"); rmSync(`${out}/away`, { force: true }); await nap(12000); say(`back online  ->  ${await page()}`); photo("in-10-back-online");
+  await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
   process.exit(0);
 }
@@ -107,6 +126,9 @@ say("the page starts at " + at0.join(",") + " of " + sh("wm", "size").trim() + "
 await tap("My tasks"); photo("2-tasks");
 await tap("Finalise Q3 launch"); photo("3-task"); await back();
 await tap("Finalise Q3 launch"); await swipe(); photo("4-swiped");
+// the same swipe over the list itself: back a page, and the task under the finger is left alone
+const ticked = async () => say((await ask(`document.body.innerText.includes("Completed “")`)) ? "THE TASK UNDER THE FINGER WAS COMPLETED" : "no task was completed by that");
+await swipe(); await ticked(); await tap("My tasks");
 await tap("Open menu"); photo("5-menu"); await tap("Projects"); photo("6-projects"); await back();
 await tap("Add a task"); photo("7-new"); await type("Call the printer tomorrow"); photo("8-typed"); await back(); await back(); photo("9-after");
 await tap("CRM", 3500); photo("10-crm"); await tap("Open menu"); await tap("Companies", 2500); photo("11-companies"); await tap("Gantry Works", 2500); photo("12-company");
@@ -114,7 +136,8 @@ await tap("Add a note", 2500); await type("They open in spring"); photo("13-note
 await tap("CRM"); await tap("Search"); await type("harbour"); photo("14-search"); await back(); await back();
 // half a comment, and the phone closes the app while something else is in front (src/lib/whileAway.ts). Its storage is written down within seconds
 const runs = () => { try { return !!sh("pidof", id).trim(); } catch { return false; } };
-await tap("My tasks"); await tap("Finalise Q3 launch"); await tap("Add a comment"); await type("Still writing");
+await tap("My tasks"); say(`the task typed before going back is ${(await ask(`document.body.innerText.includes("Call the printer tomorrow")`)) ? "there" : "LOST"}`);
+await tap("Finalise Q3 launch"); await tap("Add a comment"); await type("Still writing");
 sh("input", "keyevent", "3"); await nap(8000); sh("am", "kill", id); await nap(1000); say(`the phone closed it: ${!runs()}`);
 sh("am", "start", "-n", `${id}/.MainActivity`); await attach(); say("opened again  ->  " + await heading(/My tasks/)); await nap(1500);
 say(`the comment says "${await ask(`document.querySelector('[aria-label="Add a comment"]')?.value ?? "(it isn't open)"`)}"  ->  ${await see()}`); photo("17-again"); await back();
