@@ -59,16 +59,18 @@ describe("TeamView", () => {
     expect(screen.queryByText(/ana@acme/)).toBeNull();
   });
 
-  it("0066: they're a member already, by either address", async () => {
-    const onInvite = vi.fn();
+  it("0066: a member already by their account's address; the one they were invited at may belong to somebody else, who can be invited", async () => {
+    const onInvite = vi.fn(async () => ({ id: "w2" }));
     team([member({ id: "w1", userId: "u-ada", name: "Ada", email: "ada@people.example", invitedEmail: "ana@acme.example" })], { onInvite });
     const field = openInvite();
-    for (const v of ["ana@acme.example", "Ada@people.example"]) {
-      fireEvent.change(field, { target: { value: v } });
-      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send invite" })); });
-      expect(screen.getByRole("status")).toHaveTextContent("Ada is already a member");
-    }
+    fireEvent.change(field, { target: { value: "Ada@people.example" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send invite" })); });
+    expect(screen.getByRole("status")).toHaveTextContent("Ada is already a member");
     expect(onInvite).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: "ana@acme.example" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send 1 invite" })); });
+    expect(onInvite).toHaveBeenCalledWith(WS, "ana@acme.example", "member");
+    expect(screen.getByRole("status")).toHaveTextContent("Invited ana@acme.example");
   });
 
   it("shows the server's reason inline when an invite fails, and keeps the email", async () => {

@@ -6,7 +6,7 @@
    and Kanbo then opens knowing the answer. Sent to their own address, or a
    database without the function: nothing is asked, and they join as always.
    ============================================================ */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FullLoader } from "../components/FullLoader";
 import { Button, Sheet } from "../components/primitives";
 import { useToast } from "../components/Toast";
@@ -36,6 +36,12 @@ async function call(fn: "invite_claim_info" | "claim_invite", token: string): Pr
   } catch { return null; }
 }
 
+/** Can a link let somebody in with the account they're in (0066)? For a page that would tell them to open it. */
+export async function claimsThere(): Promise<boolean> {
+  const a = supabase ? await call("invite_claim_info", "") : null;
+  return !!a && a !== "none";
+}
+
 /** The app, once an invitation that waits here has been answered. */
 export function InviteQuestion({ children }: { children: ReactNode }) {
   const { configured, user, recovery, loading } = useAuth();
@@ -49,6 +55,7 @@ function Ask({ token, uid, me, onDone }: { token: string; uid: string; me: strin
   const { success } = useToast();
   const [say, setSay] = useState<Say | null>(null);
   const [busy, setBusy] = useState(false);
+  const words = useRef<HTMLParagraphElement>(null), title = say?.kind === "ask" ? `Join ${say.name}?` : "Your invitation";
   const finish = useCallback(() => { forgetClaim(); onDone(); }, [onDone]);
 
   /** Open that workspace: Kanbo and the CRM both start in the one used last. */
@@ -96,8 +103,8 @@ function Ask({ token, uid, me, onDone }: { token: string; uid: string; me: strin
   return (
     <>
       <FullLoader />
-      <Sheet open={say !== null} onClose={() => { if (!busy) close(); }} label="Your invitation" width={440}
-        title={say?.kind === "ask" ? `Join ${say.name}?` : "Your invitation"}
+      {/* (it opens by itself: the words are read out first, and an Enter meant for something else answers nothing) */}
+      <Sheet open={say !== null} onClose={() => { if (!busy) close(); }} label={title} title={title} width={440} initialFocus={words}
         footer={say?.kind === "ask" ? <>
           <Button variant="ghost" disabled={busy} onClick={close}>Not now</Button>
           <Button variant="primary" loading={busy} onClick={() => { void join(); }}>Join {say.name}</Button>
@@ -105,7 +112,7 @@ function Ask({ token, uid, me, onDone }: { token: string; uid: string; me: strin
           <Button variant="ghost" disabled={busy} onClick={close}>Not now</Button>
           <Button variant="primary" loading={busy} onClick={() => { void (say.joining ? join() : look().then((a) => answer(a, false))); }}>Try again</Button>
         </> : <Button variant="primary" onClick={close}>Open Kanbo</Button>}>
-        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ink-2)", overflowWrap: "anywhere" }}>
+        <p ref={words} tabIndex={-1} data-focus-ring="none" style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ink-2)", overflowWrap: "anywhere" }}>
           {say?.kind === "ask" ? <>This invitation was sent to <strong style={{ fontWeight: 600 }}>{say.to}</strong>. You’re signed in as <strong style={{ fontWeight: 600 }}>{me}</strong>. Join {say.name} with this account?</>
             : say?.kind === "say" ? say.text
               : "Kanbo couldn’t check your invitation. Check your connection and try again."}

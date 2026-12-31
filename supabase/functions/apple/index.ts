@@ -8,7 +8,8 @@
 // came with it is exchanged and kept, so that the sign-in can be ended at
 // Apple when the account is deleted (../_shared/appleSignIn.ts).
 //
-//   GET  /apple?action=ping                  (open)  -> { ok, ready }
+//   GET  /apple?action=ping                  (open)  -> { ok, ready }     ready: the key and our team are there
+//   GET  /apple?action=check                 (open)  -> { ok, ready, website, app }   "right" | "wrong" | "no answer": what Apple says of the key
 //   POST /apple/callback                     (Apple's form: state, code, id_token, user | error)
 //        -> 303 to www.kanbo.co.uk or the app, #apple=1&state=…&id_token=…[&name=…] | &error=cancelled|failed
 //   POST /apple { action: "code", code }     (JWT)   -> { ok: true }   the iPhone signs in without the page
@@ -24,7 +25,7 @@
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { APP_IDS } from "../_shared/appIds.ts";
-import { appleKeysFromEnv, appleSubs, exchangeAppleCode, keepAppleGrant } from "../_shared/appleSignIn.ts";
+import { appleKeysFromEnv, appleSubs, checkAppleKey, exchangeAppleCode, keepAppleGrant } from "../_shared/appleSignIn.ts";
 import { appUrlFrom, oneLine } from "../_shared/email.ts";
 import { clientIp, hashKey, hit, KEY_PREFIX } from "../_shared/limits.ts";
 
@@ -92,6 +93,15 @@ async function callback(req: Request): Promise<Response> {
   } });
 }
 
+/** For whoever sets it up. Ten times an hour in all, as each is two questions to Apple. */
+async function check(): Promise<Response> {
+  const keys = appleKeysFromEnv((k) => Deno.env.get(k));
+  if (!keys) return json({ ok: true, ready: false });
+  if (!(await hit(admin, `${KEY_PREFIX}apple:check`, { windowSec: 3600, max: 10 })).allowed) return json({ error: "Try again in an hour." }, 429);
+  const [website, app] = await Promise.all([checkAppleKey(keys, keys.services), checkAppleKey(keys, keys.bundle)]);
+  return json({ ok: true, ready: true, website, app });
+}
+
 /** The iPhone's code, after it has signed in. Kept only for a sign-in that is the person's own. */
 async function fromThePhone(req: Request, code: string): Promise<Response> {
   const asUser = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
@@ -113,6 +123,7 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     if (url.pathname.endsWith("/callback")) return await callback(req);
     if (req.method === "GET" && url.searchParams.get("action") === "ping") return json({ ok: true, ready: !!appleKeysFromEnv((k) => Deno.env.get(k)) });
+    if (req.method === "GET" && url.searchParams.get("action") === "check") return await check();
     if (req.method === "POST") {
       const body = await req.json().catch(() => null) as { action?: unknown; code?: unknown } | null;
       if (body?.action === "code") return await fromThePhone(req, typeof body.code === "string" ? body.code : "");

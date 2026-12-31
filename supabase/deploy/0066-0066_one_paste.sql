@@ -161,8 +161,10 @@ create policy "see members of my workspaces" on public.workspace_members
     or exists (select 1 from public.workspaces w where w.id = workspace_id and w.owner_id = auth.uid())
   );
 
--- 0041's, and it also knows somebody who's in already with an account of this address, whatever address their
--- invitation went to: they would have been in the team twice.
+-- 0041's, and two things more. It knows somebody who's in already with an account of this address, whatever address
+-- their invitation went to: they would have been in the team twice. And where somebody else joined with the invitation
+-- to this address (a colleague it was forwarded to), their row takes their own address, so that whoever it was meant for
+-- can still be invited.
 create or replace function public.invite_member(p_ws uuid, p_email text, p_name text default '', p_role text default 'member')
 returns public.workspace_members
 language plpgsql security definer set search_path = public as $$
@@ -171,12 +173,20 @@ declare
   e text := lower(btrim(p_email));
   existing public.workspace_members;
   row public.workspace_members;
+  theirs text;
 begin
   if caller not in ('owner', 'admin') then raise exception 'not authorized'; end if;
   if p_role not in ('admin', 'member', 'guest') then raise exception 'invalid role'; end if;
   if p_role = 'admin' and caller <> 'owner' then raise exception 'only the owner can add admins'; end if;
   if e !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'invalid email'; end if;
   select * into existing from public.workspace_members where workspace_id = p_ws and lower(email) = e;
+  if existing.status = 'active' then
+    select lower(btrim(u.email)) into theirs from auth.users u where u.id = existing.user_id;
+    if theirs <> e and not exists (select 1 from public.workspace_members x where x.workspace_id = p_ws and lower(btrim(x.email)) = theirs) then
+      update public.workspace_members set email = theirs where id = existing.id;
+      existing := null;
+    end if;
+  end if;
   if (existing.id is not null and existing.status = 'active')
      or exists (select 1 from public.workspace_members m join auth.users u on u.id = m.user_id
                  where m.workspace_id = p_ws and m.status = 'active' and lower(btrim(u.email)) = e) then

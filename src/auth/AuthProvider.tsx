@@ -25,7 +25,7 @@ import { disablePush, watchPushSession } from "../lib/push";
 import { leavePhone } from "../lib/phoneNotices";
 import { googleQueryParams, oauthRedirectTo } from "./googleSignIn";
 import { appleBack, arriveWithApple, askApple, keepCode, settleApple } from "./apple";
-import { forgetClaim, takeClaim } from "./inviteClaim";
+import { takeClaim } from "./inviteClaim";
 
 type PasswordReason = "invite" | "recovery";
 /** (a click event is accepted too, so `onClick={auth.signOut}` keeps working) */
@@ -92,7 +92,7 @@ const sameUser = (a: AuthValue["user"], b: AuthValue["user"]) =>
   a === b || (!!a && !!b && a.id === b.id && a.email === b.email && a.name === b.name && (a.providers ?? []).join() === (b.providers ?? []).join());
 
 // (an invitation's secret first, so what's read below is the address without it)
-const CAME_WITH_CLAIM = isSupabaseConfigured && takeClaim();
+if (isSupabaseConfigured) takeClaim();
 // Read the landing URL once, synchronously at load — before supabase-js
 // consumes (and clears) an #access_token hash.
 const BOOT = typeof window !== "undefined" && isSupabaseConfigured ? readAuthUrl(window.location.href) : null;
@@ -313,8 +313,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: error.message };
       }
       if (linkNeedsPassword(type)) setPasswordReason(type as PasswordReason);
-      // (the same email's: they're in with the address it was sent to, so there's nothing to ask)
-      if (CAME_WITH_CLAIM) forgetClaim();
       // set the user now (SIGNED_IN follows) so the screen goes straight on
       // to the password step instead of flashing the landing page
       const u = data.session?.user ?? null;

@@ -1935,12 +1935,13 @@ theirs again from the team page.
 4. **A key.** Open <https://developer.apple.com/account/resources/authkeys/list>, press
    **+**, call it `Kanbo sign in`, tick **Sign in with Apple**, press **Configure** and
    choose `uk.co.kanbo.app`. Then **Continue**, **Register** and **Download**. Apple gives
-   you the file once only: keep it somewhere safe, and never send it to anybody.
+   you the file once only. Leave it in Downloads until number 5 is done, then keep it
+   somewhere safe, and never send it to anybody.
 5. **Put the key in Supabase.** This copies it in the form Kanbo reads, and says which
    key it was. It should be the one you just made:
 
    ```bash
-   f=$(command ls -t ~/Downloads/AuthKey_*.p8 | head -1) && k=${${f:t:r}#AuthKey_} && k=${k[1,10]} && { printf '%s.' "$k"; base64 < "$f" | tr -d '\n'; } | pbcopy && echo "Copied: key $k"
+   f=$(command ls -t ~/Downloads/AuthKey_*.p8(N) /dev/null | grep p8 | head -1); [ -f "$f" ] || { echo "There's no AuthKey file in Downloads. Nothing was copied."; false; } && k=${${f:t:r}#AuthKey_} && k=${k[1,10]} && { printf '%s.' "$k"; base64 < "$f" | tr -d '\n'; } | pbcopy && echo "Copied: key $k"
    ```
 
    Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/functions/secrets>,
@@ -1954,8 +1955,10 @@ theirs again from the team page.
    ```
 
    It ends with **All three are in**. Then open
-   <https://htnchiljplrnjkwimgla.supabase.co/functions/v1/apple?action=ping>. It should
-   say `"ready":true`. If it says `false`, the key or the Team ID isn't right: stop here.
+   <https://htnchiljplrnjkwimgla.supabase.co/functions/v1/apple?action=check>. It asks
+   Apple whether it takes the key, and should say `"website":"right"` and `"app":"right"`.
+   If one says `"wrong"`, or you see `"ready":false`, the key or the Team ID isn't right:
+   stop here and send me what it says. (`"no answer"`: wait a minute and load it again.)
 7. **Let Apple pass our emails on.** People can hide their address from us. Apple then
    gives us one of its own, and passes on only what comes from an address it knows.
    Open <https://developer.apple.com/account/resources/services/list>, and beside **Sign in
@@ -1986,7 +1989,9 @@ theirs again from the team page.
 **To undo:** first switch **Apple** off again under
 <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/auth/providers>. The button
 goes. Whoever only ever used Apple can still get in with **Forgot password?** and the
-address their account has. That's all it takes for B.
+address their account has. Somebody who hid their address from us sees it under
+**Settings › Profile**: ask them to add a password under **Settings › Account** before you
+switch Apple off. That's all it takes for B.
 
 To take out A as well: `pbcopy < ~/Downloads/kora-app/supabase/rollback/0066_getting_in_undo.sql`,
 paste, **Run**. Links in invitations that are already out go back to working for their

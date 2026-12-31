@@ -27,7 +27,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useAuth } from "../auth/AuthProvider";
 import { usesApple } from "../auth/apple";
-import { useAppleReady } from "../auth/AppleButton";
+import { useAppleState } from "../auth/AppleButton";
 import { usesGoogle } from "../auth/googleSignIn";
 import { supabase } from "../lib/supabase";
 import { ACCENTS, type Appearance, type Density, type TextSize } from "../lib/appearance";
@@ -1350,7 +1350,7 @@ function Row({ label, desc, icon, group, children }: { label: ReactNode; desc?: 
  *  `ask`: something on the profile isn't saved, and connecting leaves this page: the same question as when closing comes first. */
 function AppleRow({ connected, ask }: { connected: boolean; ask?: (then: () => void) => void }) {
   const { configured, connectApple } = useAuth();
-  const ready = useAppleReady(configured && !connected);
+  const state = useAppleState(configured);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -1358,7 +1358,8 @@ function AppleRow({ connected, ask }: { connected: boolean; ask?: (then: () => v
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
-  if (!connected && !ready) return null;
+  // (Apple switched off again: then nobody signs in with it. While nobody can say, what they have is shown)
+  if (connected ? state === false : state !== true) return null;
   const connect = async () => {
     setBusy(true); setError(null);
     const res = await connectApple();

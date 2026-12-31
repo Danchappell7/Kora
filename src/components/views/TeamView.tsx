@@ -135,8 +135,6 @@ function memberName(m: WorkspaceMember): string {
   return (m.userId ? getMember(m.userId)?.name?.trim() : "") || m.name?.trim() || m.email;
 }
 
-/** Theirs already, whether it's their account's address or the one they were invited at. (`v` in small letters) */
-const isAt = (m: WorkspaceMember, v: string) => m.email.toLowerCase() === v || m.invitedEmail?.toLowerCase() === v;
 /** For whoever invites people: they know somebody by the address they invited, and joined with another account. */
 const invitedAs = (m: WorkspaceMember) => (m.invitedEmail && m.role !== "owner" ? `Invited as ${m.invitedEmail}` : "");
 
@@ -772,7 +770,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
   }
 
   const { valid, invalid } = parseEmails(emails);
-  const already = valid.map((v) => wsMembers.find((m) => m.status === "active" && isAt(m, v))).filter((m): m is WorkspaceMember => !!m);
+  const already = valid.map((v) => wsMembers.find((m) => m.status === "active" && m.email.toLowerCase() === v)).filter((m): m is WorkspaceMember => !!m);
   const submitInvite = async () => {
     if (!workspace || inviteBusy) return;
     setResults(null);
@@ -781,7 +779,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
     // one email: the page's long-standing single-invite messages
     if (valid.length === 1 && !invalid.length) {
       const v = valid[0];
-      const existing = wsMembers.find((m) => isAt(m, v));
+      const existing = wsMembers.find((m) => m.email.toLowerCase() === v);
       if (existing?.status === "active") {
         setInviteMsg({ kind: "error", text: `${memberName(existing)} is already a member — open their card to change their role.` });
         return;
@@ -816,7 +814,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
     const keep: string[] = [];
     let silent = false;   // a handler that returns nothing can't say how it went
     for (const v of valid) {
-      const existing = wsMembers.find((m) => isAt(m, v));
+      const existing = wsMembers.find((m) => m.email.toLowerCase() === v);
       if (existing?.status === "active") { out.push({ email: v, ok: false, text: `${memberName(existing)} is already a member` }); continue; }
       try {
         const r = onInvite(workspace, v, inviteRole);
