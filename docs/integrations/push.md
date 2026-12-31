@@ -128,10 +128,11 @@ from the Home Screen, then switch push on there.
 | Mention | `notify` | `mention_push` | "Ana mentioned you" · task title → the task |
 | Comment | `notify` | `comment_push` | "Ana commented" · task title → the task |
 | Due today / overdue | `daily-reminders` (cron) | `due_push` | "3 due today, 1 overdue" · first titles → Today; once per person per day |
+| A task's own time (0065) | `daily-reminders` mode `drain` (every minute) | `due_push`, and `due_at` for how long before | task title · "Due now" or "Due at 15:00" → the task; once per time (see [notifications.md](notifications.md)) |
 | Test | `notify` `{ kind: "test" }` | – | "Notifications are on" → Today; the caller's own device, 5 per 10 minutes |
 
-Payloads are encrypted end to end (RFC 8291 aes128gcm) and never include
-comment text. Notifications for the same task replace each other (tag
+To a browser, payloads are encrypted end to end (RFC 8291 aes128gcm). They never
+include comment text. Notifications for the same task replace each other (tag
 `task-<id>`). Suspended or unapproved accounts get nothing.
 
 Push lands on a lock screen, so `notify` is stricter about it than about email:
@@ -155,6 +156,37 @@ dropped (404/410) are deleted on the next send. Each person keeps at most 20
 devices (the newest; with 0044 the database enforces it). The morning reminder
 reads each person's devices on their own, so one person's rows can never
 crowd anyone else out.
+
+## On the phone app (0065)
+
+The app from Apple's and Google's shops doesn't use web push. Each phone somebody is
+signed in on has a row in `app_devices` (0065) with the address Apple or Google gave
+it, and `_shared/phonepush.ts` sends to those the notices a browser gets, straight to
+Apple (APNs) and Google (FCM). Nothing goes there until 0065 has been run and the
+secrets exist: `APPLE_PUSH_KEY` (`<key id>.<the .p8 file as base64>`),
+`APPLE_PUSH_KEY_SANDBOX` (only for builds run from Xcode) and `FCM_SERVICE_ACCOUNT`
+(the service account's JSON, or that as base64). Apple's also needs the team's id in
+`_shared/appIds.ts`.
+
+- **Apple and Google can read these**: there's no end-to-end encryption on this way. So
+  they carry the names and titles a notice shows, and never what somebody wrote: no
+  comment text, and none of a kudos' or an ask's own words. A person can also switch
+  names and titles off for a phone. It then says "Something new in your Inbox", and
+  all that's sent beside that are the ids that open the right page.
+- A row lives as long as the sign-in on that phone. Signing out, signing out everywhere
+  or changing the password somewhere else ends it, and so does another person signing
+  in there. An
+  address Apple or Google calls dead is removed; the phone gives its new one when Kanbo
+  is next opened.
+- The number on the icon is what's unread in the Inbox (`inbox_unread_for`).
+- Somebody who also switched notifications on for the website on the same phone would
+  hear everything twice. The app offers to switch the website's off; the server doesn't
+  guess, because the two may be different phones.
+
+The buttons on a notice (Done, In 1 Hour, Move to Tomorrow, Reply), the widget and the
+share sheet work while Kanbo is closed. They call the `device` function with a key of
+that phone's own (`kanbo_dk_…`). What it can do is listed at the top of
+`_shared/device.ts`; it can't do anything else.
 
 ## Signing out and shared computers
 

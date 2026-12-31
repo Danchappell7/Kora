@@ -85,6 +85,15 @@ export function resolveNotifyPrefs(raw: unknown): ResolvedNotifyPrefs {
   };
 }
 
+/** how long before a task's own time it rings (0065, dueAt.ts) */
+export const DUE_LEADS: readonly number[] = [0, 10, 30, 60];
+/** notify_prefs.due_at → those minutes (0: at the time, unless they chose otherwise); null: never */
+export function dueLeadOf(raw: unknown): number | null {
+  const v = isObj(raw) ? raw.due_at : undefined;
+  if (!prefOn(v)) return null;
+  return DUE_LEADS.includes(Number(v)) ? Number(v) : 0;
+}
+
 /* ---------- the maths (u4) ----------
    Everything works on the wall clock of the person's timezone through Intl
    (no offsets are assumed), so the clock changes in March and October need

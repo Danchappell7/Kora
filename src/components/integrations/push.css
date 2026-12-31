@@ -20,6 +20,11 @@
 .kpush-switch:disabled { opacity: 0.45; cursor: not-allowed; }
 .kpush-switch[aria-busy="true"] { cursor: progress; }
 
+/* ---- belongs to the row above it: how long before a task's own time ---- */
+.kpush-sub { padding-left: 32px; }
+.kpush-sub > .kset-row-text { flex-basis: 160px; }
+.kpush-at { height: 36px; padding: 0 10px; }
+
 /* ---- one line under the device row: what just happened ---- */
 .kpush-msg {
   display: flex; align-items: flex-start; gap: 8px; padding: 10px 16px;

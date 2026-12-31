@@ -466,7 +466,7 @@ describe("a lookup that fails is never taken for gone", () => {
   });
 
   it("canSee: a task or membership read error throws; a task gone, archived or not theirs is false", async () => {
-    const env = { appUrl: "", vapid: null };
+    const env = { appUrl: "", senders: null };
     const [u, t, owner, x] = ["aaaaaaaa-0000-4000-8000-00000000000a", "bbbbbbbb-0000-4000-8000-00000000000b", "cccccccc-0000-4000-8000-00000000000c", "dddddddd-0000-4000-8000-00000000000d"];
     const team = { data: { user_id: owner, workspace_id: "w1", archived_at: null }, error: null };
     await expect(supabaseDrainDeps(tablesDb({ tasks: boom }), env).canSee(u, t)).rejects.toBeInstanceOf(LookupFailed);
@@ -480,7 +480,7 @@ describe("a lookup that fails is never taken for gone", () => {
   });
 
   it("canSee with Project access (0058): still in the workspace AND still able to see the task; a failed check waits", async () => {
-    const env = { appUrl: "", vapid: null };
+    const env = { appUrl: "", senders: null };
     const U = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", T = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const tables = { tasks: { data: { user_id: "owner", workspace_id: "w1", archived_at: null }, error: null },
       workspace_members: { data: [{ user_id: U }], error: null }, workspaces: { data: { owner_id: "owner" }, error: null } };
@@ -497,7 +497,7 @@ describe("a lookup that fails is never taken for gone", () => {
   });
 
   it("a held due list's tasks: before 0058 all of them; with it, the ones they can see; a failed check waits", async () => {
-    const env = { appUrl: "", vapid: null };
+    const env = { appUrl: "", senders: null };
     const U = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const T1 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1", T2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2";
     expect(await supabaseDrainDeps(tablesDb({}), env).visibleTasks!(U, [T1, T2])).toEqual([T1, T2]);
@@ -511,7 +511,7 @@ describe("a lookup that fails is never taken for gone", () => {
     vi.stubGlobal("fetch", fetchMock);
     try {
       const db = { ...tablesDb({}), auth: { admin: { getUserById: vi.fn(async () => ({ data: { user: { email: "maya@example.com" } } })) } } };
-      const deps = supabaseDrainDeps(db, { appUrl: "", vapid: null, resendKey: "re_test", from: "Kanbo <hi@kanbo.co.uk>" }, { sleep });
+      const deps = supabaseDrainDeps(db, { appUrl: "", senders: null, resendKey: "re_test", from: "Kanbo <hi@kanbo.co.uk>" }, { sleep });
       expect(await deps.send("maya", "email", { email: { subject: "2 comments", html: "<p>…</p>" } })).toBe("sent");
       expect(sleep).toHaveBeenCalledWith(EMAIL_GAP_MS);
       expect(await deps.send("maya", "push", { push: { title: "x", body: "y", url: "/", tag: "t", kind: "comment" } })).toBe("nothing");
@@ -811,7 +811,7 @@ describe("supabaseDrainDeps.canSeeUpdate (the reads it makes)", () => {
   });
   const check = (tables: Record<string, Row[]>, about: { projects: string[]; updateId?: string; askId?: string }, who = MAYA, broken: string[] = [],
     sees?: (user: string, project: string) => boolean | Error) =>
-    supabaseDrainDeps(rowsDb(tables, broken, sees), { appUrl: "", vapid: null }).canSeeUpdate!(who, about);
+    supabaseDrainDeps(rowsDb(tables, broken, sees), { appUrl: "", senders: null }).canSeeUpdate!(who, about);
 
   it("an Ask in an update: still in the workspace and the update still there", async () => {
     expect(await check(base(), { projects: [P], updateId: U })).toBe(true);

@@ -1,0 +1,186 @@
+// @vitest-environment node
+// The phone's own door, on the real database files: what its key can do, as whom, and what it can't.
+// Skipped where PGlite isn't installed (supabase/tests/pglite/README.md).
+import { existsSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { asSession, freshDatabase, makeUser, migrationFiles, pglitePath, signIn, type Pg } from "../../tests/pglite/harness.ts";
+import { userDb } from "./api/crmTestkit.ts";
+import { handleDeviceRequest, type DeviceDeps } from "./device.ts";
+
+// deno-lint-ignore no-explicit-any
+type Any = any;
+const APP = "https://www.kanbo.test", day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
+describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has", (f: string) => f.slice(0, 4) <= "0050" || /^006[125]/.test(f)], ["with every update in it", () => true]] as [string, (f: string) => boolean][])("a phone's key, %s", (_name, take) => {
+  let pg: Pg, ws = "", project = "", d: DeviceDeps;
+  const who = {} as Record<"ada" | "tom" | "sana", string>, keys = {} as Record<"ada" | "tom" | "sana", string>, session = {} as Record<"ada" | "tom" | "sana", string>;
+  const tell = vi.fn(), remind = vi.fn(async () => true), log = vi.fn();
+  const sql = async (q: string, ...p: unknown[]) => (await pg.query<Any>(q, p)).rows;
+  let n = 0;
+  const call = async (by: keyof typeof who | null, method: string, path: string, body?: unknown, o: { key?: string; once?: string | null } = {}) => {
+    const key = o.key ?? (by ? keys[by] : ""), once = o.once === undefined ? `press-${++n}-0000` : o.once;
+    const r = await handleDeviceRequest(new Request(`https://x.test/functions/v1/device${path}`, {
+      method, headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(once && method === "POST" ? { "Idempotency-Key": once } : {}) }, ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
+    }), d);
+    const t = await r.text();
+    return { status: r.status, body: t ? JSON.parse(t) : null, headers: r.headers };
+  };
+  const task = async (by: keyof typeof who, title: string, o: { team?: boolean; due?: string | null; time?: string; status?: string; of?: keyof typeof who } = {}) =>
+    (await sql("insert into public.tasks (user_id, title, workspace_id, assignee_id, status, priority, project_id, due_date, due_time) values ($1::uuid, $2, $3::uuid, $4, $5, 'medium', $6, $7::date, $8) returning id::text as id",
+      who[by], title, o.team ? ws : null, who[o.of ?? by], o.status ?? "todo", o.team ? project : "", o.due === undefined ? day(0) : o.due, o.time ?? null))[0].id as string;
+  const row = async (id: string) => (await sql("select title, status, due_date::text as due, due_time as time, assignee_id as of, description, workspace_id::text as ws from public.tasks where id = $1", id))[0];
+
+  beforeAll(async () => {
+    pg = await freshDatabase(migrationFiles().filter(take));
+    for (const p of ["ada", "tom", "sana"] as const) who[p] = await makeUser(pg, `${p}@people.example`, p);
+    await sql("update public.profiles set approved = true, notify_prefs = '{\"timezone\":\"UTC\"}'::jsonb");
+    ws = (await sql("insert into public.workspaces (name, owner_id) values ('Northwind Studio', $1) returning id::text as id", who.ada))[0].id;
+    for (const [p, role] of [["ada", "owner"], ["tom", "member"]] as const) {
+      await sql("delete from public.workspace_members where workspace_id = $1 and user_id = $2", ws, who[p]);
+      await sql("insert into public.workspace_members (workspace_id, user_id, email, name, role, status) values ($1, $2, $3, $4, $5, 'active')", ws, who[p], `${p}@people.example`, p, role);
+    }
+    project = (await sql("insert into public.projects (workspace_id, user_id, name, owner_id) values ($1, $2, 'Shop refit', $2) returning id::text as id", ws, who.ada))[0].id;
+    const base = userDb(pg);
+    d = { db: base, service: base.service, appUrl: APP, apiBase: "https://api.test/v1", rate: { max: 100_000 }, tell, remind, log };
+  }, 120_000);
+  beforeEach(async () => {
+    vi.clearAllMocks(); remind.mockResolvedValue(true);
+    await sql("delete from public.tasks"); await sql("delete from auth.sessions"); await sql("delete from public.rate_limits"); await sql("update public.profiles set suspended = false");
+    for (const [i, p] of (["ada", "tom", "sana"] as const).entries()) {
+      session[p] = await signIn(pg, who[p]);
+      const id = (await asSession<Any>(pg, who[p], session[p], "select public.save_app_device($1, 'ios')::text as id", [`00000000-0000-4000-8000-00000000000${i}`]))[0].id;
+      keys[p] = (await asSession<Any>(pg, who[p], session[p], "select public.app_device_key($1) as k", [id]))[0].k;
+    }
+  });
+  afterAll(async () => { await pg?.close(); });
+
+  it("today and tomorrow for the widget: theirs only, in order, with their project and the way there", async () => {
+    const late = await task("ada", "Send the invoice", { due: day(-2) }), team = await task("ada", "Order the sign", { team: true, time: "15:00" }), next = await task("ada", "Call Ana", { due: day(1), time: "09:00" });
+    await task("ada", "Later that day", { due: day(1) }); await task("tom", "Tom's own"); await task("ada", "Tom's", { team: true, of: "tom" }); await task("ada", "Done", { status: "done" }); await task("ada", "Next week", { due: day(7) });
+    const r = await call("ada", "GET", "/today?timezone=UTC");
+    expect(r.status).toBe(200); expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(r.body).toMatchObject({ v: 1, tz: "UTC", unread: 0, days: [{ date: day(0), left: 2, overdue: 1 }, { date: day(1), left: 2, overdue: 0 }] });
+    expect(r.body.days[0].items).toEqual([
+      { id: late, title: "Send the invoice", time: null, overdue: true, done: false, place: null, path: `/?task=${late}` },
+      { id: team, title: "Order the sign", time: "15:00", overdue: false, done: false, place: "Shop refit", path: `/?task=${team}` },
+    ]);
+    expect(r.body.days[1].items.map((x: Any) => x.title)).toEqual(["Call Ana", "Later that day"]); expect(r.body.days[1].items[0].id).toBe(next);
+    const only = async (place: string) => { const b = (await call("ada", "GET", `/today?timezone=UTC&place=${place}`)).body.days; return [b[0].left, b[0].items.map((x: Any) => x.title), b[1].left]; };
+    expect(await only("personal")).toEqual([1, ["Send the invoice"], 2]); expect(await only(ws)).toEqual([1, ["Order the sign"], 0]);
+  });
+  it("adds a task from a sentence: theirs, on the day it says; or a page that was shared, with its address", async () => {
+    const a = await call("ada", "POST", "/task", { text: "Call Ana tomorrow 3pm", timezone: "UTC" });
+    expect(a.status).toBe(201); expect(a.body).toMatchObject({ title: "Call Ana", date: day(1), time: "15:00" }); expect(a.body.said.join()).toMatch(/tomorrow/);
+    expect(await row(a.body.id)).toMatchObject({ title: "Call Ana", due: day(1), time: "15:00", of: who.ada, ws: null });
+    const b = await call("ada", "POST", "/task", { title: "Shop lamps", note: "The brass one", link: "https://lamps.example/brass", date: day(3), timezone: "UTC" });
+    expect(await row(b.body.id)).toMatchObject({ title: "Shop lamps", due: day(3), description: "The brass one\n\nhttps://lamps.example/brass" });
+    const c = await call("tom", "POST", "/task", { text: "Measure the door #shop", timezone: "UTC" });    // (the project's owner has what nobody was named for, as in Kanbo)
+    expect(await row(c.body.id)).toMatchObject({ title: "Measure the door", of: who.ada, ws }); expect(tell.mock.calls).toEqual([[who.tom, "assigned", c.body.id]]);
+  });
+  it("a project that isn't there, or isn't theirs to add to: says so, and nothing is added", async () => {
+    const shut = await call("sana", "POST", "/task", { title: "Order the sign", projectId: project });
+    expect(shut.status).toBeGreaterThanOrEqual(403); expect(shut.status).toBeLessThan(423); expect(shut.body.message).not.toMatch(/that task/i);
+    const gone = await call("ada", "POST", "/task", { title: "Order the sign", projectId: "00000000-0000-4000-8000-0000000000ff" });
+    expect(gone.status).toBeGreaterThanOrEqual(400); expect(gone.status).toBeLessThan(500); expect(gone.body.message).not.toMatch(/that task/i);
+    expect((await sql("select count(*)::int as n from public.tasks"))[0].n).toBe(0);
+  });
+  it("\"tomorrow\" is the day after it was typed, not after it got through", async () => {
+    const typed = new Date(Date.now() - 86_400_000);
+    const a = await call("ada", "POST", "/task", { text: "Call Ana tomorrow", timezone: "UTC", at: typed.toISOString() });
+    expect(a.body.date).toBe(day(0));
+    for (const at of [new Date(Date.now() + 3 * 86_400_000).toISOString(), "2020-01-01T00:00:00Z", "yesterday"]) expect((await call("ada", "POST", "/task", { text: "Call Ana tomorrow", timezone: "UTC", at })).body.date).toBe(day(1));
+  });
+  it("pressed twice, or sent again because no answer came: one task", async () => {
+    const [a, b] = [await call("ada", "POST", "/task", { title: "Order the sign" }, { once: "the-same-press" }), await call("ada", "POST", "/task", { title: "Order the sign" }, { once: "the-same-press" })];
+    expect(b.status).toBe(201); expect(b.body.id).toBe(a.body.id); expect((await sql("select count(*)::int as n from public.tasks"))[0].n).toBe(1);
+    expect((await call("ada", "POST", "/task", { title: "x" }, { once: null })).status).toBe(400);
+  });
+  it("nothing to do in it: says so", async () => {
+    for (const body of [{}, { text: "   " }, { text: "tomorrow 3pm", timezone: "UTC" }]) { const r = await call("ada", "POST", "/task", body); expect([r.status, r.body.error]).toEqual([422, "empty"]); }
+    expect((await call("ada", "POST", "/task", "not json")).status).toBe(400); expect((await call("ada", "POST", "/task", JSON.stringify({ title: "x".repeat(70_000) }))).status).toBe(413);
+    expect((await sql("select count(*)::int as n from public.tasks"))[0].n).toBe(0);
+  });
+  it("done, and back to what it was; one that waits for another stays, and says for which", async () => {
+    const id = await task("ada", "Send the invoice", { status: "progress" });
+    const done = await call("ada", "POST", `/task/${id}/done`);
+    expect(done).toMatchObject({ status: 200, body: { id, title: "Send the invoice", was: "progress" } }); expect((await row(id)).status).toBe("done");
+    expect((await call("ada", "POST", `/task/${id}/done`)).status).toBe(200);
+    expect((await call("ada", "POST", `/task/${id}/reopen`, { was: done.body.was })).status).toBe(200); expect((await row(id)).status).toBe("progress");
+    await call("ada", "POST", `/task/${id}/done`); await call("ada", "POST", `/task/${id}/reopen`, { was: "done" }); expect((await row(id)).status).toBe("todo");
+    const first = await task("ada", "Get the address"); await sql("insert into public.task_dependencies (task_id, depends_on) values ($1, $2)", id, first);
+    const no = await call("ada", "POST", `/task/${id}/done`);
+    expect(no).toMatchObject({ status: 409, body: { error: "blocked", message: "It's waiting for “Get the address”. Open Kanbo to finish it anyway." } }); expect((await row(id)).status).toBe("todo");
+  });
+  it("moves it to another day and leaves its time; a date that isn't one is refused", async () => {
+    const id = await task("ada", "Send the invoice", { time: "15:00" });
+    expect((await call("ada", "POST", `/task/${id}/move`, { date: day(1) })).body).toEqual({ id, title: "Send the invoice", date: day(1), time: "15:00" });
+    for (const date of [undefined, "tomorrow", "2026-02-31", 5]) expect((await call("ada", "POST", `/task/${id}/move`, { date })).status).toBe(400);
+    expect(await row(id)).toMatchObject({ due: day(1), time: "15:00" });
+  });
+  it("\"In 1 Hour\" is kept for them; not for one that's done, and a queue that can't take it isn't a yes", async () => {
+    const id = await task("ada", "Send the invoice");
+    expect((await call("ada", "POST", `/task/${id}/again`)).body).toMatchObject({ id, done: false });
+    expect(remind.mock.calls).toMatchObject([[who.ada, { id, title: "Send the invoice", workspaceId: null }, expect.any(Date)]]);
+    remind.mockResolvedValue(false); expect((await call("ada", "POST", `/task/${id}/again`)).status).toBe(503);
+    remind.mockClear(); await sql("update public.tasks set status = 'done' where id = $1", id);
+    expect((await call("ada", "POST", `/task/${id}/again`)).body).toMatchObject({ done: true }); expect(remind).not.toHaveBeenCalled();
+  });
+  it("a reply is a comment under theirs, and the people it concerns are told", async () => {
+    const id = await task("ada", "Order the sign", { team: true });
+    const asked = (await sql("insert into public.comments (task_id, user_id, body) values ($1, $2, 'Which size?') returning id::text as id", id, who.tom))[0].id;
+    const r = await call("ada", "POST", `/task/${id}/reply`, { body: "The large one", to: asked });
+    expect(r.status).toBe(201);
+    expect(await sql("select body, user_id::text as by, parent_id::text as under from public.comments where id = $1", r.body.id)).toEqual([{ body: "The large one", by: who.ada, under: asked }]);
+    expect(tell.mock.calls).toEqual([[who.ada, "comment", id]]); tell.mockClear();
+    await call("ada", "POST", `/task/${id}/reply`, { body: "@tom the large one" }); expect(tell.mock.calls.map((c) => c[1])).toEqual(["mention", "comment"]);
+    await sql("delete from public.comments where id = $1", asked);
+    const gone = await call("ada", "POST", `/task/${id}/reply`, { body: "Still the large one", to: asked }); expect(gone.status).toBe(201);
+    expect((await sql("select parent_id from public.comments where id = $1", gone.body.id))[0].parent_id).toBeNull();
+    expect((await call("ada", "POST", `/task/${id}/reply`, { body: " " })).status).toBe(422);
+  });
+  it("what lands with other people has its limit", async () => {
+    const id = await task("ada", "Order the sign", { team: true }); let last = 0;
+    for (let i = 0; i < 21; i++) last = (await call("ada", "POST", `/task/${id}/reply`, { body: `No ${i}` })).status;
+    expect(last).toBe(429);
+  });
+  it("only as its person: somebody else's task isn't there, whatever is asked of it", async () => {
+    const id = await task("ada", "Ada's own"), team = await task("ada", "The team's", { team: true });
+    for (const what of ["done", "reopen", "move", "again", "reply"]) for (const [by, t] of [["tom", id], ["sana", team]] as const) {
+      const r = await call(by, "POST", `/task/${t}/${what}`, { body: "Hello", date: day(1) });
+      expect([what, by, r.status, r.body.error]).toEqual([what, by, 404, "gone"]);
+    }
+    expect([(await row(id)).status, (await row(team)).status, (await sql("select count(*)::int as n from public.comments"))[0].n]).toEqual(["todo", "todo", 0]);
+    expect(tell).not.toHaveBeenCalled(); expect(remind).not.toHaveBeenCalled();
+    // (nor can a workspace they aren't in be asked for)
+    expect((await call("sana", "GET", `/today?place=${ws}`)).body.days[0].items).toEqual([]);
+  });
+  it("a teammate's task, where they're allowed to: yes; a guest changes nothing", async () => {
+    const id = await task("ada", "The team's", { team: true });
+    expect((await call("tom", "POST", `/task/${id}/done`)).status).toBe(200);
+    await sql("update public.workspace_members set role = 'guest' where user_id = $1", who.tom); await sql("update public.tasks set status = 'todo'");
+    const r = await call("tom", "POST", `/task/${id}/done`); await sql("update public.workspace_members set role = 'member' where user_id = $1", who.tom);
+    expect(r.status).toBeGreaterThanOrEqual(400); expect((await row(id)).status).toBe("todo");
+  });
+  it("there's nothing else behind this door", async () => {
+    const id = await task("ada", "Order the sign", { team: true });
+    for (const [m, p] of [["GET", "/"], ["GET", "/tasks"], ["GET", `/task/${id}`], ["GET", `/task/${id}/comments`], ["GET", "/me"], ["POST", "/me"], ["POST", `/task/${id}/delete`], ["POST", "/task/../../api/v1/tasks/done"], ["POST", `/task/${id}/done/x`], ["GET", "/my-day"], ["POST", "/projects"]]) expect([m, p, (await call("ada", m, p, m === "GET" ? undefined : {})).status]).toEqual([m, p, 404]);
+    for (const m of ["PUT", "PATCH", "DELETE"]) expect((await call("ada", m, `/task/${id}`, {})).status).toBe(405);
+    expect((await row(id)).title).toBe("Order the sign");
+  });
+  it("no key, somebody's API key, one that's ended, a suspended person: signed out", async () => {
+    const out = async (key: string) => { const r = await call(null, "GET", "/today", undefined, { key }); return [r.status, r.body.error]; };
+    for (const k of ["", "kanbo_sk_" + "a".repeat(43), "kanbo_dk_" + "a".repeat(43), keys.ada + "x"]) expect(await out(k)).toEqual([401, "signed_out"]);
+    expect((await out(keys.ada))[0]).toBe(200);
+    await sql("update public.profiles set suspended = true where id = $1", who.ada); expect(await out(keys.ada)).toEqual([401, "signed_out"]);
+    await sql("update public.profiles set suspended = false"); await sql("delete from auth.sessions where id = $1", session.ada); expect(await out(keys.ada)).toEqual([401, "signed_out"]);
+  });
+  it("a phone that was signed out without a connection says so later, and is gone", async () => {
+    expect((await call("ada", "DELETE", "/me")).status).toBe(204); expect((await call("ada", "GET", "/today")).status).toBe(401); expect((await call("ada", "DELETE", "/me")).status).toBe(204);
+    expect((await call("tom", "GET", "/today")).status).toBe(200);
+  });
+  it("a database that can't be asked (or before 0065) is \"can't be reached\", never \"signed out\", and nothing of it is shown", async () => {
+    const broken: DeviceDeps = { ...d, service: { query: async () => { throw new Error("function public.verify_device_key(text) does not exist"); } } as Any };
+    const r = await handleDeviceRequest(new Request("https://x.test/device/today", { headers: { Authorization: `Bearer ${keys.ada}` } }), broken);
+    expect(r.status).toBe(503); expect(await r.json()).toEqual({ error: "unavailable", message: "Kanbo can't be reached right now." });
+  });
+});

@@ -127,5 +127,5 @@ export function approvalPush(plan: Pick<ApprovalNoticePlan, "event" | "status" |
   const title = plan.event === "requested" ? `${who} asked for your approval`
     : plan.event === "approved" ? (plan.status === "approved" ? `${who} approved it` : `${who} approved, others still to decide`)
     : `${who} asked for changes`;
-  return { title, body: oneLine(taskTitle, 200) || "A task", url: `/?task=${encodeURIComponent(taskId)}`, tag: `approval-${approvalId}`, kind: "approval" };
+  return { title, body: oneLine(taskTitle, 200) || "A task", url: `/?task=${encodeURIComponent(taskId)}`, tag: `approval-${approvalId}`, kind: "approval", task: taskId };
 }

@@ -26,6 +26,9 @@ vi.mock("../../lib/push", async (importOriginal) => {
   };
 });
 
+const timed = vi.hoisted(() => vi.fn(async () => false));
+vi.mock("../../lib/deviceZone", () => ({ timedReminders: timed }));
+
 import { PushSettingsPanel } from "./PushSettingsPanel";
 import * as push from "../../lib/push";
 
@@ -43,6 +46,14 @@ describe("PushSettingsPanel", () => {
     const { container } = render(<PushSettingsPanel notifyPrefs={{}} onSaveNotifyPrefs={() => {}} />);
     await settle();
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("reminders at a task's own time are offered once Kanbo's server can send them (0065)", async () => {
+    const first = render(<PushSettingsPanel notifyPrefs={{ due_at: 10 }} onSaveNotifyPrefs={() => {}} />);
+    await settle(); expect(screen.queryByLabelText("Tasks with a time")).toBeNull(); expect(screen.getByText("Your morning nudge about what's due.")).toBeInTheDocument();
+    first.unmount(); timed.mockResolvedValueOnce(true);
+    render(<PushSettingsPanel notifyPrefs={{ due_at: 10 }} onSaveNotifyPrefs={() => {}} />);
+    await settle(); expect(screen.getByLabelText("Tasks with a time")).toHaveValue("10"); expect(screen.getByText(/a task with a time when it's time/)).toBeInTheDocument();
   });
 
   it("switches this device on from the click, then offers a test", async () => {

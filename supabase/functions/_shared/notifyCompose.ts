@@ -30,6 +30,10 @@ export interface NoticePayload {
   email?: { subject: string; html: string };
   /** a held morning due list (daily-reminders in quiet hours) */
   due?: { today: string; tasks: DueTask[]; more: number };
+  /** a reminder at a task's own time (dueAt.ts): that date and time, "2026-12-31T15:00". It goes only while the task still says so */
+  at?: string;
+  /** "In 1 Hour", pressed on the last one */
+  again?: true;
   /** an "update" notice (0053/0054): what it's about, so the drain checks again before one that waited goes out
    *  (they're still in each project's workspace, the projects are live, the update or the ask still stands) */
   about?: UpdateAbout;
@@ -46,7 +50,7 @@ export interface UpdateAbout {
 export const ABOUT_MAX_PROJECTS = 60;
 /** `crm`: a task of the CRM's (0062), which opens there; its workspace's id */
 export interface DueTask { id: string; title: string | null; due_date: string; crm?: string }
-const taskPath = (t: Pick<DueTask, "id" | "crm">): string => (t.crm ? `/crm/tasks/${encodeURIComponent(t.id)}?ws=${encodeURIComponent(t.crm)}` : `/?task=${encodeURIComponent(t.id)}`);
+export const taskPath = (t: Pick<DueTask, "id" | "crm">): string => (t.crm ? `/crm/tasks/${encodeURIComponent(t.id)}?ws=${encodeURIComponent(t.crm)}` : `/?task=${encodeURIComponent(t.id)}`);
 
 /** The slice of a notify_queue row composing needs. */
 export interface ComposeRow {
@@ -60,6 +64,8 @@ export interface ComposeRow {
 
 export interface Composed {
   push?: PushMessage;
+  /** for how long a phone that's off may still get it, in seconds (half a day unless it says) */
+  ttl?: number;
   email?: { subject: string; html: string; text?: string };
 }
 
@@ -103,7 +109,7 @@ export function kudosPush(fromName: string, emoji: string, note: string | null |
   const em = KUDOS_EMOJI.includes(emoji) ? emoji : "🎉";
   const n = oneLine(note ?? "", 140);
   const title = oneLine(taskTitle, 120) || "a task";
-  return { title: `${who(fromName)} sent you ${em}`, body: n ? `For ${title}: “${n}”` : `For ${title}`, url: `/?task=${encodeURIComponent(taskId)}`, tag: `kudos-${taskId}`, kind: "kudos" };
+  return { title: `${who(fromName)} sent you ${em}`, body: n ? `For ${title}: “${n}”` : `For ${title}`, phoneBody: `For ${title}`, url: `/?task=${encodeURIComponent(taskId)}`, tag: `kudos-${taskId}`, kind: "kudos", task: taskId };
 }
 export function kudosEmail(fromName: string, emoji: string, note: string | null | undefined, taskTitle: string, link: string): { subject: string; html: string } {
   const em = KUDOS_EMOJI.includes(emoji) ? emoji : "🎉";
@@ -169,6 +175,7 @@ export function composeBundle(rows: readonly ComposeRow[], appUrl: string): Comp
     url: path,
     tag: taskId ? `task-${taskId}` : "kanbo-bundle",
     kind: mentioners.length ? "mention" : kinds.includes("assigned") ? "assigned" : kinds.includes("approval") ? "approval" : "comment",
+    ...(taskId ? { task: taskId, ...(mentioners.length || kinds.includes("comment") ? { buttons: "talk" as const } : kinds.includes("assigned") ? { buttons: "given" as const } : {}) } : {}),
   };
   const link = appUrl ? `${appUrl}${path}` : "";
   const lines = sorted.map((r) => {
@@ -474,6 +481,7 @@ export function updatePostedPush(u: PostedUpdate): PushMessage {
   return {
     title: `${who(u.actorName)} asked you something`,
     body: oneLine(u.ask ? `${projectName(u.projectName)}: ${u.ask}` : `In the ${projectName(u.projectName)} update.`, 160),
+    phoneBody: `In the ${projectName(u.projectName)} update.`,
     url: `/p/${encodeURIComponent(u.projectId)}/updates`,
     tag: `update-posted-${u.projectId}`,
     kind: "update",

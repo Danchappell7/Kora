@@ -23,6 +23,7 @@ import { rememberSlackLink, slackLinkTokenFromUrl } from "./lib/slackLinkToken";
 import { emailConfirmTokenFromUrl, rememberEmailConfirm } from "./lib/emailInKanbo";
 import { rememberSettingsLink } from "./lib/settingsLink";
 import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
+import { keepZone } from "./lib/deviceZone";
 import { endAsk, keepSafety, useSafety, useSafetyAsk } from "./lib/safety";
 import { prefetchWhenIdle } from "./lib/lazyLoad";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -30,7 +31,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 export default function Root({ admin = false }: { admin?: boolean }) {
   return (
     <AuthProvider>
-      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <><Gate /><Safety /></>}
+      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <><Gate /><Safety /><Zone /></>}
     </AuthProvider>
   );
 }
@@ -53,6 +54,13 @@ function SafetyOf({ uid }: { uid: string | null }) {
   if (!used.current) return null;
   const close = () => { used.current = false; endAsk(); };          // (not only shut: drawn again, it would fail again)
   return <ErrorBoundary inline floating name="safety" onHome={close} homeLabel="Close"><Suspense fallback={null}><SafetyWindow ask={ask} me={uid} /></Suspense></ErrorBoundary>;
+}
+
+/** Where they are (0065): a task due at 15:00 rings at 15:00 there. */
+function Zone() {
+  const { user } = useAuth(), uid = user?.id ?? null;
+  useEffect(() => keepZone(uid), [uid]);
+  return null;
 }
 
 /** Kanbo or its CRM, by the address: Back and Forward cross between them too. */

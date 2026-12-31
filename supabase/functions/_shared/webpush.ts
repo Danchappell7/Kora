@@ -22,9 +22,11 @@
 // Node's WebCrypto — see webpush.test.ts (RFC 8291's own test vector).
 // ============================================================
 
+import { canReach, sendToPhone, type PhoneRow, type PushSenders } from "./phonepush.ts";   // (each uses the other, only from inside functions)
+
 /** The slice of a supabase-js client these helpers use (service role). */
 // deno-lint-ignore no-explicit-any
-export type Db = { from(table: string): any };
+export type Db = { from(table: string): any; rpc?(fn: string, args: Record<string, unknown>): any };
 
 export interface PushSubscriptionKeys {
   endpoint: string;
@@ -53,6 +55,14 @@ export interface PushMessage {
   /** collapse key: a newer notification with the same tag replaces the older */
   tag?: string;
   kind?: PushMessageKind;
+  // for the iPhone and Android app only (phonepush.ts): a browser isn't sent these
+  /** instead of `body`, where that has somebody's own words: Apple and Google can read what goes to a phone */
+  phoneBody?: string;
+  /** what its buttons are about */
+  task?: string;
+  comment?: string;
+  /** which buttons it has: a task that's due; something said to them; a task they were given */
+  buttons?: "due" | "talk" | "given";
 }
 
 export interface SendResult {
@@ -305,7 +315,7 @@ export async function encryptPayload(
 
 /* ---------------------------- messages ---------------------------- */
 
-const oneLine = (s: unknown, max: number) => {
+export const oneLine = (s: unknown, max: number): string => {
   const t = String(s ?? "").replace(/\s+/g, " ").trim();
   return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
 };
@@ -332,10 +342,11 @@ export function encodePushMessage(m: PushMessage): Uint8Array {
 }
 
 /** assigned / mention / comment: who did it, on which task, a link to it. */
-export function taskEventPush(kind: "assigned" | "mention" | "comment", actorName: string, taskTitle: string, taskId: string): PushMessage {
+export function taskEventPush(kind: "assigned" | "mention" | "comment", actorName: string, taskTitle: string, taskId: string, commentId?: string | null): PushMessage {
   const who = oneLine(actorName, 60) || "Someone";
   const title = kind === "assigned" ? `${who} assigned you a task` : kind === "mention" ? `${who} mentioned you` : `${who} commented`;
-  return { title, body: oneLine(taskTitle, 200) || "A task", url: `/?task=${encodeURIComponent(taskId)}`, tag: `task-${taskId}`, kind };
+  return { title, body: oneLine(taskTitle, 200) || "A task", url: `/?task=${encodeURIComponent(taskId)}`, tag: `task-${taskId}`, kind,
+    task: taskId, ...(commentId ? { comment: commentId } : {}), buttons: kind === "assigned" ? "given" : "talk" };
 }
 
 /** The morning nudge: what's due today and what's overdue (oldest first). */
@@ -475,43 +486,77 @@ const isMissing = (err: unknown) => {
   return code === "42P01" || code === "PGRST205" || /does not exist|schema cache/i.test(msg);
 };
 
+type WebRow = { id: string } & PushSubscriptionKeys;
+type Read<T> = { rows: T[]; failed?: boolean };
+
+/** The browsers they've switched notifications on in (or just the one with `endpoint`). */
+async function browsersOf(db: Db, userId: string, vapid: VapidKeys, endpoint?: string): Promise<Read<WebRow>> {
+  if (!(await vapidKeysMatch(vapid))) {
+    warnOnce("pair", "VAPID_PRIVATE_KEY doesn't match VAPID_PUBLIC_KEY. Push to browsers is off until they're a pair.");
+    return { rows: [] };
+  }
+  let q = db.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id", userId);
+  if (endpoint) q = q.eq("endpoint", endpoint);
+  const { data, error } = await q.order("created_at", { ascending: false }).limit(20);
+  if (!error) return { rows: (data ?? []) as WebRow[] };
+  if (isMissing(error)) { warnOnce("missing", "push_subscriptions not found — run migration 0043. Push to browsers is off until then."); return { rows: [] }; }
+  console.warn("[webpush] couldn't read subscriptions:", String(error?.message ?? error));
+  return { rows: [], failed: true };
+}
+/** Their phones with the app on them, with notifications on (0065; before it there are none). */
+async function phonesOf(db: Db, userId: string, device?: string): Promise<Read<PhoneRow>> {
+  if (!db.rpc) return { rows: [] };
+  const { data, error } = await db.rpc("app_devices_to_push", { p_user: userId });
+  if (!error) return { rows: ((data ?? []) as PhoneRow[]).filter((r) => !device || r.id === device) };
+  if (isMissing(error) || (error as { code?: string }).code === "PGRST202") return { rows: [] };
+  console.warn("[webpush] couldn't read phones:", String(error?.message ?? error));
+  return { rows: [], failed: true };
+}
 /**
- * Push `message` to every device `userId` has switched on (or just the one
- * with `endpoint`), stamping last_ok_at on success and deleting rows that
- * can never work. Fails soft: without 0043 (or on a DB error) nothing is sent.
+ * Push `message` to every browser and phone `userId` has switched on (or
+ * just the one with `endpoint` or `device`), noting the ones that worked and
+ * letting go of addresses that never will again. Fails soft: without 0043 or
+ * 0065, or a part of `senders`, that kind gets nothing and the rest does.
+ * (A phone with both the website's notifications and the app's gets two: we
+ * can't tell it from a second phone, which would hear nothing. The app offers
+ * to switch the website's off.)
  */
 export async function pushToUser(
-  db: Db, userId: string, message: PushMessage, vapid: VapidKeys,
+  db: Db, userId: string, message: PushMessage, senders: PushSenders,
   opts: SendOptions & {
-    endpoint?: string;
+    /** one browser */ endpoint?: string;
+    /** one phone (its row) */ device?: string;
     /** asked once the person has at least one device, just before sending;
      *  false sends nothing (notify's per-recipient de-duplication) */
     allow?: () => Promise<boolean>;
   } = {},
 ): Promise<PushRunResult> {
   const out: PushRunResult = { total: 0, sent: 0, failed: 0, pruned: 0 };
-  if (!(await vapidKeysMatch(vapid))) {
-    warnOnce("pair", "VAPID_PRIVATE_KEY doesn't match VAPID_PUBLIC_KEY. Push is off until they're a pair.");
-    return out;
-  }
-  let q = db.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id", userId);
-  if (opts.endpoint) q = q.eq("endpoint", opts.endpoint);
-  const { data, error } = await q.order("created_at", { ascending: false }).limit(20);
-  if (error) {
-    if (isMissing(error)) { warnOnce("missing", "push_subscriptions not found — run migration 0043. Push is off until then."); return out; }
-    console.warn("[webpush] couldn't read subscriptions:", String(error?.message ?? error));
-    return { ...out, readFailed: true };
-  }
-  const subs = (data ?? []) as ({ id: string } & PushSubscriptionKeys)[];
-  out.total = subs.length;
-  if (!subs.length) return out;
+  const vapid = opts.device ? null : senders.vapid, toPhones = !opts.endpoint && !!(senders.apns || senders.fcm);
+  const [web, app] = await Promise.all([vapid ? browsersOf(db, userId, vapid, opts.endpoint) : { rows: [] } as Read<WebRow>, toPhones ? phonesOf(db, userId, opts.device) : { rows: [] } as Read<PhoneRow>]);
+  const phones = app.rows.filter((r) => canReach(r, senders)), subs = web.rows;
+  out.total = subs.length + phones.length;
+  const unread = web.failed || app.failed;
+  if (!out.total) return unread ? { ...out, readFailed: true } : out;
   if (opts.allow) {
     let go = false;
     try { go = await opts.allow(); } catch { go = false; }
     if (!go) return { ...out, skipped: true };
   }
   const nowIso = new Date(opts.now ?? Date.now()).toISOString();
-  await Promise.all(subs.map(async (s) => {
+  const toPhone = async (p: PhoneRow) => {
+    const r = await sendToPhone(p, userId, message, senders, opts);
+    // (only a note: it never undoes a notice that has gone)
+    const note = async (patch: Record<string, unknown>) => { try { await db.from("app_devices").update(patch).eq("id", p.id).eq("handle", p.handle); } catch { /* next time */ } };
+    if (r.outcome === "sent") { out.sent++; await note({ push_ok_at: nowIso }); return; }
+    // (Apple says since when: an address the app has given us again after that is a good one)
+    if (r.outcome !== "dead" || (r.since && Date.parse(p.seen_at) > r.since)) { out.failed++; return; }
+    out.pruned++;
+    // the row stays: it holds the phone's key. The app gives its address again when it's next opened
+    await note({ handle: null, handle_kind: null });
+  };
+  await Promise.all([...phones.map(toPhone), ...subs.map(async (s) => {
+    if (!vapid) return;
     const r = await sendWebPush(s, message, vapid, opts);
     if (r.ok) {
       out.sent++;
@@ -522,8 +567,9 @@ export async function pushToUser(
     } else {
       out.failed++;
     }
-  }));
-  return out;
+  })]);
+  // (one kind couldn't be read: only tried again where nothing got through, or a browser would ring twice)
+  return unread && !out.sent ? { ...out, readFailed: true } : out;
 }
 
 /* ---------- daily-reminders' morning digest ---------- */
@@ -541,13 +587,13 @@ export type DigestPushOutcome = "sent" | "no-device" | "already" | "not-delivere
  * re-run today may try again.
  */
 export async function pushDueDigest(
-  db: Db, userId: string, tasks: { title: string | null; due_date: string }[], today: string, vapid: VapidKeys,
+  db: Db, userId: string, tasks: { title: string | null; due_date: string }[], today: string, senders: PushSenders,
   slot: { claim: () => Promise<boolean>; unclaim: () => Promise<void> },
   opts: SendOptions = {},
 ): Promise<DigestPushOutcome> {
   let claimed = false;
   try {
-    const r = await pushToUser(db, userId, dueDigestPush(tasks, today), vapid, {
+    const r = await pushToUser(db, userId, dueDigestPush(tasks, today), senders, {
       ttl: 12 * 3600, ...opts, // a phone that's off still gets it this morning
       allow: async () => (claimed = await slot.claim()),
     });

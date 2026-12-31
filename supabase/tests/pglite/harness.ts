@@ -61,6 +61,12 @@ create table if not exists auth.identities (
   provider text,
   identity_data jsonb default '{}'::jsonb
 );
+create table if not exists auth.sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  not_after timestamptz,
+  created_at timestamptz default now()
+);
 grant select on auth.users to service_role;
 create or replace function auth.uid() returns uuid language sql stable as $f$
   select nullif(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'sub', '')::uuid
@@ -173,6 +179,18 @@ export const WITH_USER_SQL =
 export async function asPerson<T = Record<string, unknown>>(pg: Pg, userId: string, sql: string, params: unknown[] = []): Promise<T[]> {
   return pg.transaction(async (t) => {
     await t.query(WITH_USER_SQL, [JSON.stringify({ sub: userId, role: "authenticated" }), ""]);
+    return (await t.query<T>(sql, params)).rows;
+  }) as Promise<T[]>;
+}
+
+/** Somebody signing in: the sign-in's id, as their token carries it (`session_id`). */
+export async function signIn(pg: Pg, userId: string): Promise<string> {
+  return (await pg.query<{ id: string }>("insert into auth.sessions (user_id) values ($1) returning id::text as id", [userId])).rows[0].id;
+}
+/** …and one statement in that sign-in. */
+export async function asSession<T = Record<string, unknown>>(pg: Pg, userId: string, session: string, sql: string, params: unknown[] = []): Promise<T[]> {
+  return pg.transaction(async (t) => {
+    await t.query(WITH_USER_SQL, [JSON.stringify({ sub: userId, role: "authenticated", session_id: session }), ""]);
     return (await t.query<T>(sql, params)).rows;
   }) as Promise<T[]>;
 }

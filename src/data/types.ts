@@ -1578,6 +1578,7 @@ export type NotifyPrefValue = boolean | string | number | string[] | QuietHours 
 /** profiles.notify_prefs. Keys (all optional; unset = the default):
  *  "<kind>" in-app on/off · "<kind>_email" · "<kind>_push" (kinds: assigned, mention, comment, approval, kudos;
  *  plus due_email / due_push) — booleans, default on;
+ *  "due_at" (0065): minutes before a task's own time it reminds you (0, 10, 30, 60; default 0), false for never;
  *  "delivery": NotifyDelivery (default "realtime") · "digest_time": "HH:MM" (default "08:00") ·
  *  "quiet_hours": QuietHours | null · "timezone": IANA name (default "Europe/London") ·
  *  "bundle": false = never bundle (default on) · "crm_email" / "crm_push": booleans for the CRM's notices (default on) ·

@@ -103,7 +103,8 @@ export function composeCrm(notices: readonly CrmNotice[], appUrl: string): Compo
       paragraphs: body ? [`<span style="display:block;padding:8px 12px;border-left:3px solid #e4e4e7">${esc(body)}</span>`] : [],
       cta: appUrl ? { label: "Open the CRM", href: `${appUrl}${url}` } : undefined, footnotes: [FOOT],
     });
-    return { push: { title: oneLine(title, 120), body: oneLine(body, 160), url, tag: `crm-${n.id}` }, email: { subject: oneLine(title, 180), html: mail.html, text: mail.text } };
+    // (what's under it is often somebody's comment, or a customer's words: a phone gets the title only)
+    return { push: { title: oneLine(title, 120), body: oneLine(body, 160), phoneBody: "Open the CRM to see it.", url, tag: `crm-${n.id}` }, email: { subject: oneLine(title, 180), html: mail.html, text: mail.text } };
   }
   const heading = `${notices.length} things in your CRM`, url = withWorkspace(ALL, n.workspaceId);
   const mail = renderEmail({
