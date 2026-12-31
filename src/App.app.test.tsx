@@ -73,4 +73,28 @@ describe("Kanbo in the app", () => {
     act(() => arrive("https://www.kanbo.co.uk/inbox"));
     await waitFor(() => expect(address()).toMatch(/^\/inbox/)); expect(asked()).toBeNull();
   }, 30_000);
+
+  it("the New task window makes way for a page or a task that's asked for from outside, and keeps what was typed for the next time", async () => {
+    await boot();
+    const asked = () => screen.queryByRole("dialog", { name: "Quick add a task" }), deep = () => window.history.state?.kanboOver?.deep ?? 0;
+    const field = () => within(asked()!).getAllByRole("textbox")[0] as HTMLTextAreaElement;
+    act(() => arrive("https://www.kanbo.co.uk/?new=1"));
+    await waitFor(() => expect(asked()).toBeInTheDocument()); await beat();
+    expect(deep()).toBe(1);
+    fireEvent.change(field(), { target: { value: "Order more ch" } });
+    act(() => arrive("https://www.kanbo.co.uk/inbox"));
+    await waitFor(() => expect(asked()).toBeNull()); await beat();
+    expect(await screen.findByRole("heading", { level: 1, name: "Inbox" })).toBeInTheDocument();
+    expect(address()).toMatch(/^\/inbox/); expect(deep()).toBe(0);
+    await back(); await waitFor(() => expect(address()).toBe("/today")); expect(asked()).toBeNull();   // (it took the window's step: Back is the page that was under it)
+    act(() => arrive("https://www.kanbo.co.uk/?new=1"));
+    await waitFor(() => expect(asked()).toBeInTheDocument()); await beat();
+    expect(field().value).toBe("Order more ch");
+    act(() => arrive("https://www.kanbo.co.uk/?task=t-1"));
+    await waitFor(() => expect(asked()).toBeNull());
+    expect(await screen.findByRole("dialog", { name: /Finalise Q3 launch/ })).toBeInTheDocument(); await beat();
+    expect(deep()).toBe(1);
+    await back(); await waitFor(() => expect(screen.queryByRole("dialog", { name: /Finalise Q3 launch/ })).toBeNull());
+    expect(address()).toBe("/today");
+  }, 30_000);
 });

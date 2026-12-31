@@ -175,9 +175,10 @@ final class Touch: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap(); sleep(2); photo("18-clock-tapped"); say("tapped the clock")
         // a long press on the icon: a new task while Kanbo is open behind it; then with Kanbo closed; and the Inbox
         fromIcon("New task", "20-icon"); say("a new task from the icon: \(newTask())")
-        if app.keyboards.count > 0 { type("Order more chairs"); photo("20-icon-new"); app.typeText("\n"); sleep(2) }
+        if app.keyboards.count > 0 { type("Order more chairs"); photo("20-icon-new"); app.typeText("\n"); sleep(2); tap("Close") }   // (Return adds it and asks for the next one)
         tap("My tasks"); say("it is \(says("Order more chairs") ? "among the tasks" : "LOST")")
         app.terminate(); fromIcon("New task", "21-icon"); say("the same with Kanbo closed: \(newTask())"); sleep(1); photo("21-icon-new")
         fromIcon("Inbox", "22-icon"); sleep(3); say("the Inbox from the icon  ->  \(see())"); photo("22-icon-inbox")
+        fromIcon("Search", "23-icon"); sleep(3); say("the search from the icon  ->  \(see())"); photo("23-icon-search")
     }
 }

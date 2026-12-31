@@ -64,6 +64,8 @@ const spot = (words) => {
   const b = new RegExp(`text="${words}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(sh("cat", "/sdcard/window.xml"))?.slice(1).map(Number);
   return b ? [String((b[0] + b[2]) >> 1), String((b[1] + b[3]) >> 1)] : null;
 };
+/** All the words on the phone's own screen (after `spot`, which reads it). */
+const words = () => [...sh("cat", "/sdcard/window.xml").matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]).join(" / ").slice(0, 400);
 /** Android's own "Kanbo isn't responding": said, and told to wait, as a person would. */
 const answers = async () => {
   if (!/Application Not Responding/.test(sh("dumpsys", "window", "windows"))) return;
@@ -72,15 +74,22 @@ const answers = async () => {
 };
 /** A long press on Kanbo's icon among the phone's apps, and one of the things it offers (a phone shows the longer words where they fit). */
 async function fromIcon(what, name) {
-  // (every phone's home screen opens its list of apps in its own way)
-  let icon = null;
-  for (const way of [["swipe", "540", "1900", "540", "500", "250"], ["keyevent", "284"], ["swipe", "540", "1500", "540", "200", "120"]]) {
-    sh("input", "keyevent", "3"); await nap(1500); sh("input", ...way); await nap(2000); icon = spot("Kanbo"); if (icon) break;
+  // (every phone's home screen opens its list of apps in its own way, and one that has just been switched on is still moving its icons about)
+  const up = ["swipe", "540", "1900", "540", "500", "250"];
+  let seen = false;
+  for (const way of [up, ["keyevent", "284"], ["swipe", "540", "1500", "540", "200", "120"], up]) {
+    sh("input", "keyevent", "3"); await nap(1500); sh("input", ...way); await nap(2000);
+    const icon = spot("Kanbo"); if (!icon) continue;
+    seen = true; sh("input", "swipe", ...icon, ...icon, "1200"); await nap(1500);
+    let line = spot(what);
+    // the newest Android folds an app's own things away under one line, "Shortcuts", with a button at its end
+    const fold = line ? null : spot("Shortcuts");
+    if (fold) { photo(`${name}-folded`); for (const x of ["893", fold[0]]) if (!line) { sh("input", "tap", x, fold[1]); await nap(1200); line = spot(what); } }
+    photo(name);
+    if (line) { sh("input", "tap", ...line); await nap(1000); return; }
+    say(`(the icon was pressed at ${icon.join(",")}, and its menu says: ${words()})`);
   }
-  if (!icon) { say("KANBO'S ICON ISN'T AMONG THE APPS"); photo(name); return; }
-  sh("input", "swipe", ...icon, ...icon, "1200"); await nap(1500); photo(name);
-  const line = spot(what); if (!line) { say(`THE ICON DOESN'T OFFER: ${what}`); return; }
-  sh("input", "tap", ...line); await nap(1000);
+  say(seen ? `THE ICON DOESN'T OFFER: ${what}` : "KANBO'S ICON ISN'T AMONG THE APPS");
 }
 /** Kanbo has been left (by a Back too many, say): opened again, and said, so that what follows still tells something. */
 const inFront = async () => { await answers(); if (front()) return; sh("am", "start", "-n", `${id}/.MainActivity`); await nap(1500); say(`KANBO HAD BEEN LEFT: opened again  ->  ${await see()}`); };
@@ -179,12 +188,13 @@ say(`the comment says "${await ask(`document.querySelector('[aria-label="Add a c
 await tap("Today", 2500); photo("15-today");
 for (let i = 0; i < 25 && front(); i++) { sh("input", "keyevent", "4"); await nap(600); if (i === 24) say("still here after 25 presses of Back"); }
 await nap(1200); photo("16-left"); say("left with Back");
-// a long press on the icon: a new task while Kanbo is open behind it, with the keyboard up; then with Kanbo closed; and the Inbox
+// a long press on the icon: a new task while Kanbo is open behind it, with the keyboard up; then with Kanbo closed; and the Inbox, which that empty window makes way for
 const newTask = async () => { for (let i = 0; i < 40; i++) { const now = String(await see()); if (/Quick add a task.*keyboard/.test(now)) return now; await nap(400); } return `NO WINDOW WITH A KEYBOARD  |  ${await see()}`; };
 await fromIcon("(?:Add a new|New) task", "18-icon"); say(`a new task from the icon  ->  ${await newTask()}`); await type("Order more chairs"); photo("18-icon-new"); sh("input", "keyevent", "66"); await nap(1500);
 await tap("My tasks"); say(`it is ${(await ask(`document.body.innerText.includes("Order more chairs")`)) ? "among the tasks" : "LOST"}`);
-sh("am", "force-stop", id); await fromIcon("(?:Add a new|New) task", "19-icon"); await attach(); say(`the same with Kanbo closed  ->  ${await newTask()}`); await nap(1500); photo("19-icon-new"); await back(); await back();
+sh("am", "force-stop", id); await fromIcon("(?:Add a new|New) task", "19-icon"); await attach(); say(`the same with Kanbo closed  ->  ${await newTask()}`); await nap(1500); photo("19-icon-new");
 await fromIcon("(?:Open your )?Inbox", "20-icon"); await nap(1500); say(`the Inbox from the icon  ->  ${await see()}`); photo("20-icon-inbox");
+await fromIcon("Search(?: Kanbo)?", "21-icon"); await nap(2500); say(`the search from the icon  ->  ${await see()}`); photo("21-icon-search");
 film.kill("SIGINT"); await nap(2500); try { sh("pkill", "-2", "screenrecord"); } catch { /* it had stopped */ } await nap(1500);
 try { adb("pull", "/sdcard/kanbo.mp4", `${out}/android-film.mp4`); } catch { say("no film"); }
 // and how long an ordinary start takes, now that the phone has settled and has run it before
