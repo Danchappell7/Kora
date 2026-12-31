@@ -17,7 +17,7 @@ import {
   readAuthUrl, withoutParams, linkNeedsPassword, isExpiredLinkError, expiredLinkError, friendlyAuthError,
   NEEDS_PASSWORD_KEY, type LinkError, type LinkType, type PendingLink,
 } from "./authLinks";
-import { claimLocalData, parkLocalData, clearLocalUserData, forgetStoredSession, isAuthStorageKey, pageNav } from "./localData";
+import { claimLocalData, parkLocalData, discardUnsynced, clearLocalUserData, forgetStoredSession, isAuthStorageKey, pageNav } from "./localData";
 import { UnsyncedSignOutDialog } from "./UnsyncedSignOutDialog";
 import { clearTaskDrafts } from "../lib/taskDrafts";
 import { clearCrmData } from "../lib/crmLocal";
@@ -27,6 +27,8 @@ import { googleQueryParams, oauthRedirectTo } from "./googleSignIn";
 type PasswordReason = "invite" | "recovery";
 /** (a click event is accepted too, so `onClick={auth.signOut}` keeps working) */
 type SignOutOptions = { discardUnsynced?: boolean };
+/** What came of the question about unsynced changes (UnsyncedSignOutDialog): "synced" is when nothing waits any more, "discard" their own word. */
+type SignOutAnswer = "stay" | "synced" | "discard";
 
 interface AuthValue {
   configured: boolean;
@@ -57,8 +59,9 @@ interface AuthValue {
   /** Signs out, wipes this device's cached workspace + offline queue, and
    *  reloads so nothing from this account stays in memory. If edits are
    *  still unsynced the person is asked first, unless `discardUnsynced`
-   *  (e.g. straight after deleting the account) or the account no longer
-   *  exists on the server. */
+   *  (e.g. straight after deleting the account), the account no longer
+   *  exists on the server, or the session has ended there (then they stay
+   *  on this device, for the next time they sign in). */
   signOut: (opts?: SignOutOptions | SyntheticEvent) => Promise<void>;
 }
 
@@ -120,10 +123,10 @@ async function keptUser(): Promise<User | null> {
 /** How long the library may take before Kanbo opens with who's kept here. */
 const ASK_MS = 1500;
 
-/** Has the server stopped recognising this session (account deleted, session
- *  revoked)? Queued edits can then never sync, so there's nothing to protect. */
-async function sessionIsGone(): Promise<boolean> {
-  if (!supabase || (typeof navigator !== "undefined" && navigator.onLine === false)) return false;
+/** Has the server stopped recognising this session? Then nothing can be synced now, so there's nothing to ask about. "deleted": the
+ *  account is gone and it never can be. "ended" (signed out of all devices, a new password): it's sent the next time they sign in here. */
+async function sessionIsGone(): Promise<"deleted" | "ended" | null> {
+  if (!supabase || (typeof navigator !== "undefined" && navigator.onLine === false)) return null;
   try {
     // don't leave the Sign out click hanging on a slow network — ask instead
     const res = await Promise.race([
@@ -131,10 +134,11 @@ async function sessionIsGone(): Promise<boolean> {
       new Promise<null>((r) => setTimeout(() => r(null), 2500)),
     ]);
     const error = res?.error;
-    if (!error) return false;
-    if (error.name === "AuthSessionMissingError") return true;
-    return !isNetworkFailure(error) && [401, 403, 404].includes(error.status ?? 0);
-  } catch { return false; }
+    if (!error) return null;
+    if ((error as { code?: string }).code === "user_not_found") return "deleted";
+    if (error.name === "AuthSessionMissingError") return "ended";
+    return !isNetworkFailure(error) && [401, 403, 404].includes(error.status ?? 0) ? "ended" : null;
+  } catch { return null; }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -148,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (linkNeedsPassword(implicit)) { writePasswordReason(implicit as PasswordReason); return implicit as PasswordReason; }
     return readPasswordReason();
   });
-  const [guard, setGuard] = useState<{ resolve: (ok: boolean) => void } | null>(null);
+  const [guard, setGuard] = useState<{ resolve: (answer: SignOutAnswer) => void } | null>(null);
   const signingOut = useRef(false);
   /** the account this page has shown (its in-memory state belongs to them) */
   const pageUid = useRef<string | null>(null);
@@ -222,12 +226,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { setUserContext(user ? { id: user.id, email: user.email } : null); }, [user]);
 
-  const finishSignOut = useCallback(async () => {
-    const who = offlineQueue.currentUser() ?? pageUid.current;
+  // `discard`: whose unsynced changes go with it, because they said so or nobody can ever send them. Any others stay on this device under
+  // their own id, and are sent the next time they sign in here.
+  const finishSignOut = useCallback(async (discard: string | null) => {
     if (supabase) {
       // this device's push row goes while the session can still delete it (never
       // throws; ~6 s at worst, usually milliseconds). Every sign-out comes through here.
       await disablePush();
+      // (before another tab hears of the sign-out: it would set what still waits aside for their return)
+      if (discard) discardUnsynced(discard);
       let failed = false;
       try {
         // this device only: supabase-js defaults to "global", which would also
@@ -247,7 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (kept && isNative()) await Promise.all(["", "-code-verifier", "-user"].map((end) => safe.removeItem(kept + end)));
       }
     }
-    clearLocalUserData(who);
+    clearLocalUserData(discard);
     // unsent comments and unsaved task text live in sessionStorage, which the
     // reload below keeps — don't leave them for the next person at this desk
     clearTaskDrafts();
@@ -368,14 +375,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // onClick={auth.signOut} passes a click event — only an explicit option counts
       const discard = !!opts && typeof opts === "object" && (opts as SignOutOptions).discardUnsynced === true;
       signingOut.current = true;
+      const who = offlineQueue.currentUser() ?? pageUid.current;
+      let theirs = discard;
       try {
-        // (a deleted account's edits can never sync — no point asking)
-        if (!discard && offlineQueue.size() > 0 && !(await sessionIsGone())) {
-          const ok = await new Promise<boolean>((resolve) => setGuard({ resolve }));
-          setGuard(null);
-          if (!ok) return;
+        if (!discard && offlineQueue.size() > 0) {
+          // (a deleted account's edits can never sync — no point asking)
+          const gone = await sessionIsGone();
+          if (gone) theirs = gone === "deleted";
+          else {
+            const answer = await new Promise<SignOutAnswer>((resolve) => setGuard({ resolve }));
+            setGuard(null);
+            if (answer === "stay") return;
+            theirs = answer === "discard";
+          }
         }
-        await finishSignOut();
+        await finishSignOut(theirs ? who : null);
       } finally {
         signingOut.current = false;
       }
@@ -385,7 +399,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
-      {guard && <UnsyncedSignOutDialog onSync={syncNow} onStay={() => guard.resolve(false)} onSignOut={() => guard.resolve(true)} />}
+      {guard && <UnsyncedSignOutDialog onSync={syncNow} onStay={() => guard.resolve("stay")} onSignOut={(discard) => guard.resolve(discard ? "discard" : "synced")} />}
     </AuthContext.Provider>
   );
 }

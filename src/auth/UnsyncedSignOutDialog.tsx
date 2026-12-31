@@ -1,7 +1,7 @@
 /* ============================================================
    KANBO — "you have unsynced changes" guard on sign-out.
-   Signing out wipes this device's offline queue (so it can never
-   replay as the next person), so we never do it silently: if edits
+   What hasn't synced is thrown away as they sign out only when they
+   say so here, so we never do it silently: if edits
    are still waiting and we're online, sync them now and carry on
    signing out once they're saved. If they can't go through, say so
    honestly and let the person try again, stay, or discard them.
@@ -19,7 +19,9 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
   /** replay the offline queue now */
   onSync: () => Promise<unknown>;
   onStay: () => void;
-  onSignOut: () => void;
+  /** `discard`: they chose to throw away what's left. Otherwise nothing waits any more: it was all saved, or the session ended here and
+   *  what's left is kept for the next time they sign in. */
+  onSignOut: (discard: boolean) => void;
 }) {
   const trapRef = useFocusTrap<HTMLDivElement>(true, onStay);
   const [count, setCount] = useState(() => offlineQueue.size());
@@ -65,7 +67,7 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
   }, [sync]);
   // everything synced — carry on signing out
   useEffect(() => {
-    if (count === 0 && !finished.current) { finished.current = true; onSignOut(); }
+    if (count === 0 && !finished.current) { finished.current = true; onSignOut(false); }
   }, [count, onSignOut]);
 
   const showSyncing = online && syncing && count > 0;
@@ -95,7 +97,7 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
               <Icon name="refresh" size={15} /> Try again
             </button>
           )}
-          <button onClick={() => { finished.current = true; onSignOut(); }} className="btn btn-ghost" style={{ flex: "1 1 100%", justifyContent: "center", padding: "11px 15px", color: "var(--prio-urgent)" }}>
+          <button onClick={() => { finished.current = true; onSignOut(true); }} className="btn btn-ghost" style={{ flex: "1 1 100%", justifyContent: "center", padding: "11px 15px", color: "var(--prio-urgent)" }}>
             Sign out and discard
           </button>
         </div>

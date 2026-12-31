@@ -170,14 +170,23 @@ export function parkLocalData(uid: string): void {
   stash(storage(), uid, ops);
 }
 
-/** Explicit sign-out: drop the workspace snapshot and `uid`'s queue (the person
- *  chose to discard anything unsynced; by now the store has turned the queue
- *  away from them, so theirs is named). The owner marker and view state stay,
- *  so the same person signing back in keeps their filters and unread badge,
- *  and claimLocalData clears them if someone else signs in. */
-export function clearLocalUserData(uid?: string | null): void {
-  offlineQueue.clear();
-  if (uid) offlineQueue.clearFor(uid);
+/** Throw away what `uid` never got to the server: in the queue, and set aside for
+ *  their return (their own word, or an account that no longer exists). Named, as
+ *  the store may have turned the queue away from them by now. */
+export function discardUnsynced(uid: string): void {
+  if (!offlineQueue.currentUser()) offlineQueue.clear(); // (what this tab holds for nobody)
+  offlineQueue.clearFor(uid);
+  try { storage()?.removeItem(STASH_PREFIX + uid); } catch { /* ignore */ }
+}
+
+/** Explicit sign-out: drop the workspace snapshot, and with `discard` that person's
+ *  unsynced changes. Without it anything that still waits stays under their id, for
+ *  their next sign-in here. The owner marker and view state stay, so the same person
+ *  signing back in keeps their filters and unread badge, and claimLocalData clears
+ *  them if someone else signs in. */
+export function clearLocalUserData(discard?: string | null): void {
+  if (discard) discardUnsynced(discard);
+  offlineQueue.setUser(null);
   const s = storage();
   if (s) {
     try { [SNAPSHOT_KEY, QUEUE_KEY].forEach((k) => s.removeItem(k)); } catch { /* ignore */ }
