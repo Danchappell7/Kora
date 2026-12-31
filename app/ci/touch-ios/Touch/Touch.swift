@@ -199,7 +199,7 @@ final class Touch: XCTestCase {
         ours.tap(); sleep(5); photo("in-22-window"); say("shared from Safari  ->  \(seen())")
         let add = safari.buttons["Add"].firstMatch
         if add.waitForExistence(timeout: 6) { add.tap(); sleep(1); photo("in-22-added"); sleep(5) } else { say("ITS WINDOW HAS NO “Add”") }
-        say("shared and added  ->  asked: \(asked())")
+        say("shared and added  ->  \(heard("/prices"))  |  asked: \(asked())")
         app.activate(); sleep(3)
     }
 
@@ -218,6 +218,7 @@ final class Touch: XCTestCase {
         photo("in-16-shortcuts-kanbo")
         guard part("Add a Task").exists else { say("SHORTCUTS DOESN'T OFFER IT  ->  \(all())"); app.activate(); sleep(3); return }
         // its question comes up in a window of the phone's own, whichever program that is
+        say("the shortcut is pressed at \(ISO8601DateFormatter().string(from: Date()))")
         part("Add a Task").tap(); let since = Date(); var asks: XCUIApplication?
         let programs = ["com.apple.springboard", "com.apple.shortcuts", "com.apple.ShortcutsUI", "com.apple.siri"].map { XCUIApplication(bundleIdentifier: $0) }
         while asks == nil, Date().timeIntervalSince(since) < 45 {
@@ -230,7 +231,10 @@ final class Touch: XCTestCase {
         let field = asks.textFields.firstMatch, words = field.exists ? field : asks.textViews.firstMatch
         if words.exists { words.tap(); sleep(1); words.typeText("Call the printer tomorrow at 10"); sleep(1); photo("in-17-typed") } else { say("NOWHERE TO TYPE IT  ->  \(labels(asks))") }
         let done = asks.buttons["Done"].firstMatch; if done.exists { done.tap() }
-        say("added by the shortcut  ->  \(heard("POST /task {"))"); photo("in-17-added")
+        say("added by the shortcut  ->  \(heard("POST /task {"))"); sleep(2); photo("in-17-added")
+        // the phone's own card with the answer stays on top of everything until somebody closes it
+        for _ in 1...8 { let close = asks.buttons["Done"].firstMatch; if close.exists { close.tap() }; sleep(2); if !labels(asks, 4000).contains("Added: ") { break } }
+        say(labels(asks, 4000).contains("Added: ") ? "THE ANSWER'S CARD IS STILL THERE" : "the answer's card is closed")
         app.activate(); sleep(3)
     }
 

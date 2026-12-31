@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import os
 import Security
 import WidgetKit
 #if !WIDGETS && !SHARE
@@ -9,7 +10,7 @@ import Capacitor
 /// When something happened, for the test phone's log only, and never what it was about. (Nothing at all in the build for the store.)
 func mark(_ what: String) {
     #if DEBUG
-    NSLog("Kanbo: %@", what)
+    Logger(subsystem: "uk.co.kanbo.app", category: "marks").notice("Kanbo: \(what, privacy: .public)")
     #endif
 }
 
