@@ -1248,6 +1248,10 @@ export function ListView({ tasks: tasksIn, allTasks: allTasksIn, projects = NO_P
     quickAddFn?.(partial);
     setAddDraft("");
   };
+  // leaving the page (Back, a swipe) keeps what's typed in the open row, as leaving the row does
+  const leavingRef = useRef(() => {});
+  leavingRef.current = () => { const g = adding && groups.find((x) => x.key === adding.key); if (g) quickAdd(g.key, g.addPatch); };
+  useEffect(() => () => leavingRef.current(), []);
   const recentlySettled = (id: string) => { const t = settledAt.current.get(id); return !!t && Date.now() - t < 1500; };
   const touchSelect = isTouch && selectionActive;
   // phones: rows swipe (not while a selection is under way: taps toggle it then) and long-press for the sheet
