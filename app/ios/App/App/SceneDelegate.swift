@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import WidgetKit
 
 /// SwiftUI owns the window. This has only what SwiftUI doesn't hand on: a long press on Kanbo's icon (what it offers is in Info.plist).
 /// Never scene(_:openURLContexts:) here: it would take links away from App.swift's .onOpenURL.
@@ -11,6 +12,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     /// What was pressed on a notice while there was no connection.
     func sceneDidBecomeActive(_ scene: UIScene) { Notices.shared.sendWaiting() }
+
+    /// What was changed here is in the widgets as soon as somebody sees them.
+    func sceneDidEnterBackground(_ scene: UIScene) { WidgetCenter.shared.reloadAllTimelines() }
 
     /// …or it was.
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {

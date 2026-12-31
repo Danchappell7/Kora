@@ -201,17 +201,6 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
-/// Who's signed in on this phone, and its own key: {"key":"kanbo_dk_…","user":"<id>","api":"https://…/functions/v1/device"}, kept by the page.
-struct Me: Decodable {
-    let key: String, user: String, api: String
-    static var kept: Me? {
-        var found: CFTypeRef?
-        let asked: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "uk.co.kanbo.app.kept", kSecAttrAccount: "kanbo-phone", kSecReturnData: true]
-        guard SecItemCopyMatching(asked as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
-        return try? JSONDecoder().decode(Me.self, from: data)
-    }
-}
-
 /// Something pressed: which way it goes, and what to say if it can't.
 struct Wish: Codable {
     var id = UUID().uuidString

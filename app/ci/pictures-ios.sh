@@ -37,7 +37,10 @@ kill -INT $film; wait $film
 if [ -n "$in" ]; then
   signs="$(dirname "$app")/signs-in/App.app"; mkdir -p "$(dirname "$signs")"; cp -R "$app" "$signs"
   rm -rf "$signs/public"; cp -R "$in" "$signs/public"; cp "$app"/public/cordova*.js "$signs/public/" 2> /dev/null
-  plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$signs/Info.plist"   # (it has no https)
+  for one in "$signs/PlugIns/Widgets.appex" "$signs"; do   # (the pretend service has no https; and what's inside is signed before what's around it)
+    plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$one/Info.plist"
+    [ "$one" = "$signs" ] || codesign -f -s - --preserve-metadata=entitlements,flags "$one"
+  done
   codesign -f -s - --preserve-metadata=entitlements,flags "$signs"
   IPHONE=$u LASTS=60 node "$(dirname "$0")/pretend.mjs" 9977 "$out/iphone-signin-service.txt" "$(cd "$out" && pwd)/away" & service=$!
   xcrun simctl uninstall "$u" "$id"; xcrun simctl install "$u" "$signs"

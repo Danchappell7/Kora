@@ -141,6 +141,28 @@ final class Touch: XCTestCase {
         if app.state != .runningForeground { app.activate(); sleep(3) }
         swipeBack(); if !thing("Open menu").isHittable { swipeBack() }   // (off the task, and off Settings if that's still under it)
     }
+    /// Today's tasks on the Home Screen (Widgets/), put there and ticked off as a person does.
+    func widget() {
+        func part(_ words: String) -> XCUIElement { home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+        func seen() -> String { home.descendants(matching: .any).allElementsBoundByIndex.prefix(160).map(\.label).filter { !$0.isEmpty }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.joined(separator: " / ").prefix(600).description }
+        XCUIDevice.shared.press(.home); sleep(2); XCUIDevice.shared.press(.home); sleep(2)
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); sleep(2); photo("in-18-edit")
+        for word in ["Edit", "Add Widget"] { let it = home.buttons[word].firstMatch; if it.waitForExistence(timeout: 4) { it.tap(); sleep(2) } else { say("no “\(word)” here  ->  \(seen())") } }
+        let search = home.searchFields.firstMatch
+        guard search.waitForExistence(timeout: 6) else { say("NO LIST OF WIDGETS  ->  \(seen())"); photo("in-18-list"); XCUIDevice.shared.press(.home); return }
+        search.tap(); sleep(1); search.typeText("Kanbo"); sleep(3); photo("in-18-list"); say("widgets called Kanbo  ->  \(seen())")
+        let ours = home.cells.matching(NSPredicate(format: "label CONTAINS %@", "Kanbo")).firstMatch
+        if ours.exists { ours.tap() } else { home.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.28)).tap() }
+        sleep(3); photo("in-19-small"); home.swipeLeft(); sleep(2); photo("in-19-medium")
+        let add = home.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Add Widget")).firstMatch
+        guard add.exists else { say("CAN'T ADD IT  ->  \(seen())"); XCUIDevice.shared.press(.home); return }
+        add.tap(); sleep(3); if home.buttons["Done"].firstMatch.exists { home.buttons["Done"].firstMatch.tap() } else { XCUIDevice.shared.press(.home) }
+        sleep(8); photo("in-20-widget"); say("on the Home Screen  ->  \(seen())")
+        let ring = part("Mark ")
+        guard ring.exists else { say("NOTHING TO TICK  ->  asked: \(asked())"); return }
+        let it = ring.label; ring.tap(); sleep(6); photo("in-20-ticked"); say("\(it)  ->  \(part("Reopen ").exists ? part("Reopen ").label : "NOT TICKED")  |  asked: \(asked())")
+        if part("Add a task").exists { part("Add a task").tap(); sleep(6); photo("in-20-add"); say("its +  ->  \(app.state == .runningForeground ? "Kanbo opened" : "KANBO DIDN'T OPEN")") }
+    }
     /// "Add a Task" and "What's on Today" (Siri.swift), as the phone's own Shortcuts app runs them: Siri, Spotlight and the Action button do the same.
     func shortcuts() {
         let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
@@ -214,6 +236,8 @@ final class Touch: XCTestCase {
         app.swipeUp(); sleep(1); tap("Report Leo Grant’s comment"); tap("Rude, hateful or bullying"); photo("in-11-report"); tap("Send report"); say("a report: \(says("isn't told") ? "it says thank you" : "NO THANK YOU")"); photo("in-11-reported"); tap("=Done"); swipeBack()
         notices()
         shortcuts()
+        widget()
+        app.activate(); sleep(3); if !thing("Open menu").isHittable { tap("Cancel"); sleep(1) }
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")

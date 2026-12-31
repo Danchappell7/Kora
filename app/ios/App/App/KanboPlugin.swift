@@ -116,6 +116,7 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
             new[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             done = SecItemAdd(new as CFDictionary, nil)
         }
+        if done == errSecSuccess, call.getString("key") == "kanbo-phone" { Me.share(value) }
         if done == errSecSuccess { call.resolve([:]) } else { call.reject("The Keychain said \(done)") }
     }
 
@@ -130,6 +131,7 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
 
     @objc func forget(_ call: CAPPluginCall) {
         SecItemDelete(place(call) as CFDictionary)
+        if call.getString("key") == "kanbo-phone" { Me.share(nil) }
         call.resolve([:])
     }
 }
