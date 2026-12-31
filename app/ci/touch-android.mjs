@@ -105,7 +105,7 @@ if (signin) {
   sh("cmd", "connectivity", "airplane-mode", "enable"); writeFileSync(`${out}/away`, ""); await nap(3000); say(`flight mode  ->  ${await page()}`);
   sh("input", "keyevent", "3"); await nap(2000);   // (put away first, as people do: that's when it notes where they were)
   let t2 = Date.now(); await open(); say(`closed and opened, on the same company  ->  ${await heading(/^Harbour & Vale/)}  after ${((Date.now() - t2) / 1000).toFixed(1)} s`); await drawn(); say(`the CRM  ->  ${await crm()}`); photo("in-7-flight-company");
-  await tap("Open menu"); await tap("Companies", 3000); say(`its companies  ->  ${await crm()}`); photo("in-7-flight-companies");
+  await tap("Companies", 3000); say(`its companies  ->  ${await crm()}`); photo("in-7-flight-companies");
   await tap("Today", 3000); await open(); say(`closed and opened  ->  ${await heading(/^(My tasks|Today)/)}`); await drawn(); photo("in-7-flight");
   await tap("My tasks"); await add("Call the printer"); say(`added there  ->  ${await page()}`); photo("in-8-flight-added");
   // a comment there: it waits on its task, is still on it when Kanbo is opened again, and goes off once there's a connection

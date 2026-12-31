@@ -111,7 +111,7 @@ final class Touch: XCTestCase {
         away(true); XCUIDevice.shared.press(.home); sleep(3); app.terminate(); open()   // (put away first, as people do: that's when it notes where they were)
         let since = Date(); _ = thing("My tasks").waitForExistence(timeout: 60)
         say(String(format: "nobody answers, closed and opened: there after %.0f s", Date().timeIntervalSince(since))); sleep(6); say("the CRM, on the same company: \(crm())"); photo("in-8-crm-company")
-        tap("Open menu"); tap("Companies", wait: 3); say("its companies: \(crm())"); photo("in-8-crm-companies")
+        tap("Companies", wait: 3); say("its companies: \(crm())"); photo("in-8-crm-companies")
         tap("My tasks"); say(tasks()); photo("in-8-no-answer")
         add("Call the printer"); say(tasks()); photo("in-9-added")
         // a comment there: it waits on its task, is still on it when Kanbo is opened again, and goes off once there's an answer
