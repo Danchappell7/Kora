@@ -260,7 +260,7 @@ main[tabindex="-1"]:focus { outline: none; }
      first) or Delete's "Archive instead". */
   .kproj-act[data-kind="archive"] { display: none; }
   .ksaved-del { opacity: 1; }
-  .ksb .ksaved-del { width: 32px; height: 32px; }
+  .ksb .ksaved-del { width: 32px; height: 32px; background: none; }
   .ksaved-row .knav-badge { visibility: hidden; }
   /* (as specific as the hover rules above, and later, so a tap's sticky hover can't undo it) */
   .ksb .ksaved-row > .knav[data-nested] { min-height: 32px; padding-right: 38px; }
