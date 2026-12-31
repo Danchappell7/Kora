@@ -14,7 +14,7 @@ export function FullLoader() {
   const isMobile = typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches;
   const bar = (w: number | string, h = 12, style: React.CSSProperties = {}) => <div className="skel" style={{ width: w, height: h, borderRadius: "var(--r-xs, 4px)", ...style }} />;
   return (
-    <div style={{ position: "relative", height: "100vh", overflow: "hidden", display: "flex", background: "var(--bg)" }}>
+    <div data-loading="" style={{ position: "relative", height: "100vh", overflow: "hidden", display: "flex", background: "var(--bg)" }}>
       <span className="sr-only" role="status">Loading your workspace…</span>
       <AppBg />
       {!isMobile && (
