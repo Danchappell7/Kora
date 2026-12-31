@@ -26,6 +26,10 @@ final class Touch: XCTestCase {
         let kinds = [XCUIElement.ElementType.button, .popUpButton, .menuButton, .link, .menuItem, .textField, .textView, .searchField].map { "elementType == \($0.rawValue)" }.joined(separator: " OR ")
         return app.descendants(matching: .any).matching(NSPredicate(format: "label \(all ? "==" : "BEGINSWITH") %@ AND (\(kinds))", wanted)).firstMatch
     }
+    /// A button that opens a window (aria-haspopup: the + of the bar, the CRM's menu) is a "pop-up button" to VoiceOver, and no button at all to XCTest.
+    func opener(_ name: String) -> XCUIElement {
+        app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %d", name.hasPrefix("=") ? String(name.dropFirst()) : name, XCUIElement.ElementType.staticText.rawValue)).firstMatch
+    }
     /// Does the page say this anywhere?
     func says(_ words: String) -> Bool { app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists }
     /// Going back leaves the task under the finger alone.
@@ -37,6 +41,8 @@ final class Touch: XCTestCase {
     }
     func add(_ words: String) { tap("=Add a task"); if app.keyboards.count > 0 { app.typeText(words + "\n") }; sleep(3); say("added \"\(words)\"  ->  \(see())") }
     func tasks() -> String { [says("Order the new sign") ? "the first task is there" : "no first task", says("Call the printer") ? "the second is there" : "no second", says("reach Kanbo just now") ? "it says it can't reach Kanbo" : "no line about the connection"].joined(separator: ", ") }
+    /// The CRM from what was kept on the phone: from when it is, and how much of a table or a company is there.
+    func crm() -> String { [says("This is how it was") ? "it says from when it is" : "no line", says("Harbour & Vale") ? "the company" : "NO COMPANY", says("Tom Okoro") ? "a name from it" : "no name", says("Discovery call") ? "its next meeting" : "no meeting"].joined(separator: ", ") }
     /// What the page says at its top, and whether the keyboard is up.
     func see() -> String {
         let heads = app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d", XCUIElement.ElementType.staticText.rawValue))
@@ -44,9 +50,9 @@ final class Touch: XCTestCase {
         return words.prefix(110) + (app.keyboards.count > 0 ? "  keyboard" : "")
     }
     func tap(_ name: String, wait: UInt32 = 2) {
-        let it = thing(name)
-        guard it.waitForExistence(timeout: 12) else { say("NOT THERE: \(name)  |  \(see())"); return }
-        it.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let button = thing(name), other = opener(name)
+        guard button.waitForExistence(timeout: 7) || other.waitForExistence(timeout: 7) else { say("NOT THERE: \(name)  |  \(see())"); return }
+        (button.exists ? button : other).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(wait); say("tap \(name)  ->  \(see())")
     }
     func swipeBack(hold: TimeInterval = 0.05) {
@@ -91,9 +97,12 @@ final class Touch: XCTestCase {
         }
         // a task; then nobody answers, and the sign-in has run out (pretend.mjs): closed and opened, another task, closed and opened again, and back
         tap("My tasks"); add("Order the new sign"); say("online: \(tasks())"); photo("in-7-online")
-        away(true); app.terminate(); open()
+        tap("CRM", wait: 4); photo("in-7-crm"); tap("Open menu"); tap("Companies", wait: 3); tap("Harbour & Vale", wait: 3); say("the CRM, online: \(crm())"); photo("in-7-crm-company"); sleep(8)
+        away(true); XCUIDevice.shared.press(.home); sleep(3); app.terminate(); open()   // (put away first, as people do: that's when it notes where they were)
         let since = Date(); _ = thing("My tasks").waitForExistence(timeout: 60)
-        say(String(format: "nobody answers, closed and opened: there after %.0f s", Date().timeIntervalSince(since))); tap("My tasks"); say(tasks()); photo("in-8-no-answer")
+        say(String(format: "nobody answers, closed and opened: there after %.0f s", Date().timeIntervalSince(since))); sleep(6); say("the CRM, on the same company: \(crm())"); photo("in-8-crm-company")
+        tap("Open menu"); tap("Companies", wait: 3); say("its companies: \(crm())"); photo("in-8-crm-companies")
+        tap("My tasks"); say(tasks()); photo("in-8-no-answer")
         add("Call the printer"); say(tasks()); photo("in-9-added")
         app.terminate(); open(); _ = thing("My tasks").waitForExistence(timeout: 60); tap("My tasks"); say("closed and opened again: \(tasks())"); photo("in-10-again")
         away(false); sleep(20); say("it answers again: \(tasks())"); photo("in-11-back")
@@ -115,14 +124,14 @@ final class Touch: XCTestCase {
         tap("Add a task"); photo("7-new")
         if app.keyboards.count > 0 { type("Call the printer tomorrow"); photo("8-typed") }
         swipeBack(); ticked(); photo("9-after")
+        tap("My tasks"); say("the task typed before going back is \(says("Call the printer tomorrow") ? "there" : "LOST")")   // (now: the demo begins afresh after the CRM)
         tap("CRM", wait: 4); photo("10-crm"); tap("Open menu"); tap("Companies", wait: 3); photo("11-companies")
         tap("Gantry Works", wait: 3); photo("12-company")
         tap("Add a note", wait: 3); photo("13-note"); if app.keyboards.count > 0 { type("They open in spring"); photo("13-note-typed") }
         swipeBack(); photo("14-after-note"); swipeBack(); photo("15-back")
         tap("CRM"); tap("Search"); if app.keyboards.count > 0 { type("harbour") }; photo("16-search"); swipeBack()
         // half a comment, and the phone closes the app while something else is in front (src/lib/whileAway.ts)
-        tap("My tasks"); say("the task typed before going back is \(says("Call the printer tomorrow") ? "there" : "LOST")")
-        tap("Finalise Q3 launch"); tap("Add a comment"); if app.keyboards.count > 0 { type("Still writing") }
+        tap("My tasks"); tap("Finalise Q3 launch"); tap("Add a comment"); if app.keyboards.count > 0 { type("Still writing") }
         XCUIDevice.shared.press(.home); sleep(10); app.terminate(); sleep(1); open()
         let comment = thing("Add a comment")
         say("closed by the phone and opened again, on the same task: \(comment.waitForExistence(timeout: 30)), with the words \"\(comment.exists ? comment.value as? String ?? "" : "")\"  ->  \(see())"); sleep(1); photo("19-again")

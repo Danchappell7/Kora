@@ -96,9 +96,17 @@ if (signin) {
   // a task; then flight mode, with a sign-in that has run out (pretend.mjs): closed and opened, another task, closed and opened again, and back
   const page = () => ask(`[navigator.onLine ? "online" : "offline", document.querySelector("#main > [role=status]")?.innerText.trim() || "no line", ["Order the new sign", "Call the printer"].filter((t) => document.body.innerText.includes(t)).join(" and ") || "no tasks"].join("  |  ")`);
   const add = async (words) => { await tap("=Add a task"); await type(words); sh("input", "keyevent", "66"); await nap(2000); };
+  // the page can be a good while ahead of the screen on a test machine: a photo waits until what the page has drawn is really there
+  const drawn = async () => { await ask(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r("drawn"))))`); await nap(3500); };
+  // the CRM: what the line under its bar says, and how much of a table or a company is there
+  const crm = () => ask(`[document.querySelector(".kcs-offline")?.innerText.trim() || "no line", "Harbour & Vale", "Tom Okoro", "Discovery call"].map((t, i) => (!i ? t : document.body.innerText.includes(t) ? t : "no " + t)).join("  |  ")`);
   await tap("My tasks"); await add("Order the new sign"); say(`online  ->  ${await page()}`); photo("in-6-online");
+  await tap("CRM", 4000); photo("in-6-crm"); await tap("Open menu"); await tap("Companies", 3000); await tap("Harbour & Vale", 3000); say(`the CRM, online  ->  ${await crm()}`); photo("in-6-crm-company"); await nap(7000);
   sh("cmd", "connectivity", "airplane-mode", "enable"); writeFileSync(`${out}/away`, ""); await nap(3000); say(`flight mode  ->  ${await page()}`);
-  let t2 = Date.now(); await open(); say(`closed and opened  ->  ${await heading(/^(My tasks|Today)/)}  after ${((Date.now() - t2) / 1000).toFixed(1)} s`); await nap(1500); photo("in-7-flight");
+  sh("input", "keyevent", "3"); await nap(2000);   // (put away first, as people do: that's when it notes where they were)
+  let t2 = Date.now(); await open(); say(`closed and opened, on the same company  ->  ${await heading(/^Harbour & Vale/)}  after ${((Date.now() - t2) / 1000).toFixed(1)} s`); await drawn(); say(`the CRM  ->  ${await crm()}`); photo("in-7-flight-company");
+  await tap("Open menu"); await tap("Companies", 3000); say(`its companies  ->  ${await crm()}`); photo("in-7-flight-companies");
+  await tap("Today", 3000); await open(); say(`closed and opened  ->  ${await heading(/^(My tasks|Today)/)}`); await drawn(); photo("in-7-flight");
   await tap("My tasks"); await add("Call the printer"); say(`added there  ->  ${await page()}`); photo("in-8-flight-added");
   await open(); await heading(/^(My tasks|Today)/); await tap("My tasks"); say(`closed and opened again  ->  ${await page()}`); photo("in-9-flight-again");
   sh("cmd", "connectivity", "airplane-mode", "disable"); rmSync(`${out}/away`, { force: true }); await nap(12000); say(`back online  ->  ${await page()}`); photo("in-10-back-online");
