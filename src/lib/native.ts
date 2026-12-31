@@ -14,6 +14,7 @@ import { toTop } from "./appBar";
 import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
 import { hearEdgeSwipes } from "./edgeSwipe";
 import { publicPageOf } from "./publicPages";
+import { keepUnsent } from "./unsentKept";
 import { backFromAway, keepWhileAway } from "./whileAway";
 
 type Data = Record<string, unknown>;
@@ -208,6 +209,7 @@ export function startNative(): void {
   page.dataset.native = platform();
   backFromAway();
   keepWhileAway();
+  void keepUnsent(safe);
   rememberBlobs();
   guardWindows();
   countSteps();
