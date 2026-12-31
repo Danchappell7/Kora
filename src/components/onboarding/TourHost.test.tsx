@@ -79,6 +79,14 @@ describe("starting by itself", () => {
     act(() => { vi.advanceTimersByTime(300); });
     expect(card()).toHaveAccessibleName("Take a three-minute tour?");
   });
+  it("nor between two of them: the next one's code may still be on its way", () => {
+    const { rerender } = render(<TourHost role="owner" onboarding={{}} onChange={vi.fn()} isNewAccount hold />);
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(card()).toBeNull();
+    rerender(<TourHost role="owner" onboarding={{}} onChange={vi.fn()} isNewAccount />);
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(card()).toHaveAccessibleName("Take a three-minute tour?");
+  });
   it("carries on where it was left (a part-way tour), in its place", () => {
     const onNavigate = vi.fn();
     render(<TourHost role="owner" onboarding={{ tour: { step: "plan-day", done: false } }} onChange={vi.fn()} onNavigate={onNavigate} />);
