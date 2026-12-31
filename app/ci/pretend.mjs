@@ -36,6 +36,17 @@ const CRM = {
 const PHONE = "0a0a0a0a-0000-4000-8000-0000000000d1", KEY = `kanbo_dk_${"p".repeat(43)}`;
 Object.assign(CRM, { save_my_zone: () => true, app_device_key: () => KEY, remove_app_device: () => { say("this phone is taken off"); return null; },
   save_app_device: (o) => { say(`this phone: ${o.p_platform}, ${o.p_name}, ${o.p_handle ? "with an address" : "no address"}${o.p_details ? "" : ", no names"}`); return PHONE; } });
+/** An invitation from Leo's other team that went to another address of Ada's (0066). Whoever opens its link is asked, and may join with the account they're in. */
+const RILL = "0a0a0a0a-0000-4000-8000-0000000000ab", inIt = () => tables.workspaces.some((w) => w.id === RILL), member = () => ({ status: "member", workspace_id: RILL, workspace: "Rillbrook", mine: false });
+Object.assign(CRM, {
+  invite_claim_info: ({ p_token }) => { const now = !/^I{43}$/.test(p_token) ? { status: "gone" } : inIt() ? member() : { status: "open", workspace: "Rillbrook", email: "ada@people.example", mine: false }; say(`an invitation is looked at: ${now.status}`); return now; },
+  claim_invite: () => {
+    if (inIt()) return member();
+    tables.workspaces.push({ id: RILL, name: "Rillbrook", logo_url: null, owner_id: leo.id, created_at: ada.created_at });
+    for (const [who, name, role] of [[leo, leo.name, "owner"], [ada, "Ada Park", "member"]]) tables.workspace_members.push({ id: randomUUID(), workspace_id: RILL, user_id: who.id, name, email: who.email, role, status: "active", joined_at: ada.created_at });
+    say("Ada has joined Rillbrook"); return { status: "joined", workspace_id: RILL, workspace: "Rillbrook" };
+  },
+});
 /** What its widget and the buttons on its notices ask for (supabase/functions/device). */
 function device(q, at, body, answer) {
   if (q.headers.authorization !== `Bearer ${KEY}`) { say(`the phone asks ${at} WITHOUT ITS KEY`); return answer(401, { error: "signed_out", message: "Open Kanbo to sign in again." }); }

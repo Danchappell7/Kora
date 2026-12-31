@@ -302,10 +302,26 @@ final class Touch: XCTestCase {
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")
         // Apple's own sheet. This phone has no Apple Account, so nobody gets in: what the phone says to that, and what Kanbo says after it
-        guard thing("Continue with Apple").waitForExistence(timeout: 10) else { say("NO BUTTON FOR APPLE"); photo("in-24-apple"); return }
-        photo("in-24-apple"); tap("Continue with Apple", wait: 7); photo("in-24-asks"); say("Continue with Apple  ->  the phone: \(labels(home, 260))")
-        for name in ["Close", "Cancel", "Not Now", "OK"] { let button = home.buttons[name].firstMatch; if button.exists { button.tap(); sleep(3); break } }
-        photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
+        let apple = thing("Continue with Apple").waitForExistence(timeout: 10); photo("in-24-apple")
+        if apple {
+            tap("Continue with Apple", wait: 7); photo("in-24-asks"); say("Continue with Apple  ->  the phone: \(labels(home, 260))")
+            for name in ["Close", "Cancel", "Not Now", "OK"] { let button = home.buttons[name].firstMatch; if button.exists { button.tap(); sleep(3); break } }
+            photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
+        } else { say("NO BUTTON FOR APPLE") }
+        invitation()
+    }
+    /// An invitation that went to another address of hers, opened on this phone while nobody is signed in: she signs in with Google, is asked, and joins.
+    func invitation() {
+        app.open(URL(string: "uk.co.kanbo.app://open?claim=" + String(repeating: "I", count: 43))!); sleep(5)
+        say("an invitation opened, signed out  ->  \(see())"); photo("in-25-signin")
+        tap("Continue with Google", wait: 1)
+        let go = home.buttons["Continue"]; if go.waitForExistence(timeout: 15) { go.tap() }
+        let window = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService"), named = NSPredicate(format: "label CONTAINS 'Ada Park'")
+        let pages = [app, window].map { $0.descendants(matching: .any).matching(named).firstMatch }, join = starter("Join Rillbrook")
+        for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
+        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if join.waitForExistence(timeout: 12) { break } }
+        say("asked whether to join: \(join.exists)  ->  \(see())"); sleep(1); photo("in-25-asks")
+        tap("=Join Rillbrook", wait: 6); say("joined: \(says("Rillbrook"))  ->  \(see())"); photo("in-25-joined")
     }
 
     func testKanbo() {

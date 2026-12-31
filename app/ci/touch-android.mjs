@@ -200,6 +200,11 @@ if (signin) {
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/)); photo("in-24-apple");
   // …and in again, with Apple: its page in the phone's own window, and back
   await tap("Continue with Apple", 7000); photo("in-24-page"); sh("input", "tap", "540", "1300"); await nap(6000); say(`back from Apple's page, its window has gone: ${front()}  ->  ` + await heading(/Today/)); photo("in-24-in");
+  // an invitation that went to another address of hers, opened on this phone: she's asked, and joins with the account she's in
+  const until = async (re) => { let now = ""; for (let i = 0; i < 60; i++) { now = String(await see()); if (re.test(now)) return now; await nap(500); } return `NOT SEEN: ${re}  |  ${now}`; };
+  sh("am", "start", "-a", "android.intent.action.VIEW", "-d", `https://www.kanbo.co.uk/?claim=${"I".repeat(43)}`, "-n", `${id}/.MainActivity`); await nap(3000);
+  say("an invitation opened  ->  " + await until(/over it: .*nvitation/)); await nap(800); photo("in-25-asks");
+  await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
   process.exit(0);
 }
 
