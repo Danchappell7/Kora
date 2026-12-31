@@ -50,10 +50,18 @@ final class Touch: XCTestCase {
         // the phone asks first whether Kanbo may use that address to sign in
         let go = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Continue"]
         if go.waitForExistence(timeout: 15) { photo("in-2-asks"); go.tap(); say("the phone asked, and Continue was pressed") } else { say("the phone didn't ask  |  \(see())") }
-        sleep(5); photo("in-3-window")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()   // the whole page in the window is its button
+        // the window is another program's: its page is looked for there as well. (A slow test phone needs half a minute to show it)
+        let window = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService"), named = NSPredicate(format: "label CONTAINS 'Ada Park'")
+        let pages = [app, window].map { $0.descendants(matching: .any).matching(named).firstMatch }
+        var there = false
+        for _ in 1...20 { there = pages.contains { $0.exists }; if there { break }; sleep(2) }
+        sleep(1); photo("in-3-window"); say("the page in the window is there: \(there)")
         let welcome = thing("Skip for now")
-        say("back in Kanbo: \(welcome.waitForExistence(timeout: 30))"); sleep(2); say("signed in  ->  \(see())"); photo("in-4-signed-in")
+        for _ in 1...5 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()   // the whole page in the window is its button
+            if welcome.waitForExistence(timeout: 12) { break }
+        }
+        say("back in Kanbo: \(welcome.exists)"); sleep(2); say("signed in  ->  \(see())"); photo("in-4-signed-in")
         app.terminate(); app.launch()
         say("closed and opened again, still signed in: \(welcome.waitForExistence(timeout: 30))  ->  \(see())"); photo("in-5-again")
         // what a new person is asked first, one window after another
