@@ -73,6 +73,9 @@ async function loadPlaces(uid: string): Promise<{ workspaces: CrmWorkspace[]; gu
     ws = b.workspaces.filter((w) => !!w.id).map((w) => ({ id: w.id as string, name: w.name, logoUrl: w.logoUrl ?? null, ownerId: w.ownerId, at: "" }));
     members = b.members.map((m) => ({ workspaceId: m.workspaceId ?? null, userId: m.userId ?? null, role: m.role, status: m.status }));
   } else {
+    // (a sign-in that had run out and couldn't be renewed just now: asked without one, the database says "none", as if they had no workspace)
+    const { data: signedIn, error } = await supabase.auth.getSession();
+    if (!signedIn.session) throw error ?? new Error("There's no sign-in to ask with");
     const [w, m] = await Promise.all([
       supabase.from("workspaces").select("id,name,logo_url,owner_id,created_at"),
       supabase.from("workspace_members").select("workspace_id,user_id,role,status").eq("user_id", uid).eq("status", "active"),
