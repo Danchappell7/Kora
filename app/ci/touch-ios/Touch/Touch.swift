@@ -141,6 +141,23 @@ final class Touch: XCTestCase {
         if app.state != .runningForeground { app.activate(); sleep(3) }
         swipeBack(); if !thing("Open menu").isHittable { swipeBack() }   // (off the task, and off Settings if that's still under it)
     }
+    /// "Add a Task" and "What's on Today" (Siri.swift), as the phone's own Shortcuts app runs them: Siri, Spotlight and the Action button do the same.
+    func shortcuts() {
+        let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        func part(_ words: String) -> XCUIElement { other.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+        func all() -> String { other.descendants(matching: .any).allElementsBoundByIndex.prefix(140).map(\.label).filter { !$0.isEmpty }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.joined(separator: " / ").prefix(700).description }
+        other.launch(); sleep(6)
+        for i in 1...3 { if let on = ["Continue", "Get Started", "Not Now", "OK"].map({ other.buttons[$0].firstMatch }).first(where: { $0.exists && $0.isHittable }) { photo("in-16-shortcuts-first-\(i)"); on.tap(); sleep(2) } }
+        say("the Shortcuts app  ->  \(all())"); photo("in-16-shortcuts")
+        for _ in 1...3 where !part("Add a Task").exists { if part("Kanbo").exists { part("Kanbo").tap() } else { other.swipeUp() }; sleep(2) }
+        photo("in-16-shortcuts-kanbo")
+        guard part("Add a Task").exists else { say("SHORTCUTS DOESN'T OFFER IT  ->  \(all())"); app.activate(); sleep(3); return }
+        part("Add a Task").tap(); sleep(4); photo("in-17-asks"); say("Add a Task  ->  \(all())")
+        for box in [other, home] where box.keyboards.firstMatch.exists { box.typeText("Call the printer tomorrow at 10"); sleep(1); photo("in-17-typed"); break }
+        for box in [other, home] { if let done = ["Done", "Submit", "Add"].map({ box.buttons[$0].firstMatch }).first(where: { $0.exists && $0.isHittable }) { done.tap(); break } }
+        sleep(7); photo("in-17-added"); say("added by voice or shortcut  ->  asked: \(asked())")
+        app.activate(); sleep(3)
+    }
 
     /// The window for a new task, with the keyboard up.
     func newTask() -> String { [thing("Add and keep going").waitForExistence(timeout: 40) ? "its window is there" : "NO WINDOW", app.keyboards.firstMatch.waitForExistence(timeout: 5) ? "with the keyboard" : "NO KEYBOARD"].joined(separator: ", ") + "  ->  \(see())" }
@@ -196,6 +213,7 @@ final class Touch: XCTestCase {
         // a teammate's comment is reported (0064): the pretend service notes what arrived
         app.swipeUp(); sleep(1); tap("Report Leo Grant’s comment"); tap("Rude, hateful or bullying"); photo("in-11-report"); tap("Send report"); say("a report: \(says("isn't told") ? "it says thank you" : "NO THANK YOU")"); photo("in-11-reported"); tap("=Done"); swipeBack()
         notices()
+        shortcuts()
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")

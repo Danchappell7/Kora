@@ -40,6 +40,18 @@ Object.assign(CRM, { save_my_zone: () => true, app_device_key: () => KEY, remove
 function device(q, at, body, answer) {
   if (q.headers.authorization !== `Bearer ${KEY}`) { say(`the phone asks ${at} WITHOUT ITS KEY`); return answer(401, { error: "signed_out", message: "Open Kanbo to sign in again." }); }
   say(`the phone asks: ${q.method} ${at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, "…")}${body && Object.keys(body).length ? ` ${JSON.stringify({ ...body, to: undefined })}` : ""}${q.method === "POST" && !q.headers["idempotency-key"] ? "  <- NO KEY TO TELL IT TWICE" : ""}`);
+  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  // Siri, Shortcuts, Android's tile and what's shared with Kanbo. (Its real server reads any words; this one knows the end of the test's sentence)
+  if (at === "/task") {
+    const said = String(body?.text ?? body?.title ?? ""), timed = said.endsWith(" tomorrow at 10");
+    const t = { ...tables.tasks?.at(-1), id: randomUUID(), title: said.replace(/ tomorrow at 10$/, ""), description: body?.note ?? body?.link ?? null, status: "todo", completed_at: null, due_date: timed ? day(1) : null, due_time: timed ? "10:00" : null, created_at: new Date().toISOString() };
+    (tables.tasks ??= []).push(t);
+    return answer(201, { id: t.id, title: t.title, date: t.due_date, time: t.due_time, path: `/?task=${t.id}`, said: [], notes: [] });
+  }
+  if (at === "/today") {
+    const left = (tables.tasks ?? []).filter((t) => t.status !== "done");
+    return answer(200, { v: 1, unread: 3, days: [{ date: day(0), left: left.length, overdue: 0, items: left.map((t) => ({ id: t.id, title: t.title, time: t.due_time ?? null, overdue: false, done: false, place: "Shop refit", path: `/?task=${t.id}` })) }] });
+  }
   const task = tables.tasks?.find((t) => at.includes(t.id));
   if (!task) return answer(404, { error: "gone", message: "That task isn't there any more." });
   if (at.endsWith("/done")) { task.status = "done"; task.completed_at = new Date().toISOString(); }
