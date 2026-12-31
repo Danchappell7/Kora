@@ -79,6 +79,16 @@ describe("App (demo mode)", () => {
     expect(t.energy).toBeTruthy();
   });
 
+  it("has a new task in what opens without a signal a few seconds later, though the page was never put away", async () => {
+    const copy = track(vi.spyOn(store, "keepCopy"));
+    await boot();
+    key("g"); key("t"); key("q");
+    const input = await screen.findByLabelText("Quick capture a task");
+    fireEvent.change(input, { target: { value: "Order the new sign" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(copy.mock.calls[copy.mock.calls.length - 1]?.[0].tasks.map((t) => t.title)).toContain("Order the new sign"), { timeout: 4500 });
+  });
+
   it("emails the assignee when a task is created for someone else", async () => {
     const notify = track(vi.spyOn(store, "notify"));
     await boot();

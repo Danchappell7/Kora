@@ -179,6 +179,8 @@ type CommitOpts = { notify?: boolean; op?: string; onFailed?: (ids: string[]) =>
 type StatusFx = { logs: Map<string, () => void>; completing: Set<string>; unspawned: Map<string, Task> };
 const newStatusFx = (): StatusFx => ({ logs: new Map(), completing: new Set(), unspawned: new Map() });
 const UNDO_MS = 10000;
+/** This long after the last change, what's on the screen is written down as what opens without a signal. */
+const KEEP_COPY_MS = 3000;
 /** Inbox items taken off screen by one archive, and that archive's save. */
 type ArchivePart = { items: Activity[]; archived: Promise<void> };
 
@@ -654,8 +656,9 @@ export default function App() {
   // put away (another app, another tab, closed): what's on the screen is what opens next time, with or without a signal
   const onScreenRef = useRef({ tasks, projects, tags, workspaces, members: wsMembers, sections });
   onScreenRef.current = { tasks, projects, tags, workspaces, members: wsMembers, sections };
+  const keepCopyRef = useRef<() => void>(() => {});
   useEffect(() => {
-    const keep = () => {
+    const keep = keepCopyRef.current = () => {
       const now = onScreenRef.current;
       if (!bootedRef.current || !now.tasks) return;
       // (not what the server doesn't have and nothing will send again by itself: a tag being made, a task it refused)
@@ -667,6 +670,8 @@ export default function App() {
     window.addEventListener("pagehide", keep);
     return () => { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", keep); };
   }, []);
+  // …and a few seconds after a change: a phone can close the app, or run out of battery, without putting it away first
+  useEffect(() => { const t = setTimeout(() => keepCopyRef.current(), KEEP_COPY_MS); return () => clearTimeout(t); }, [tasks, projects, tags, workspaces, wsMembers, sections]);
   // first-run onboarding: once per person (not per browser), for accounts with no real projects yet
   useEffect(() => {
     if (tasks === null || onboardCheckedRef.current) return;
