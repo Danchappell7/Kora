@@ -16,6 +16,8 @@ const tables = { profiles: [{ id: ada.id, first_name: "Ada", last_name: "Park", 
 // Ada's team, with a small CRM in it (pretend-crm.gen.ts made it from the app's own sample)
 const crm = JSON.parse(readFileSync(new URL("./pretend-crm.json", import.meta.url), "utf8")), { crm_interactions: meetings } = crm, WS = crm.crm_settings[0].workspace_id;
 Object.assign(tables, crm, { workspaces: [{ id: WS, name: "Northwind Studio", logo_url: null, owner_id: ada.id, created_at: ada.created_at }],
+  // (a team with no project puts a new task in "Personal", and it isn't on the team's own list)
+  projects: [{ id: "0a0a0a0a-0000-4000-8000-0000000000b1", workspace_id: WS, name: "Shop refit", emoji: "🛠️", color: "oklch(0.74 0.14 230)", owner_id: ada.id, created_at: ada.created_at }],
   workspace_members: [{ id: randomUUID(), workspace_id: WS, user_id: ada.id, name: "Ada Park", email: ada.email, role: "owner", status: "active", joined_at: ada.created_at }] });
 /** What the CRM asks by name. */
 const CRM = {
@@ -48,6 +50,7 @@ function rest(q, url, body, answer) {
   if (q.method === "POST") {
     rows = [].concat(body ?? []).map((r) => ({ id: randomUUID(), created_at: new Date().toISOString(), ...r }));
     if (name === "tasks") say(`kept: ${rows.map((r) => `"${r.title}"`).join(", ")}`);
+    if (name === "comments") say(`kept a comment: ${rows.map((r) => `"${r.body}"`).join(", ")}`);
     for (const r of rows) { const had = all.findIndex((x) => x.id === r.id); if (had < 0) all.push(r); else all[had] = { ...all[had], ...r }; }
   } else if (q.method === "PATCH") rows.forEach((r) => Object.assign(r, body));
   else if (q.method === "DELETE") tables[name] = all.filter((r) => !rows.includes(r));

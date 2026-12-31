@@ -41,6 +41,8 @@ final class Touch: XCTestCase {
     }
     func add(_ words: String) { tap("=Add a task"); if app.keyboards.count > 0 { app.typeText(words + "\n") }; sleep(3); say("added \"\(words)\"  ->  \(see())") }
     func tasks() -> String { [says("Order the new sign") ? "the first task is there" : "no first task", says("Call the printer") ? "the second is there" : "no second", says("reach Kanbo just now") ? "it says it can't reach Kanbo" : "no line about the connection"].joined(separator: ", ") }
+    /// What was written on the open task, and whether it still waits for a connection.
+    func talk() -> String { [says("The first one is in") ? "the comment is there" : "NO COMMENT", says("Not sent yet") ? "not sent yet" : "nothing waits"].joined(separator: ", ") }
     /// The CRM from what was kept on the phone: from when it is, and how much of a table or a company is there.
     func crm() -> String { [says("This is how it was") ? "it says from when it is" : "no line", says("Harbour & Vale") ? "the company" : "NO COMPANY", says("Tom Okoro") ? "a name from it" : "no name", says("Discovery call") ? "its next meeting" : "no meeting"].joined(separator: ", ") }
     /// What the page says at its top, and whether the keyboard is up.
@@ -104,8 +106,12 @@ final class Touch: XCTestCase {
         tap("Open menu"); tap("Companies", wait: 3); say("its companies: \(crm())"); photo("in-8-crm-companies")
         tap("My tasks"); say(tasks()); photo("in-8-no-answer")
         add("Call the printer"); say(tasks()); photo("in-9-added")
+        // a comment there: it waits on its task, is still on it when Kanbo is opened again, and goes off once there's an answer
+        tap("Order the new sign"); tap("Add a comment"); if app.keyboards.count > 0 { type("The first one is in") }; tap("Send comment"); say("a comment there: \(talk())"); photo("in-9-comment"); swipeBack()
         app.terminate(); open(); _ = thing("My tasks").waitForExistence(timeout: 60); tap("My tasks"); say("closed and opened again: \(tasks())"); photo("in-10-again")
+        tap("Order the new sign"); say("its comment: \(talk())"); photo("in-10-comment"); swipeBack()
         away(false); sleep(20); say("it answers again: \(tasks())"); photo("in-11-back")
+        tap("Order the new sign"); say("its comment: \(talk())"); photo("in-11-comment"); swipeBack()
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")

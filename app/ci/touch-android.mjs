@@ -108,8 +108,13 @@ if (signin) {
   await tap("Open menu"); await tap("Companies", 3000); say(`its companies  ->  ${await crm()}`); photo("in-7-flight-companies");
   await tap("Today", 3000); await open(); say(`closed and opened  ->  ${await heading(/^(My tasks|Today)/)}`); await drawn(); photo("in-7-flight");
   await tap("My tasks"); await add("Call the printer"); say(`added there  ->  ${await page()}`); photo("in-8-flight-added");
+  // a comment there: it waits on its task, is still on it when Kanbo is opened again, and goes off once there's a connection
+  const talk = () => ask(`[...document.querySelectorAll(".ktd-c")].map((x) => x.querySelector(".ktd-c-body")?.innerText + (x.innerText.includes("Not sent yet") ? " (not sent yet)" : "")).join(", ") || "NO COMMENTS"`);
+  await tap("Order the new sign"); await tap("Add a comment"); await type("The first one is in"); await tap("Send comment"); await back(); say(`a comment there  ->  ${await talk()}`); await drawn(); photo("in-8-flight-comment"); await back();
   await open(); await heading(/^(My tasks|Today)/); await tap("My tasks"); say(`closed and opened again  ->  ${await page()}`); photo("in-9-flight-again");
+  await tap("Order the new sign"); say(`its comment  ->  ${await talk()}`); await drawn(); photo("in-9-flight-comment"); await back();
   sh("cmd", "connectivity", "airplane-mode", "disable"); rmSync(`${out}/away`, { force: true }); await nap(12000); say(`back online  ->  ${await page()}`); photo("in-10-back-online");
+  await tap("Order the new sign"); say(`its comment  ->  ${await talk()}`); await drawn(); photo("in-10-comment"); await back();
   await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
   process.exit(0);
