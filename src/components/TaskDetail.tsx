@@ -911,6 +911,9 @@ function markDrillIn(id: string, back: HTMLElement | null) {
   requestAnimationFrame(() => { if (drill === d) drill = null; });
 }
 
+/** Nothing to hover with (a phone): there a `title` shows nobody anything, and it makes an iPhone's screen reader skip the words it's on. */
+const noMouse = (): boolean => !!window.matchMedia?.("(hover: none)")?.matches;
+
 export function TaskDetail(props: TaskDetailProps) {
   const { taskId, tasks, onClose, docked = false } = props;
   const task = tasks.find((t) => t.id === taskId);
@@ -2363,7 +2366,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                   <div key={item.id} className="ktd-c" data-depth={item.depth}>
                     <Avatar id={c.authorId} size={item.depth ? 20 : 24} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" title={c.refused ? "Kanbo's server turned it down. It's kept on this device until you delete it" : "It's sent as soon as there's a connection"}><span aria-hidden="true">·</span> {c.refused ? "Couldn't be sent" : "Not sent yet"}</span> : stamp(c.createdAt)}</div>
+                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" title={noMouse() ? undefined : c.refused ? "Kanbo's server turned it down. It's kept on this device until you delete it" : "It's sent as soon as there's a connection"}><span aria-hidden="true">·</span> {c.refused ? "Couldn't be sent" : "Not sent yet"}</span> : stamp(c.createdAt)}</div>
                       <Folded by={c.authorId === currentUserId ? null : c.authorId}>
                       {editingComment === c.id ? (
                         <div style={{ marginTop: 4 }}>
