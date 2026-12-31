@@ -97,4 +97,21 @@ describe("Kanbo in the app", () => {
     await back(); await waitFor(() => expect(screen.queryByRole("dialog", { name: /Finalise Q3 launch/ })).toBeNull());
     expect(address()).toBe("/today");
   }, 30_000);
+
+  // (it's in Settings that somebody switches notifications on, and sends themselves one to try)
+  it("a notice that's pressed is seen: Settings and an open menu make way for it", async () => {
+    await boot();
+    const settings = () => screen.queryByRole("dialog", { name: /^Settings/ }), task = () => screen.queryByRole("dialog", { name: /Finalise Q3 launch/ });
+    const menu = async () => { fireEvent.click(screen.getByRole("button", { name: "Open menu" })); return within(await screen.findByRole("dialog", { name: "Menu" })); };
+    const account = async () => { fireEvent.click((await menu()).getByRole("button", { name: /, account$/ })); return within(await screen.findByRole("menu", { name: "Account" })); };
+    fireEvent.click((await account()).getByRole("menuitem", { name: /^Settings/ }));
+    await waitFor(() => expect(settings()).toBeInTheDocument()); await beat();
+    act(() => arrive("https://www.kanbo.co.uk/?task=t-1"));
+    await waitFor(() => expect(task()).toBeInTheDocument()); await waitFor(() => expect(settings()).toBeNull()); await beat();
+    await back(); await waitFor(() => expect(task()).toBeNull()); expect(settings()).toBeNull(); expect(address()).toBe("/today");
+    await account();
+    act(() => arrive("https://www.kanbo.co.uk/inbox"));
+    await waitFor(() => expect(address()).toMatch(/^\/inbox/)); await beat(200);
+    expect(screen.queryByRole("menu", { name: "Account" })).toBeNull(); expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+  }, 30_000);
 });

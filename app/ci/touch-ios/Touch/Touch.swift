@@ -88,6 +88,7 @@ final class Touch: XCTestCase {
         guard there else { say("THE ICON DOESN'T OFFER: \(what)"); XCUIDevice.shared.press(.home); return }
         line.tap(); _ = app.wait(for: .runningForeground, timeout: 40)
     }
+
     // MARK: Notices
 
     let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -138,6 +139,7 @@ final class Touch: XCTestCase {
             say("a press on one opens Kanbo: \(app.wait(for: .runningForeground, timeout: 15))"); sleep(4); say("on  \(see())"); photo("in-15-open")
         }
         if app.state != .runningForeground { app.activate(); sleep(3) }
+        swipeBack(); if !thing("Open menu").isHittable { swipeBack() }   // (off the task, and off Settings if that's still under it)
     }
 
     /// The window for a new task, with the keyboard up.

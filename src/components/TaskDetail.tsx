@@ -2362,12 +2362,13 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                   );
                 }
                 const c = item.comment;
+                // (an iPhone's screen reader isn't given the words beside a name: that one waits is part of the name for it)
                 const reacts = Object.entries(c.reactions || {}).filter(([, u]) => u?.length);
                 return (
                   <div key={item.id} className="ktd-c" data-depth={item.depth}>
                     <Avatar id={c.authorId} size={item.depth ? 20 : 24} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" title={noMouse() ? undefined : c.refused ? "Kanbo's server turned it down. It's kept on this device until you delete it" : "It's sent as soon as there's a connection"}><span aria-hidden="true">·</span> {c.refused ? "Couldn't be sent" : "Not sent yet"}</span> : stamp(c.createdAt)}</div>
+                      <div className="ktd-c-head"><b>{c.authorName || "You"}{c.waiting && <span className="sr-only">. {c.refused ? "Couldn't be sent" : "Not sent yet"}</span>}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" aria-hidden="true" title={noMouse() ? undefined : c.refused ? "Kanbo's server turned it down. It's kept on this device until you delete it" : "It's sent as soon as there's a connection"}><span aria-hidden="true">·</span> {c.refused ? "Couldn't be sent" : "Not sent yet"}</span> : stamp(c.createdAt)}</div>
                       <Folded by={c.authorId === currentUserId ? null : c.authorId}>
                       {editingComment === c.id ? (
                         <div style={{ marginTop: 4 }}>

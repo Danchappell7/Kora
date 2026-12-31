@@ -11,6 +11,7 @@
    ============================================================ */
 
 import { toTop } from "./appBar";
+import { closeMenus } from "./backCloses";
 import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
 import { hearEdgeSwipes } from "./edgeSwipe";
 import { publicPageOf } from "./publicPages";
@@ -76,6 +77,7 @@ export function arrive(raw: string): void {
   if (isOutside(u.pathname)) openOutside(SITE + path);
   else if (AFRESH.some((k) => u.searchParams.has(k)) || u.pathname === "/link/slack") load(path);
   else {
+    closeMenus();
     if (ready) ready(path); else held = path;
     if (u.pathname === "/search") keysForField(".ksr-input", 20_000);
   }

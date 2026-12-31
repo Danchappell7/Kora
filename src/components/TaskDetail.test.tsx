@@ -903,7 +903,8 @@ describe("TaskDetail — comments without a connection", () => {
     const list = spy(vi.spyOn(store, "listComments")).mockImplementation(async () => { if (sent.length) return sent; throw new TypeError("Failed to fetch"); });
     await setup();
     expect(screen.getByText("On my way")).toBeInTheDocument();
-    expect(screen.getByText("Not sent yet")).toBeInTheDocument();
+    expect(screen.getByText("Not sent yet")).toHaveAttribute("aria-hidden", "true");   // (told once, with the name)
+    expect(document.querySelector(".ktd-c-head b")!.textContent).toBe("Me. Not sent yet");
     expect(screen.getByText("Comments, files and history will show here once there's a connection.")).toBeInTheDocument();
     expect(["Reply to Me", "Edit", "Delete"].map((name) => !!screen.queryByRole("button", { name }))).toEqual([false, false, true]);
     // sent: the thread is read again

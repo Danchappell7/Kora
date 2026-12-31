@@ -477,7 +477,7 @@ describe("in the iPhone and Android app", () => {
     const { nav } = await boot("/");
     await act(async () => { fireEvent.click(screen.getByText("sign out")); });
     await waitFor(() => expect(nav.restart).toHaveBeenCalled());
-    expect(asked.filter((a) => a.startsWith("Kanbo.forget"))).toEqual(["Kanbo.forget sb-x-auth-token", "Kanbo.forget sb-x-auth-token-code-verifier", "Kanbo.forget sb-x-auth-token-user"]);
+    expect(asked.filter((a) => a.startsWith("Kanbo.forget"))).toEqual(["Kanbo.forget kanbo-phone", "Kanbo.forget sb-x-auth-token", "Kanbo.forget sb-x-auth-token-code-verifier", "Kanbo.forget sb-x-auth-token-user"]);
   });
 
   it("on the website a code in the address is left to the site", async () => {

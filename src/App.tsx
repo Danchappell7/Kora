@@ -1645,7 +1645,7 @@ export default function App() {
     if (u.searchParams.get("new") === "1") { newTaskAsked.current = true; newTaskFromAddress(); return; } // over whatever is open
     // (these would cover what was asked for; words half written in the phone's New task are still there the next time)
     if (newTaskAsked.current) newTaskAsked.current = false;
-    setQuickAddOpen(false); setCmdOpen(false);
+    setQuickAddOpen(false); setCmdOpen(false); closeSettings();
     const tid = u.searchParams.get("task");
     if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
     const t = (tasksRef.current ?? []).find((x) => x.id === tid);
