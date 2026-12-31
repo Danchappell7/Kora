@@ -216,6 +216,7 @@ select.kce-from:focus-visible { outline: 2px solid var(--accent); outline-offset
 .kce-ai-row > svg { flex: none; color: var(--accent-text); }
 .kce-ai-row .kfield { flex: 1; }
 .kce-ai p { margin: 0; }
+.kce-ai-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 
 /* ---------- connecting ---------- */
 .kce-first { display: grid; justify-items: center; padding: 40px var(--gutter); overflow: auto; }

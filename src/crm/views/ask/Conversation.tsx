@@ -5,7 +5,7 @@
    ============================================================ */
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { AskContext, Id } from "../../../../supabase/functions/_shared/crm/types";
-import { AiMark, Button, EmptyState, IconButton, Vellum } from "../../../components/primitives";
+import { AiFlag, AiMark, Button, EmptyState, IconButton, Vellum } from "../../../components/primitives";
 import { Icon } from "../../../components/primitives/Icon";
 import { useToast } from "../../../components/Toast";
 import { aiOff } from "../../data/backend";
@@ -103,7 +103,7 @@ export function Conversation({ chat, context, onContext, input, narrow, onEscape
             </div>
           ) : (
             <div role="log" aria-label="Your chat with Kanbo" aria-live="polite" aria-relevant="additions">
-              {turns.map((t, i) => <TurnView key={t.id} turn={t} again={i === turns.length - 1 && !busy && ready} chat={chat} onGo={onGo} />)}
+              {turns.map((t, i) => <TurnView key={t.id} turn={t} asked={t.role === "user" ? undefined : turns[i - 1]?.text} again={i === turns.length - 1 && !busy && ready} chat={chat} onGo={onGo} />)}
               {waiting && <div className="kcg-ask-a kcg-ask-fail"><p>This wasn’t answered.</p>{ready && <Button size="sm" variant="ghost" icon="refresh" onClick={chat.retry}>Ask it now</Button>}</div>}
             </div>
           )}
@@ -161,7 +161,7 @@ function Sources({ from }: { from: WebSource[] }) {
   );
 }
 
-const TurnView = memo(function TurnView({ turn: t, again: mayAgain, chat, onGo }: { turn: Turn; /** the last one, and nothing's on its way */ again: boolean; chat: Chat; onGo?(): void }) {
+const TurnView = memo(function TurnView({ turn: t, asked, again: mayAgain, chat, onGo }: { turn: Turn; /** the question this answers */ asked?: string; /** the last one, and nothing's on its way */ again: boolean; chat: Chat; onGo?(): void }) {
   const crm = useCrm();
   const overlays = useOverlays();
   const toast = useToast();
@@ -181,13 +181,13 @@ const TurnView = memo(function TurnView({ turn: t, again: mayAgain, chat, onGo }
   return (
     <div className="kcg-ask-a" id={`kcg-${t.id}`}>
       <span className="kcg-ask-sr">Kanbo answered: </span>
-      <Vellum>
+      <Vellum flag={false}>
         <div className="kcg-md"><Markdown text={t.text} record={(id) => (records.includes(id) || crm.peek(id) ? <RecordChip id={id} onOpen={open} /> : null)} thing={thing} /></div>
         {rest.length > 0 && <div className="kcg-ask-chips kcg-ask-recs" role="group" aria-label="Records in this answer">{rest.map((id) => <RecordChip key={id} id={id} onOpen={open} />)}</div>}
         {!!t.sources?.length && <Sources from={t.sources} />}
       </Vellum>
       {t.actions?.map((a, i) => <ActionCard key={i} action={a.action} state={a.state} madeId={a.madeId} onChange={(p) => chat.setAction(t.id, i, p)} />)}
-      <div className="kcg-ask-tools"><Button size="sm" variant="ghost" icon={copied ? "check" : "copy"} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>{again}</div>
+      <div className="kcg-ask-tools"><Button size="sm" variant="ghost" icon={copied ? "check" : "copy"} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>{again}<AiFlag text={asked ? `Question: ${asked}\n\nAnswer: ${t.text}` : t.text} /></div>
     </div>
   );
 });

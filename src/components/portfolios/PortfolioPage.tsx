@@ -17,7 +17,7 @@
    aren't switched on yet.
    ============================================================ */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AiMark, Avatar, AvatarStack, Button, DateChip, EmptyState, Icon, IconButton, Pill, ProjectCover, ProjectTile, Provenance, Segmented } from "../primitives";
+import { AiMark, Avatar, AvatarStack, Button, DateChip, EmptyState, Icon, IconButton, Pill, ProjectCover, ProjectTile, Segmented, VellumFoot } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { getMember, KANBO_TODAY, todayISO, WORKSPACES } from "../../data/data";
 import { accessOn, visibilityOf } from "../../lib/projectAccess";
@@ -136,7 +136,7 @@ function PortfolioUpdates({ pf, rows: allRows, tasks, statusUpdates, me, canWrit
               <textarea className={source === "ai" ? undefined : "kpj-field"} rows={4} value={text} aria-label="Portfolio update" placeholder={drafting ? "Kanbo is drafting…" : "How is the portfolio going?"}
                 aria-busy={drafting || undefined} onChange={(e) => { setText(e.target.value); }} style={{ width: "100%" }}
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void post(); } }} />
-              {source === "ai" && <Provenance summary={`from ${plural(rows.length, "project")}' latest updates`} details={rows.map((r) => `${r.p.name}: ${r.status.label}`)} />}
+              {source === "ai" && <VellumFoot provenance={{ summary: `from ${plural(rows.length, "project")}' latest updates`, details: rows.map((r) => `${r.p.name}: ${r.status.label}`) }} />}
             </div>
             {source === "template" && <p className="kpj-composer-note">{note ?? "Kanbo drafted this on this device from the projects' latest updates."} {isOwner ? "Edit it, then post it for your followers." : "Edit it before you post."}</p>}
             {leftOut > 0 && <p className="kpj-composer-note" title="Everyone here reads a portfolio update, so Kanbo leaves out projects not everyone can see.">Leaves out {plural(leftOut, "private project")}.</p>}

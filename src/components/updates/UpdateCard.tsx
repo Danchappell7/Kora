@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar, Button, DateChip, Icon, IconButton, Pill, Segmented } from "../primitives";
 import { Popover } from "../primitives/Popover";
-import { getMember, KANBO_TODAY, timeAgo } from "../../data/data";
+import { getMember, getProject, KANBO_TODAY, timeAgo } from "../../data/data";
 import type { StatusKind, StatusUpdate, UpdateComment, UpdateSections } from "../../data/types";
 import { fmtShortDay, updateAuthor } from "../../lib/statusDraft";
 import { STATUS_TONES, STATUS_WORDS } from "../../lib/honestStatus";
@@ -24,6 +24,8 @@ import {
 import { resolveMentions } from "../taskDetailHelpers";
 import { PLAN_MAX, POP_STYLE, STATUS_OPTIONS, takesPlan } from "../project/StatusComposer";
 import { UpdatePlanNote } from "./UpdateDay";
+import { askReport, useSafety } from "../../lib/safety";
+import { Folded } from "../safety/Folded";
 import "../project/projects.css";
 import "./conversation.css";
 import "./updates.css";
@@ -137,11 +139,12 @@ function UpdateEditor({ update, people, onSave, onCancel }: {
 }
 
 /** One reply: who, when ("edited"), the words; yours to edit or delete, a lead's to remove. */
-function Reply({ c, me, lead, onError }: { c: UpdateComment; me: string; lead: boolean; onError: (m: string) => void }) {
+function Reply({ c, me, lead, workspaceId, onError }: { c: UpdateComment; me: string; lead: boolean; workspaceId: string | null; onError: (m: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(c.body);
   const mine = !!me && c.authorId === me;
   const known = c.authorId ? getMember(c.authorId) : undefined;
+  const safe = useSafety();
   const save = () => editUpdateComment(c, text).then(() => setEditing(false), (e: Error) => onError(e.message));
   const remove = () => {
     if (!window.confirm(mine ? "Delete your reply? This can't be undone." : `Remove ${firstName(c.authorName)}'s reply? This can't be undone.`)) return;
@@ -155,10 +158,11 @@ function Reply({ c, me, lead, onError }: { c: UpdateComment; me: string; lead: b
           <b>{mine ? "You" : c.authorName}</b>
           <span title={new Date(c.createdAt).toLocaleString("en-GB")}>{timeAgo(c.createdAt)}</span>
           {c.editedAt && <span className="kuc-edited" title={`Edited ${new Date(c.editedAt).toLocaleString("en-GB")}`}>· edited</span>}
-          {!editing && (mine || lead) && (
+          {!editing && (mine || lead || safe.on) && (
             <span className="kuc-c-acts">
               {mine && <Button variant="ghost" size="sm" onClick={() => { setText(c.body); setEditing(true); }}>Edit</Button>}
-              <Button variant="ghost" size="sm" onClick={remove} aria-label={mine ? "Delete your reply" : `Remove ${c.authorName}'s reply`}>{mine ? "Delete" : "Remove"}</Button>
+              {!mine && safe.on && <Button variant="ghost" size="sm" aria-label={`Report ${c.authorName}'s reply`} onClick={() => askReport({ type: "update_comment", id: c.id, workspaceId, text: c.body, userId: c.authorId, name: c.authorName })}>Report</Button>}
+              {(mine || lead) && <Button variant="ghost" size="sm" onClick={remove} aria-label={mine ? "Delete your reply" : `Remove ${c.authorName}'s reply`}>{mine ? "Delete" : "Remove"}</Button>}
             </span>
           )}
         </div>
@@ -172,7 +176,7 @@ function Reply({ c, me, lead, onError }: { c: UpdateComment; me: string; lead: b
               <Button variant="primary" size="sm" onClick={() => void save()} disabled={!text.trim()}>Save</Button>
             </div>
           </div>
-        ) : <p className="kuc-c-body">{c.body}</p>}
+        ) : <Folded by={c.authorId} what="Reply"><p className="kuc-c-body">{c.body}</p></Folded>}
       </div>
     </li>
   );
@@ -224,6 +228,7 @@ export function UpdateCard({ update, me, canWrite, canReply = true, lead, thread
   const mine = !!me && update.authorId === me;
   const canEdit = mine && canWrite && !!onEdit;
   const canDelete = !!onDelete && ((mine && canWrite) || lead);
+  const canReport = useSafety().on && !mine, workspaceId = update.workspaceId ?? getProject(update.projectId)?.workspaceId ?? null;
   const replies = thread.comments;
   const seen = thread.seenBy.filter((id) => id !== update.authorId);
   const reactions = UPDATE_REACTIONS.filter((e) => (thread.reactions[e] ?? []).length > 0);
@@ -255,10 +260,10 @@ export function UpdateCard({ update, me, canWrite, canReply = true, lead, thread
         )}
         <span className="kpj-mono" title={new Date(update.createdAt).toLocaleString("en-GB")}>{fmtShortDay(update.createdAt, KANBO_TODAY)}</span>
         {update.editedAt && <span className="kuc-edited" title={`Edited ${new Date(update.editedAt).toLocaleString("en-GB")}`}>· edited</span>}
-        {(actions || canEdit || canDelete) && (
+        {(actions || canEdit || canDelete || canReport) && (
           <span className="kuc-more">
             {actions}
-            {(canEdit || canDelete) && !editing && (
+            {(canEdit || canDelete || canReport) && !editing && (
               <IconButton ref={moreRef} icon="more" size="sm" label="Update actions" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} />
             )}
           </span>
@@ -268,6 +273,11 @@ export function UpdateCard({ update, me, canWrite, canReply = true, lead, thread
           {canEdit && (
             <button type="button" role="menuitem" className="kpj-menu-item" onClick={() => { setMenuOpen(false); setEditing(true); }}>
               <Icon name="notes" size={16} sw={1.75} />Edit update
+            </button>
+          )}
+          {canReport && (
+            <button type="button" role="menuitem" className="kpj-menu-item" onClick={() => { setMenuOpen(false); askReport({ type: "update", id: update.id, workspaceId, text: update.summary, userId: update.authorId, name: by ?? undefined }); }}>
+              <Icon name="flag" size={16} sw={1.75} />Report update
             </button>
           )}
           {canDelete && (
@@ -329,7 +339,7 @@ export function UpdateCard({ update, me, canWrite, canReply = true, lead, thread
         <div className="kuc-thread">
           {replies.length > 0 && (
             <ol style={{ display: "contents", listStyle: "none" }} aria-label="Replies">
-              {replies.map((c) => <Reply key={c.id} c={c} me={me} lead={lead} onError={setErr} />)}
+              {replies.map((c) => <Reply key={c.id} c={c} me={me} lead={lead} workspaceId={workspaceId} onError={setErr} />)}
             </ol>
           )}
           {me && canReply && (

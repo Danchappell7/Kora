@@ -13,22 +13,31 @@
    session is restored, and while either one's code arrives, the app's
    loading silhouette shows, as it always has.
    ============================================================ */
-import { Suspense, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./lib/beforeLeaving"; // (before anything here listens for Back)
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { FullLoader } from "./components/FullLoader";
-import { AdminApp, App, AREA_EVENT, crmArea, isCrmPath, OAuthConsentPage, PublicSite, UpdatePasswordScreen } from "./entryChunks";
+import { AdminApp, App, AREA_EVENT, crmArea, isCrmPath, OAuthConsentPage, PublicSite, SafetyWindow, UpdatePasswordScreen } from "./entryChunks";
 import { forgetOAuthRequest, isOAuthAuthorizePath, takeOAuthRequest } from "./lib/oauthRequest";
 import { rememberSlackLink, slackLinkTokenFromUrl } from "./lib/slackLinkToken";
 import { emailConfirmTokenFromUrl, rememberEmailConfirm } from "./lib/emailInKanbo";
 import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
+import { loadSafety, useSafetyAsk } from "./lib/safety";
 
 export default function Root({ admin = false }: { admin?: boolean }) {
   return (
     <AuthProvider>
-      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <Gate />}
+      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <><Gate /><Safety /></>}
     </AuthProvider>
   );
+}
+
+/** Report and Block (0064), over whichever area is open: who this person has blocked, and the window for either. */
+function Safety() {
+  const { user } = useAuth(), uid = user?.id ?? null, ask = useSafetyAsk(), used = useRef(false);
+  useEffect(() => { void loadSafety(uid); }, [uid]);
+  if (ask) used.current = true;
+  return used.current ? <Suspense fallback={null}><SafetyWindow ask={ask} /></Suspense> : null;
 }
 
 /** Kanbo or its CRM, by the address: Back and Forward cross between them too. */

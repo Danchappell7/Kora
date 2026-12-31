@@ -20,6 +20,7 @@ drop function if exists public.workspace_report_done(uuid, boolean);
 drop function if exists public.admin_reports();
 drop function if exists public.admin_report_done(uuid, boolean);
 drop function if exists public.agree_to(text, text);
+drop function if exists public.rb_there(text, uuid);
 drop function if exists public.rb_tell(uuid);
 drop function if exists public.rb_mail(uuid, uuid, text, text[], text, text);
 drop table if exists public.content_reports;

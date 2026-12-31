@@ -67,6 +67,7 @@ const KIND_META: Record<ActivityKind, { icon: IconName; verb: string }> = {
   email_reply_held: { icon: "mail", verb: "" },
   email_failed:     { icon: "alert", verb: "" },
   email_dropped:    { icon: "mail", verb: "" },
+  report:           { icon: "flag", verb: "" },                     // 0064: "A comment was reported"
 };
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -346,6 +347,8 @@ export interface InboxViewProps {
   onOpenUpdate?: (a: Activity) => void;
   /** 0056: a meeting's recap (no task) opens the recap */
   onOpenMeeting?: (a: Activity) => void;
+  /** 0064: something reported opens Settings › Reports */
+  onOpenReport?: (a: Activity) => void;
   /** 0048 thread snoozes (notification_snoozes, your own rows). Absent: the Inbox reads
    *  and writes them itself through lib/notifyPrefs (demo: in memory). Pass App's copy
    *  with onSnooze / onUnsnooze to share it. */
@@ -366,7 +369,7 @@ export interface InboxViewProps {
 export function InboxView({
   activity, tasks, onOpen, onArchive, onClearAll,
   currentUserId, members, onReply, canComment, onAcceptToday, onSchedule, onComplete, readOnly, archived, onUnarchive,
-  loading, loadError, onRetry, onNewCount, onOpenIntegration, approvals, onOpenDoc, onOpenUpdate, onOpenMeeting,
+  loading, loadError, onRetry, onNewCount, onOpenIntegration, approvals, onOpenDoc, onOpenUpdate, onOpenMeeting, onOpenReport,
   snoozes: snoozesProp, onSnooze, onUnsnooze, notifyPrefs, onOpenNotificationSettings, onOpenEmailSettings,
 }: InboxViewProps) {
   const emailShown = emailOn(useEmailGate());
@@ -654,6 +657,12 @@ export function InboxView({
       onOpenMeeting(a);
       return;
     }
+    if (a.kind === "report") {
+      if (!onOpenReport) return;
+      forget(row.items);
+      onOpenReport(a);
+      return;
+    }
     if (a.kind === "email_dropped" && !a.taskId) {
       if (!onOpenEmailSettings || !emailShown) return;
       forget(row.items);
@@ -933,11 +942,11 @@ export function InboxView({
     // 0060: an email to Kanbo that wasn't added has no task (it's a note, never "gone")
     const emailNote = a.kind === "email_dropped" && !a.taskId;
     const openable = !!task || (integ && !!onOpenIntegration) || (!!docRoute && !!onOpenDoc) || (isUpdate && !!onOpenUpdate && !!updateItemRoute(a))
-      || (isMeeting && !!onOpenMeeting && !!a.meta?.meetingId) || (emailNote && !!onOpenEmailSettings && emailShown);
+      || (isMeeting && !!onOpenMeeting && !!a.meta?.meetingId) || (a.kind === "report" && !!onOpenReport) || (emailNote && !!onOpenEmailSettings && emailShown);
     const apv = a.kind === "approval" ? approvalInboxLine(a) : null;
     const kudosNote = a.kind === "kudos" && !b ? (a.meta?.note?.trim() || null) : null;
     const excerpt = b ? null : kudosNote ? `“${kudosNote}”` : apv?.quote ? `“${apv.quote}”`
-      : !actor && !via && a.detail && (a.kind === "comment" || a.kind === "status" || integ)
+      : !actor && !via && a.detail && (a.kind === "comment" || a.kind === "status" || a.kind === "report" || integ)
       ? (a.kind === "comment" ? `“${a.detail}”` : a.detail) : null;
     const docProj = docRoute ? getProject(docRoute.projectId) : isUpdate && a.meta?.projectId ? getProject(a.meta.projectId) : undefined;
     // the row's description: where it's from, its marks, its date (when it has
@@ -1018,6 +1027,8 @@ export function InboxView({
         ? <><strong>{actor}</strong> {updateVerb(a)} <strong>{a.taskTitle || "a project"}</strong></>
         : isMeeting
         ? <><strong>{actor}</strong> {ACTOR_VERB.meeting} <strong>{a.taskTitle || "a meeting"}</strong></>
+        : a.kind === "report"
+        ? <><strong>{a.taskTitle || "Something"}</strong> was reported</>
         : isEmailKind(a.kind)
         ? emailSay(a)
         : a.kind === "kudos" && actor
@@ -1118,6 +1129,7 @@ export function InboxView({
     if (task) items.push({ key: "open", icon: "arrowUpRight", label: "Open task", kbd: "↵", fn: () => openRow(row) });
     else if (a.kind === "doc_mention" && onOpenDoc && docMentionRoute(a)) items.push({ key: "open", icon: "arrowUpRight", label: "Open doc", kbd: "↵", fn: () => openRow(row) });
     else if (a.kind === "meeting" && onOpenMeeting && a.meta?.meetingId) items.push({ key: "open", icon: "arrowUpRight", label: "Open recap", kbd: "↵", fn: () => openRow(row) });
+    else if (a.kind === "report" && onOpenReport) items.push({ key: "open", icon: "arrowUpRight", label: "Open the report", kbd: "↵", fn: () => openRow(row) });
     if (row.bundle) {
       const open = expanded.has(row.id);
       items.push({ key: "expand", icon: open ? "chevronDown" : "chevronRight", label: open ? "Hide the updates" : `Show all ${row.bundle.items.length}`, kbd: open ? "←" : "→", fn: () => toggleExpand(row.id) });

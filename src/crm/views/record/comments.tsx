@@ -17,6 +17,8 @@ import { plural } from "./dates";
 import { canRead, listNames } from "./notes";
 import { mentionAt } from "./quickAdd";
 import { useToast } from "../../../components/Toast";
+import { Folded } from "../../../components/safety/Folded";
+import { useReport } from "../../shell/useReport";
 
 const QUICK = ["👍", "🎉", "❤️", "👀"];
 const draftKey = (me: Id, slot: string) => `kanbo-crm-comment:${me}:${slot}`;
@@ -155,11 +157,13 @@ function One({ c, on, reply, found, canWrite, onEdit, onDelete, onReact, onReply
   const [emoji, setEmoji] = useState(false);
   const more = useRef<HTMLButtonElement>(null), add = useRef<HTMLButtonElement>(null);
   const mine = c.createdBy === crm.me.id;
+  const report = useReport();
   const reactions = Object.entries(c.reactions).filter(([, ids]) => ids.length);
   const items = [
     ...(mine ? [{ id: "edit", label: "Edit", icon: "pen", onSelect: () => setEditing(c.body) }] : []),
     { id: "copy", label: "Copy the words", icon: "copy", onSelect: () => { void navigator.clipboard?.writeText(c.body); } },
-    ...(mine || crm.isAdmin ? [{ id: "delete", label: "Delete", icon: "trash", danger: true, divider: true, onSelect: onDelete }] : []),
+    ...(report && !mine ? [{ id: "report", label: "Report", icon: "flag", divider: true, onSelect: () => report("crm_comment", c.id, { by: c.createdBy, text: c.body }) }] : []),
+    ...(mine || crm.isAdmin ? [{ id: "delete", label: "Delete", icon: "trash", danger: true, divider: mine || !report, onSelect: onDelete }] : []),
   ];
   return (
     <div className="kcr-comment" data-reply={reply || undefined} data-focus={found || undefined} id={`comment-${c.id}`}>
@@ -183,7 +187,7 @@ function One({ c, on, reply, found, canWrite, onEdit, onDelete, onReact, onReply
           // not saved: the box comes back with the words still in it
           return b === c.body ? Promise.resolve(c) : onEdit(b, m).then((ok) => { if (ok === undefined) setEditing(b); return ok; });
         }} />
-        : <CommentText body={c.body} mentions={c.mentions} />}
+        : <Folded by={c.createdBy} what="Comment"><CommentText body={c.body} mentions={c.mentions} /></Folded>}
       {on && <p className="kcr-when kcr-comment-on">In {on}</p>}
       {reactions.length > 0 && (
         <div className="kcr-reactions">

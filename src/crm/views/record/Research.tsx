@@ -6,7 +6,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Attribute, CrmRecord, Id, ResearchReply, Value, Values } from "../../../../supabase/functions/_shared/crm/types";
 import { isEmpty } from "../../../../supabase/functions/_shared/crm/values";
-import { AiMark, Button, EmptyState, Icon, Sheet, Toggle } from "../../../components/primitives";
+import { AiFlag, AiMark, Button, EmptyState, Icon, Sheet, Toggle } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { markdownToBlocks } from "../../../lib/docs";
 import { aiOff } from "../../data/backend";
@@ -119,7 +119,7 @@ export function Research({ record: given, canWrite, onClose }: { record: CrmReco
           <div ref={answer} tabIndex={-1} className="kcr-research-out" aria-label="What was found">
             {!found.length ? <p className="kcr-quiet">Nothing was found that says where it came from, so there's nothing to show. Try a different question.</p> : (
               <>
-                <h3 className="kcr-h"><AiMark size={14} /> {reply.asked || "What's known"}</h3>
+                <div className="kcr-sum-h"><h3 className="kcr-h"><AiMark size={14} /> {reply.asked || "What's known"}</h3><span className="kcr-grow" /><AiFlag text={`${reply.asked || record.name}\n\n${reply.text}`} /></div>
                 <div className="kcr-research-text"><Markdown text={reply.text} /></div>
                 <section aria-label="Sources"><h4 className="kcr-label">Sources</h4>
                   <ol className="kcr-sources">{found.map((s, i) => <li key={`${s.url}${i}`}><a href={s.url} target="_blank" rel="noopener noreferrer nofollow">{s.title || siteOf(s.url)}</a><span className="kcr-when">{siteOf(s.url)}</span></li>)}</ol></section>

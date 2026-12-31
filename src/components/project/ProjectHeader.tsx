@@ -30,6 +30,7 @@ import { UpdateCard, type UpdateEditPatch } from "../updates/UpdateCard";
 import { markUpdatesSeen, useUpdateConversation, threadOf } from "../../lib/updateConversation";
 import { PeopleAccess, accessSummary, type PeopleAccessProps } from "./PeopleAccess";
 import { accessOn, canManagePeople, memberRole, roleOf, visibilityOf, VISIBILITY_LABEL } from "../../lib/projectAccess";
+import { askReport, useSafety } from "../../lib/safety";
 import "./projects.css";
 
 export type { AiStatus, PostStatus } from "./StatusComposer";
@@ -213,12 +214,14 @@ export function ProjectActions({ project, tasks, statusUpdates, canManage, readO
     c.startFresh();
   };
   const run = (fn: () => void) => () => { setMenuOpen(false); fn(); };
+  const safe = useSafety();
   const items: MenuItem[] = [
     ...(!readOnly && onPlanTasks ? [{ id: "plan", label: "Add tasks with Kanbo", icon: "kanbo" as IconName, run: run(onPlanTasks) }] : []),
     ...(!readOnly && onEditIdentity ? [{ id: "identity", label: "Edit identity", icon: "palette" as IconName, run: run(() => setIdentityOpen(true)) }] : []),
     { id: "about", label: "Details", icon: "notes", run: run(() => onTab("about")) },
     ...(!readOnly ? [{ id: "rules", label: "Rules", icon: "zap" as IconName, run: run(() => onTab("rules")) }] : []),
     { id: "requests", label: "Requests", icon: "inbox", run: run(() => onTab("requests")) },
+    ...(safe.on ? [{ id: "flag", label: "Report project", icon: "flag" as IconName, run: run(() => askReport({ type: "project", id: project.id, text: [project.name, project.description].filter(Boolean).join("\n\n"), workspaceId: project.workspaceId ?? null })) }] : []),
     { id: "report", label: "Print report", icon: "arrowUpRight", run: run(() => printProjectReport(project, tasks.filter((t) => t.projectId === project.id && !t.archivedAt))) },
   ];
   if (!readOnly) {

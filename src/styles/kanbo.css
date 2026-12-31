@@ -1128,6 +1128,11 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
   background: var(--vellum-wash);
 }
 
+/* its last line: how it got here, and Report (0064) */
+.kvellum-foot { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.kvellum-foot > .kprov { flex: 1; min-width: 0; }
+.kvellum-flag { margin: 6px -10px -8px auto; }
+
 /* ---- EmptyState: art, a title, one line of help, the action inside ---- */
 .kempty { display: flex; flex-direction: column; align-items: center; max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center; }
 .kempty[data-size="sm"] { padding: 24px 16px; }

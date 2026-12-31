@@ -20,6 +20,7 @@ import {
 } from "../../lib/docs";
 import { copyText, useOptionalToast } from "../rituals/shared";
 import { DocEditor, DocSaveIndicator, type DocEditorHandle, type DocMakeTask } from "./DocEditor";
+import { askReport, useSafety } from "../../lib/safety";
 import "../project/projects.css";
 import "./docs.css";
 
@@ -69,6 +70,7 @@ export function DocPage({ project, docId, members, tasks, currentUserId, readOnl
   const [reloadKey, setReloadKey] = useState(0);
   const [leaving, setLeaving] = useState<"checking" | Unsaved | null>(null);
   const [, setTick] = useState(0);
+  const safe = useSafety();
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const editorRef = useRef<DocEditorHandle>(null);
@@ -163,6 +165,10 @@ export function DocPage({ project, docId, members, tasks, currentUserId, readOnl
   };
   const unsaved = leaving && leaving !== "checking" ? leaving : null;
 
+  const reportDoc = () => askReport({
+    type: "doc", id: doc.id, workspaceId: project.workspaceId ?? null, userId: doc.createdBy ?? undefined, name: doc.createdBy ? nameOf(doc.createdBy) : undefined,
+    text: [doc.title || "Untitled", editorRef.current?.markdown() ?? ""].filter(Boolean).join("\n\n").slice(0, 4000),
+  });
   const exportMd = () => {
     const md = editorRef.current?.markdown() ?? "";
     downloadMarkdown(docFileName(editorRef.current?.content().title ?? doc.title), md);
@@ -230,6 +236,9 @@ export function DocPage({ project, docId, members, tasks, currentUserId, readOnl
           <button type="button" className="kmenu-item" onClick={() => { setMenuOpen(false); exportMd(); }}><Icon name="arrowUpRight" size={16} sw={1.75} />Export as Markdown</button>
           <button type="button" className="kmenu-item" onClick={() => { setMenuOpen(false); void copyMd(); }}><Icon name="copy" size={16} sw={1.75} />Copy as Markdown</button>
           <button type="button" className="kmenu-item" onClick={() => { setMenuOpen(false); editorRef.current?.openHistory(); }}><Icon name="clock" size={16} sw={1.75} />Version history</button>
+          {safe.on && (
+            <button type="button" className="kmenu-item" onClick={() => { setMenuOpen(false); reportDoc(); }}><Icon name="flag" size={16} sw={1.75} />Report doc</button>
+          )}
           {manage && <hr className="kmenu-sep" />}
           {manage && (
             <button type="button" className="kmenu-item" disabled={busy === "archive"} onClick={() => { setMenuOpen(false); void setArchived(!archived); }}>

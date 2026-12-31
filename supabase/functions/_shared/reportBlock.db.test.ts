@@ -138,7 +138,7 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
         expect(m.payload.email.html).toContain("Northwind &lt;Studio&gt;"); expect(m.payload.email.html).not.toContain("<Studio>");
         expect(m.payload.email.subject).toContain("Northwind <Studio>");
       }
-      expect(mails.find((m) => m.user_id === who.olive)!.payload.email.text).toContain(`https://www.kanbo.co.uk/?settings=reports&workspace=${ws}`);
+      expect(mails.find((m) => m.user_id === who.olive)!.payload.email.text).toContain(`https://www.kanbo.co.uk/today?settings=reports&ws=${ws}`);
       expect(mails.find((m) => m.user_id === who.boss)!.payload.email.text).toContain("https://www.kanbo.co.uk/admin#reports");
     });
 
@@ -191,7 +191,15 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
         expect(await row(await report("ada", "crm_comment", cc))).toMatchObject({ excerpt: "In the CRM", title: "Harbour & Vale", subject_user: who.tom });
         const n = (await sql("insert into public.crm_notes (workspace_id, record_id, title, text, created_by) values ($1, $2, 'Call', 'What was said', $3) returning id::text as id", ws, rec, who.tom))[0].id;
         expect(await row(await report("ada", "crm_note", n, { reason: "private" }))).toMatchObject({ excerpt: "Call\n\nWhat was said", link: `/crm/notes/${n}` });
-        expect(await refused(report("gus", "crm_comment", cc))).toMatch(/not found/);      // a guest isn't in the CRM
+        const cf = (await sql("insert into public.crm_files (workspace_id, record_id, name, url, created_by) values ($1, $2, 'Price list', 'https://people.example/list', $3) returning id::text as id", ws, rec, who.tom))[0].id;
+        const about = await report("ada", "crm_file", cf);
+        expect(await row(about)).toMatchObject({ excerpt: "Price list\nhttps://people.example/list", title: "Harbour & Vale", subject_user: who.tom });
+        expect((await row(about)).link).toMatch(new RegExp(`^/crm/o/.+/${rec}/files$`));
+        for (const type of ["crm_comment", "crm_file"]) expect(await refused(report("gus", type, type === "crm_file" ? cf : cc))).toMatch(/not found/);      // a guest isn't in the CRM
+        const there = async () => (await as("olive", "select still_there from public.workspace_reports($1) where id = $2", ws, about))[0].still_there;
+        expect(await there()).toBe(true);
+        await sql("delete from public.crm_files where id = $1", cf);
+        expect(await there()).toBe(false);
       }
       expect(await row(await report("ada", "ai_answer", null, { reason: "wrong", text: "The moon is a cheese" }))).toMatchObject({ excerpt: "The moon is a cheese", subject_user: null, workspace_id: ws });
       expect(await refused(report("ada", "other", null))).toMatch(/say what it is/);

@@ -143,7 +143,7 @@ create table if not exists public.content_reports (
 );
 alter table public.content_reports drop constraint if exists content_reports_shape;
 alter table public.content_reports add constraint content_reports_shape check (
-  subject_type in ('person', 'task', 'comment', 'file', 'project', 'doc', 'update', 'update_comment', 'crm_record', 'crm_note', 'crm_comment', 'ai_answer', 'other')
+  subject_type in ('person', 'task', 'comment', 'file', 'project', 'doc', 'update', 'update_comment', 'crm_record', 'crm_note', 'crm_comment', 'crm_file', 'ai_answer', 'other')
   and reason in ('rude', 'sexual', 'threat', 'spam', 'private', 'wrong', 'other')
   and length(excerpt) <= 4000 and length(title) <= 300 and length(subject_name) <= 200 and length(workspace_name) <= 200
   and (note is null or length(note) <= 2000) and (link is null or (link like '/%' and length(link) <= 300)));
@@ -185,7 +185,7 @@ begin
   what := case r.subject_type when 'person' then 'A person' when 'task' then 'A task' when 'comment' then 'A comment' when 'file' then 'A file'
     when 'project' then 'A project' when 'doc' then 'A document' when 'update' then 'A project update' when 'update_comment' then 'A comment on an update'
     when 'crm_record' then 'A record in the CRM' when 'crm_note' then 'A note in the CRM' when 'crm_comment' then 'A comment in the CRM'
-    when 'ai_answer' then 'An AI answer' else 'Something' end;
+    when 'crm_file' then 'A file in the CRM' when 'ai_answer' then 'An AI answer' else 'Something' end;
   why := case r.reason when 'rude' then 'Rude, hateful or bullying' when 'sexual' then 'Sexual or violent' when 'threat' then 'A threat, or someone could get hurt'
     when 'spam' then 'Spam or a scam' when 'private' then 'Shares something private' when 'wrong' then 'Wrong or misleading' else 'Something else' end;
   if r.workspace_id is not null and not r.only_kanbo then
@@ -194,7 +194,7 @@ begin
               where s.x is not null and s.x is distinct from r.reporter_id and s.x is distinct from r.subject_user loop
       insert into public.activity (user_id, task_id, task_title, kind, detail, meta)
       values (u, null, what, 'report', why, jsonb_build_object('report_id', r.id, 'workspace_id', r.workspace_id));
-      perform public.rb_mail(u, r.id, what || ' was reported in ' || r.workspace_name, array['Reason: ' || why, 'Open the report to see what it says, who reported it, and what you can do.'], 'Open the report', '/?settings=reports&workspace=' || r.workspace_id);
+      perform public.rb_mail(u, r.id, what || ' was reported in ' || r.workspace_name, array['Reason: ' || why, 'Open the report to see what it says, who reported it, and what you can do.'], 'Open the report', '/today?settings=reports&ws=' || r.workspace_id);
     end loop;
   end if;
   for u in select p.id from public.profiles p where p.is_admin and not coalesce(p.suspended, false) and p.id is distinct from r.reporter_id loop      -- (a report always reaches somebody)
@@ -252,6 +252,9 @@ begin
     select true, c.workspace_id, c.created_by, c.body, r.name, public.crm_record_path(r.id, 'comments') into ok, ws, whose, says, place, path
       from public.crm_comments c join public.crm_records r on r.id = c.record_id
      where c.id = p_id and public.crm_record_level(r.id) >= 1 and (c.list_id is null or public.crm_list_level(c.list_id) >= 1);
+  elsif p_type = 'crm_file' then
+    select true, f.workspace_id, f.created_by, concat_ws(E'\n', f.name, f.url), r.name, public.crm_record_path(r.id, 'files') into ok, ws, whose, says, place, path
+      from public.crm_files f join public.crm_records r on r.id = f.record_id where f.id = p_id and public.crm_record_level(r.id) >= 1;
   elsif p_type = 'crm_note' then
     select true, n.workspace_id, n.created_by, concat_ws(E'\n\n', nullif(n.title, ''), n.text), coalesce(nullif(n.title, ''), 'A note'), '/crm/notes/' || n.id
       into ok, ws, whose, says, place, path from public.crm_notes n
@@ -287,6 +290,25 @@ begin
   return made;
 end; $$;
 
+-- Internal: is it still where it was? Null when that can't be said. (One question at a time: a table that isn't here is never asked.)
+create or replace function public.rb_there(p_type text, p_id uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_id is null then return null;
+  elsif p_type = 'comment' then return exists (select 1 from public.comments x where x.id = p_id);
+  elsif p_type = 'file' then return exists (select 1 from public.attachments x where x.id = p_id);
+  elsif p_type = 'task' then return exists (select 1 from public.tasks x where x.id = p_id);
+  elsif p_type = 'project' then return exists (select 1 from public.projects x where x.id = p_id);
+  elsif p_type = 'doc' then return exists (select 1 from public.project_docs x where x.id = p_id);
+  elsif p_type = 'update' then return exists (select 1 from public.status_updates x where x.id = p_id);
+  elsif p_type = 'crm_record' then return exists (select 1 from public.crm_records x where x.id = p_id);
+  elsif p_type = 'crm_note' then return exists (select 1 from public.crm_notes x where x.id = p_id);
+  elsif p_type = 'crm_comment' then return exists (select 1 from public.crm_comments x where x.id = p_id);
+  elsif p_type = 'crm_file' then return exists (select 1 from public.crm_files x where x.id = p_id);
+  end if;
+  return null;
+end; $$;
+
 -- What was reported in a workspace: for its owner and admins, open ones first. Not what's about themselves, and not
 -- what the reporter sent to Kanbo only.
 create or replace function public.workspace_reports(p_workspace uuid)
@@ -298,12 +320,7 @@ begin
   return query select r.id, r.created_at, r.subject_type, r.subject_id, r.subject_user, r.subject_name, r.title, r.link, r.excerpt, r.reason, r.note,
       case when r.reporter_id is null then '' else public.kanbo_person_name(r.reporter_id) end, r.team_done_at,
       case when r.team_done_by is null then '' else public.kanbo_person_name(r.team_done_by) end,
-      case r.subject_type when 'comment' then exists (select 1 from public.comments c where c.id = r.subject_id)
-        when 'file' then exists (select 1 from public.attachments a where a.id = r.subject_id)
-        when 'task' then exists (select 1 from public.tasks t where t.id = r.subject_id)
-        when 'project' then exists (select 1 from public.projects p where p.id = r.subject_id)
-        when 'doc' then exists (select 1 from public.project_docs d where d.id = r.subject_id)
-        when 'update' then exists (select 1 from public.status_updates u where u.id = r.subject_id) end
+      public.rb_there(r.subject_type, r.subject_id)
     from public.content_reports r where r.workspace_id = p_workspace and not r.only_kanbo and r.subject_user is distinct from auth.uid()
    order by (r.team_done_at is null) desc, r.created_at desc limit 200;
 end; $$;
@@ -412,7 +429,7 @@ create trigger trg_profile_agreed before insert or update on public.profiles for
 -- ---------- 5. who may call what ----------
 do $grants$ declare f text; begin
   foreach f in array array['public.has_blocked(uuid,uuid)', 'public.rb_comment_by()', 'public.rb_activity_gate()', 'public.rb_queue_gate()', 'public.rb_block_made()',
-    'public.rb_crm_notice_gate()', 'public.rb_mail(uuid,uuid,text,text[],text,text)', 'public.rb_tell(uuid)', 'public.rb_removed_by()', 'public.rb_agreed_guard()'] loop
+    'public.rb_crm_notice_gate()', 'public.rb_mail(uuid,uuid,text,text[],text,text)', 'public.rb_tell(uuid)', 'public.rb_there(text,uuid)', 'public.rb_removed_by()', 'public.rb_agreed_guard()'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
   foreach f in array array['public.report_content(text,uuid,text,text,boolean,uuid,text)', 'public.workspace_reports(uuid)', 'public.workspace_report_done(uuid,boolean)',

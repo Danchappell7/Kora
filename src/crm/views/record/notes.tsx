@@ -24,6 +24,7 @@ import { dayAndTime, snippet } from "./dates";
 import { draftSlot, dropDraft, moveDraft, newSlot, sweepDrafts } from "./noteDrafts";
 import { pictureOf, pictureProblem, toEditor } from "./noteBody";
 import { NoteEditor, NoteLost, type NoteEditorHandle, type NoteSave } from "./NoteEditor";
+import { useReport } from "../../shell/useReport";
 
 /** as many as a list shows at a time */
 const STEP = 80;
@@ -65,6 +66,7 @@ function useLiveCopy(n: CrmNote | null): CrmNote | null {
 
 export function NotePane({ note, recordId, linkedIds, interactionId = null, title = "", onSaved, onDeleted, autoFocus, readOnly, lead, onOpenRecord, onPending }: NotePaneProps) {
   const crm = useCrm();
+  const report = useReport();
   const toast = useToast();
   const confirm = useConfirm();
   const remove = useDeleteWithUndo();
@@ -213,9 +215,10 @@ export function NotePane({ note, recordId, linkedIds, interactionId = null, titl
   };
   const items: MenuItem[] = [
     ...(current ? [{ id: "open", label: "Open on its own page", icon: "arrowUpRight", onSelect: () => go({ page: "notes", id: current.id }) }] : []),
-    { id: "picture", label: "Add a picture", icon: "paperclip", disabled: !meta.recordId, hint: meta.recordId ? undefined : "link a record first", onSelect: () => editor.current?.choosePicture() },
-    { id: "save", label: "Save as a template", icon: "copy", onSelect: () => setNaming(true) },
-    ...(current ? [{ id: "delete", label: "Delete note", icon: "trash", danger: true, divider: true, onSelect: () => {
+    ...(readOnly ? [] : [{ id: "picture", label: "Add a picture", icon: "paperclip", disabled: !meta.recordId, hint: meta.recordId ? undefined : "link a record first", onSelect: () => editor.current?.choosePicture() },
+    { id: "save", label: "Save as a template", icon: "copy", onSelect: () => setNaming(true) }]),
+    ...(current && report && current.createdBy !== crm.me.id ? [{ id: "report", label: "Report note", icon: "flag", divider: true, onSelect: () => report("crm_note", current.id, { by: current.createdBy, text: [noteTitle(current), current.text].filter(Boolean).join("\n\n").slice(0, 4000) }) }] : []),
+    ...(current && !readOnly ? [{ id: "delete", label: "Delete note", icon: "trash", danger: true, divider: true, onSelect: () => {
       onDeleted?.(current.id);
       remove({ id: current.id, message: "Note deleted", left: ["note", current.id], commit: async () => { await crm.backend.deleteNote(current.id); dropDraft(crm.me.id, draftSlot(current.id, null)); }, done: () => poke("notes", linked) });
     } }] : []),
@@ -231,9 +234,9 @@ export function NotePane({ note, recordId, linkedIds, interactionId = null, titl
           <>
             <Button ref={pickRef} size="sm" variant="ghost" icon="notes" iconRight="chevronDown" aria-haspopup="menu" aria-expanded={picking} onClick={() => setPicking(true)}>Templates</Button>
             <Button size="sm" variant="ghost" aria-pressed={meta.pinned} title={meta.pinned ? "It stays at the top of the list" : "Keep it at the top of the list"} onClick={() => void change({ pinned: !meta.pinned })}>{meta.pinned ? "Pinned" : "Pin"}</Button>
-            <IconButton ref={moreRef} icon="more" size="sm" label="More for this note" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(true)} />
           </>
         )}
+        {(!readOnly || items.length > 1) && <IconButton ref={moreRef} icon="more" size="sm" label="More for this note" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(true)} />}
       </header>
       <div className="kcr-note-body">
         <NoteEditor ref={editor} key={editorKey} slot={idRef.current ?? slot} userId={crm.me.id} members={crm.members}

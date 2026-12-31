@@ -36,7 +36,7 @@ import type {
 } from "../data/types";
 import {
   resolveMentions, dependencyCandidates, wouldCreateCycle, activityLine, isTextEntry,
-  canDeleteAttachment, readDraft, writeDraft, stashUnsaved, dropUnsaved, takeUnsaved,
+  attachmentOwnerId, canDeleteAttachment, readDraft, writeDraft, stashUnsaved, dropUnsaved, takeUnsaved,
   consequenceOf, slipNote, dueMoves, eventText, buildTimeline, shortDay, dayLabel, ago, fmtHours, parseHours,
   type MentionCandidate, type UnsavedField, type HistoryEvent,
 } from "./taskDetailHelpers";
@@ -47,6 +47,8 @@ import { demoAwareBoardSettings, demoCoverAttachments } from "./board/boardDemo"
 import { SlackSourceChip } from "./slack/SlackSourceChip";
 import { OffTag } from "./availability/OffChip";
 import { emailOn, useEmailGate } from "../lib/emailInKanbo";
+import { askReport, useSafety } from "../lib/safety";
+import { Folded } from "./safety/Folded";
 
 // 0046: Notion pages on a task, loaded when a task first opens (it renders nothing until it knows there's something to show)
 // (if its code can't be fetched, the task simply shows no Notion section)
@@ -299,7 +301,9 @@ button.ktd-row-title:focus-visible::after { outline: 2px solid var(--accent); ou
 .ktd-thumb { position: relative; aspect-ratio: 1; border-radius: var(--r-md, 8px); overflow: hidden; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); }
 .ktd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ktd-thumb .kibtn { position: absolute; top: 4px; right: 4px; background: var(--surface-raised); box-shadow: var(--e1, var(--shadow)); opacity: 0; }
+.ktd-thumb .ktd-flag:not(:last-child) { right: 36px; }
 .ktd-thumb:hover .kibtn, .ktd-thumb:focus-within .kibtn { opacity: 1; }
+.ktd-del + .ktd-del { margin-left: 0; }
 .ktd-file-link { color: var(--ink); text-decoration: none; }
 .ktd-file-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .ktd-ai-note { margin: 2px 0 6px; font: 500 12px/16px ${UI}; color: var(--ink-3); }
@@ -868,6 +872,8 @@ export interface TaskDetailProps {
   /** ≥ 1280px: the panel sits beside the content (no scrim, no focus trap,
    *  aria-modal false) and the page behind stays usable. Esc still closes. */
   docked?: boolean;
+  /** 0064: an owner or an admin of its workspace, who can take away a comment or a file somebody else added */
+  moderates?: boolean;
   /** "Start 90m focus" (falls back to onFocus) */
   onStartFocus?: (id: string) => void;
   /** the breadcrumb's project: the panel closes and this opens the project */
@@ -955,7 +961,7 @@ export function TaskDetail(props: TaskDetailProps) {
   );
 }
 
-function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, taskId, tasks, tags, activity, members, currentUserId, onClose, onToggle, onPatch, onDelete, onDuplicate, onArchive, onUnarchive, onAddDependency, onRemoveDependency, onToggleSubtask, onAddSubtask, onCreateTag, onDeleteTag, onAddComment, onFocus, onStartFocus, onOpenTask, onOpenProject, projects = [], onToggleFollow, onToggleTaskReaction, onToggleCollaborator, customFields = [], onCreateCustomField, onDeleteCustomField, sections = [], onCreateSection, onConvertComment, readOnly = false, canComment = true, canAttach: canAttachProp, people: canSee, reviewers, canMoveTo, audienceNote, notionClosed = false, ai, onApprovalsChange, onSaveAsTemplate, goalRow, crm, onOpenEmailSettings }: TaskDetailProps & {
+function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, taskId, tasks, tags, activity, members, currentUserId, onClose, onToggle, onPatch, onDelete, onDuplicate, onArchive, onUnarchive, onAddDependency, onRemoveDependency, onToggleSubtask, onAddSubtask, onCreateTag, onDeleteTag, onAddComment, onFocus, onStartFocus, onOpenTask, onOpenProject, projects = [], onToggleFollow, onToggleTaskReaction, onToggleCollaborator, customFields = [], onCreateCustomField, onDeleteCustomField, sections = [], onCreateSection, onConvertComment, readOnly = false, canComment = true, canAttach: canAttachProp, people: canSee, reviewers, canMoveTo, audienceNote, notionClosed = false, moderates = false, ai, onApprovalsChange, onSaveAsTemplate, goalRow, crm, onOpenEmailSettings }: TaskDetailProps & {
   task: Task;
   panelRef: RefObject<HTMLDivElement>;
   liveTasksRef: MutableRefObject<Task[]>;
@@ -1044,6 +1050,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const canAttach = canAttachProp ?? !readOnly;
+  const safe = useSafety();
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -1283,6 +1290,12 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
 
   /* ---------- derived ---------- */
   const proj = projects.find((p) => p.id === task.projectId) ?? getProject(task.projectId);
+  // 0064: Report, on what others wrote in a team's task
+  const teamId = task.workspaceId ?? proj?.workspaceId ?? null;
+  const reportThis = (type: "task" | "comment" | "file", id: string, of: { userId?: string | null; name?: string; text?: string }) =>
+    askReport({ type, id, workspaceId: teamId, ...of });
+  const reportable = (a: Attachment) => safe.on && !!teamId && !ownFile(a);
+  const reportFile = (a: Attachment) => { const by = attachmentOwnerId(a); reportThis("file", a.id, { userId: by, name: getMember(by)?.name, text: a.name }); };
   const dependents = tasks.filter((t) => t.dependencies?.includes(task.id));
   const children = tasks.filter((t) => t.parentId === task.id);
   const parent = task.parentId ? tasks.find((t) => t.id === task.parentId) : undefined;
@@ -1501,7 +1514,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     });
   };
   const removeComment = (c: Comment) => {
-    if (!window.confirm("Delete this comment?")) return;
+    if (!window.confirm(c.authorId === currentUserId ? "Delete this comment?" : `Remove ${c.authorName ? `${c.authorName}'s` : "this"} comment for everyone? This can't be undone.`)) return;
     // on this device only (or sent, with its answer lost, and about to be sent again): the queue lets go of it, and nothing was counted yet
     const here = threadRef.current, waited = c.waiting || store.waitingComments(taskId).some((x) => x.id === c.id);
     if (waited) {
@@ -1510,21 +1523,20 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
       threadRef.current = here; // it went off while the question was up: a comment like any other, and counted by now
     }
     const count = (task.comments || 0) + (waited ? 1 : 0);
-    // drop the comment AND its replies locally, mirroring the DB's parent_id
-    // ON DELETE CASCADE so no orphaned reply lingers in the panel.
-    const removed = thread.filter((x) => x.id === c.id || x.parentId === c.id), removedIds = new Set(removed.map((x) => x.id));
-    removedIds.forEach((id) => removedRef.current.add(id));
-    setThread((t) => t.filter((x) => !removedIds.has(x.id)));
-    if (replyingTo && removedIds.has(replyingTo)) setReplyingTo(null);
-    if (editingComment && removedIds.has(editingComment)) setEditingComment(null);
+    // its replies stay, as comments of their own (0040: parent_id, on delete set null)
+    const replies = new Set(thread.filter((x) => x.parentId === c.id).map((x) => x.id));
+    removedRef.current.add(c.id);
+    setThread((t) => t.filter((x) => x.id !== c.id).map((x) => (x.parentId === c.id ? { ...x, parentId: undefined } : x)));
+    if (replyingTo === c.id) setReplyingTo(null);
+    if (editingComment === c.id) setEditingComment(null);
     // (the task's comment count is the task row's: someone who can only view or comment on it can't write
     // that, and would be told they can't change it after the delete went through; it catches up on reload)
-    if (!readOnly) onPatch(task.id, { comments: Math.max(0, count - removedIds.size) });
+    if (!readOnly) onPatch(task.id, { comments: Math.max(0, count - 1) });
     store.deleteComment(c.id).catch((err) => {
       reportError(err); toast?.error("Couldn't delete the comment.");
-      removedIds.forEach((id) => removedRef.current.delete(id));
+      removedRef.current.delete(c.id);
       if (!readOnly) onPatch(task.id, { comments: count });
-      if (alive.current) setThread((t) => [...t, ...removed.filter((x) => !t.some((y) => y.id === x.id)).map((x) => (x.waiting ? { ...x, waiting: undefined, refused: undefined } : x))]);
+      if (alive.current) setThread((t) => [...t.map((x) => (replies.has(x.id) ? { ...x, parentId: c.id } : x)), ...(t.some((x) => x.id === c.id) ? [] : [c.waiting ? { ...c, waiting: undefined, refused: undefined } : c])]);
     });
   };
   const del = () => {
@@ -1566,7 +1578,8 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     setUploading(false);
     if (fileRef.current) fileRef.current.value = "";
   };
-  const canRemoveFile = (a: Attachment) => canAttach && canDeleteAttachment(a, currentUserId, !store.configured);
+  const ownFile = (a: Attachment) => canDeleteAttachment(a, currentUserId, !store.configured);
+  const canRemoveFile = (a: Attachment) => (canAttach && ownFile(a)) || (moderates && safe.on);
   const removeFile = async (a: Attachment) => {
     if (!canRemoveFile(a)) return;
     if (!window.confirm(`Delete “${a.name}” from this task? This can't be undone.`)) return;
@@ -1652,6 +1665,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     { id: "template", label: onSaveAsTemplate ? "Save as template…" : "Save as template", icon: "briefcase", run: onSaveAsTemplate ? () => onSaveAsTemplate(task.id) : saveAsTemplate },
     ...(canAttach ? [{ id: "attach", label: "Attach file", icon: "folder" as IconName, run: () => fileRef.current?.click() }] : []),
     ...(onToggleTaskReaction && !readOnly ? [{ id: "react", label: "Add reaction", icon: "message" as IconName, run: () => { setReactsOpen(true); requestAnimationFrame(() => reactsRef.current?.querySelector<HTMLElement>("button")?.focus()); } }] : []),
+    ...(safe.on && teamId ? [{ id: "report", label: "Report task", icon: "flag" as IconName, run: () => reportThis("task", task.id, { text: task.title }) }] : []),
     ...(!readOnly && task.archivedAt && onUnarchive ? [{ id: "unarchive", label: "Unarchive", name: `Unarchive “${task.title}”`, icon: "refresh" as IconName, title: "Unarchive task", sepBefore: true, run: () => { onUnarchive(task.id); onClose(); } }] : []),
     ...(!readOnly && !task.archivedAt && onArchive ? [{ id: "archive", label: "Archive", name: `Archive “${task.title}”`, icon: "archive" as IconName, title: "Archive task", sepBefore: true, run: () => { onArchive(task.id); onClose(); } }] : []),
     ...(!readOnly ? [{ id: "delete", label: "Delete", name: `Delete “${task.title}”`, icon: "trash" as IconName, title: "Delete task", tone: "danger" as const, sepBefore: !(task.archivedAt ? onUnarchive : onArchive), run: del }] : []),
@@ -2272,6 +2286,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                 {images.map((a) => (
                   <div key={a.id} className="ktd-thumb">
                     <a href={a.url} target="_blank" rel="noreferrer" title={a.name}><img src={a.url} alt={a.name} loading="lazy" /></a>
+                    {reportable(a) && <IconButton className="ktd-flag" icon="flag" size="sm" label={`Report ${a.name}`} onClick={() => reportFile(a)} />}
                     {canRemoveFile(a) && <IconButton icon="x" size="sm" tone="danger" label={`Delete ${a.name}`} onClick={() => removeFile(a)} />}
                   </div>
                 ))}
@@ -2282,6 +2297,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                 <Icon name="folder" size={16} sw={1.75} className="ktd-quiet" />
                 <a href={a.url} target="_blank" rel="noreferrer" className="ktd-row-title ktd-file-link" title={a.name}>{a.name}</a>
                 <span className="ktd-row-meta">{fmtBytes(a.size)}</span>
+                {reportable(a) && <IconButton className="ktd-del" icon="flag" size="sm" label={`Report ${a.name}`} onClick={() => reportFile(a)} />}
                 {canRemoveFile(a) && <IconButton className="ktd-del" icon="x" size="sm" tone="danger" label={`Delete ${a.name}`} onClick={() => removeFile(a)} />}
               </div>
             ))}
@@ -2353,6 +2369,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                     <Avatar id={c.authorId} size={item.depth ? 20 : 24} />
                     <div style={{ minWidth: 0 }}>
                       <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" title={c.refused ? "Kanbo's server turned it down. It's kept on this device until you delete it" : "It's sent as soon as there's a connection"}><span aria-hidden="true">·</span> {c.refused ? "Couldn't be sent" : "Not sent yet"}</span> : stamp(c.createdAt)}</div>
+                      <Folded by={c.authorId === currentUserId ? null : c.authorId}>
                       {editingComment === c.id ? (
                         <div style={{ marginTop: 4 }}>
                           {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
@@ -2393,6 +2410,12 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                                 <button type="button" className="ktd-act" data-tone="danger" onClick={() => removeComment(c)}>Delete</button>
                               </>
                             )}
+                            {safe.on && teamId && !c.waiting && c.authorId !== currentUserId && (
+                              <>
+                                <button type="button" className="ktd-act" onClick={() => reportThis("comment", c.id, { userId: c.authorId, name: c.authorName, text: c.body })} aria-label={`Report ${c.authorName ? `${c.authorName}’s` : "this"} comment`}>Report</button>
+                                {moderates && <button type="button" className="ktd-act" data-tone="danger" onClick={() => removeComment(c)} aria-label={`Remove ${c.authorName ? `${c.authorName}’s` : "this"} comment`}>Remove</button>}
+                              </>
+                            )}
                           </span>
                           {reactPickerFor === c.id && (
                             <>
@@ -2402,6 +2425,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                           )}
                         </div>
                       )}
+                      </Folded>
                     </div>
                   </div>
                 );

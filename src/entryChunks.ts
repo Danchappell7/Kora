@@ -23,6 +23,7 @@ export const legalChunk = chunk(() => import("./components/Legal"));
 export const publicFormChunk = chunk(() => import("./public/PublicFormPage"));
 export const unsubscribeChunk = chunk(() => import("./public/UnsubscribePage"));
 export const oauthConsentChunk = chunk(() => import("./components/oauth/OAuthConsentPage"));
+export const safetyChunk = chunk(() => import("./components/safety/SafetyWindow"));
 
 export const Root = lazyComponent(rootChunk, (m) => m.default, "Root");
 export const App = lazyComponent(appChunk, (m) => m.default, "App");
@@ -34,6 +35,8 @@ export const LegalPage = lazyComponent(legalChunk, (m) => m.LegalPage, "LegalPag
 export const PublicFormPage = lazyComponent(publicFormChunk, (m) => m.default, "PublicFormPage");
 export const UnsubscribePage = lazyComponent(unsubscribeChunk, (m) => m.default, "UnsubscribePage");
 export const OAuthConsentPage = lazyComponent(oauthConsentChunk, (m) => m.OAuthConsentPage, "OAuthConsentPage");
+/** Report and Block: over Kanbo and over the CRM */
+export const SafetyWindow = lazyComponent(safetyChunk, (m) => m.SafetyWindow, "SafetyWindow");
 
 /* ---------------- the CRM: its own area, at /crm ---------------- */
 const makeCrm = () => { const c = chunk(() => import("./crm/CrmApp")); return { chunk: c as Chunk, CrmApp: lazyComponent(c, (m) => m.default, "CrmApp") }; };
