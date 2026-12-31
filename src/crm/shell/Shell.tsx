@@ -146,7 +146,7 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
             </ErrorBoundary>
           </main>
           {route.page !== "ask" && !phone && <AskInHeader page={main} />}
-          {phone && inApp && <AppTop page={main} drawer={drawer} onMenu={() => setDrawer(true)} />}
+          {phone && inApp && <AppTop page={main} here={route.page === "notifications"} drawer={drawer} onMenu={() => setDrawer(true)} />}
           <PeekSlot />
           {!phone && <MakeRoom onTight={onTight} />}
         </div>
@@ -214,13 +214,13 @@ function usePageBar(page: RefObject<HTMLElement>, find: (page: Element) => Eleme
 }
 
 /** The app: the menu at the start of a page's top bar, search and notifications at its end. (A page you came into has the way back in the menu's place, and its own things to do.) */
-function AppTop({ page, drawer, onMenu }: { page: RefObject<HTMLElement>; drawer: boolean; onMenu(): void }) {
+function AppTop({ page, here, drawer, onMenu }: { page: RefObject<HTMLElement>; /** on the notifications page: no bell */ here: boolean; drawer: boolean; onMenu(): void }) {
   const ov = useOverlays(), crm = useCrm(), bar = usePageBar(page, aFirstBar);
   return bar ? createPortal(<>
     <IconButton className="kcs-top-menu" icon="menu" label="Open menu" aria-haspopup="dialog" aria-expanded={drawer} onClick={onMenu} />
     <span className="kcs-top-end">
       <IconButton icon="search" label="Search" aria-haspopup="dialog" onClick={ov.openPalette} />
-      <IconButton icon="bell" label="Notifications" badge={crm.unread} onClick={() => go({ page: "notifications" })} />
+      {!here && <IconButton icon="bell" label="Notifications" badge={crm.unread} onClick={() => go({ page: "notifications" })} />}
     </span>
   </>, bar) : null;
 }
