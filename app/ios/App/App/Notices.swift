@@ -176,6 +176,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
 
     /// Kanbo is open again: what's waiting goes, in the order it was pressed. Each stays kept until Kanbo has answered.
     func sendWaiting() {
+        Left.hand(to: Waiting.add)   // (and what was shared into it meanwhile)
         guard !sending, let me = Me.kept else { return }
         sending = true
         func next() {
@@ -194,18 +195,12 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     /// Signed out: nothing here is for the next person.
     func leave() {
         Waiting.keep([])
+        Left.hand { _ in }
         center.removeAllDeliveredNotifications()
         center.removeAllPendingNotificationRequests()
         center.setBadgeCount(0)
         DispatchQueue.main.async { UIApplication.shared.unregisterForRemoteNotifications() }
     }
-}
-
-/// Something pressed: which way it goes, and what to say if it can't.
-struct Wish: Codable {
-    var id = UUID().uuidString
-    var path: String, body: [String: String]
-    let title: String, page: String, user: String
 }
 
 /// What was pressed without a connection. It can hold a reply, so it's a file that's shut until the phone has been unlocked once, and never in a backup.

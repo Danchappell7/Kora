@@ -15,7 +15,7 @@ afterEach(() => { delete w.Capacitor; });
 describe("Settings › Shortcuts on a phone", () => {
   it("an iPhone: says where everything is, and offers no buttons (no app may)", async () => {
     const asked = on("ios"); render(<OnThisPhone />); await settle();
-    for (const words of [/Add a task in Kanbo/, /Control Center, Lock Screen, Action button/, /Add Widget/, /New task, Search and Inbox/]) expect(screen.getByText(words)).toBeInTheDocument();
+    for (const words of [/Add a task in Kanbo/, /Control Center, Lock Screen, Action button/, /Press Share in another app/, /Add Widget/, /New task, Search and Inbox/]) expect(screen.getByText(words)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull(); expect(screen.queryByText("Quick settings")).toBeNull(); expect(asked).not.toHaveBeenCalled();
   });
   it("Android: the phone is asked for the widget and the tile, and says when the tile is there", async () => {

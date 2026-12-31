@@ -2,17 +2,17 @@ import AppIntents
 import Foundation
 import Security
 import WidgetKit
-#if !WIDGETS
+#if !WIDGETS && !SHARE
 import Capacitor
 #endif
 
-/// What Kanbo and its widgets share: who's signed in here, and one question to Kanbo.
+/// What Kanbo, its widgets and its window for sharing have in common: who's signed in here, and one question to Kanbo.
 
 /// Who's signed in on this phone, and its own key: {"key":"kanbo_dk_…","user":"<id>","api":"https://…/functions/v1/device"}, kept by the page.
 struct Me: Decodable {
     let key: String, user: String, api: String
 
-    /// Kanbo has it among its own things. The widgets are a program of their own, and can reach only the copy in this group.
+    /// Kanbo has it among its own things. The widgets, and the window for sharing, are programs of their own, and can reach only the copy in this group.
     private static func place(_ shared: Bool) -> [CFString: Any] {
         let own: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "uk.co.kanbo.app.kept", kSecAttrAccount: shared ? "kanbo-phone-widgets" : "kanbo-phone"]
         return shared ? own.merging([kSecAttrAccessGroup: "group.uk.co.kanbo.app"]) { $1 } : own
@@ -26,7 +26,7 @@ struct Me: Decodable {
         return nil
     }
 
-    /// For the widgets: who's signed in from now on, or nobody.
+    /// For those: who's signed in from now on, or nobody.
     static func share(_ kept: Data?) {
         SecItemDelete(place(true) as CFDictionary)
         if let kept { SecItemAdd(place(true).merging([kSecValueData: kept, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 } as CFDictionary, nil) }
@@ -34,6 +34,7 @@ struct Me: Decodable {
     }
 }
 
+#if !SHARE
 /// "Add a Task" in Control Center, on the Lock Screen and on the Action button: Kanbo comes to the front with its window open.
 struct OpenKanbo: OpenIntent {
     static let title: LocalizedStringResource = "New Task"
@@ -53,6 +54,8 @@ struct OpenKanbo: OpenIntent {
         return .result()
     }
 }
+
+#endif
 
 /// One question to Kanbo, and its answer.
 enum Door {

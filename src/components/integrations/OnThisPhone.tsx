@@ -18,6 +18,7 @@ export function OnThisPhone() {
   }, [iphone]);
   const add = (what: string, press: () => void) => <Button size="sm" variant="secondary" aria-label={`Add ${what}`} onClick={press}>Add</Button>;
   const icon = (name: "plus" | "send" | "message" | "sun" | "sliders" | "kanbo") => <Icon name={name} size={16} />;
+  const share = <SetRow icon={icon("send")} label="Share" desc="Press Share in another app and pick Kanbo. A page’s address goes into the task’s notes." />;
   const held = <SetRow icon={icon("kanbo")} label="Kanbo’s icon" desc="Touch and hold it for New task, Search and Inbox." />;
 
   return (
@@ -34,9 +35,9 @@ export function OnThisPhone() {
             <SetRow icon={icon("sliders")} label="Quick settings" desc={can.tile || tile ? "Swipe down from the top and press “Add a task”, in any app." : "Swipe down from the top twice, press the pencil and drag “Add a task” up."}>
               {tile ? <Pill tone="ok">Added</Pill> : can.tile ? add("“Add a task” to quick settings", () => { phone("Kanbo", "tile").then((a) => setTile(a.added === true), () => {}); }) : null}
             </SetRow>
-            <SetRow icon={icon("send")} label="Share" desc="Press Share in another app and pick Kanbo. A page’s address goes into the task’s notes." />
           </>
         )}
+        {share}
         {held}
       </SetGroup>
       <SetGroup title="Your day at a glance">

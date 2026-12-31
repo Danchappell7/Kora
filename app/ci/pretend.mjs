@@ -121,6 +121,8 @@ const server = createServer(async (q, r) => {
     r.writeHead(200, { "content-type": "text/html" });
     return r.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Pretend Google</title><a href="/auth/v1/callback?code=${code}&to=${encodeURIComponent(p.get("redirect_to") ?? "")}" style="position:fixed;inset:0;display:grid;place-items:center;font:600 24px system-ui;text-decoration:none;color:#232529;background:#fff"><span>Pretend Google<br><small style="font-weight:400">Continue as Ada Park</small></span></a>`);
   }
+  // a page in the phone's browser, to be shared into Kanbo
+  if (at === "/prices") { r.writeHead(200, { "content-type": "text/html" }); return r.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Shop signs, prices</title><body style="font:17px system-ui;margin:24px"><h1>Shop signs</h1><p>Small 60 × 40 cm<p>Medium 90 × 60 cm<p>Large 120 × 80 cm`); }
   if (at === "/auth/v1/callback") {
     const to = url.searchParams.get("to") ?? "";
     say(`pressed; on to ${to}${to.startsWith(APP) ? "" : "  <- NOT the app"}`);

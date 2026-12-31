@@ -164,6 +164,30 @@ final class Touch: XCTestCase {
         let it = ring.label; ring.tap(); sleep(6); photo("in-20-ticked"); say("\(it)  ->  \(part("Reopen ").exists ? part("Reopen ").label : "NOT TICKED")  |  asked: \(asked())")
         if part("Add a task").exists { part("Add a task").tap(); sleep(6); photo("in-20-add"); say("its +  ->  \(app.state == .runningForeground ? "Kanbo opened" : "KANBO DIDN'T OPEN")") }
     }
+    /// A page is shared from the phone's browser, and becomes a task there (Share.swift).
+    func share() {
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        func part(_ words: String, all: Bool = false) -> XCUIElement { safari.descendants(matching: .any).matching(NSPredicate(format: all ? "label == %@" : "label CONTAINS %@", words)).firstMatch }
+        func seen() -> String { safari.descendants(matching: .any).allElementsBoundByIndex.prefix(160).map(\.label).filter { !$0.isEmpty }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.joined(separator: " / ").prefix(600).description }
+        guard let page = URL(string: "http://localhost:9977/prices") else { return }
+        safari.open(page); sleep(8)
+        for word in ["Continue", "Not Now", "Close"] { let it = safari.buttons[word].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(2) } }
+        photo("in-21-safari")
+        // (its button is in the bar, or in the menu behind the bar's own button)
+        func button() -> XCUIElement? { [safari.buttons["ShareButton"].firstMatch, safari.buttons["Share"].firstMatch, part("Share", all: true)].first { $0.exists && $0.isHittable } }
+        if button() == nil { for more in ["MoreMenuButton", "More", "Page Menu"] { let it = safari.buttons[more].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(2); break } } }
+        guard let go = button() else { say("SAFARI HAS NO SHARE BUTTON  ->  \(seen())"); app.activate(); sleep(3); return }
+        go.tap(); sleep(4); photo("in-21-sheet")
+        let ours = part("Kanbo", all: true)
+        for _ in 1...4 where !(ours.exists && ours.isHittable) { let row = safari.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "News", "AirDrop"])).firstMatch; if row.exists { row.swipeLeft() } else { safari.swipeLeft() }; sleep(1) }
+        guard ours.exists else { say("SHARING DOESN'T OFFER KANBO  ->  \(seen())"); app.activate(); sleep(3); return }
+        ours.tap(); sleep(5); photo("in-22-window"); say("shared from Safari  ->  \(seen())")
+        let add = safari.buttons["Add"].firstMatch
+        if add.waitForExistence(timeout: 6) { add.tap(); sleep(1); photo("in-22-added"); sleep(5) } else { say("ITS WINDOW HAS NO “Add”") }
+        say("shared and added  ->  asked: \(asked())")
+        app.activate(); sleep(3)
+    }
+
     /// "Add a Task" and "What's on Today" (Siri.swift), as the phone's own Shortcuts app runs them: Siri, Spotlight and the Action button do the same.
     func shortcuts() {
         let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
@@ -237,6 +261,7 @@ final class Touch: XCTestCase {
         app.swipeUp(); sleep(1); tap("Report Leo Grant’s comment"); tap("Rude, hateful or bullying"); photo("in-11-report"); tap("Send report"); say("a report: \(says("isn't told") ? "it says thank you" : "NO THANK YOU")"); photo("in-11-reported"); tap("=Done"); swipeBack()
         notices()
         shortcuts()
+        share()
         widget()
         app.activate(); sleep(3); if !thing("Open menu").isHittable { tap("Cancel"); sleep(1) }
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
