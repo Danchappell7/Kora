@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act, within, waitFor } from "@testing-librar
 import { TaskDetail, type TaskDetailProps } from "./TaskDetail";
 import { ToastProvider } from "./Toast";
 import { store } from "../data/store";
+import { offlineQueue } from "../lib/offlineQueue";
 import { shortDay, dayLabel } from "./taskDetailHelpers";
 import { dayOffset } from "../data/data";
 import type { Task, WorkspaceMember, Activity, Comment } from "../data/types";
@@ -878,5 +879,64 @@ describe("TaskDetail — Notion pages (0046)", () => {
   it("nothing for a Personal task", async () => {
     await setup({ tasks: [mk({ workspaceId: null as never, projectId: "p-personal" })] });
     expect(screen.queryByRole("region", { name: /Notion/ })).toBeNull();
+  });
+});
+
+describe("TaskDetail — comments without a connection", () => {
+  const spies: { mockRestore: () => void }[] = [];
+  const spy = <T extends { mockRestore: () => void }>(x: T): T => { spies.push(x); return x; };
+  afterEach(() => { spies.splice(0).forEach((x) => x.mockRestore()); });
+  const mine = (over: Partial<Comment> = {}): Comment => ({ id: "c-1", taskId: "t1", authorId: "u1", authorName: "Me", body: "On my way", createdAt: new Date().toISOString(), ...over });
+
+  it("one that waits says so, can only be thrown away, and is a comment like any other once it's sent", async () => {
+    let waiting = [mine({ waiting: true })], sent: Comment[] = [], tell = () => {};
+    spy(vi.spyOn(store, "waitingComments")).mockImplementation(() => waiting);
+    spy(vi.spyOn(offlineQueue, "subscribe")).mockImplementation((fn) => { tell = () => fn(0); return () => {}; });
+    const list = spy(vi.spyOn(store, "listComments")).mockImplementation(async () => { if (sent.length) return sent; throw new TypeError("Failed to fetch"); });
+    await setup();
+    expect(screen.getByText("On my way")).toBeInTheDocument();
+    expect(screen.getByText("Not sent yet")).toBeInTheDocument();
+    expect(screen.getByText("Comments and history will show here once there's a connection.")).toBeInTheDocument();
+    expect(["Reply to Me", "Edit", "Delete"].map((name) => !!screen.queryByRole("button", { name }))).toEqual([false, false, true]);
+    // sent: the thread is read again
+    sent = [mine(), mine({ id: "c-2", authorId: "u2", authorName: "Maya Lin", body: "Great" })]; waiting = [];
+    await act(async () => { tell(); });
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Not sent yet")).toBeNull();
+    expect(screen.queryByText(/once there's a connection/)).toBeNull();
+    expect([screen.getAllByText("On my way").length, screen.getByText("Great").textContent]).toEqual([1, "Great"]);
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+  });
+
+  it("throwing one away takes it out of what's to be sent, and leaves the task's count alone", async () => {
+    spy(vi.spyOn(store, "waitingComments")).mockReturnValue([mine({ waiting: true })]);
+    const drop = spy(vi.spyOn(store, "dropWaitingComment")).mockImplementation(() => {}), del = spy(vi.spyOn(store, "deleteComment"));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { props } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(drop).toHaveBeenCalledWith("c-1");
+    expect(screen.queryByText("On my way")).toBeNull();
+    expect(del).not.toHaveBeenCalled();
+    expect(props.onPatch).not.toHaveBeenCalled();
+  });
+
+  it("a change, a reaction or a deletion that doesn't go through is undone on the screen, with what you typed back in the box", async () => {
+    spy(vi.spyOn(store, "listComments")).mockResolvedValue([mine()]);
+    const off = () => Promise.reject(new TypeError("Failed to fetch"));
+    spy(vi.spyOn(store, "updateComment")).mockImplementation(off);
+    spy(vi.spyOn(store, "deleteComment")).mockImplementation(off);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { props } = await setup({ tasks: [mk({ comments: 1 })] }, { toasts: true });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Edit comment"), { target: { value: "On my way, ten minutes" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
+    expect(screen.getByText("Couldn't change the comment.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Edit comment")).toHaveValue("On my way, ten minutes");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("On my way")).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete" })); });
+    expect(screen.getByText("Couldn't delete the comment.")).toBeInTheDocument();
+    expect(screen.getByText("On my way")).toBeInTheDocument();
+    expect(props.onPatch).toHaveBeenLastCalledWith("t1", { comments: 1 });
   });
 });

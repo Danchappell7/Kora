@@ -2690,8 +2690,9 @@ export default function App() {
     const t = tasksRef.current?.find((x) => x.id === taskId);
     const authorName = getMember(userIdRef.current)?.name || "You";
     try {
-      const c = await store.addComment(taskId, body, userIdRef.current, authorName, mentions, parentId);
-      if (t) {
+      const c = await store.addComment(taskId, body, userIdRef.current, authorName, mentions, parentId, t?.title);
+      // (one that waits for a connection is counted, and the others are told, when it's sent: store.ts)
+      if (t && !c.waiting) {
         const count = (tasksRef.current?.find((x) => x.id === taskId)?.comments ?? t.comments) + 1;
         setTasks((ts) => ts && ts.map((x) => x.id === taskId ? { ...x, comments: count } : x));
         noteWrite(taskId, { comments: count });
@@ -4071,7 +4072,7 @@ export default function App() {
     const t = tasksRef.current?.find((x) => x.id === taskId);
     if (!t?.assigneeId || t.assigneeId === userIdRef.current) return;
     const first = (getMember(t.assigneeId)?.name || "").trim().split(/\s+/)[0] || "there";
-    void addComment(taskId, `@${first} — any update on this?`, [t.assigneeId]).then((c) => { if (c) toastSuccess(`Nudged ${first}`); });
+    void addComment(taskId, `@${first} — any update on this?`, [t.assigneeId]).then((c) => { if (c) toastSuccess(c.waiting ? `${first} is nudged once you're back online` : `Nudged ${first}`); });
   }, [addComment, toastSuccess]);
 
   /* ---- 0048 drops (lib/dnd + lib/dropActions): tasks let go on a project, a person or Today ---- */
@@ -5336,7 +5337,7 @@ export default function App() {
       <main id="main" tabIndex={-1} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", position: "relative", zIndex: 1, outline: "none", ...(isMobile ? { minHeight: "100%" } : {}) }}>
         {(!online || stale) && (
           <Notice tone="neutral" icon="alert">
-            {online ? "Can't reach Kanbo just now." : "You're offline."} {pendingSync > 0 ? `${plural(pendingSync, "change")} ${pendingSync === 1 ? "is" : "are"} saved here and sent when you're back.` : "Changes to tasks are saved here and sent when you're back."}
+            {online ? "Can't reach Kanbo just now." : "You're offline."} {pendingSync > 0 ? `${plural(pendingSync, "change")} ${pendingSync === 1 ? "is" : "are"} saved here and sent when you're back.` : "Changes to tasks and your comments are saved here and sent when you're back."}
           </Notice>
         )}
         {online && !stale && (syncing || pendingSync > 0) && (

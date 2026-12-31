@@ -805,7 +805,7 @@ function applyQueue(tasks: Task[], ops: QueuedMutation[] = offlineQueue.all()): 
   for (const m of ops) {
     if (m.kind === "create") { if (!out.some((t) => t.id === m.task.id || (m.serverId && t.id === m.serverId))) out = [m.task, ...out]; }
     else if (m.kind === "update") out = out.map((t) => t.id === m.taskId ? { ...t, ...m.patch } : t);
-    else out = out.filter((t) => t.id !== m.taskId);
+    else if (m.kind === "delete") out = out.filter((t) => t.id !== m.taskId);
   }
   return out;
 }
@@ -858,7 +858,8 @@ function clearLocalOnSignOut() {
     const stale: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith("kanbo-offline-") && !k.includes(":")) stale.push(k); // snapshot + legacy shared queue
+      // snapshot + legacy shared queue (what's parked under somebody's id is theirs when they're back: auth/localData)
+      if (k && k.startsWith("kanbo-offline-") && !k.startsWith("kanbo-offline-stash-") && !k.includes(":")) stale.push(k);
     }
     stale.forEach((k) => localStorage.removeItem(k));
   } catch { /* storage unavailable */ }
@@ -1606,6 +1607,30 @@ function retryLater() {
   flushBackoff = Math.min(flushBackoff * 2, 60_000);
 }
 
+/** A comment, under the id it was given where it was written: asked twice (its answer was lost), it's there once. */
+async function insertCommentRow(client: SupabaseClient, c: Comment, uid: string): Promise<CommentRow> {
+  const row: Record<string, unknown> = { id: c.id, task_id: c.taskId, user_id: uid, author_name: c.authorName, body: c.body, mentions: c.mentions ?? [] };
+  if (c.parentId) row.parent_id = c.parentId;
+  let { data, error } = await client.from("comments").insert(row).select("*").single();
+  // the comment it answers has gone (or that column isn't there yet): it stands on its own
+  if (error && c.parentId && /parent_id/.test(error.message)) {
+    delete row.parent_id;
+    ({ data, error } = await client.from("comments").insert(row).select("*").single());
+  }
+  if (error?.code === "23505") ({ data, error } = await client.from("comments").select("*").eq("id", c.id).single());
+  if (error) throw error;
+  return data as CommentRow;
+}
+/** One that waited has arrived: what App does at once for any other. The count on the task is kept by whoever comments
+ *  (somebody who may comment but not write the task is refused that, and it stays as it is). */
+async function commentArrived(client: SupabaseClient, m: Extract<QueuedMutation, { kind: "comment" }>): Promise<void> {
+  const { mentions = [] } = m.comment, about = { taskId: m.taskId, taskTitle: m.title };
+  if (mentions.length) void store.notify({ kind: "mention", ...about, recipientIds: mentions });
+  void store.notify({ kind: "comment", ...about });
+  const { data } = await client.from("tasks").select("comments").eq("id", m.taskId).maybeSingle();
+  if (data) await client.from("tasks").update({ comments: ((data as { comments?: number | null }).comments ?? 0) + 1 }).eq("id", m.taskId);
+}
+
 async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<number> {
   // never replay without a session, and only ever the signed-in user's own ops
   let uid: string | undefined;
@@ -1648,6 +1673,9 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
         // landed: the caller's own plan in it follows them now (one parked
         // or discarded instead never gets this far)
         if (offlineQueue.ack(m.id, m.patch)) mirrorLanded(m.taskId, m.patch, uid);
+      } else if (m.kind === "comment") {
+        await insertCommentRow(client, { ...m.comment, taskId: m.taskId }, uid);
+        if (offlineQueue.ack(m.id)) await commentArrived(client, m).catch(() => { /* the comment itself is there */ });
       } else {
         await deleteTaskRow(client, m.taskId);
         noteLanded(m);
@@ -3139,23 +3167,29 @@ export const store = {
     return (data as CommentRow[]).map(rowToComment);
   },
 
-  async addComment(taskId: string, body: string, userId: string, authorName: string, mentions: string[] = [], parentId?: string): Promise<Comment> {
+  /** Comments on this task that wait on this device for a connection. */
+  waitingComments(taskId: string): Comment[] {
+    return offlineQueue.all().flatMap((m) => (m.kind === "comment" && m.taskId === taskId ? [{ ...m.comment, taskId, waiting: true }] : []));
+  },
+  /** One of those is thrown away: it was never sent. */
+  dropWaitingComment(id: string): void {
+    for (const m of offlineQueue.all()) if (m.kind === "comment" && m.comment.id === id) offlineQueue.remove(m.id);
+  },
+
+  /** `title`: the task's, for the notice to the others when it has to wait. One that waits comes back marked so. */
+  async addComment(taskId: string, body: string, userId: string, authorName: string, mentions: string[] = [], parentId?: string, title = ""): Promise<Comment> {
     if (!supabase) {
       const c: Comment = { id: newId(), taskId, authorId: userId, authorName, body, createdAt: new Date().toISOString(), mentions, parentId };
       (demoComments[taskId] ??= []).push(c);
       return c;
     }
+    const c: Comment = { id: uuidv4(), taskId, authorId: userId, authorName, body, createdAt: new Date().toISOString(), mentions, parentId };
+    // no connection, or what was done to its task is itself still waiting: it's sent with the rest (queued before anything is awaited: see queueOwner)
+    const wait = (owner: string): Comment => { offlineQueue.enqueueComment(c, title, owner); if (!isOffline()) scheduleFlush(); return { ...c, waiting: true }; };
+    if (holdBack() || offlineQueue.hasPending(taskId)) return wait(queueOwner() ?? await authUid(userId));
     const uid = await authUid(userId);
-    const insert: Record<string, unknown> = { task_id: taskId, user_id: uid, author_name: authorName, body, mentions };
-    if (parentId) insert.parent_id = parentId;
-    // resilient insert: if parent_id column isn't migrated yet, retry without it
-    let { data, error } = await supabase.from("comments").insert(insert).select("*").single();
-    if (error && parentId && /parent_id/.test(error.message)) {
-      delete insert.parent_id;
-      ({ data, error } = await supabase.from("comments").insert(insert).select("*").single());
-    }
-    if (error) throw error;
-    return rowToComment(data as CommentRow);
+    try { return rowToComment(await insertCommentRow(supabase, c, uid)); }
+    catch (e) { if (isNetworkError(e)) return wait(queueOwner() ?? uid); throw e; } // (it may have arrived: sent again under the same id)
   },
   // per-task change history (status/assignee/due/priority). [] if not installed.
   async listTaskEvents(taskId: string): Promise<TaskEvent[]> {

@@ -793,8 +793,8 @@ export function InboxView({
     const mentionId = a.kind === "mention" && !row.bundle ? memberIdByName(actorOf(a) ?? "", members) : null;
     const mentions = mentionId && mentionId !== currentUserId ? [mentionId] : undefined;
     setReply({ ...r, sending: true, error: undefined });
-    let ok = false;
-    try { ok = (await onReply(t.id, body, mentions)) !== null; } catch { ok = false; }
+    let ok = false, waits = false;
+    try { const c = await onReply(t.id, body, mentions); ok = c !== null; waits = !!(c as { waiting?: boolean } | null | undefined)?.waiting; } catch { ok = false; }
     if (!mounted.current) return;
     if (!ok) {
       setReply((cur) => (cur?.id === r.id ? { ...cur, sending: false, error: "Couldn't send your reply. Try again." } : cur));
@@ -804,7 +804,7 @@ export function InboxView({
     setDrafts((d) => omit(d, [r.id]));
     setReplied((s) => new Set(s).add(r.id));
     forget(row.items);
-    toast?.success("Replied");
+    toast?.success(waits ? "Your reply is sent once you're back online" : "Replied");
     window.setTimeout(() => rowRefs.current.get(r.id)?.focus({ preventScroll: true }), 0);
   };
   const acceptToday = (a: Activity) => {

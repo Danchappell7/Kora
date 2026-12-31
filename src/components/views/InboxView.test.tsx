@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { InboxView } from "./InboxView";
+import { ToastProvider } from "../Toast";
 import type { Activity, Task } from "../../data/types";
 import { presetDate, todayISO } from "../../data/data";
 import { demoSnoozesNow, resetDemoSnoozes } from "../../lib/notifyPrefs";
@@ -408,6 +409,17 @@ describe("InboxView — one-key actions", () => {
     await waitFor(() => expect(onReply).toHaveBeenCalledWith("t1", "On it, sending tonight", ["m-3"]));
     await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
     expect(screen.getByText("Replied")).toBeInTheDocument();
+  });
+
+  it("a reply written without a connection says when it's sent", async () => {
+    render(<ToastProvider><InboxView activity={[act_({ id: "m1", kind: "mention", detail: "Sana Rao" })]} tasks={[task]} onOpen={vi.fn()} onArchive={vi.fn()} onClearAll={vi.fn()}
+      onReply={vi.fn().mockResolvedValue({ id: "c-9", waiting: true })} currentUserId="m-self" /></ToastProvider>);
+    key("j");
+    key("r");
+    const box = screen.getByRole("textbox", { name: "Reply to Sana" });
+    fireEvent.change(box, { target: { value: "On it" } });
+    fireEvent.keyDown(box, { key: "Enter", metaKey: true });
+    expect(await screen.findByText("Your reply is sent once you're back online")).toBeInTheDocument();
   });
 
   it("0058: no Reply on an item whose task you can only view (a viewer can't comment)", () => {

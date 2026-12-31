@@ -89,11 +89,13 @@ function stash(s: Storage | null, owner: string, ops: QueuedMutation[]): void {
   }
 }
 
-function replay(ops: QueuedMutation[]) {
+/** Back into `uid`'s own queue: they were parked under their id. */
+function replay(ops: QueuedMutation[], uid: string) {
   for (const m of ops) {
-    if (m.kind === "create") offlineQueue.enqueueCreate(m.task, m.userId);
-    else if (m.kind === "update") offlineQueue.enqueueUpdate(m.taskId, m.patch);
-    else if (m.kind === "delete") offlineQueue.enqueueDelete(m.taskId);
+    if (m.kind === "create") offlineQueue.enqueueCreate(m.task, uid);
+    else if (m.kind === "update") offlineQueue.enqueueUpdate(m.taskId, m.patch, uid);
+    else if (m.kind === "delete") offlineQueue.enqueueDelete(m.taskId, uid);
+    else if (m.kind === "comment") offlineQueue.enqueueComment({ ...m.comment, taskId: m.taskId }, m.title, uid);
   }
 }
 
@@ -138,7 +140,7 @@ export function claimLocalData(uid: string): boolean {
     const parked = s?.getItem(STASH_PREFIX + uid);
     if (parked) {
       s?.removeItem(STASH_PREFIX + uid);
-      replay(JSON.parse(parked) as QueuedMutation[]);
+      replay(JSON.parse(parked) as QueuedMutation[], uid);
     }
   } catch { /* corrupt stash — nothing to restore */ }
 

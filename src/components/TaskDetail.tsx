@@ -20,7 +20,8 @@ import { useFocusTrap, isEditableTarget } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { TagPicker } from "./TagPicker";
 import { useToast } from "./Toast";
-import { store } from "../data/store";
+import { isNetworkError, store } from "../data/store";
+import { offlineQueue } from "../lib/offlineQueue";
 import { renderRich } from "../lib/richtext";
 import { saveTemplate } from "../lib/templates";
 import { reportError } from "../lib/monitoring";
@@ -310,6 +311,7 @@ button.ktd-row-title:focus-visible::after { outline: 2px solid var(--accent); ou
 .ktd-c[data-depth="1"] { margin-left: 12px; padding-left: 22px; border-left: 2px solid var(--hairline); grid-template-columns: 20px minmax(0, 1fr); }
 .ktd-c-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; font: 500 13px/20px ${UI}; color: var(--ink); }
 .ktd-c-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ktd-wait { flex-shrink: 0; font: 500 12px/20px ${UI}; color: var(--ink-3); }
 .ktd-time { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
 .ktd-c-body { margin-top: 2px; font: 400 14px/22px ${UI}; color: var(--ink); overflow-wrap: anywhere; }
 .ktd-c-body a { color: var(--accent-text, var(--accent)); }
@@ -326,6 +328,7 @@ button.ktd-row-title:focus-visible::after { outline: 2px solid var(--accent); ou
 
 /* composer */
 .ktd-compose { flex-shrink: 0; padding: 12px 16px 16px; border-top: 1px solid var(--hairline); background: var(--bg); }
+.ktd-off { margin: 8px 0 0; font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
 .ktd-audience { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
 .ktd-compose > .ktd-audience:only-child { margin: 0; }
 .ktd[data-mobile="true"] .ktd-compose { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
@@ -1010,7 +1013,8 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   // Escape / ⌘↵ in the description hands focus to its Edit button once the
   // editor has closed, so keyboard users land somewhere sensible
   const refocusDescEdit = useRef(false);
-  const [thread, setThread] = useState<Comment[]>([]);
+  // (yours that still wait for a connection are there at once)
+  const [thread, setThread] = useState<Comment[]>(() => store.waitingComments(taskId));
   const [editingComment, setEditingComment] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
@@ -1052,19 +1056,40 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     if (!descEditing) { const d = task.description ?? ""; setDesc(d); descBase.current = d; }
   }, [task.description, descEditing]);
 
-  // load the comment thread + change history for this task
+  // load the comment thread + change history for this task: as it opens, again when nothing answered (threadOff), and
+  // once a comment that waited for a connection has been sent
+  const [threadOff, setThreadOff] = useState(false);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    if (!threadOff) return;
+    const again = () => setAsked((n) => n + 1);
+    const t = window.setInterval(again, 15_000);
+    window.addEventListener("online", again);
+    return () => { window.clearInterval(t); window.removeEventListener("online", again); };
+  }, [threadOff]);
+  const threadRef = useRef(thread); threadRef.current = thread;
+  useEffect(() => offlineQueue.subscribe(() => {
+    const shown = threadRef.current.filter((c) => c.waiting); if (!shown.length) return;
+    const left = new Set(store.waitingComments(taskId).map((c) => c.id));
+    if (shown.some((c) => !left.has(c.id))) setAsked((n) => n + 1);
+  }), [taskId]);
   useEffect(() => {
     let cancelled = false;
-    // merge, not replace: a live comment may arrive via the realtime channel
-    // before this initial query resolves — keep any such rows not already in cs.
-    store.listComments(taskId).then((cs) => { if (!cancelled) setThread((prev) => { const ids = new Set(cs.map((c) => c.id)); return [...cs, ...prev.filter((p) => !ids.has(p.id))]; }); }).catch(reportError);
+    store.listComments(taskId).then((cs) => {
+      if (cancelled) return;
+      // merge, not replace: a live comment may arrive via the realtime channel
+      // before this query resolves — keep any such rows not already in cs.
+      const got = new Set(cs.map((c) => c.id)), waiting = store.waitingComments(taskId).filter((c) => !got.has(c.id));
+      setThread((prev) => [...cs, ...prev.filter((p) => !p.waiting && !got.has(p.id)), ...waiting]);
+      setThreadOff(false);
+    }).catch((err) => { const off = isNetworkError(err); if (!off) reportError(err); if (!cancelled) setThreadOff(off); });
     // (demo mode keeps its history in the seed)
     store.listTaskEvents(taskId)
       .then((es) => (es.length || store.configured ? es : DEMO_TASK_EVENTS.filter((e) => e.taskId === taskId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))))
       .then((es) => { if (!cancelled) { setEvents(es); setEventsLoaded(true); } })
-      .catch((err) => { reportError(err); if (!cancelled) setEventsLoaded(true); });
+      .catch((err) => { if (!isNetworkError(err)) reportError(err); if (!cancelled) setEventsLoaded(true); });
     return () => { cancelled = true; };
-  }, [taskId]);
+  }, [taskId, asked]);
 
   // attachments — and re-list before their signed links lapse (an hour), and
   // when you come back to the tab, so links keep working and teammates' new
@@ -1120,7 +1145,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   useEffect(() => {
     const here = (c: Comment) => !c.taskId || c.taskId === taskId;
     const unsub = store.subscribeToTaskComments(taskId,
-      (c) => { if (here(c)) setThread((t) => t.some((x) => x.id === c.id) ? t : [...t, c]); },
+      (c) => { if (here(c)) setThread((t) => t.some((x) => x.id === c.id && !x.waiting) ? t : [...t.filter((x) => x.id !== c.id), c]); },
       (c) => { if (here(c)) setThread((t) => t.map((x) => x.id === c.id ? c : x)); });
     return unsub;
   }, [taskId]);
@@ -1438,7 +1463,10 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     reactions[emoji] = list.includes(currentUserId) ? list.filter((x) => x !== currentUserId) : [...list, currentUserId];
     if (reactions[emoji].length === 0) delete reactions[emoji];
     setThread((t) => t.map((x) => x.id === c.id ? { ...x, reactions } : x));
-    store.toggleReaction(c.id, emoji, currentUserId).catch(reportError);
+    store.toggleReaction(c.id, emoji, currentUserId).catch((err) => {
+      reportError(err); toast?.error("Couldn't save your reaction.");
+      if (alive.current) setThread((t) => t.map((x) => x.id === c.id && x.reactions === reactions ? { ...x, reactions: c.reactions } : x));
+    });
   };
   // leaving a comment edit hands focus back to that comment's Edit button
   // (or parks it on the panel if the comment has gone)
@@ -1455,20 +1483,31 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     endCommentEdit(c.id);
     if (!v || v === c.body) return;
     setThread((t) => t.map((x) => x.id === c.id ? { ...x, body: v } : x));
-    store.updateComment(c.id, v).catch(reportError);
+    store.updateComment(c.id, v).catch((err) => {
+      reportError(err); toast?.error("Couldn't change the comment.");
+      if (!alive.current) return;
+      // as it was, with what you typed back in the box
+      setThread((t) => t.map((x) => x.id === c.id && x.body === v ? { ...x, body: c.body } : x));
+      setEditingComment((open) => { if (open) return open; setEditDraft(v); return c.id; });
+    });
   };
   const removeComment = (c: Comment) => {
     if (!window.confirm("Delete this comment?")) return;
+    if (c.waiting) { setThread((t) => t.filter((x) => x.id !== c.id)); store.dropWaitingComment(c.id); return; }
     // drop the comment AND its replies locally, mirroring the DB's parent_id
     // ON DELETE CASCADE so no orphaned reply lingers in the panel.
-    const removedIds = new Set([c.id, ...thread.filter((x) => x.parentId === c.id).map((x) => x.id)]);
+    const removed = thread.filter((x) => x.id === c.id || x.parentId === c.id), removedIds = new Set(removed.map((x) => x.id));
     setThread((t) => t.filter((x) => !removedIds.has(x.id)));
     if (replyingTo && removedIds.has(replyingTo)) setReplyingTo(null);
     if (editingComment && removedIds.has(editingComment)) setEditingComment(null);
     // (the task's comment count is the task row's: someone who can only view or comment on it can't write
     // that, and would be told they can't change it after the delete went through; it catches up on reload)
     if (!readOnly) onPatch(task.id, { comments: Math.max(0, (task.comments || 0) - removedIds.size) });
-    store.deleteComment(c.id).catch(reportError);
+    store.deleteComment(c.id).catch((err) => {
+      reportError(err); toast?.error("Couldn't delete the comment.");
+      if (!readOnly) onPatch(task.id, { comments: task.comments || 0 });
+      if (alive.current) setThread((t) => [...t, ...removed.filter((x) => !t.some((y) => y.id === x.id))]);
+    });
   };
   const del = () => {
     const n = children.length;
@@ -2264,7 +2303,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
         )}
 
         {/* ================= activity: comments, history and notifications, oldest first ================= */}
-        {timeline.length > 0 && (
+        {(timeline.length > 0 || threadOff) && (
           <section className="ktd-sec" aria-labelledby={`${uid}-activity`}>
             <div className="ksection">
               <h3 className="ksection-title" id={`${uid}-activity`}>Activity{thread.length > 0 && <span className="ksection-count" title="Comments">{thread.length}</span>}</h3>
@@ -2295,7 +2334,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                   <div key={item.id} className="ktd-c" data-depth={item.depth}>
                     <Avatar id={c.authorId} size={item.depth ? 20 : 24} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{stamp(c.createdAt)}</div>
+                      <div className="ktd-c-head"><b>{c.authorName || "You"}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" title="It's sent as soon as there's a connection"><span aria-hidden="true">·</span> Not sent yet</span> : stamp(c.createdAt)}</div>
                       {editingComment === c.id ? (
                         <div style={{ marginTop: 4 }}>
                           {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
@@ -2322,7 +2361,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                             </button>
                           ))}
                           <span className="ktd-c-tools">
-                            {canComment && <>
+                            {canComment && !c.waiting && <>
                             <button type="button" className="ktd-act" onClick={() => { setReplyingTo(c.parentId ?? c.id); commentRef.current?.focus(); }} aria-label={`Reply to ${c.authorName || "comment"}`}>Reply</button>
                             <button type="button" className="ktd-act" onClick={() => setReactPickerFor((v) => v === c.id ? null : c.id)} aria-expanded={reactPickerFor === c.id}
                               aria-label={c.authorName ? `Add reaction to ${c.authorName}’s comment` : "Add reaction to this comment"}>React</button>
@@ -2332,7 +2371,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                             )}
                             {c.authorId === currentUserId && (
                               <>
-                                {canComment && <button type="button" className="ktd-act" data-edit-comment={c.id} onClick={() => { setEditDraft(c.body); setEditingComment(c.id); }}>Edit</button>}
+                                {canComment && !c.waiting && <button type="button" className="ktd-act" data-edit-comment={c.id} onClick={() => { setEditDraft(c.body); setEditingComment(c.id); }}>Edit</button>}
                                 <button type="button" className="ktd-act" data-tone="danger" onClick={() => removeComment(c)}>Delete</button>
                               </>
                             )}
@@ -2350,6 +2389,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                 );
               })}
             </div>
+            {threadOff && <p className="ktd-off">Comments and history will show here once there's a connection.</p>}
           </section>
         )}
       </div>
