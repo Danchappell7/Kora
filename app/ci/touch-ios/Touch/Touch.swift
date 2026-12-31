@@ -17,7 +17,7 @@ final class Touch: XCTestCase {
     }
     /// A button or a link, by the start of its name.
     func thing(_ name: String) -> XCUIElement {
-        let kinds = [XCUIElement.ElementType.button, .link, .menuItem, .textField, .textView, .searchField].map { "elementType == \($0.rawValue)" }.joined(separator: " OR ")
+        let kinds = [XCUIElement.ElementType.button, .popUpButton, .menuButton, .link, .menuItem, .textField, .textView, .searchField].map { "elementType == \($0.rawValue)" }.joined(separator: " OR ")
         return app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND (\(kinds))", name)).firstMatch
     }
     /// What the page says at its top, and whether the keyboard is up.
@@ -92,7 +92,7 @@ final class Touch: XCTestCase {
         tap("CRM"); tap("Search"); if app.keyboards.count > 0 { type("harbour") }; photo("16-search"); swipeBack()
         // half a comment, and the phone closes the app while something else is in front (src/lib/whileAway.ts)
         tap("My tasks"); tap("Finalise Q3 launch"); tap("Add a comment"); if app.keyboards.count > 0 { type("Still writing") }
-        XCUIDevice.shared.press(.home); sleep(3); app.terminate(); sleep(1); app.launch()
+        XCUIDevice.shared.press(.home); sleep(10); app.terminate(); sleep(1); app.launch()
         let comment = thing("Add a comment")
         say("closed by the phone and opened again, on the same task: \(comment.waitForExistence(timeout: 30)), with the words \"\(comment.exists ? comment.value as? String ?? "" : "")\"  ->  \(see())"); sleep(1); photo("19-again")
         swipeBack()

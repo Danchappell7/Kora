@@ -309,6 +309,53 @@ describe("switching accounts on one device", () => {
   });
 });
 
+describe("a sign-in that can't be renewed just now", () => {
+  const KEPT = JSON.stringify({ refresh_token: "r1", access_token: "a1", expires_at: 1, user: { id: "u1", email: "u1@company.com", user_metadata: {} } });
+  const dropped = { name: "AuthRetryableFetchError", status: 0, message: "Failed to fetch" };
+  const keep = () => { localStorage.setItem("sb-test-auth", KEPT); Object.assign(h.auth, { storage: localStorage, storageKey: "sb-test-auth" }); };
+  const signal = (on: boolean) => vi.spyOn(navigator, "onLine", "get").mockReturnValue(on);
+  const { storage, storageKey } = h.auth as { storage?: unknown; storageKey?: unknown };
+  afterEach(() => { Object.assign(h.auth, { storage, storageKey }); vi.restoreAllMocks(); h.auth.getSession.mockImplementation(async () => ({ data: { session: h.state.session } })); });
+
+  it("without a signal, opens at once with who's kept here, though the library is still trying", async () => {
+    keep(); signal(false);
+    h.auth.getSession.mockImplementation(() => new Promise(() => {}));
+    await boot("/");
+    await waitFor(() => expect(text("user")).toBe("u1"));
+  });
+
+  it("with a weak one, after a moment", async () => {
+    keep(); signal(true);
+    h.auth.getSession.mockImplementation(() => new Promise(() => {}));
+    await boot("/");
+    expect(text("user")).toBe("none");
+    await waitFor(() => expect(text("user")).toBe("u1"), { timeout: 3000 });
+  });
+
+  it("stays signed in when the library gives up, and signs out when the server has", async () => {
+    keep(); signal(true);
+    h.auth.getSession.mockImplementation(async () => ({ data: { session: null }, error: dropped }) as never);
+    await boot("/");
+    await waitFor(() => expect(text("user")).toBe("u1"));
+    await emit("INITIAL_SESSION"); // "nobody": what it also says when it couldn't ask
+    expect(text("user")).toBe("u1");
+    await emit("SIGNED_OUT");
+    expect(text("user")).toBe("none");
+  });
+
+  it("doesn't open for a sign-in the server refused, nor on the way in with another one", async () => {
+    keep(); signal(true);
+    h.auth.getSession.mockImplementation(async () => ({ data: { session: null }, error: { name: "AuthApiError", status: 400, message: "Invalid Refresh Token" } }) as never);
+    await boot("/");
+    expect(text("user")).toBe("none");
+    h.auth.getSession.mockImplementation(() => new Promise(() => {}));
+    signal(false);
+    await boot("/#access_token=x&refresh_token=y&token_type=bearer");
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.getAllByTestId("user").map((e) => e.textContent)).toEqual(["none", "none"]);
+  });
+});
+
 describe("password reset", () => {
   it("says to try again in a minute when the email service just refused, instead of failing twice", async () => {
     await boot("/");

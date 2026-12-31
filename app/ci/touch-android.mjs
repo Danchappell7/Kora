@@ -28,10 +28,10 @@ async function attach() {
   }
   throw new Error("couldn't reach the page");
 }
-const ask = (js) => new Promise((done) => {
+const ask = (js, patience = 8000) => new Promise((done) => {
   const mine = ++n; waiting.set(mine, (d) => done(d.result?.result?.value ?? d.result?.exceptionDetails?.exception?.description?.slice(0, 160)));
   ws.send(JSON.stringify({ id: mine, method: "Runtime.evaluate", params: { expression: js, returnByValue: true, awaitPromise: true } }));
-  setTimeout(() => { if (waiting.delete(mine)) done("no answer"); }, 8000);
+  setTimeout(() => { if (waiting.delete(mine)) done("no answer"); }, patience);
 });
 const see = () => ask(`(() => { const on = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
   const over = [...document.querySelectorAll("[role=dialog],[role=alertdialog],[role=menu]")].filter(on).map((e) => e.getAttribute("aria-label") || document.getElementById(e.getAttribute("aria-labelledby") || "")?.innerText || e.getAttribute("role"));
@@ -125,6 +125,6 @@ film.kill("SIGINT"); await nap(2500); try { sh("pkill", "-2", "screenrecord"); }
 try { adb("pull", "/sdcard/kanbo.mp4", `${out}/android-film.mp4`); } catch { say("no film"); }
 // and how long an ordinary start takes, now that the phone has settled and has run it before
 sh("am", "force-stop", id); const t1 = Date.now(); sh("am", "start", "-n", `${id}/.MainActivity`); await attach();
-for (let i = 0; i < 120 && !/^Today/.test(await ask(`document.querySelector("h1")?.innerText ?? ""`)); i++) await nap(100);
+for (let i = 0; i < 120 && !/^Today/.test(await ask(`document.querySelector("h1")?.innerText ?? ""`, 700)); i++) await nap(100);
 say(`a second start: Today after ${((Date.now() - t1) / 1000).toFixed(1)} s`);
 process.exit(0);

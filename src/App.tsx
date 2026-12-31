@@ -6,6 +6,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, lazy, Suspense } from "react";
 import { Icon, GlobalTipStyles, AppBg, Button, IconButton, EmptyState, ProjectLock, Sheet, type TabItem } from "./components/primitives";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { CantOpen } from "./components/CantOpen";
 import { FullLoader } from "./components/FullLoader";
 import { PlaceSkeleton, PanelSkeleton, skeletonFor } from "./components/PlaceSkeleton";
 import { Sidebar } from "./components/Sidebar";
@@ -65,7 +66,7 @@ import { useToast } from "./components/Toast";
 import { reportError } from "./lib/monitoring";
 import { useFocusTimer } from "./hooks/useFocusTimer";
 import { useMediaQuery } from "./hooks/useMediaQuery";
-import { store, keepOnScreen, getStrippedColumns, stampCreator, type InviteGrant, type NewProject, type AppBanner, type Bootstrap, type RealtimeChange, type PortfolioPatch } from "./data/store";
+import { store, isNetworkError, keepOnScreen, getStrippedColumns, stampCreator, type InviteGrant, type NewProject, type AppBanner, type Bootstrap, type RealtimeChange, type PortfolioPatch } from "./data/store";
 import { MemberProjects, type MemberProjectRow } from "./components/project/MemberProjects";
 import { offlineQueue, type DeadLetter } from "./lib/offlineQueue";
 import { DAY_CHANGE_EVENT, subscribeMinute } from "./lib/liveClock";
@@ -345,6 +346,10 @@ export default function App() {
   });
   const onboardCheckedRef = useRef(false);
   const [online, setOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+  /** nothing answers, though there's a connection: what's on the screen is this device's copy, or a while old */
+  const [stale, setStale] = useState(false);
+  /** …and there's no copy to show */
+  const [cantOpen, setCantOpen] = useState(false);
   const [pendingSync, setPendingSync] = useState(0); // queued offline task writes awaiting replay
   const [syncing, setSyncing] = useState(false);
   const [banner, setBanner] = useState<AppBanner | null>(null);
@@ -973,6 +978,7 @@ export default function App() {
       return false;
     }
     appliedSeqRef.current = seq;
+    setStale(!!loaded.copy && navigator.onLine !== false); setCantOpen(false);
     // a reload where some best-effort parts failed keeps what's on screen for those
     // parts. (The first load's parts are already the device's last good copy.)
     const b = initial ? loaded : keepOnScreen(loaded, { projects: projectsRef.current, tags: tagsRef.current, workspaces: workspacesRef.current, members: wsMembersRef.current });
@@ -1002,7 +1008,7 @@ export default function App() {
   useEffect(() => {
     if (auth.configured && !authUserId) {
       // signed out: nothing from the last session may leak into the next one
-      setTasks(null); bootedRef.current = false; onboardCheckedRef.current = false;
+      setTasks(null); setCantOpen(false); setStale(false); bootedRef.current = false; onboardCheckedRef.current = false;
       pendingTasksRef.current = []; createsRef.current.clear(); unsavedRef.current.clear(); setUnsavedIds([]);
       recentWritesRef.current.clear(); spawnedRef.current.clear(); readLocallyRef.current.clear(); archivedHereRef.current.clear();
       // (0048: the Inbox's thread snoozes are kept per person; nothing of this one's stays for the next)
@@ -1015,18 +1021,24 @@ export default function App() {
     // swap optimistic ids too, even when the queue was empty at load
     store.setRemapHandler(onQueuedCreateSaved);
     (async () => {
+      let loaded = false;
       try {
-        const b = await store.bootstrap(auth.user);
+        // (a weak signal: this device's copy goes up meanwhile, and then this is a reload like any other)
+        const b = await store.bootstrap(auth.user, { meanwhile: (copy) => { if (!cancelled && !bootedRef.current) applyBoot(copy, seq, true); } });
         if (cancelled) return;
-        applyBoot(b, seq, true);
+        loaded = true;
+        applyBoot(b, seq, !bootedRef.current);
+        if (b.copy && navigator.onLine !== false) requestReloadRef.current?.(); // nothing answered: keep asking
         flushOffline(); // app reopened online after offline edits — drain the queue
         const feed = await store.listActivity();
         if (!cancelled && seq >= appliedSeqRef.current) setActivity(mergeReadState(feed));
         const subn = await store.getSubscription();
         if (!cancelled) setSubscription(subn);
       } catch (e) {
-        reportError(e, { op: "bootstrap" });
-        if (!cancelled) { setTasks([]); toastError("Couldn't load your workspace. Please refresh."); }
+        if (loaded || !isNetworkError(e)) reportError(e, { op: "bootstrap" });
+        if (cancelled || loaded) return;
+        if (!bootedRef.current) setCantOpen(true);
+        requestReloadRef.current?.(); // keep asking
       }
     })();
     return () => { cancelled = true; store.setRemapHandler(null); };
@@ -1043,17 +1055,28 @@ export default function App() {
     if (!store.configured || !authUserId) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let feedTimer: ReturnType<typeof setTimeout> | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined, misses = 0;
     let firstAt = 0, alive = true, running = false, dirty = false;
     const reload = async () => {
       if (running) { dirty = true; return; }
       running = true;
+      clearTimeout(retry);
       const seq = ++reloadSeqRef.current;
       try {
-        const b = await store.bootstrap(auth.user);
-        if (!alive || !applyBoot(b, seq, false)) return;
+        const b = await store.bootstrap(auth.user, { again: bootedRef.current });
+        misses = 0;
+        if (!alive || !applyBoot(b, seq, !bootedRef.current)) return;
         const feed = await store.listActivity();
         if (alive && seq >= appliedSeqRef.current) setActivity(mergeReadState(feed));
-      } catch (e) { reportError(e, { op: "realtime-reload" }); }
+      } catch (e) {
+        if (!isNetworkError(e)) reportError(e, { op: "realtime-reload" });
+        if (!alive) return;
+        if (!bootedRef.current) setCantOpen(true);
+        // no answer: what's on the screen stays, and it's asked again, less and less often. (Without a signal: when it's back.)
+        if (navigator.onLine === false || !isNetworkError(e)) return;
+        if (misses) setStale(true); // (once can be a laptop waking up)
+        retry = setTimeout(() => { void reload(); }, Math.min(60_000, 3000 * 2 ** misses++));
+      }
       finally {
         running = false;
         if (dirty && alive) { dirty = false; schedule(); }
@@ -1081,7 +1104,7 @@ export default function App() {
     };
     requestReloadRef.current = schedule;
     const unsub = store.subscribeToChanges(onChange);
-    return () => { alive = false; requestReloadRef.current = null; if (timer) clearTimeout(timer); if (feedTimer) clearTimeout(feedTimer); unsub(); };
+    return () => { alive = false; requestReloadRef.current = null; clearTimeout(retry); if (timer) clearTimeout(timer); if (feedTimer) clearTimeout(feedTimer); unsub(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUserId]);
 
@@ -4567,6 +4590,7 @@ export default function App() {
   // still restoring the session: a loader, never a flash of the marketing site
   if (auth.configured && auth.loading) return <FullLoader />;
   if (auth.configured && !auth.user) return <Suspense fallback={<FullLoader />}><PublicSite /></Suspense>;
+  if (tasks === null && cantOpen && !auth.loading) return <CantOpen offline={!online} onRetry={() => { setCantOpen(false); requestReloadRef.current?.(); }} onSignOut={() => { void auth.signOut(); }} />;
   if (auth.loading || tasks === null) return <FullLoader />;
   // Early-access gate: a brand-new account stays in a waiting room until an admin
   // approves it. Fail-open — only blocks when we KNOW approved === false (or
@@ -5274,12 +5298,12 @@ export default function App() {
         </>
       ) : sidebar}
       <main id="main" tabIndex={-1} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", position: "relative", zIndex: 1, outline: "none", ...(isMobile ? { minHeight: "100%" } : {}) }}>
-        {!online && (
+        {(!online || stale) && (
           <Notice tone="warn" icon="refresh">
-            You're offline. {pendingSync > 0 ? `${plural(pendingSync, "change")} ${pendingSync === 1 ? "is" : "are"} saved here and sent when you're back.` : "Changes to tasks are saved here and sent when you're back."}
+            {online ? "Can't reach Kanbo just now, so this may be out of date." : "You're offline."} {pendingSync > 0 ? `${plural(pendingSync, "change")} ${pendingSync === 1 ? "is" : "are"} saved here and sent when you're back.` : "Changes to tasks are saved here and sent when you're back."}
           </Notice>
         )}
-        {online && (syncing || pendingSync > 0) && (
+        {online && !stale && (syncing || pendingSync > 0) && (
           <Notice tone="accent" icon="refresh" spin={syncing}
             actions={!syncing && <Button variant="ghost" size="sm" onClick={flushOffline}>Retry now</Button>}>
             {syncing ? `Sending ${pendingSync ? plural(pendingSync, "change") : "your changes"}…` : `${plural(pendingSync, "change")} waiting to be sent`}
