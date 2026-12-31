@@ -616,7 +616,7 @@ export default function App() {
     setSyncing(true);
     try {
       const n = await store.flushQueue(onQueuedCreateSaved);
-      if (n > 0) toastSuccess(`Synced ${plural(n, "offline change")}`);
+      if (n > 0) toastSuccess(`${plural(n, "change")} from while you were offline ${n === 1 ? "is" : "are"} saved`);
     } catch (e) { reportError(e, { op: "flushOffline" }); }
     finally { setSyncing(false); }
   }, [toastSuccess, onQueuedCreateSaved]);
@@ -637,6 +637,22 @@ export default function App() {
     window.addEventListener("offline", goOffline);
     return () => { window.removeEventListener("online", goOnline); window.removeEventListener("offline", goOffline); };
   }, [toastSuccess, flushOffline]);
+  // put away (another app, another tab, closed): what's on the screen is what opens next time, with or without a signal
+  const onScreenRef = useRef({ tasks, projects, tags, workspaces, members: wsMembers, sections });
+  onScreenRef.current = { tasks, projects, tags, workspaces, members: wsMembers, sections };
+  useEffect(() => {
+    const keep = () => {
+      const now = onScreenRef.current;
+      if (!bootedRef.current || !now.tasks) return;
+      // (not what the server doesn't have and nothing will send again by itself: a tag being made, a task it refused)
+      const real = <T extends { id: string }>(xs: T[]) => xs.filter((x) => !x.id.startsWith("tmp-"));
+      store.keepCopy({ ...now, tasks: now.tasks.filter((t) => !unsavedRef.current.has(t.id)), sections: real(now.sections), tags: Object.fromEntries(Object.entries(now.tags).filter(([id]) => !id.startsWith("tmp-"))) });
+    };
+    const onHide = () => { if (document.visibilityState === "hidden") keep(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", keep);
+    return () => { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", keep); };
+  }, []);
   // first-run onboarding: once per person (not per browser), for accounts with no real projects yet
   useEffect(() => {
     if (tasks === null || onboardCheckedRef.current) return;
@@ -5233,13 +5249,13 @@ export default function App() {
       <main id="main" tabIndex={-1} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", position: "relative", zIndex: 1, outline: "none", ...(isMobile ? { minHeight: "100%" } : {}) }}>
         {!online && (
           <Notice tone="warn" icon="refresh">
-            You're offline — changes are saved on this device{pendingSync > 0 ? ` (${pendingSync} queued)` : ""} and will sync when you reconnect.
+            You're offline. {pendingSync > 0 ? `${plural(pendingSync, "change")} ${pendingSync === 1 ? "is" : "are"} saved here and sent when you're back.` : "Changes to tasks are saved here and sent when you're back."}
           </Notice>
         )}
         {online && (syncing || pendingSync > 0) && (
           <Notice tone="accent" icon="refresh" spin={syncing}
             actions={!syncing && <Button variant="ghost" size="sm" onClick={flushOffline}>Retry now</Button>}>
-            {syncing ? `Syncing ${pendingSync || ""} offline change${pendingSync === 1 ? "" : "s"}…` : `${plural(pendingSync, "change")} waiting to sync`}
+            {syncing ? `Sending ${pendingSync ? plural(pendingSync, "change") : "your changes"}…` : `${plural(pendingSync, "change")} waiting to be sent`}
           </Notice>
         )}
         {deadLetters.length > 0 && (

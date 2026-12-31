@@ -856,6 +856,81 @@ describe("store (supabase) — offline queue durability", () => {
     expect(localStorage.getItem("kanbo-offline-snapshot")).toBeNull();
   });
 
+  it("what lands while a list is being read is on that list, though it was read just before", async () => {
+    const fake = makeFake();
+    const { store: s, queue } = await loadStore(fake);
+    await s.bootstrap({ id: "user-a" });
+    goOffline();
+    await s.createTask(mkTask(uuidN(1), { title: "Made in the lift" }), "user-a");
+    await s.updateTask(uuidN(2), { title: "Renamed in the lift" });
+    await s.deleteTask(uuidN(3));
+    goOnline();
+    // back online: the list is asked for, and answered before any of it is there; the rest of the load takes its time
+    fake.setHandler((c) => (c.table === "tasks" && c.op === "select" ? { data: [taskRow(uuidN(2)), taskRow(uuidN(3))] } : undefined));
+    let go = () => {};
+    const slow = new Promise<void>((r) => { go = r; }), from = fake.client.from;
+    fake.client.from = (table: string) => {
+      const b = from(table), then = b.then as (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => unknown;
+      if (table === "forms") b.then = (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => slow.then(() => then(res, rej));
+      return b;
+    };
+    const load = s.bootstrap({ id: "user-a" });
+    expect(await s.flushQueue()).toBe(3);
+    expect(queue.size()).toBe(0);
+    go();
+    const seen = (ts: Task[]) => ts.map((t) => t.title);
+    expect(seen((await load).tasks)).toEqual(["Made in the lift", "Renamed in the lift"]);
+    // the copy that opens without a signal has it too
+    expect(seen(JSON.parse(localStorage.getItem("kanbo-offline-snapshot")!).boot.tasks)).toEqual(["Made in the lift", "Renamed in the lift"]);
+    // and a list asked for afterwards is taken at its word
+    vi.setSystemTime(Date.now() + 1000);
+    expect(seen((await s.bootstrap({ id: "user-a" })).tasks)).toEqual(["Row " + uuidN(2), "Row " + uuidN(3)]);
+  });
+
+  it("opens without a signal with what was on the screen when it was put away", async () => {
+    const fake = makeFake();
+    fake.setHandler((c) => (c.table === "tasks" && c.op === "select" ? { data: [taskRow(uuidN(1))] } : undefined));
+    const first = await loadStore(fake);
+    const added = mkTask(uuidN(2), { title: "Added since" });
+    const screen = (b: Bootstrap, tasks: Task[]) => ({ tasks, projects: b.projects, tags: b.tags, workspaces: b.workspaces, members: b.members, sections: b.sections });
+    const nothing = { tasks: [added], projects: [], tags: {}, workspaces: [], members: [], sections: [] };
+    first.store.keepCopy(nothing); // before a first load there's nothing to bring up to date
+    expect(localStorage.getItem("kanbo-offline-snapshot")).toBeNull();
+    const b = await first.store.bootstrap({ id: "user-a" });
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    first.store.keepCopy(screen(b, b.tasks.slice())); // nothing new on the screen: nothing written
+    expect(write).not.toHaveBeenCalled();
+    first.store.keepCopy(screen(b, [added, ...b.tasks]));
+    write.mockRestore();
+    goOffline();
+    const again = await loadStore(fake); // opened again, with no signal
+    expect((await again.store.bootstrap({ id: "user-a" })).tasks.map((t) => t.title)).toEqual(["Added since", "Row " + uuidN(1)]);
+    // signed out: a page on its way out doesn't write it back
+    fake.fireAuth("SIGNED_OUT", null);
+    again.store.keepCopy(screen(b, [added]));
+    expect(localStorage.getItem("kanbo-offline-snapshot")).toBeNull();
+  });
+
+  it("keeps a copy without what's finished when there's no room for all of it, and the old one when even that is too much", async () => {
+    const fake = makeFake();
+    let rows = [taskRow(uuidN(1)), { ...taskRow(uuidN(2)), status: "done" }];
+    fake.setHandler((c) => (c.table === "tasks" && c.op === "select" ? { data: rows } : undefined));
+    const { store: s } = await loadStore(fake);
+    const real = Storage.prototype.setItem;
+    const room = { over: uuidN(2) };
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k === "kanbo-offline-snapshot" && v.includes(room.over)) throw new DOMException("full", "QuotaExceededError");
+      real.call(this, k, v);
+    });
+    const kept = () => JSON.parse(localStorage.getItem("kanbo-offline-snapshot")!).boot.tasks.map((t: Task) => t.id);
+    expect((await s.bootstrap({ id: "user-a" })).tasks).toHaveLength(2);
+    expect(kept()).toEqual([uuidN(1)]);
+    room.over = uuidN(5); rows = [taskRow(uuidN(5))];
+    await s.bootstrap({ id: "user-a" });
+    expect(kept()).toEqual([uuidN(1)]);
+    vi.restoreAllMocks();
+  });
+
   it("only one tab replays at a time (navigator.locks)", async () => {
     const fake = makeFake();
     let held = true;
