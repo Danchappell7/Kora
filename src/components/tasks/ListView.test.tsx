@@ -171,6 +171,24 @@ describe("ListView under Due grouping", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onQuickAdd).toHaveBeenCalledWith({ title: "Call accountant", dueDate: iso(0) });
   });
+
+  it("what's typed there is kept when the page is left, once; nothing typed is nothing", () => {
+    const onQuickAdd = vi.fn();
+    const go = (words: string, leave: "tap" | "back") => {
+      onQuickAdd.mockClear();
+      const { unmount } = render(<ListView {...base([mk({ title: "Due today", dueDate: iso(0) })], { groupBy: "due", onQuickAdd })} />);
+      fireEvent.click(screen.getByRole("button", { name: "Add task to Today" }));
+      const input = screen.getByLabelText("New task in Today");
+      if (words) fireEvent.change(input, { target: { value: words } });
+      if (leave === "tap") fireEvent.blur(input);
+      unmount();
+      return onQuickAdd.mock.calls;
+    };
+    const kept = [[{ title: "Call the printer", dueDate: iso(0) }]];
+    expect(go("Call the printer", "back")).toEqual(kept);
+    expect(go("Call the printer", "tap")).toEqual(kept);
+    expect(go("", "back")).toEqual([]);
+  });
 });
 
 describe("ListView read-only (guests)", () => {

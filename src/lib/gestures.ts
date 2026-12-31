@@ -18,7 +18,8 @@
    Pointer events, no dependency. The row carries `touch-action: pan-y
    pinch-zoom` (bind.style), so the browser keeps vertical scrolling and
    pinch to itself and hands a sideways finger to us; when it starts a
-   scroll it cancels the pointer and the row stays put. Only a press on
+   scroll it cancels the pointer and the row stays put. A swipe from the
+   left edge goes back on a phone, so it's never the row's. Only a press on
    the bound element's own DOM starts a gesture: a menu or date picker
    the row opens is a portal (a React child, so its events bubble here)
    and is never swiped or long-pressed through.
@@ -27,6 +28,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent, RefObject } from "react";
 
+/** a swipe that begins this close to the left edge is the phone's own "back", never the row's */
+export const EDGE_PX = 24;
 /** px a finger travels before the direction locks (horizontal = swipe, vertical = scroll) */
 export const SWIPE_LOCK_PX = 10;
 /** fraction of the row's width that commits a swipe on release */
@@ -255,8 +258,8 @@ export function useSwipeRow(opts: SwipeRowOptions): SwipeRow {
     if (s.timer && Math.hypot(dx, dy) > SWIPE_LOCK_PX) clearPress();
     if (!s.axis) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_LOCK_PX) return;
-      // mostly vertical, or a way this row doesn't go: it's a scroll, and the row stays put
-      if (Math.abs(dx) <= Math.abs(dy) * 1.2 || !canSwipe(dx, s.base)) { s.axis = "y"; clearPress(); g.current = null; return; }
+      // mostly vertical, from the very edge, or a way this row doesn't go: it isn't the row's, and the row stays put
+      if (Math.abs(dx) <= Math.abs(dy) * 1.2 || s.x0 < EDGE_PX || !canSwipe(dx, s.base)) { s.axis = "y"; clearPress(); g.current = null; return; }
       s.axis = "x";
       clearPress();
       window.clearTimeout(settleTimer.current);

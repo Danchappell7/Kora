@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import {
   swipeDecision, swipeResist, swipeVelocity, haptic, useSwipeRow,
-  SWIPE_LOCK_PX, SWIPE_COMMIT_RATIO, SWIPE_FLING_VELOCITY, SWIPE_FLING_MIN_PX, LONG_PRESS_MS, SWIPE_GLIDE_MS,
+  EDGE_PX, SWIPE_LOCK_PX, SWIPE_COMMIT_RATIO, SWIPE_FLING_VELOCITY, SWIPE_FLING_MIN_PX, LONG_PRESS_MS, SWIPE_GLIDE_MS,
   type SwipeRowOptions,
 } from "./gestures";
 import { installPointerEvent, down, moveTo, up, cancel, swipeBy } from "../components/phone/testPointer";
@@ -119,6 +119,20 @@ function Row(props: SwipeRowOptions & { onClick?: () => void }) {
 describe("useSwipeRow", () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-09T10:00:00+01:00")); });
   afterEach(() => { vi.useRealTimers(); });
+
+  it("a swipe from the very edge is the phone's own Back: the row stays put", () => {
+    const onSwipeRight = vi.fn(), onLongPress = vi.fn();
+    render(<Row onSwipeRight={onSwipeRight} onLongPress={onLongPress} />);
+    const row = screen.getByTestId("row");
+    swipeBy(row, 300, { x0: EDGE_PX - 1 });
+    expect([onSwipeRight.mock.calls.length, row.dataset.phase, row.dataset.offset]).toEqual([0, "idle", "0"]);
+    swipeBy(row, 300, { x0: EDGE_PX });
+    expect(onSwipeRight).toHaveBeenCalledTimes(1);
+    // …and a long press there is still a long press
+    act(() => { vi.advanceTimersByTime(1000); });
+    down(row, 8, 20); act(() => { vi.advanceTimersByTime(LONG_PRESS_MS + 20); });
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+  });
 
   it("a long swipe right commits once, and the click it leaves behind is swallowed", () => {
     const onSwipeRight = vi.fn(), onClick = vi.fn();
