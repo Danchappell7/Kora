@@ -84,10 +84,10 @@ const EX_COMMENT = {
 };
 const EX_MEMBER = {
   object: "member", id: "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b", workspaceId: WS, userId: PRIYA, name: "Priya Shah",
-  email: "priya@foundrise.co", role: "member", status: "active", title: "Content lead", createdAt: "2026-06-14T12:00:00.000Z",
+  email: "priya@foundrise.example", role: "member", status: "active", title: "Content lead", createdAt: "2026-06-14T12:00:00.000Z",
 };
 const EX_WORKSPACE = { object: "workspace", id: WS, name: "Foundrise", logoUrl: null, ownerId: ME, role: "owner", createdAt: "2026-05-02T09:00:00.000Z" };
-const EX_ME = { object: "user", id: ME, email: "sam@foundrise.co", name: "Sam Taylor", key: { id: KEY_ID, access: "write", workspaceId: null } };
+const EX_ME = { object: "user", id: ME, email: "sam@foundrise.example", name: "Sam Taylor", key: { id: KEY_ID, access: "write", workspaceId: null } };
 const listEx = (item: unknown, more = false) => ({
   object: "list", data: [item], nextCursor: more ? "eyJ2IjoxLCJtIjoiYyIsImsiOiIyMDI2LTEwLTA1VDA5OjEyOjQ0LjEyMDAwMCIsImkiOiI1ZTZmN2E4Yi05YzBkLTRlMWYtYTJiMy1jNGQ1ZTZmN2E4YjkiLCJmIjoiOWYzYzFhMmI0ZDVlNmY3MCJ9" : null, hasMore: more,
 });

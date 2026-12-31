@@ -70,7 +70,7 @@ describe("store in demo mode: connected calendars", () => {
     const store = await fresh();
     const conns = await store.listCalendarConnections();
     expect(conns.map((c) => [c.provider, c.accountEmail, c.selectedCalendars?.length, c.canChoose])).toEqual([
-      ["google", "daniel@foundrise.co", 3, true], ["microsoft", "daniel.okai@outlook.com", 2, true],
+      ["google", "daniel@foundrise.example", 3, true], ["microsoft", "daniel.okai@outlook.com", 2, true],
     ]);
     expect(JSON.stringify(conns)).not.toMatch(/token/i);
   });

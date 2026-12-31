@@ -12,7 +12,7 @@ const attr = (type: AttrType, config: AttrConfig = {}, more: Partial<Attribute> 
 const ctx: NormalizeCtx = {
   now: new Date("2026-12-26T20:00:00Z"), tz: "Europe/London", me: "u1", currency: "GBP",
   memberName: (id) => ({ u1: "Daniel Chappell", u2: "Ana Silva", u3: "Ana Reed" } as Record<string, string>)[id],
-  members: [{ id: "u1", name: "Daniel Chappell", email: "daniel@kanbo.app" }, { id: "u2", name: "Ana Silva", email: "ana@kanbo.app" }, { id: "u3", name: "Ana Reed", email: "reed@kanbo.app" }],
+  members: [{ id: "u1", name: "Daniel Chappell", email: "daniel@foundrise.example" }, { id: "u2", name: "Ana Silva", email: "ana@foundrise.example" }, { id: "u3", name: "Ana Reed", email: "reed@foundrise.example" }],
 };
 const val = (a: Attribute, raw: unknown, c: NormalizeCtx = ctx): Value | null | string => { const r = normalizeValue(a, raw, c); return r.ok ? r.value : `! ${r.error}`; };
 const fails = (a: Attribute, raw: unknown) => expect(normalizeValue(a, raw, ctx).ok).toBe(false);
@@ -182,7 +182,7 @@ describe("options, people and records", () => {
   });
   it("finds teammates by name, address, or me", () => {
     const u = attr("user"), many = attr("user", {}, { multi: true });
-    expect([val(u, "$me"), val(u, "me"), val(u, "u2"), val(u, "ana silva"), val(u, "ANA@kanbo.app"), val(u, "Daniel")]).toEqual(["u1", "u1", "u2", "u2", "u2", "u1"]);
+    expect([val(u, "$me"), val(u, "me"), val(u, "u2"), val(u, "ana silva"), val(u, "ANA@foundrise.example"), val(u, "Daniel")]).toEqual(["u1", "u1", "u2", "u2", "u2", "u1"]);
     expect(val(u, "Ana")).toMatch(/More than one/);
     expect(val(u, "Zed")).toMatch(/Nobody/);
     expect(val(many, "Daniel, Ana Silva")).toEqual(["u1", "u2"]);

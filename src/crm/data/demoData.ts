@@ -34,7 +34,7 @@ export function demoTeam(ws: Id, role?: Member["role"]): { me: Member; members: 
   const team = TEAMS[ws] ?? { "m-self": "owner" as const };
   const members = Object.entries(team).map(([id, r]): Member => {
     const m = MEMBERS.find((x) => x.id === id);
-    return { id: demoMemberId(id), name: m?.name ?? "Daniel Okai", email: m?.email ?? "daniel@kanbo.app", avatarUrl: null, role: id === "m-self" && role ? role : r };
+    return { id: demoMemberId(id), name: m?.name ?? "Daniel Okai", email: m?.email ?? "daniel@foundrise.example", avatarUrl: null, role: id === "m-self" && role ? role : r };
   });
   return { me: members.find((m) => m.id === demoMemberId("m-self"))!, members, sample: ws === "ws-foundrise" };
 }

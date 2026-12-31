@@ -14,7 +14,7 @@ const task = (o: Partial<Task>): Task => ({
   tags: [], dependencies: [], subtasks: [], focusMin: 0, comments: 0, aiScore: 0, workspaceId: WS, createdAt: new Date().toISOString(), ...o,
 });
 const member = (userId: string, role: WorkspaceMember["role"] = "member", title?: string): WorkspaceMember =>
-  ({ id: "w-" + userId, workspaceId: WS, userId, email: `${userId}@kanbo.app`, name: "", role, status: "active", title });
+  ({ id: "w-" + userId, workspaceId: WS, userId, email: `${userId}@foundrise.example`, name: "", role, status: "active", title });
 
 const MEMBERS = [member("m-self", "owner", "Founder"), member("m-1", "member", "Engineering"), member("m-2"), member("m-3", "member", "Design lead")];
 
@@ -299,10 +299,10 @@ describe("TeamPulse", () => {
   });
 
   it("a guest's row says Guest once, with where they're from, and carries no load", async () => {
-    pulse({ members: [...MEMBERS, { ...member("m-4", "guest"), email: "idris@partner.io" }], tasks: [...demoTasks(), task({ title: "Brand review", status: "progress", assigneeId: "m-4" })] });
+    pulse({ members: [...MEMBERS, { ...member("m-4", "guest"), email: "idris@partner.example" }], tasks: [...demoTasks(), task({ title: "Brand review", status: "progress", assigneeId: "m-4" })] });
     await ready();
     const idris = screen.getByRole("row", { name: /Idris Bell/ });
-    expect(idris).toHaveTextContent("partner.io");
+    expect(idris).toHaveTextContent("partner.example");
     expect(idris.textContent?.match(/Guest/g)).toHaveLength(1);
     expect(within(idris).queryByRole("progressbar")).toBeNull();
     // everyone else's load reads as words, not a percentage of 125% of capacity

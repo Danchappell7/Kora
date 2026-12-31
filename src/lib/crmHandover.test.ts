@@ -21,17 +21,17 @@ beforeEach(() => { sessionStorage.clear(); vi.useRealTimers(); Object.assign(h, 
 describe("someone handed over from an email", () => {
   it("is taken once, in this tab, and never put in the address", () => {
     const here = window.location.href;
-    handOver({ name: "Maya Okafor", email: " Maya@HarbourLane.co " });
+    handOver({ name: "Maya Okafor", email: " Maya@HarbourLane.example " });
     expect(window.location.href).toBe(here);
-    expect(takeHanded()).toEqual({ name: "Maya Okafor", email: "maya@harbourlane.co" });
+    expect(takeHanded()).toEqual({ name: "Maya Okafor", email: "maya@harbourlane.example" });
     expect(takeHanded()).toBeNull();
   });
   it("is forgotten by signing out, and after a while", () => {
-    handOver({ name: "Maya", email: "maya@harbourlane.co" });
+    handOver({ name: "Maya", email: "maya@harbourlane.example" });
     clearCrmData();
     expect(takeHanded()).toBeNull();
     vi.useFakeTimers();
-    handOver({ name: "Maya", email: "maya@harbourlane.co" });
+    handOver({ name: "Maya", email: "maya@harbourlane.example" });
     vi.advanceTimersByTime(6 * 60_000);
     expect(takeHanded()).toBeNull();
   });

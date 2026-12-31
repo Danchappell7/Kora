@@ -88,7 +88,7 @@ describe("bundle words", () => {
     expect(actorList(["Sana Rao", "Theo Vance", "Maya Lin"])).toBe("Sana, Theo and Maya");
     expect(actorList(["Sam Hill", "Sam Ito"])).toBe("Sam Hill and Sam Ito");
     expect(actorList(["Sana Rao", "Theo Vance", "Maya Lin", "Ada Ng"])).toBe("Sana, Theo and 2 others");
-    expect(actorList(["sam@partner.io", "Theo Vance"])).toBe("sam@partner.io and Theo");
+    expect(actorList(["sam@partner.example", "Theo Vance"])).toBe("sam@partner.example and Theo");
   });
   it("families and summaries", () => {
     expect(bundleFamily(item("comment", "deck", "Sana Rao"), "Sana Rao")).toBe("comment");

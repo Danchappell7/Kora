@@ -33,10 +33,10 @@ describe("InboxView — who did what", () => {
 
   it("treats an email or a departed teammate's full name as the commenter too", () => {
     inbox([
-      act_({ id: "a1", detail: "sam@partner.io" }),
+      act_({ id: "a1", detail: "sam@partner.example" }),
       act_({ id: "a2", detail: "Priya Natarajan", taskId: "t2" }),   // another task: not folded into one row
     ]);
-    expect(screen.getByRole("button", { name: /sam@partner\.io commented on/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /sam@partner\.example commented on/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Priya Natarajan commented on/ })).toBeInTheDocument();
   });
 

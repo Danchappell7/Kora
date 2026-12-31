@@ -2,7 +2,7 @@
    for the page they left; whoever set off from Kanbo's own Mail or Calendar stays, and is told here. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-vi.mock("./auth/AuthProvider", async (real) => ({ ...(await real<object>()), useAuth: () => ({ configured: true, loading: false, recovery: false, user: { id: "m-self", email: "you@kanbo.app" }, session: null, signOut: vi.fn() }) }));
+vi.mock("./auth/AuthProvider", async (real) => ({ ...(await real<object>()), useAuth: () => ({ configured: true, loading: false, recovery: false, user: { id: "m-self", email: "you@foundrise.example" }, session: null, signOut: vi.fn() }) }));
 import App from "./App";
 import { ToastProvider } from "./components/Toast";
 import { setCalendarTrip } from "./crm/views/email/calendarTrip";

@@ -22,7 +22,7 @@ import { TeamPulse } from "../views/TeamPulse";
 
 const WS = "ws-foundrise";
 const member = (userId: string, role: WorkspaceMember["role"], workspaceId = WS): WorkspaceMember =>
-  ({ id: `${workspaceId}-${userId}`, workspaceId, userId, email: `${userId}@kanbo.app`, name: PEOPLE.find((p) => p.id === userId)?.name ?? userId, role, status: "active" });
+  ({ id: `${workspaceId}-${userId}`, workspaceId, userId, email: `${userId}@foundrise.example`, name: PEOPLE.find((p) => p.id === userId)?.name ?? userId, role, status: "active" });
 const MEMBERS = [member("m-self", "owner"), member("m-1", "member"), member("m-2", "member"), member("m-3", "member"), member("m-4", "guest"),
   member("m-2", "owner", "ws-courtside"), member("m-self", "admin", "ws-courtside")];
 const live = TASKS.filter((t) => !t.archivedAt).map((t) => ({ ...t, workspaceId: PROJECTS.find((p) => p.id === t.projectId)?.workspaceId ?? null })) as Task[];

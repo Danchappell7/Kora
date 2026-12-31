@@ -69,7 +69,7 @@ describe("App · to the CRM", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add to CRM" }));
     await waitFor(() => expect(crossed).toHaveBeenCalledTimes(1));
     expect(window.location.pathname + window.location.search).toBe("/crm/o/people?ws=ws-foundrise");
-    expect(takeHanded()).toEqual({ name: "Maya Okafor", email: "maya@harbourlane.co" });
+    expect(takeHanded()).toEqual({ name: "Maya Okafor", email: "maya@harbourlane.example" });
   });
 
   describe("a task from the CRM", () => {

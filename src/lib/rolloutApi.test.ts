@@ -22,7 +22,7 @@ describe("rolloutApi (demo)", () => {
     expect(a !== "off" && a !== "failed" && a.members.map((m) => m.userId)).toEqual(["u1"]);
   });
   it("provisions into the demo: the workspace, the owner invited as an admin, and its row in the console", async () => {
-    const r = await provisionBusiness({ name: "Harbour Fitness", ownerEmail: "Nina@HarbourFit.co.uk", domain: "HarbourFit.co.uk", pack: "fitness" }, { id: "m-self", email: "daniel@kanbo.app", name: "Daniel" });
+    const r = await provisionBusiness({ name: "Harbour Fitness", ownerEmail: "Nina@HarbourFit.co.uk", domain: "HarbourFit.co.uk", pack: "fitness" }, { id: "m-self", email: "daniel@foundrise.example", name: "Daniel" });
     const b = await store.bootstrap({ id: "m-self" });
     expect(b.workspaces.find((w) => w.id === r.workspaceId)?.name).toBe("Harbour Fitness");
     expect(b.members.find((m) => m.id === r.memberId)).toMatchObject({ email: "nina@harbourfit.co.uk", role: "admin", status: "invited" });

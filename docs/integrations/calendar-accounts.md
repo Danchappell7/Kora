@@ -134,7 +134,7 @@ Settings shows nothing connected rather than an error.
 
 The demo has two example accounts:
 
-- `daniel@foundrise.co` (Google): Work, Launch team, Interviews, and Holidays in the United Kingdom, which isn't ticked.
+- `daniel@foundrise.example` (Google): Work, Launch team, Interviews, and Holidays in the United Kingdom, which isn't ticked.
 - `daniel.okai@outlook.com` (Outlook): Calendar, Family, and Birthdays, which isn't ticked.
 
 Each calendar has its own colour and there's a believable month of meetings.

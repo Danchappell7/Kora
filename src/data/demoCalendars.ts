@@ -22,7 +22,7 @@ const cal = (id: string, name: string, color: string, extra: Partial<ExtCalendar
 
 /** Every demo calendar, by a short key. */
 export const DEMO_CAL = {
-  work: cal("daniel@foundrise.co", "Work", "#3f7fe0", { primary: true }),
+  work: cal("daniel@foundrise.example", "Work", "#3f7fe0", { primary: true }),
   launch: cal("launch-team@group.calendar.google.com", "Launch team", "#2e9d6a", { accessRole: "writer" }),
   interviews: cal("interviews@group.calendar.google.com", "Interviews", "#e0663a", { accessRole: "writer" }),
   holidays: cal("en.uk#holiday@group.v.calendar.google.com", "Holidays in the United Kingdom", "#8a8f98", { accessRole: "reader" }),
@@ -38,7 +38,7 @@ export const DEMO_CAL_ACCOUNT_IDS = { work: "demo-cal-google-work", home: "demo-
 export function demoCalendarAccounts(): DemoCalendarAccount[] {
   return [
     {
-      id: DEMO_CAL_ACCOUNT_IDS.work, provider: "google", accountEmail: "daniel@foundrise.co",
+      id: DEMO_CAL_ACCOUNT_IDS.work, provider: "google", accountEmail: "daniel@foundrise.example",
       calendars: [DEMO_CAL.work, DEMO_CAL.holidays, DEMO_CAL.interviews, DEMO_CAL.launch].map((c) => ({ ...c })),
       selected: [DEMO_CAL.work.id, DEMO_CAL.launch.id, DEMO_CAL.interviews.id],
     },
@@ -109,12 +109,12 @@ export function demoCalendarEvents(startISO: string, endISO: string, accounts: D
   }
   const out: ExternalEvent[] = [];
   // who's in each example meeting: some of the demo team (always the same ones for a title), and guests
-  const TEAM = ["daniel@kanbo.app", "maya@kanbo.app", "theo@kanbo.app", "sana@kanbo.app"];
+  const TEAM = ["daniel@foundrise.example", "maya@foundrise.example", "theo@foundrise.example", "sana@foundrise.example"];
   const demoAttendees = (title: string): EventPerson[] => {
     let h = 0; for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const n = 1 + (h % 4);
     const team = TEAM.slice(0, n).map((email, i) => ({ email, name: "", ...(i === 0 ? { organizer: true as const } : {}) }));
-    const guests = Array.from({ length: h % 3 === 0 ? 3 : 0 }, (_, i) => ({ email: `guest${i + 1}@partner.io`, name: `Guest ${i + 1}` }));
+    const guests = Array.from({ length: h % 3 === 0 ? 3 : 0 }, (_, i) => ({ email: `guest${i + 1}@partner.example`, name: `Guest ${i + 1}` }));
     return [...team, ...guests];
   };
   const push = (key: DemoCalKey, title: string, s: Date, e: Date, allDay = false) => {

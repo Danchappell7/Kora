@@ -46,7 +46,7 @@ describe("composeBrief: the greeting", () => {
   });
   it("says 'there' with no name (or only an email address)", () => {
     expect(brief({ userName: undefined }).plain).toMatch(/^Good morning, there\. /);
-    expect(brief({ userName: "dan@kanbo.app" }).plain).toMatch(/^Good morning, there\. /);
+    expect(brief({ userName: "dan@foundrise.example" }).plain).toMatch(/^Good morning, there\. /);
   });
 });
 
@@ -461,7 +461,7 @@ describe("composeTodayBrief: the variants", () => {
   });
 
   it("greets without a name when there isn't one", () => {
-    expect(today2({ userName: "dan@kanbo.app" }).greeting).toBe("Good morning.");
+    expect(today2({ userName: "dan@foundrise.example" }).greeting).toBe("Good morning.");
   });
 });
 

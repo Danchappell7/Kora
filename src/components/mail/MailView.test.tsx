@@ -37,7 +37,7 @@ describe("Mail", () => {
     expect(frame.getAttribute("srcdoc")).toContain("default-src 'none'");
     fireEvent.click(screen.getByRole("button", { name: /^Reply/ }));
     const box = screen.getByRole("textbox", { name: "Message" });
-    expect((screen.getAllByRole("textbox").find((t) => (t as HTMLInputElement).value === "maya@harbourlane.co"))).toBeTruthy();
+    expect((screen.getAllByRole("textbox").find((t) => (t as HTMLInputElement).value === "maya@harbourlane.example"))).toBeTruthy();
     fireEvent.change(box, { target: { value: "See you then." } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("Sent")).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("Mail", () => {
     fireEvent.click(await screen.findByText("Quarterly update — draft numbers"));
     fireEvent.click(await screen.findByRole("button", { name: "Make a task" }));
     expect(onMakeTask).toHaveBeenCalledWith("Quarterly update — draft numbers", expect.stringContaining("From Leo Brandt <leo@finchcapital.vc>"));
-    expect(onMakeTask.mock.calls[0][1]).toContain("https://mail.google.com/mail/u/you%40northwind.studio/#all/e1f2a3b4c5d6");
+    expect(onMakeTask.mock.calls[0][1]).toContain("https://mail.google.com/mail/u/you%40northwind.example/#all/e1f2a3b4c5d6");
     expect(JSON.parse(localStorage.getItem("kanbo-mail-splits")!)["demo-mail-work"][0]).toMatchObject({ name: "Investor updates", query: "quarterly" });
   });
 
@@ -106,7 +106,7 @@ describe("Mail", () => {
     renderMail({ onAddToCrm });
     fireEvent.click(await screen.findByText("Kick-off next week"));
     fireEvent.click(await screen.findByRole("button", { name: "Add to CRM" }));
-    expect(onAddToCrm).toHaveBeenCalledWith({ name: "Maya Okafor", email: "maya@harbourlane.co" });
+    expect(onAddToCrm).toHaveBeenCalledWith({ name: "Maya Okafor", email: "maya@harbourlane.example" });
     cleanup();
     renderMail();
     fireEvent.click(await screen.findByText("Kick-off next week"));
@@ -117,11 +117,11 @@ describe("Mail", () => {
   it("offers this mailbox's calendar when it isn't in Kanbo, and not when it is", async () => {
     const { onAddCalendar } = renderMail();
     fireEvent.click(await screen.findByRole("button", { name: "Add this calendar" }));
-    expect(onAddCalendar).toHaveBeenCalledWith("you@northwind.studio");
+    expect(onAddCalendar).toHaveBeenCalledWith("you@northwind.example");
   });
 
   it("doesn't offer the calendar once it's connected", async () => {
-    renderMail({ calendarEmails: ["YOU@northwind.studio"] });
+    renderMail({ calendarEmails: ["YOU@northwind.example"] });
     await screen.findByText("Kick-off next week");
     expect(screen.queryByRole("button", { name: "Add this calendar" })).not.toBeInTheDocument();
   });
@@ -156,7 +156,7 @@ describe("Mail, when Google gives only some of it", () => {
     await act(async () => { fireEvent.click(v); });
   };
   const QUIET = "Nothing here. Enjoy the quiet.";
-  const BUSY = new MailError("Couldn't reach you@northwind.studio just now. Try again in a moment.", 502, "unavailable");
+  const BUSY = new MailError("Couldn't reach you@northwind.example just now. Try again in a moment.", 502, "unavailable");
   /** what each key press changed, in turn */
   const changed = (modify: { mock: { calls: unknown[][] } }) => modify.mock.calls.map((c) => `${c[2]} ${c[1]}`);
 
@@ -194,13 +194,13 @@ describe("Mail, when Google gives only some of it", () => {
   });
 
   it("a mailbox whose sign-in has run out offers it there and then, straight to that account, and nothing to try again", async () => {
-    const OUT = new MailError("Google wants you to sign in to you@northwind.studio again.", 409, "reconnect");
+    const OUT = new MailError("Google wants you to sign in to you@northwind.example again.", 409, "reconnect");
     answers(OUT, page("1 2"), BUSY);
     const { onConnect } = renderMail();
     expect(await screen.findByRole("alert")).toHaveTextContent(OUT.message);
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     press("Sign in again");
-    expect(onConnect.mock.calls).toEqual([["you@northwind.studio"]]);
+    expect(onConnect.mock.calls).toEqual([["you@northwind.example"]]);
     // another view that does load, and then one that's only slow: no more talk of signing in
     await pick(/^News/); await shows("1 2");
     expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
