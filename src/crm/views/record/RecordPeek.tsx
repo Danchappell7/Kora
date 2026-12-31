@@ -7,10 +7,10 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { CrmRecord, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, EmptyState, IconButton } from "../../../components/primitives";
-import { useCrm, useRecord } from "../../data/store";
+import { useCrm, useLookAgain, useRecord } from "../../data/store";
 import { Skeleton } from "../../kit";
 import { crmPath, go, plainClick } from "../../router";
-import { isTyping } from "./bits";
+import { Fail, isTyping } from "./bits";
 import { useComments } from "./comments";
 import { rememberSiblings } from "./siblings";
 import { SameAs } from "./SameAs";
@@ -25,7 +25,7 @@ const read = (k: string) => { try { return localStorage.getItem(k); } catch { re
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } };
 
 export function RecordPeek({ id, siblings, onClose, onNavigate: onGo, tab: asked }: RecordPeekProps): JSX.Element {
-  const { record, state } = useRecord(id), view = useOneView(record, id), crm = useCrm();
+  const { record, state, unsure } = useRecord(id), again = useLookAgain(), view = useOneView(record, id), crm = useCrm();
   const [width, setWidth] = useState(() => Math.min(MAX, Math.max(MIN, Number(read(WIDTH)) || 440)));
   const root = useRef<HTMLElement>(null);
   // the next record is drawn afresh, and what the keyboard was on goes with the last one: the panel itself keeps it, so J goes on being heard
@@ -83,6 +83,7 @@ export function RecordPeek({ id, siblings, onClose, onNavigate: onGo, tab: asked
           <div className="kcr-peek-in">
             <header className="kcr-peek-h"><div className="kcr-head-top"><span className="kcr-grow" /><IconButton icon="x" size="sm" label="Close" onClick={onClose} /></div></header>
             {state === "loading" ? <div className="kcr-loading"><Skeleton rows={6} label="Loading the record" /></div>
+              : unsure && !off && !went ? <Fail what="This record" onRetry={() => again(id)} />
               : <EmptyState size="sm" title={off ? `${off.plural} are switched off` : wentText || "This record isn't here"} body={off ? (crm.isAdmin ? "The records are safe. Switch the object back on in Settings to use it again." : "The records are safe. An admin can switch the object back on.") : went ? `Choose another ${one}, or close this.` : "It may have been deleted, or you may not have access to it."} action={<Button size="sm" onClick={onClose}>Close</Button>} />}
             {state !== "loading" && <Unsent recordId={id} />}
           </div>

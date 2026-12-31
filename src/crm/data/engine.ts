@@ -31,7 +31,7 @@ export interface RowsSnapshot { rows: Row[]; state: LoadState; loaded: number; r
 /** evalCtx() for working something out over many rows, keeping note of what was looked up. `state()`, asked afterwards: "loading" while some of it (linked
  *  records, tasks, lists, a status's past) is still on its way, so the answer is only part of one; "error" when it didn't come. */
 export interface Lookups { base: EvalCtx; ctx: EvalCtx; state(): LoadState; retry(): void }
-export interface RecordSnapshot { record: CrmRecord | undefined; state: LoadState }
+export interface RecordSnapshot { record: CrmRecord | undefined; state: LoadState; /** no answer came: whether it's there, nobody can say */ unsure?: boolean }
 export interface SideSnapshot<T = unknown> { data: T | undefined; state: LoadState; error: string | null }
 export interface SideWatch { recordId?: Id; what?: string }
 /** Backends may take a third argument: told when the live connection came back after a gap (reads everything again). */
@@ -806,13 +806,15 @@ export class CrmEngine {
     const record = this.peek(id), rid = this.real(id);
     // (one that went while we were here may have been merged: it's looked into before it's said to be gone)
     const gone = this.absent.has(rid) || (this.records.isGone(rid) && (isTemp(rid) || !!this.traced.get(rid))) || !!this.records.server(rid);
-    const state: LoadState = record ? "ready" : gone ? "error" : "loading";
+    const state: LoadState = record ? "ready" : gone ? "error" : "loading", unsure = state === "error" && this.noAnswer.has(rid);
     const had = this.recSnaps.get(id);
-    if (had && had.record === record && had.state === state) return had;
-    const snap = { record, state };
+    if (had && had.record === record && had.state === state && !!had.unsure === unsure) return had;
+    const snap: RecordSnapshot = unsure ? { record, state, unsure } : { record, state };
     this.recSnaps.set(id, snap);
     return snap;
   }
+  /** No answer came for it: ask once more. */
+  lookFor(id: Id): void { const r = this.real(id); this.tx(() => { this.absent.delete(r); this.noAnswer.delete(r); this.emit(`r:${r}`); }); this.want([r]); }
   /** These records are needed: fetch the ones that aren't here, all in one go at the end of this turn. */
   want(ids: Iterable<Id>): void {
     for (const raw of ids) {
