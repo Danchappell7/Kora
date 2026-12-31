@@ -36,6 +36,7 @@ import { APPROVAL_NOTIFY_ROW } from "../lib/approvals";
 import { TagManagerPanel } from "./TagManagerModal";
 import { BillingPanel } from "./Billing";
 import { CalendarAccountsPanel, CalendarFeedPanel, InstallPrompt, PushSettingsPanel, SetGroup, SlackSettingsPanel } from "./integrations";
+import { OnThisPhone } from "./integrations/OnThisPhone";
 import type { DevWorkspace } from "./settings";
 import { disablePushEverywhere, isPushDemo, pushAvailability } from "../lib/push";
 import { NotificationPrefsPanel } from "./settings/NotificationPrefsPanel";
@@ -138,7 +139,8 @@ const SECTIONS = ([
   { id: "shortcuts", label: "Shortcuts", icon: "keyboard", sep: true },
   { id: "data", label: "Data", icon: "archive" },
   { id: "account", label: "Account", icon: "lock" },
-] as { id: SettingsSection; label: string; icon: IconName; sep?: boolean }[]).filter((s) => !isNative() || (s.id !== "billing" && s.id !== "shortcuts")); // (the app sells nothing and says no prices, and a phone has no keys)
+] as { id: SettingsSection; label: string; icon: IconName; sep?: boolean }[]).filter((s) => !isNative() || s.id !== "billing") // (the app sells nothing and says no prices)
+  .map((s) => (isNative() && s.id === "shortcuts" ? { ...s, icon: "zap" as const } : s)); // (a phone has no keys: its own shortcuts are there instead, OnThisPhone)
 /** the phone list's groups: you (… Developers), then Workspace · Billing · Tags, then Shortcuts · Data · Account */
 const M_TEAM = SECTIONS.findIndex((s) => s.id === "workspace");
 const M_KEYS = SECTIONS.findIndex((s) => s.id === "tags") + 1;
@@ -927,7 +929,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
     <EmptyState size="sm" art="layers" title="Tags live on your tasks" body="Add a tag from any task. You can manage every tag from here once there are some." />
   );
 
-  const shortcutsSection = () => (
+  const shortcutsSection = () => isNative() ? <OnThisPhone /> : (
     <>
       <p className="kset-intro">Single-key shortcuts pause while you're typing or while a dialog is open. Every one has a mouse or touch equivalent.</p>
       <div className="kset-keys">

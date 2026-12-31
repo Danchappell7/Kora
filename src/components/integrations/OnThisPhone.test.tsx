@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { OnThisPhone } from "./OnThisPhone";
+
+const w = window as { Capacitor?: unknown };
+/** A phone, and what its own part of the app answers. */
+const on = (kind: "ios" | "android", says: Record<string, unknown> = {}) => {
+  const asked = vi.fn(async (_plugin: string, method: string) => { if (!(method in says)) throw new Error("not in this app"); return says[method] as object; });
+  w.Capacitor = { isNativePlatform: () => true, getPlatform: () => kind, nativePromise: asked };
+  return asked;
+};
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+afterEach(() => { delete w.Capacitor; });
+
+describe("Settings › Shortcuts on a phone", () => {
+  it("an iPhone: says where everything is, and offers no buttons (no app may)", async () => {
+    const asked = on("ios"); render(<OnThisPhone />); await settle();
+    for (const words of [/Add a task in Kanbo/, /Control Center, Lock Screen, Action button/, /Add Widget/, /New task, Search and Inbox/]) expect(screen.getByText(words)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull(); expect(screen.queryByText("Quick settings")).toBeNull(); expect(asked).not.toHaveBeenCalled();
+  });
+  it("Android: the phone is asked for the widget and the tile, and says when the tile is there", async () => {
+    const asked = on("android", { offers: { widget: true, tile: true }, widget: { asked: true }, tile: { added: true } });
+    render(<OnThisPhone />); await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Add Today to your Home Screen" })); fireEvent.click(screen.getByRole("button", { name: "Add “Add a task” to quick settings" })); await settle();
+    expect(asked.mock.calls.map(([, method]) => method)).toEqual(["offers", "widget", "tile"]);
+    expect(screen.getByText("Added")).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /quick settings/ })).toBeNull();
+    expect(screen.queryByText(/Siri/)).toBeNull();
+  });
+  it("a no to the tile leaves the button; an older Android is told how instead", async () => {
+    on("android", { offers: { widget: false, tile: true }, tile: { added: false } });
+    const first = render(<OnThisPhone />); await settle();
+    fireEvent.click(screen.getByRole("button", { name: /quick settings/ })); await settle();
+    expect(screen.getByRole("button", { name: /quick settings/ })).toBeInTheDocument(); expect(screen.getByText(/press Widgets and look for Kanbo/)).toBeInTheDocument();
+    first.unmount(); on("android"); render(<OnThisPhone />); await settle();
+    expect(screen.queryByRole("button")).toBeNull(); expect(screen.getByText(/press the pencil/)).toBeInTheDocument();
+  });
+});

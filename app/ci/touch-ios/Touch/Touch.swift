@@ -119,7 +119,8 @@ final class Touch: XCTestCase {
     }
     /// Switched on in Settings, as a person does. Then one comes in while Kanbo is away, and another, and their buttons are pressed.
     func notices() {
-        tap("Open menu"); tap("=Settings", wait: 3); tap("Notifications", wait: 3); tap("Push notifications on this device", wait: 1)
+        tap("Open menu"); tap("=Settings", wait: 3); tap("Shortcuts", wait: 3); photo("in-11-shortcuts"); tap("All settings", wait: 2)
+        tap("Notifications", wait: 3); tap("Push notifications on this device", wait: 1)
         let yes = home.buttons["Allow"].firstMatch
         if yes.waitForExistence(timeout: 15) { photo("in-12-asks"); yes.tap(); sleep(5) } else { say("THE PHONE DIDN'T ASK") }
         say("notifications are \(says("Kanbo can reach this device") ? "on" : "NOT ON")"); photo("in-12-on")

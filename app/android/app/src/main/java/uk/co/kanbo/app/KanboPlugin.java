@@ -1,11 +1,13 @@
 package uk.co.kanbo.app;
 
 import android.Manifest;
+import android.app.StatusBarManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -148,6 +150,32 @@ public class KanboPlugin extends Plugin {
     public void noticeSettings(PluginCall call) {
         getActivity().startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()));
         call.resolve();
+    }
+
+    /* ---------------- outside Kanbo: the Home Screen, and the quick settings (src/components/integrations/OnThisPhone.tsx) ---------------- */
+
+    /** What this phone lets an app offer by itself. */
+    @PluginMethod
+    public void offers(PluginCall call) {
+        call.resolve(new JSObject().put("widget", AppWidgetManager.getInstance(getContext()).isRequestPinAppWidgetSupported()).put("tile", Build.VERSION.SDK_INT >= 33));
+    }
+
+    /** Offers to put "Add a task" among the quick settings: the phone asks the person. Answers whether it's there now. */
+    @PluginMethod
+    public void tile(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33) {
+            call.resolve(new JSObject().put("added", false));
+            return;
+        }
+        getContext()
+            .getSystemService(StatusBarManager.class)
+            .requestAddTileService(
+                new ComponentName(getContext(), AddTile.class),
+                getContext().getString(R.string.capture_task),
+                Icon.createWithResource(getContext(), R.drawable.add),
+                getContext().getMainExecutor(),
+                (said) -> call.resolve(new JSObject().put("added", said == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || said == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED))
+            );
     }
 
     /** Offers to put today's tasks on the Home Screen: the phone asks the person. Answers whether it could ask. */

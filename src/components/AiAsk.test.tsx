@@ -9,6 +9,8 @@ const w = window as { Capacitor?: unknown };
 const inApp = () => { w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" }; };
 /** What the server says to "is there an AI?" (undefined: nobody answers). */
 const server = (ai?: boolean) => { const asks = vi.fn(async (_at: string) => { if (ai === undefined) throw new TypeError("Failed to fetch"); return new Response(JSON.stringify({ ok: true, ai })); }); vi.stubGlobal("fetch", asks); return asks; };
+/** Until what was asked has been answered, and drawn. */
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
 beforeEach(() => { localStorage.clear(); __resetAiThereForTests(); vi.stubEnv("VITE_SUPABASE_URL", "https://kanbo.example"); });
 afterEach(() => { delete w.Capacitor; localStorage.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -30,8 +32,8 @@ describe("Kanbo's AI in the phone app", () => {
   });
   it("says who gets it and what, before anything is sent; closing it is a no", async () => {
     const answer = vi.fn(), asks = server(true);
-    render(<AiAsk open onAnswer={answer} />);
-    const said = await screen.findByRole("dialog", { name: "Use Kanbo’s AI?" });
+    render(<AiAsk open onAnswer={answer} />); await settle();
+    const said = screen.getByRole("dialog", { name: "Use Kanbo’s AI?" });
     expect(asks.mock.calls.map(([at]) => at)).toEqual(["https://kanbo.example/functions/v1/crm?action=ping"]);
     expect(said).toHaveTextContent("made by Anthropic"); expect(said).toHaveTextContent("tasks, notes, emails and records");
     fireEvent.click(screen.getByRole("button", { name: "Use the AI" })); fireEvent.click(screen.getByRole("button", { name: "Not now" }));
@@ -39,7 +41,7 @@ describe("Kanbo's AI in the phone app", () => {
     expect(answer.mock.calls).toEqual([[true], [false], [false]]);
   });
   it("asks nobody about an AI that isn't there, and looks again the next time", async () => {
-    const quiet = async (ai?: boolean) => { const asks = server(ai), shown = render(<AiAsk open onAnswer={() => {}} />); await vi.waitFor(() => expect(asks).toHaveBeenCalled()); await act(async () => { await new Promise((r) => setTimeout(r, 30)); }); const there = !!screen.queryByRole("dialog"); shown.unmount(); return there; };
+    const quiet = async (ai?: boolean) => { const asks = server(ai), shown = render(<AiAsk open onAnswer={() => {}} />); await settle(); expect(asks).toHaveBeenCalled(); const there = !!screen.queryByRole("dialog"); shown.unmount(); return there; };
     expect(await quiet(undefined)).toBe(false);           // no connection: not known, so asked again
     expect(await quiet(false)).toBe(false);               // no key for it
     __resetAiThereForTests();                             // (Kanbo opened again, with a key by now)
@@ -50,10 +52,9 @@ describe("Kanbo's AI in the phone app", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
     try {
       const shown = render(<AiAsk open onAnswer={() => {}} />); now.mockReturnValue(4_000);
-      await act(async () => { say(new Response(`{"ok":true,"ai":true}`)); await new Promise((r) => setTimeout(r, 30)); });
+      say(new Response(`{"ok":true,"ai":true}`)); await settle();
       shown.rerender(<AiAsk open={false} onAnswer={() => {}} />); shown.rerender(<AiAsk open onAnswer={() => {}} />);
-      await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-      expect(screen.queryByRole("dialog")).toBeNull();
+      await settle(); expect(screen.queryByRole("dialog")).toBeNull();
     } finally { now.mockRestore(); }
   });
   it("the web is asked about companies there, not about people", () => {

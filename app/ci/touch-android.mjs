@@ -187,7 +187,8 @@ if (signin) {
   sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
   await open();
   // today's tasks on the Home Screen (TodayWidget.java): offered by Kanbo, put there, a task ticked and the tick taken back
-  say(`a place on the Home Screen  ->  ${await ask(`window.Capacitor.nativePromise("Kanbo", "widget", {}).then((a) => a.asked ? "the phone asks" : "THE PHONE CAN'T")`)}`); await nap(3500); spot("Add"); say(`it says  ->  ${words()}`); photo("in-21-offered");
+  await tap("Open menu"); await tap("=Settings", 2500); await tap("Shortcuts", 2500); photo("in-21-shortcuts"); await tap("Add Today to your Home Screen", 3500);
+  spot("Add"); say(`a place on the Home Screen  ->  ${words()}`); photo("in-21-offered");
   for (const yes of ["Add to home screen", "Add to Home screen", "Add automatically", "Add"]) if (spot(yes)) { await press(yes); break; }
   await nap(2500); sh("input", "keyevent", "3"); await nap(7000); spot("Today"); if (!/ left/.test(words())) { sh("input", "swipe", "900", "1200", "150", "1200", "250"); await nap(2500); spot("Today"); }
   photo("in-21-widget"); say(`on the Home Screen  ->  ${words()}`);

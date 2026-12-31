@@ -186,6 +186,13 @@ describe("Settings → Appearance", () => {
     finally { delete w.Capacitor; vi.unstubAllGlobals(); vi.unstubAllEnvs(); __resetAiThereForTests(); }
   });
 
+  it("in the phone app Shortcuts are the phone's own, not keys", () => {
+    const w = window as { Capacitor?: unknown };
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async () => ({}) };
+    try { renderSettings(); goTo("Shortcuts"); expect(screen.getByText(/Add a task in Kanbo/)).toBeInTheDocument(); expect(screen.queryByText(/Single-key shortcuts/)).toBeNull(); }
+    finally { delete w.Capacitor; }
+  });
+
   it("picks an accent from a radio group, arrows included", () => {
     const onChangeAppearance = vi.fn();
     renderSettings({ appearance, onChangeAppearance });
