@@ -50,7 +50,13 @@ final class Touch: XCTestCase {
     }
     func tasks() -> String { [says("Order the new sign") ? "the first task is there" : "no first task", says("Call the printer") ? "the second is there" : "no second", says("reach Kanbo just now") ? "it says it can't reach Kanbo" : "no line about the connection"].joined(separator: ", ") }
     /// What was written on the open task, and whether it still waits for a connection. (The line's hover text may stand in for its words.)
-    func talk() -> String { [says("The first one is in") ? "the comment is there" : "NO COMMENT", says("Not sent yet") || says("sent as soon as there's a connection") ? "not sent yet" : "nothing waits"].joined(separator: ", ") }
+    func talk() -> String { [says("The first one is in") ? "the comment is there" : "NO COMMENT", says("Not sent yet") || says("sent as soon as there's a connection") ? "not sent yet" : "nothing waits (after the name: \(after("Ada Park")))"].joined(separator: ", ") }
+    /// What the phone tells of the page right after these words: what somebody who can't see it would hear.
+    func after(_ words: String) -> String {
+        let lines = app.webViews.firstMatch.debugDescription.components(separatedBy: "\n")
+        guard let at = lines.lastIndex(where: { $0.contains(words) }) else { return "-" }
+        return lines[(at + 1)..<min(at + 7, lines.count)].map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " | ")
+    }
     /// The CRM from what was kept on the phone: from when it is, and how much of a table or a company is there.
     func crm() -> String { [says("This is how it was") ? "it says from when it is" : "no line", says("Harbour & Vale") ? "the company" : "NO COMPANY", says("Tom Okoro") ? "a name from it" : "no name", says("Discovery call") ? "its next meeting" : "no meeting"].joined(separator: ", ") }
     /// What the page says at its top, and whether the keyboard is up.
