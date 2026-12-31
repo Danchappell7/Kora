@@ -3,7 +3,7 @@
 //   node app/ci/pretend.mjs <port> <log file> [a file: while it's there, nobody answers, as with no signal]
 // With LASTS=60 a sign-in lasts a minute instead of an hour, so every time the app is opened it has run out.
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 const [port = "9977", log = "/dev/stdout", away] = process.argv.slice(2), lasts = +(process.env.LASTS ?? 3600), start = Date.now(), APP = "uk.co.kanbo.app://open";
@@ -13,6 +13,19 @@ if (log !== "/dev/stdout") writeFileSync(log, "");
 const ada = { id: "0a0a0a0a-0000-4000-8000-000000000001", aud: "authenticated", role: "authenticated", email: "ada@acme.example", email_confirmed_at: "2026-01-05T09:00:00Z", created_at: "2026-01-05T09:00:00Z",
   app_metadata: { provider: "google", providers: ["google"] }, user_metadata: { full_name: "Ada Park" }, identities: [] };
 const tables = { profiles: [{ id: ada.id, first_name: "Ada", last_name: "Park", pronouns: "", email: ada.email, avatar_url: null, approved: true, suspended: false, is_admin: false, photo_prompted_at: "2026-01-05T09:00:00Z" }] };
+// Ada's team, with a small CRM in it (pretend-crm.gen.ts made it from the app's own sample)
+const crm = JSON.parse(readFileSync(new URL("./pretend-crm.json", import.meta.url), "utf8")), { crm_interactions: meetings } = crm, WS = crm.crm_settings[0].workspace_id;
+Object.assign(tables, crm, { workspaces: [{ id: WS, name: "Northwind Studio", logo_url: null, owner_id: ada.id, created_at: ada.created_at }],
+  workspace_members: [{ id: randomUUID(), workspace_id: WS, user_id: ada.id, name: "Ada Park", email: ada.email, role: "owner", status: "active", joined_at: ada.created_at }] });
+/** What the CRM asks by name. */
+const CRM = {
+  crm_my_mailboxes: () => [], crm_tasks: () => [], crm_search: ({ p_q }) => tables.crm_records.filter((r) => r.name.toLowerCase().includes(String(p_q).toLowerCase())).slice(0, 20),
+  crm_interactions: ({ p_records, p_kinds, p_before, p_limit = 50 }) => meetings.filter((i) => (!p_records || i.recordIds.some((id) => p_records.includes(id))) && (!p_kinds || p_kinds.includes(i.kind)) && (!p_before || i.at < p_before)).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, p_limit),
+  crm_save_records: ({ p_object, p_rows }) => ({ related: [], saved: p_rows.map(({ id, values }) => {
+    let r = tables.crm_records.find((x) => x.id === id); if (!r) tables.crm_records.push(r = { ...tables.crm_records[0], id, object_id: p_object, comms: null, logo_url: null, created_at: new Date().toISOString(), values: {} });
+    r.values = { ...r.values, ...values }; r.updated_at = new Date().toISOString(); say(`the CRM kept a change to ${r.name}`); return r;
+  }) }),
+};
 // (as at Supabase: the one before still works until its successor has been used, or an app closed halfway would be signed out)
 const codes = new Map(), refresh = new Map();
 
@@ -28,9 +41,10 @@ function rest(q, url, body, answer) {
   const name = url.pathname.slice("/rest/v1/".length), one = /vnd\.pgrst\.object/.test(q.headers.accept ?? "");
   // what a new person answered (the tour, the first questions) is remembered, or they'd be asked for ever
   if (name === "rpc/merge_onboarding") return answer(200, tables.profiles[0].onboarding = { ...tables.profiles[0].onboarding, ...body?.p_patch });
-  if (name.startsWith("rpc/")) return answer(200, null);
-  const all = (tables[name] ??= []), wanted = [...url.searchParams].filter(([, v]) => v.startsWith("eq."));
-  let rows = all.filter((r) => wanted.every(([k, v]) => r[k] === undefined || String(r[k]) === v.slice(3)));
+  if (name.startsWith("rpc/")) return answer(200, CRM[name.slice(4)]?.(body ?? {}) ?? null);
+  const all = (tables[name] ??= []), about = /record_id\.eq\.([\w-]+)/.exec(url.searchParams.get("or") ?? "")?.[1];
+  const wanted = [...url.searchParams].flatMap(([k, v]) => (v.startsWith("eq.") ? [[k, [v.slice(3)]]] : v.startsWith("in.(") ? [[k, v.slice(4, -1).split(",").map((x) => x.replaceAll('"', ""))]] : []));
+  let rows = all.filter((r) => wanted.every(([k, v]) => r[k] === undefined || v.includes(String(r[k]))) && (!about || r.record_id === about));
   if (q.method === "POST") {
     rows = [].concat(body ?? []).map((r) => ({ id: randomUUID(), created_at: new Date().toISOString(), ...r }));
     if (name === "tasks") say(`kept: ${rows.map((r) => `"${r.title}"`).join(", ")}`);

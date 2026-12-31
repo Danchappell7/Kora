@@ -198,6 +198,9 @@ async function handOver(a: HTMLAnchorElement): Promise<void> {
 
 /* ---------------- the start ---------------- */
 
+/** How long the start picture waits for the page before it makes way for the grey outline. */
+const START_MS = 2000;
+
 /** Before anything is drawn. Does nothing on the website. */
 export function startNative(): void {
   if (!isNative()) return;
@@ -238,10 +241,18 @@ export function startNative(): void {
   // Android's Back: a step back, and from the first page out of the app as in every other
   hear("App", "backButton", () => { if (step > 0) window.history.back(); else ask("App", "minimizeApp"); });
 
-  // the start picture goes once there's something to see (and by itself after six seconds, whatever happens here)
-  const root = document.getElementById("root"), shown = () => requestAnimationFrame(() => requestAnimationFrame(() => ask("SplashScreen", "hide", { fadeOutDuration: 200 })));
-  if (!root || root.childElementCount) shown();
-  else { const seen = new MutationObserver(() => { if (root.childElementCount) { seen.disconnect(); shown(); } }); seen.observe(root, { childList: true }); }
+  // the start picture goes once the page is there: from the picture straight to it, without its grey outline (FullLoader) flashing by in
+  // between, and never before the phone has said how much of the edges it keeps. When the page is slow the outline does show, after START_MS
+  // (and the picture goes by itself after six seconds, whatever happens here)
+  const root = document.getElementById("root"); let late = !root;
+  const look = () => {
+    if (root && !(root.childElementCount && (late || !root.querySelector("[data-loading]")))) return;
+    seen.disconnect(); clearTimeout(slow);
+    requestAnimationFrame(() => requestAnimationFrame(() => ask("SplashScreen", "hide", { fadeOutDuration: 200 })));
+  };
+  const seen = new MutationObserver(look), slow = setTimeout(() => { late = true; look(); }, START_MS);
+  if (root) seen.observe(root, { childList: true, subtree: true });
+  look();
 }
 
 /** Tests only. */

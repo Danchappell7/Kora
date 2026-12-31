@@ -210,11 +210,23 @@ describe("in the app", () => {
       document.documentElement.setAttribute("data-theme", "dark"); await settle();
       expect(calls.filter((c) => c[0] === "SystemBars").map((c) => c[2].style)).toEqual(["LIGHT", "DARK"]);
     });
-    it("takes the start picture away once there's something to see", async () => {
-      inApp(); startNative(); await settle();
-      expect(calls.some((c) => c[1] === "hide")).toBe(false);
-      document.getElementById("root")!.append("x", document.createElement("div")); await settle(); await settle();
-      expect(calls.filter((c) => c[0] === "SplashScreen")).toHaveLength(1);
+    describe("the start picture", () => {
+      const gone = () => calls.filter((c) => c[0] === "SplashScreen" && c[1] === "hide").length, root = () => document.getElementById("root")!;
+      const outline = () => { root().innerHTML = "<div data-loading></div>"; };
+      it("goes once the page is there, without the grey outline before it", async () => {
+        inApp(); startNative(); await settle(); expect(gone()).toBe(0);
+        outline(); await settle(); await settle(); expect(gone()).toBe(0);
+        root().innerHTML = "<main><h1>Today</h1></main>"; await settle(); await settle(); expect(gone()).toBe(1);
+        outline(); root().innerHTML = "<main></main>"; await settle(); await settle(); expect(gone()).toBe(1);
+      });
+      it("makes way for the outline when the page is slow, and not for an empty screen", async () => {
+        vi.useFakeTimers();
+        try {
+          inApp(); startNative(); await vi.advanceTimersByTimeAsync(2500); expect(gone()).toBe(0);
+          outline(); await vi.advanceTimersByTimeAsync(100); expect(gone()).toBe(1);
+          await vi.advanceTimersByTimeAsync(5000); expect(gone()).toBe(1);
+        } finally { vi.useRealTimers(); }
+      });
     });
     it("a link from another app goes to its place; the keyboard is written on the page", () => {
       inApp(); startNative(); const go = vi.fn(); onArrive(go);

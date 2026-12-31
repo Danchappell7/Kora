@@ -267,7 +267,7 @@ function PageLoading() {
 }
 
 /** No connection: said once, quietly. What's on screen stays, and edits say when they can't be saved. */
-function Offline() {
+export function Offline() {
   const [off, setOff] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
   useEffect(() => {
     const on = () => setOff(false), gone = () => setOff(true);
