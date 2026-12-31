@@ -141,7 +141,7 @@ const channelOf = (m: PushMessage): "people" | "tasks" | "today" | "crm" =>
 /** The words on this phone: no names or titles where they're switched off, and never somebody's own words. */
 export function phoneWords(m: PushMessage, details: boolean): { title: string; body: string } {
   if (!details && m.kind !== "test") return { title: "Kanbo", body: m.kind === "due" ? (m.task ? "A task is due" : "Some of your tasks are due") : channelOf(m) === "crm" ? "Something new in your CRM" : "Something new in your Inbox" };
-  return { title: oneLine(m.title, 120) || "Kanbo", body: oneLine(m.phoneBody ?? m.body, 240) };
+  return { title: oneLine(m.phoneTitle ?? m.title, 120) || "Kanbo", body: oneLine(m.phoneBody ?? m.body, 240) };
 }
 /** Apple and Google take 4 KB: the words are cut until it fits (they're never that long; an odd alphabet can be). */
 function fitted<T>(words: { title: string; body: string }, make: (w: { title: string; body: string }) => T): string {

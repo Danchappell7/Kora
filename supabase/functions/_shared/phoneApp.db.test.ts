@@ -63,9 +63,13 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
       expect(await refused(asSession(pg, who.ada, at.tom, "select public.save_app_device($1, 'ios')", [INSTALL(1)]))).toMatch(/not authorized/);   // (somebody else's sign-in)
       await sql("update auth.sessions set not_after = now() - interval '1 minute' where id = $1", at.ada);
       expect(await refused(save("ada"))).toMatch(/not authorized/);
-      await sql("update public.profiles set suspended = true where id = $1", who.tom);
-      expect(await refused(save("tom"))).toMatch(/not authorized/);
       expect(await all()).toEqual([]);
+    });
+    it("somebody who may not use Kanbo (yet) gets no row, and the last person's on this phone is gone all the same", async () => {
+      await save("ada", { handle: IOS(1) }); expect(await all()).toHaveLength(1);
+      await sql("update public.profiles set suspended = true where id = $1", who.tom);
+      const r = await asSession<Any>(pg, who.tom, at.tom, "select public.save_app_device($1, 'ios') as id", [INSTALL(1)]);
+      expect(r[0].id).toBeNull(); expect(await all()).toEqual([]);
     });
     it("refuses an address that can't be one", async () => {
       for (const o of [{ handle: "xyz" }, { platform: "android", handle: "x".repeat(1001) }, { platform: "android", handle: "short" }, { handle: IOS(1), kind: "fid" }, { platform: "android", handle: IOS(1), kind: "apns" }, { platform: "android", handle: "has space in it" }, { handle: IOS(1), kind: null }, { handle: null, kind: "apns" }, { platform: "web" }, { env: "elsewhere" }] as Phone[]) expect(await refused(save("ada", o))).toMatch(/violates check|unknown phone/);

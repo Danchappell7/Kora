@@ -90,7 +90,7 @@ create or replace function public.save_app_device(p_install uuid, p_platform tex
 returns uuid language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); sess uuid := nullif(auth.jwt() ->> 'session_id', '')::uuid; rid uuid;
 begin
-  if me is null or sess is null or p_install is null or not public.can_act() or not public.session_alive(sess, me) then
+  if me is null or sess is null or p_install is null or not public.session_alive(sess, me) then
     raise exception 'not authorized' using errcode = '42501';
   end if;
   -- somebody else on this phone, or a new sign-in: a new row, so no old key and no old answers kept for it. An address
@@ -98,6 +98,12 @@ begin
   delete from public.app_devices d
    where (d.install_id = p_install and (d.user_id <> me or d.session_id <> sess))
       or (d.handle_kind = p_handle_kind and d.handle = p_handle and d.install_id <> p_install);
+  -- (somebody still waiting to be let in, or suspended, has none of their own; but the last person's is gone, so not an
+  -- error: that would bring it back)
+  if not public.can_act() then
+    delete from public.app_devices d where d.install_id = p_install;
+    return null;
+  end if;
   insert into public.app_devices as d (user_id, session_id, install_id, platform, name, app_version, handle, handle_kind, handle_env, details)
   values (me, sess, p_install, p_platform, nullif(left(btrim(p_name), 80), ''), nullif(left(btrim(p_version), 40), ''),
           p_handle, p_handle_kind, coalesce(p_handle_env, 'production'), coalesce(p_details, true))

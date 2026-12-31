@@ -30,6 +30,8 @@ export interface NoticePayload {
   email?: { subject: string; html: string };
   /** a held morning due list (daily-reminders in quiet hours) */
   due?: { today: string; tasks: DueTask[]; more: number };
+  /** when that is on the clock, and in whose time zone */
+  rings?: string; zone?: string;
   /** a reminder at a task's own time (dueAt.ts): that date and time, "2026-12-31T15:00". It goes only while the task still says so */
   at?: string;
   /** "In 1 Hour", pressed on the last one */

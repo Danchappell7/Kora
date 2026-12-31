@@ -200,7 +200,7 @@ curl -sS -X POST "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/notify" 
   When: at the time, or 10, 30 or 60 minutes before (`notify_prefs.due_at`; `false`:
   never). A task whose time was only written or changed after that moment isn't
   announced late, and nothing goes more than an hour late: in quiet hours it waits
-  only if they end within the hour. It's checked once more as it goes: still open,
+  only if they end within the hour after it, by the clock it rings by. It's checked once more as it goes: still open,
   still theirs, still at that time. It comes on the daily digest too, because the
   digest can't be on time. There's no email for it. In `notify_queue` its `bundle_key`
   starts `due_at:`.

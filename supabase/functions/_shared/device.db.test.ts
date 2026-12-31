@@ -68,6 +68,13 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     const only = async (place: string) => { const b = (await call("ada", "GET", `/today?timezone=UTC&place=${place}`)).body.days; return [b[0].left, b[0].items.map((x: Any) => x.title), b[1].left]; };
     expect(await only("personal")).toEqual([1, ["Send the invoice"], 2]); expect(await only(ws)).toEqual([1, ["Order the sign"], 0]);
   });
+  it("only their own, however much the team has waiting: nothing of theirs is crowded out, and the count is right", async () => {
+    for (let i = 0; i < 12; i++) await task("ada", `Team ${i}`, { due: day(-3), team: true });
+    await sql("update public.tasks set priority = 'urgent'"); await task("ada", "Renew the passport", { due: day(-1) });
+    const [d0] = (await call("ada", "GET", "/today?timezone=UTC&place=personal")).body.days;
+    expect([d0.left, d0.overdue, d0.items.map((x: Any) => x.title)]).toEqual([1, 1, ["Renew the passport"]]);
+    expect((await call("ada", "GET", "/today?timezone=UTC")).body.days[0]).toMatchObject({ left: 13, overdue: 13 });
+  });
   it("adds a task from a sentence: theirs, on the day it says; or a page that was shared, with its address", async () => {
     const a = await call("ada", "POST", "/task", { text: "Call Ana tomorrow 3pm", timezone: "UTC" });
     expect(a.status).toBe(201); expect(a.body).toMatchObject({ title: "Call Ana", date: day(1), time: "15:00" }); expect(a.body.said.join()).toMatch(/tomorrow/);
@@ -94,6 +101,13 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     const [a, b] = [await call("ada", "POST", "/task", { title: "Order the sign" }, { once: "the-same-press" }), await call("ada", "POST", "/task", { title: "Order the sign" }, { once: "the-same-press" })];
     expect(b.status).toBe(201); expect(b.body.id).toBe(a.body.id); expect((await sql("select count(*)::int as n from public.tasks"))[0].n).toBe(1);
     expect((await call("ada", "POST", "/task", { title: "x" }, { once: null })).status).toBe(400);
+    // the answer was lost, and before it's sent again the project has another owner: it's in, once, and says so
+    const shared = { title: "Paint the door", projectId: project }, first = await call("ada", "POST", "/task", shared, { once: "a-lost-answer" });
+    await sql("update public.projects set owner_id = $1 where id = $2", who.tom, project);
+    const again = await call("ada", "POST", "/task", shared, { once: "a-lost-answer" });
+    await sql("update public.projects set owner_id = $1 where id = $2", who.ada, project);
+    expect([first.status, again.status, again.body.id, again.body.title]).toEqual([201, 201, first.body.id, "Paint the door"]);
+    expect((await sql("select count(*)::int as n from public.tasks where title = 'Paint the door'"))[0].n).toBe(1);
   });
   it("nothing to do in it: says so", async () => {
     for (const body of [{}, { text: "   " }, { text: "tomorrow 3pm", timezone: "UTC" }]) { const r = await call("ada", "POST", "/task", body); expect([r.status, r.body.error]).toEqual([422, "empty"]); }

@@ -40,7 +40,7 @@
 // the real ones, used by notify and daily-reminders.
 // ============================================================
 import {
-  NOTIFY_BUNDLE_WINDOW_SEC, planDelivery, resolveNotifyPrefs, type DeliveryPlan, type NotifyChannel, type NotifyKind, type ResolvedNotifyPrefs,
+  NOTIFY_BUNDLE_WINDOW_SEC, planDelivery, resolveNotifyPrefs, type DeliveryPlan, type NotifyChannel, type NotifyKind, type ResolvedNotifyPrefs, isTimeZone
 } from "./notifyTiming.ts";
 import { ABOUT_MAX_PROJECTS, composeBundle, dueEmail, type Composed, type NoticePayload, type UpdateAbout } from "./notifyCompose.ts";
 import type { PushSenders } from "./phonepush.ts";
@@ -280,13 +280,20 @@ export function updateAboutOf(payload: unknown): UpdateAbout | null {
   return out;
 }
 
-/** a reminder at a task's own time isn't sent later than this */
+/** a reminder at a task's own time isn't sent later than this after it */
 export const REMINDER_LIFE_MS = 3_600_000;
-/** Is this row one of those, for which time (null: "In 1 Hour"), and from when does its hour count? */
-function dueTimeOf(r: QueueRow): { at: string | null; since: number } | null {
+/** What it says, by when it goes: it may have been held for a while. `at` as the task says it, "2026-12-31T15:00". */
+export function dueWords(at: string, rings: number, now: Date): string {
+  const late = now.getTime() - rings;
+  return late < 0 ? `Due at ${at.slice(11)}` : late < 2 * 60_000 ? "Due now" : `Was due at ${at.slice(11)}`;
+}
+/** Is this row one of those, for which time (null: "In 1 Hour"), when is that on the clock, by whose clock, and until when may it go? */
+function dueTimeOf(r: QueueRow): { at: string | null; rings: number; zone: string | null; end: number } | null {
   const p = (r.payload ?? {}) as Partial<NoticePayload>, made = Date.parse(r.created_at);
   if (r.kind !== "due" || !r.task_id) return null;
-  return typeof p.at === "string" ? { at: p.at, since: made } : p.again === true ? { at: null, since: made + REMINDER_LIFE_MS } : null;
+  const rings = Date.parse(String(p.rings ?? "")) || made;
+  return typeof p.at === "string" ? { at: p.at, rings, zone: isTimeZone(p.zone) ? p.zone : null, end: rings + REMINDER_LIFE_MS }
+    : p.again === true ? { at: null, rings: made + REMINDER_LIFE_MS, zone: null, end: made + 2 * REMINDER_LIFE_MS } : null;
 }
 
 const groupKey = (r: QueueRow) => `${r.user_id}\u0000${r.channel}\u0000${r.bundle_key}`;
@@ -372,13 +379,14 @@ export async function drainQueue(d: DrainDeps): Promise<DrainReport> {
         const timed = dueTimeOf(r);
         if (timed) {
           // late is no use: an hour after its moment (quiet hours, sends that failed) it's the morning list's
-          const end = timed.since + REMINDER_LIFE_MS;
+          const end = timed.end;
           if (now.getTime() > end || !who.prefs.channel("due", channel) || !d.stillDue || !(await d.stillDue(userId, r.task_id!, timed.at))) { drop.push(r); continue; }
           if (timed.at === null) { keep.push(r); continue; }   // they asked for this one an hour ago
           const quiet = await memo(snoozed, `${userId}:${r.task_id}`, () => d.snoozedUntil(userId, r.task_id!));
           // (`asks`: the daily digest is about what others do, not about their own three o'clock)
-          const plan = planDelivery({ kind: "due", channel, now, prefs: who.prefs, snoozedUntil: quiet, asks: true });
-          if (plan.action === "send") keep.push(r);
+          // (their quiet hours by the clock it rings by: whoever never chose a time zone has only their device's)
+          const plan = planDelivery({ kind: "due", channel, now, prefs: timed.zone ? { ...who.prefs, timezone: timed.zone } : who.prefs, snoozedUntil: quiet, asks: true });
+          if (plan.action === "send") keep.push({ ...r, payload: { ...r.payload, push: { ...(r.payload as { push: PushMessage }).push, body: dueWords(timed.at, timed.rings, now) } } });
           else if (plan.action === "hold" && plan.until.getTime() <= end) (hold.get(plan.until.getTime()) ?? hold.set(plan.until.getTime(), []).get(plan.until.getTime())!).push(r);
           else drop.push(r);
           continue;

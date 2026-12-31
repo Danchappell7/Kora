@@ -149,6 +149,7 @@ describe("what Apple and Google get to read", () => {
     expect(new TextDecoder().decode(encodePushMessage(m))).toContain(SECRET);
     for (const b of [apnsRequest(phone(), U, m, "x").body, fcmRequest(droid(), U, m, "k").body]) expect(b).not.toContain(SECRET);
     expect(phoneWords(m, true).title).toBe(m.title);
+    expect(phoneWords({ ...m, phoneTitle: "Something new in your CRM" }, true).title).toBe("Something new in your CRM");
   });
   it("a browser isn't sent the phones' extra parts", () => {
     expect(Object.keys(JSON.parse(new TextDecoder().decode(encodePushMessage(kudosPush("Theo", "👏", "Nice", "Deck", "t-1"))))).sort()).toEqual(["body", "kind", "tag", "title", "url"]);

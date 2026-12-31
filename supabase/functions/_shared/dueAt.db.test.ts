@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { freshDatabase, makeUser, migrationFiles, pglitePath, type Pg } from "../../tests/pglite/harness.ts";
 import { client } from "./crm/serverTestkit.ts";
 import { againNotice, LATE_MS, queueDueAt, ringing } from "./dueAt.ts";
+import { dueWords } from "./notifyQueue.ts";
 import type { Composed } from "./notifyCompose.ts";
 import { drainQueue, rescheduleHeld, supabaseDrainDeps, supabaseQueueStore, type ServiceDb } from "./notifyQueue.ts";
 import { dueLeadOf, resolveNotifyPrefs } from "./notifyTiming.ts";
@@ -17,11 +18,11 @@ const at = (iso: string) => new Date(iso);
 describe("is it the moment?", () => {
   const t = (due_date: string, due_time: string, updated_at: string | null = "2026-06-01T09:00:00Z") => ({ due_date, due_time, updated_at });
   it("at the time, on the clock where they are, summer and winter", () => {
-    expect(ringing(t("2026-07-10", "15:00"), "Europe/London", 0, at("2026-07-10T14:00:05Z"))).toEqual({ early: false });
+    expect(ringing(t("2026-07-10", "15:00"), "Europe/London", 0, at("2026-07-10T14:00:05Z"))).toEqual({ due: at("2026-07-10T14:00:00Z") });
     expect(ringing(t("2026-07-10", "15:00"), "Europe/London", 0, at("2026-07-10T13:59:59Z"))).toBeNull();
-    expect(ringing(t("2026-12-10", "15:00"), "Europe/London", 0, at("2026-12-10T15:00:05Z"))).toEqual({ early: false });
-    expect(ringing(t("2026-07-11", "08:00"), "Asia/Tokyo", 0, at("2026-07-10T23:00:30Z"))).toEqual({ early: false });
-    expect(ringing(t("2026-07-10", "19:30"), "Asia/Kolkata", 0, at("2026-07-10T14:00:30Z"))).toEqual({ early: false });
+    expect(ringing(t("2026-12-10", "15:00"), "Europe/London", 0, at("2026-12-10T15:00:05Z"))).toEqual({ due: at("2026-12-10T15:00:00Z") });
+    expect(ringing(t("2026-07-11", "08:00"), "Asia/Tokyo", 0, at("2026-07-10T23:00:30Z"))).toEqual({ due: at("2026-07-10T23:00:00Z") });
+    expect(ringing(t("2026-07-10", "19:30"), "Asia/Kolkata", 0, at("2026-07-10T14:00:30Z"))).toEqual({ due: at("2026-07-10T14:00:00Z") });
   });
   it("a run that's late still rings it, but not for long", () => {
     expect(ringing(t("2026-07-10", "15:00"), "Europe/London", 0, new Date(Date.parse("2026-07-10T14:00:00Z") + LATE_MS - 1000))).not.toBeNull();
@@ -29,14 +30,22 @@ describe("is it the moment?", () => {
   });
   it("before it, when they like it so; at the time itself where it was only written after that", () => {
     const half = at("2026-07-10T13:30:10Z"), three = at("2026-07-10T14:00:10Z");
-    expect(ringing(t("2026-07-10", "15:00"), "Europe/London", 30, half)).toEqual({ early: true });
+    expect(ringing(t("2026-07-10", "15:00"), "Europe/London", 30, half)).toEqual({ due: at("2026-07-10T14:00:00Z") });
     expect(ringing(t("2026-07-10", "15:00", "2026-07-10T13:45:00Z"), "Europe/London", 30, half)).toBeNull();
-    expect(ringing(t("2026-07-10", "15:00", "2026-07-10T13:45:00Z"), "Europe/London", 30, three)).toEqual({ early: false });
+    expect(ringing(t("2026-07-10", "15:00", "2026-07-10T13:45:00Z"), "Europe/London", 30, three)).toEqual({ due: at("2026-07-10T14:00:00Z") });
   });
   it("written after its own time (\"called Ana, 15:00\", at 15:05), or no time at all: silence", () => {
     expect(ringing(t("2026-07-10", "15:00", "2026-07-10T14:05:00Z"), "Europe/London", 0, at("2026-07-10T14:06:00Z"))).toBeNull();
     for (const bad of ["", "25:00", "3pm", "15:00:00"]) expect(ringing(t("2026-07-10", bad), "Europe/London", 0, at("2026-07-10T14:00:05Z"))).toBeNull();
     expect(ringing(t("soon", "15:00"), "Europe/London", 0, at("2026-07-10T14:00:05Z"))).toBeNull();
+  });
+  it("changed in the very moment it was due (its order, a colleague's edit): it rings all the same", () => {
+    expect(ringing(t("2026-07-10", "15:00", "2026-07-10T14:00:01Z"), "Europe/London", 0, at("2026-07-10T14:00:30Z"))).toEqual({ due: at("2026-07-10T14:00:00Z") });
+    expect(ringing(t("2026-07-10", "15:00", "2026-07-10T14:03:00Z"), "Europe/London", 0, at("2026-07-10T14:04:00Z"))).toBeNull();
+  });
+  it("says when it was due by the time it goes, not by when it was written", () => {
+    const three = Date.parse("2026-07-10T14:00:00Z"), says = (iso: string) => dueWords("2026-07-10T15:00", three, at(iso));
+    expect([says("2026-07-10T13:30:00Z"), says("2026-07-10T14:00:20Z"), says("2026-07-10T14:40:00Z")]).toEqual(["Due at 15:00", "Due now", "Was due at 15:00"]);
   });
   it("how long before: at the time unless they chose otherwise, and never when it's off", () => {
     expect([null, {}, { due_at: 0 }, { due_at: 10 }, { due_at: "30" }, { due_at: 60 }, { due_at: 7 }, { due_at: true }, { due_at: false }, { due_at: "false" }].map(dueLeadOf)).toEqual([0, 0, 0, 10, 30, 60, 0, 0, null, null]);
@@ -61,9 +70,9 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
   };
   const prefs = (id: string, p: unknown) => sql("update public.profiles set notify_prefs = $2::jsonb where id = $1", id, JSON.stringify(p));
   const queue = () => queueDueAt(db, supabaseQueueStore(db), new Date());
-  const drain = async () => {
+  const drain = async (now?: Date) => {
     const out: { to: string; channel: string; msg: Composed }[] = [];
-    const report = await drainQueue({ ...supabaseDrainDeps(db, { senders: null, appUrl: "" }), send: async (to, channel, msg) => { out.push({ to, channel, msg }); return "sent"; } });
+    const report = await drainQueue({ ...supabaseDrainDeps(db, { senders: null, appUrl: "" }), send: async (to, channel, msg) => { out.push({ to, channel, msg }); return "sent"; }, ...(now ? { now: () => now } : {}) });
     return { out, report };
   };
 
@@ -139,6 +148,24 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     await sql("delete from public.tasks"); await sql("delete from public.notify_queue");
     await prefs(ada, { timezone: "UTC", quiet_hours: { start: from, end: soon } }); await task("Call Ana");
     await queue(); expect((await drain()).report).toMatchObject({ messages: 0, dropped: 0, held: 1 });
+  });
+  it("an hour before, in quiet hours that end after its time: it comes when they end, and says that it was due", async () => {
+    await prefs(ada, { timezone: "UTC", due_at: 60, quiet_hours: { start: clock("UTC", -60).time, end: clock("UTC", 80).time } });
+    const { time } = clock("UTC", 60); await task("Call Ana", { plus: 60 });
+    await queue(); expect((await drain()).report).toMatchObject({ messages: 0, dropped: 0, held: 1 });
+    expect(Date.parse((await sql("select deliver_after::text as d from public.notify_queue"))[0].d) - Date.now()).toBeGreaterThan(75 * 60_000);
+    await sql("update public.notify_queue set deliver_after = now() - interval '1 second'");   // (81 minutes later)
+    const { out } = await drain(new Date(Date.now() + 81 * 60_000));
+    expect(out.map((x) => x.msg.push!.body)).toEqual([`Was due at ${time}`]);
+  });
+  it("quiet hours run on the clock it rings by, also for somebody who never chose one", async () => {
+    await sql("insert into public.device_zones (user_id, zone) values ($1, 'America/New_York')", ada);
+    const quiet = (zone: string) => prefs(ada, { quiet_hours: { start: clock(zone, -60).time, end: clock(zone, 300).time } });
+    await quiet("Europe/London"); await task("quiet in London only", { zone: "America/New_York" });
+    await queue(); expect((await drain()).out).toHaveLength(1);
+    await sql("delete from public.tasks"); await sql("delete from public.notify_queue");
+    await quiet("America/New_York"); await task("quiet where they are", { zone: "America/New_York" });
+    await queue(); expect((await drain()).report).toMatchObject({ messages: 0, dropped: 1 });
   });
   it("\"In 1 Hour\": once, in an hour, whatever else changes, and only if it's still to do", async () => {
     const id = await task("Call Ana", { plus: -30 }), store = supabaseQueueStore(db), now = new Date();
