@@ -104,13 +104,19 @@ export function ApprovalPanel({ task, members, guestIds = [], currentUserId, rea
         if (!live) return;
         const why = approvalFailure(e);
         if (why === "unavailable") { setState("unavailable"); return; }
-        // no signal: the page says so already, and it's asked again once there is one (refreshKey)
-        if (why === "network" && navigator.onLine === false) { setState("off"); return; }
+        // no signal: the page says so already, and it's asked again once there is one. What's shown stays
+        if (why === "network" && navigator.onLine === false) { setState((s) => (s === "ready" || s === "error" ? s : "off")); return; }
         setState("error"); setLoadError(approvalErrorText(e, "load"));
       },
     );
     return () => { live = false; };
   }, [task.id, workspaceId, refreshKey, ask]);
+  useEffect(() => {
+    if (state !== "off") return;
+    const again = () => setAsk((n) => n + 1);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [state]);
 
   useEffect(() => {
     const f = focusAfter.current;
@@ -119,7 +125,7 @@ export function ApprovalPanel({ task, members, guestIds = [], currentUserId, rea
     (f === "start" ? startRef.current : headRef.current)?.focus({ preventScroll: false });
   });
 
-  if (!workspaceId || state === "unavailable" || (state === "off" && !list)) return null;
+  if (!workspaceId || state === "unavailable" || state === "off") return null;
 
   const all = list ?? [];
   const pending = all.find((a) => a.status === "pending") ?? null;

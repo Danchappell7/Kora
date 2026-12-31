@@ -691,18 +691,21 @@ describe("store (supabase) — offline queue durability", () => {
   describe("comments", () => {
     const T = uuidN(1);
     /** A comments table (one row an id, a reply needs its comment) beside a tasks table whose rows say 2 comments. */
-    function server(fake: ReturnType<typeof makeFake>, opts: { loseFirstAnswer?: boolean } = {}) {
+    function server(fake: ReturnType<typeof makeFake>, opts: { loseFirstAnswer?: boolean; refuse?: boolean; during?: () => void } = {}) {
       const rows = new Map<string, Record<string, unknown>>();
       let lose = !!opts.loseFirstAnswer;
       fake.setHandler((c) => {
         if (c.table === "tasks" && c.op === "upsert") return { data: c.returning ? [{ id: (c.payload as { id: string }).id }] : null };
         if (c.table === "tasks" && c.op === "select" && c.single) return { data: { comments: 2 } };
         if (c.table !== "comments") return undefined;
+        if (c.op === "delete") { rows.delete(c.filters[0][2] as string); return { data: null }; }
+        if (opts.refuse && c.op === "insert") return { error: { code: "42501", message: 'new row violates row-level security policy for table "comments"' } };
         if (c.op !== "insert") return { data: c.single ? rows.get(c.filters[0][2] as string) ?? null : [...rows.values()] };
         const r = c.payload as Record<string, unknown>;
         if (rows.has(r.id as string)) return { error: { code: "23505", message: 'duplicate key value violates unique constraint "comments_pkey"' } };
         if (r.parent_id && !rows.has(r.parent_id as string)) return { error: { code: "23503", message: 'insert on table "comments" violates foreign key constraint "comments_parent_id_fkey"' } };
         rows.set(r.id as string, { ...r, created_at: "2026-12-30T10:00:00Z" });
+        opts.during?.();
         if (lose) { lose = false; return { error: { message: "TypeError: Failed to fetch" } }; } // it arrived, its answer didn't
         return { data: rows.get(r.id as string) };
       });
@@ -762,6 +765,58 @@ describe("store (supabase) — offline queue durability", () => {
       const c = await s.addComment(T, "Agreed", "user-a", "Ada", [], uuidN(77));
       expect(c.waiting).toBeUndefined();
       expect([...rows.values()]).toEqual([expect.not.objectContaining({ parent_id: uuidN(77) })]);
+    });
+
+    const inserts = (fake: ReturnType<typeof makeFake>) => fake.calls.filter((c) => c.table === "comments" && c.op === "insert").length;
+
+    it("thrown away after its answer was lost, it goes from the server too, and nobody is told it came", async () => {
+      const fake = makeFake();
+      const rows = server(fake, { loseFirstAnswer: true });
+      const { store: s, queue } = await loadStore(fake);
+      const c = await s.addComment(T, "Not so sure", "user-a", "Ada", ["user-b"]);
+      expect([rows.size, c.waiting]).toEqual([1, true]);
+      expect(s.dropWaitingComment(c.id)).toBe(true);
+      expect(s.waitingComments(T)).toEqual([]);
+      await s.flushQueue();
+      expect([rows.size, queue.size(), inserts(fake), told(fake).length]).toEqual([0, 0, 1, 0]);
+    });
+
+    it("thrown away while it's on its way, it's taken off the server once it has arrived", async () => {
+      const fake = makeFake(), opts: { during?: () => void } = {};
+      const rows = server(fake, opts);
+      const { store: s, queue } = await loadStore(fake);
+      queue.setUser("user-a");
+      goOffline();
+      const c = await s.addComment(T, "Not so sure", "user-a", "Ada");
+      goOnline();
+      opts.during = () => { s.dropWaitingComment(c.id); };
+      await s.flushQueue();
+      expect([rows.size, queue.size(), inserts(fake), told(fake).length]).toEqual([0, 0, 1, 0]);
+    });
+
+    it("deleted once the server's copy is on the screen, it isn't sent again", async () => {
+      const fake = makeFake();
+      const rows = server(fake, { loseFirstAnswer: true });
+      const { store: s, queue } = await loadStore(fake);
+      const c = await s.addComment(T, "Done", "user-a", "Ada", ["user-b"]);
+      await s.deleteComment(c.id);
+      await s.flushQueue();
+      expect([rows.size, queue.size(), inserts(fake), told(fake).length]).toEqual([0, 0, 1, 0]);
+    });
+
+    it("one the server turns down keeps its words on the task, until it's thrown away", async () => {
+      const fake = makeFake();
+      server(fake, { refuse: true });
+      const { store: s, queue } = await loadStore(fake);
+      queue.setUser("user-a");
+      goOffline();
+      const c = await s.addComment(T, "A long story", "user-a", "Ada", [], undefined, "Order the new sign");
+      goOnline();
+      for (let i = 0; i < 5; i++) await s.flushQueue();
+      expect(queue.size()).toBe(0);
+      expect(s.waitingComments(T)).toEqual([{ ...c, refused: true }]);
+      s.dropWaitingComment(c.id);
+      expect([s.waitingComments(T), queue.deadLetters(), queue.size()]).toEqual([[], [], 0]);
     });
 
     it("isn't sent once it's thrown away, or its task is", async () => {

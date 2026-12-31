@@ -203,7 +203,9 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
-  const reset = () => { setError(null); setNotice(null); setUnconfirmed(null); setResent(false); setGoogleError(null); };
+  // Google was pressed and couldn't be used: said until its button is back
+  const [googleOff, setGoogleOff] = useState(false);
+  const reset = () => { setError(null); setGoogleOff(false); setNotice(null); setUnconfirmed(null); setResent(false); setGoogleError(null); };
   const go = (m: Mode) => { setMode(m); reset(); setBanner(null); };
 
   const submit = async (e: React.FormEvent) => {
@@ -254,7 +256,7 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
     // the provider or "Confirm email" is off (then the button goes and this explains)
     if ((await whenReady()) !== "ready") {
       setGoogleBusy(false);
-      if (navigator.onLine !== false) setError("Google sign-in isn’t available right now. Sign in with your email and password."); // (offline is said already)
+      setGoogleOff(navigator.onLine !== false); // (offline is said already)
       return;
     }
     const res = await signInWithGoogle({ hd: withHint ? hd : null });
@@ -308,7 +310,7 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
             Forgot password?
           </button>
         )}
-        {error && <ErrorText>{error}</ErrorText>}
+        {(error || (googleOff && readiness !== "ready")) && <ErrorText>{error ?? "Google sign-in isn’t available right now. Sign in with your email and password."}</ErrorText>}
         {notice && <div role="status" style={{ fontSize: 12.5, lineHeight: 1.45, color: "var(--accent)" }}>{notice}</div>}
         {unconfirmed && !resent && (
           <button type="button" onClick={resend} style={{ ...linkStyle, alignSelf: "flex-start", fontSize: 12.5, padding: 0 }}>Didn’t get the email? Send it again</button>

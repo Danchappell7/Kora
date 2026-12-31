@@ -64,6 +64,24 @@ describe("ApprovalPanel (backend)", () => {
     expect(await screen.findByRole("button", { name: "Request approval" })).toBeInTheDocument();
   });
 
+  it("asks by itself once there's a signal again, and what's shown stays when there's none", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const none = { data: null, error: { message: "TypeError: Failed to fetch", code: "" } };
+    rpc.mockResolvedValueOnce(none);
+    const { rerender } = render(<ApprovalPanel task={TASK} members={MEMBERS} currentUserId={ME} />);
+    await settle();
+    onLine.mockReturnValue(true);
+    rpc.mockResolvedValueOnce({ data: [], error: null });
+    act(() => { window.dispatchEvent(new Event("online")); });
+    expect(await screen.findByRole("button", { name: "Request approval" })).toBeInTheDocument();
+    onLine.mockReturnValue(false);
+    rpc.mockResolvedValueOnce(none);
+    rerender(<ApprovalPanel task={TASK} members={MEMBERS} currentUserId={ME} refreshKey={1} />);
+    await settle();
+    expect(screen.getByRole("button", { name: "Request approval" })).toBeInTheDocument();
+    onLine.mockRestore();
+  });
+
   it("someone asked first: the refusal reads plainly and the panel reloads to show theirs", async () => {
     rpc.mockResolvedValueOnce({ data: [], error: null });
     render(<ApprovalPanel task={TASK} members={MEMBERS} currentUserId={ME} />);

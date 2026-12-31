@@ -68,7 +68,7 @@ export function useGoogleSignIn(enabled: boolean): {
   })), []);
   useEffect(() => {
     if (!enabled) return;
-    let alive = true, again: number | undefined, wait = 5000;
+    let alive = true, again: number | undefined, wait = 5000, turn = 0;
     let storage: Storage | null = null;
     try { storage = window.localStorage; } catch { /* blocked */ }
     const client = supabase;
@@ -79,8 +79,9 @@ export function useGoogleSignIn(enabled: boolean): {
     };
     const look = () => {
       window.clearTimeout(again); hint();
+      const mine = ++turn;
       void ask().then((v) => {
-        if (!alive) return;
+        if (!alive || mine !== turn) return; // (asked again meanwhile: the newer answer counts)
         if (v !== "unknown") { window.removeEventListener("online", look); setReadiness(v); return; }
         setReadiness(navigator.onLine === false ? "pending" : v);
         window.clearTimeout(again); again = window.setTimeout(look, wait); wait = Math.min(wait * 2, 60_000);

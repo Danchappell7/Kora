@@ -223,6 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { setUserContext(user ? { id: user.id, email: user.email } : null); }, [user]);
 
   const finishSignOut = useCallback(async () => {
+    const who = offlineQueue.currentUser() ?? pageUid.current;
     if (supabase) {
       // this device's push row goes while the session can still delete it (never
       // throws; ~6 s at worst, usually milliseconds). Every sign-out comes through here.
@@ -246,7 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (kept && isNative()) await Promise.all(["", "-code-verifier", "-user"].map((end) => safe.removeItem(kept + end)));
       }
     }
-    clearLocalUserData();
+    clearLocalUserData(who);
     // unsent comments and unsaved task text live in sessionStorage, which the
     // reload below keeps — don't leave them for the next person at this desk
     clearTaskDrafts();

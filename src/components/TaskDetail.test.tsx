@@ -910,7 +910,7 @@ describe("TaskDetail — comments without a connection", () => {
 
   it("throwing one away takes it out of what's to be sent, and leaves the task's count alone", async () => {
     spy(vi.spyOn(store, "waitingComments")).mockReturnValue([mine({ waiting: true })]);
-    const drop = spy(vi.spyOn(store, "dropWaitingComment")).mockImplementation(() => {}), del = spy(vi.spyOn(store, "deleteComment"));
+    const drop = spy(vi.spyOn(store, "dropWaitingComment")).mockReturnValue(true), del = spy(vi.spyOn(store, "deleteComment"));
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const { props } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -918,6 +918,39 @@ describe("TaskDetail — comments without a connection", () => {
     expect(screen.queryByText("On my way")).toBeNull();
     expect(del).not.toHaveBeenCalled();
     expect(props.onPatch).not.toHaveBeenCalled();
+  });
+
+  it("one thrown away without a signal asks for nothing again", async () => {
+    let waiting = [mine({ waiting: true })], tell = () => {};
+    spy(vi.spyOn(store, "waitingComments")).mockImplementation(() => waiting);
+    spy(vi.spyOn(offlineQueue, "subscribe")).mockImplementation((fn) => { tell = () => fn(0); return () => {}; });
+    spy(vi.spyOn(store, "dropWaitingComment")).mockImplementation(() => { waiting = []; tell(); return true; });
+    const list = spy(vi.spyOn(store, "listComments")).mockResolvedValue([mine({ id: "c-0", body: "Read before" })]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await setup();
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[1]);
+    await act(async () => {});
+    expect([screen.queryByText("On my way"), screen.getByText("Read before").textContent]).toEqual([null, "Read before"]);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("one the server turned down says so, and keeps its words", async () => {
+    spy(vi.spyOn(store, "waitingComments")).mockReturnValue([mine({ waiting: true, refused: true })]);
+    await setup();
+    expect([screen.getByText("On my way").textContent, screen.getByText("Couldn't be sent").textContent?.trim()]).toEqual(["On my way", "· Couldn't be sent"]);
+    expect(screen.queryByText("Not sent yet")).toBeNull();
+  });
+
+  it("an error from the server as it comes back doesn't end the asking", async () => {
+    const list = spy(vi.spyOn(store, "listComments")).mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(Object.assign(new Error("upstream request timeout"), { code: "57014" })).mockResolvedValue([mine()]);
+    await setup();
+    const note = () => screen.queryByText("Comments, files and history will show here once there's a connection.");
+    expect(note()).not.toBeNull();
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect([list.mock.calls.length, !!note()]).toEqual([2, true]);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect([list.mock.calls.length, note(), screen.getByText("On my way").textContent]).toEqual([3, null, "On my way"]);
   });
 
   it("a change, a reaction or a deletion that doesn't go through is undone on the screen, with what you typed back in the box", async () => {

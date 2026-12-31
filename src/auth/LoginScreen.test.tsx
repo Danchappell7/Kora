@@ -263,6 +263,28 @@ describe("Sign in with Google", () => {
     await waitFor(() => expect(a.signInWithGoogle).toHaveBeenCalledWith({ hd: null }));
   });
 
+  it("an older answer that arrives late doesn't take the button away, and the excuse goes once it's back", async () => {
+    vi.stubEnv("VITE_ENABLE_GOOGLE", "true");
+    let first: (e: Error) => void = () => {};
+    settingsSay(true, false);
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((_, no) => { first = no; }));
+    mockAuth();
+    const { unmount } = render(<LoginScreen />);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await act(async () => { first(new TypeError("Failed to fetch")); });
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+    unmount();
+
+    fetchMock.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
+    render(<LoginScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(await screen.findByText(/isn’t available right now/)).toBeInTheDocument();
+    settingsSay(true, false);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeEnabled();
+    expect(screen.queryByText(/isn’t available right now/)).toBeNull();
+  });
+
   it("when nobody answered, a press asks once more before it gives up", async () => {
     vi.stubEnv("VITE_ENABLE_GOOGLE", "true");
     let first: (e: Error) => void = () => {};

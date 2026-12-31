@@ -411,7 +411,7 @@
 .ktv-hint > span { display: inline-flex; align-items: center; gap: 5px; }
 /* a narrow phone: one line, without the gaps between its parts */
 @media (max-width: 400px) {
-  .ktv-float { gap: 0; }
+  .ktv-float { gap: 0; width: auto; justify-content: space-between; } /* (the room there is goes between its buttons, for a finger) */
   .ktv-float-sep { display: none; }
   .ktv-float-count { padding: 0 4px 0 8px; }
 }

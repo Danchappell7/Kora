@@ -73,9 +73,12 @@ function inferOwner(s: Storage): string | null {
   return null;
 }
 
-/** Set `ops` aside for `owner` (deduplicated — two tabs can hold the same queued op). */
+/** Set `ops` aside, each for whoever made it (`owner`: for those that don't say). */
 function stash(s: Storage | null, owner: string, ops: QueuedMutation[]): void {
-  if (!ops.length) return;
+  for (const who of new Set(ops.map((m) => m.userId || owner))) stashFor(s, who, ops.filter((m) => (m.userId || owner) === who));
+}
+/** (deduplicated — two tabs can hold the same queued op) */
+function stashFor(s: Storage | null, owner: string, ops: QueuedMutation[]): void {
   try {
     if (!s) throw new Error("storage unavailable");
     let prev: QueuedMutation[] = [];
@@ -89,13 +92,15 @@ function stash(s: Storage | null, owner: string, ops: QueuedMutation[]): void {
   }
 }
 
-/** Back into `uid`'s own queue: they were parked under their id. */
+/** Back into `uid`'s own queue: they were parked under their id. (What somebody else made goes to theirs, whatever it was parked under.) */
 function replay(ops: QueuedMutation[], uid: string) {
+  stash(storage(), uid, ops.filter((m) => m.userId && m.userId !== uid));
   for (const m of ops) {
-    if (m.kind === "create") offlineQueue.enqueueCreate(m.task, uid);
+    if (m.userId && m.userId !== uid) continue;
+    if (m.kind === "create") offlineQueue.enqueueCreate(m.task, uid, m.serverId);
     else if (m.kind === "update") offlineQueue.enqueueUpdate(m.taskId, m.patch, uid);
     else if (m.kind === "delete") offlineQueue.enqueueDelete(m.taskId, uid);
-    else if (m.kind === "comment") offlineQueue.enqueueComment({ ...m.comment, taskId: m.taskId }, m.title, uid);
+    else if (m.kind === "comment") offlineQueue.enqueueComment({ ...m.comment, taskId: m.taskId }, m.title, uid, m);
   }
 }
 
@@ -119,13 +124,16 @@ export function claimLocalData(uid: string): boolean {
 
   // 1. This tab's queue holds someone else's edits: take them out of the
   //    queue before anything else can fail, so they never replay as `uid`.
+  //    (The store hears of a sign-in first and turns the queue to `uid`'s own:
+  //    then there's nothing of theirs in it, and what's there is left alone.)
+  const turned = offlineQueue.currentUser() === uid;
   if (memOwner && memOwner !== uid) {
-    const theirs = offlineQueue.all();
+    const theirs = turned ? [] : offlineQueue.all();
     // clearing persists an empty queue; if the stored queue is already
     // `uid`'s (another tab claimed first), put it back as it was
     let storedForUid: string | null = null;
     try { storedForUid = s && storeOwner === uid ? s.getItem(QUEUE_KEY) : null; } catch { /* ignore */ }
-    offlineQueue.clear();
+    if (!turned) offlineQueue.clear();
     if (storedForUid) { try { s?.setItem(QUEUE_KEY, storedForUid); } catch { /* ignore */ } }
     // 2. drop the other account's snapshot + view state first (frees space), then park their edits
     if (storeOwner !== uid) dropTheirs(s);
@@ -162,12 +170,14 @@ export function parkLocalData(uid: string): void {
   stash(storage(), uid, ops);
 }
 
-/** Explicit sign-out: drop the workspace snapshot and the queue (the person
- *  chose to discard anything unsynced). The owner marker and view state stay,
+/** Explicit sign-out: drop the workspace snapshot and `uid`'s queue (the person
+ *  chose to discard anything unsynced; by now the store has turned the queue
+ *  away from them, so theirs is named). The owner marker and view state stay,
  *  so the same person signing back in keeps their filters and unread badge,
  *  and claimLocalData clears them if someone else signs in. */
-export function clearLocalUserData(): void {
+export function clearLocalUserData(uid?: string | null): void {
   offlineQueue.clear();
+  if (uid) offlineQueue.clearFor(uid);
   const s = storage();
   if (s) {
     try { [SNAPSHOT_KEY, QUEUE_KEY].forEach((k) => s.removeItem(k)); } catch { /* ignore */ }

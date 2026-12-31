@@ -5353,6 +5353,12 @@ export default function App() {
           </>}>
             {/* retryable: a server problem that may clear up; otherwise the server refused the change itself (e.g. no permission) */}
             {plural(deadLetters.length, "change")} couldn't be synced{deadLetters.every((d) => !d.retryable) ? ` — the server turned ${deadLetters.length === 1 ? "it" : "them"} down` : ""}. {deadLetters.length === 1 ? "It's" : "They're"} kept on this device.
+            {/* a comment's words, to copy them from: its task may not open any more */}
+            {deadLetters.map(({ op }) => op.kind === "comment" && !op.gone && (
+              <span key={op.id} style={{ display: "block", maxHeight: 120, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", userSelect: "text", WebkitUserSelect: "text" }}>
+                Your comment{op.title ? ` on “${op.title}”` : ""}: “{op.comment.body}”
+              </span>
+            ))}
           </Notice>
         )}
         {unsavedIds.length > 0 && (

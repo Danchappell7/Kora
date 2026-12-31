@@ -35,8 +35,10 @@ export type QueuedMutation =
   | (OpBase & { kind: "create"; task: Task; serverId?: string })
   | (OpBase & { kind: "update"; taskId: string; patch: Partial<Task> })
   | (OpBase & { kind: "delete"; taskId: string })
-  /** The comment's id is its row's, so sending it twice makes one. title: the task's, for the notice to the others. */
-  | (OpBase & { kind: "comment"; taskId: string; comment: Comment; title: string });
+  /** The comment's id is its row's, so sending it twice makes one. title: the task's, for the notice to the others.
+   *  tried: a send was started, so it may be there whatever came back. gone: thrown away after that — its row has to go. */
+  | (OpBase & { kind: "comment"; taskId: string; comment: Comment; title: string; tried?: boolean; gone?: boolean });
+type CommentOp = Extract<QueuedMutation, { kind: "comment" }>;
 
 /** retryable: it failed on something that may clear up (a gateway error or
  *  timeout), not on the data itself, so it's worth another try later. */
@@ -233,10 +235,32 @@ export const offlineQueue = {
     persist();
   },
 
-  enqueueComment(comment: Comment, title: string, userId: string) {
+  enqueueComment(comment: Comment, title: string, userId: string, was: { tried?: boolean; gone?: boolean } = {}) {
     scopeTo(userId);
-    mem.push({ id: newOpId(), ts: Date.now(), kind: "comment", taskId: comment.taskId, comment, title, userId: userId || user || "" });
+    mem.push({ id: newOpId(), ts: Date.now(), kind: "comment", taskId: comment.taskId, comment, title, userId: userId || user || "", ...(was.tried ? { tried: true } : {}), ...(was.gone ? { gone: true } : {}) });
     persist();
+  },
+  /** A comment is about to be sent: from here on it may be on the server. */
+  markTried(id: string) {
+    refresh();
+    const m = mem.find((x) => x.id === id);
+    if (m && m.kind === "comment" && !m.tried) { m.tried = true; persist(); }
+  },
+  /** A waiting comment is thrown away, in the queue or parked. If it may have arrived, its row is to go too: as an op of
+   *  its own, so that a send still in the air is followed by it. Returns whether there was one. */
+  dropComment(commentId: string): boolean {
+    refresh();
+    if (user && storage) dead = readDead(user);
+    const its = (m: QueuedMutation): m is CommentOp => m.kind === "comment" && !m.gone && m.comment.id === commentId;
+    const gone = (m: CommentOp): CommentOp => { const { attempts: _a, failedSince: _f, ...op } = m; return { ...op, id: newOpId(), ts: Date.now(), gone: true }; };
+    const parked = dead.filter((d) => its(d.op));
+    if (!parked.length && !mem.some(its)) return false;
+    // (a parked one was turned down, so it isn't there; one parked because nothing sensible ever came back may be)
+    const unsure = parked.flatMap((d) => (d.retryable && its(d.op) ? [gone(d.op)] : []));
+    if (parked.length) { dead = dead.filter((d) => !its(d.op)); persistDead(); }
+    mem = [...mem.flatMap((m): QueuedMutation[] => (!its(m) ? [m] : m.tried ? [gone(m)] : [])), ...unsure];
+    persist();
+    return true;
   },
 
   enqueueDelete(taskId: string, userId?: string) {
@@ -438,4 +462,9 @@ export const offlineQueue = {
 
   /** Empty the current user's queue. */
   clear() { mem = []; dirty = false; persist(); },
+  /** Empty somebody's queue, signed in or not (they chose to throw it away as they signed out). What's parked stays. */
+  clearFor(uid: string) {
+    if (uid === user) { this.clear(); return; }
+    if (storage) { try { storage.removeItem(QUEUE_PREFIX + uid); } catch { /* ignore */ } }
+  },
 };
