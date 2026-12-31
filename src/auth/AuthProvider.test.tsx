@@ -142,6 +142,51 @@ describe("sign-out on a shared device", () => {
     expect(nav.restart).toHaveBeenCalled();
   });
 
+  it("what they throw away is gone before another tab can hear of the sign-out, and set it aside", async () => {
+    signedIn();
+    const { offlineQueue, nav } = await boot("/");
+    await waitFor(() => expect(text("user")).toBe("u1"));
+    offlineQueue.setUser("u1"); offlineQueue.enqueueUpdate("t1", { title: "offline edit" }, "u1");
+    localStorage.setItem("kanbo-offline-stash-u1", JSON.stringify([{ id: "q-0" }]));
+    const kept = () => ["kanbo-offline-queue:u1", "kanbo-offline-stash-u1"].map((k) => localStorage.getItem(k));
+    expect(kept()).not.toContain(null);
+    let then: (string | null)[] = [];
+    h.auth.signOut.mockImplementationOnce(async () => { then = kept(); return { error: null }; });
+    fireEvent.click(screen.getByText("sign out"));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out and discard" }));
+    await waitFor(() => expect(nav.restart).toHaveBeenCalled());
+    expect([then, kept()]).toEqual([[null, null], [null, null]]);
+  });
+
+  it("a session that has ended elsewhere: nothing's asked, and what waits is kept for their next sign-in here", async () => {
+    signedIn();
+    const { offlineQueue, nav } = await boot("/");
+    await waitFor(() => expect(text("user")).toBe("u1"));
+    offlineQueue.setUser("u1"); offlineQueue.enqueueUpdate("t1", { title: "offline edit" }, "u1");
+    h.auth.getUser.mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthApiError", status: 403, code: "session_not_found", message: "Session from session_id claim in JWT does not exist" } });
+    fireEvent.click(screen.getByText("sign out"));
+    await waitFor(() => expect(nav.restart).toHaveBeenCalled());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect([offlineQueue.size(), offlineQueue.currentUser()]).toEqual([0, null]); // (nobody's here now…)
+    offlineQueue.setUser("u1");
+    expect(offlineQueue.all()).toEqual([expect.objectContaining({ kind: "update", patch: { title: "offline edit" } })]); // (…and it's theirs when they're back)
+  });
+
+  it("a session that ends while the question is up isn't an answer to it: what waits is kept", async () => {
+    signedIn();
+    const { offlineQueue, nav } = await boot("/");
+    await waitFor(() => expect(text("user")).toBe("u1"));
+    offlineQueue.setUser("u1"); offlineQueue.enqueueUpdate("t1", { title: "offline edit" }, "u1");
+    fireEvent.click(screen.getByText("sign out"));
+    await screen.findByRole("alertdialog");
+    h.state.session = null;
+    await act(async () => { offlineQueue.setUser(null); }); // (what the store does as it hears of it)
+    await emit("SIGNED_OUT");
+    await waitFor(() => expect(nav.restart).toHaveBeenCalled());
+    offlineQueue.setUser("u1");
+    expect(offlineQueue.size()).toBe(1);
+  });
+
   it("syncs unsaved edits and then carries on signing out", async () => {
     signedIn();
     const { offlineQueue } = await boot("/");

@@ -920,6 +920,15 @@ describe("TaskDetail — comments without a connection", () => {
     expect(props.onPatch).not.toHaveBeenCalled();
   });
 
+  it("without a signal it says at once why there's nothing here, though the request hasn't given up yet", async () => {
+    const own = store as { configured: boolean }, was = own.configured;
+    own.configured = true; spies.push({ mockRestore: () => { own.configured = was; } });
+    spy(vi.spyOn(navigator, "onLine", "get")).mockReturnValue(false);
+    spy(vi.spyOn(store, "listComments")).mockReturnValue(new Promise(() => {}));
+    await setup();
+    expect(screen.getByText("Comments, files and history will show here once there's a connection.")).toBeInTheDocument();
+  });
+
   it("one thrown away without a signal asks for nothing again", async () => {
     let waiting = [mine({ waiting: true })], tell = () => {};
     spy(vi.spyOn(store, "waitingComments")).mockImplementation(() => waiting);
@@ -932,6 +941,22 @@ describe("TaskDetail — comments without a connection", () => {
     await act(async () => {});
     expect([screen.queryByText("On my way"), screen.getByText("Read before").textContent]).toEqual([null, "Read before"]);
     expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("one that went off while the question was up is deleted like any other, and an answer on its way doesn't bring it back", async () => {
+    let waiting = [mine({ waiting: true })], answer: (cs: Comment[]) => void = () => {};
+    spy(vi.spyOn(store, "waitingComments")).mockImplementation(() => waiting);
+    spy(vi.spyOn(store, "dropWaitingComment")).mockReturnValue(false);
+    spy(vi.spyOn(store, "listComments")).mockReturnValue(new Promise((r) => { answer = r; }));
+    const del = spy(vi.spyOn(store, "deleteComment")).mockResolvedValue();
+    vi.spyOn(window, "confirm").mockImplementation(() => { waiting = []; return true; });
+    const { props } = await setup({ tasks: [mk({ comments: 2 })] });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.queryByText("On my way")).toBeNull();
+    expect(del).toHaveBeenCalledWith("c-1");
+    expect(props.onPatch).toHaveBeenLastCalledWith("t1", { comments: 2 }); // (it was counted as it arrived)
+    await act(async () => { answer([mine(), mine({ id: "c-0", body: "Read before" })]); });
+    expect([screen.queryByText("On my way"), screen.getByText("Read before").textContent]).toEqual([null, "Read before"]);
   });
 
   it("one the server turned down says so, and keeps its words", async () => {

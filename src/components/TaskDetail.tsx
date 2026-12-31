@@ -1057,7 +1057,8 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
 
   // load the comment thread + change history for this task: as it opens, again when nothing answered (threadOff; its files
   // and approvals are asked for again with it), and once a comment that waited for a connection has been sent
-  const [threadOff, setThreadOff] = useState(false);
+  // (without a signal it's said at once: the request itself tries for seven seconds before it gives up)
+  const [threadOff, setThreadOff] = useState(() => store.configured && navigator.onLine === false);
   const [asked, setAsked] = useState(0);
   useEffect(() => {
     if (!threadOff) return;
@@ -1067,6 +1068,8 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     return () => { window.clearInterval(t); window.removeEventListener("online", again); };
   }, [threadOff]);
   const threadRef = useRef(thread); threadRef.current = thread;
+  /** Deleted here: an answer that was already on its way doesn't bring them back. */
+  const removedRef = useRef(new Set<string>());
   useEffect(() => {
     const look = () => {
       const shown = threadRef.current.filter((c) => c.waiting); if (!shown.length) return;
@@ -1079,8 +1082,9 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   }, [taskId]);
   useEffect(() => {
     let cancelled = false;
-    store.listComments(taskId).then((cs) => {
+    store.listComments(taskId).then((all) => {
       if (cancelled) return;
+      const cs = all.filter((c) => !removedRef.current.has(c.id));
       // merge, not replace: a live comment may arrive via the realtime channel
       // before this query resolves — keep any such rows not already in cs.
       const got = new Set(cs.map((c) => c.id)), waiting = store.waitingComments(taskId).filter((c) => !got.has(c.id));
@@ -1499,23 +1503,28 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   const removeComment = (c: Comment) => {
     if (!window.confirm("Delete this comment?")) return;
     // on this device only (or sent, with its answer lost, and about to be sent again): the queue lets go of it, and nothing was counted yet
-    if (c.waiting || store.waitingComments(taskId).some((x) => x.id === c.id)) {
-      threadRef.current = threadRef.current.filter((x) => x.id !== c.id); setThread((t) => t.filter((x) => x.id !== c.id));
-      store.dropWaitingComment(c.id); return;
+    const here = threadRef.current, waited = c.waiting || store.waitingComments(taskId).some((x) => x.id === c.id);
+    if (waited) {
+      threadRef.current = here.filter((x) => x.id !== c.id); // (first: the queue tells of it at once, and the thread would be read again for nothing)
+      if (store.dropWaitingComment(c.id)) { removedRef.current.add(c.id); setThread((t) => t.filter((x) => x.id !== c.id)); return; }
+      threadRef.current = here; // it went off while the question was up: a comment like any other, and counted by now
     }
+    const count = (task.comments || 0) + (waited ? 1 : 0);
     // drop the comment AND its replies locally, mirroring the DB's parent_id
     // ON DELETE CASCADE so no orphaned reply lingers in the panel.
     const removed = thread.filter((x) => x.id === c.id || x.parentId === c.id), removedIds = new Set(removed.map((x) => x.id));
+    removedIds.forEach((id) => removedRef.current.add(id));
     setThread((t) => t.filter((x) => !removedIds.has(x.id)));
     if (replyingTo && removedIds.has(replyingTo)) setReplyingTo(null);
     if (editingComment && removedIds.has(editingComment)) setEditingComment(null);
     // (the task's comment count is the task row's: someone who can only view or comment on it can't write
     // that, and would be told they can't change it after the delete went through; it catches up on reload)
-    if (!readOnly) onPatch(task.id, { comments: Math.max(0, (task.comments || 0) - removedIds.size) });
+    if (!readOnly) onPatch(task.id, { comments: Math.max(0, count - removedIds.size) });
     store.deleteComment(c.id).catch((err) => {
       reportError(err); toast?.error("Couldn't delete the comment.");
-      if (!readOnly) onPatch(task.id, { comments: task.comments || 0 });
-      if (alive.current) setThread((t) => [...t, ...removed.filter((x) => !t.some((y) => y.id === x.id))]);
+      removedIds.forEach((id) => removedRef.current.delete(id));
+      if (!readOnly) onPatch(task.id, { comments: count });
+      if (alive.current) setThread((t) => [...t, ...removed.filter((x) => !t.some((y) => y.id === x.id)).map((x) => (x.waiting ? { ...x, waiting: undefined, refused: undefined } : x))]);
     });
   };
   const del = () => {
