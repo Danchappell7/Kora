@@ -22,11 +22,13 @@ import { archivedProjectIds, inArchivedProject } from "./notifyAccess.ts";
 import { taskPath } from "./notifyCompose.ts";
 import { noticeAccess, type NoticeAccess } from "./notifyCrm.ts";
 import { DEFAULT_TIMEZONE, dueLeadOf, hhmmToMinutes, isTimeZone, resolveNotifyPrefs, zonedTime } from "./notifyTiming.ts";
-import type { Notice, QueueStore, ServiceDb } from "./notifyQueue.ts";
+import { dueWords, type Notice, type QueueStore, type ServiceDb } from "./notifyQueue.ts";
 import type { PushMessage } from "./webpush.ts";
 
 /** A run that comes late (the job was held up) still rings what's this fresh. */
 export const LATE_MS = 10 * 60_000;
+/** Any change to a task counts as writing it (a colleague's comment on its order too): one made between its time and the job's look mustn't silence it. */
+const JUST_WRITTEN_MS = 2 * 60_000;
 const PAGE = 1000, MANY = 200, HOUR_MS = 3_600_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const oneLine = (s: unknown, n: number) => String(s ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, n);
@@ -38,20 +40,20 @@ export interface TimedTask {
 
 /** Is now the moment? `before` minutes ahead of its time, or at the time itself where it was only written (or moved)
  *  later than that. Null: not now, long past, or written after its own time ("Called Ana, 15:00", at 15:05). */
-export function ringing(t: Pick<TimedTask, "due_date" | "due_time" | "updated_at">, zone: string, before: number, now: Date): { early: boolean } | null {
+export function ringing(t: Pick<TimedTask, "due_date" | "due_time" | "updated_at">, zone: string, before: number, now: Date): { due: Date } | null {
   const minutes = hhmmToMinutes(String(t.due_time ?? ""));
   if (!Number.isFinite(minutes) || !/^\d{4}-\d{2}-\d{2}$/.test(String(t.due_date ?? ""))) return null;
   const due = zonedTime(t.due_date, minutes, zone).getTime(), written = Date.parse(String(t.updated_at ?? "")) || 0;
   for (const lead of before > 0 ? [before, 0] : [0]) {
     const at = due - lead * 60_000;
-    if (at <= now.getTime() && at > now.getTime() - LATE_MS && written <= at) return { early: lead > 0 };
+    if (at <= now.getTime() && at > now.getTime() - LATE_MS && written <= at + JUST_WRITTEN_MS) return { due: new Date(due) };
   }
   return null;
 }
 
 const push = (id: string, title: string | null, url: string, body: string): PushMessage =>
   ({ title: oneLine(title, 140) || "Untitled task", body, url, tag: `due:${id}`, kind: "due", task: id, buttons: "due" });
-const notice = (userId: string, t: { id: string; title: string | null }, eventKey: string, url: string, body: string, when: { at: string } | { again: true }): Notice => ({
+const notice = (userId: string, t: { id: string; title: string | null }, eventKey: string, url: string, body: string, when: { at: string; rings: string; zone: string } | { again: true }): Notice => ({
   userId, channel: "push", kind: "due", eventKey, bundleKey: `due_at:${t.id}`, taskId: t.id, actorId: null, actorName: "", title: oneLine(t.title, 140),
   payload: { v: 1, line: "", url, push: push(t.id, t.title, url, body), ...when },
 });
@@ -103,19 +105,19 @@ export async function queueDueAt(db: ServiceDb, store: Pick<QueueStore, "enqueue
       people.set(p.id, { zone, lead });
     }
   }
-  const now_: { t: TimedTask; early: boolean }[] = [];
+  const now_: { t: TimedTask; due: Date; zone: string }[] = [];
   for (const t of tasks) {
     const p = people.get(t.assignee_id), r = p && ringing(t, p.zone, p.lead, now);
-    if (r) now_.push({ t, early: r.early });
+    if (r) now_.push({ t, due: r.due, zone: p!.zone });
   }
   if (!now_.length) return { queued: 0 };
   // as the morning list: nothing from a project that was put away
   const archived = await archivedProjectIds(db, now_.map((x) => x.t)), access = noticeAccess(db);
   let queued = 0;
-  for (const { t, early } of now_) {
+  for (const { t, due, zone } of now_) {
     if (inArchivedProject(t, t.assignee_id, archived)) continue;
     const url = await opensAt(access, t.assignee_id, t.id, t.workspace_id), at = `${t.due_date}T${t.due_time}`;
-    const r = await store.enqueue(notice(t.assignee_id, t, `due_at:${t.id}:${at}`, url, early ? `Due at ${t.due_time}` : "Due now", { at }), now, { now });
+    const r = await store.enqueue(notice(t.assignee_id, t, `due_at:${t.id}:${at}`, url, dueWords(at, due.getTime(), now), { at, rings: due.toISOString(), zone }), now, { now });
     if (r.status === "queued") queued++;
   }
   return { queued };

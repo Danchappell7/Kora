@@ -103,8 +103,9 @@ export function composeCrm(notices: readonly CrmNotice[], appUrl: string): Compo
       paragraphs: body ? [`<span style="display:block;padding:8px 12px;border-left:3px solid #e4e4e7">${esc(body)}</span>`] : [],
       cta: appUrl ? { label: "Open the CRM", href: `${appUrl}${url}` } : undefined, footnotes: [FOOT],
     });
-    // (what's under it is often somebody's comment, or a customer's words: a phone gets the title only)
-    return { push: { title: oneLine(title, 120), body: oneLine(body, 160), phoneBody: "Open the CRM to see it.", url, tag: `crm-${n.id}` }, email: { subject: oneLine(title, 180), html: mail.html, text: mail.text } };
+    // (what's under it is often somebody's comment, or a customer's words: a phone gets the title only; and a workflow's
+    // title can have a customer's words in it too)
+    return { push: { title: oneLine(title, 120), body: oneLine(body, 160), phoneBody: "Open the CRM to see it.", ...(n.kind === "workflow" ? { phoneTitle: "Something new in your CRM" } : {}), url, tag: `crm-${n.id}` }, email: { subject: oneLine(title, 180), html: mail.html, text: mail.text } };
   }
   const heading = `${notices.length} things in your CRM`, url = withWorkspace(ALL, n.workspaceId);
   const mail = renderEmail({
@@ -114,7 +115,7 @@ export function composeCrm(notices: readonly CrmNotice[], appUrl: string): Compo
   // what asks something of them is said first
   const first = [...notices].sort((a, b) => Number(crmAsks(b)) - Number(crmAsks(a)));
   return {
-    push: { title: heading, body: oneLine(first.slice(0, 3).map((x) => crmWords(x).title).join(" · "), 160), url, tag: `crm-${n.workspaceId}` },
+    push: { title: heading, body: oneLine(first.slice(0, 3).map((x) => crmWords(x).title).join(" · "), 160), phoneBody: "Open the CRM to see them.", url, tag: `crm-${n.workspaceId}` },
     email: { subject: heading, html: mail.html, text: mail.text },
   };
 }

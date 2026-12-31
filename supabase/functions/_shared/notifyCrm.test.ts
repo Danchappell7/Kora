@@ -22,6 +22,10 @@ describe("what it says", () => {
     const m = composeCrm([n(), n({ id: "n2", title: "A workflow stopped", kind: "workflow" }), n({ id: "n3", title: "Theo mentioned you", kind: "mention" }), n({ id: "n4" })], APP);
     expect(m.push).toMatchObject({ title: "4 things in your CRM", url: `/crm/notifications?ws=${W}` });
     expect(m.push!.body).toMatch(/^Theo mentioned you · /);
+    // (Apple and Google can read what goes to a phone: nothing a customer may have written)
+    expect(m.push!.phoneBody).toBe("Open the CRM to see them.");
+    expect(composeCrm([n({ title: "New form: my number is 07700", kind: "workflow" })], APP).push).toMatchObject({ title: "New form: my number is 07700", phoneTitle: "Something new in your CRM", phoneBody: "Open the CRM to see it." });
+    expect(composeCrm([n()], APP).push).not.toHaveProperty("phoneTitle");
     const many = composeCrm(Array.from({ length: 23 }, (_, i) => n({ id: `n${i}` })), APP);
     expect(many.email!.subject).toBe("23 things in your CRM");
     expect(many.email!.html.match(/<li/g)).toHaveLength(20);

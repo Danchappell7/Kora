@@ -96,7 +96,7 @@ const RANK: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
 
 async function today(env: ToolEnv, d: DeviceDeps, q: URLSearchParams): Promise<unknown> {
   const zone = q.get("timezone"), place = q.get("place");
-  const mine = await env.api("GET", "/my-day", { query: { timezone: isTimeZone(zone) ? zone : undefined } });
+  const mine = await env.api("GET", "/my-day", { query: { timezone: isTimeZone(zone) ? zone : undefined, place: place === "personal" ? place : undefined } });
   const now = got<{ date: string; timezone: string; counts: { overdue: number; dueToday: number; planned: number }; items: (Omit<Listed, "id"> & { kind: string; taskId: string })[] }>(mine);
   const next = addDays(now.date, 1);
   const [later, projects] = [
@@ -109,15 +109,14 @@ async function today(env: ToolEnv, d: DeviceDeps, q: URLSearchParams): Promise<u
     id, title: label(t.title), time: t.dueTime, overdue, done: false, place: (t.projectId && names.get(t.projectId)) || null,
     path: t.url?.startsWith(d.appUrl) ? t.url.slice(d.appUrl.length) || "/" : `/?task=${id}`,
   });
-  const todays = now.items.filter((t) => (t.kind === "overdue" || t.kind === "due_today" || t.kind === "planned") && here(t));
+  const todays = now.items.filter((t) => t.kind === "overdue" || t.kind === "due_today" || t.kind === "planned");
   const then = later.data.filter((t) => t.status !== "done" && here(t))
     .sort((a, b) => (a.dueTime ?? "99").localeCompare(b.dueTime ?? "99") || (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2));
   const unread = await d.service.query<{ n: number }>("select public.inbox_unread_for($1::uuid) as n", [env.principal.userId]);
   return {
     v: 1, tz: now.timezone, savedAt: (d.now?.() ?? new Date()).toISOString(), unread: Number(unread[0]?.n ?? 0),
     days: [
-      { date: now.date, left: place === "personal" ? todays.length : now.counts.overdue + now.counts.dueToday + now.counts.planned,
-        overdue: place === "personal" ? todays.filter((t) => t.kind === "overdue").length : now.counts.overdue, items: todays.slice(0, MANY).map((t) => line(t, t.taskId, t.kind === "overdue")) },
+      { date: now.date, left: now.counts.overdue + now.counts.dueToday + now.counts.planned, overdue: now.counts.overdue, items: todays.slice(0, MANY).map((t) => line(t, t.taskId, t.kind === "overdue")) },
       { date: next, left: then.length, overdue: 0, items: then.slice(0, MANY).map((t) => line(t, t.id, false)) },
     ],
   };
@@ -144,7 +143,15 @@ async function add(env: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, key:
     const p = fields.projectId && isUuid(String(fields.projectId)) ? await env.api("GET", `/projects/${pathId(fields.projectId)}`) : null;
     fields.assigneeId = (p && p.status < 400 && (p.body as { ownerId?: string | null }).ownerId) || "me";
   }
-  const made = got<Made>(await env.api("POST", "/tasks", { body: fields, idempotencyKey: key }), true);
+  const answer = await env.api("POST", "/tasks", { body: fields, idempotencyKey: key });
+  // sent again because its answer was lost, and by now the words mean something else (another owner, another day): it's in all the same
+  const e = (answer.body as { error?: { code?: string; details?: { idempotency?: string } } } | null)?.error;
+  if (e?.code === "idempotency_mismatch" || e?.details?.idempotency === "applied") {
+    const [kept] = await d.service.query<{ body: unknown }>("select response -> 'body' as body from public.api_idempotency where key_id = $1::uuid and idem_key = $2 and status < 300", [env.principal.keyId, key]);
+    const was = (typeof kept?.body === "string" ? JSON.parse(kept.body) : kept?.body) as Made | null | undefined;
+    return { id: was?.id ?? null, title: was?.title ?? fields.title, date: was?.dueDate ?? null, time: was?.dueTime ?? null, path: was?.id ? `/?task=${was.id}` : "/today", said: [], notes: [] };
+  }
+  const made = got<Made>(answer, true);
   if (made.assigneeId && made.assigneeId !== env.principal.userId) d.tell(env.principal.userId, "assigned", made.id);
   return { id: made.id, title: made.title, date: made.dueDate, time: made.dueTime, path: `/?task=${made.id}`, said: read.read, notes: read.notes };
 }

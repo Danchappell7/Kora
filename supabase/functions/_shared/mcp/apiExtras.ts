@@ -39,9 +39,9 @@ type Row = Record<string, unknown>;
 
 export async function getMyDay(ctx: RouteContext): Promise<Response> {
   const sp = ctx.url.searchParams;
-  const extra = unknownParams(sp, ["timezone"]);
+  const extra = unknownParams(sp, ["timezone", "place"]);
   if (extra.length) throw badQuery(Object.fromEntries(extra.map((k) => [k, "Unknown query parameter."])));
-  const asked = sp.get("timezone");
+  const asked = sp.get("timezone"), personal = sp.get("place") === "personal";   // (only their own, outside every workspace: a phone's widget)
   if (asked && !isTimeZone(asked)) throw badQuery({ timezone: "Use a time zone name like Europe/London." });
   const p = ctx.principal;
   const kws = keyWorkspace(p);
@@ -81,7 +81,7 @@ export async function getMyDay(ctx: RouteContext): Promise<Response> {
              ${priority}, t.due_date nulls last, t.title, t.id) as bucket_rank
          from public.tasks t ${plan.join}
          cross join lateral (select ${bucket} as bucket) b
-         where t.archived_at is null and t.status <> 'done' and ${inKeyWs("t.workspace_id", 4)}
+         where t.archived_at is null and t.status <> 'done' and ${inKeyWs("t.workspace_id", 4)} ${personal ? "and t.workspace_id is null" : ""}
            and ((t.assignee_id = $2 and (t.due_date <= $3::date or t.plan_today or t.status = 'blocked' or ${openDep})) ${plan.mine})
        ) x
        where x.bucket is not null and x.bucket_rank <= case x.bucket
@@ -103,7 +103,7 @@ export async function getMyDay(ctx: RouteContext): Promise<Response> {
       };
     });
     let approvals: MyDayApproval[] = [];
-    if (have?.approvals) {
+    if (have?.approvals && !personal) {
       // (0058: only the ones they can still decide, as the Inbox lists them (approval_json's can_decide):
       // switched on, a reviewer made a viewer of the project, or taken off it, can't, and isn't told to.
       // Switched off, the rank is the workspace role's, so every reviewer still counts)

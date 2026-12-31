@@ -58,6 +58,8 @@ export interface PushMessage {
   // for the iPhone and Android app only (phonepush.ts): a browser isn't sent these
   /** instead of `body`, where that has somebody's own words: Apple and Google can read what goes to a phone */
   phoneBody?: string;
+  /** the same for `title` */
+  phoneTitle?: string;
   /** what its buttons are about */
   task?: string;
   comment?: string;
