@@ -12,13 +12,16 @@ if (log !== "/dev/stdout") writeFileSync(log, "");
 
 const ada = { id: "0a0a0a0a-0000-4000-8000-000000000001", aud: "authenticated", role: "authenticated", email: "ada@acme.example", email_confirmed_at: "2026-01-05T09:00:00Z", created_at: "2026-01-05T09:00:00Z",
   app_metadata: { provider: "google", providers: ["google"] }, user_metadata: { full_name: "Ada Park" }, identities: [] };
+// a teammate, who says something on Ada's first task
+const leo = { id: "0a0a0a0a-0000-4000-8000-000000000002", name: "Leo Grant", email: "leo@acme.example" };
 const tables = { profiles: [{ id: ada.id, first_name: "Ada", last_name: "Park", pronouns: "", email: ada.email, avatar_url: null, approved: true, suspended: false, is_admin: false, photo_prompted_at: "2026-01-05T09:00:00Z" }] };
 // Ada's team, with a small CRM in it (pretend-crm.gen.ts made it from the app's own sample)
 const crm = JSON.parse(readFileSync(new URL("./pretend-crm.json", import.meta.url), "utf8")), { crm_interactions: meetings } = crm, WS = crm.crm_settings[0].workspace_id;
 Object.assign(tables, crm, { workspaces: [{ id: WS, name: "Northwind Studio", logo_url: null, owner_id: ada.id, created_at: ada.created_at }],
   // (a team with no project puts a new task in "Personal", and it isn't on the team's own list)
   projects: [{ id: "0a0a0a0a-0000-4000-8000-0000000000b1", workspace_id: WS, name: "Shop refit", emoji: "🛠️", color: "oklch(0.74 0.14 230)", owner_id: ada.id, created_at: ada.created_at }],
-  workspace_members: [{ id: randomUUID(), workspace_id: WS, user_id: ada.id, name: "Ada Park", email: ada.email, role: "owner", status: "active", joined_at: ada.created_at }] });
+  workspace_members: [{ id: randomUUID(), workspace_id: WS, user_id: ada.id, name: "Ada Park", email: ada.email, role: "owner", status: "active", joined_at: ada.created_at },
+    { id: randomUUID(), workspace_id: WS, user_id: leo.id, name: leo.name, email: leo.email, role: "member", status: "active", joined_at: ada.created_at }] });
 /** What the CRM asks by name. */
 const CRM = {
   crm_my_mailboxes: () => [], crm_tasks: () => [], crm_search: ({ p_q }) => tables.crm_records.filter((r) => r.name.toLowerCase().includes(String(p_q).toLowerCase())).slice(0, 20),
@@ -43,6 +46,11 @@ function rest(q, url, body, answer) {
   const name = url.pathname.slice("/rest/v1/".length), one = /vnd\.pgrst\.object/.test(q.headers.accept ?? "");
   // what a new person answered (the tour, the first questions) is remembered, or they'd be asked for ever
   if (name === "rpc/merge_onboarding") return answer(200, tables.profiles[0].onboarding = { ...tables.profiles[0].onboarding, ...body?.p_patch });
+  if (name === "rpc/report_content") {
+    say(`reported: ${body?.p_type}, ${body?.p_reason}${body?.p_only_kanbo ? ", to Kanbo only" : ""}`);
+    return answer(200, { id: randomUUID(), team: body?.p_only_kanbo ? 0 : 1 });
+  }
+  if (name === "rpc/report_reaches") return answer(200, false);          // (Leo doesn't look after Kanbo)
   if (name.startsWith("rpc/")) return answer(200, CRM[name.slice(4)]?.(body ?? {}) ?? null);
   const all = (tables[name] ??= []), about = /record_id\.eq\.([\w-]+)/.exec(url.searchParams.get("or") ?? "")?.[1];
   const wanted = [...url.searchParams].flatMap(([k, v]) => (v.startsWith("eq.") ? [[k, [v.slice(3)]]] : v.startsWith("in.(") ? [[k, v.slice(4, -1).split(",").map((x) => x.replaceAll('"', ""))]] : []));
@@ -50,6 +58,7 @@ function rest(q, url, body, answer) {
   if (q.method === "POST") {
     rows = [].concat(body ?? []).map((r) => ({ id: randomUUID(), created_at: new Date().toISOString(), ...r }));
     if (name === "tasks") say(`kept: ${rows.map((r) => `"${r.title}"`).join(", ")}`);
+    if (name === "tasks" && !tables.comments?.length) (tables.comments ??= []).push({ id: randomUUID(), task_id: rows[0].id, user_id: leo.id, author_name: leo.name, body: "Which size do we need?", mentions: [], created_at: rows[0].created_at });
     if (name === "comments") say(`kept a comment: ${rows.map((r) => `"${r.body}"`).join(", ")}`);
     for (const r of rows) { const had = all.findIndex((x) => x.id === r.id); if (had < 0) all.push(r); else all[had] = { ...all[had], ...r }; }
   } else if (q.method === "PATCH") rows.forEach((r) => Object.assign(r, body));

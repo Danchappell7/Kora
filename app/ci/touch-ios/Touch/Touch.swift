@@ -49,8 +49,8 @@ final class Touch: XCTestCase {
         if thing("=Close").exists { tap("=Close") }
     }
     func tasks() -> String { [says("Order the new sign") ? "the first task is there" : "no first task", says("Call the printer") ? "the second is there" : "no second", says("reach Kanbo just now") ? "it says it can't reach Kanbo" : "no line about the connection"].joined(separator: ", ") }
-    /// What was written on the open task, and whether it still waits for a connection.
-    func talk() -> String { [says("The first one is in") ? "the comment is there" : "NO COMMENT", says("Not sent yet") ? "not sent yet" : "nothing waits"].joined(separator: ", ") }
+    /// What was written on the open task, and whether it still waits for a connection. (The line's hover text may stand in for its words.)
+    func talk() -> String { [says("The first one is in") ? "the comment is there" : "NO COMMENT", says("Not sent yet") || says("sent as soon as there's a connection") ? "not sent yet" : "nothing waits"].joined(separator: ", ") }
     /// The CRM from what was kept on the phone: from when it is, and how much of a table or a company is there.
     func crm() -> String { [says("This is how it was") ? "it says from when it is" : "no line", says("Harbour & Vale") ? "the company" : "NO COMPANY", says("Tom Okoro") ? "a name from it" : "no name", says("Discovery call") ? "its next meeting" : "no meeting"].joined(separator: ", ") }
     /// What the page says at its top, and whether the keyboard is up.
@@ -60,9 +60,10 @@ final class Touch: XCTestCase {
         return words.prefix(110) + (app.keyboards.count > 0 ? "  keyboard" : "")
     }
     func tap(_ name: String, wait: UInt32 = 2) {
-        let button = thing(name), other = opener(name), third = starter(name)
-        guard button.waitForExistence(timeout: 7) || other.waitForExistence(timeout: 5) || third.waitForExistence(timeout: 2) else { say("NOT THERE: \(name)  |  \(see())"); return }
-        (button.exists ? button : other.exists ? other : third).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // (last its words alone: a choice in a list can be nothing more to XCTest)
+        let button = thing(name), other = opener(name), third = starter(name), words = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == %@", name)).firstMatch
+        guard button.waitForExistence(timeout: 7) || other.waitForExistence(timeout: 5) || third.waitForExistence(timeout: 2) || words.exists else { say("NOT THERE: \(name)  |  \(see())"); return }
+        (button.exists ? button : other.exists ? other : third.exists ? third : words).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(wait); say("tap \(name)  ->  \(see())")
     }
     func swipeBack(hold: TimeInterval = 0.05) {
@@ -119,7 +120,9 @@ final class Touch: XCTestCase {
         app.terminate(); open(); _ = thing("My tasks").waitForExistence(timeout: 60); tap("My tasks"); say("closed and opened again: \(tasks())"); photo("in-10-again")
         tap("Order the new sign"); say("its comment: \(talk())"); photo("in-10-comment"); swipeBack()
         away(false); sleep(20); say("it answers again: \(tasks())"); photo("in-11-back")
-        tap("Order the new sign"); say("its comment: \(talk())"); photo("in-11-comment"); swipeBack()
+        tap("Order the new sign"); say("its comment: \(talk())"); photo("in-11-comment")
+        // a teammate's comment is reported (0064): the pretend service notes what arrived
+        app.swipeUp(); sleep(1); tap("Report Leo Grant’s comment"); tap("Rude, hateful or bullying"); photo("in-11-report"); tap("Send report"); say("a report: \(says("isn't told") ? "it says thank you" : "NO THANK YOU")"); photo("in-11-reported"); tap("=Done"); swipeBack()
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")

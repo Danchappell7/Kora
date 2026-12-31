@@ -36,9 +36,11 @@ const ask = (js, patience = 8000) => new Promise((done) => {
 const see = () => ask(`(() => { const on = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
   const over = [...document.querySelectorAll("[role=dialog],[role=alertdialog],[role=menu]")].filter(on).map((e) => e.getAttribute("aria-label") || document.getElementById(e.getAttribute("aria-labelledby") || "")?.innerText || e.getAttribute("role"));
   return location.pathname + location.search + "  " + ([...document.querySelectorAll("h1")].find(on)?.innerText ?? "(no heading)") + (over.length ? "  over it: " + over.join(", ") : "") + (document.documentElement.dataset.keyboard === undefined ? "" : "  keyboard"); })()`);
-/** Where a control is on the screen, by the start of its name (or all of it: "=Add a task"). */
-const place = (name) => ask(`(() => { const e = [...document.querySelectorAll("button,a,[role=button],[role=menuitem],input,textarea,[contenteditable]")].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden" && !x.closest("[inert]"))
+/** Where a control is on the screen, by the start of its name (or all of it: "=Add a task"). A choice in a list goes by its label. */
+const place = (name) => ask(`(() => { const e = [...document.querySelectorAll("button,a,[role=button],[role=menuitem],input,textarea,[contenteditable],label")].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden" && !x.closest("[inert]") && (x.tagName !== "LABEL" || x.querySelector("input[type=radio],input[type=checkbox]")))
   .find((x) => (x.getAttribute("aria-label") || x.getAttribute("placeholder") || x.innerText || "").trim()${name[0] === "=" ? ` === ${JSON.stringify(name.slice(1))}` : `.startsWith(${JSON.stringify(name)})`}); if (!e) return null;
+  // (further down than the screen shows: it's brought into sight, as a person would)
+  const c = e.getBoundingClientRect(), at = document.elementFromPoint(c.left + c.width / 2, c.top + Math.min(c.height / 2, 24)); if (!at || !(e.contains(at) || at.contains(e))) e.scrollIntoView({ block: "center" });
   const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + Math.min(r.height / 2, 24)) * devicePixelRatio]; })()`);
 /** Where the page starts on the screen (under the clock on older web views, at the very top on newer ones): asked with one tap that the page is told to swallow. */
 async function felt1() {
@@ -114,7 +116,9 @@ if (signin) {
   await open(); await heading(/^(My tasks|Today)/); await tap("My tasks"); say(`closed and opened again  ->  ${await page()}`); photo("in-9-flight-again");
   await tap("Order the new sign"); say(`its comment  ->  ${await talk()}`); await drawn(); photo("in-9-flight-comment"); await back();
   sh("cmd", "connectivity", "airplane-mode", "disable"); rmSync(`${out}/away`, { force: true }); await nap(12000); say(`back online  ->  ${await page()}`); photo("in-10-back-online");
-  await tap("Order the new sign"); say(`its comment  ->  ${await talk()}`); await drawn(); photo("in-10-comment"); await back();
+  await tap("Order the new sign"); say(`its comment  ->  ${await talk()}`); await drawn(); photo("in-10-comment");
+  // a teammate's comment is reported (0064): the pretend service notes what arrived
+  await tap("Report Leo Grant’s comment"); await tap("Rude, hateful or bullying"); await drawn(); photo("in-10-report"); await tap("Send report"); say(`a report  ->  ${await ask(`[...document.querySelectorAll("[role=dialog]")].at(-1)?.innerText.replace(/\\s+/g, " ").slice(0, 160)`)}`); await drawn(); photo("in-10-reported"); await tap("=Done"); await back();
   await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
   process.exit(0);
