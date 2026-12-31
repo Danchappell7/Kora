@@ -34,7 +34,9 @@ async function bringBack(kept: Kept): Promise<boolean> {
 export async function keepUnsent(kept: Kept): Promise<void> {
   const back = await bringBack(kept), { offlineQueue } = await import("./offlineQueue");
   if (back) offlineQueue.setUser(offlineQueue.currentUser()); // (read again, should somebody be signed in by now)
+  // (whose the copy is: what they threw away as they signed out goes from it too, though nobody is signed in now)
   let who: string | null = null, last: string | null = null, timer: number | undefined;
+  try { who = (JSON.parse((await kept.getItem(KEY)) ?? "null") as { who?: string } | null)?.who ?? null; } catch { /* unreadable: it's written anew */ }
   const write = () => {
     const was = PLACES.map((place) => read(place + who)), next = was.some(Boolean) ? JSON.stringify({ who, was }) : "";
     if (next === last) return;

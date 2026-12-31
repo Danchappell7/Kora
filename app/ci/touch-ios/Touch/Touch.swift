@@ -30,6 +30,10 @@ final class Touch: XCTestCase {
     func opener(_ name: String) -> XCUIElement {
         app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %d", name.hasPrefix("=") ? String(name.dropFirst()) : name, XCUIElement.ElementType.staticText.rawValue)).firstMatch
     }
+    /// The same by the start of its name (the account's button: a name, then an address).
+    func starter(_ name: String) -> XCUIElement {
+        app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", name, XCUIElement.ElementType.staticText.rawValue)).firstMatch
+    }
     /// Does the page say this anywhere?
     func says(_ words: String) -> Bool { app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists }
     /// Going back leaves the task under the finger alone.
@@ -39,7 +43,11 @@ final class Touch: XCTestCase {
         if on { FileManager.default.createFile(atPath: out + "/away", contents: Data()) } else { try? FileManager.default.removeItem(atPath: out + "/away") }
         sleep(2)
     }
-    func add(_ words: String) { tap("=Add a task"); if app.keyboards.count > 0 { app.typeText(words + "\n") }; sleep(3); say("added \"\(words)\"  ->  \(see())") }
+    /// (the window stays open for the next one: it's closed, as a person would)
+    func add(_ words: String) {
+        tap("=Add a task"); if app.keyboards.count > 0 { app.typeText(words + "\n") }; sleep(3); say("added \"\(words)\"  ->  \(see())")
+        if thing("=Close").exists { tap("=Close") }
+    }
     func tasks() -> String { [says("Order the new sign") ? "the first task is there" : "no first task", says("Call the printer") ? "the second is there" : "no second", says("reach Kanbo just now") ? "it says it can't reach Kanbo" : "no line about the connection"].joined(separator: ", ") }
     /// What was written on the open task, and whether it still waits for a connection.
     func talk() -> String { [says("The first one is in") ? "the comment is there" : "NO COMMENT", says("Not sent yet") ? "not sent yet" : "nothing waits"].joined(separator: ", ") }
@@ -52,9 +60,9 @@ final class Touch: XCTestCase {
         return words.prefix(110) + (app.keyboards.count > 0 ? "  keyboard" : "")
     }
     func tap(_ name: String, wait: UInt32 = 2) {
-        let button = thing(name), other = opener(name)
-        guard button.waitForExistence(timeout: 7) || other.waitForExistence(timeout: 7) else { say("NOT THERE: \(name)  |  \(see())"); return }
-        (button.exists ? button : other).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let button = thing(name), other = opener(name), third = starter(name)
+        guard button.waitForExistence(timeout: 7) || other.waitForExistence(timeout: 5) || third.waitForExistence(timeout: 2) else { say("NOT THERE: \(name)  |  \(see())"); return }
+        (button.exists ? button : other.exists ? other : third).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(wait); say("tap \(name)  ->  \(see())")
     }
     func swipeBack(hold: TimeInterval = 0.05) {

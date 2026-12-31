@@ -71,6 +71,15 @@ describe("what hasn't been sent, kept outside the web view", () => {
     expect(box.has("kanbo-unsent")).toBe(false);
   });
 
+  it("what was thrown away while signing out leaves the copy at the next start, though nobody is signed in", async () => {
+    const q = await open();
+    q.setUser("ada"); q.enqueueUpdate("t1", { title: "One" }, "ada"); vi.advanceTimersByTime(400);
+    expect(box.has("kanbo-unsent")).toBe(true);
+    q.setUser(null); q.clearFor("ada");   // (the page starts afresh at once: no time to write)
+    await open(); vi.advanceTimersByTime(400);
+    expect(box.has("kanbo-unsent")).toBe(false);
+  });
+
   it("a copy that can't be read, and storage that's blocked, stop nothing", async () => {
     box.set("kanbo-unsent", "{not json");
     const q = await open(); q.setUser("ada");
