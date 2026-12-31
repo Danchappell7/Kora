@@ -350,6 +350,11 @@ export default function App() {
   const [stale, setStale] = useState(false);
   /** …and there's no copy to show */
   const [cantOpen, setCantOpen] = useState(false);
+  /** what's on the screen is this device's copy, with or without a signal: something that isn't in it may still exist */
+  const copyShownRef = useRef(false);
+  /** a task asked for by a link or a notification: `since` says after which load it was asked for */
+  const askedTaskRef = useRef<{ id: string; since: number; told?: true } | null>(null);
+  const planReadRef = useRef(false); // their subscription has been read
   const [pendingSync, setPendingSync] = useState(0); // queued offline task writes awaiting replay
   const [syncing, setSyncing] = useState(false);
   const [banner, setBanner] = useState<AppBanner | null>(null);
@@ -978,7 +983,7 @@ export default function App() {
       return false;
     }
     appliedSeqRef.current = seq;
-    setStale(!!loaded.copy && navigator.onLine !== false); setCantOpen(false);
+    copyShownRef.current = !!loaded.copy; setStale(!!loaded.copy && navigator.onLine !== false); setCantOpen(false);
     // a reload where some best-effort parts failed keeps what's on screen for those
     // parts. (The first load's parts are already the device's last good copy.)
     const b = initial ? loaded : keepOnScreen(loaded, { projects: projectsRef.current, tags: tagsRef.current, workspaces: workspacesRef.current, members: wsMembersRef.current });
@@ -1005,10 +1010,20 @@ export default function App() {
     return true;
   }, [mergeServerTasks, applyProjects, applyTags, noteSchemaBehind, refreshApprovalSummaries, refreshMyApprovals]);
 
+  /** After the lists: the Inbox, and once, their plan. */
+  const readRest = async (seq: number, here: () => boolean) => {
+    const feed = await store.listActivity();
+    if (here() && seq >= appliedSeqRef.current) setActivity(mergeReadState(feed));
+    if (planReadRef.current) return;
+    const subn = await store.getSubscription();
+    if (here()) { setSubscription(subn); planReadRef.current = true; }
+  };
+
   useEffect(() => {
     if (auth.configured && !authUserId) {
       // signed out: nothing from the last session may leak into the next one
       setTasks(null); setCantOpen(false); setStale(false); bootedRef.current = false; onboardCheckedRef.current = false;
+      askedTaskRef.current = null; planReadRef.current = false;
       pendingTasksRef.current = []; createsRef.current.clear(); unsavedRef.current.clear(); setUnsavedIds([]);
       recentWritesRef.current.clear(); spawnedRef.current.clear(); readLocallyRef.current.clear(); archivedHereRef.current.clear();
       // (0048: the Inbox's thread snoozes are kept per person; nothing of this one's stays for the next)
@@ -1020,6 +1035,8 @@ export default function App() {
     // retries the store schedules by itself (a request that died mid-flight) can
     // swap optimistic ids too, even when the queue was empty at load
     store.setRemapHandler(onQueuedCreateSaved);
+    // (no answer at all, not even a no, and no copy to show: say so rather than load for ever. It opens all the same when it comes)
+    const silent = setTimeout(() => { if (!cancelled && !bootedRef.current) setCantOpen(true); }, 15_000);
     (async () => {
       let loaded = false;
       try {
@@ -1030,18 +1047,15 @@ export default function App() {
         applyBoot(b, seq, !bootedRef.current);
         if (b.copy && navigator.onLine !== false) requestReloadRef.current?.(); // nothing answered: keep asking
         flushOffline(); // app reopened online after offline edits — drain the queue
-        const feed = await store.listActivity();
-        if (!cancelled && seq >= appliedSeqRef.current) setActivity(mergeReadState(feed));
-        const subn = await store.getSubscription();
-        if (!cancelled) setSubscription(subn);
+        await readRest(seq, () => !cancelled);
       } catch (e) {
-        if (loaded || !isNetworkError(e)) reportError(e, { op: "bootstrap" });
+        if (!isNetworkError(e)) reportError(e, { op: "bootstrap" });
         if (cancelled || loaded) return;
         if (!bootedRef.current) setCantOpen(true);
         requestReloadRef.current?.(); // keep asking
       }
     })();
-    return () => { cancelled = true; store.setRemapHandler(null); };
+    return () => { cancelled = true; clearTimeout(silent); store.setRemapHandler(null); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.configured, authUserId]);
 
@@ -1066,15 +1080,15 @@ export default function App() {
         const b = await store.bootstrap(auth.user, { again: bootedRef.current });
         misses = 0;
         if (!alive || !applyBoot(b, seq, !bootedRef.current)) return;
-        const feed = await store.listActivity();
-        if (alive && seq >= appliedSeqRef.current) setActivity(mergeReadState(feed));
+        await readRest(seq, () => alive);
       } catch (e) {
         if (!isNetworkError(e)) reportError(e, { op: "realtime-reload" });
         if (!alive) return;
         if (!bootedRef.current) setCantOpen(true);
+        sayTaskWaits();
         // no answer: what's on the screen stays, and it's asked again, less and less often. (Without a signal: when it's back.)
-        if (navigator.onLine === false || !isNetworkError(e)) return;
-        if (misses) setStale(true); // (once can be a laptop waking up)
+        if (navigator.onLine === false || (bootedRef.current && !isNetworkError(e))) return;
+        if (misses && bootedRef.current) setStale(true); // (once can be a laptop waking up)
         retry = setTimeout(() => { void reload(); }, Math.min(60_000, 3000 * 2 ** misses++));
       }
       finally {
@@ -1210,6 +1224,14 @@ export default function App() {
     if (skipWsPersistRef.current) { skipWsPersistRef.current = false; return; }
     try { localStorage.setItem(lastWorkspaceKey(currentUserId), workspace ?? "personal"); } catch { /* private mode */ }
   }, [workspace, currentUserId, tasks === null]);
+
+  /** The task they asked for isn't on this device, and nothing answers: said once. (It opens when the answer comes.) */
+  const sayTaskWaits = () => {
+    const asked = askedTaskRef.current;
+    if (!asked || asked.told) return;
+    asked.told = true;
+    toastInfoRef.current("That task isn't on this device yet. It opens when Kanbo can be reached.");
+  };
 
   // you left / were removed from a workspace, or it was closed: don't stay pointed at it.
   // A reload can come back short (a failed best-effort query), so the membership is
@@ -1557,14 +1579,21 @@ export default function App() {
   // deep link: open ?task=<id> once tasks are loaded — in its own workspace. While
   // the panel is open the address keeps ?task= (so a refresh or a pasted link
   // reopens it); closing it takes it off again. Say so when the task can't be opened.
+  // One that isn't here may be on its way (this is the device's copy, or it was made a moment ago): it's only gone when a
+  // list asked for since doesn't have it either.
   const deepLinkDone = useRef(false);
   useEffect(() => {
-    if (deepLinkDone.current || tasks === null) return;
+    if (tasks === null) return;
+    const linked = deepLinkDone.current ? null : bootUrlRef.current?.task;
     deepLinkDone.current = true;
-    const tid = bootUrlRef.current?.task;
-    if (!tid) return;
-    const t = tasks.find((x) => x.id === tid);
-    if (t) { setWorkspace(t.workspaceId ?? null); setDetailId(tid); }
+    if (linked) askedTaskRef.current = { id: linked, since: 0 };
+    const asked = askedTaskRef.current;
+    if (!asked) return;
+    const t = tasks.find((x) => x.id === asked.id);
+    if (!t && copyShownRef.current) { sayTaskWaits(); return; }
+    if (!t && appliedSeqRef.current <= asked.since) return;
+    askedTaskRef.current = null;
+    if (t) { setWorkspace(t.workspaceId ?? null); setDetailId(t.id); }
     else toastInfo("That task doesn't exist any more, or you don't have access to it.");
   }, [tasks, toastInfo]);
 
@@ -1599,6 +1628,7 @@ export default function App() {
     if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
     const t = (tasksRef.current ?? []).find((x) => x.id === tid);
     if (t) { setWorkspace(t.workspaceId ?? null); setDetailId(tid); }
+    else if (requestReloadRef.current) { askedTaskRef.current = { id: tid, since: reloadSeqRef.current }; requestReloadRef.current(); } // (it may be new: ask first)
     else toastInfoRef.current("That task doesn't exist any more, or you don't have access to it.");
   }), []);
 
@@ -5299,8 +5329,8 @@ export default function App() {
       ) : sidebar}
       <main id="main" tabIndex={-1} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", position: "relative", zIndex: 1, outline: "none", ...(isMobile ? { minHeight: "100%" } : {}) }}>
         {(!online || stale) && (
-          <Notice tone="warn" icon="refresh">
-            {online ? "Can't reach Kanbo just now, so this may be out of date." : "You're offline."} {pendingSync > 0 ? `${plural(pendingSync, "change")} ${pendingSync === 1 ? "is" : "are"} saved here and sent when you're back.` : "Changes to tasks are saved here and sent when you're back."}
+          <Notice tone="neutral" icon="alert">
+            {online ? "Can't reach Kanbo just now." : "You're offline."} {pendingSync > 0 ? `${plural(pendingSync, "change")} ${pendingSync === 1 ? "is" : "are"} saved here and sent when you're back.` : "Changes to tasks are saved here and sent when you're back."}
           </Notice>
         )}
         {online && !stale && (syncing || pendingSync > 0) && (
@@ -5701,7 +5731,7 @@ function Notice({ tone, icon, role = "status", spin, actions, children }: {
       borderBottom: `1px solid ${tone === "neutral" ? "var(--hairline)" : `color-mix(in oklch, ${ink} 22%, transparent)`}`,
     }}>
       <Icon name={icon} size={14} className={spin ? "spin" : undefined} style={{ color: ink, flexShrink: 0 }} />
-      <span style={{ flex: 1, minWidth: 200, fontSize: "var(--t-ui, 13px)", lineHeight: "var(--lh-ui, 20px)", fontWeight: 500, color: "var(--ink-2)" }}>{children}</span>
+      <span style={{ flex: 1, minWidth: 200, padding: "4px 0", fontSize: "var(--t-ui, 13px)", lineHeight: "var(--lh-ui, 20px)", fontWeight: 500, color: "var(--ink-2)" }}>{children}</span>
       {actions && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: -8 }}>{actions}</span>}
     </div>
   );
