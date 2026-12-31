@@ -58,7 +58,11 @@ begin
                                  where x.workspace_id = w.id and x.user_id = me and x.status = 'active') then
     return jsonb_build_object('status', 'member', 'workspace_id', w.id, 'workspace', w.name, 'mine', lower(btrim(m.email)) = my_email);
   end if;
-  if c.used_at is not null or c.expires_at <= now() or m.status <> 'invited' or m.user_id is not null then
+  -- (the last line: they were invited at their own address as well. They come in by that one, as always. With both
+  -- they'd be in the team twice, and taking one away would leave them in)
+  if c.used_at is not null or c.expires_at <= now() or m.status <> 'invited' or m.user_id is not null
+     or (lower(btrim(m.email)) <> my_email and exists (select 1 from public.workspace_members x
+          where x.workspace_id = w.id and x.status = 'invited' and x.user_id is null and lower(btrim(x.email)) = my_email)) then
     return jsonb_build_object('status', 'gone');
   end if;
   return jsonb_build_object('status', 'open', 'workspace', w.name, 'email', m.email, 'mine', lower(btrim(m.email)) = my_email);
@@ -67,7 +71,7 @@ end; $$;
 -- Joining with it. What follows the update is claim_invites' own (0042): if one changes, so must the other.
 create or replace function public.claim_invite(p_token text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); look jsonb; m public.workspace_members; who text;
+declare me uuid := auth.uid(); look jsonb; m public.workspace_members; who text := public.kanbo_person_name(me);
 begin
   -- two people with one link: the second waits here, and is then told what's true by that time
   select x.* into m from public.workspace_members x
@@ -76,12 +80,15 @@ begin
   look := public.invite_claim_info(p_token);
   if look ->> 'status' <> 'open' then return look; end if;
 
-  update public.workspace_members set user_id = me, status = 'active' where id = m.id and status = 'invited' and user_id is null;
+  -- (somebody else's invitation: the name on the row was theirs too. Every later line in the history goes by it)
+  update public.workspace_members
+     set user_id = me, status = 'active', name = case when (look ->> 'mine')::boolean then name when who like '%@%' then '' else who end
+   where id = m.id and status = 'invited' and user_id is null;
   update public.invite_claims set used_at = now(), used_by = me where member_id = m.id;
 
-  -- What 0046 and 0047 have just written about it gives the row's address as this person's, which it needn't be, and
-  -- the name somebody typed for the invitation. Webhooks and the history get the person, without any address.
-  who := split_part(public.kanbo_person_name(me), '@', 1);
+  -- What 0046 and 0047 have just written about it gives the row's address as this person's, which it needn't be.
+  -- Webhooks and the history get the person, without any address.
+  who := split_part(who, '@', 1);
   update public.webhook_outbox o set payload = o.payload #- '{member,email}'
    where o.workspace_id = m.workspace_id and o.event = 'member.joined' and o.resource_id = m.id::text and o.created_at = now();
   update public.audit_events a

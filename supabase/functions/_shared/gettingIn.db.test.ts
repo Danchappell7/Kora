@@ -132,6 +132,25 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     });
   });
 
+  describe("invited at two addresses", () => {
+    it("their own invitation is the one that counts, so they're in the team once, and out of it when they're taken out", async () => {
+      const other = await invited("ana@acme.example", "admin"), own = await invited("ada@people.example", "guest");
+      for (const f of [info, claim]) expect(await f("ada", other.token)).toEqual(GONE);
+      expect((await as("ada", "select public.claim_invites() as n"))[0].n).toBe(1);
+      expect(await sql("select id::text as id, role from public.workspace_members where user_id = $1", who.ada)).toEqual([{ id: own.id, role: "guest" }]);
+      expect(await info("ada", other.token)).toMatchObject({ status: "member" });
+      await as("olive", "select public.remove_member($1::uuid)", own.id);
+      expect(await role("ada")).toBe("none");
+      expect(await claim("ada", other.token)).toMatchObject({ status: "joined" });     // (nothing of her own waits any more)
+      expect(await role("ada")).toBe("admin");
+    });
+    it("an invitation of theirs to another team is no reason to say no", async () => {
+      const w2 = (await sql("insert into public.workspaces (name, owner_id) values ('Fabrikam', $1) returning id::text as id", who.olive))[0].id;
+      await sql("insert into public.workspace_members (workspace_id, email, role, status) values ($1, 'ada@people.example', 'member', 'invited')", w2);
+      expect(await info("ada", (await invited()).token)).toMatchObject({ status: "open" });
+    });
+  });
+
   describe("who may", () => {
     it("nobody without a confirmed address, and nobody who is suspended; both invitations are still there after it", async () => {
       const { id, token } = await invited();
@@ -193,11 +212,21 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
       await claim("ada", token);
       const out = await sql("select payload from public.webhook_outbox where event = 'member.joined'");
       expect(out).toHaveLength(1);
-      expect(out[0].payload.member).toMatchObject({ id, user_id: who.ada, status: "active" });
+      expect(out[0].payload.member).toMatchObject({ id, user_id: who.ada, status: "active", name: "Ada" });
       const said = await sql("select action, actor_id::text as actor, actor_name, target_id, target_title, detail from public.audit_events");
       expect(said).toEqual([{ action: "member.joined", actor: who.ada, actor_name: "Ada", target_id: who.ada, target_title: "Ada", detail: { role: "member" } }]);
       const all = JSON.stringify([out, said, await sql("select * from public.admin_audit where created_at = now()"), await sql("select * from public.activity")]);
       for (const x of ["@", token, (await sql("select token_hash from public.invite_claims"))[0].token_hash]) expect(all).not.toContain(x);
+    });
+
+    it("so does what's written later: another role, and taken out", async () => {
+      const { id, token } = await invited();
+      await claim("ada", token);
+      await sql("delete from public.audit_events");
+      await as("olive", "select public.set_member_role($1::uuid, 'guest')", id);
+      await as("olive", "select public.remove_member($1::uuid)", id);
+      expect(await sql("select action, target_id, target_title from public.audit_events order by created_at, action desc")).toEqual([
+        { action: "role.changed", target_id: who.ada, target_title: "Ada" }, { action: "member.removed", target_id: who.ada, target_title: "Ada" }]);
     });
 
     it("somebody without a name is the first half of their address, not all of it", async () => {
@@ -213,6 +242,9 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
       expect(await row(id)).toMatchObject({ user_id: who.nora, status: "active" });
       expect(await approved("nora")).toBe(true);
       expect((await sql("select detail from public.audit_events where action = 'member.joined'"))[0].detail).toEqual({ email: "nora@people.example", role: "member" });
+      const mine = await invited("tom@people.example");
+      expect(await claim("tom", mine.token)).toMatchObject({ status: "joined" });
+      expect((await sql("select name from public.workspace_members where id = $1", mine.id))[0].name).toBe("Ana Typed");     // (as with claim_invites)
     });
 
     it.runIf(everything)("when it joined (0057), and a business set up for somebody is handed to the account they joined with", async () => {
@@ -297,7 +329,8 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
       await pg.exec(readFileSync(UNDO, "utf8"));
       await pg.exec(readFileSync(UNDO, "utf8"));
       const undone = await shape();
-      expect(undone).not.toEqual(now);
+      expect(undone.invite).not.toBe(now.invite);
+      expect(undone.policy).toBe(now.policy);     // (stays: stricter, and it needs nothing that went)
       expect(await sql("select 1 from public.schema_migrations where version = '0066'")).toEqual([]);
       for (const t of ["invite_claims", "apple_grants"]) expect((await sql("select to_regclass($1) as t", `public.${t}`))[0].t).toBeNull();
       expect(await row(id)).toMatchObject({ status: "invited" });

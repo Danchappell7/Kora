@@ -1018,7 +1018,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
           </Collapse>
         </div>
 
-        <AppleRow connected={viaApple} />
+        <AppleRow connected={viaApple} ask={dirty ? requestClose : undefined} />
 
         {/* demo mode has no sessions to end (App hides Sign out there too) */}
         {auth.configured && (
@@ -1337,8 +1337,9 @@ function Row({ label, desc, icon, group, children }: { label: ReactNode; desc?: 
   );
 }
 
-/** Sign in with Apple for the account they're in. There once it can be used, or while it's connected. */
-function AppleRow({ connected }: { connected: boolean }) {
+/** Sign in with Apple for the account they're in. There once it can be used, or while it's connected.
+ *  `ask`: something on the profile isn't saved, and connecting leaves this page: the same question as when closing comes first. */
+function AppleRow({ connected, ask }: { connected: boolean; ask?: (then: () => void) => void }) {
   const { configured, connectApple } = useAuth();
   const ready = useAppleReady(configured && !connected);
   const [busy, setBusy] = useState(false);
@@ -1358,7 +1359,7 @@ function AppleRow({ connected }: { connected: boolean }) {
   return (
     <div>
       <Row label="Apple" desc={connected ? "You can sign in to this account with Apple." : "Sign in to this account with Apple too."}>
-        {connected ? <Pill tone="ok" icon="check">Connected</Pill> : <Button size="sm" loading={busy} onClick={() => { void connect(); }}>Connect</Button>}
+        {connected ? <Pill tone="ok" icon="check">Connected</Pill> : <Button size="sm" loading={busy} onClick={() => { if (ask) ask(() => { void connect(); }); else void connect(); }}>Connect</Button>}
       </Row>
       {error && <p role="alert" className="kset-err">{error}</p>}
     </div>
