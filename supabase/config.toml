@@ -155,3 +155,14 @@ verify_jwt = false
 # Amazon would get a 401, and neither tries again
 [functions.campaign-events]
 verify_jwt = false
+
+# LinkedIn sends people back to /profile-photo/callback without a JWT; every
+# other action checks the person's own token inside the function
+[functions.profile-photo]
+verify_jwt = false
+
+# 0065: the phone's own door. A widget, a notice's button and the share sheet
+# send that phone's key (kanbo_dk_…), not a Supabase JWT: the function asks the
+# database whose it is
+[functions.device]
+verify_jwt = false

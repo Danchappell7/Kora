@@ -255,7 +255,7 @@ const READ_AS: Partial<Record<NlpKind, (label: string) => string>> = {
 };
 
 /** The saved zone, so "today" here is the day my_day says it is. If it can't be read, London. */
-async function zoneOf(env: ToolEnv): Promise<string> {
+export async function zoneOf(env: ToolEnv): Promise<string> {
   const a = await env.api("GET", "/me/timezone");
   const tz = a.status < 400 ? a.body?.timezone : null;
   return isTimeZone(tz) ? tz : DEFAULT_TIMEZONE;
@@ -268,7 +268,7 @@ async function zoneOf(env: ToolEnv): Promise<string> {
  * properly (names.ts): an exact name, a first name or the start of a word, and only one of them.
  * Whatever can't be matched stays in the title and is mentioned, and what was read is listed.
  */
-async function readSentence(text: string, tz: string, projectHint: string | undefined, env: ToolEnv): Promise<Sentence> {
+export async function readSentence(text: string, tz: string, projectHint: string | undefined, env: ToolEnv): Promise<Sentence> {
   const today = localMidnight(dateInZone(env.now(), tz));
   const projectsBody = await need(env.api("GET", "/projects", { query: { limit: "100" } }));
   const projects: ApiProject[] = projectsBody.data ?? [];

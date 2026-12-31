@@ -11,6 +11,7 @@ import upTo58 from "../../supabase/deploy/0051-0058_one_paste.sql?raw";
 import crm from "../../supabase/deploy/crm_one_paste.sql?raw";
 import campaigns from "../../supabase/deploy/0063-0063_one_paste.sql?raw";
 import reports from "../../supabase/deploy/0064-0064_one_paste.sql?raw";
+import phones from "../../supabase/deploy/0065-0065_one_paste.sql?raw";
 import clock from "../../supabase/schedules/campaigns.sql?raw";
 import doc from "../../DEPLOYMENT.md?raw";
 import config from "../../supabase/config.toml?raw";
@@ -67,7 +68,7 @@ describe("supabase/deploy one-paste bundles", () => {
     };
     const names = Object.keys(code).map((f) => /functions\/([a-z-]+)\/index\.ts$/.exec(f)?.[1]).filter((f): f is string => !!f);
     const knows = names.filter((f) => [...parts(`../../supabase/functions/${f}/index.ts`)].some((p) => /\bcrm_/.test(code[p])))
-      .filter((f) => !/^(email|campaign)/.test(f));                 // (Email in Kanbo's two and Campaigns' two are first deployed by steps of their own)
+      .filter((f) => !/^(email|campaign|device$)/.test(f));         // (Email in Kanbo's two, Campaigns' two and the phone's are first deployed by steps of their own)
     expect(knows.length).toBeGreaterThan(5);
     const step = doc.slice(doc.indexOf("\n### Step 24:")).split("\n---")[0], done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)];
     expect(done.map((m) => m[1]).sort()).toEqual(knows.sort());
@@ -116,6 +117,21 @@ describe("supabase/deploy one-paste bundles", () => {
     expect(done).toEqual([["notify", false], ["daily-reminders", true]]);
     expect(step.indexOf("functions deploy")).toBeGreaterThan(step.indexOf("0064-0064_one_paste.sql"));
     expect(step).toContain('echo "Both are in"; unset SUPABASE_ACCESS_TOKEN');
+  });
+
+  it("the phone app's paste is 0065 alone, made from today's file; the functions come after it, each checking sign-ins as it does already", () => {
+    expect(phones === bundle("0065", "0065"), "run: node scripts/bundle-migrations.mjs 0065 0065").toBe(true);
+    expect(phones).toContain("-- >>>>>>>>>> 0065_phone_app.sql");
+    expect(phones.trimEnd().endsWith(`) m) as "not true";`)).toBe(true);
+    expect(/^\s*(begin|commit|rollback)\s*;/im.test(phones)).toBe(false);
+    const step = /\n### Step \d+: What the phone app needs[\s\S]*?(?=\n### Step |\n## )/.exec(doc)?.[0] ?? "";
+    expect(step).toContain("cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0065-0065_one_paste.sql");
+    expect(step).toContain("pbcopy < ~/Downloads/kora-app/supabase/rollback/0065_phone_app_undo.sql");
+    const done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)].map((m) => [m[1], !!m[2]] as const);
+    expect(done.map((d) => d[0])).toEqual(["notify", "daily-reminders", "device", "calendar", "mail", "profile-photo"]);
+    for (const [f, open] of done) expect([f, open]).toEqual([f, new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = false`).test(config)]);
+    expect(step.indexOf("functions deploy")).toBeGreaterThan(step.indexOf("0065-0065_one_paste.sql"));
+    expect(step).toContain('echo "All six are in"; unset SUPABASE_ACCESS_TOKEN');
   });
 
   it("a VERIFY select ends at its semicolon, so notes written after it (as in 0058) don't break the final check", () => {

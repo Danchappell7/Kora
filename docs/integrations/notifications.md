@@ -193,6 +193,17 @@ curl -sS -X POST "https://htnchiljplrnjkwimgla.supabase.co/functions/v1/notify" 
   database drops Inbox items and held notices for people who can't see the
   work too, and clears what's waiting when a project becomes more private.
   What's already been sent isn't taken back.
+- **A task's own time** (database update 0065, `_shared/dueAt.ts`): the drain's run first
+  looks for tasks whose time has come and puts a push for each in the queue. Whose
+  clock: the time zone chosen in Settings, else the one their device was last in
+  (`device_zones`: the website and the app say it when they're opened), else London.
+  When: at the time, or 10, 30 or 60 minutes before (`notify_prefs.due_at`; `false`:
+  never). A task whose time was only written or changed after that moment isn't
+  announced late, and nothing goes more than an hour late: in quiet hours it waits
+  only if they end within the hour. It's checked once more as it goes: still open,
+  still theirs, still at that time. It comes on the daily digest too, because the
+  digest can't be on time. There's no email for it. In `notify_queue` its `bundle_key`
+  starts `due_at:`.
 - Snoozes are `notification_snoozes` rows: your own, for tasks you can see
   (guests too: it's your Inbox). The Inbox deletes a row once you've dealt
   with the thread that came back; the database tidies ended ones after 30 days.

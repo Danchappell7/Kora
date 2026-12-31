@@ -1831,6 +1831,52 @@ paste, **Run**. It deletes every report and every block, and the record of who a
 to the Terms and when. (If you ever run the update again after that, everybody starts
 with nobody blocked.)
 
+### Step 27: What the phone app needs from the server (database update 0065)
+
+The database side of the phone app: which phones a person is signed in on, a key for
+each of them that can tick off, move and add tasks and answer a comment and nothing
+else, and the time zone somebody is in. **Nothing changes for anybody until numbers 1
+and 2 are both done.** From then on a task that has a time (15:00) also sends its
+person a notification at that time, on every device where they switched notifications
+on. Settings › Notifications says when: at the time, 10, 30 or 60 minutes before, or
+never.
+
+1. **Run the database update.** Paste this into Terminal. It fetches the new files and
+   copies the update, and it shows nothing when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0065-0065_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0065` **true**, `not true` **none**. (If `not true` says
+   `ends_with_the_sign_in`, that's fine too: Supabase kept one shortcut to itself, and
+   Kanbo makes that check on its own.)
+2. **Renew six functions.** They need a Supabase token (Step 25, number 2, says how to
+   get one):
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && { [ -f supabase/functions/device/index.ts ] || { echo "The new code isn't in this folder yet. Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy notify --project-ref $R --use-api && supabase functions deploy daily-reminders --no-verify-jwt --project-ref $R --use-api && supabase functions deploy device --no-verify-jwt --project-ref $R --use-api && supabase functions deploy calendar --no-verify-jwt --project-ref $R --use-api && supabase functions deploy mail --no-verify-jwt --project-ref $R --use-api && supabase functions deploy profile-photo --no-verify-jwt --project-ref $R --use-api && echo "All six are in"; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+   It ends with **All six are in**. If it stops before that, run it again.
+3. **Let the app sign people in with Google.** Open
+   <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/auth/url-configuration>,
+   under **Redirect URLs** press **Add URL**, paste exactly this and save:
+
+   ```
+   uk.co.kanbo.app://open
+   ```
+
+Notifications on the phones themselves also need a key from Apple and one from
+Google. Those come once the two accounts are open.
+
+**To undo:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0065_phone_app_undo.sql`,
+paste, **Run**. Phones get no notifications any more, their widgets and buttons stop
+working until the update is back and Kanbo is opened there once, and tasks no longer
+ring at their time. No task or comment is touched.
+
 ---
 
 ## Reference
@@ -1858,6 +1904,8 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 | `stripe-webhook` | no | Stripe, checked by signature |
 | `metrics` | no | an external dashboard with `METRICS_TOKEN` |
 | `slack-app` | no | Slack (the Kanbo Slack app), checked by the app's signing secret; acts only for linked people, as them, under RLS (needs 0049) |
+| `profile-photo` | no | LinkedIn redirects back without a JWT. Every other action checks the user itself |
+| `device` | no | the phone app's widget, share sheet and the buttons on its notifications, with a key of that phone's own (`kanbo_dk_…`, checked against its SHA-256); it can add, tick, move and answer, as that person, under RLS (needs 0065) |
 | `email-inbound` | no | Resend (the "Kanbo replies" team's webhook), checked by its Svix signature (`RESEND_WEBHOOK_SECRET`); acts only for the person an address belongs to, as them, under RLS (needs 0060) |
 
 ### Vercel (the app)

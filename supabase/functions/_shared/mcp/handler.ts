@@ -144,8 +144,8 @@ const BUDGET_WORDS: Record<WriteKind, (seconds: number) => string> = {
   reach: (s) => `That's a lot of assignments and comments reaching other people in a row, so Kanbo has paused them for this connection for ${pauseFor(s)}. Nothing was changed. Check with the person before going on.`,
 };
 
-/** The env a tool runs in: every API call goes through the pipeline as this person. */
-export function toolEnv(caller: ResolvedCaller, deps: McpDeps): ToolEnv {
+/** The env a tool runs in: every API call goes through the pipeline as this person. `routes`: all it can reach (a phone's key: device.ts). */
+export function toolEnv(caller: ResolvedCaller, deps: Pick<McpDeps, "db" | "service" | "appUrl" | "apiBase" | "now" | "log" | "rate">, routes: readonly Route[] = MCP_ROUTES): ToolEnv {
   const log = deps.log ?? defaultLog;
   const api: ApiCall = async (method: Method, path, opts = {}) => {
     const url = new URL(`https://kanbo.internal/v1${path}`);
@@ -164,7 +164,7 @@ export function toolEnv(caller: ResolvedCaller, deps: McpDeps): ToolEnv {
       principal: caller.principal,
       appUrl: deps.appUrl,
       apiBase: deps.apiBase,
-      routes: MCP_ROUTES,
+      routes,
       rate: deps.rate,
       log,
     });
