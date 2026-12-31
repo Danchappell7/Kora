@@ -24,6 +24,8 @@ function session() {
 /** A little of PostgREST: rows by "column=eq.value", and what's sent is kept. */
 function rest(q, url, body, answer) {
   const name = url.pathname.slice("/rest/v1/".length), one = /vnd\.pgrst\.object/.test(q.headers.accept ?? "");
+  // what a new person answered (the tour, the first questions) is remembered, or they'd be asked for ever
+  if (name === "rpc/merge_onboarding") return answer(200, tables.profiles[0].onboarding = { ...tables.profiles[0].onboarding, ...body?.p_patch });
   if (name.startsWith("rpc/")) return answer(200, null);
   const all = (tables[name] ??= []), wanted = [...url.searchParams].filter(([, v]) => v.startsWith("eq."));
   let rows = all.filter((r) => wanted.every(([k, v]) => r[k] === undefined || String(r[k]) === v.slice(3)));

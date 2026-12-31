@@ -56,7 +56,12 @@ final class Touch: XCTestCase {
         say("back in Kanbo: \(welcome.waitForExistence(timeout: 30))"); sleep(2); say("signed in  ->  \(see())"); photo("in-4-signed-in")
         app.terminate(); app.launch()
         say("closed and opened again, still signed in: \(welcome.waitForExistence(timeout: 30))  ->  \(see())"); photo("in-5-again")
-        tap("Skip for now"); tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-6-out")
+        // what a new person is asked first, one window after another
+        for i in 1...6 {
+            guard let no = ["Skip for now", "Not now", "Later"].first(where: { thing($0).waitForExistence(timeout: 2) }) else { break }
+            photo("in-6-asked-\(i)"); tap(no)
+        }
+        tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-7-out")
         app.terminate(); app.launch()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")
     }

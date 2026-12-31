@@ -81,7 +81,9 @@ if (signin) {
   await tap("Continue with Google", 7000); photo("in-2-window");
   sh("input", "tap", "540", "1300"); await nap(4000); photo("in-3-back"); say(`the window has gone: ${front()}  ->  ` + await heading(/Today/));   // the whole page in the window is its button
   await open(); say("closed and opened again  ->  " + await heading(/Today/)); await nap(1500); photo("in-4-again");
-  await tap("Skip for now"); await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-5-out");
+  // what a new person is asked first, one window after another
+  for (let i = 1; i <= 6; i++) { let no = null; for (let k = 0; k < 6 && !no; k++) { for (const b of ["Skip for now", "Not now", "Later"]) if (Array.isArray(await place(b))) { no = b; break; } if (!no) await nap(500); } if (!no) break; photo(`in-5-asked-${i}`); await tap(no); }
+  await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-6-out");
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
   process.exit(0);
 }
