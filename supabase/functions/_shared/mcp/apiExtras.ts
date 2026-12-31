@@ -189,7 +189,7 @@ const mentionsFromText: CommentMentions = async (tx, body, workspaceId, projectI
     const sees = projectId !== null && (await accessInstalled(tx)) ? `and ${personRankSql("m.user_id::text", "$1::uuid", "$2::text")} >= 1` : "";
     people = (await tx.query<{ id: string; name: string }>(
       `select m.user_id::text as id,
-              coalesce(nullif(btrim(coalesce(pr.first_name, '') || ' ' || coalesce(pr.last_name, '')), ''), nullif(m.name, ''), m.email) as name
+              coalesce(nullif(btrim(coalesce(pr.first_name, '') || ' ' || coalesce(pr.last_name, '')), ''), nullif(m.name, ''), nullif(pr.email, ''), m.email) as name
          from public.workspace_members m left join public.profiles pr on pr.id = m.user_id
         where m.workspace_id = $1::uuid and m.status = 'active' and m.user_id is not null ${sees} limit 2000`, sees ? [workspaceId, projectId] : [workspaceId]));
   }

@@ -18,12 +18,15 @@
    ============================================================ */
 import { useState, useEffect, useRef, useId, lazy, Suspense, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Icon, Collapse, avatarDisc, Button, IconButton, Toggle, EmptyState, Segmented, Kbd, type SegmentedOption } from "./primitives";
+import { Icon, Collapse, avatarDisc, Button, IconButton, Pill, Toggle, EmptyState, Segmented, Kbd, type SegmentedOption } from "./primitives";
 import { getMember, memberInitials } from "../data/data";
 import type { IconName, CalendarConnection, CalendarWarning, CalProvider, ExtCalendar, NotifyPrefs, Project, Role, Subscription, TagDef } from "../data/types";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useAuth } from "../auth/AuthProvider";
+import { usesApple } from "../auth/apple";
+import { useAppleReady } from "../auth/AppleButton";
+import { usesGoogle } from "../auth/googleSignIn";
 import { supabase } from "../lib/supabase";
 import { ACCENTS, type Appearance, type Density, type TextSize } from "../lib/appearance";
 import type { ThemeChoice } from "../lib/crmTheme";
@@ -666,6 +669,8 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   const pwLabel = hasPassword === false ? "Set a password" : "Change password";
   const setLook = (patch: Partial<Appearance>) => { if (appearance) onChangeAppearance?.({ ...appearance, ...patch }); };
   const leaveThen = (fn?: () => void) => () => requestClose(fn);
+  const viaApple = usesApple(auth.user?.providers);
+  const signsInWith = !viaApple ? "Google" : usesGoogle(auth.user?.providers) ? "Google or Apple" : "Apple";
 
   /* ---------- section bodies ---------- */
 
@@ -968,7 +973,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
     <>
       <Group title="Password & sign-in">
         <div>
-          <Row label="Password" desc={hasPassword === false ? "You sign in with Google. Add a password to sign in with your email too." : "Change the password you use to sign in."}>
+          <Row label="Password" desc={hasPassword === false ? `You sign in with ${signsInWith}. Add a password to sign in with your email too.` : "Change the password you use to sign in."}>
             {!pwOpen && <Button ref={pwButtonRef} size="sm" icon="lock" onClick={openPassword}>{pwLabel}</Button>}
           </Row>
           <div role="status">
@@ -1012,6 +1017,8 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
             </form>
           </Collapse>
         </div>
+
+        <AppleRow connected={viaApple} />
 
         {/* demo mode has no sessions to end (App hides Sign out there too) */}
         {auth.configured && (
@@ -1326,6 +1333,34 @@ function Row({ label, desc, icon, group, children }: { label: ReactNode; desc?: 
         {desc && <span id={`${id}-d`} className="kset-row-desc">{desc}</span>}
       </div>
       {children != null && children !== false && <div className="kset-row-ctl">{children}</div>}
+    </div>
+  );
+}
+
+/** Sign in with Apple for the account they're in. There once it can be used, or while it's connected. */
+function AppleRow({ connected }: { connected: boolean }) {
+  const { configured, connectApple } = useAuth();
+  const ready = useAppleReady(configured && !connected);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };   // (back from Apple's page with Back)
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+  if (!connected && !ready) return null;
+  const connect = async () => {
+    setBusy(true); setError(null);
+    const res = await connectApple();
+    if (res.error) setError(res.error);
+    if (res.error || res.closed) setBusy(false);
+  };
+  return (
+    <div>
+      <Row label="Apple" desc={connected ? "You can sign in to this account with Apple." : "Sign in to this account with Apple too."}>
+        {connected ? <Pill tone="ok" icon="check">Connected</Pill> : <Button size="sm" loading={busy} onClick={() => { void connect(); }}>Connect</Button>}
+      </Row>
+      {error && <p role="alert" className="kset-err">{error}</p>}
     </div>
   );
 }

@@ -20,3 +20,6 @@ export function guestNote(role: string, workspaceName: string, projectAccess = f
   if (projectAccess) return "As a guest you'll see only the projects you're added to. On each one you can read its tasks, or comment on them too, depending on how you were added.";
   return `As a guest you can see every project in ${workspaceName} and comment on its tasks, but you can't change anything.`;
 }
+
+/** For somebody who has an account at the invited address: the link works in another account too (0066). */
+export const otherAccountNote = "Would you rather join with another Kanbo account? Open this link while you're signed in there.";

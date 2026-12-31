@@ -1,3 +1,4 @@
+import "./auth/apple"; // (first: takes what Apple sent back out of the address, before anything can report it)
 import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { ToastProvider } from "./components/Toast";

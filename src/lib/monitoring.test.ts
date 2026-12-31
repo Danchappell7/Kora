@@ -58,6 +58,9 @@ describe("scrubText (PII and secrets)", () => {
     expect(out).toContain("token_type=bearer");
     expect(scrubText("/admin?code=4f9a-secret-code&state=x")).toBe("/admin?code=:redacted&state=:redacted");
     expect(scrubText("/?token_hash=pkce_abc123&type=recovery")).toBe("/?token_hash=:redacted&type=recovery");
+    expect(scrubText(`/?token_hash=pkce_abc123&type=invite&claim=${"c".repeat(43)}`)).toBe("/?token_hash=:redacted&type=invite&claim=:redacted");
+    // what Apple sends back, with the person's name
+    expect(scrubText("from https://www.kanbo.co.uk/#apple=1&state=web.abc&id_token=a.b.c&name=Ada%20Lovelace to /")).toBe("from https://www.kanbo.co.uk/#apple=1&:redacted to /");
     // a code that comes back from somebody else's sign-in page, under whichever name of ours it travels
     for (const whose of ["canva", "mail", "photo", "slack"]) expect(scrubText(`/crm/campaigns?${whose}=back&${whose}_code=c0de&${whose}_state=st4te&tab=2`)).toBe(`/crm/campaigns?${whose}=back&${whose}_code=:redacted&${whose}_state=:redacted&tab=2`);
     expect(scrubText("/crm/people?postcode=N1&estate=open&sort_by=name")).toBe("/crm/people?postcode=N1&estate=open&sort_by=name");

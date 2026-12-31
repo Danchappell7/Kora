@@ -394,8 +394,8 @@ export async function listMembers(ctx: RouteContext): Promise<Response> {
     if (!(await workspaceVisible(tx, ws))) throw notFound("Workspace");
     const q = new Sql();
     const sql = `select m.id::text as id, m.workspace_id::text as workspace_id, m.user_id::text as user_id,
-        coalesce(nullif(btrim(coalesce(pr.first_name, '') || ' ' || coalesce(pr.last_name, '')), ''), nullif(m.name, ''), m.email) as name,
-        m.email, m.role, m.status, m.title, m.created_at, ${cursorKeySql("m.created_at")} as _ck
+        coalesce(nullif(btrim(coalesce(pr.first_name, '') || ' ' || coalesce(pr.last_name, '')), ''), nullif(m.name, ''), nullif(pr.email, ''), m.email) as name,
+        coalesce(nullif(pr.email, ''), m.email) as email, m.role, m.status, m.title, m.created_at, ${cursorKeySql("m.created_at")} as _ck
       from public.workspace_members m left join public.profiles pr on pr.id = m.user_id
       where m.workspace_id = ${q.p(ws)}::uuid${after(q, cur, "m.created_at", "m.id", "asc")}
       order by m.created_at, m.id limit ${q.p(pq.value.limit + 1)}::int`;

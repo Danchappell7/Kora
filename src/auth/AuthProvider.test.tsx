@@ -1,7 +1,7 @@
 /* AuthProvider in Supabase mode, against a fake client. */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
-import { useState } from "react";
+import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
+import { StrictMode, useState } from "react";
 
 const h = vi.hoisted(() => {
   const listeners = new Set<(event: string, session: unknown) => void>();
@@ -17,6 +17,8 @@ const h = vi.hoisted(() => {
     signOut: vi.fn(async (): Promise<{ error: unknown }> => ({ error: null })),
     getUser: vi.fn(async (): Promise<{ data: { user: unknown }; error: unknown }> => ({ data: { user: state.session?.user ?? null }, error: null })),
     updateUser: vi.fn(async () => ({ data: {}, error: null })),
+    signInWithIdToken: vi.fn(),
+    linkIdentity: vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: {}, error: null })),
   };
   const flush = vi.fn(async (): Promise<number> => 0);
   const invoke = vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: {}, error: null }));
@@ -47,7 +49,12 @@ async function boot(url: string) {
         <span data-testid="reason">{a.passwordReason ?? "none"}</span>
         <span data-testid="link-error">{a.linkError?.kind ?? "none"}</span>
         <span data-testid="user">{a.user?.id ?? "none"}</span>
+        <span data-testid="link-words">{a.linkError?.message ?? ""}</span>
+        <span data-testid="loading">{String(a.loading)}</span>
         <button onClick={() => { a.verifyLink(); }}>verify</button>
+        <button onClick={a.dropLink}>another account</button>
+        <button onClick={async () => { const r = await a.signInWithApple(); setReset(JSON.stringify(r)); }}>apple</button>
+        <button onClick={async () => { const r = await a.connectApple(); setReset(JSON.stringify(r)); }}>connect</button>
         <button onClick={a.signOut}>sign out</button>
         <button onClick={async () => { const r = await a.resetPassword("sam@company.com"); setReset(r.error ?? "sent"); }}>reset</button>
         <span data-testid="reset">{reset}</span>
@@ -420,5 +427,152 @@ describe("password reset", () => {
     fireEvent.click(screen.getByText("reset"));
     await waitFor(() => expect(text("reset")).toBe("sent"));
     expect(h.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+});
+
+const CLAIM = "c".repeat(43), STATE = `web.${"s".repeat(43)}`;
+const claimKept = () => (JSON.parse(sessionStorage.getItem("kanbo-claim") ?? "null") as { t: string } | null)?.t ?? null;
+
+describe("an invitation's secret (0066)", () => {
+  it("leaves the address before anything reads it, and waits while they sign in, through a reload for another account", async () => {
+    localStorage.setItem("kanbo-local-owner", "u-before");
+    const { nav } = await boot(`/?claim=${CLAIM}`);
+    expect(window.location.search).toBe("");
+    expect(claimKept()).toBe(CLAIM);
+    signedIn(); await emit("SIGNED_IN");
+    expect(nav.reload).toHaveBeenCalled();                        // (the last person's data is on this device)
+    expect(claimKept()).toBe(CLAIM);
+  });
+  it("on a set-up link: the link works as ever, and there's nothing left to ask", async () => {
+    h.auth.verifyOtp.mockImplementation(async () => {
+      h.state.session = { user: { id: "u-new", email: "ana@acme.example", user_metadata: {} } };
+      return { data: { session: h.state.session, user: h.state.session.user }, error: null };
+    });
+    await boot(`/?token_hash=th1&type=invite&claim=${CLAIM}`);
+    expect(text("recovery")).toBe("true");
+    expect(window.location.search).toBe("?token_hash=th1&type=invite");
+    fireEvent.click(screen.getByText("verify"));
+    await waitFor(() => expect(text("reason")).toBe("invite"));
+    expect(h.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: "th1", type: "invite" });
+    expect(claimKept()).toBeNull();
+  });
+  it("another account instead: the set-up link stays unused, the invitation waits", async () => {
+    await boot(`/?token_hash=th1&type=invite&claim=${CLAIM}`);
+    fireEvent.click(screen.getByText("another account"));
+    expect(text("recovery")).toBe("false");
+    expect(window.location.search).toBe("");
+    expect(h.auth.verifyOtp).not.toHaveBeenCalled();
+    expect(claimKept()).toBe(CLAIM);
+  });
+  it("goes with whoever signs out, here or in another tab", async () => {
+    signedIn();
+    await boot(`/?claim=${CLAIM}`);
+    fireEvent.click(screen.getByText("sign out"));
+    await waitFor(() => expect(h.auth.signOut).toHaveBeenCalled());
+    await waitFor(() => expect(claimKept()).toBeNull());
+    cleanup();
+    signedIn();
+    await boot(`/?claim=${CLAIM}`);
+    expect(claimKept()).toBe(CLAIM);
+    h.state.session = null; await emit("SIGNED_OUT");
+    expect(claimKept()).toBeNull();
+  });
+});
+
+describe("Sign in with Apple", () => {
+  const ask = (over: object = {}) => sessionStorage.setItem("kanbo-apple", JSON.stringify({ state: STATE, nonce: "n0nce", why: "in", at: Date.now(), ...over }));
+  const BACK = `/#apple=1&state=${STATE}&id_token=a.b.c&name=Ada%20Lovelace`;
+  const letsIn = () => h.auth.signInWithIdToken.mockImplementation(async () => {
+    signedIn("u-apple"); h.listeners.forEach((l) => l("SIGNED_IN", h.state.session));
+    return { data: { session: h.state.session, user: h.state.session!.user }, error: null };
+  });
+
+  it("back from Apple's page: in, with the name, once, and never the sign-in page in between", async () => {
+    ask(); letsIn();
+    let go!: () => void;
+    h.auth.updateUser.mockImplementationOnce(() => new Promise((r) => { go = () => r({ data: {}, error: null }); }));
+    await boot(BACK);
+    expect(window.location.hash).toBe("");
+    expect(text("loading")).toBe("true");
+    await act(async () => { go(); });
+    expect(text("loading")).toBe("false");
+    expect(text("user")).toBe("u-apple");
+    expect(h.auth.signInWithIdToken).toHaveBeenCalledTimes(1);
+    expect(h.auth.signInWithIdToken).toHaveBeenCalledWith({ provider: "apple", token: "a.b.c", nonce: "n0nce" });
+    expect(h.auth.updateUser).toHaveBeenCalledWith({ data: { name: "Ada Lovelace" } });
+  });
+  it("a link nobody here asked for signs nobody in and says nothing", async () => {
+    for (const kept of [null, { state: `web.${"x".repeat(43)}` }]) {
+      sessionStorage.clear(); if (kept) ask(kept);
+      await boot(BACK);
+      expect(window.location.hash).toBe("");
+      expect(h.auth.signInWithIdToken).not.toHaveBeenCalled();
+      expect(text("link-error")).toBe("none");
+      expect(text("loading")).toBe("false");
+      cleanup();
+    }
+  });
+  it("cancelled, too late, or refused: the sign-in page says so", async () => {
+    const words = async () => { const w = [text("link-error"), text("link-words"), text("user")]; cleanup(); return w; };
+    ask(); await boot(`/#apple=1&state=${STATE}&error=cancelled`);
+    expect(await words()).toEqual(["failed", expect.stringContaining("cancelled"), "none"]);
+    ask({ at: Date.now() - 11 * 60_000 }); await boot(BACK);
+    expect(await words()).toEqual(["failed", expect.stringContaining("too long"), "none"]);
+    expect(h.auth.signInWithIdToken).not.toHaveBeenCalled();
+    ask(); h.auth.signInWithIdToken.mockResolvedValue({ data: { user: null, session: null }, error: { message: "raw words", status: 400 } });
+    await boot(BACK);
+    expect(await words()).toEqual(["failed", expect.not.stringContaining("raw words"), "none"]);
+  });
+  it("the invitation they opened first is still there when they're back", async () => {
+    await boot(`/?claim=${CLAIM}`); cleanup();
+    ask(); letsIn();
+    await boot(BACK);
+    expect(text("user")).toBe("u-apple");
+    expect(claimKept()).toBe(CLAIM);
+  });
+  it("both buttons leave for Apple's page, for the person who pressed", async () => {
+    signedIn("u1");
+    await boot("/");
+    const { appleNav } = await import("./apple");
+    const leave = vi.spyOn(appleNav, "leave").mockImplementation(() => {});
+    await act(async () => { fireEvent.click(screen.getByText("connect")); });
+    await waitFor(() => expect(leave).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(sessionStorage.getItem("kanbo-apple")!)).toMatchObject({ why: "connect", user: "u1" });
+    await act(async () => { fireEvent.click(screen.getByText("apple")); });
+    await waitFor(() => expect(leave).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(sessionStorage.getItem("kanbo-apple")!)).toMatchObject({ why: "in" });
+    expect(text("reset")).toBe("{}");
+  });
+
+  describe("back to connect it", () => {
+    async function back(uid: string | null) {
+      ask({ why: "connect", user: "u1" });
+      if (uid) signedIn(uid);
+      window.history.replaceState(null, "", BACK); vi.resetModules();
+      const { AuthProvider } = await import("./AuthProvider"), { AppleConnected } = await import("./AppleConnected"), { ToastProvider } = await import("../components/Toast");
+      await act(async () => { render(<StrictMode><ToastProvider><AuthProvider><AppleConnected /></AuthProvider></ToastProvider></StrictMode>); });
+    }
+    it("the same person: connected, once, and said", async () => {
+      await back("u1");
+      expect(h.auth.linkIdentity).toHaveBeenCalledTimes(1);
+      expect(h.auth.linkIdentity).toHaveBeenCalledWith({ provider: "apple", token: "a.b.c", nonce: "n0nce" });
+      expect(h.auth.signInWithIdToken).not.toHaveBeenCalled();
+      expect(screen.getByText(/Apple is connected/)).toBeInTheDocument();
+    });
+    it("somebody else, or nobody: nothing happens", async () => {
+      for (const uid of ["u2", null]) {
+        h.state.session = null;
+        await back(uid);
+        expect(h.auth.linkIdentity).not.toHaveBeenCalled();
+        expect(h.auth.signInWithIdToken).not.toHaveBeenCalled();
+        expect(screen.queryByText(/Apple/)).toBeNull();
+        cleanup();
+      }
+    });
+    it("another account has it already: said in plain words", async () => {
+      h.auth.linkIdentity.mockResolvedValueOnce({ data: {}, error: { code: "identity_already_exists", message: "Identity is already linked to another user" } });
+      await back("u1");
+      expect(screen.getByText("That Apple account already belongs to another Kanbo account.")).toBeInTheDocument();
+    });
   });
 });

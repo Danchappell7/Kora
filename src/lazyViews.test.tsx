@@ -110,7 +110,7 @@ describe("build chunks", () => {
       "../components/integrations/slack.css", "../components/integrations/calendarFeed.css", "../components/integrations/calendarAccounts.css",
       "../components/integrations/push.css", "../components/integrations/publicLink.css", "../components/teamTemplates.css",
       "../components/project/projects.css", "../components/tasks/taskViews.css", "../components/approvals/approvals.css",
-      "../auth/googleButton.css", "../components/admin/systemStatus.css",
+      "../auth/googleButton.css", "../auth/appleButton.css", "../components/admin/systemStatus.css",
     ]);
   });
 });

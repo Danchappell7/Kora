@@ -371,12 +371,20 @@ function rowToProjectMember(r: ProjectMemberRow): ProjectMember {
   return { id: r.id, projectId: r.project_id, workspaceId: r.workspace_id, userId: r.user_id, role: (ROLE_SET.has(r.role) ? r.role : "viewer") as ProjectRole, ...(r.created_at ? { createdAt: r.created_at } : {}) };
 }
 interface MemberRow { id: string; workspace_id: string; user_id: string | null; email: string; name: string; role: Role; status: "invited" | "active"; title?: string | null; joined_at?: string | null; created_at?: string | null; }
+/** Whose account has which address, from their profiles. */
+const accountEmails = new Map<string, string>();
+/** A row keeps the address somebody was invited at, and they may have joined with an account of another one (0066): it's the account's that counts. */
+function byAccount(m: WorkspaceMember): WorkspaceMember {
+  const theirs = m.status === "active" && m.userId ? accountEmails.get(m.userId) : undefined;
+  // (0058: a guest's view of someone on their projects carries no email, and gets none here)
+  return theirs && m.email && theirs.toLowerCase() !== m.email.trim().toLowerCase() ? { ...m, email: theirs, invitedEmail: m.email } : m;
+}
 function rowToWsMember(r: MemberRow): WorkspaceMember {
   // (0058: a guest's view of someone on their projects carries no email)
-  return { id: r.id, workspaceId: r.workspace_id, userId: r.user_id, email: r.email ?? "", name: r.name, role: r.role, status: r.status, title: r.title ?? undefined,
+  return byAccount({ id: r.id, workspaceId: r.workspace_id, userId: r.user_id, email: r.email ?? "", name: r.name, role: r.role, status: r.status, title: r.title ?? undefined,
     // 0057: when they joined (absent before it), and when an invite went out
     ...("joined_at" in r ? { joinedAt: r.joined_at ?? null } : {}),
-    ...(r.status === "invited" && r.created_at ? { invitedAt: r.created_at } : {}) };
+    ...(r.status === "invited" && r.created_at ? { invitedAt: r.created_at } : {}) });
 }
 
 const MEMBER_COLORS = [
@@ -2013,7 +2021,7 @@ export const store = {
       noteAccessSchema(accessIn = has && !accessFnsGone());
     }
     const { data: memData, error: memErr } = await supabase.from("workspace_members").select("*");
-    const members = (memErr && failed("members", memErr)?.members)
+    let members = (memErr && failed("members", memErr)?.members)
       || ((memData as MemberRow[] | null) ?? []).map(rowToWsMember);
 
     // reference Member list for avatars/assignees: self + active teammates
@@ -2030,10 +2038,13 @@ export const store = {
     // collaborators see people, not emails (best-effort).
     if (teammates.length) {
       try {
-        const { data: profData } = await supabase.from("profiles").select("*").in("id", teammates.map((t) => t.id));
+        const { data: profData } = await supabase.from("profiles").select("*").in("id", [uid, ...teammates.map((t) => t.id)]);
         const byId = new Map((((profData as ProfileRow[] | null) ?? []).map(rowToProfile)).map((p) => [p.id, p]));
+        byId.forEach((p) => { if (p.email) accountEmails.set(p.id, p.email); });
+        members = members.map(byAccount);
         teammates.forEach((t) => {
-          const p = byId.get(t.id);
+          const p = byId.get(t.id), m = members.find((x) => x.userId === t.id && x.invitedEmail);
+          if (m) { if (t.name === t.email) t.name = m.email; t.email = m.email; }
           if (p) { const n = fullName(p); if (n) t.name = n; t.avatarUrl = p.avatarUrl; t.pronouns = p.pronouns || undefined; }
         });
       } catch { /* profiles table not present yet */ }

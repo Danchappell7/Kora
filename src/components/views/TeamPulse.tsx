@@ -49,6 +49,9 @@ const HISTORY_DAYS = 30;
 const HISTORY_PAGE = 500;
 const SHOWN = 3;
 
+/** Which company a guest is from: where they were invited, as their own account may be a private address (0066). */
+const guestOf = (m: { email: string; invitedEmail?: string }) => (m.invitedEmail ?? m.email).split("@")[1] || undefined;
+
 async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
@@ -166,7 +169,7 @@ export function TeamPulse({ tasks, members, currentUserId, workspaceName, worksp
       const name = getMember(id)?.name?.trim() || m.name?.trim() || m.email;
       const guest = m.role === "guest";
       // guests: the This week column already says "Guest", so this line says where they're from
-      const role = m.title?.trim() || (guest ? m.email.split("@")[1] ?? "" : ROLE_META[m.role]?.label || "");
+      const role = m.title?.trim() || (guest ? guestOf(m) ?? "" : ROLE_META[m.role]?.label || "");
       return { id, name, guest, role: id === currentUserId ? (role ? `${role} · you` : "You") : role };
     });
     if (rows.length) return rows;
@@ -180,7 +183,7 @@ export function TeamPulse({ tasks, members, currentUserId, workspaceName, worksp
       const m = getMember(id);
       if (!m) continue;
       const guest = m.type === "external";
-      out.push({ id, name: m.name, guest, role: id === currentUserId ? "You" : guest ? m.email.split("@")[1] || undefined : undefined });
+      out.push({ id, name: m.name, guest, role: id === currentUserId ? "You" : guest ? guestOf(m) : undefined });
     }
     return out;
   }, [members, tasks, currentUserId]);

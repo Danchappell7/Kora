@@ -57,12 +57,14 @@
 // Deploy:  supabase functions deploy daily-reminders --no-verify-jwt
 // Secrets: RESEND_API_KEY, REMINDER_FROM, APP_URL
 //          optional: CRON_SECRET, REMINDER_TZ (default Europe/London)
+//          APPLE_SIGNIN_KEY (only for Sign in with Apple, 0066)
 //          push: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (docs/integrations/push.md)
 // Schedule: pg_cron + pg_net, with the secret read from Vault — the exact SQL
 //   for all three jobs is in docs/integrations/notifications.md.
 // ============================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { appleKeysFromEnv, retryAppleOrphans } from "../_shared/appleSignIn.ts";
 import { hit, KEY_PREFIX, release, sweep } from "../_shared/limits.ts";
 import { sendersFromEnv, type PushSenders } from "../_shared/phonepush.ts";
 import { dueDigestPush, pushDueDigest, pushToUser } from "../_shared/webpush.ts";
@@ -126,7 +128,9 @@ Deno.serve(async (req) => {
     if (mode === "digest") return json({ mode, ...(await digests(supa, env)), rhythm: await rhythm(supa, env) });
     if (mode !== "due") return json({ error: "bad mode" }, 400);
     await emailHousekeepingDaily(supa);   // 0060 (email in Kanbo), once a day; nothing without it
-    return await dueReminders(supa, env);
+    const done = await dueReminders(supa, env);
+    await retryAppleOrphans(supa, appleKeysFromEnv((k) => Deno.env.get(k)));   // 0066: sign-ins with Apple whose account is gone; nothing without it
+    return done;
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500);
   }

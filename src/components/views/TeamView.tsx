@@ -134,6 +134,11 @@ function memberName(m: WorkspaceMember): string {
   return (m.userId ? getMember(m.userId)?.name?.trim() : "") || m.name?.trim() || m.email;
 }
 
+/** Theirs already, whether it's their account's address or the one they were invited at. (`v` in small letters) */
+const isAt = (m: WorkspaceMember, v: string) => m.email.toLowerCase() === v || m.invitedEmail?.toLowerCase() === v;
+/** For whoever invites people: they know somebody by the address they invited, and joined with another account. */
+const invitedAs = (m: WorkspaceMember) => (m.invitedEmail && m.role !== "owner" ? `Invited as ${m.invitedEmail}` : "");
+
 /** Role description shown on the Team page. Guests read every project in the
     workspace (0041 RLS: active members read team rows) unless it has project
     access on (0058), when they see only the projects they're added to: say
@@ -216,10 +221,12 @@ interface Load { hours: number; capacity: number }
    0048: an active person's row takes dropped tasks (lib/dnd → reassign, with
    a toast and Undo via onDropTasks); the keyboard way is the task's own
    "Assign to…" menu, which lists these rows as targets. */
-function PersonRow({ m, name, isSelf, openN, working, load, onSelect, invite, onDropTasks }: {
+function PersonRow({ m, name, isSelf, manages, openN, working, load, onSelect, invite, onDropTasks }: {
   m: WorkspaceMember;
   name: string;
   isSelf: boolean;
+  /** may invite people, so may see where an invitation went */
+  manages?: boolean;
   openN: number;
   working?: Task;
   load?: Load;
@@ -260,7 +267,7 @@ function PersonRow({ m, name, isSelf, openN, working, load, onSelect, invite, on
           <span className="kppl-sub">
             {pending
               ? `${name !== m.email ? `${m.email} · ` : ""}Invited as ${withArticle(ROLE_META[m.role]?.label.toLowerCase() ?? "member")}`
-              : m.title?.trim() || (name !== m.email ? m.email : "")}
+              : [m.title?.trim() || (name !== m.email ? m.email : ""), manages && invitedAs(m)].filter(Boolean).join(" · ")}
           </span>
         </span>
         {pending ? (
@@ -388,6 +395,7 @@ function MemberProfile({ m, name, isSelf, role, workspace, tasks, inviteOptions,
             <h2 className="kprof-name">{name}{isSelf && <span className="kppl-you">you</span>}</h2>
             {m.title && <p className="kprof-title">{m.title}</p>}
             {name !== m.email && <p className="kprof-email">{m.email}</p>}
+            {can(role, "manageMembers") && invitedAs(m) && <p className="kprof-email">{invitedAs(m)}</p>}
           </div>
           <IconButton ref={closeRef} icon="x" label={`Close ${name} profile`} onClick={onClose} />
         </div>
@@ -763,7 +771,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
   }
 
   const { valid, invalid } = parseEmails(emails);
-  const already = valid.map((v) => wsMembers.find((m) => m.status === "active" && m.email.toLowerCase() === v)).filter((m): m is WorkspaceMember => !!m);
+  const already = valid.map((v) => wsMembers.find((m) => m.status === "active" && isAt(m, v))).filter((m): m is WorkspaceMember => !!m);
   const submitInvite = async () => {
     if (!workspace || inviteBusy) return;
     setResults(null);
@@ -772,7 +780,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
     // one email: the page's long-standing single-invite messages
     if (valid.length === 1 && !invalid.length) {
       const v = valid[0];
-      const existing = wsMembers.find((m) => m.email.toLowerCase() === v);
+      const existing = wsMembers.find((m) => isAt(m, v));
       if (existing?.status === "active") {
         setInviteMsg({ kind: "error", text: `${memberName(existing)} is already a member — open their card to change their role.` });
         return;
@@ -807,7 +815,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
     const keep: string[] = [];
     let silent = false;   // a handler that returns nothing can't say how it went
     for (const v of valid) {
-      const existing = wsMembers.find((m) => m.email.toLowerCase() === v);
+      const existing = wsMembers.find((m) => isAt(m, v));
       if (existing?.status === "active") { out.push({ email: v, ok: false, text: `${memberName(existing)} is already a member` }); continue; }
       try {
         const r = onInvite(workspace, v, inviteRole);
@@ -859,7 +867,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
 
   const q = query.trim().toLowerCase();
   const matches = (m: WorkspaceMember) => ROLE_FILTER[roleFilter](m.role) && (!q
-    || [memberName(m), m.email, m.title ?? "", ROLE_META[m.role]?.label ?? ""].some((s) => s.toLowerCase().includes(q)));
+    || [memberName(m), m.email, (canManage && m.invitedEmail) || "", m.title ?? "", ROLE_META[m.role]?.label ?? ""].some((s) => s.toLowerCase().includes(q)));
   const active = wsMembers.filter((m) => m.status === "active");
   const invited = wsMembers.filter((m) => m.status === "invited");
   const shownActive = active.filter(matches);
@@ -917,7 +925,7 @@ export function TeamView({ tasks, workspace, workspaces = [], members, currentUs
           ) : (
             <ul className="kppl-list">
               {shownActive.map((m) => (
-                <PersonRow key={m.id} m={m} name={memberName(m)} isSelf={m.userId === currentUserId} openN={openCount(m)}
+                <PersonRow key={m.id} m={m} name={memberName(m)} isSelf={m.userId === currentUserId} manages={canManage} openN={openCount(m)}
                   // (a guest doesn't get Workload, so not each person's hours here either)
                   working={m.userId ? working.get(m.userId) : undefined} load={role === "guest" ? undefined : loadOf(m)} onSelect={() => setSelectedId(m.id)}
                   onDropTasks={role && role !== "guest" ? onDropTasksOnPerson : undefined} />

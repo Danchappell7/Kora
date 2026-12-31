@@ -1,0 +1,23 @@
+/* ============================================================
+   KANBO — "Continue with Apple" (kapl-*): Apple's own black and white,
+   and the size and shape of "Continue with Google" above it
+   (googleButton.css; keep the two alike).
+   ============================================================ */
+
+.kapl {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 40px; padding: 0 12px;
+  border: 0; border-radius: 20px; background: #000000; color: #ffffff;
+  font: 500 15px/20px -apple-system, var(--font-ui, var(--font-display)), sans-serif; white-space: nowrap; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; -webkit-appearance: none; appearance: none; transition: opacity 0.218s;
+}
+:root[data-theme="dark"] .kapl { background: #ffffff; color: #000000; }
+.kapl-logo { display: block; flex-shrink: 0; width: 17px; height: 17px; margin-top: -2px; }
+.kapl:not(:disabled):hover { opacity: 0.88; }
+.kapl:not(:disabled):active { opacity: 0.8; }
+.kapl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kapl:disabled { cursor: progress; opacity: 0.6; }
+@media (pointer: coarse) { .kapl { height: 44px; border-radius: 22px; } }
+
+.kapl-in:not(:first-child) { margin-top: 10px; }
+.kapl-note { margin: 8px 2px 0; text-align: center; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
+.kapl-note[data-error] { text-align: left; color: var(--prio-urgent); }

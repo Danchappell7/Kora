@@ -104,6 +104,7 @@ there. If so, just check the value.
 | `CRON_SECRET` | the string from 3b | **New.** Guards the daily reminder email |
 | `ADMIN_NOTIFY_EMAIL` | e.g. `danchappell7@gmail.com` | Optional. Who gets "new access request" emails. Every platform admin gets them anyway; separate several addresses with commas |
 | `AI_DAILY_LIMIT` | `200` | Optional. AI requests per person per day (UK time). Default 200 |
+| `APPLE_SIGNIN_KEY` | the key's ID, a dot, and the `.p8` file as base64 | Optional. For Sign in with Apple; Step 28 makes it for you |
 
 You don't need to set `SUPABASE_URL` or the Supabase keys. Supabase adds
 those automatically.
@@ -1877,6 +1878,121 @@ paste, **Run**. Phones get no notifications any more, their widgets and buttons 
 working until the update is back and Kanbo is opened there once, and tasks no longer
 ring at their time. No task or comment is touched.
 
+### Step 28: Sign in with Apple, and invitations that move with the person (database update 0066)
+
+Two things. **A** can be done now: somebody who was invited at one address can join
+with the account they already have at another one, by opening the link in their
+invitation while they're signed in. **B** waits for the Apple developer account:
+**Continue with Apple** beside Google, on the website and in the app. Signing in with
+a password, a Google account or an email link doesn't change with either, and nobody
+sees an Apple button until the last switch in B is on.
+
+**A. Now**
+
+1. **Run the database update.** Paste this into Terminal. It fetches the new files and
+   copies the update, and it shows nothing when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0066-0066_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0066` **true**, `not true` **none**. (If it stops with an
+   error, nothing has changed: wait a minute and run it again, or send me what it
+   says.)
+2. **Renew five functions.** They need a Supabase token (Step 25, number 2, says how to
+   get one). The first puts the new link in invitations. The other four make the API,
+   Slack, Notion and your AI know somebody by the address of their account, not by the
+   one they were invited at:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && { [ -f supabase/functions/_shared/inviteClaim.ts ] || { echo "The new code isn't in this folder yet. Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy invite-member --project-ref $R --use-api && supabase functions deploy api --no-verify-jwt --project-ref $R --use-api && supabase functions deploy mcp --no-verify-jwt --project-ref $R --use-api && supabase functions deploy slack-app --no-verify-jwt --project-ref $R --use-api && supabase functions deploy notion --project-ref $R --use-api && echo "All five are in"; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+   It ends with **All five are in**. If it stops before that, run it again.
+
+An invitation that was sent before this has no such link. To give somebody one, send
+theirs again from the team page.
+
+**B. Once the Apple developer account is open**
+
+1. **Send me the Team ID.** It's on <https://developer.apple.com/account>, under
+   **Membership details**: ten letters and numbers. It isn't a secret. It has to be in
+   the code before number 6.
+2. **The app's own entry.** Open
+   <https://developer.apple.com/account/resources/identifiers/list> and choose
+   `uk.co.kanbo.app` (if it isn't there: **+** › **App IDs** › **App**, with exactly that
+   as the Bundle ID). Tick **Sign in with Apple**, then **Save**.
+3. **The website's entry.** On the same page: **+** › **Services IDs** › **Continue**.
+   Description `Kanbo`, Identifier `uk.co.kanbo.web`, then **Register**. Open it again,
+   tick **Sign in with Apple** and press **Configure**:
+   - Primary App ID: `uk.co.kanbo.app`
+   - Domains: `htnchiljplrnjkwimgla.supabase.co`
+   - Return URLs: `https://htnchiljplrnjkwimgla.supabase.co/functions/v1/apple/callback`
+
+   Then **Done**, **Continue**, **Save**.
+4. **A key.** Open <https://developer.apple.com/account/resources/authkeys/list>, press
+   **+**, call it `Kanbo sign in`, tick **Sign in with Apple**, press **Configure** and
+   choose `uk.co.kanbo.app`. Then **Continue**, **Register** and **Download**. Apple gives
+   you the file once only: keep it somewhere safe, and never send it to anybody.
+5. **Put the key in Supabase.** This copies it in the form Kanbo reads, and says which
+   key it was. It should be the one you just made:
+
+   ```bash
+   f=$(command ls -t ~/Downloads/AuthKey_*.p8 | head -1) && k=${${f:t:r}#AuthKey_} && k=${k[1,10]} && { printf '%s.' "$k"; base64 < "$f" | tr -d '\n'; } | pbcopy && echo "Copied: key $k"
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/functions/secrets>,
+   **Add new secret**, Name `APPLE_SIGNIN_KEY`, paste as the Value, **Save**. Then copy
+   something else, so that the key isn't left on your clipboard.
+6. **Three functions.** The first is new. The other two end somebody's Apple sign-in
+   when they delete their Kanbo account, which Apple asks for:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && { grep -Eq 'team: "[A-Z0-9]{10}"' supabase/functions/_shared/appIds.ts || { echo "The Team ID isn't in the code yet. Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy apple --no-verify-jwt --project-ref $R --use-api && supabase functions deploy delete-account --project-ref $R --use-api && supabase functions deploy daily-reminders --no-verify-jwt --project-ref $R --use-api && echo "All three are in"; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+   It ends with **All three are in**. Then open
+   <https://htnchiljplrnjkwimgla.supabase.co/functions/v1/apple?action=ping>. It should
+   say `"ready":true`. If it says `false`, the key or the Team ID isn't right: stop here.
+7. **Let Apple pass our emails on.** People can hide their address from us. Apple then
+   gives us one of its own, and passes on only what comes from an address it knows.
+   Open <https://developer.apple.com/account/resources/services/list>, and beside **Sign in
+   with Apple for Email Communication** press **Configure**, then **+**. Under Domains
+   paste this, then **Next**, **Register**:
+
+   ```
+   kanbo.co.uk, send.kanbo.co.uk
+   ```
+
+   Both should get a green tick. The second is the one Resend sends from: if yours has
+   another name at <https://resend.com/domains>, use that one.
+8. **The last switch.** Open
+   <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/auth/providers>:
+   - Switch **Allow manual linking** on and save. It lets people connect Apple to the
+     account they have.
+   - Open **Apple**, switch it on, put this under **Client IDs** and save. Leave the
+     secret key empty: Kanbo doesn't use that part.
+
+     ```
+     uk.co.kanbo.web,uk.co.kanbo.app
+     ```
+9. **Look at it.** Open <https://www.kanbo.co.uk> in a private window. **Continue with
+   Apple** is under the Google button. To connect your own account, sign in as you
+   always do and go to **Settings › Account**. (If you press the button in the private
+   window with another address than Kanbo knows, you get a new, empty account.)
+
+**To undo:** first switch **Apple** off again under
+<https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/auth/providers>. The button
+goes. Whoever only ever used Apple can still get in with **Forgot password?** and the
+address their account has. That's all it takes for B.
+
+To take out A as well: `pbcopy < ~/Downloads/kora-app/supabase/rollback/0066_getting_in_undo.sql`,
+paste, **Run**. Links in invitations that are already out go back to working for their
+own address only, and whoever has joined stays. Kanbo also forgets what it needs to end
+an Apple sign-in, so don't run it while people still use Apple.
+
 ---
 
 ## Reference
@@ -1906,6 +2022,7 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 | `slack-app` | no | Slack (the Kanbo Slack app), checked by the app's signing secret; acts only for linked people, as them, under RLS (needs 0049) |
 | `profile-photo` | no | LinkedIn redirects back without a JWT. Every other action checks the user itself |
 | `device` | no | the phone app's widget, share sheet and the buttons on its notifications, with a key of that phone's own (`kanbo_dk_…`, checked against its SHA-256); it can add, tick, move and answer, as that person, under RLS (needs 0065) |
+| `apple` | no | Apple's page sends people back here with a form and without a JWT, and they go on to the website or the app. The iPhone app's own request is checked by the person's token (needs 0066) |
 | `email-inbound` | no | Resend (the "Kanbo replies" team's webhook), checked by its Svix signature (`RESEND_WEBHOOK_SECRET`); acts only for the person an address belongs to, as them, under RLS (needs 0060) |
 
 ### Vercel (the app)

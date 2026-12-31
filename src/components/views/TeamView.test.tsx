@@ -47,6 +47,30 @@ describe("TeamView", () => {
     expect(screen.getByText("Maya Lin")).toBeInTheDocument();
   });
 
+  it("0066: somebody who joined with another account: its address, and for whoever invites, the one they were invited at", () => {
+    const ada = member({ id: "w1", userId: "u-ada", name: "Ada", email: "ada@people.example", invitedEmail: "ana@acme.example" });
+    const { unmount } = team([ada]);
+    expect(screen.getByText("ada@people.example · Invited as ana@acme.example")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Ada"));
+    expect(within(screen.getByRole("dialog")).getByText("Invited as ana@acme.example")).toBeInTheDocument();
+    unmount();
+    team([ada], { myRole: "member" });
+    expect(screen.getByText("ada@people.example")).toBeInTheDocument();
+    expect(screen.queryByText(/ana@acme/)).toBeNull();
+  });
+
+  it("0066: they're a member already, by either address", async () => {
+    const onInvite = vi.fn();
+    team([member({ id: "w1", userId: "u-ada", name: "Ada", email: "ada@people.example", invitedEmail: "ana@acme.example" })], { onInvite });
+    const field = openInvite();
+    for (const v of ["ana@acme.example", "Ada@people.example"]) {
+      fireEvent.change(field, { target: { value: v } });
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send invite" })); });
+      expect(screen.getByRole("status")).toHaveTextContent("Ada is already a member");
+    }
+    expect(onInvite).not.toHaveBeenCalled();
+  });
+
   it("shows the server's reason inline when an invite fails, and keeps the email", async () => {
     const onInvite = vi.fn().mockRejectedValue(new Error("already a member — change their role from the team list"));
     team([], { onInvite });

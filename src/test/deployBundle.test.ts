@@ -12,9 +12,11 @@ import crm from "../../supabase/deploy/crm_one_paste.sql?raw";
 import campaigns from "../../supabase/deploy/0063-0063_one_paste.sql?raw";
 import reports from "../../supabase/deploy/0064-0064_one_paste.sql?raw";
 import phones from "../../supabase/deploy/0065-0065_one_paste.sql?raw";
+import gettingIn from "../../supabase/deploy/0066-0066_one_paste.sql?raw";
 import clock from "../../supabase/schedules/campaigns.sql?raw";
 import doc from "../../DEPLOYMENT.md?raw";
 import config from "../../supabase/config.toml?raw";
+import { APP_IDS } from "../../supabase/functions/_shared/appIds.ts";
 
 const BUNDLES: Array<[string, string, string]> = [
   ["0051", "0057", upTo57],
@@ -132,6 +134,25 @@ describe("supabase/deploy one-paste bundles", () => {
     for (const [f, open] of done) expect([f, open]).toEqual([f, new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = false`).test(config)]);
     expect(step.indexOf("functions deploy")).toBeGreaterThan(step.indexOf("0065-0065_one_paste.sql"));
     expect(step).toContain('echo "All six are in"; unset SUPABASE_ACCESS_TOKEN');
+  });
+
+  it("getting in: the paste is 0066 alone, made from today's file; the functions come after it, and Apple is switched on last", () => {
+    expect(gettingIn === bundle("0066", "0066"), "run: node scripts/bundle-migrations.mjs 0066 0066").toBe(true);
+    expect(gettingIn).toContain("-- >>>>>>>>>> 0066_getting_in.sql");
+    expect(gettingIn.trimEnd().endsWith(`) m) as "not true";`)).toBe(true);
+    expect(/^\s*(begin|commit|rollback)\s*;/im.test(gettingIn)).toBe(false);
+    const step = /\n### Step \d+: Sign in with Apple[\s\S]*?(?=\n### Step |\n## )/.exec(doc)?.[0] ?? "";
+    expect(step).toContain("cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0066-0066_one_paste.sql");
+    expect(step).toContain("pbcopy < ~/Downloads/kora-app/supabase/rollback/0066_getting_in_undo.sql");
+    const done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)].map((m) => [m[1], !!m[2]] as const);
+    expect(done.map((d) => d[0])).toEqual(["invite-member", "api", "mcp", "slack-app", "notion", "apple", "delete-account", "daily-reminders"]);
+    for (const [f, open] of done) expect([f, open]).toEqual([f, new RegExp(`\\[functions\\.${f}\\]\\s+verify_jwt = false`).test(config)]);
+    const order = ["0066-0066_one_paste.sql", "functions deploy invite-member", "`APPLE_SIGNIN_KEY`", "functions deploy apple", '"ready":true', `${APP_IDS.services},${APP_IDS.bundle}`].map((x) => step.indexOf(x));
+    expect(order.every((at, i) => at > (order[i - 1] ?? 0))).toBe(true);
+    // Apple is told exactly the address the function says it was called at
+    expect(step).toContain("`https://htnchiljplrnjkwimgla.supabase.co/functions/v1/apple/callback`");
+    expect(step).toContain(`Identifier \`${APP_IDS.services}\``);
+    for (const end of ['echo "All five are in"; unset SUPABASE_ACCESS_TOKEN', 'echo "All three are in"; unset SUPABASE_ACCESS_TOKEN']) expect(step).toContain(end);
   });
 
   it("a VERIFY select ends at its semicolon, so notes written after it (as in 0058) don't break the final check", () => {

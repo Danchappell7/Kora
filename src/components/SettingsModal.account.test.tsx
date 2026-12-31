@@ -1,7 +1,7 @@
 /* Settings with a (fake) Supabase backend: storage clean-up ordering around
    sign-out and account deletion, stale-tab photo saves, Google passwords. */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testing-library/react";
 import { SettingsModal } from "./SettingsModal";
 
 const h = vi.hoisted(() => {
@@ -36,6 +36,8 @@ const h = vi.hoisted(() => {
 
 vi.mock("../lib/supabase", () => ({ supabase: h.client, isSupabaseConfigured: true }));
 vi.mock("../auth/AuthProvider", () => ({ useAuth: () => h.auth }));
+const apple = vi.hoisted(() => ({ ready: false }));
+vi.mock("../auth/AppleButton", () => ({ useAppleReady: (ask: boolean) => ask && apple.ready }));
 // "Sign out of all devices" drops every device's push subscription first, while signed in
 vi.mock("../lib/push", async (importActual) => ({
   ...(await importActual<typeof import("../lib/push")>()),
@@ -233,5 +235,35 @@ describe("Google accounts", () => {
     goTo("Account");
     expect(screen.getByRole("button", { name: /change password/i })).toBeInTheDocument();
     expect(screen.queryByText(/add a password/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Sign in with Apple", () => {
+  const user = h.auth.user as { providers?: string[] }, auth = h.auth as { connectApple?: () => Promise<{ error?: string; closed?: boolean }> };
+  beforeEach(() => { apple.ready = false; delete user.providers; });
+  const open = async () => { renderSettings(); goTo("Account"); await act(async () => {}); };
+
+  it("isn't mentioned until it can be used", async () => {
+    await open();
+    expect(screen.queryByText("Apple")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+  });
+  it("can be connected, and says so when it couldn't", async () => {
+    apple.ready = true; auth.connectApple = vi.fn(async () => ({ error: "That Apple account already belongs to another Kanbo account." }));
+    await open();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Connect" })); });
+    expect(auth.connectApple).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("already belongs to another");
+    expect(screen.getByRole("button", { name: "Connect" })).toBeEnabled();
+  });
+  it("is Connected for whoever has it, and the password's words name what they sign in with", async () => {
+    for (const [providers, words] of [[["apple"], "You sign in with Apple."], [["google", "apple"], "You sign in with Google or Apple."]] as const) {
+      user.providers = [...providers]; h.state.appMeta = { providers };
+      await open();
+      expect(screen.getByText("Connected")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+      expect(screen.getByText(new RegExp(words))).toBeInTheDocument();
+      cleanup();
+    }
   });
 });

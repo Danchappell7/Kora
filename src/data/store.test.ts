@@ -1253,6 +1253,27 @@ describe("store (supabase) — integration wiring", () => {
     expect(claim).toBeLessThan(profile);
   });
 
+  it("0066: somebody who joined with another account than the one invited goes by their account's address, from then on", async () => {
+    const fake = makeFake();
+    const row = { workspace_id: "ws-1", role: "member", status: "active" };
+    fake.setHandler((c) => (c.op !== "select" ? undefined
+      : c.table === "workspace_members" ? { data: [
+        { ...row, id: "wm-1", user_id: "user-a", email: "a@acme.example", name: "A" },
+        { ...row, id: "wm-2", user_id: "u-ada", email: "ana@acme.example", name: "" },
+        { ...row, id: "wm-3", user_id: "u-bo", email: "Bo@acme.example", name: "Bo" },
+        { ...row, id: "wm-4", user_id: "u-cy", email: null, name: "Cy" },                          // (what a guest gets, 0058)
+        { ...row, id: "wm-5", user_id: null, email: "di@acme.example", name: "", status: "invited" }] }
+      : c.table === "profiles" && !c.single ? { data: [{ id: "u-ada", email: "ada@people.example" }, { id: "u-bo", email: "bo@acme.example" }, { id: "u-cy", email: "cy@acme.example" }] } : undefined));
+    const { store: s } = await loadStore(fake);
+    const b = await s.bootstrap({ id: "user-a" }), of = (ms: { userId: string | null; email: string; invitedEmail?: string }[]) => ms.map((m) => [m.userId, m.email, m.invitedEmail]);
+    const right = [["user-a", "a@acme.example", undefined], ["u-ada", "ada@people.example", "ana@acme.example"], ["u-bo", "Bo@acme.example", undefined], ["u-cy", "", undefined], [null, "di@acme.example", undefined]];
+    expect(of(b.members)).toEqual(right);
+    expect(of(await s.listWorkspaceMembers())).toEqual(right);
+    const { getMember } = await import("./data");
+    expect([getMember("u-ada")?.name, getMember("u-ada")?.email]).toEqual(["ada@people.example", "ada@people.example"]);
+    expect(getMember("u-cy")?.email).toBe("");
+  });
+
   it("a failed projects/workspaces/members/tags query is flagged, not passed off as 'you have none'", async () => {
     const fake = makeFake();
     const good = {

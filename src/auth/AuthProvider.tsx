@@ -22,6 +22,8 @@ import { clearTaskDrafts } from "../lib/taskDrafts";
 import { clearCrmData } from "../lib/crmLocal";
 import { disablePush, watchPushSession } from "../lib/push";
 import { googleQueryParams, oauthRedirectTo } from "./googleSignIn";
+import { appleBack, arriveWithApple, askApple, settleApple } from "./apple";
+import { forgetClaim, takeClaim } from "./inviteClaim";
 
 type PasswordReason = "invite" | "recovery";
 /** (a click event is accepted too, so `onClick={auth.signOut}` keeps working) */
@@ -44,6 +46,8 @@ interface AuthValue {
   clearLinkError: () => void;
   /** verify the pending link (only ever on an explicit click) */
   verifyLink: () => Promise<{ error?: string }>;
+  /** leave the pending link unused: they'll come in with an account they have */
+  dropLink: () => void;
   /** `providers`: how this account can sign in ("email", "google"), from Supabase's app_metadata */
   /** `createdAt`: when the account was made (a brand-new account may be offered the guided tour) */
   user: { id: string; email?: string; name?: string; providers?: string[]; createdAt?: string } | null;
@@ -53,6 +57,9 @@ interface AuthValue {
   resendConfirmation: (email: string) => Promise<{ error?: string }>;
   /** Google's account chooser; `hd` shows that company's accounts first (a hint, never a gate) */
   signInWithGoogle: (opts?: { hd?: string | null }) => Promise<{ error?: string }>;
+  /** Apple, to sign in or for the account they're in. The words are ready to show; `closed`: they changed their mind. */
+  signInWithApple: () => Promise<{ error?: string; closed?: boolean }>;
+  connectApple: () => Promise<{ error?: string; closed?: boolean }>;
   resetPassword: (email: string) => Promise<{ error?: string }>;
   updatePassword: (password: string) => Promise<{ error?: string }>;
   /** Signs out, wipes this device's cached workspace + offline queue, and
@@ -82,11 +89,15 @@ function mapUser(u: User | null): AuthValue["user"] {
 const sameUser = (a: AuthValue["user"], b: AuthValue["user"]) =>
   a === b || (!!a && !!b && a.id === b.id && a.email === b.email && a.name === b.name && (a.providers ?? []).join() === (b.providers ?? []).join());
 
+// (an invitation's secret first, so what's read below is the address without it)
+const CAME_WITH_CLAIM = isSupabaseConfigured && takeClaim();
 // Read the landing URL once, synchronously at load — before supabase-js
 // consumes (and clears) an #access_token hash.
 const BOOT = typeof window !== "undefined" && isSupabaseConfigured ? readAuthUrl(window.location.href) : null;
-/** On the way in, from an email or from Google: who's signed in here is about to change. */
-const ARRIVING = !!BOOT && (!!BOOT.pendingLink || !!BOOT.implicitType || /[?#&](access_token|code)=/.test(window.location.search + window.location.hash));
+/** Back from Apple's page, to sign in (apple.ts has taken the answer out of the address). */
+const FROM_APPLE = isSupabaseConfigured && !!appleBack("in");
+/** On the way in, from an email, from Google or from Apple: who's signed in here is about to change. */
+const ARRIVING = !!BOOT && (FROM_APPLE || !!BOOT.pendingLink || !!BOOT.implicitType || /[?#&](access_token|code)=/.test(window.location.search + window.location.hash));
 
 function readPasswordReason(): PasswordReason | null {
   try {
@@ -189,7 +200,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let alive = true, told = false;
     const open = (u: User | null) => { told = true; if (!alive) return; adopt(u); if (!reloading.current) setLoading(false); };
     const soon = ARRIVING ? undefined : setTimeout(() => { void keptUser().then((u) => { if (u && !told) open(u); }); }, navigator.onLine === false ? 0 : ASK_MS);
-    supabase.auth.getSession()
+    const auth = supabase.auth;
+    (FROM_APPLE ? arriveWithApple(auth).then(({ error, closed }) => {
+      if (alive && (error || closed)) setLinkError({ kind: "failed", message: error ?? "Sign-in was cancelled. You can try again below." });
+      return auth.getSession();
+    }) : auth.getSession())
       // (it couldn't ask: they're still signed in here)
       .then(async ({ data, error }) => open(data.session?.user ?? (error && isNetworkFailure(error) ? await keptUser() : null)))
       .catch(() => { if (!told) open(null); });
@@ -288,12 +303,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: error.message };
       }
       if (linkNeedsPassword(type)) setPasswordReason(type as PasswordReason);
+      // (the same email's: they're in with the address it was sent to, so there's nothing to ask)
+      if (CAME_WITH_CLAIM) forgetClaim();
       // set the user now (SIGNED_IN follows) so the screen goes straight on
       // to the password step instead of flashing the landing page
       const u = data.session?.user ?? null;
       if (u) adopt(u);
       setPendingLink(null);
       return {};
+    },
+    dropLink() {
+      try { window.history.replaceState(window.history.state, "", withoutParams(window.location.href, ["token_hash", "type", "next", "redirect_to"])); } catch { /* ignore */ }
+      setPendingLink(null);
     },
     user,
     async signIn(email, password) {
@@ -328,6 +349,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         options: { redirectTo: oauthRedirectTo(window.location), queryParams: googleQueryParams(opts?.hd) },
       });
       return { error: error?.message };
+    },
+    async signInWithApple() {
+      return supabase ? settleApple(supabase.auth, { why: "in", answer: await askApple("in") }) : {};
+    },
+    async connectApple() {
+      return supabase && user ? settleApple(supabase.auth, { why: "connect", user: user.id, answer: await askApple("connect", user.id) }) : {};
     },
     async resetPassword(email) {
       if (!supabase) return {};

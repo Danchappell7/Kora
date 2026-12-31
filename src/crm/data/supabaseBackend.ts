@@ -254,10 +254,11 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
     for (const m of rows) if (m.user_id) by.set(m.user_id, { id: m.user_id, name: m.name || "", email: m.email || "", avatarUrl: null, role: m.role });
     if (owner && !by.has(owner)) by.set(owner, { id: owner, name: "", email: "", avatarUrl: null, role: "owner" });
     // names and photos are a nicety: without them people go by their addresses
+    // (the account's, not the row's: that's the one they were invited at, and they may have joined with another, 0066)
     const profiles = await Promise.all(chunk([...by.keys()], IDS_PER_URL).map((ids) => read<P[]>(() => db.from("profiles").select("id,first_name,last_name,email,avatar_url").in("id", ids)).catch(() => [] as P[])));
     for (const p of profiles.flat()) {
       const m = by.get(p.id)!;
-      by.set(p.id, { ...m, name: [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || m.name, email: m.email || p.email || "", avatarUrl: p.avatar_url });
+      by.set(p.id, { ...m, name: [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || m.name, email: p.email || m.email, avatarUrl: p.avatar_url });
     }
     return [...by.values()].map((m) => ({ ...m, name: m.name || m.email.split("@")[0] || "Teammate" })).sort((a, b) => a.name.localeCompare(b.name));
   }

@@ -166,3 +166,9 @@ verify_jwt = false
 # database whose it is
 [functions.device]
 verify_jwt = false
+
+# 0066: Apple sends people back to /apple/callback with a form and without a JWT;
+# "ping" is asked before anybody is signed in, and the iPhone's own request is
+# checked by the person's token inside the function
+[functions.apple]
+verify_jwt = false

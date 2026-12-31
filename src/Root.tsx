@@ -8,6 +8,8 @@
      • the app                           App (its own chunk)
      • /admin                            AdminApp
    in the same order App checks them (App keeps its own checks too).
+   Somebody who came with an invitation to another address is asked
+   about it before any of the last four (InviteQuestion).
    So a visitor who isn't signed in never downloads the app, and a
    signed-in person never downloads the sign-in site. While the
    session is restored, and while either one's code arrives, the app's
@@ -16,6 +18,8 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./lib/beforeLeaving"; // (before anything here listens for Back)
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
+import { AppleConnected } from "./auth/AppleConnected";
+import { InviteQuestion } from "./auth/InviteQuestion";
 import { FullLoader } from "./components/FullLoader";
 import { AdminApp, App, AREA_EVENT, crmArea, isCrmPath, OAuthConsentPage, PublicSite, safetyChunk, SafetyWindow, UpdatePasswordScreen } from "./entryChunks";
 import { forgetOAuthRequest, isOAuthAuthorizePath, takeOAuthRequest } from "./lib/oauthRequest";
@@ -31,7 +35,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 export default function Root({ admin = false }: { admin?: boolean }) {
   return (
     <AuthProvider>
-      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <><Gate /><Safety /><Zone /></>}
+      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <><InviteQuestion><Gate /></InviteQuestion><AppleConnected /><Safety /><Zone /></>}
     </AuthProvider>
   );
 }

@@ -104,7 +104,7 @@ export class Crm {
 
   async members(): Promise<Map<string, PersonRef>> {
     if (this.people) return this.people;
-    const rs = await this.tx.query(`select m.user_id::text as id, coalesce(nullif(btrim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), ''), nullif(m.name, ''), m.email) as name, m.email, m.role
+    const rs = await this.tx.query(`select m.user_id::text as id, coalesce(nullif(btrim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), ''), nullif(m.name, ''), nullif(p.email, ''), m.email) as name, coalesce(nullif(p.email, ''), m.email) as email, m.role
       from public.workspace_members m left join public.profiles p on p.id = m.user_id where m.workspace_id = $1::uuid and m.user_id is not null and m.status = 'active'`, [this.ws]);
     this.people = new Map(rs.map((r) => [String(r.id), { id: String(r.id), name: s(r.name), email: s(r.email) }]));
     return this.people;
