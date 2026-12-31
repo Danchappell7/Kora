@@ -6,7 +6,7 @@
 import { AppBg, Button, EmptyState } from "./primitives";
 
 export function CantOpen({ offline, onRetry, onSignOut }: { offline: boolean; onRetry(): void; onSignOut(): void }) {
-  const title = offline ? "You're offline" : "Kanbo couldn't load";
+  const title = offline ? "You're offline" : "Kanbo can't be reached";
   return (
     <div style={{ position: "relative", height: "100vh", overflow: "auto", display: "grid", placeItems: "center", background: "var(--bg)" }}>
       <AppBg />
