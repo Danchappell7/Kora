@@ -65,7 +65,7 @@ interface AuthValue {
   signOut: (opts?: SignOutOptions | SyntheticEvent) => Promise<void>;
 }
 
-const DEMO_USER = { id: "m-self", email: "daniel@kanbo.app", name: "Daniel Okai" };
+const DEMO_USER = { id: "m-self", email: "daniel@foundrise.example", name: "Daniel Okai" };
 
 const AuthContext = createContext<AuthValue | null>(null);
 

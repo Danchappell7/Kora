@@ -273,6 +273,38 @@ describe("CalendarView", () => {
     });
   });
 
+  describe("on a phone", () => {
+    const real = window.matchMedia, day = KANBO_TODAY.getTime();
+    const on = (iso: string) => KANBO_TODAY.setTime(new Date(`${iso}T00:00:00`).getTime());
+    const days = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    const due = (dueDate: string) => mk({ id: dueDate, title: `Due ${dueDate}`, dueDate });
+    beforeEach(() => { window.matchMedia = ((q: string) => ({ ...real(q), matches: q === "(max-width: 860px)" })) as typeof window.matchMedia; });
+    afterEach(() => { window.matchMedia = real; KANBO_TODAY.setTime(day); });
+
+    it("this month opens at today; the days before are a tap away, the last of them first", () => {
+      on("2026-10-14");
+      const tasks = ["2026-10-02", "2026-10-13", "2026-10-20", "2026-11-02"].map(due);
+      render(<CalendarView tasks={tasks} onOpen={noop} />);
+      expect(days()).toEqual(["Wednesday 14 OctoberToday", "Tuesday 20 October"]);
+      expect(screen.getByText("Nothing scheduled")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Earlier this month" }));
+      expect(days()).toEqual(["Friday 2 October", "Tuesday 13 October", "Wednesday 14 OctoberToday", "Tuesday 20 October"]);
+      expect(document.activeElement).toHaveTextContent("Tuesday 13 October");
+      expect(screen.queryByRole("button", { name: "Earlier this month" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Today" }));
+      expect(days()).toEqual(["Wednesday 14 OctoberToday", "Tuesday 20 October"]);
+    });
+    it("the last days of a month still show what's coming: two weeks on, whatever the month", () => {
+      on("2026-12-31");
+      render(<CalendarView tasks={["2026-12-01", "2027-01-01", "2027-01-13", "2027-01-14"].map(due)} onOpen={noop} />);
+      expect(days()).toEqual(["Thursday 31 DecemberToday", "Friday 1 January", "Wednesday 13 January"]);
+      fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+      expect(days()).toEqual(["Friday 1 January", "Wednesday 13 January", "Thursday 14 January"]);
+      fireEvent.click(screen.getByRole("button", { name: "Previous month" })); fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+      expect(screen.getByText("Nothing scheduled this month")).toBeInTheDocument();
+    });
+  });
+
   it("month → week → month comes back to the same month", () => {
     render(<CalendarView tasks={[]} onOpen={noop} />);
     const label = () => screen.getByText(/^[A-Z][a-z]+ \d{4}$/).textContent;

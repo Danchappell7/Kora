@@ -273,7 +273,7 @@ describe("Home", () => {
       vi.spyOn(c.backend, "boot").mockImplementation(async (w) => ({ ...(await real(w)), mailboxes: [{ ...mine, error: lost }] }));
       vi.spyOn(c.backend, "syncMailbox").mockRejectedValue(new CrmError("UNKNOWN", lost));
     };
-    const again = () => screen.findAllByRole("button", { name: "Connect again" }), words = /^Kanbo lost its connection to daniel@kanbo\.app, so no new email is coming in from it\.$/;
+    const again = () => screen.findAllByRole("button", { name: "Connect again" }), words = /^Kanbo lost its connection to daniel@foundrise\.example, so no new email is coming in from it\.$/;
     const { unmount } = show("home", { data: "empty" }, cut); await act(() => crm.engine().reloadModel());
     const steps = await part(/^Get started/);
     expect(await within(steps).findByRole("button", { name: "Connect again" })).toBeInTheDocument(); expect(await again()).toHaveLength(1); expect(screen.queryByText(words)).toBeNull();

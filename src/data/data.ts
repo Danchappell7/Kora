@@ -137,14 +137,14 @@ export const SELF_COLOR = "oklch(0.72 0.14 264)";
    member at runtime via setSelfMember — ES-module live bindings mean every
    importer sees the update. Teammates stay as seeded reference data. */
 export let MEMBERS: Member[] = [
-  { id: "m-self", name: "Daniel Okai", email: "daniel@kanbo.app", type: "self", color: SELF_COLOR },
-  { id: "m-1", name: "Maya Lin", email: "maya@kanbo.app", type: "team", color: "oklch(0.74 0.14 230)" },
-  { id: "m-2", name: "Theo Vance", email: "theo@kanbo.app", type: "team", color: "oklch(0.78 0.15 70)" },
-  { id: "m-3", name: "Sana Rao", email: "sana@kanbo.app", type: "team", color: "oklch(0.74 0.16 305)" },
-  { id: "m-4", name: "Idris Bell", email: "idris@partner.io", type: "external", color: "oklch(0.7 0.13 20)" },
+  { id: "m-self", name: "Daniel Okai", email: "daniel@foundrise.example", type: "self", color: SELF_COLOR },
+  { id: "m-1", name: "Maya Lin", email: "maya@foundrise.example", type: "team", color: "oklch(0.74 0.14 230)" },
+  { id: "m-2", name: "Theo Vance", email: "theo@foundrise.example", type: "team", color: "oklch(0.78 0.15 70)" },
+  { id: "m-3", name: "Sana Rao", email: "sana@foundrise.example", type: "team", color: "oklch(0.74 0.16 305)" },
+  { id: "m-4", name: "Idris Bell", email: "idris@partner.example", type: "external", color: "oklch(0.7 0.13 20)" },
   // 0058: two guests, each on one project: a freelance designer at Foundrise, an accountant at Rillbrook
-  { id: "m-5", name: "Ana Ruiz", email: "ana@studioruiz.co", type: "external", color: "oklch(0.74 0.13 175)" },
-  { id: "m-6", name: "Leah Price", email: "leah@pricebooks.co.uk", type: "external", color: "oklch(0.76 0.12 120)" },
+  { id: "m-5", name: "Ana Ruiz", email: "ana@studioruiz.example", type: "external", color: "oklch(0.74 0.13 175)" },
+  { id: "m-6", name: "Leah Price", email: "leah@pricebooks.example", type: "external", color: "oklch(0.76 0.12 120)" },
 ];
 
 /* A demo business's logo: its letter on a rounded tile in its own colour (a data:

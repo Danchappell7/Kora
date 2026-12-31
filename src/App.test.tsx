@@ -948,7 +948,7 @@ describe("App (demo mode)", () => {
     fireEvent.click(within(settings).getByRole("tab", { name: /^Calendar/ }));
     expect(await within(settings).findByRole("button", { name: "Add Google account" })).toBeInTheDocument();
     // the demo's two example accounts, each with its own calendars
-    expect(await within(settings).findByText("daniel@foundrise.co")).toBeInTheDocument();
+    expect(await within(settings).findByText("daniel@foundrise.example")).toBeInTheDocument();
     expect(within(settings).getByText("Google · 3 calendars shown")).toBeInTheDocument();
     expect(within(settings).getByText("Outlook · 2 calendars shown")).toBeInTheDocument();
   });

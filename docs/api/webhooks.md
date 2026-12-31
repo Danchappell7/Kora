@@ -544,7 +544,7 @@ someone:
     "workspaceId": "3f2b8c1e-5a7d-4e90-b6c4-2d8e1f0a9b77",
     "userId": "b7c6d5e4-f3a2-4b1c-9d0e-8f7a6b5c4d3e",
     "name": "Tom Reyes",
-    "email": "tom@foundrise.co.uk",
+    "email": "tom@foundrise.example",
     "role": "member",
     "status": "active",
     "title": "Designer",

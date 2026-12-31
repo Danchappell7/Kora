@@ -1859,8 +1859,8 @@ export const store = {
         // 0057: two people invited to Foundrise a week ago who haven't joined yet (the Workspace health card's
         // "Resend all"), and Daniel joined Harbour Advisory three days ago (Today's "Welcome to Harbour Advisory")
         demoMembers.push(
-          { id: "wm-inv-0", workspaceId: "ws-foundrise", userId: null, email: "priya@foundrise.co", name: "Priya Shah", role: "member", status: "invited", invitedAt: new Date(KANBO_TODAY.getTime() - 7 * 86_400_000).toISOString() },
-          { id: "wm-inv-1", workspaceId: "ws-foundrise", userId: null, email: "jonas@foundrise.co", name: "Jonas Berg", role: "member", status: "invited", invitedAt: new Date(KANBO_TODAY.getTime() - 6 * 86_400_000).toISOString() },
+          { id: "wm-inv-0", workspaceId: "ws-foundrise", userId: null, email: "priya@foundrise.example", name: "Priya Shah", role: "member", status: "invited", invitedAt: new Date(KANBO_TODAY.getTime() - 7 * 86_400_000).toISOString() },
+          { id: "wm-inv-1", workspaceId: "ws-foundrise", userId: null, email: "jonas@foundrise.example", name: "Jonas Berg", role: "member", status: "invited", invitedAt: new Date(KANBO_TODAY.getTime() - 6 * 86_400_000).toISOString() },
         );
         const joined = new Date(KANBO_TODAY.getTime() - 3 * 86_400_000).toISOString();
         demoMembers = demoMembers.map((m) => (m.workspaceId === "ws-harbour" && m.userId === "m-self" ? { ...m, joinedAt: joined } : m));

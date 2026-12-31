@@ -10,7 +10,7 @@ vi.mock("../data/store", () => ({ store: {} }));
 import { loadWorkspaceActivity, provisionBusiness, ProvisionError, publicMailDomain, workspaceAdoption } from "./rolloutApi";
 import { noteRolloutSchema, resetRolloutSchema, rolloutOn } from "./rolloutPlan";
 
-const ME = { id: "u-admin", email: "admin@kanbo.app", name: "Admin" };
+const ME = { id: "u-admin", email: "admin@foundrise.example", name: "Admin" };
 const MISSING = { code: "PGRST202", message: "Could not find the function public.workspace_activity(p_ws) in the schema cache" };
 beforeEach(() => { rpc.mockReset(); });
 

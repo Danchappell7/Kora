@@ -5414,7 +5414,7 @@ export default function App() {
             <ApprovalSummariesProvider summaries={approvalSummaries}>
               <BusinessChipsProvider on={biz.all && (route.view === "plan" || route.view === "inbox" || route.view === "tasks")} workspaces={workspaces} guestIn={biz.guestIn} viewOnly={viewOnlyProjects}>
                 {/* teammates' faces on calendar meetings: everyone Kanbo knows by address, with their photo */}
-                <PeopleFacesProvider people={facePeople} me={profile?.email ?? (store.configured ? "" : "daniel@kanbo.app")}>
+                <PeopleFacesProvider people={facePeople} me={profile?.email ?? (store.configured ? "" : "daniel@foundrise.example")}>
                   <Suspense fallback={<PlaceSkeleton kind={skeletonFor(route, taskView)} label={pageTitle} />}>
                     <RenderView render={renderMain} />
                   </Suspense>

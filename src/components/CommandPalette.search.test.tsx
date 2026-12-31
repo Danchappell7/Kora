@@ -12,9 +12,9 @@ const api = vi.hoisted(() => ({ searchAll: vi.fn() }));
 vi.mock("../lib/searchApi", async (orig) => ({ ...(await orig<typeof import("../lib/searchApi")>()), searchAll: api.searchAll }));
 
 const MEMBERS: Member[] = [
-  { id: "m-self", name: "Daniel Okai", email: "daniel@kanbo.app", type: "self", color: "#888" },
-  { id: "m-1", name: "Maya Lin", email: "maya@kanbo.app", type: "team", color: "#888" },
-  { id: "m-3", name: "Sana Rao", email: "sana@kanbo.app", type: "team", color: "#888" },
+  { id: "m-self", name: "Daniel Okai", email: "daniel@foundrise.example", type: "self", color: "#888" },
+  { id: "m-1", name: "Maya Lin", email: "maya@foundrise.example", type: "team", color: "#888" },
+  { id: "m-3", name: "Sana Rao", email: "sana@foundrise.example", type: "team", color: "#888" },
 ];
 const projects: Project[] = [
   { id: "p-q4", name: "Q4 Launch", emoji: "🚀", color: "blue", workspaceId: "ws-1", description: "The pricing page and the launch" },
@@ -98,7 +98,7 @@ describe("⌘K search", () => {
     type("sana");
     const row = within(screen.getByRole("group", { name: "People" })).getByRole("option");
     expect(row).toHaveTextContent("Sana Rao");
-    expect(row).toHaveTextContent("sana@kanbo.app");
+    expect(row).toHaveTextContent("sana@foundrise.example");
     fireEvent.click(row);
     expect(onOpenPerson).toHaveBeenCalledWith("m-3");
   });

@@ -22,6 +22,7 @@
   background: transparent; color: var(--ink); caret-color: var(--accent);
 }
 .ksr-input::placeholder { color: var(--ink-4); }
+.ksr-input:placeholder-shown { text-overflow: ellipsis; }
 .ksr-input { -webkit-appearance: none; appearance: none; }
 .ksr-input::-webkit-search-cancel-button, .ksr-input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
 .ksr-mirror { position: absolute; left: 0; top: 50%; translate: 0 -50%; white-space: pre; color: transparent; pointer-events: none; }

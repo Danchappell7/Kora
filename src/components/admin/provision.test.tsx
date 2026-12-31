@@ -7,7 +7,7 @@ import { ProvisionBusiness, companyDomainOf } from "./ProvisionBusiness";
 import { AdoptionPanel } from "./AdoptionPanel";
 import { store } from "../../data/store";
 
-const ME = { id: "m-self", email: "daniel@kanbo.app", name: "Daniel Okai" };
+const ME = { id: "m-self", email: "daniel@foundrise.example", name: "Daniel Okai" };
 const field = (name: string) => screen.getByLabelText(new RegExp(`^${name}`)) as HTMLInputElement;
 
 describe("Provision a business", () => {

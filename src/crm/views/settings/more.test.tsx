@@ -28,7 +28,7 @@ const boot = () => crm.backend.boot(crm.workspaceId);
 const press = (name: string | RegExp, box: Pick<typeof screen, "getByRole"> = screen) => fireEvent.click(box.getByRole("button", { name }));
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const settle = () => act(async () => { await crm.flush(); });
-const myBox = async () => { const b = await boot(); return b.mailboxes.find((m) => m.address === "daniel@kanbo.app")!; };
+const myBox = async () => { const b = await boot(); return b.mailboxes.find((m) => m.address === "daniel@foundrise.example")!; };
 beforeEach(() => { crm = makeTestCrm(); });
 afterEach(() => { vi.restoreAllMocks(); window.history.replaceState({}, "", "/"); });
 
@@ -142,7 +142,7 @@ describe("people who opted out", () => {
 });
 
 describe("your mailbox", () => {
-  const show = async () => { await open({ section: "email" }, "Email and calendar"); await settle(); fireEvent.click(await screen.findByRole("button", { name: "daniel@kanbo.app" })); return myBox(); };
+  const show = async () => { await open({ section: "email" }, "Email and calendar"); await settle(); fireEvent.click(await screen.findByRole("button", { name: "daniel@foundrise.example" })); return myBox(); };
   it("keeps its own list, and takes out what's here once asked", async () => {
     const box = await show();
     const save = vi.spyOn(crm.backend, "saveMailbox");

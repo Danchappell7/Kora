@@ -35,7 +35,7 @@ export function crmOpenApi(b: Blocks): { paths: OpenApiDoc["paths"]; schemas: Re
   const out = (required: string[], properties: Record<string, unknown>) => ({ type: "object", required, properties });
 
   /* ---------- examples ---------- */
-  const person = { id: ME, name: "Sam Taylor", email: "sam@foundrise.co" };
+  const person = { id: ME, name: "Sam Taylor", email: "sam@foundrise.example" };
   const attribute = { object: "crm_attribute", id: "a0b1c2d3-e4f5-4061-9728-394051627384", slug: EMAIL, title: "Email addresses", description: "", type: "email", multi: true, required: false, unique: true, readOnly: false, options: null, objects: null, currency: null, percent: null };
   const step = { ...attribute, id: "b1c2d3e4-f506-4172-8839-405162738495", slug: "step", title: "Step", type: "status", multi: false, unique: false, options: [{ id: "new", title: "New", outcome: "open" }, { id: "called", title: "Called", outcome: "open" }] };
   const object = { object: "crm_object", id: OBJECT, workspaceId: WS, slug: "people", singular: "Person", plural: "People", kind: "standard", access: "write", url: `${b.app}/crm/o/people` };
@@ -65,7 +65,7 @@ export function crmOpenApi(b: Blocks): { paths: OpenApiDoc["paths"]; schemas: Re
   const words: Param = { name: "q", in: "query", description: "Words in the name, or in an email address, phone number, domain or other unique value.", schema: { type: "string", maxLength: 200 }, example: "shah" };
   const READ = [401, 403, 404, 429, 500], WRITE = [400, 401, 403, 404, 413, 415, 422, 429, 500], tags = ["CRM"];
   const badFilter = { "filter.stage": "\"Leed\" isn't one of the stages for Stage. Use one of: Lead, In progress, Won, Lost." };
-  const badValue = { "values.owner": "Nobody in this workspace matches \"kim@foundrise.co\". Use a teammate's email address or id, or \"me\"." };
+  const badValue = { "values.owner": "Nobody in this workspace matches \"kim@foundrise.example\". Use a teammate's email address or id, or \"me\"." };
   const taken = { fields: { [`values.${EMAIL}`]: "Email addresses \"priya@acme.com\" is already used by Priya Shah." }, recordId: PERSON };
   const missing = (what: string) => ({ missing: `${what} not found.` });
   const made = { ...b.write, Location: { description: "The new one's address in this API.", schema: str() } };
@@ -195,7 +195,7 @@ export function crmOpenApi(b: Blocks): { paths: OpenApiDoc["paths"]; schemas: Re
       },
       "/crm/records/{id}/comments": {
         get: get("listCrmComments", "A record's comments", "Newest first. `threadId` is the comment one answers; `entryId` is the list entry it was written on, if it was.", [id("record", PERSON), b.limit, b.cursor], { 200: ok("Comments.", ref("CrmCommentList"), listEx(comment)), ...errs([400, ...READ], missing("Record")) }),
-        post: put("addCrmComment", "Comment on a record", "Written by the key's owner. People in `mentions` are told, if they can see the record.", [id("record", PERSON), b.idempotency], ["CrmCommentCreate", { text: "She'd like a call before the quote.", mentions: ["sam@foundrise.co"] }],
+        post: put("addCrmComment", "Comment on a record", "Written by the key's owner. People in `mentions` are told, if they can see the record.", [id("record", PERSON), b.idempotency], ["CrmCommentCreate", { text: "She'd like a call before the quote.", mentions: ["sam@foundrise.example"] }],
           { 201: ok("The new comment.", ref("CrmComment"), comment, b.rate), ...errs(WRITE, { ...missing("Record"), fields: { text: "Write something." } }) }),
       },
       "/crm/comments/{id}": {
@@ -205,8 +205,8 @@ export function crmOpenApi(b: Blocks): { paths: OpenApiDoc["paths"]; schemas: Re
         get: get("listCrmTasks", "List tasks about records", "The Kanbo tasks linked to records, soonest first (up to 200). A task is there for the whole team; `records` has the ones it's about that you can see. They're ordinary tasks: read more and change them with /tasks.",
           [{ name: "record", in: "query", description: "Only those about this record: its id.", schema: uuid(), example: PERSON }, { name: "assignee", in: "query", description: "Only this teammate's: an email address, an id or \"me\".", schema: str(), example: "me" }, { name: "due", in: "query", description: "Only these: overdue, due today, in the next week, or with no date.", schema: { type: "string", enum: ["overdue", "today", "week", "none"] } }, { name: "done", in: "query", description: "true includes finished ones (default false).", schema: { type: "boolean", default: false } }, workspace],
           { 200: ok("Tasks, soonest first.", ref("CrmLinkedTaskList"), listEx(linkedTask)), ...errs([400, ...READ], { missing: "The CRM isn't switched on.", fields: { due: "Use one of: overdue, today, week, none." } }) }),
-        post: put("createCrmTask", "Create a task about records", "An ordinary Kanbo task, linked to up to 100 records. It's yours unless you say whose; whoever gets it is told.", [workspace, b.idempotency], ["CrmTaskCreate", { title: "Send the quote", dueDate: "2027-01-05", assignee: "sam@foundrise.co", recordIds: [PERSON] }],
-          { 201: ok("The new task.", ref("CrmLinkedTask"), linkedTask, b.rate), ...errs(WRITE, { ...missing("Record"), fields: { assignee: "Nobody in this workspace matches \"kim@foundrise.co\". Use a teammate's email address or id, or \"me\"." } }) }),
+        post: put("createCrmTask", "Create a task about records", "An ordinary Kanbo task, linked to up to 100 records. It's yours unless you say whose; whoever gets it is told.", [workspace, b.idempotency], ["CrmTaskCreate", { title: "Send the quote", dueDate: "2027-01-05", assignee: "sam@foundrise.example", recordIds: [PERSON] }],
+          { 201: ok("The new task.", ref("CrmLinkedTask"), linkedTask, b.rate), ...errs(WRITE, { ...missing("Record"), fields: { assignee: "Nobody in this workspace matches \"kim@foundrise.example\". Use a teammate's email address or id, or \"me\"." } }) }),
       },
       "/crm/search/activity": {
         get: get("searchCrmActivity", "Search notes, emails, calls and meetings", "What was written, said or planned about your records, newest first: notes, comments, tasks, calls, other activity, emails (by their subject; Kanbo doesn't keep an email's text) and meetings (by their title), as far as their owner shares them. One page of up to 50.",

@@ -87,7 +87,7 @@ describe("App · Email in Kanbo before 0060 (and whenever email_status fails)", 
 
 describe("App · Email in Kanbo switched on", () => {
   it("Settings › Email, the task panel's section, and the confirm card", async () => {
-    const settings = { address: "task-" + "c".repeat(32) + "@reply.kanbo.co.uk", domain: "reply.kanbo.co.uk", place: { workspaceId: null, projectId: "p-personal" }, placeOk: true, repliesOn: true, accountEmail: "daniel@kanbo.app", senders: [] };
+    const settings = { address: "task-" + "c".repeat(32) + "@reply.kanbo.co.uk", domain: "reply.kanbo.co.uk", place: { workspaceId: null, projectId: "p-personal" }, placeOk: true, repliesOn: true, accountEmail: "daniel@foundrise.example", senders: [] };
     const f = fakeEmailClient({
       email_status: { data: EMAIL_ON }, email_my_settings: { data: settings },
       email_task_rights: { data: { canRead: true, canSend: true, sendBlock: null, canDecideHeld: true, canDeleteAny: true, isBusinessOwner: true } },

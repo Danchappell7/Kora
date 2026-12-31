@@ -740,6 +740,9 @@ button.ktv-wip:hover { background: var(--tv-hover); color: var(--ink-2); }
 .ktv-agenda-day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 16px; }
 .ktv-agenda-day > h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font: 500 13px/20px var(--tv-ui); color: var(--ink-2); }
 .ktv-agenda-day > h3 .ktv-mono { color: var(--ink-3); }
+.ktv-agenda-day > h3[tabindex] { scroll-margin-top: calc(var(--tv-sticky) + 8px); outline: none; }
+.ktv-agenda-none { margin: 0; font: 400 14px/20px var(--tv-ui); color: var(--ink-3); }
+.ktv-agenda-before { margin: 0 0 8px; }
 .ktv-agenda-day > h3[data-today="true"] { color: var(--accent-text, var(--accent)); }
 .ktv-agenda-item {
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-md, 8px); width: 100%;

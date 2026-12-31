@@ -25,9 +25,9 @@ const PROJECTS: Project[] = [
   { id: "p-me", name: "Personal", emoji: "📌", color: "violet", workspaceId: null },
 ];
 const MEMBERS: Member[] = [
-  { id: "m-self", name: "Daniel Okai", email: "daniel@kanbo.app", type: "self", color: "#888" },
-  { id: "m-1", name: "Maya Lin", email: "maya@kanbo.app", type: "team", color: "#888" },
-  { id: "m-2", name: "Theo Vance", email: "theo@kanbo.app", type: "team", color: "#888" },
+  { id: "m-self", name: "Daniel Okai", email: "daniel@foundrise.example", type: "self", color: "#888" },
+  { id: "m-1", name: "Maya Lin", email: "maya@foundrise.example", type: "team", color: "#888" },
+  { id: "m-2", name: "Theo Vance", email: "theo@foundrise.example", type: "team", color: "#888" },
 ];
 const TASKS: Task[] = [
   task({ id: "t-deck", title: "Pricing deck", description: "Draft the pricing slides for the board", status: "blocked", assigneeId: "m-1", dueDate: "2026-10-08" }),
@@ -128,7 +128,7 @@ describe("localSearch follows search_all's rules", () => {
   it("people: a name containing the text, or an email starting with it", () => {
     expect(ids(run("maya"), "person")).toEqual(["m-1"]);
     expect(ids(run("theo@"), "person")).toEqual(["m-2"]);
-    expect(ids(run("kanbo.app"), "person")).toEqual([]);
+    expect(ids(run("foundrise.example"), "person")).toEqual([]);
   });
   it("snippets mark the words in the body; titles are matched across names too", () => {
     const deck = run("pricing slides").find((h) => h.id === "t-deck")!;

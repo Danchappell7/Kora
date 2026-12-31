@@ -19,12 +19,12 @@ const { TeamView } = await import("./TeamView");
 
 const WS = "ws-foundrise";
 const member = (p: Partial<WorkspaceMember> & { id: string }): WorkspaceMember => ({
-  workspaceId: WS, userId: null, email: "x@kanbo.app", name: "", role: "member", status: "active", ...p,
+  workspaceId: WS, userId: null, email: "x@foundrise.example", name: "", role: "member", status: "active", ...p,
 });
 const MEMBERS = [
-  member({ id: "w1", userId: "m-1", email: "maya@kanbo.app" }),
-  member({ id: "w2", userId: "m-3", email: "sana@kanbo.app", role: "admin" }),
-  member({ id: "w3", email: "new@kanbo.app", status: "invited" }),
+  member({ id: "w1", userId: "m-1", email: "maya@foundrise.example" }),
+  member({ id: "w2", userId: "m-3", email: "sana@foundrise.example", role: "admin" }),
+  member({ id: "w3", email: "new@foundrise.example", status: "invited" }),
 ];
 const task = { id: "t1", title: "Q3 budget", projectId: "p-launch", status: "todo", assigneeId: "m-1", aiScore: 1 } as unknown as Task;
 const latest = (userId: string) => targets.filter((t) => t.target.kind === "person" && t.target.id === userId).slice(-1)[0];

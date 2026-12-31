@@ -8,7 +8,7 @@ type DemoThread = MailThreadRow & { account: string; category: "primary" | "prom
 
 const HOUR = 3_600_000;
 const ACCOUNTS: MailAccount[] = [
-  { id: "demo-mail-work", provider: "google", accountEmail: "you@northwind.studio" },
+  { id: "demo-mail-work", provider: "google", accountEmail: "you@northwind.example" },
   { id: "demo-mail-home", provider: "google", accountEmail: "you.personal@gmail.com" },
 ];
 
@@ -31,27 +31,27 @@ function seed(): DemoThread[] {
   };
   return [
     t("d1a2b3c4d5e6", "primary", [
-      msg("m11", "You", me, "maya@harbourlane.co", 30, "Kick-off next week", "Hi Maya, great to meet you. Shall we do Wednesday at 10?"),
-      msg("m12", "Maya Okafor", "maya@harbourlane.co", me, 2, "Re: Kick-off next week", "Wednesday at 10 works. I'll bring the brief and the budget so we can agree the first milestones.",
+      msg("m11", "You", me, "maya@harbourlane.example", 30, "Kick-off next week", "Hi Maya, great to meet you. Shall we do Wednesday at 10?"),
+      msg("m12", "Maya Okafor", "maya@harbourlane.example", me, 2, "Re: Kick-off next week", "Wednesday at 10 works. I'll bring the brief and the budget so we can agree the first milestones.",
         "<p>Wednesday at 10 works.</p><p>I'll bring the <b>brief</b> and the <b>budget</b> so we can agree the first milestones.</p><p>Maya</p>"),
     ], { unread: true }),
     t("e1f2a3b4c5d6", "primary", [
       msg("m21", "Leo Brandt", "leo@finchcapital.vc", me, 5, "Quarterly update — draft numbers", "Here are the draft numbers for the quarter. Revenue is up 18% and churn is down. Could you check the pipeline slide before Friday?"),
     ], { attachment: true, unread: true, starred: true }),
     t("f1a2b3c4d5e7", "primary", [
-      msg("m31", "Priya Shah", "priya@studio-ap.com", me, 26, "Website copy", "I've left comments on the homepage copy. Mostly small things; the pricing section needs a rethink."),
+      msg("m31", "Priya Shah", "priya@studio-ap.example", me, 26, "Website copy", "I've left comments on the homepage copy. Mostly small things; the pricing section needs a rethink."),
     ]),
     t("a9b8c7d6e5f4", "promotions", [
-      msg("m41", "The Weekly Brief", "news@weeklybrief.io", me, 8, "Five ideas for calmer Mondays", "This week: how teams plan less and finish more, plus a reading list."),
+      msg("m41", "The Weekly Brief", "news@weeklybrief.example", me, 8, "Five ideas for calmer Mondays", "This week: how teams plan less and finish more, plus a reading list."),
     ], { unread: true }),
     t("b9a8c7d6e5f4", "updates", [
-      msg("m51", "Ledgerly", "no-reply@ledgerly.app", me, 3, "Invoice INV-2041 was paid", "Harbour Lane paid invoice INV-2041 (£4,200.00)."),
+      msg("m51", "Ledgerly", "no-reply@ledgerly.example", me, 3, "Invoice INV-2041 was paid", "Harbour Lane paid invoice INV-2041 (£4,200.00)."),
     ], { unread: true }),
     t("c9b8a7d6e5f4", "updates", [
-      msg("m61", "Calendar", "calendar@northwind.studio", me, 50, "Accepted: Design review @ Thu 14:00", "Priya Shah has accepted this invitation."),
+      msg("m61", "Calendar", "calendar@northwind.example", me, 50, "Accepted: Design review @ Thu 14:00", "Priya Shah has accepted this invitation."),
     ]),
     t("d9c8b7a6e5f4", "primary", [
-      msg("m71", "You", me, "sam@makers.cc", 70, "Proposal for the spring launch", "Hi Sam, attached is the proposal we discussed. Happy to talk it through this week."),
+      msg("m71", "You", me, "sam@makers.example", 70, "Proposal for the spring launch", "Hi Sam, attached is the proposal we discussed. Happy to talk it through this week."),
     ], { sent: true, inInbox: false }),
   ];
 }
