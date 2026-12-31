@@ -5,7 +5,7 @@
    ============================================================ */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CrmRecord, Id } from "../../../../supabase/functions/_shared/crm/types";
-import { Button, EmptyState, Segmented } from "../../../components/primitives";
+import { Button, EmptyState, Icon, Segmented } from "../../../components/primitives";
 import type { CrmRoute } from "../../contracts";
 import { useCrm, useLookAgain, useRecord } from "../../data/store";
 import { CrmPage, ObjectIcon, Skeleton } from "../../kit";
