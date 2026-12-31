@@ -111,7 +111,10 @@ export interface WorkspaceMember {
   id: string;
   workspaceId: string;
   userId: string | null;
+  /** their account's address once they've joined; until then the one they're invited at */
   email: string;
+  /** the address the invitation went to, when they joined with an account of another one (0066) */
+  invitedEmail?: string;
   name: string;
   role: Role;
   status: "invited" | "active";

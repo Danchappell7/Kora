@@ -169,9 +169,11 @@ interface Ctx extends MapContext {
   /** Project access (0058) is in: an assignee is someone who can see the sync's project (onlyWhoSees) */
   gated?: boolean;
 }
-async function loadContext(tx: Tx, ws: string): Promise<Ctx> {
+/** Who and which tags are in the workspace. People go by their account's address, not by the one they were invited at. */
+export async function loadContext(tx: Tx, ws: string): Promise<Ctx> {
   const members = await tx.query<{ user_id: string; email: string }>(
-    `select m.user_id::text as user_id, lower(btrim(m.email)) as email from public.workspace_members m
+    `select m.user_id::text as user_id, lower(btrim(coalesce(nullif(p.email, ''), m.email))) as email
+       from public.workspace_members m left join public.profiles p on p.id = m.user_id
       where m.workspace_id = $1::uuid and m.status = 'active' and m.user_id is not null and coalesce(m.email, '') <> ''`, [ws]);
   const tags = await tx.query<{ id: string; label: string }>(`select id::text as id, label from public.tags where workspace_id = $1::uuid`, [ws]);
   const memberByEmail = new Map<string, string>(), emailByMember = new Map<string, string>();

@@ -11,8 +11,11 @@ import { useAuth } from "./AuthProvider";
 import { store } from "../data/store";
 import { FULL_HEIGHT } from "../lib/viewport";
 import { TextField, PasswordField } from "./AuthFields";
-import { friendlyAuthError, type LinkError, type LinkType } from "./authLinks";
+import { friendlyAuthError, linkNeedsPassword, type LinkError, type LinkType } from "./authLinks";
 import { GoogleButton, useGoogleSignIn } from "./GoogleButton";
+import { AppleSignIn, useAppleReady } from "./AppleButton";
+import { isHiddenEmail, usesApple } from "./apple";
+import { pendingClaim } from "./inviteClaim";
 import { useOffline } from "../hooks/useOffline";
 import { friendlyGoogleError, googleSignInEnabled, usesGoogle } from "./googleSignIn";
 import { isOAuthAuthorizePath, pendingOAuthRequest } from "../lib/oauthRequest";
@@ -98,8 +101,8 @@ export function PublicSite() {
   const { loading, linkError } = useAuth();
   // arriving from an expired or failed email link goes straight to the explanation
   // (a Slack app link, /link/slack, or an AI app asking to connect, /oauth/authorize, opened signed out
-  // goes straight to signing in too: Root keeps its token or its request)
-  const [view, setView] = useState<"landing" | "auth" | "request">(() => (linkError || isSlackLinkPath(window.location.pathname) || isOAuthAuthorizePath(window.location.pathname) || pendingOAuthRequest() !== null || isNative() ? "auth" : "landing"));
+  // goes straight to signing in too: Root keeps its token or its request; so does an invitation)
+  const [view, setView] = useState<"landing" | "auth" | "request">(() => (linkError || isSlackLinkPath(window.location.pathname) || isOAuthAuthorizePath(window.location.pathname) || pendingOAuthRequest() !== null || pendingClaim() !== null || isNative() ? "auth" : "landing"));
   const [startMode, setStartMode] = useState<Mode>("signin");
   // while the stored session is read, show the backdrop only — a signed-in
   // user shouldn't see the marketing page flash before their workspace
@@ -191,6 +194,7 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
   const { hd, readiness, whenReady } = useGoogleSignIn(googleOn);
   // shown while Supabase's settings are on their way (no jump in the layout), gone if they say no
   const showGoogle = googleOn && (readiness === "pending" || readiness === "ready");
+  const appleOn = useAppleReady();
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
 
@@ -282,16 +286,17 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
         <p style={{ fontSize: 13, color: "var(--ink-3)", lineHeight: 1.5, margin: "-6px 0 14px" }}>Enter your email and we’ll send you a link to choose a new password.</p>
       )}
 
-      {mode !== "reset" && showGoogle && (
+      {mode !== "reset" && (showGoogle || appleOn) && (
         <>
-          <GoogleButton onClick={() => google(true)} busy={googleBusy} describedBy={hd ? "kanbo-google-hd" : undefined} />
-          {hd && (
+          {showGoogle && <GoogleButton onClick={() => google(true)} busy={googleBusy} describedBy={hd ? "kanbo-google-hd" : undefined} />}
+          {showGoogle && hd && (
             <p id="kanbo-google-hd" className="kgsi-hint">
               Shows your <strong>@{hd}</strong> Google accounts first.{" "}
               <button type="button" className="kgsi-link" onClick={() => google(false)} disabled={googleBusy}>Use another Google account</button>
             </p>
           )}
           {googleError && <div style={{ marginTop: 10 }}><ErrorText>{googleError}</ErrorText></div>}
+          {appleOn && <AppleSignIn />}
           <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "16px 0", color: "var(--ink-4)", fontSize: 12 }}>
             <div className="divider" style={{ flex: 1 }} /> or <div className="divider" style={{ flex: 1 }} />
           </div>
@@ -367,7 +372,9 @@ export function UpdatePasswordScreen() {
 }
 
 function ConfirmLinkStep({ type }: { type: LinkType }) {
-  const { verifyLink } = useAuth();
+  const { verifyLink, dropLink, user } = useAuth();
+  // an invitation can be accepted with an account they have (0066): its secret waits in this tab, and is asked about once they're in
+  const other = linkNeedsPassword(type) && pendingClaim() !== null;
   const copy = LINK_COPY[type];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -390,6 +397,11 @@ function ConfirmLinkStep({ type }: { type: LinkType }) {
         {busy ? "Checking your link…" : <>{copy.cta} <Icon name="arrowRight" size={16} /></>}
       </button>
       <p style={{ fontSize: 12, color: "var(--ink-4)", lineHeight: 1.5, margin: "14px 0 0", textAlign: "center" }}>For your security, this link works once.</p>
+      {other && (
+        <div style={{ marginTop: 14, textAlign: "center" }}>
+          <button type="button" onClick={dropLink} disabled={busy} style={{ ...linkStyle, overflowWrap: "anywhere" }}>{user?.email ? `Join as ${user.email}` : "Sign in with another account"}</button>
+        </div>
+      )}
     </AuthPage>
   );
 }
@@ -496,8 +508,11 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
 
   const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(suspended ? "Kanbo account suspended" : "Kanbo access request")}`;
   // arrived through Google (a linked Google identity): say which account it used
-  const viaGoogle = usesGoogle(user?.providers);
+  // (somebody with both may have used either)
+  const viaGoogle = usesGoogle(user?.providers) && !usesApple(user?.providers);
   const shownEmail = email ?? user?.email ?? null;
+  // Apple hid their address, so an invitation sent to the one they have never finds them
+  const hidden = isHiddenEmail(shownEmail);
 
   return (
     <AuthPage width={420} center label={suspended ? "Account suspended" : "Waiting for approval"}>
@@ -536,7 +551,8 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
       </div>
       {/* live region stays mounted so screen readers announce each result */}
       <p role="status" aria-live="polite" style={{ fontSize: 12.5, lineHeight: 1.5, color: released ? "var(--st-done)" : "var(--ink-3)", margin: status ? "12px 0 0" : 0 }}>{status}</p>
-      {!suspended && (
+      {!suspended && hidden && <HiddenAddress address={shownEmail!} />}
+      {!suspended && !hidden && (
         // the usual reason someone invited is stuck here: they came in with another address
         <p style={{ fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5, margin: "16px 0 0" }}>
           {viaGoogle
@@ -549,6 +565,23 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
       </p>
       {!released && <DeleteHere />}
     </AuthPage>
+  );
+}
+
+/** Waiting with an address Apple made up: what helps, in the order it's likely to. */
+function HiddenAddress({ address }: { address: string }) {
+  const [copied, setCopied] = useState<"ok" | "failed" | null>(null);
+  const copy = async () => { try { await navigator.clipboard.writeText(address); setCopied("ok"); } catch { setCopied("failed"); } };
+  return (
+    <div style={{ margin: "18px 0 0", padding: "14px 16px", borderRadius: "var(--r-md, 8px)", background: "var(--fill-1)", textAlign: "left", fontSize: 13, lineHeight: 1.5, color: "var(--ink-2)" }}>
+      <p style={{ margin: 0 }}><strong style={{ fontWeight: 600 }}>Were you invited?</strong> Apple hid your email address, so your invitation doesn’t find you by itself. Either of these lets you in:</p>
+      <ul style={{ display: "grid", gap: 8, margin: "8px 0 0", paddingLeft: 18 }}>
+        <li>Open the link in your invitation email on this device. You can then join with this account.</li>
+        <li style={{ overflowWrap: "anywhere" }}>Or ask your workspace admin to invite this address: <strong style={{ fontWeight: 600 }}>{address}</strong> <button type="button" onClick={() => { void copy(); }} style={{ ...linkStyle, padding: 0 }}>{copied === "ok" ? "Copied" : "Copy"}</button></li>
+      </ul>
+      <p role="status" style={{ margin: copied === "failed" ? "8px 0 0" : 0, color: "var(--ink-3)" }}>{copied === "failed" ? "Couldn’t copy. Select the address and copy it yourself." : copied === "ok" ? <span className="sr-only">Address copied</span> : null}</p>
+      <p style={{ margin: "10px 0 0", color: "var(--ink-3)" }}><strong style={{ fontWeight: 600, color: "var(--ink-2)" }}>Had a Kanbo account before?</strong> This is a new, empty one. Delete it below, sign in as you did before, then connect Apple in Settings, under Account.</p>
+    </div>
   );
 }
 

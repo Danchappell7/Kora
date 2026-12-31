@@ -4,6 +4,7 @@
    mode" (see data/store.ts). Set both to switch to the real
    backend — no code change required.
    ============================================================ */
+import "../auth/apple"; // (takes what Apple sent back out of the address: the client below would read it as its own)
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "./backend";
 import { isNative, safe } from "./native";

@@ -382,3 +382,59 @@ describe("PublicSite and the Slack app's link (0049)", () => {
     window.history.replaceState(null, "", "/");
   });
 });
+
+describe("an invitation's secret, waiting in this tab (0066)", () => {
+  const wait = () => sessionStorage.setItem("kanbo-claim", JSON.stringify({ t: "c".repeat(43), at: Date.now() }));
+  afterEach(() => { sessionStorage.clear(); });
+
+  it("opens straight on signing in, not the marketing page", async () => {
+    mockAuth({ user: null }); wait();
+    const { PublicSite } = await import("./LoginScreen");
+    render(<PublicSite />);
+    expect(await screen.findByLabelText(/email/i)).toBeInTheDocument();
+  });
+  it("the page that accepts an invitation offers another account too, quietly", () => {
+    const a = mockAuth({ recovery: true, pendingLink: { type: "invite" }, user: null, dropLink: vi.fn() }); wait();
+    const { unmount } = render(<UpdatePasswordScreen />);
+    expect(screen.getByRole("button", { name: /Continue/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with another account" }));
+    expect(a.dropLink).toHaveBeenCalledTimes(1);
+    expect(a.verifyLink).not.toHaveBeenCalled();
+    unmount();
+    mockAuth({ recovery: true, pendingLink: { type: "invite" }, user: { id: "u1", email: "ada@people.example" }, dropLink: vi.fn() });
+    render(<UpdatePasswordScreen />);
+    expect(screen.getByRole("button", { name: "Join as ada@people.example" })).toBeInTheDocument();
+  });
+  it("without one, and on a link that only confirms an address, that page is as it was", () => {
+    const only = (type: string) => { mockAuth({ recovery: true, pendingLink: { type }, user: null, dropLink: vi.fn() }); const { unmount } = render(<UpdatePasswordScreen />); expect(screen.getAllByRole("button")).toHaveLength(1); unmount(); };
+    only("invite"); wait(); only("signup");
+  });
+});
+
+describe("waiting, after Sign in with Apple", () => {
+  const HIDDEN = "k2x9@privaterelay.appleid.com";
+  it("a hidden address: why no invitation found them, and the ways in", async () => {
+    const copied = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copied } });
+    mockAuth({ user: { id: "u1", email: HIDDEN, providers: ["apple"] } });
+    render(<PendingApproval email={HIDDEN} onSignOut={() => {}} />);
+    expect(screen.getByText(/Apple hid your email address/)).toBeInTheDocument();
+    expect(screen.getByText(/Open the link in your invitation email on this device/)).toBeInTheDocument();
+    expect(screen.getByText(/Delete it below, sign in as you did before, then connect Apple in Settings/)).toBeInTheDocument();
+    expect(screen.queryByText(/Invited with a different email/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(copied).toHaveBeenCalledWith(HIDDEN);
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+  it("their own address, or Google and Apple both: the ordinary words, and never that it was Google", () => {
+    for (const providers of [["apple"], ["google", "apple"]]) {
+      mockAuth({ user: { id: "u1", email: "ada@people.example", providers } });
+      const { unmount } = render(<PendingApproval email="ada@people.example" onSignOut={() => {}} />);
+      expect(screen.getByText(/is waiting for approval/)).toBeInTheDocument();
+      expect(screen.queryByText(/with Google/)).toBeNull();
+      expect(screen.queryByText(/Apple/)).toBeNull();
+      unmount();
+    }
+  });
+});

@@ -18,6 +18,8 @@ import { clearCrmData } from "../lib/crmLocal";
 import { offlineQueue, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
 import { NEEDS_PASSWORD_KEY } from "./authLinks";
+import { forgetApple } from "./apple";
+import { forgetClaim } from "./inviteClaim";
 
 /** must match SNAP_KEY in data/store.ts */
 export const SNAPSHOT_KEY = "kanbo-offline-snapshot";
@@ -164,6 +166,7 @@ export function claimLocalData(uid: string): boolean {
  *  or the session expired): set this tab's unsynced edits aside under that
  *  account — restored when they sign back in, never replayed as anyone else. */
 export function parkLocalData(uid: string): void {
+  forgetClaim(); // (the invitation they'd opened is for them to answer, not for whoever sits down next)
   const ops = offlineQueue.all();
   if (!ops.length) return;
   offlineQueue.clear();
@@ -192,6 +195,8 @@ export function clearLocalUserData(discard?: string | null): void {
     try { [SNAPSHOT_KEY, QUEUE_KEY].forEach((k) => s.removeItem(k)); } catch { /* ignore */ }
   }
   try { sessionStorage.removeItem(NEEDS_PASSWORD_KEY); } catch { /* ignore */ }
+  forgetClaim();
+  forgetApple();
 }
 
 /** supabase-js's persisted session keys (default `sb-<ref>-auth-token`, plus

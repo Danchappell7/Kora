@@ -19,4 +19,5 @@ import "../components/project/projects.css";
 import "../components/tasks/taskViews.css";
 import "../components/approvals/approvals.css";
 import "../auth/googleButton.css";
+import "../auth/appleButton.css";
 import "../components/admin/systemStatus.css";

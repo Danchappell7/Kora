@@ -60,14 +60,15 @@ const derOf = (pem: string): string => {
 };
 const text = (b64: string) => new TextDecoder().decode(b64urlDecode(b64.replace(/\s+/g, "")));
 
-function appleKey(name: string, raw: string | undefined): SigningKey | null {
+/** One of Apple's keys out of a secret: "<key id>.<the .p8 as base64>". `off`: what doesn't work without it, for the log. */
+export function appleKey(name: string, raw: string | undefined, off = "iPhones get nothing until it is."): SigningKey | null {
   const v = (raw ?? "").trim();
   if (!v) return null;
   try {
     const dot = v.indexOf("."), keyId = v.slice(0, dot).trim();
     if (!/^[A-Z0-9]{10}$/.test(keyId)) throw new Error("it doesn't start with the key's id");
     return { keyId, der: derOf(text(v.slice(dot + 1))) };
-  } catch (e) { warnOnce(name, `${name} can't be read: ${(e as Error).message}. It should be the key's id, a dot, and the .p8 file as base64. iPhones get nothing until it is.`); return null; }
+  } catch (e) { warnOnce(name, `${name} can't be read: ${(e as Error).message}. It should be the key's id, a dot, and the .p8 file as base64. ${off}`); return null; }
 }
 function googleKey(raw: string | undefined): FcmKey | null {
   const v = (raw ?? "").trim();
@@ -81,7 +82,7 @@ function googleKey(raw: string | undefined): FcmKey | null {
 }
 
 /** What's set up, from the function's secrets. Null when nothing is. `get` is Deno.env.get. Never throws, and never logs a secret. */
-export function sendersFromEnv(get: (name: string) => string | undefined, ids: AppIds = APP_IDS): PushSenders | null {
+export function sendersFromEnv(get: (name: string) => string | undefined, ids: Pick<AppIds, "team" | "bundle"> = APP_IDS): PushSenders | null {
   const vapid = vapidFromEnv(get), fcm = googleKey(get("FCM_SERVICE_ACCOUNT"));
   const production = appleKey("APPLE_PUSH_KEY", get("APPLE_PUSH_KEY")), sandbox = appleKey("APPLE_PUSH_KEY_SANDBOX", get("APPLE_PUSH_KEY_SANDBOX"));
   let apns: ApnsKeys | null = null;
@@ -97,14 +98,19 @@ export function sendersFromEnv(get: (name: string) => string | undefined, ids: A
 const tokens = new Map<string, { token: string; made: number; until: number }>();
 const part = (o: unknown) => b64urlEncode(enc.encode(JSON.stringify(o)));
 
+/** A token signed with one of Apple's keys (ES256). */
+export async function appleToken(k: SigningKey, claims: Record<string, unknown>): Promise<string> {
+  const key = await subtle().importKey("pkcs8", buf(b64urlDecode(k.der)), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const unsigned = `${part({ alg: "ES256", kid: k.keyId, typ: "JWT" })}.${part(claims)}`;
+  return `${unsigned}.${b64urlEncode(new Uint8Array(await subtle().sign({ name: "ECDSA", hash: "SHA-256" }, key, buf(enc.encode(unsigned)))))}`;
+}
+
 /** Apple's: used for 40 minutes. `afresh`: Apple has just said that ours is too old. */
 export async function apnsToken(k: SigningKey, teamId: string, now = Date.now(), afresh = false): Promise<string> {
   const id = `apns|${teamId}|${k.keyId}`, had = tokens.get(id);
   // (however often it's asked for: Apple refuses a token renewed more than once in 20 minutes)
   if (had && now < (afresh ? had.made + 20 * 60_000 : had.until) && now >= had.made) return had.token;
-  const key = await subtle().importKey("pkcs8", buf(b64urlDecode(k.der)), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const unsigned = `${part({ alg: "ES256", kid: k.keyId, typ: "JWT" })}.${part({ iss: teamId, iat: Math.floor(now / 1000) })}`;
-  const token = `${unsigned}.${b64urlEncode(new Uint8Array(await subtle().sign({ name: "ECDSA", hash: "SHA-256" }, key, buf(enc.encode(unsigned)))))}`;
+  const token = await appleToken(k, { iss: teamId, iat: Math.floor(now / 1000) });
   tokens.set(id, { token, made: now, until: now + 40 * 60_000 });
   return token;
 }

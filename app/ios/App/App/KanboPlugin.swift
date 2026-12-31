@@ -10,7 +10,7 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
     let identifier = "KanboPlugin"
     let jsName = "Kanbo"
     let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(#selector(signIn(_:))), CAPPluginMethod(#selector(apple(_:))), CAPPluginMethod(#selector(appleState(_:))), CAPPluginMethod(#selector(look(_:))),
+        CAPPluginMethod(#selector(signIn(_:))), CAPPluginMethod(#selector(apple(_:))), CAPPluginMethod(#selector(look(_:))),
         CAPPluginMethod(#selector(keep(_:))), CAPPluginMethod(#selector(kept(_:))), CAPPluginMethod(#selector(forget(_:))),
         CAPPluginMethod(#selector(notices(_:))), CAPPluginMethod(#selector(address(_:))), CAPPluginMethod(#selector(unread(_:))), CAPPluginMethod(#selector(leave(_:))), CAPPluginMethod(#selector(noticeSettings(_:)))
     ]
@@ -94,13 +94,6 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
         bridge?.viewController?.view.window ?? ASPresentationAnchor()
-    }
-
-    /// "off": this person has told Apple, in the phone's Settings, that Kanbo may no longer sign them in. Anything else is no reason to do something.
-    @objc func appleState(_ call: CAPPluginCall) {
-        ASAuthorizationAppleIDProvider().getCredentialState(forUserID: call.getString("user") ?? "") { state, _ in
-            call.resolve(["state": state == .revoked ? "off" : "on"])
-        }
     }
 
     // MARK: Light and dark

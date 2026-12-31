@@ -173,7 +173,9 @@ export async function firstTimeSigned(service: Tx, signature: string): Promise<b
 const asPerson = <T>(db: SlackDb, userId: string, ws: string | null, readOnly: boolean, fn: (tx: Tx) => Promise<T>) =>
   db.withUser({ userId, workspaceId: ws, readOnly }, fn);
 
-const MEMBER_NAME = `coalesce(nullif(btrim(coalesce(pr.first_name, '') || ' ' || coalesce(pr.last_name, '')), ''), nullif(m.name, ''), m.email)`;
+/** (their account's: the row keeps the address they were invited at, which can be another one since 0066) */
+const MEMBER_EMAIL = `coalesce(nullif(pr.email, ''), m.email)`;
+const MEMBER_NAME = `coalesce(nullif(btrim(coalesce(pr.first_name, '') || ' ' || coalesce(pr.last_name, '')), ''), nullif(m.name, ''), ${MEMBER_EMAIL})`;
 /** a task's project (tasks.project_id is text: a uuid, or "p-personal"); visibility (0058) read as JSON, null before it */
 const PROJECT_JOIN = `left join lateral (
     select p.name, p.emoji, to_jsonb(p) ->> 'visibility' as visibility from public.projects p
@@ -215,7 +217,7 @@ export async function workspaceContext(db: SlackDb, userId: string, ws: string):
           order by p.created_at, p.id limit 500`, [ws])
       : [];
     const members = await tx.query<Member>(
-      `select m.user_id::text as id, ${MEMBER_NAME} as name, m.email
+      `select m.user_id::text as id, ${MEMBER_NAME} as name, ${MEMBER_EMAIL} as email
          from public.workspace_members m left join public.profiles pr on pr.id = m.user_id
         where m.workspace_id = $1::uuid and m.status = 'active' and m.user_id is not null
         order by m.created_at, m.id limit 1000`, [ws]);
@@ -243,7 +245,7 @@ export async function memberOptions(db: SlackDb, userId: string, ws: string | nu
     `select m.user_id::text as id, ${MEMBER_NAME} as name
        from public.workspace_members m left join public.profiles pr on pr.id = m.user_id
       where m.workspace_id = $1::uuid and m.status = 'active' and m.user_id is not null and m.role <> 'guest'
-        and ($2 = '' or ${MEMBER_NAME} ilike '%' || $2 || '%' escape '\\' or m.email ilike '%' || $2 || '%' escape '\\')
+        and ($2 = '' or ${MEMBER_NAME} ilike '%' || $2 || '%' escape '\\' or ${MEMBER_EMAIL} ilike '%' || $2 || '%' escape '\\')
       order by (m.user_id = $3::uuid) desc, lower(${MEMBER_NAME}), m.id limit 100`, [ws, escapeLike(query), userId]));
   return rows.map((r) => ({ text: r.id === userId ? `${r.name} (you)` : r.name, value: r.id }));
 }

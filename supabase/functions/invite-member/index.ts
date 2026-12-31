@@ -17,6 +17,10 @@
 //   • account that has never signed in → a set-password (recovery) link
 //   • account that already signs in → a plain "Open Kanbo" link; the invite is
 //     claimed automatically on their next load (claim_invites)
+// Every link also carries a secret of its own (&claim=…, 0066): opened while
+// signed in with another account, it lets that account join instead. Sending
+// again makes a new one, and the last one stops working. Before 0066 the
+// email goes as it always did.
 // An invite counts as approval: an approved access_requests row is recorded
 // (so the new account is auto-approved) and an existing pending account is
 // approved.
@@ -35,13 +39,15 @@
 // Secrets: RESEND_API_KEY, REMINDER_FROM, APP_URL           (shared)
 // Uses:    rate_limits from migration 0042 (works without it — fails open);
 //          workspaces.project_access from 0058 for a guest's wording (before
-//          0058, or unreadable: the "every project" wording, as before)
+//          0058, or unreadable: the "every project" wording, as before);
+//          invite_claims from 0066 (without it: no secret in the link)
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { appUrlFrom, esc, isEmail, isUuid, oneLine, renderEmail, sendEmail, tokenLink, whereEmail } from "../_shared/email.ts";
 import { hit, KEY_PREFIX, release, sweep } from "../_shared/limits.ts";
 import { findUserByEmail } from "../_shared/users.ts";
-import { guestNote, roleLine } from "../_shared/inviteCopy.ts";
+import { newClaim, withClaim } from "../_shared/inviteClaim.ts";
+import { guestNote, otherAccountNote, roleLine } from "../_shared/inviteCopy.ts";
 import { workspaceAccessOn } from "../_shared/projectAccess.ts";
 
 const CORS = {
@@ -155,6 +161,9 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ---- joining with another account (0066) ----
+    const claim = await saveClaim(admin, memberId);
+
     // ---- the email ----
     const host = appUrl.replace(/^https?:\/\//, "");
     const roleNote = guestNote(m.role, wsName, m.role === "guest" && await workspaceAccessOn(admin, m.workspace_id));
@@ -167,9 +176,9 @@ Deno.serve(async (req) => {
         ...(roleNote ? [esc(roleNote)] : []),
         mode === "setup"
           ? "Accept the invite, choose a password and you'll go straight into the workspace."
-          : `You already have a Kanbo account, so just sign in as <strong>${esc(email)}</strong> — you'll find ${esc(wsName)} in your workspace switcher.`,
+          : `You already have a Kanbo account, so just sign in as <strong>${esc(email)}</strong> — you'll find ${esc(wsName)} in your workspace switcher.${claim ? ` ${otherAccountNote}` : ""}`,
       ],
-      cta: mode === "setup" ? { label: "Accept invite & set password", href: link } : { label: "Open Kanbo", href: appUrl },
+      cta: mode === "setup" ? { label: "Accept invite & set password", href: withClaim(link, claim) } : { label: "Open Kanbo", href: withClaim(appUrl, claim) },
       footnotes: [
         ...(mode === "setup"
           ? [`For your security the button works once and expires. If it has expired, go to <a href="${esc(appUrl)}" style="color:#71717a">${esc(host)}</a>, choose <strong>Sign in → Forgot password?</strong> and enter ${esc(email)}.`]
@@ -192,6 +201,23 @@ Deno.serve(async (req) => {
     return json({ error: "Something went wrong sending that invite." }, 500);
   }
 });
+
+// The secret for this invitation's link, in place of the last one. Null: the
+// link goes without it (0066 isn't in, or it couldn't be saved), and the
+// invitation works by its own address, as always.
+// deno-lint-ignore no-explicit-any
+async function saveClaim(admin: any, memberId: string): Promise<string | null> {
+  try {
+    const { token, hash } = await newClaim(), now = Date.now();
+    const { error } = await admin.from("invite_claims").upsert({
+      member_id: memberId, token_hash: hash, created_at: new Date(now).toISOString(), expires_at: new Date(now + 7 * 86400_000).toISOString(),
+      used_at: null, used_by: null,
+    }, { onConflict: "member_id" });
+    if (!error) return token;
+    console.warn("invite-member: no claim on this link", error.code ?? "");
+  } catch { console.warn("invite-member: no claim on this link"); }
+  return null;
+}
 
 // Mark the address approved for early access (idempotent): reuse a pending
 // request if there is one, otherwise record an approved one.

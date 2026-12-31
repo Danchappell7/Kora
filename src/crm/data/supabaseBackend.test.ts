@@ -87,6 +87,12 @@ describe("opening", () => {
     const t = fake({ ...HOME, workspaces: { data: [{ owner_id: null }], error: null }, workspace_members: { data: [{ user_id: ME, name: "Gus", email: "g@x.example", role: "guest" }], error: null } });
     await expect(t.b.boot(WS)).rejects.toMatchObject({ code: "CRM_FORBIDDEN" });
   });
+  it("somebody who joined with another account than the one invited goes by their account's address (0066)", async () => {
+    const t = fake({ ...HOME, workspace_members: { data: [{ user_id: ME, name: "Una", email: "una@studio.example", role: "owner" }, { user_id: "u-ada", name: "", email: "ana@acme.example", role: "member" }, { user_id: "u-bo", name: "Bo", email: "bo@acme.example", role: "member" }], error: null },
+      profiles: { data: [{ id: "u-ada", first_name: null, last_name: null, email: "ada@people.example", avatar_url: null }], error: null } });
+    const { members } = await t.b.boot(WS);
+    expect(members.filter((m) => m.id !== ME).map((m) => [m.name, m.email])).toEqual([["ada", "ada@people.example"], ["Bo", "bo@acme.example"]]);
+  });
   it("a sign-in that can't be renewed without a connection isn't a sign-out", async () => {
     const t = fake(HOME);
     t.client.auth.getSession = (async () => ({ data: { session: null }, error: { name: "AuthRetryableFetchError", message: "Failed to fetch" } })) as never;
