@@ -49,8 +49,10 @@ function device(q, at, body, answer) {
     return answer(201, { id: t.id, title: t.title, date: t.due_date, time: t.due_time, path: `/?task=${t.id}`, said: [], notes: [] });
   }
   if (at === "/today") {
-    const left = (tables.tasks ?? []).filter((t) => t.status !== "done");
-    return answer(200, { v: 1, unread: 3, days: [{ date: day(0), left: left.length, overdue: 0, items: left.map((t) => ({ id: t.id, title: t.title, time: t.due_time ?? null, overdue: false, done: false, place: "Shop refit", path: `/?task=${t.id}` })) }] });
+    // (as the real one tells them apart: what's due tomorrow isn't in today's list)
+    const open = (tables.tasks ?? []).filter((t) => t.status !== "done"), line = (t) => ({ id: t.id, title: t.title, time: t.due_time ?? null, overdue: false, done: false, place: "Shop refit", path: `/?task=${t.id}` });
+    const on = (date, some) => ({ date, left: some.length, overdue: 0, items: some.map(line) });
+    return answer(200, { v: 1, unread: 3, days: [on(day(0), open.filter((t) => !t.due_date || t.due_date <= day(0))), on(day(1), open.filter((t) => t.due_date === day(1)))] });
   }
   const task = tables.tasks?.find((t) => at.includes(t.id));
   if (!task) return answer(404, { error: "gone", message: "That task isn't there any more." });

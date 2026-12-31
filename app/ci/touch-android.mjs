@@ -195,7 +195,7 @@ if (signin) {
   if (await press('Mark [^"]+ as done', named)) { await nap(600); photo("in-22-ticked"); await nap(5000); spot("Today"); say(`ticked there  ->  ${words()}  |  asked: ${asked()}`); await press('Reopen [^"]+', named); await nap(5000); spot("Today"); say(`and taken back  ->  ${words()}`); photo("in-22-back"); }
   await open();
   await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
-  sh("input", "keyevent", "3"); sh("cmd", "statusbar", "click-tile", tile); await nap(3500); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000); spot("Today"); say(`the Home Screen, signed out  ->  ${words()}`); photo("in-23-home");
+  sh("input", "keyevent", "3"); await nap(1000); sh("cmd", "statusbar", "expand-settings"); await nap(3000); sh("cmd", "statusbar", "click-tile", tile); await nap(4000); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000); spot("Today"); say(`the Home Screen, signed out  ->  ${words()}`); photo("in-23-home");
   await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/));
   process.exit(0);
