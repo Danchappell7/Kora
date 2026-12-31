@@ -16,6 +16,7 @@
 .kcr-crumb { min-width: 0; }
 .kcr-crumb > a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; margin-left: -6px; border-radius: var(--r-xs); color: var(--ink-3); text-decoration: none; }
 .kcr-crumb > a:hover { color: var(--ink); background: var(--fill-1); }
+.kcr-crumb > a > svg:first-child { display: none; }
 .kcr-title { flex: 0 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .kcr-title > h1 { min-width: 0; margin: 0 -6px; overflow: hidden; font: 600 var(--t-title)/var(--lh-title) var(--font-head); letter-spacing: -0.01em; }
 .kcr-title[data-size="sm"] > h1 { font: 600 var(--t-body)/var(--lh-body) var(--font-ui); letter-spacing: 0; }
@@ -462,6 +463,9 @@ button.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 
 @media (max-width: 859px) {
   .kcr-peek { position: fixed; z-index: var(--z-panel); inset: 0; width: 100%; border-left: 0; padding-bottom: env(safe-area-inset-bottom); padding-top: env(safe-area-inset-top); }
   .kcr-peek-edge { display: none; }
+  /* the way back is an arrow, as on every other page (kit.css) */
+  .kcr-crumb > a > svg:first-child { display: block; margin-right: -2px; color: var(--ink-2); }
+  .kcr-crumb > a > svg:first-child + * { display: none; }
   .kcr-head-main { flex-wrap: wrap; }
   .kcr-head-main > .kcr-title { flex: 1 1 60%; }
   .kcr-head-main > .kcr-grow { display: none; }

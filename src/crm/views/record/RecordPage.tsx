@@ -111,7 +111,7 @@ function Loaded({ record, route }: { record: CrmRecord; route: RecordPageProps["
     <div ref={root} className="kcr-page" data-wide={wide || undefined}>
       <header className="kcr-head">
         <div className="kcr-head-top">
-          <nav className="kcr-crumb" aria-label="Breadcrumb"><a href={crmPath({ page: "object", slug: object.slug })} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go({ page: "object", slug: object.slug }); }}><ObjectIcon icon={object.icon} color={object.color} size={16} />{object.plural}</a></nav>
+          <nav className="kcr-crumb" aria-label="Breadcrumb"><a href={crmPath({ page: "object", slug: object.slug })} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go({ page: "object", slug: object.slug }); }}><Icon name="chevronLeft" size={18} sw={1.75} /><ObjectIcon icon={object.icon} color={object.color} size={16} />{object.plural}</a></nav>
           <span className="kcr-grow" />
           <PrevNext record={record} onGo={step} />
         </div>
