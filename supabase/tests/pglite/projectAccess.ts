@@ -693,6 +693,9 @@ export async function projectAccessSuite(pg: Pg, files: string[], t: Checks): Pr
       "log_task_event", "notify_comment", "notify_mentioned",
       // a form's link: trg_forms_pa_token; a yes/no about a project id in your own workspace
       "rotate_form_public_token", "status_update_project_ok",
+      // joining with an invitation (0066): corrects the two lines joining has just written about the caller (history,
+      // webhooks), and answers with the team's name
+      "claim_invite",
       // the CRM (0062): these only name the words. Owners and admins handing work over, whose tasks come from
       // crm_tasks_of (it asks crm_project_ok); undoing an import, whose tasks crm_undoable chooses (it asks the same) and
       // which tells how many and no more; a row this import just made; "comments", "meetings", "tasks" and
