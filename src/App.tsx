@@ -4669,9 +4669,10 @@ export default function App() {
     && !welcomeOpen && !onboardOpen && !settingsOpen && !pairPrompt && !slackLinkToken && !emailConfirm && !detailId
     && !tourWanted && !(shouldAutoStartTour(onboarding, { isNewAccount }) && !onboarding.tour?.done && !onboarding.tour?.skipped);
   const photoOpen = clear && !profile?.avatarUrl && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
-  // the app asks about the AI once, and never straight after something else that greeted them: then it waits for the next time
-  if (welcomeOpen || onboardOpen || photoOpen || tourWanted) greeted.current = true;
-  const aiAskOpen = clear && online && !stale && !greeted.current && !aiAnswered && aiUnasked();
+  // the app asks about the AI once, as it opens: not straight after something else that greeted them, nor in the middle of things as the
+  // connection comes back. Then it waits for the next time
+  if (welcomeOpen || onboardOpen || photoOpen || tourWanted || !online || stale) greeted.current = true;
+  const aiAskOpen = clear && !greeted.current && !aiAnswered && aiUnasked();
   const navCtx: NavCtx = { personal, guest: activeReadOnly, admin: isAdmin, group: biz.group };
   guestKeysRef.current = activeReadOnly;
   const aiOn = appearance.ai !== false;

@@ -131,12 +131,13 @@ const ticked = async () => say((await ask(`document.body.innerText.includes("Com
 await swipe(); await ticked(); await tap("My tasks");
 await tap("Open menu"); photo("5-menu"); await tap("Projects"); photo("6-projects"); await back();
 await tap("Add a task"); photo("7-new"); await type("Call the printer tomorrow"); photo("8-typed"); await back(); await back(); photo("9-after");
+await tap("My tasks"); say(`the task typed before going back is ${(await ask(`document.body.innerText.includes("Call the printer tomorrow")`)) ? "there" : "LOST"}`); // (now: the demo begins afresh after the CRM)
 await tap("CRM", 3500); photo("10-crm"); await tap("Open menu"); await tap("Companies", 2500); photo("11-companies"); await tap("Gantry Works", 2500); photo("12-company");
 await tap("Add a note", 2500); await type("They open in spring"); photo("13-note"); await back(); await back(); say(await see());
 await tap("CRM"); await tap("Search"); await type("harbour"); photo("14-search"); await back(); await back();
 // half a comment, and the phone closes the app while something else is in front (src/lib/whileAway.ts). Its storage is written down within seconds
 const runs = () => { try { return !!sh("pidof", id).trim(); } catch { return false; } };
-await tap("My tasks"); say(`the task typed before going back is ${(await ask(`document.body.innerText.includes("Call the printer tomorrow")`)) ? "there" : "LOST"}`);
+await tap("My tasks");
 await tap("Finalise Q3 launch"); await tap("Add a comment"); await type("Still writing");
 sh("input", "keyevent", "3"); await nap(8000); sh("am", "kill", id); await nap(1000); say(`the phone closed it: ${!runs()}`);
 sh("am", "start", "-n", `${id}/.MainActivity`); await attach(); say("opened again  ->  " + await heading(/My tasks/)); await nap(1500);
