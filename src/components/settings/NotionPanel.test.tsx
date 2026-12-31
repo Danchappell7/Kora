@@ -24,7 +24,7 @@ describe("NotionPanel", () => {
   });
 
   it("an owner connects: the steps link to Notion, the secret is checked, then never shown again", async () => {
-    const { container } = render(<StrictMode><NotionPanel workspaceId="ws-reco" workspaceName="Reco HQ" role="owner" projects={PROJECTS} /></StrictMode>);
+    const { container } = render(<StrictMode><NotionPanel workspaceId="ws-rillbrook" workspaceName="Rillbrook" role="owner" projects={PROJECTS} /></StrictMode>);
     await screen.findByText("Not connected");
     const link = screen.getByRole("link", { name: /Notion's integrations page/ });
     expect(link).toHaveAttribute("href", NOTION_INTEGRATIONS_URL);
@@ -49,7 +49,7 @@ describe("NotionPanel", () => {
     expect(container.innerHTML).not.toContain(TOKEN);
     expect(container.innerHTML).toContain("…" + TOKEN.slice(-4));
     await waitFor(() => expect(screen.getByRole("button", { name: "Test" })).toHaveFocus());
-    expect((await loadNotionStatus("ws-reco"))?.connected).toBe(true);
+    expect((await loadNotionStatus("ws-rillbrook"))?.connected).toBe(true);
   });
 
   it("members see the connection and the syncs, nothing to change", async () => {

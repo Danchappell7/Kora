@@ -8,7 +8,7 @@ import type { Workspace, WorkspaceMember } from "../../data/types";
 
 const W = "ws-r";
 const wm = (userId: string, role: WorkspaceMember["role"], name: string): WorkspaceMember => ({ id: `wm-${userId}`, workspaceId: W, userId, email: `${userId}@x.co`, name, role, status: "active" });
-const ws = (on: boolean): Workspace => ({ id: W, name: "Reco HQ", kind: "team", ownerId: "me", projectAccess: { on, defaultVisibility: "workspace", membersMayMakePrivate: false } });
+const ws = (on: boolean): Workspace => ({ id: W, name: "Rillbrook", kind: "team", ownerId: "me", projectAccess: { on, defaultVisibility: "workspace", membersMayMakePrivate: false } });
 const ctx = (me: string, on: boolean): AccessCtx => ({
   me, workspaces: [ws(on)],
   projects: [{ id: "p1", name: "Customer Onboarding", emoji: "", color: "", workspaceId: W, ownerId: "me" }, { id: "p2", name: "Growth", emoji: "", color: "", workspaceId: W, ownerId: "me", visibility: "private" }],
@@ -36,7 +36,7 @@ describe("ProjectAccessPanel", () => {
     expect(screen.getByText("You can turn it off any time. Nothing is lost.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Turn on project access" }));
     const ask = screen.getByRole("alertdialog");
-    expect(ask.textContent).toMatch(/^Turn on project access for Reco HQ\? Guests will only see the projects they're on\./);
+    expect(ask.textContent).toMatch(/^Turn on project access for Rillbrook\? Guests will only see the projects they're on\./);
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(within(ask).getByRole("button", { name: "Turn it on" }));
     await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith(W, { on: true }));
@@ -80,7 +80,7 @@ describe("ProjectAccessPanel", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Members can make projects private" }));
     await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith(W, { membersMayMakePrivate: true }));
     fireEvent.click(screen.getByRole("switch", { name: "Turn on project access" }));
-    expect(screen.getByRole("alertdialog").textContent).toMatch(/^Turn off project access\? Everyone at Reco HQ, guests included, will see every project again\./);
+    expect(screen.getByRole("alertdialog").textContent).toMatch(/^Turn off project access\? Everyone at Rillbrook, guests included, will see every project again\./);
   });
 
   it("the default for new projects says what it does while the switch is off (it applies already; nobody is asked)", () => {

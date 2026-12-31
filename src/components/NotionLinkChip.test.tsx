@@ -14,7 +14,7 @@ describe("NotionLinkChip", () => {
     const { container, rerender } = render(<NotionLinkChip taskId="t-1" workspaceId={null} canEdit />);
     await settle();
     expect(container).toBeEmptyDOMElement();
-    rerender(<NotionLinkChip taskId="t-9" workspaceId="ws-reco" canEdit />);
+    rerender(<NotionLinkChip taskId="t-9" workspaceId="ws-rillbrook" canEdit />);
     await settle();
     expect(container).toBeEmptyDOMElement();
   });

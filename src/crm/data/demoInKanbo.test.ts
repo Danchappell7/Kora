@@ -45,8 +45,8 @@ describe("the sample CRM in Kanbo's sample", () => {
   it("says which project is the CRM's in each workspace opened, and how many notifications are unread", async () => {
     const crm = openSample({ quiet: true });
     const { unread } = crm.bootSync("ws-foundrise");
-    crm.bootSync("ws-reco");
-    expect(sampleCrm()!.here()).toEqual({ "ws-foundrise": { projects: ["p-crm"], unread }, "ws-reco": { projects: ["p-crm-ws-reco"], unread: 0 } });
+    crm.bootSync("ws-rillbrook");
+    expect(sampleCrm()!.here()).toEqual({ "ws-foundrise": { projects: ["p-crm"], unread }, "ws-rillbrook": { projects: ["p-crm-ws-rillbrook"], unread: 0 } });
     expect(unread).toBeGreaterThan(0);
   });
 });

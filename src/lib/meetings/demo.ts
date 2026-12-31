@@ -111,7 +111,7 @@ export function demoMeetingActivity(): Activity[] {
 const ROOM: Record<string, { team: string[]; leadership: string[] }> = {
   // (Theo's off today in the demo: Maya and Sana come to Foundrise's)
   "ws-foundrise": { team: ["m-1", "m-3"], leadership: [] },
-  "ws-reco": { team: ["m-1"], leadership: [] },
+  "ws-rillbrook": { team: ["m-1"], leadership: [] },
   "ws-courtside": { team: ["m-2"], leadership: ["m-2"] },
   "ws-harbour": { team: ["m-3"], leadership: ["m-3"] },
 };

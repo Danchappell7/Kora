@@ -427,9 +427,9 @@ describe("TeamView", () => {
     openInvite();
     expect(screen.getByText(/An invite lets them skip the waitlist: they join Foundrise as soon as they sign up or sign in with the invited email\.$/)).toBeInTheDocument();
     unmount();
-    team([], { approvedDomains: ["foundrise.com", "@Reco.io"] });
+    team([], { approvedDomains: ["foundrise.com", "@Rillbrook.example"] });
     openInvite();
-    expect(screen.getByText(/Anyone with an @foundrise\.com or @reco\.io address can sign up without waiting, but still needs an invite to join\./)).toBeInTheDocument();
+    expect(screen.getByText(/Anyone with an @foundrise\.com or @rillbrook\.example address can sign up without waiting, but still needs an invite to join\./)).toBeInTheDocument();
   });
 
   it("opens the profile drawer, and Escape closes it", () => {

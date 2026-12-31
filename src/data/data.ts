@@ -142,7 +142,7 @@ export let MEMBERS: Member[] = [
   { id: "m-2", name: "Theo Vance", email: "theo@kanbo.app", type: "team", color: "oklch(0.78 0.15 70)" },
   { id: "m-3", name: "Sana Rao", email: "sana@kanbo.app", type: "team", color: "oklch(0.74 0.16 305)" },
   { id: "m-4", name: "Idris Bell", email: "idris@partner.io", type: "external", color: "oklch(0.7 0.13 20)" },
-  // 0058: two guests, each on one project: a freelance designer at Foundrise, an accountant at Reco HQ
+  // 0058: two guests, each on one project: a freelance designer at Foundrise, an accountant at Rillbrook
   { id: "m-5", name: "Ana Ruiz", email: "ana@studioruiz.co", type: "external", color: "oklch(0.74 0.13 175)" },
   { id: "m-6", name: "Leah Price", email: "leah@pricebooks.co.uk", type: "external", color: "oklch(0.76 0.12 120)" },
 ];
@@ -158,7 +158,7 @@ const demoLogo = (letter: string, from: string, to: string, mark = ""): string =
 /* The demo's update days (0053), set from today so there's always something to show:
    Foundrise's falls today (your launch update is due, and Platform Infra, which has never
    posted, reads "Update missing"); Courtside Padel's was five days ago (the clubhouse
-   fit-out's update is missing). A weekend reads as Friday. Reco HQ keeps the default. */
+   fit-out's update is missing). A weekend reads as Friday. Rillbrook keeps the default. */
 const demoUpdateDay = (offset: number): number => {
   const d = new Date(KANBO_TODAY);
   d.setDate(d.getDate() + offset);
@@ -169,7 +169,7 @@ const demoUpdateDay = (offset: number): number => {
 /** A day from today, "YYYY-MM-DD" (the demo's rollout dates). */
 const demoDayIn = (n: number): string => { const d = new Date(KANBO_TODAY); d.setDate(d.getDate() + n); return toLocalISO(d); };
 
-/* The demo person runs three businesses (owner of Foundrise and Reco HQ, admin of
+/* The demo person runs three businesses (owner of Foundrise and Rillbrook, admin of
    Courtside Padel), helps out at a fourth (a member of Harbour Advisory) and is a guest
    at a fifth (Northlight Studio), so the Group page, All businesses, the switcher's dots
    and a guest's view all have real work to show. */
@@ -182,7 +182,7 @@ export let WORKSPACES: Workspace[] = [
     // 0058: project access is on: payroll is private, the seed round members only, and Ana (a guest) sees only Brand Refresh
     projectAccess: { on: true, defaultVisibility: "workspace", membersMayMakePrivate: false } },
   // (0058: off here, so Settings shows what turning it on would do: Leah would see only Customer Onboarding)
-  { id: "ws-reco", name: "Reco HQ", kind: "team", ownerId: "m-self", logoUrl: demoLogo("R", "#f08a3c", "#c4532a"),
+  { id: "ws-rillbrook", name: "Rillbrook", kind: "team", ownerId: "m-self", logoUrl: demoLogo("R", "#f08a3c", "#c4532a"),
     projectAccess: { on: false, defaultVisibility: "workspace", membersMayMakePrivate: false } },
   { id: "ws-courtside", name: "Courtside Padel", kind: "team", ownerId: "m-2",
     logoUrl: demoLogo("C", "#1f9e7a", "#0f6b55", `<circle cx="50" cy="14" r="6" fill="#d9f26b"/>`),
@@ -207,8 +207,8 @@ export let PROJECTS: Project[] = [
   // (infra reports on its own day, 0053: five days ago, so with nothing ever posted its update reads "Update missing")
   { id: "p-infra", name: "Platform Infra", emoji: "⚙️", color: spectrumColor("jade"), workspaceId: "ws-foundrise", ownerId: "m-2", contributorIds: ["m-self"],
     updateRhythm: { cadence: "weekly", weekday: demoUpdateDay(-5) } },
-  { id: "p-growth", name: "Growth Experiments", emoji: "📈", color: spectrumColor("tangerine"), workspaceId: "ws-reco", ownerId: "m-self", contributorIds: ["m-1"] },
-  { id: "p-onboard", name: "Customer Onboarding", emoji: "🤝", color: spectrumColor("lagoon"), workspaceId: "ws-reco", ownerId: "m-self", contributorIds: ["m-2", "m-6"] },
+  { id: "p-growth", name: "Growth Experiments", emoji: "📈", color: spectrumColor("tangerine"), workspaceId: "ws-rillbrook", ownerId: "m-self", contributorIds: ["m-1"] },
+  { id: "p-onboard", name: "Customer Onboarding", emoji: "🤝", color: spectrumColor("lagoon"), workspaceId: "ws-rillbrook", ownerId: "m-self", contributorIds: ["m-2", "m-6"] },
   { id: "p-clubhouse", name: "Clubhouse Fit-out", emoji: "🏗️", color: spectrumColor("amber"), workspaceId: "ws-courtside", ownerId: "m-2", contributorIds: ["m-self"] },
   { id: "p-league", name: "Winter League", emoji: "🎾", color: spectrumColor("citron"), workspaceId: "ws-courtside", ownerId: "m-self", contributorIds: ["m-2"] },
   // (a review on its own monthly rhythm, 0053; it's on hold just now)
@@ -227,7 +227,7 @@ export let PROJECTS: Project[] = [
    roles (store.ts seeds the same people). */
 const DEMO_WS_ROLES: Record<string, Record<string, "owner" | "admin" | "member" | "guest">> = {
   "ws-foundrise": { "m-self": "owner", "m-1": "member", "m-2": "member", "m-3": "member", "m-5": "guest" },
-  "ws-reco": { "m-self": "owner", "m-1": "member", "m-2": "member", "m-6": "guest" },
+  "ws-rillbrook": { "m-self": "owner", "m-1": "member", "m-2": "member", "m-6": "guest" },
   "ws-courtside": { "m-2": "owner", "m-self": "admin" },
   "ws-harbour": { "m-3": "owner", "m-self": "member" },
   "ws-northlight": { "m-4": "owner", "m-self": "guest" },
@@ -413,11 +413,11 @@ export const TASKS: Task[] = [
   t({ title: "Security review sign-off", status: "review", priority: "high", projectId: "p-infra",
       assigneeId: "m-1", createdBy: "m-1", dueDate: thisWeek(2), tags: ["eng"], aiScore: 70, focusMin: 30, effortHours: 1,
       createdAt: daysAgoAt(3, 11, 50) }),
-  // ---- the other businesses (t-31 onwards): Reco HQ, Courtside Padel, Harbour Advisory
+  // ---- the other businesses (t-31 onwards): Rillbrook, Courtside Padel, Harbour Advisory
   t({ title: "Sign off the onboarding email sequence", status: "todo", priority: "high", projectId: "p-onboard",
       assigneeId: "m-self", createdBy: "m-2", dueDate: dayOffset(0), tags: ["writing"], aiScore: 68, focusMin: 30, effortHours: 1,
       aiReason: "Theo can't schedule the sends until you've read it.", createdAt: daysAgoAt(3, 10, 0) }),
-  // already on the day at 17:00 in Reco HQ: Plan my day in another business leaves that time alone
+  // already on the day at 17:00 in Rillbrook: Plan my day in another business leaves that time alone
   t({ title: "Investor call prep", status: "todo", priority: "medium", projectId: "p-growth",
       assigneeId: "m-self", dueDate: dayOffset(0), tags: ["writing"], aiScore: 55, focusMin: 45, planToday: true, scheduled: 17 * 60,
       createdAt: daysAgoAt(4, 9, 15) }),
@@ -675,9 +675,9 @@ const GOALS_SEED: Goal[] = [
   { id: "g-actives", name: "Grow weekly actives to 5,000", description: "Weekly active users across web and mobile.",
     target: 5000, current: ACTIVES, startValue: 3200, unit: "users", status: "at_risk", due: QUARTER.end, workspaceId: "ws-foundrise", position: 1,
     createdAt: daysAgoAt(45, 10, 0), ownerId: "m-1", contributors: ["m-self"], ...inQuarter, kind: "objective", direction: "higher", visibility: "everyone", pace: "linear", confidence: 3 },
-  // the other businesses: Reco HQ on track, Courtside Padel behind on both
-  { id: "g-reco-paying", name: "Reach 400 paying customers", description: "Paying accounts, net of churn.",
-    target: 400, current: PAYING, startValue: 240, unit: "customers", status: "on_track", due: QUARTER.end, workspaceId: "ws-reco", position: 0,
+  // the other businesses: Rillbrook on track, Courtside Padel behind on both
+  { id: "g-rillbrook-paying", name: "Reach 400 paying customers", description: "Paying accounts, net of churn.",
+    target: 400, current: PAYING, startValue: 240, unit: "customers", status: "on_track", due: QUARTER.end, workspaceId: "ws-rillbrook", position: 0,
     createdAt: daysAgoAt(44, 9, 0), ownerId: "m-self", contributors: ["m-1"], ...inQuarter, kind: "objective", direction: "higher", visibility: "everyone", pace: "linear", confidence: 4 },
   { id: "g-court-hours", name: "Fill 80% of peak court hours", description: "Weekday 17:00–21:00 and weekend mornings.",
     target: 80, current: COURT_HOURS, startValue: 52, unit: "%", status: "at_risk", due: dayOffset(52), workspaceId: "ws-courtside", position: 0,
@@ -697,14 +697,14 @@ const GOALS_SEED: Goal[] = [
     target: 1.5, current: SEED_ROUND, startValue: 0, unit: "£m", status: "on_track", due: HALF.end, workspaceId: "ws-foundrise", position: 4,
     createdAt: daysAgoAt(80, 8, 30), ownerId: "m-self", contributors: [], period: DEMO_HALF, periodStart: HALF.start, periodEnd: HALF.end,
     kind: "objective", direction: "higher", visibility: "leadership", pace: "backloaded", confidence: 4 },
-  { id: "g-reco-onboard", name: "Make onboarding self-serve", description: "New customers get going without a call.",
-    status: "on_track", due: QUARTER.end, workspaceId: "ws-reco", position: 1,
+  { id: "g-rillbrook-onboard", name: "Make onboarding self-serve", description: "New customers get going without a call.",
+    status: "on_track", due: QUARTER.end, workspaceId: "ws-rillbrook", position: 1,
     createdAt: daysAgoAt(44, 9, 30), ownerId: "m-self", contributors: ["m-2"], ...inQuarter, kind: "objective", direction: "higher", visibility: "everyone", pace: "linear", confidence: 3 },
-  { id: "g-reco-ttv", name: "Time to first value under 10 minutes", description: "From sign-up to the first report sent.",
-    target: 10, current: FIRST_VALUE, startValue: 25, unit: "min", status: "on_track", due: QUARTER.end, workspaceId: "ws-reco", position: 2, parentId: "g-reco-onboard", weight: 2,
+  { id: "g-rillbrook-ttv", name: "Time to first value under 10 minutes", description: "From sign-up to the first report sent.",
+    target: 10, current: FIRST_VALUE, startValue: 25, unit: "min", status: "on_track", due: QUARTER.end, workspaceId: "ws-rillbrook", position: 2, parentId: "g-rillbrook-onboard", weight: 2,
     createdAt: daysAgoAt(44, 9, 40), ownerId: "m-2", contributors: [], ...inQuarter, kind: "key_result", direction: "lower", visibility: "everyone", pace: "linear", confidence: 3 },
-  { id: "g-reco-ship", name: "Ship the new onboarding", description: "The welcome checklist and email sequence, live for every trial.",
-    status: "on_track", projectId: "p-onboard", due: QUARTER.end, workspaceId: "ws-reco", position: 3, parentId: "g-reco-onboard", weight: 1,
+  { id: "g-rillbrook-ship", name: "Ship the new onboarding", description: "The welcome checklist and email sequence, live for every trial.",
+    status: "on_track", projectId: "p-onboard", due: QUARTER.end, workspaceId: "ws-rillbrook", position: 3, parentId: "g-rillbrook-onboard", weight: 1,
     createdAt: daysAgoAt(44, 9, 45), ownerId: "m-self", contributors: ["m-2"], ...inQuarter, kind: "key_result", direction: "higher", visibility: "everyone", pace: "backloaded" },
   { id: "g-harbour-clients", name: "Sign 6 new retainer clients", description: "Monthly advisory retainers, signed and invoiced.",
     target: 6, current: RETAINERS, startValue: 0, unit: "clients", status: "on_track", due: QUARTER.end, workspaceId: "ws-harbour", position: 0,
@@ -724,9 +724,9 @@ const GOALS_SEED: Goal[] = [
 ];
 /* Each goal wears its own icon and colour (0052), as projects wear theirs. */
 const GOAL_LOOKS: Record<string, [icon: string, hue: Parameters<typeof spectrumColor>[0]]> = {
-  "g-launch": ["🚀", "sky"], "g-actives": ["📈", "jade"], "g-reco-paying": ["💰", "amber"], "g-court-hours": ["🎾", "citron"],
+  "g-launch": ["🚀", "sky"], "g-actives": ["📈", "jade"], "g-rillbrook-paying": ["💰", "amber"], "g-court-hours": ["🎾", "citron"],
   "g-court-open": ["🏗️", "tangerine"], "g-churn": ["🧲", "coral"], "g-activation": ["⚡", "violet"], "g-raise": ["💼", "cobalt"],
-  "g-reco-onboard": ["🧭", "lagoon"], "g-reco-ttv": ["⏱️", "sky"], "g-reco-ship": ["📦", "orchid"], "g-harbour-clients": ["🤝", "jade"],
+  "g-rillbrook-onboard": ["🧭", "lagoon"], "g-rillbrook-ttv": ["⏱️", "sky"], "g-rillbrook-ship": ["📦", "orchid"], "g-harbour-clients": ["🤝", "jade"],
   "g-harbour-review": ["📋", "iris"], "g-books": ["📚", "rose"], "g-winback": ["🔁", "rose"],
 };
 export const DEMO_GOALS: Goal[] = GOALS_SEED.map((g) => (GOAL_LOOKS[g.id] ? { ...g, icon: GOAL_LOOKS[g.id][0], color: spectrumColor(GOAL_LOOKS[g.id][1]) } : g));
@@ -754,8 +754,8 @@ export const DEMO_GOAL_CHECKINS: GoalCheckin[] = [
   ...checkinTrail("g-activation", "ws-foundrise", 32, ACTIVATION, QUARTER.start, 1, [[6, "m-1", 2, "Setup still loses people at the import step"]]),
   ...checkinTrail("g-raise", "ws-foundrise", 0, SEED_ROUND, HALF.start, 0.05, [
     [8, "m-self", 4, "Lead investor's term sheet is with the lawyers"], [37, "m-self", 3, "Two angels in"]]),
-  ...checkinTrail("g-reco-paying", "ws-reco", 240, PAYING, QUARTER.start, 1, [[3, "m-self", 4, "Annual plans are pulling ahead"], [17, "m-1", 4]]),
-  ...checkinTrail("g-reco-ttv", "ws-reco", 25, FIRST_VALUE, QUARTER.start, 1, [[5, "m-2", 3, "Sample data on sign-up cut 6 minutes"]]),
+  ...checkinTrail("g-rillbrook-paying", "ws-rillbrook", 240, PAYING, QUARTER.start, 1, [[3, "m-self", 4, "Annual plans are pulling ahead"], [17, "m-1", 4]]),
+  ...checkinTrail("g-rillbrook-ttv", "ws-rillbrook", 25, FIRST_VALUE, QUARTER.start, 1, [[5, "m-2", 3, "Sample data on sign-up cut 6 minutes"]]),
   ...checkinTrail("g-court-hours", "ws-courtside", 52, COURT_HOURS, COURT_WINDOW.start, 1, [[6, "m-2", 2, "Weekday evenings fill; weekend mornings don't"], [20, "m-2", 3]]),
   ...checkinTrail("g-harbour-clients", "ws-harbour", 0, RETAINERS, QUARTER.start, 1, [[11, "m-3", 4, "Two signed, a third with legal"]]),
   ...checkinTrail("g-books", null, 0, BOOKS, `${KANBO_TODAY.getFullYear()}-01-01`, 1, [[12, "m-self", null]]),
@@ -769,9 +769,9 @@ export const DEMO_GOAL_LINKS: GoalLink[] = [
   { id: "gl-actives-launch", goalId: "g-actives", workspaceId: "ws-foundrise", kind: "project", targetId: "p-launch" },
   { id: "gl-actives-events", goalId: "g-actives", workspaceId: "ws-foundrise", kind: "task", targetId: "t-10" },
   { id: "gl-churn-onboarding", goalId: "g-churn", workspaceId: "ws-foundrise", kind: "task", targetId: "t-2" },
-  { id: "gl-reco-growth", goalId: "g-reco-paying", workspaceId: "ws-reco", kind: "project", targetId: "p-growth" },
-  { id: "gl-reco-pricing", goalId: "g-reco-paying", workspaceId: "ws-reco", kind: "task", targetId: "t-3" },
-  { id: "gl-reco-ship", goalId: "g-reco-ship", workspaceId: "ws-reco", kind: "project", targetId: "p-onboard" },
+  { id: "gl-rillbrook-growth", goalId: "g-rillbrook-paying", workspaceId: "ws-rillbrook", kind: "project", targetId: "p-growth" },
+  { id: "gl-rillbrook-pricing", goalId: "g-rillbrook-paying", workspaceId: "ws-rillbrook", kind: "task", targetId: "t-3" },
+  { id: "gl-rillbrook-ship", goalId: "g-rillbrook-ship", workspaceId: "ws-rillbrook", kind: "project", targetId: "p-onboard" },
   { id: "gl-court-open", goalId: "g-court-open", workspaceId: "ws-courtside", kind: "project", targetId: "p-clubhouse" },
   { id: "gl-harbour-review", goalId: "g-harbour-review", workspaceId: "ws-harbour", kind: "project", targetId: "p-northwind" },
   // stage 2: the work behind Daniel's win-back key result
@@ -805,7 +805,7 @@ export const DEMO_STATUS_UPDATES: StatusUpdate[] = [
     recoveryPlan: "Maya takes the deck review this week, and onboarding builds on the old tokens until v2 lands.", targetDate: dayOffset(8) },
   { id: "su-launch-kickoff", projectId: "p-launch", status: "on_track", createdAt: daysAgoAt(23, 10, 10), workspaceId: "ws-foundrise", authorId: "m-left",
     summary: "Kick-off done: scope agreed with sales and support, and the launch date is set." },
-  { id: "su-growth", projectId: "p-growth", status: "on_track", createdAt: daysAgoAt(3, 17, 0), workspaceId: "ws-reco", authorId: "m-self",
+  { id: "su-growth", projectId: "p-growth", status: "on_track", createdAt: daysAgoAt(3, 17, 0), workspaceId: "ws-rillbrook", authorId: "m-self",
     summary: "The pricing test is set up; the second round of interviews starts Thursday." },
   { id: "su-league", projectId: "p-league", status: "on_track", createdAt: daysAgoAt(1, 18, 10), workspaceId: "ws-courtside", authorId: "m-2",
     summary: "Fixtures are out and two sponsors have signed." },

@@ -600,7 +600,7 @@ describe("demo seed", () => {
   it("keeps t-1…t-16 where tests expect them, and adds t-17…t-30, the other businesses' t-31…t-43, Northlight Studio's four, then 0058's five", () => {
     expect(TASKS.map((t) => t.id)).toEqual([...Array.from({ length: 43 }, (_, i) => `t-${i + 1}`), "t-nl-1", "t-nl-2", "t-nl-3", "t-nl-4",
       "t-pa-1", "t-pa-2", "t-pa-3", "t-pa-4", "t-pa-5"]);
-    // t-1…t-30 are all Foundrise's or Personal's but Growth Experiments' (Reco HQ); the rest live in the other businesses
+    // t-1…t-30 are all Foundrise's or Personal's but Growth Experiments' (Rillbrook); the rest live in the other businesses
     expect(TASKS.slice(30, 47).every((t) => ["p-onboard", "p-growth", "p-clubhouse", "p-league", "p-northwind", "p-northlight"].includes(t.projectId))).toBe(true);
     // 0058: the private and members-only projects' work is nobody's today, and none of it is Daniel's
     const access = TASKS.slice(47);
@@ -675,7 +675,7 @@ describe("demo seed", () => {
   it("gives Goals 2.0 owners, quarters, check-ins and links that hang together (0052)", () => {
     // everyone named is in the goal's workspace (never a guest), and a personal goal is Daniel's alone
     const inWs: Record<string, string[]> = {
-      "ws-foundrise": ["m-self", "m-1", "m-2", "m-3"], "ws-reco": ["m-self", "m-1", "m-2"], "ws-courtside": ["m-2", "m-self"], "ws-harbour": ["m-3", "m-self"],
+      "ws-foundrise": ["m-self", "m-1", "m-2", "m-3"], "ws-rillbrook": ["m-self", "m-1", "m-2"], "ws-courtside": ["m-2", "m-self"], "ws-harbour": ["m-3", "m-self"],
     };
     for (const g of DEMO_GOALS) {
       if (g.workspaceId === null) { expect([g.ownerId, g.contributors]).toEqual(["m-self", []]); continue; }
@@ -722,12 +722,12 @@ describe("demo seed", () => {
     // the request's task carries the line a form submission writes
     expect(byId("t-25").description).toMatch(/^Request via Launch requests\./);
     expect(DEMO_GOALS.slice(0, 5).filter((g) => g.workspaceId === "ws-foundrise").map((g) => g.status)).toEqual(["on_track", "at_risk"]);
-    // the other businesses: Reco HQ on track, Courtside Padel behind on both
+    // the other businesses: Rillbrook on track, Courtside Padel behind on both
     expect(DEMO_GOALS.slice(0, 5).filter((g) => g.workspaceId !== "ws-foundrise").map((g) => [g.workspaceId, g.status]))
-      .toEqual([["ws-reco", "on_track"], ["ws-courtside", "at_risk"], ["ws-courtside", "off_track"]]);
+      .toEqual([["ws-rillbrook", "on_track"], ["ws-courtside", "at_risk"], ["ws-courtside", "off_track"]]);
     // 0052's appended after them
-    expect(DEMO_GOALS.map((g) => g.id)).toEqual(["g-launch", "g-actives", "g-reco-paying", "g-court-hours", "g-court-open",
-      "g-churn", "g-activation", "g-raise", "g-reco-onboard", "g-reco-ttv", "g-reco-ship", "g-harbour-clients", "g-harbour-review", "g-books", "g-winback"]);
+    expect(DEMO_GOALS.map((g) => g.id)).toEqual(["g-launch", "g-actives", "g-rillbrook-paying", "g-court-hours", "g-court-open",
+      "g-churn", "g-activation", "g-raise", "g-rillbrook-onboard", "g-rillbrook-ttv", "g-rillbrook-ship", "g-harbour-clients", "g-harbour-review", "g-books", "g-winback"]);
     expect(DEMO_PORTFOLIOS[0]).toEqual(expect.objectContaining({ name: "Q3 launch", projectIds: ["p-launch", "p-brand", "p-infra"] }));
     // a Personal portfolio across businesses, one of whose projects has gone from view
     expect(DEMO_PORTFOLIOS[1]).toMatchObject({ workspaceId: null, projectIds: ["p-launch", "p-onboard", "p-clubhouse", "p-gone-studio"] });

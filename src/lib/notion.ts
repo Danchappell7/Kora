@@ -314,7 +314,7 @@ const row = (pageId: string, values: Record<string, string | string[] | null>): 
 const CONTENT_ROWS: NotionPreviewRow[] = [
   row("p1", { Name: "Launch week recap", Status: "Published", "Publish date": "2026-09-29", Owner: ["Maya Lin"], Channels: ["Blog", "LinkedIn"], Summary: "What shipped, who it's for and what's next.", "Word count": "1200" }),
   row("p2", { Name: "Autumn newsletter", Status: "Drafting", "Publish date": "2026-10-08 → 2026-10-10", Owner: ["Sana Rao"], Channels: ["Newsletter"], Summary: "Highlights from the quarter and two customer stories.", "Word count": "900" }),
-  row("p3", { Name: "Customer story: Reco HQ", Status: "Idea", "Publish date": null, Owner: ["Theo Vance"], Channels: ["Blog"], Summary: null, "Word count": null }),
+  row("p3", { Name: "Customer story: Rillbrook", Status: "Idea", "Publish date": null, Owner: ["Theo Vance"], Channels: ["Blog"], Summary: null, "Word count": null }),
   row("p4", { Name: "Behind the design system", Status: "Scheduled", "Publish date": "2026-10-14", Owner: ["Sana Rao"], Channels: ["Blog", "Instagram"], Summary: "How the Paper & Navy palette came together.", "Word count": "1500" }),
   row("p5", { Name: "Hiring: senior engineer", Status: "Drafting", "Publish date": "2026-10-20", Owner: ["Daniel Okai"], Channels: ["LinkedIn"], Summary: "The role, the team and how we work.", "Word count": "600" }),
 ];

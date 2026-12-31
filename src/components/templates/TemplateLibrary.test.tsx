@@ -32,7 +32,7 @@ describe("TemplateLibrary", () => {
     const groups = within(list()).getAllByRole("group").map((g) => g.getAttribute("aria-label"));
     expect(groups).toEqual(["Yours", "Shared in Foundrise", "Built-in"]);
     expect(within(list()).getAllByRole("option")).toHaveLength(13);
-    expect(screen.queryByRole("option", { name: /Experiment write-up/ })).toBeNull();   // Reco HQ's
+    expect(screen.queryByRole("option", { name: /Experiment write-up/ })).toBeNull();   // Rillbrook's
     expect(within(pane()).getByRole("heading", { name: "Monthly invoice run" })).toBeInTheDocument();
     expect(within(pane()).getByText("Yours · only you can see it")).toBeInTheDocument();
     fireEvent.click(card("Release checklist"));

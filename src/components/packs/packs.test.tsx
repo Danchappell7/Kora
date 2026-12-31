@@ -228,13 +228,13 @@ describe("New project › From a pack or template", () => {
   });
 
   it("a holding company names its businesses: each gets a project and a portfolio", async () => {
-    const h = host({ context: context({ mode: "project", businesses: ["Courtside Padel", "Reco HQ"] }) });
+    const h = host({ context: context({ mode: "project", businesses: ["Courtside Padel", "Rillbrook"] }) });
     h.apply = vi.fn((pack: WorkspaceTemplate, pick: PackPick) => outcomeOf(pack, pick, h.context));
     render(<NewProjectModal open onClose={vi.fn()} onCreate={vi.fn()} workspaceId="ws-1" onApplyTemplate={vi.fn(async () => {})} packs={h} />);
     fireEvent.click(screen.getByRole("button", { name: "From a pack or template" }));
     fireEvent.click(within(card("Holding company")).getByRole("button", { name: "Preview" }));
     expect(screen.getByRole("textbox", { name: "Business 1" })).toHaveValue("Courtside Padel");
-    fireEvent.click(screen.getByRole("button", { name: "Remove Reco HQ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Rillbrook" }));
     fireEvent.click(screen.getByRole("button", { name: "Add a business" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Business 2" }), { target: { value: "North Gym" } });
     expect(screen.getByText("5 projects · 18 tasks · 3 goals · 2 portfolios · 3 docs")).toBeInTheDocument();

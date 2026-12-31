@@ -1,4 +1,4 @@
-/* One view across your businesses, wired through the whole app in demo mode (Foundrise and Reco HQ are
+/* One view across your businesses, wired through the whole app in demo mode (Foundrise and Rillbrook are
    yours, you're an admin at Courtside Padel and a member at Harbour Advisory): the switcher's dots, the
    time planned in other businesses on Today, All businesses on Today, Inbox and My tasks, Projects ›
    Group, and a Personal portfolio across businesses. */
@@ -73,7 +73,7 @@ describe("App · across businesses", () => {
 
   it("Today keeps the time you've planned in another business free, and names it", async () => {
     await boot();
-    expect(await screen.findByRole("button", { name: /^Investor call prep\s*, planned in Reco HQ/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Investor call prep\s*, planned in Rillbrook/ })).toBeInTheDocument();
     // one workspace's day by default: Courtside Padel's overdue order isn't on it…
     expect(screen.queryByRole("checkbox", { name: /Sign the clubhouse lighting order/ })).toBeNull();
     expect(allBusinesses()).toHaveAttribute("aria-pressed", "false");
@@ -92,7 +92,7 @@ describe("App · across businesses", () => {
     expect(await screen.findByRole("note", { name: "Across your workspaces" })).toHaveTextContent(/needs you most today/);
     expect((await screen.findAllByText("Sign the clubhouse lighting order")).length).toBeGreaterThan(0);
     // its block is on the day itself now, not a busy stretch from elsewhere
-    expect(screen.queryByRole("button", { name: /planned in Reco HQ/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /planned in Rillbrook/ })).toBeNull();
 
     // the Inbox: every business's items, each with its business
     fireEvent.click(within(sidebar()).getByRole("button", { name: /^Inbox/ }));
@@ -128,7 +128,7 @@ describe("App · across businesses", () => {
     at("/projects/group");
     await boot();
     expect(await screen.findByRole("link", { name: "Group" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(["Foundrise", "Reco HQ", "Courtside Padel"])));
+    await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(["Foundrise", "Rillbrook", "Courtside Padel"])));
     expect(screen.queryByRole("heading", { level: 2, name: "Harbour Advisory" })).toBeNull();    // only a member there
     const court = screen.getByRole("region", { name: "Courtside Padel" });
     fireEvent.click(within(court).getByRole("button", { name: "Clubhouse Fit-out" }));
@@ -158,14 +158,14 @@ describe("App · across businesses: each task keeps its own workspace's rules", 
   it("Today's capture in All businesses can only name someone in the workspace it adds to", async () => {
     const create = vi.spyOn(store, "createTask"); spies.push(create);
     await boot();
-    await switchTo(/^Reco HQ/);
+    await switchTo(/^Rillbrook/);
     await allOn();
-    // Sana is in Foundrise and Harbour Advisory, not Reco HQ
+    // Sana is in Foundrise and Harbour Advisory, not Rillbrook
     const input = await screen.findByLabelText("Capture a task for today");
     fireEvent.change(input, { target: { value: "@Sana check the menu" } });
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(create).toHaveBeenCalled());
-    expect(create.mock.calls[0][0]).toMatchObject({ workspaceId: "ws-reco", assigneeId: "m-self" });
+    expect(create.mock.calls[0][0]).toMatchObject({ workspaceId: "ws-rillbrook", assigneeId: "m-self" });
   });
 
   it("a Personal task can't be handed to a teammate from All businesses' My tasks (only you can see it)", async () => {

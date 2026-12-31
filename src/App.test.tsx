@@ -437,7 +437,7 @@ describe("App (demo mode)", () => {
     fireEvent.change(input, { target: { value: "Growth" } });
     fireEvent.click(within(screen.getByRole("group", { name: "Projects" })).getByRole("option"));
     expect(await screen.findByText("Growth Experiments", { selector: ".kproj *" })).toBeInTheDocument();
-    expect(screen.queryByText("Brand Refresh", { selector: ".kproj *" })).not.toBeInTheDocument(); // now in Reco HQ
+    expect(screen.queryByText("Brand Refresh", { selector: ".kproj *" })).not.toBeInTheDocument(); // now in Rillbrook
     expect(await screen.findByRole("heading", { name: /Growth Experiments/ })).toBeInTheDocument();
   });
 
@@ -798,7 +798,7 @@ describe("App (demo mode)", () => {
     key("g"); key("t");
     expect(await screen.findByRole("heading", { level: 1, name: "My tasks" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Switch workspace/ }));
-    fireEvent.click(screen.getAllByText("Reco HQ").map((el) => el.closest("button")).find(Boolean)!);
+    fireEvent.click(screen.getAllByText("Rillbrook").map((el) => el.closest("button")).find(Boolean)!);
     expect(await screen.findByText("Growth Experiments", { selector: ".kproj *" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "My tasks" })).toBeInTheDocument();
     expect(address()).toBe("/tasks");
@@ -990,7 +990,7 @@ describe("App (demo mode)", () => {
     await boot();
     expect(await screen.findByRole("heading", { level: 1, name: "Q3 Product Launch" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Switch workspace/ }));
-    fireEvent.click(screen.getAllByText("Reco HQ").map((el) => el.closest("button")).find(Boolean)!);
+    fireEvent.click(screen.getAllByText("Rillbrook").map((el) => el.closest("button")).find(Boolean)!);
     expect(await screen.findByText("Growth Experiments", { selector: ".kproj *" })).toBeInTheDocument();
     await waitFor(() => expect(address()).toBe("/today"));
     expect(screen.getByRole("heading", { level: 1, name: "Today" })).toBeInTheDocument();

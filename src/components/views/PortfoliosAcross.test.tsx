@@ -45,8 +45,8 @@ describe("PortfoliosView · in Personal, across businesses", () => {
     const picker = screen.getByRole("group", { name: "Add projects to Every opening" });
     const groups = within(picker).getAllByRole("group").map((g) => g.getAttribute("aria-label"));
     // (Northlight Studio too: a guest there can see its projects)
-    expect(groups).toEqual(["Foundrise", "Reco HQ", "Courtside Padel", "Harbour Advisory", "Northlight Studio"]);
-    expect(within(within(picker).getByRole("group", { name: "Reco HQ" })).getByRole("button", { name: "Customer Onboarding" })).toBeInTheDocument();
+    expect(groups).toEqual(["Foundrise", "Rillbrook", "Courtside Padel", "Harbour Advisory", "Northlight Studio"]);
+    expect(within(within(picker).getByRole("group", { name: "Rillbrook" })).getByRole("button", { name: "Customer Onboarding" })).toBeInTheDocument();
     // what's already in it isn't offered
     expect(within(picker).queryByRole("button", { name: "Clubhouse Fit-out" })).toBeNull();
     fireEvent.click(within(picker).getByRole("button", { name: "Winter League" }));

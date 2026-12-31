@@ -96,12 +96,12 @@ describe("App · to the CRM", () => {
     });
 
     it("isn't offered to a guest, who could never see it; one of Kanbo's own is, as ever", async () => {
-      // (Reco HQ: Project access is off there, so its guest, Leah, sees everything else)
+      // (Rillbrook: Project access is off there, so its guest, Leah, sees everything else)
       const who = async (p: HTMLElement) => {
         fireEvent.click(within(p).getByRole("button", { name: /^Assignee/ }));
         return (await screen.findAllByRole("option")).map((o) => o.textContent ?? "").join();
       };
-      const { panel } = await withTask({}, "ws-reco");
+      const { panel } = await withTask({}, "ws-rillbrook");
       await within(panel).findByRole("link", { name: "Harbour & Vale" });
       expect(await who(panel)).toMatch(/Maya/);
       expect(await who(panel)).not.toMatch(/Leah/);

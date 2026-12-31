@@ -139,7 +139,7 @@ export interface NewProject {
 /* fields the prototype derived on load; persisted as columns in Supabase */
 function withPlanFields(t: Task): Task {
   const wsId = PROJECTS.find((p) => p.id === t.projectId)?.workspaceId ?? null;
-  // (a seed task already placed on the day keeps its slot: Investor call prep in Reco HQ)
+  // (a seed task already placed on the day keeps its slot: Investor call prep in Rillbrook)
   return { ...t, energy: energyOf(t), dur: t.focusMin, scheduled: t.scheduled ?? null, planToday: PLAN_TODAY_IDS.includes(t.id) || !!t.planToday, workspaceId: wsId, recurrence: t.recurrence ?? "none" };
 }
 
@@ -1839,9 +1839,9 @@ export const store = {
           id: "wm-" + i, workspaceId: "ws-foundrise", userId: m.id, email: m.email, name: m.name,
           role: m.type === "self" ? "owner" as const : "member" as const, status: "active" as const,
         }));
-        // the other businesses: you own Reco HQ, help Theo run Courtside Padel (admin) and are a member at Harbour Advisory
+        // the other businesses: you own Rillbrook, help Theo run Courtside Padel (admin) and are a member at Harbour Advisory
         const elsewhere: [string, string, Role][] = [
-          ["ws-reco", "m-self", "owner"], ["ws-reco", "m-1", "member"], ["ws-reco", "m-2", "member"],
+          ["ws-rillbrook", "m-self", "owner"], ["ws-rillbrook", "m-1", "member"], ["ws-rillbrook", "m-2", "member"],
           ["ws-courtside", "m-2", "owner"], ["ws-courtside", "m-self", "admin"],
           ["ws-harbour", "m-3", "owner"], ["ws-harbour", "m-self", "member"],
         ];
@@ -1864,10 +1864,10 @@ export const store = {
         );
         const joined = new Date(KANBO_TODAY.getTime() - 3 * 86_400_000).toISOString();
         demoMembers = demoMembers.map((m) => (m.workspaceId === "ws-harbour" && m.userId === "m-self" ? { ...m, joinedAt: joined } : m));
-        // 0058: a guest at Foundrise (Ana, the freelance designer on Brand Refresh) and one at Reco HQ (Leah, the accountant)
+        // 0058: a guest at Foundrise (Ana, the freelance designer on Brand Refresh) and one at Rillbrook (Leah, the accountant)
         const ana = MEMBERS.find((m) => m.id === "m-5"), leah = MEMBERS.find((m) => m.id === "m-6");
         if (ana) demoMembers.push({ id: "wm-g-0", workspaceId: "ws-foundrise", userId: ana.id, email: ana.email, name: ana.name, role: "guest", status: "active" });
-        if (leah) demoMembers.push({ id: "wm-g-1", workspaceId: "ws-reco", userId: leah.id, email: leah.email, name: leah.name, role: "guest", status: "active" });
+        if (leah) demoMembers.push({ id: "wm-g-1", workspaceId: "ws-rillbrook", userId: leah.id, email: leah.email, name: leah.name, role: "guest", status: "active" });
       }
       // a living inbox from the first load (anything already logged this session stays)
       if (!demoInboxSeeded) {

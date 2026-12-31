@@ -29,13 +29,13 @@ describe("connection (demo)", () => {
   it("Personal has no Notion; Foundrise is connected; other workspaces aren't", async () => {
     expect(await loadNotionStatus(null)).toBeNull();
     expect(await loadNotionStatus(WS)).toMatchObject({ connected: true, workspaceName: "Foundrise", tokenHint: "…f3Qa", canManage: true, syncCount: 2 });
-    expect(await loadNotionStatus("ws-reco")).toMatchObject({ connected: false, canManage: true });
+    expect(await loadNotionStatus("ws-rillbrook")).toMatchObject({ connected: false, canManage: true });
   });
   it("connect checks the secret's shape, then connects; disconnect pauses every sync", async () => {
-    expect(await reason(connectNotion("ws-reco", "Bearer abc"))).toBe("invalid_token");
-    const s = await connectNotion("ws-reco", TOKEN);
+    expect(await reason(connectNotion("ws-rillbrook", "Bearer abc"))).toBe("invalid_token");
+    const s = await connectNotion("ws-rillbrook", TOKEN);
     expect(s).toMatchObject({ connected: true, tokenHint: "…" + TOKEN.slice(-4) });
-    expect(await testNotion("ws-reco")).toEqual({ ok: true, workspaceName: "Foundrise" });
+    expect(await testNotion("ws-rillbrook")).toEqual({ ok: true, workspaceName: "Foundrise" });
     const off = await disconnectNotion(WS);
     expect(off.connected).toBe(false);
     expect((await listNotionSyncs(WS)).every((x) => !x.enabled)).toBe(true);
@@ -57,7 +57,7 @@ describe("import wizard (demo)", () => {
     const m = suggestNotionMapping(schema);
     expect(m).toMatchObject({ title: "Name", due: { property: "Publish date" }, assignee: { property: "Owner" }, tags: { property: "Channels" }, description: { property: "Summary" } });
     expect(m.status?.values).toEqual({ Idea: "todo", Drafting: "progress", Scheduled: "review", Published: "done" });
-    expect(await reason(listNotionDatabases("ws-reco"))).toBe("not_connected");
+    expect(await reason(listNotionDatabases("ws-rillbrook"))).toBe("not_connected");
     expect(await reason(getNotionDatabaseSchema(WS, "nope"))).toBe("not_shared");
   });
   it("imports into a project and keeps it in sync; the same database can't sync twice", async () => {
@@ -105,7 +105,7 @@ describe("page links (demo)", () => {
     expect(await listTaskNotionLinks("t-9", WS)).toEqual([]);
     expect(told).toHaveBeenCalledTimes(2);
     off();
-    expect(await reason(linkNotionPage("t-9", "89abcdef0123456789abcdef01234567", "ws-reco"))).toBe("not_connected");
+    expect(await reason(linkNotionPage("t-9", "89abcdef0123456789abcdef01234567", "ws-rillbrook"))).toBe("not_connected");
   });
 });
 

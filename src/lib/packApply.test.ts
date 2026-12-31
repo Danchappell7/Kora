@@ -175,12 +175,12 @@ describe("applyPackPlan", () => {
 
   it("a business already in Kanbo: its portfolio goes in Personal, holding its own projects too", async () => {
     const holding = findPack("pack-holding")!;
-    const plan = buildPackPlan(holding, pick(holding, { businesses: ["Reco HQ", "North Gym"] }), ctx({ projectsOf: (b) => (b === "Reco HQ" ? ["p-reco"] : null) }));
+    const plan = buildPackPlan(holding, pick(holding, { businesses: ["Rillbrook", "North Gym"] }), ctx({ projectsOf: (b) => (b === "Rillbrook" ? ["p-rillbrook"] : null) }));
     const { deps } = fakeDeps();
     const a = await applyPackPlan(plan, { workspaceId: "ws-h", me: "u-me" }, deps);
-    const reco = a.projects.find((p) => p.name === "Reco HQ")!;
+    const rillbrook = a.projects.find((p) => p.name === "Rillbrook")!;
     expect(a.portfolios.map((pf) => [pf.name, pf.workspaceId, pf.projectIds])).toEqual([
-      ["Reco HQ", null, [reco.id, "p-reco"]],
+      ["Rillbrook", null, [rillbrook.id, "p-rillbrook"]],
       ["North Gym", "ws-h", [a.projects.find((p) => p.name === "North Gym")!.id]],
     ]);
   });

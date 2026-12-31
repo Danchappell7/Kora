@@ -215,7 +215,7 @@ describe("whose CRM it's going into", () => {
     expect(await screen.findByText(/^second@us\.test is in Foundrise's CRM\./)).toBeInTheDocument();
   });
   it("another workspace's CRM doesn't take it for its own: nothing opens over it, and connecting one there leaves the trip alone", async () => {
-    const other = makeTestCrm({ workspaceId: "ws-reco" }), asked = vi.spyOn(other.backend, "mailAccounts").mockResolvedValue([NEW]); outside(other);
+    const other = makeTestCrm({ workspaceId: "ws-rillbrook" }), asked = vi.spyOn(other.backend, "mailAccounts").mockResolvedValue([NEW]); outside(other);
     setOff(Date.now(), [], "ws-foundrise"); const { unmount } = wrap(other, <NewMailbox />); await ready(other); fireEvent.focus(window); await pause();
     expect(asked).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).toBeNull(); unmount();
     const page = wrap(other, <ConnectMailbox />); await ready(other); expect(await screen.findByRole("heading", { name: "Bring your email into the CRM" })).toBeInTheDocument();
