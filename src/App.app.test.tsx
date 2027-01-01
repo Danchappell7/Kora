@@ -98,6 +98,29 @@ describe("Kanbo in the app", () => {
     expect(address()).toBe("/today");
   }, 30_000);
 
+  it("a notice about a comment opens its task there, and again when another one is pressed with the task still open", async () => {
+    await boot();
+    const marked = () => document.querySelector<HTMLElement>(".ktd-c[data-marked]")?.dataset.comment;
+    act(() => arrive("https://www.kanbo.co.uk/?task=t-1&comment=dc-2"));
+    await waitFor(() => expect(marked()).toBe("dc-2"), { timeout: 4000 }); await beat(); expect(address()).toBe("/today?task=t-1&comment=dc-2");
+    act(() => arrive("https://www.kanbo.co.uk/?task=t-1&comment=dc-4"));
+    await waitFor(() => expect(marked()).toBe("dc-4")); await waitFor(() => expect(address()).toBe("/today?task=t-1&comment=dc-4"));
+    await back(); await waitFor(() => expect(screen.queryByRole("dialog", { name: /Finalise Q3 launch/ })).toBeNull()); expect(address()).toBe("/today");
+  }, 30_000);
+
+  it("Today, My tasks, the Inbox and a project's list can be pulled down; a page that isn't a list can't, nor anything with a task open over it", async () => {
+    await boot();
+    const arrow = () => !!document.querySelector(".kpull:not([data-gone])");
+    const pull = () => {
+      const on = screen.getByRole("main").querySelector("h1")!, finger = (type: string, y: number) => { const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: type === "touchend" ? [] : [{ identifier: 1, clientX: 150, clientY: y }] }); act(() => { on.dispatchEvent(e); }); };
+      finger("touchstart", 120); finger("touchmove", 180); const there = arrow(); finger("touchend", 180); return there;
+    };
+    const go = async (path: string) => { act(() => arrive(`https://www.kanbo.co.uk${path}`)); await beat(); return pull(); };
+    expect(pull()).toBe(true);
+    for (const [path, can] of [["/tasks", true], ["/inbox", true], ["/p/p-launch/list", true], ["/p/p-launch/board", false], ["/calendar", false], ["/projects", false]] as const) expect([path, await go(path)]).toEqual([path, can]);
+    await go("/tasks"); act(() => arrive("https://www.kanbo.co.uk/?task=t-1")); await screen.findByRole("dialog", { name: /Finalise Q3 launch/ }); await beat(); expect(pull()).toBe(false);
+  }, 30_000);
+
   // (it's in Settings that somebody switches notifications on, and sends themselves one to try)
   it("a notice that's pressed is seen: Settings and an open menu make way for it", async () => {
     await boot();

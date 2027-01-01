@@ -358,6 +358,19 @@ describe("Back", () => {
     } finally { delete (window as { Capacitor?: unknown }).Capacitor; sessionStorage.clear(); }
   });
 
+  it("in the app its home, its lists and a record can be pulled down, and then everything on them is read again", async () => {
+    wide(375);
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    const finger = (type: string, y: number) => { const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: type === "touchend" ? [] : [{ identifier: 1, clientX: 150, clientY: y }] }); act(() => { screen.getByRole("main").querySelector("h1")!.dispatchEvent(e); }); };
+    const pull = (by: number) => { finger("touchstart", 120); finger("touchmove", 120 + by); const there = !!document.querySelector(".kpull:not([data-gone])"); finger("touchend", 0); return there; };
+    try {
+      await open("/crm"); (document.activeElement as HTMLElement | null)?.blur();
+      const boot = vi.spyOn(crm.backend, "boot"); expect(pull(200)).toBe(true); expect(boot).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText("Updated just now", undefined, { timeout: 3000 })).toHaveAttribute("role", "status");
+      for (const [to, can] of [[{ page: "object", slug: "deals" }, true], [{ page: "list", id: "l1" }, true], [{ page: "record", slug: "deals", id: "d1" }, true], [{ page: "tasks" }, false]] as const) { act(() => go(to)); await beat(); expect([to.page, pull(60)]).toEqual([to.page, can]); }
+    } finally { delete (window as { Capacitor?: unknown }).Capacitor; sessionStorage.clear(); }
+  });
+
   it.each([false, true])("in the app the menu, the search and the keys lead to Ask Kanbo only where AI works (%s)", async (ai) => {
     wide(375);
     (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };

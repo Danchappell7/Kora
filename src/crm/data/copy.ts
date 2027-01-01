@@ -43,6 +43,9 @@ const show = (at: number | null) => { if (at === shownFrom) return; shownFrom = 
 export const copyShown = (): number | null => shownFrom;
 export const onCopyShown = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
 let turn: () => void = () => {};
+let old: () => boolean = () => false;
+/** Is any of what's on the screen from here, and its real answer still to come? (Also on a slow line, where the page says nothing about it.) */
+export const copyUp = (): boolean => old();
 /** Another page: how old the last one's notes and emails were doesn't count any more. */
 export const copyPageTurned = (): void => turn();
 
@@ -228,7 +231,7 @@ export function withCopy(raw: CrmBackend, who: string, shelf: Shelf, still: () =
       });
     },
     subscribe: (ws: Id, cb: (e: LiveEvent) => void, opts: { onReconnect?: () => void } = {}) => {
-      onReconnect = opts.onReconnect; turn = turned;
+      onReconnect = opts.onReconnect; turn = turned; old = () => stale.size > 0;
       const stop = (raw.subscribe as (w: Id, c: (e: LiveEvent) => void, o: object) => () => void)(ws, (e) => {
         if (e.type === "records") { copy.keepRows(e.upserted, recordTable); copy.dropRows(e.deleted); } else if (e.type === "entries") { copy.keepRows(e.upserted, entryTable); copy.dropRows(e.deleted); }
         cb(e);

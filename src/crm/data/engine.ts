@@ -18,6 +18,7 @@ import { isNative } from "../../lib/native";
 import { pushUndo, undoPlace } from "../../lib/undoStack";
 import type { Crm, CrmActions, EvalCtx, LoadState, OneChange, Src } from "../contracts";
 import { CrmError, newUuid, notInCopy, type Boot, type CrmBackend, type EntryPatch, type LiveEvent, type RecordPatch } from "./backend";
+import { copyUp } from "./copy";
 import { Layer } from "./layer";
 import { fromBoth, holdsSeveral, onto } from "./several";
 
@@ -348,42 +349,53 @@ export class CrmEngine {
 
   /** Read everything on screen again: after a dropped connection, or a long time in another tab. What's there stays until
    *  the new answers arrive, and changes still being saved stay on top. */
-  resync(): void {
-    if (this._status.state !== "ready") { void this.reloadModel(); return; }
-    void this.reloadModel();
+  resync(): void { void this.readAll(); }
+  /** …and when somebody asks for it, by pulling the page down. True: Kanbo has answered all of it. */
+  async refresh(): Promise<boolean> {
+    const ok = await this.readAll();
+    return ok && !copyUp();
+  }
+  private async readAll(): Promise<boolean> {
+    if (this._status.state !== "ready") return this.reloadModel();
+    const going: Promise<unknown>[] = [], model = this.reloadModel();
     this.absent.clear(); this.asked.clear(); this.traced.clear();
     if (this.noAnswer.size) this.lookUpAgain();
     // (one that's still loading may have read its first pages before the gap: it goes again when it's done)
-    for (const t of this.tables.values()) if (t.loading || t.state !== "loading") void this.loadTable(t, true);
+    for (const t of this.tables.values()) if (t.loading || t.state !== "loading") going.push(this.loadTable(t, true));
     for (const h of [...this.histories.values()]) this.loadHistory(h.attr);
     if (this.tasks) this.loadTasks();
     if (this.listsLoaded) this.loadLists();
     // the lists a record is in: those on screen now, the rest when they're next looked at
     for (const id of [...this.entriesAsked.keys()]) { this.entriesAsked.delete(id); if (this.keys.has(`er:${id}`)) this.wantEntriesOf(id); }
     this.lookAgain();
-    for (const s of this.sides.values()) { s.at = 0; if (s.subs.size) this.runSide(s); }
+    for (const s of this.sides.values()) { s.at = 0; if (s.subs.size) going.push(this.runSide(s)); }
+    await Promise.all(going);
+    return model;
   }
   /** Records seen on their own or through links, whose object isn't loaded as a table: the ones on screen are read again. */
   private lookAgain(): void { void this.fetchRecords([...this.recSnaps.keys()].map((id) => this.real(id)).filter((id) => !isTemp(id) && this.keys.has(`r:${id}`))); }
 
   /* ============================== the model ============================== */
-  async reloadModel(): Promise<void> {
-    if (this.stopped) return; // they've moved to another workspace: this one is over
+  /** True: there was an answer. */
+  async reloadModel(): Promise<boolean> {
+    if (this.stopped) return false; // they've moved to another workspace: this one is over
     const seq = ++this.modelSeq;
     if (this._status.state === "error") { this._status = { state: "loading" }; this.emit("status"); }
     try {
       const boot = await this.raw.boot(this.workspaceId);
-      if (seq !== this.modelSeq || this.stopped) return;
+      if (seq !== this.modelSeq || this.stopped) return true;
       // (a workflow somebody saved while this was being read is here already)
       const flows = new Map(this.boot?.workflows.map((w) => [w.id, w]));
       this.setBoot({ ...boot, workflows: boot.workflows.map((w) => { const h = flows.get(w.id); return h && h.updatedAt > w.updatedAt ? h : w; }) });
+      return true;
     } catch (e) {
       const error = toCrmError(e);
-      if (seq !== this.modelSeq || this.stopped || (this.boot && error.code !== "CRM_FORBIDDEN")) return; // what's on screen still stands
+      if (seq !== this.modelSeq || this.stopped || (this.boot && error.code !== "CRM_FORBIDDEN")) return false; // what's on screen still stands
       const lost = !!this.boot;
       this._status = { state: "error", error };
       this.emit("status");
       if (lost) this.forgetAll();
+      return false;
     }
   }
   /** Taken out of the workspace, or made a guest, while it was open: nothing of it stays. */
@@ -990,14 +1002,14 @@ export class CrmEngine {
     this.emitSide(s);
   }
   /** `strict`: what's there stays only if the answer still has it (somebody has lost something, and it may be this) */
-  private runSide(s: Side, strict = false): void {
+  private runSide(s: Side, strict = false): Promise<void> {
     const seq = ++s.seq;
     if (s.timer) { clearTimeout(s.timer); s.timer = null; }
     s.busy = true;
     if (!s.has && s.snap.state === "error") { s.snap = { data: undefined, state: "loading", error: null }; this.emitSide(s); }
     let p: Promise<unknown>;
     try { p = s.load(this.backend); } catch (e) { p = Promise.reject(e); }
-    p.then((data) => {
+    return p.then((data) => {
       if (seq !== s.seq) return;
       s.busy = false; s.at = Date.now(); s.error = null;
       const still = s.has && same(s.data, data);

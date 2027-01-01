@@ -359,7 +359,8 @@ it("with the real store: opens without a signal, and what changed meanwhile come
   expect(engine.rows(`o:${one.objectId}`).state).toBe("ready"); expect(engine.peek(one.id)?.values[about.id]).toBe(one.values[about.id]);
   engine.want(["00000000-0000-4000-8000-000000000000"]); await later(1);
   expect(engine.recordState("00000000-0000-4000-8000-000000000000")).toMatchObject({ state: "error" });
-  line(true); await later(50);
+  const pulled = async () => { const going = engine.refresh(); await later(50); return going; }; expect(await pulled()).toBe(false);   // (what the phone has is no answer)
+  line(true); await later(50); expect(await pulled()).toBe(true);
   expect(engine.peek(one.id)?.values[about.id]).toBe("Written while the phone was away"); expect(copyShown()).toBeNull(); expect(say).toEqual([]);
   off();
 });

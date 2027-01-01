@@ -99,7 +99,7 @@ describe("what goes out", () => {
     expect(r.headers).toEqual({ "apns-topic": "app.example", "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(NOW / 1000 + 600), "apns-collapse-id": "task-t-1" });
     expect(JSON.parse(r.body)).toEqual({
       aps: { alert: { title: "Ana Lima commented", body: "Write the brief" }, badge: 3, sound: "default", "thread-id": "task-t-1", category: "talk" },
-      url: "/?task=t-1", user: U, kind: "comment", task: "t-1", comment: "c-9",
+      url: "/?task=t-1&comment=c-9", user: U, kind: "comment", task: "t-1", comment: "c-9",
     });
     expect(apnsRequest(phone({ handle_env: "sandbox" }), U, talk, "x").url).toContain("https://api.sandbox.push.apple.com/");
     // a task that's due may come through a Focus; nothing else may
@@ -114,7 +114,7 @@ describe("what goes out", () => {
     expect(r.url).toBe("https://fcm.googleapis.com/v1/projects/kanbo-app/messages:send");
     expect(m).toEqual({
       fid: "fid-1234567890", android: { priority: "HIGH", ttl: "600s" },
-      data: { title: "Ana Lima commented", body: "Write the brief", url: "/?task=t-1", user: U, kind: "comment", task: "t-1", comment: "c-9", tag: "task-t-1", pile: "task-t-1", channel: "tasks", count: "3", buttons: "talk" },
+      data: { title: "Ana Lima commented", body: "Write the brief", url: "/?task=t-1&comment=c-9", user: U, kind: "comment", task: "t-1", comment: "c-9", tag: "task-t-1", pile: "task-t-1", channel: "tasks", count: "3", buttons: "talk" },
     });
     expect(Object.values(m.data).every((v) => typeof v === "string")).toBe(true);   // (Google takes nothing else there)
     expect(JSON.parse(fcmRequest(droid({ handle_kind: "fcm" }), U, talk, "k").body).message).toMatchObject({ token: "fid-1234567890" });

@@ -27,7 +27,7 @@ describe("two people in one sequence", () => {
   const now = (t: TestCrm, s: Sequence) => t.backend.bootSync(t.workspaceId).sequences.find((x) => x.id === s.id)!;
   /** a teammate saves straight to the database: nothing tells this page */
   const teammate = async (t: TestCrm, s: Sequence, p: Partial<Sequence>) => {
-    const read = vi.spyOn(t.engine(), "reloadModel").mockResolvedValue(undefined);
+    const read = vi.spyOn(t.engine(), "reloadModel").mockResolvedValue(true);
     await t.backend.saveSequence({ id: s.id, ...p });
     await act(async () => { await new Promise((r) => { setTimeout(r, 300); }); });
     read.mockRestore();

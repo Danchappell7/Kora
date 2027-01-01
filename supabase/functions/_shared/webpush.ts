@@ -343,11 +343,15 @@ export function encodePushMessage(m: PushMessage): Uint8Array {
   return out;
 }
 
+/** Where a notice about a task opens: at the comment it's about, when it's about one. */
+export const taskPage = (taskId: string, commentId?: string | null): string =>
+  `/?task=${encodeURIComponent(taskId)}${commentId ? `&comment=${encodeURIComponent(commentId)}` : ""}`;
+
 /** assigned / mention / comment: who did it, on which task, a link to it. */
 export function taskEventPush(kind: "assigned" | "mention" | "comment", actorName: string, taskTitle: string, taskId: string, commentId?: string | null): PushMessage {
   const who = oneLine(actorName, 60) || "Someone";
   const title = kind === "assigned" ? `${who} assigned you a task` : kind === "mention" ? `${who} mentioned you` : `${who} commented`;
-  return { title, body: oneLine(taskTitle, 200) || "A task", url: `/?task=${encodeURIComponent(taskId)}`, tag: `task-${taskId}`, kind,
+  return { title, body: oneLine(taskTitle, 200) || "A task", url: taskPage(taskId, commentId), tag: `task-${taskId}`, kind,
     task: taskId, ...(commentId ? { comment: commentId } : {}), buttons: kind === "assigned" ? "given" : "talk" };
 }
 

@@ -205,6 +205,16 @@ if (signin) {
   sh("am", "start", "-a", "android.intent.action.VIEW", "-d", `https://www.kanbo.co.uk/?claim=${"I".repeat(43)}`, "-n", `${id}/.MainActivity`); await nap(3000);
   say("an invitation opened  ->  " + await until(/over it: Join Rillbrook/)); await nap(800); photo("in-25-asks");
   await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
+  // a notice about one comment among many: pressed, its task opens there, and it's marked for a moment (lib/atComment.ts)
+  const one = () => ask(`(() => { const x = [...document.querySelectorAll(".ktd-c")].find((e) => e.innerText.includes("This is the one")), r = x?.getBoundingClientRect(), b = x?.closest(".ktd-body")?.getBoundingClientRect();
+    return !x ? "THE COMMENT ISN'T THERE" : (r.top >= b.top && r.bottom <= b.bottom ? "in view" : "NOT IN VIEW") + (x.dataset.marked === undefined ? ", not marked" : ", marked") + ", of " + document.querySelectorAll(".ktd-c").length; })()`);
+  sh("input", "keyevent", "3"); await nap(1500); await clean(); await comes("comment"); await shade("in-26-list", "Leo Grant commented");
+  if (await press("Leo Grant commented")) { let now = ""; for (let i = 0; i < 30 && !/view/.test(now); i++) { now = String(await one()); await nap(300); } say(`a notice about a comment  ->  ${now}  ->  ${front() ? await see() : "KANBO DIDN'T OPEN"}`); photo("in-26-comment"); await nap(5000); say(`a moment later  ->  ${await one()}`); await back(); }
+  // a page pulled down from its top is read again (lib/pullToRefresh.ts): the service tells nobody of this task by itself
+  const electrician = () => ask(`(document.body.innerText.includes("Ring the electrician") ? "there" : "not there") + (document.querySelector(".kpull") ? ", the arrow is out" : "")`);
+  await tap("My tasks", 2500); await fetch("http://localhost:9977/given?title=Ring%20the%20electrician"); await nap(2500); say(`a task from a colleague, before the page is pulled down  ->  ${await electrician()}`);
+  const slowly = spawn("adb", ["shell", "input", "swipe", "540", "800", "540", "1500", "2500"], { stdio: "ignore" }); await nap(2000); photo("in-27-pulled"); say(`on the way down  ->  ${await electrician()}`); await new Promise((r) => { if (slowly.exitCode !== null) r(); else slowly.on("exit", r); });
+  await nap(4000); say(`let go  ->  ${await electrician()}  ->  ${await see()}`); photo("in-27-after");
   process.exit(0);
 }
 

@@ -15,7 +15,7 @@
 //     an Ask in it for the people it names (notify { kind: "status_update" }).
 // Everything user-written is escaped; titles are one line and capped.
 // ============================================================
-import type { PushMessage } from "./webpush.ts";
+import { taskPage, type PushMessage } from "./webpush.ts";
 import { esc, oneLine, renderEmail } from "./email.ts";
 import { crmList, type CrmNotice } from "./notifyCrm.ts";
 
@@ -137,6 +137,9 @@ export function peopleList(names: string[]): string {
   return shown.length <= 3 ? listJoin(shown) : `${shown.slice(0, 2).join(", ")} and ${shown.length - 2} others`;
 }
 
+/** The comment a notice's own address is about, if it's about one. */
+const commentIn = (url: unknown): string | null => (typeof url === "string" ? /[?&]comment=([\w-]+)/.exec(url)?.[1] ?? null : null);
+
 const KIND_ORDER = ["mention", "approval", "assigned", "comment", "kudos"];
 const KIND_NOUN: Record<string, [string, string]> = {
   mention: ["mention", "mentions"], approval: ["approval update", "approval updates"], assigned: ["assignment", "assignments"],
@@ -170,7 +173,9 @@ export function composeBundle(rows: readonly ComposeRow[], appUrl: string): Comp
   ].filter(Boolean).join(" · ");
   // (a project's notices have no task: they open where their own said, e.g. its Updates tab)
   const own = (sorted[sorted.length - 1]?.payload ?? {}) as Partial<NoticePayload>;
-  const path = taskId ? `/?task=${encodeURIComponent(taskId)}` : typeof own.url === "string" && own.url.startsWith("/") ? own.url : "/inbox";
+  // (at the first one that mentions them, else at the first comment: the later ones are under it)
+  const first = sorted.find((r) => r.kind === "mention") ?? sorted.find((r) => r.kind === "comment");
+  const path = taskId ? taskPage(taskId, commentIn((first?.payload as Partial<NoticePayload> | null)?.url)) : typeof own.url === "string" && own.url.startsWith("/") ? own.url : "/inbox";
   const push: PushMessage = {
     title: headline,
     body: [mentionLine, actors.length ? `From ${peopleList(actors)}` : ""].filter(Boolean).join(" · ") || taskTitle,
@@ -246,6 +251,8 @@ export interface DigestThread {
   lines: string[];
   mention: boolean;
   latest: string;
+  /** when the first mention of them was written, else the first comment: its link opens there (an Inbox item has the time of the comment it's about, to the microsecond) */
+  said?: string;
 }
 
 const DIGEST_ORDER = ["mention", "doc_mention", "approval", "assigned", "comment", "kudos", "update", "meeting", "integration"];
@@ -302,7 +309,9 @@ export function digestThreads(items: readonly DigestItem[]): DigestThread[] {
       else if (kind === "integration") lines.push(oneLine(xs[0].detail || "An integration needs you", 120));
       else lines.push(plural(xs.length, "update"));
     }
+    const said = [...list].reverse(), first = said.find((x) => x.kind === "mention") ?? said.find((x) => x.kind === "comment");
     out.push({
+      ...(first && list[0].task_id ? { said: first.created_at } : {}),
       taskId: list[0].task_id, title: oneLine(list[0].task_title, 140) || (list[0].kind === "integration" ? "Integrations" : list[0].kind === "meeting" ? "A meeting" : "A task"),
       lines, mention: list.some((x) => x.kind === "mention" || x.kind === "doc_mention"), latest: list[0].created_at,
     });
@@ -343,9 +352,9 @@ export function digestEmail(threads: readonly DigestThread[], due: readonly DueT
   if (!threads.length && !due.length && !ups.length && !crm.length) return null;
   const updates = threads.reduce((n, t) => n + t.lines.length, 0);
   const shown = threads.slice(0, 25);
-  const link = (taskId: string | null) => (appUrl ? `${appUrl}${taskId ? `/?task=${encodeURIComponent(taskId)}` : "/inbox"}` : "");
+  const link = (taskId: string | null, said?: string) => (appUrl ? `${appUrl}${taskId ? taskPage(taskId, said) : "/inbox"}` : "");
   const threadHtml = shown.map((t) => {
-    const href = link(t.taskId);
+    const href = link(t.taskId, t.said);
     const head = href ? `<a href="${esc(href)}" style="color:#18181b;font-weight:600;text-decoration:none">${esc(t.title)}</a>` : `<strong>${esc(t.title)}</strong>`;
     return `<li style="margin:0 0 10px">${head}<br><span style="color:#52525b">${t.lines.map((l) => esc(l)).join(" · ")}</span></li>`;
   }).join("");

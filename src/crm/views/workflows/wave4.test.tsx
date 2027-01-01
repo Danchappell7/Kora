@@ -91,7 +91,7 @@ describe("running it on a big selection", () => {
 
 describe("two people in one workflow", () => {
   /** a teammate saves straight to the database: nothing tells this page */
-  const teammate = async (t: TestCrm, id: string, draft: WorkflowGraph) => { const look = vi.spyOn(t.engine(), "reloadModel").mockResolvedValue(undefined); await t.backend.saveWorkflow({ id, draft }); await act(async () => { await new Promise((r) => { setTimeout(r, 400); }); }); look.mockRestore(); };
+  const teammate = async (t: TestCrm, id: string, draft: WorkflowGraph) => { const look = vi.spyOn(t.engine(), "reloadModel").mockResolvedValue(true); await t.backend.saveWorkflow({ id, draft }); await act(async () => { await new Promise((r) => { setTimeout(r, 400); }); }); look.mockRestore(); };
   it("a save never goes over a teammate's: it asks", async () => {
     const t = makeTestCrm(), w = await t.backend.saveWorkflow({ name: "Greeter", draft: hello(t) });
     await open(t, `/crm/workflows/${w.id}`);

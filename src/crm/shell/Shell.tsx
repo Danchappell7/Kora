@@ -16,12 +16,13 @@ import { backCloses } from "../../lib/backSteps";
 import { inboxSeen, leaveCrmAt, toTop } from "../../lib/appBar";
 import { chunk, lazyComponent, prefetchWhenIdle } from "../../lib/lazyLoad";
 import { isNative } from "../../lib/native";
+import { usePullToRefresh } from "../../lib/pullToRefresh";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
 import type { Access } from "../access";
 import type { Crm, CrmRoute } from "../contracts";
 import { aiShown } from "../data/backend";
 import { copyPageTurned, copyShown, onCopyShown } from "../data/copy";
-import { useCrm, useRecordNames } from "../data/store";
+import { useCrm, useRecordNames, useRefresh } from "../data/store";
 import { Menu, Skeleton } from "../kit";
 import { CrmLink, crmPath, go, mayLeave, useCrmRoute } from "../router";
 import { calendarTrip, OFFER } from "../views/email/calendarTrip";
@@ -81,6 +82,8 @@ function useSignOut(): (() => void) | undefined {
   return useMemo(() => (out ? () => { if (mayLeave()) void out(); } : undefined), [out]);
 }
 
+const PULLS: ReadonlySet<CrmRoute["page"]> = new Set<CrmRoute["page"]>(["home", "object", "list", "record"]);
+
 function Frame({ onTight }: { onTight(on: boolean): void }) {
   const crm = useCrm();
   useFinishDeletes();
@@ -117,6 +120,10 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
   // (in the app: where its button in the bottom bar comes back to)
   const inApp = isNative();
   useEffect(() => { if (inApp) leaveCrmAt(crmPath(route)); }, [inApp, route]);
+
+  // (in the app: these pages, pulled down from their top, are read again)
+  const refresh = useRefresh();
+  usePullToRefresh(main, PULLS.has(route.page) ? refresh : null, useCallback((m) => toast(m, "info"), [toast]));
 
   useCelebrations(crm, route, overlays.celebrate);
   useShellKeys({ crm, overlays, route, leave, toast: (m) => toast(m, "info"), toggleSidebar: phone ? () => setDrawer((d) => !d) : toggleSidebar });

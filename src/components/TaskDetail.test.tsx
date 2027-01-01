@@ -1028,3 +1028,55 @@ describe("TaskDetail — comments without a connection", () => {
     expect(props.onPatch).toHaveBeenLastCalledWith("t1", { comments: 1 });
   });
 });
+
+describe("TaskDetail — opened for one comment", () => {
+  const spies: { mockRestore: () => void }[] = [];
+  const spy = <T extends { mockRestore: () => void }>(x: T): T => { spies.push(x); return x; };
+  afterEach(() => { vi.useRealTimers(); spies.splice(0).forEach((x) => x.mockRestore()); });
+  const said = (n: number): Comment => ({ id: `c-${n}`, taskId: "t1", authorId: "u2", authorName: "Maya Lin", body: `Point ${n}`, createdAt: `2026-12-31T10:0${n}:00.000Z` });
+  const marked = () => Array.from(document.querySelectorAll<HTMLElement>(".ktd-c[data-marked]")).map((x) => x.dataset.comment);
+  const body = () => document.querySelector<HTMLElement>(".ktd-body")!;
+  /** Each comment is 100 high, one under the other, 1000 down a panel that shows 600. */
+  const laidOut = () => {
+    spy(vi.spyOn(HTMLElement.prototype, "clientHeight", "get")).mockReturnValue(600);
+    spy(vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")).mockImplementation(function (this: HTMLElement) {
+      const i = this.dataset.comment ? Array.from(document.querySelectorAll("[data-comment]")).indexOf(this) : -1;
+      return (i < 0 ? { top: 0, height: 600 } : { top: 1000 + i * 100 - body().scrollTop, height: 100 }) as DOMRect;
+    });
+  };
+
+  it("it's in the middle of the panel and marked, a screen reader begins there, and the mark goes", async () => {
+    laidOut(); spy(vi.spyOn(store, "listComments")).mockResolvedValue([1, 2, 3].map(said)); vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    const onAtComment = vi.fn(); await setup({ atComment: { comment: "c-2", n: 1 }, onAtComment });
+    expect(marked()).toEqual(["c-2"]); expect(body().scrollTop).toBe(1100 - 250); expect(onAtComment.mock.calls).toEqual([["c-2"]]);
+    expect((document.activeElement as HTMLElement).dataset.comment).toBe("c-2");
+    act(() => { vi.advanceTimersByTime(3100); }); expect(marked()).toEqual([]);
+  });
+  it("found by the time it was written, as the Inbox asks for it", async () => {
+    spy(vi.spyOn(store, "listComments")).mockResolvedValue([1, 2, 3].map(said));
+    const onAtComment = vi.fn(); await setup({ atComment: { comment: "2026-12-31T10:03:00+00:00", n: 1 }, onAtComment });
+    expect(marked()).toEqual(["c-3"]); expect(onAtComment).toHaveBeenCalledWith("c-3");
+  });
+  it("one that's gone: the task, and nothing else said", async () => {
+    laidOut(); spy(vi.spyOn(store, "listComments")).mockResolvedValue([said(1)]);
+    const onAtComment = vi.fn(); await setup({ atComment: { comment: "c-9", n: 1 }, onAtComment }, { toasts: true });
+    expect([marked(), body().scrollTop, onAtComment.mock.calls.length]).toEqual([[], 0, 0]); expect(screen.getByText("Point 1")).toBeInTheDocument();
+    expect(document.querySelector(".ktoast")).toBeNull(); expect(screen.queryByText(/comment.*(gone|exist|deleted)/i)).toBeNull();
+  });
+  it("pressed again with the task open already: the thread is read again, and it goes there again; typing isn't interrupted", async () => {
+    laidOut(); const list = spy(vi.spyOn(store, "listComments")).mockResolvedValue([said(1)]);
+    const { rerenderWith } = await setup(); expect([marked(), list.mock.calls.length]).toEqual([[], 1]);
+    const box = screen.getByLabelText("Add a comment"); act(() => box.focus());
+    list.mockResolvedValue([said(1), said(2)]);                  // (the phone slept as it came)
+    await rerenderWith({ atComment: { comment: "c-2", n: 1 } });
+    expect(list).toHaveBeenCalledTimes(2); expect(marked()).toEqual(["c-2"]); expect(body().scrollTop).toBe(850); expect(document.activeElement).toBe(box);
+    body().scrollTop = 0; await rerenderWith({ atComment: { comment: "c-2", n: 1 } }); expect(body().scrollTop).toBe(0);   // (only when it's asked for)
+    await rerenderWith({ atComment: { comment: "c-2", n: 2 } }); expect(body().scrollTop).toBe(850);
+  });
+  it("docked beside a list, the list keeps the keyboard", async () => {
+    spy(vi.spyOn(store, "listComments")).mockResolvedValue([said(1)]);
+    const list = document.createElement("button"); document.body.append(list); list.focus();
+    await setup({ docked: true, atComment: { comment: "c-1", n: 1 } });
+    expect(marked()).toEqual(["c-1"]); expect(document.activeElement).toBe(list); list.remove();
+  });
+});
