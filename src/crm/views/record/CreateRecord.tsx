@@ -9,7 +9,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Attribute, CrmRecord, Id, NameValue, RecordForm, Value, Values } from "../../../../supabase/functions/_shared/crm/types";
 import { domainOf, workDomain } from "../../../../supabase/functions/_shared/crm/sync";
 import { isEmpty, personName } from "../../../../supabase/functions/_shared/crm/values";
-import { Button, EmptyState, Icon, Sheet, Toggle } from "../../../components/primitives";
+import { Button, EmptyState, Icon, IconButton, Sheet, Toggle } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { CrmError, newUuid } from "../../data/backend";
 import { useCrm } from "../../data/store";
@@ -22,7 +22,7 @@ import { FormField } from "./FormField";
 import { planOf } from "../settings/formModel";
 import { isNameAttr } from "./pageConfig";
 
-export interface CreateRecordProps { objectId?: Id; values?: Values; listId?: Id; entryValues?: Values; onClose(): void; onCreated?(r: CrmRecord): void }
+export interface CreateRecordProps { objectId?: Id; values?: Values; listId?: Id; entryValues?: Values; onClose(): void; onCreated?(r: CrmRecord): void; /** filled in from a business card: what of it is left over (ScanCard.tsx) */ card?: string[] }
 
 const LAST = "kanbo-crm-last-object";
 const listOf = (v: Value | null | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []);
@@ -69,7 +69,7 @@ export function startValues(attrs: Attribute[], preset: Values, me: Id): Values 
   return { ...out, ...preset };
 }
 
-export function CreateRecord({ objectId, values: preset = {}, listId, entryValues, onClose, onCreated }: CreateRecordProps): JSX.Element | null {
+export function CreateRecord({ objectId, values: preset = {}, listId, entryValues, onClose, onCreated, card }: CreateRecordProps): JSX.Element | null {
   const crm = useCrm();
   const toast = useToast();
   const confirm = useConfirm();
@@ -99,7 +99,7 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
   const [choosing, setChoosing] = useState(false);
   const chooser = useRef<HTMLButtonElement>(null);
   const [likely, setLikely] = useState<{ key: string; list: Likely[] }>({ key: "", list: [] });
-  const touched = useRef(false);
+  const touched = useRef(!!card);
   const form = useRef<HTMLFormElement>(null);
   const { first, rest } = useMemo(() => {
     if (!object?.form) return formFields(object?.slug ?? "", attrs, preset);
@@ -238,17 +238,17 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
   const one = object.singular.toLowerCase();
   const field = (a: Attribute, i: number) => (
     <Fragment key={`${round}:${a.id}`}>
-      <FormField attr={a} value={values[a.id] ?? null} error={errors[a.id]} autoFocus={i === 0} onChange={(v) => set(a, v)} />
+      <FormField attr={a} value={values[a.id] ?? null} error={errors[a.id]} autoFocus={i === 0 && !card} onChange={(v) => set(a, v)} />
       {a === mailAttr && joins && (joins.record
         ? <p className="kcr-joins" role="status"><span>Goes with</span><span className="kcr-inert" {...{ inert: "" }}><RecordChip id={joins.record.id} record={joins.record} /></span><span>unless you choose another company.</span></p>
         : crm.settings.createCompanies && <p className="kcr-joins" role="status">A company for {joins.domain} is added with it, unless you choose one.</p>)}
     </Fragment>
   );
   return (
-    <Sheet open onClose={() => void close()} label={`New ${one}`} title={`New ${one}`} width={520} footer={
+    <Sheet open onClose={() => void close()} label={card ? "Check the details" : `New ${one}`} title={card ? "Check the details" : `New ${one}`} width={520} footer={
       <>
-        {!stuck && <Toggle checked={another} onChange={setAnother} label="Make another" />}<span className="kcr-grow" />
-        <Button variant="ghost" onClick={() => void close()}>{stuck ? "Leave it" : "Cancel"}</Button><Button variant="primary" loading={busy} kbd={MOD_ENTER} onClick={() => void submit()}>{stuck ? "Try again" : `Add ${one}`}</Button>
+        {!stuck && !card && <Toggle checked={another} onChange={setAnother} label="Make another" />}<span className="kcr-grow" />
+        <Button variant="ghost" onClick={() => void close()}>{stuck ? "Leave it" : "Cancel"}</Button><Button variant="primary" loading={busy} kbd={MOD_ENTER} onClick={() => void submit()}>{stuck ? "Try again" : card ? "Save" : `Add ${one}`}</Button>
       </>}>
       <form ref={form} className="kcr-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}
         // ⌘Enter lets the field being typed in save itself first, then submits
@@ -260,6 +260,7 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
           </div>
         )}
         {listId && !stuck && <p className="kcr-quiet">It goes straight into {list?.name ?? "the list"}.</p>}
+        {card && !stuck && <p className="kcr-quiet">Read from the card. Nothing is saved until you tap Save.</p>}
         {failure && <p className="kcr-alert kcr-alert-top" role="alert"><Icon name="alert" size={14} sw={1.9} /><span>{failure.text}</span>{failure.recordId && <RecordChip id={failure.recordId} />}</p>}
         {!stuck && first.map(field)}
         {!stuck && likely.key === key && likely.list.length > 0 && (
@@ -273,6 +274,7 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
         {listId && own.first.length + (all ? own.rest.length : 0) > 0 && (
           <fieldset className="kcr-ownlist"><legend className="kcr-h">In {list?.name ?? "the list"}</legend>{[...own.first, ...(all ? own.rest : [])].map((a) => field(a, 1))}</fieldset>
         )}
+        {card && card.length > 0 && !stuck && <OnCard lines={card} />}
         {later.length > 0 && !all && !stuck && <button type="button" className="kcr-textbtn" onClick={showAll}>Show {plural(later.length, "more detail")}</button>}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
@@ -280,3 +282,14 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
   );
 }
 export default CreateRecord;
+
+/** What the card says and nobody could place: theirs to copy into where it belongs. */
+function OnCard({ lines }: { lines: string[] }) {
+  const toast = useToast();
+  const copy = (line: string) => navigator.clipboard.writeText(line).then(() => toast.success("Copied"), () => toast.error("That couldn't be copied."));
+  return (
+    <section className="kcr-oncard" aria-labelledby="kcr-oncard"><h3 className="kcr-h" id="kcr-oncard">Also on the card</h3>
+      <ul>{lines.map((l) => <li key={l}><span>{l}</span><IconButton icon="copy" size="sm" label={`Copy ${l}`} onClick={() => void copy(l)} /></li>)}</ul>
+    </section>
+  );
+}

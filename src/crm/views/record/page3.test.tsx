@@ -646,7 +646,7 @@ describe("ringing somebody from their page", () => {
     const call = await screen.findByRole("link", { name: "Call +44 7700 900123" });
     expect(call.getAttribute("href")).toBe("tel:+447700900123"); expect(call.textContent).toBe("Call");
     expect(call.parentElement!.querySelectorAll(".kbtn").length).toBe(3);               // it's one of the three, not a fourth that wraps
-    expect(await inMenu()).toContain("Log a call");
+    const menu = await inMenu(); expect(menu).toContain("Log a call"); expect(menu).not.toContain("Add to phone contacts");   // (that's the phone app's)
     fireEvent.click(call);
     expect(rung).toEqual(["tel:+447700900123"]);
     expect(await screen.findByText(`Called ${r.name}?`)).toBeTruthy();

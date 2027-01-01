@@ -7,10 +7,12 @@ mkdir -p "$out"
 photo() { adb exec-out screencap -p > "$out/android-$1.png"; }
 go() { adb shell am start -W -a android.intent.action.VIEW -d "'$id://open/$1'" "$id" > /dev/null; }
 adb shell dumpsys package com.google.android.webview | grep -m1 versionName | tee "$out/webview.txt"
+# (what's in it that isn't Java: a library built for the old page size wouldn't start on a phone with the new one)
+unzip -l "$apk" | grep -E "\.so$" | tee "$out/libraries.txt"; [ -s "$out/libraries.txt" ] || echo "no libraries of its own" | tee "$out/libraries.txt"
 adb install -r "$apk"
 # first as a finger uses it, from nothing, as on the very first day
 adb logcat -c
-timeout 480 node "$here/touch-android.mjs" "$out" || echo "the touches stopped early"
+timeout 540 node "$here/touch-android.mjs" "$out" || echo "the touches stopped early"
 adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo" | head -400 > "$out/android-log-touch.txt"
 # then by its links
 adb logcat -c
@@ -34,6 +36,6 @@ adb shell dumpsys package com.android.chrome | grep -m1 versionName | sed 's/^ *
 adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
 adb logcat -c
 adb install -r "$in"
-timeout 840 node "$here/touch-android.mjs" "$out" signin || echo "signing in stopped early"
+timeout 960 node "$here/touch-android.mjs" "$out" signin || echo "signing in stopped early"
 adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo|CustomTabs|AuthTab" | head -300 > "$out/android-log-signin.txt"
 kill $service; rm -f "$out/away"; adb shell cmd connectivity airplane-mode disable; cat "$out/android-signin-service.txt"

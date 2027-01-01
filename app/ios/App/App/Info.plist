@@ -36,7 +36,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>To take a photo or a video and add it to a task, a note or your profile.</string>
+	<string>To take photos and videos for your tasks, notes and profile, and to scan cards into your CRM, like the business card of somebody you’ve just met.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>For the sound when you record a video to add to a task or a note.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
@@ -58,11 +58,11 @@
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>magnifyingglass</string>
+			<string>person.text.rectangle</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>Search</string>
+			<string>Scan a card</string>
 			<key>UIApplicationShortcutItemType</key>
-			<string>/search</string>
+			<string>/crm?scan=1</string>
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
@@ -71,6 +71,14 @@
 			<string>Inbox</string>
 			<key>UIApplicationShortcutItemType</key>
 			<string>/inbox</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>magnifyingglass</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Search</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>/search</string>
 		</dict>
 	</array>
 	<key>UILaunchStoryboardName</key>

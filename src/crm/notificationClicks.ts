@@ -1,6 +1,7 @@
 /* A notification clicked on this device while the CRM is the open page: the service worker asks the page to go there
    (public/sw.js), and only loads the address afresh if nobody answers. Kanbo's own pages answer in lib/push.ts. */
 import { leaveForKanbo } from "./shell/leave";
+import { askToScan, isScanAddress } from "../lib/cards";
 import { isNative, onArrive } from "../lib/native";
 import { go, isCrmAddress, mayLeave, parseCrmPath } from "./router";
 
@@ -9,6 +10,7 @@ export interface Places { here: string | null; mine: readonly string[]; choose(i
 /** Go to a notification's address: Kanbo's pages in Kanbo; the CRM's here, in the workspace it's about (?ws=). */
 export function openNotice(path: string, places: Places): void {
   const url = new URL(path, window.location.origin);
+  if (isScanAddress(url)) { askToScan(); return; }   // (over whatever is open)
   if (!isCrmAddress(url.pathname)) { leaveForKanbo(path); return; }
   const ws = url.searchParams.get("ws");
   if (ws && ws !== places.here && places.mine.includes(ws)) {

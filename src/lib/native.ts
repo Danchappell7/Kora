@@ -15,6 +15,7 @@ import { closeMenus } from "./backCloses";
 import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
 import { hearEdgeSwipes } from "./edgeSwipe";
 import { publicPageOf } from "./publicPages";
+import { hearCalls } from "./rang";
 import { keepUnsent } from "./unsentKept";
 import { backFromAway, keepWhileAway } from "./whileAway";
 
@@ -244,6 +245,7 @@ export function startNative(): void {
   page.dataset.native = platform();
   backFromAway();
   keepWhileAway();
+  hearCalls();
   void keepUnsent(safe);
   rememberBlobs();
   guardWindows();

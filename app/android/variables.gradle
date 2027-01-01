@@ -11,6 +11,8 @@ ext {
     coreSplashScreenVersion = '1.2.0'
     androidxWorkVersion = '2.12.0'
     firebaseMessagingVersion = '26.0.3'
+    documentScannerVersion = '16.0.0'
+    textRecognitionVersion = '19.0.2'
     androidxWebkitVersion = '1.17.1'
     androidxWindowVersion = '1.5.1'
     junitVersion = '4.13.2'

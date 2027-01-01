@@ -1,0 +1,10 @@
+{ "width": 1575, "height": 900, "lines": [
+  {"text": "Harbour & Vale", "x": 98, "y": 89, "w": 572, "h": 90},
+  {"text": "Ivy Chen", "x": 101, "y": 387, "w": 282, "h": 64},
+  {"text": "Head of Buying", "x": 108, "y": 474, "w": 266, "h": 39},
+  {"text": "M 07700 900 123", "x": 105, "y": 618, "w": 282, "h": 32},
+  {"text": "12 Mill Lane", "x": 959, "y": 671, "w": 197, "h": 35},
+  {"text": "F 020 7946 0299", "x": 108, "y": 671, "w": 272, "h": 32},
+  {"text": "Falmouth TR11 3XA", "x": 961, "y": 721, "w": 323, "h": 37},
+  {"text": "ivy.chen@harbourandvale.example", "x": 101, "y": 728, "w": 570, "h": 37}
+] }

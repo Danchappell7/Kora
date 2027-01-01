@@ -4,6 +4,7 @@
 // What's on the page is asked through the web view's own debugging port, which only a test build has.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const out = process.argv[2], signin = process.argv[3] === "signin", id = "uk.co.kanbo.app", t0 = Date.now(), said = [];
 mkdirSync(out, { recursive: true });
@@ -106,6 +107,33 @@ const back = async () => { sh("input", "keyevent", "4"); await nap(1500); say(`B
 const swipe = async () => { sh("input", "swipe", "2", "1300", "760", "1300", "260"); await nap(1700); say(`swipe from the edge  ->  ${await see()}`); };
 const type = async (words) => { sh("input", "text", words.replaceAll(" ", "%s")); await nap(1200); say(`type "${words}"  ->  ${await see()}`); };
 
+/** Until the page says so, or it says what's there instead. */
+const until = async (re) => { let now = ""; for (let i = 0; i < 60; i++) { now = String(await see()); if (re.test(now)) return now; await nap(500); } return `NOT SEEN: ${re}  |  ${now}`; };
+/** A card in front of a camera nobody holds (src/debug, TryCard.java): its picture, or what a phone reads on it. */
+const lay = (file) => {
+  adb("push", fileURLToPath(new URL(`./${file}`, import.meta.url)), `/data/local/tmp/${file}`);
+  sh(`cat /data/local/tmp/${file} | run-as ${id} sh -c 'cat > cache/${file}'`); sh("am", "broadcast", "-n", `${id}/.TryCard`, "--es", "file", file);
+};
+/** The form a card has filled in. Google may not have brought this phone its reader: that's said, and the words are laid there instead of the picture. */
+async function scanned(name) {
+  let now = await until(/Check the details|couldn't read that card/);
+  if (!/Check the details/.test(now)) { say(`THE PHONE DIDN'T READ THE PICTURE (its reader comes through Google Play): on with the words  |  ${now}`); photo(`${name}-unread`); lay("card.json"); await tap("Try again", 2500); now = await until(/Check the details/); }
+  await nap(1500); photo(name);
+  return `${now}  |  ${await ask(`(() => { const d = [...document.querySelectorAll("[role=dialog]")].at(-1); return [...d.querySelectorAll("input,textarea")].map((x) => x.value).filter(Boolean).join(", ") + "  /  " + d.innerText.replace(/\\s+/g, " ").slice(0, 400); })()`)}`;
+}
+/** The CRM in somebody's hand, signed in and online: a card scanned and saved, the person rung, the call logged, and them among the phone's contacts. */
+async function hand() {
+  lay("card.png"); await tap("=Create"); photo("in-26-menu"); await tap("=Scan a card", 2500);
+  say(`a card  ->  ${await scanned("in-26-card")}`); await tap("=Save", 3500); photo("in-26-saved");
+  await tap("Open menu"); await tap("=People", 3000); say(`in the list: ${(await ask(`document.body.innerText.includes("Ivy Chen")`)) ? "yes" : "NO"}`); photo("in-26-people"); await tap("Ivy Chen", 3000); photo("in-27-person");
+  await tap("=Call", 3000); spot("Ivy"); say(`Call  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-27-dialler"); await nap(12_000);
+  sh("am", "start", "-n", `${id}/.MainActivity`); say(`back after that  ->  ${await until(/How did the call with Ivy go/)}`); await nap(1000); photo("in-27-asks");
+  await tap("=Left a voicemail"); await tap("Pricing for the"); await type("Spring prices"); photo("in-27-typed"); await tap("=Save", 2500); say(`and after it  ->  ${await see()}`); photo("in-27-logged");
+  await tap("=More"); await tap("=Add to phone contacts", 5000); spot("Ivy"); say(`into the phone's contacts  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-28-contact");
+  for (let i = 0; i < 4 && !front(); i++) { sh("input", "keyevent", "4"); await nap(1200); const no = spot("Discard") ?? spot("DISCARD"); if (no) { sh("input", "tap", ...no); await nap(1200); } }
+  await inFront(); await tap("Open menu"); await tap("Companies", 2500); await tap("Harbour & Vale", 2500);   // (where the next step begins)
+}
+
 sh("settings", "put", "secure", "show_ime_with_hard_keyboard", "1");
 // (the phone's own word about "too many notifications at once" would stand over Kanbo's, and fold it away)
 try { sh("settings", "put", "system", "notification_cooldown_enabled", "0"); } catch { /* an older phone has no such thing */ }
@@ -136,7 +164,7 @@ if (signin) {
   const crm = () => ask(`[document.querySelector(".kcs-offline")?.innerText.trim() || "no line", "Harbour & Vale", "Tom Okoro", "Discovery call"].map((t, i) => (!i ? t : document.body.innerText.includes(t) ? t : "no " + t)).join("  |  ")`);
   await tap("My tasks"); await add("Order the new sign"); say(`online  ->  ${await page()}`); photo("in-6-online");
   await tap("CRM", 4000); photo("in-6-crm"); await tap("Open menu"); await tap("Companies", 3000); await tap("Harbour & Vale", 3000); say(`the CRM, online  ->  ${await crm()}`); photo("in-6-crm-company"); await nap(7000);
-  sh("cmd", "connectivity", "airplane-mode", "enable"); writeFileSync(`${out}/away`, ""); await nap(3000); say(`flight mode  ->  ${await page()}`);
+  await hand(); sh("cmd", "connectivity", "airplane-mode", "enable"); writeFileSync(`${out}/away`, ""); await nap(3000); say(`flight mode  ->  ${await page()}`);
   sh("input", "keyevent", "3"); await nap(2000);   // (put away first, as people do: that's when it notes where they were)
   let t2 = Date.now(); await open(); say(`closed and opened, on the same company  ->  ${await heading(/^Harbour & Vale/)}  after ${((Date.now() - t2) / 1000).toFixed(1)} s`); await drawn(); say(`the CRM  ->  ${await crm()}`); photo("in-7-flight-company");
   await tap("Companies", 3000); say(`its companies  ->  ${await crm()}`); photo("in-7-flight-companies");
@@ -201,7 +229,6 @@ if (signin) {
   // …and in again, with Apple: its page in the phone's own window, and back
   await tap("Continue with Apple", 7000); photo("in-24-page"); sh("input", "tap", "540", "1300"); await nap(6000); say(`back from Apple's page, its window has gone: ${front()}  ->  ` + await heading(/Today|My tasks/)); photo("in-24-in");
   // an invitation that went to another address of hers, opened on this phone: she's asked, and joins with the account she's in
-  const until = async (re) => { let now = ""; for (let i = 0; i < 60; i++) { now = String(await see()); if (re.test(now)) return now; await nap(500); } return `NOT SEEN: ${re}  |  ${now}`; };
   sh("am", "start", "-a", "android.intent.action.VIEW", "-d", `https://www.kanbo.co.uk/?claim=${"I".repeat(43)}`, "-n", `${id}/.MainActivity`); await nap(3000);
   say("an invitation opened  ->  " + await until(/over it: Join Rillbrook/)); await nap(800); photo("in-25-asks");
   await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
@@ -253,6 +280,7 @@ await tap("My tasks"); say(`it is ${(await ask(`document.body.innerText.includes
 sh("am", "force-stop", id); await fromIcon("(?:Add a new|New) task", "19-icon"); await attach(); say(`the same with Kanbo closed  ->  ${await newTask()}`); await nap(1500); photo("19-icon-new");
 await fromIcon("(?:Open your )?Inbox", "20-icon"); await nap(1500); say(`the Inbox from the icon  ->  ${await see()}`); photo("20-icon-inbox");
 await fromIcon("Search(?: Kanbo)?", "21-icon"); await nap(2500); say(`the search from the icon  ->  ${await see()}`); photo("21-icon-search");
+lay("card.png"); await fromIcon("Scan a (?:business )?card", "22-icon"); say(`a card, from the icon  ->  ${await scanned("22-icon-card")}`);
 film.kill("SIGINT"); await nap(2500); try { sh("pkill", "-2", "screenrecord"); } catch { /* it had stopped */ } await nap(1500);
 try { adb("pull", "/sdcard/kanbo.mp4", `${out}/android-film.mp4`); } catch { say("no film"); }
 // and how long an ordinary start takes, now that the phone has settled and has run it before

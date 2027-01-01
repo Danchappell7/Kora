@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AREA_EVENT } from "../entryChunks";
+import { onScanAsked } from "../lib/cards";
 import { namedWorkspace } from "./access";
 import { onNotificationClick, openNotice } from "./notificationClicks";
 
@@ -28,6 +29,13 @@ describe("a notification clicked while the CRM is open", () => {
     window.removeEventListener(AREA_EVENT, crossed);
     expect(crossed).toHaveBeenCalledTimes(1);
     expect(at()).toBe("/today?task=t1");
+  });
+  it("“Scan a card” on the app's icon opens over the page that's there; on the website it's only an address", () => {
+    const scan = vi.fn(), stop = onScanAsked(scan); window.history.replaceState(null, "", "/crm/tasks");
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
+    openNotice("/crm?scan=1", places()); delete (window as { Capacitor?: unknown }).Capacitor;
+    expect([scan.mock.calls.length, at()]).toEqual([1, "/crm/tasks"]);
+    openNotice("/crm?scan=1", places()); stop(); expect([scan.mock.calls.length, at()]).toEqual([1, "/crm"]);
   });
   it("answers the service worker, so it doesn't load the page again, and never leaves this site", () => {
     const worker = new EventTarget(); const before = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");

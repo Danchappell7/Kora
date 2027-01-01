@@ -4,8 +4,10 @@
    the body of each tab.
    ============================================================ */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { addToContacts } from "../../../lib/cards";
 import { isNative, shareLink, siteOrigin } from "../../../lib/native";
-import type { Attribute, CrmFile, CrmObject, CrmRecord, Id, RecordPageConfig, Value } from "../../../../supabase/functions/_shared/crm/types";
+import { noteCall } from "../../../lib/rang";
+import type { Attribute, CrmFile, CrmObject, CrmRecord, Id, NameValue, RecordPageConfig, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { filterRows, forView, sortRows } from "../../../../supabase/functions/_shared/crm/filter";
 import { formatPhone } from "../../../../supabase/functions/_shared/crm/values";
 import { Button, Icon, IconButton, Tabs } from "../../../components/primitives";
@@ -133,17 +135,31 @@ export function RecordActions({ record, setup, room, onCustomise, onDeleted, ext
   const others = numbers.length ? can.filter((a) => a !== "call") : can, at = Math.min(logs ? can.indexOf("call") : room, room - 1);
   const shown: (PageAction | "ring")[] = numbers.length ? [...others.slice(0, at), "ring", ...others.slice(at, room - 1)] : can.slice(0, room);
   const under = can.filter((a) => !shown.includes(a));
-  const rung = () => { if (logs) toast.action(`Called ${clip(record.name) || "them"}?`, "Log the call", run.call, { key: "crm-rang", ms: 30_000 }); };
+  // in the app it's asked about when they're back, however long the call was (shell/FromPhone.tsx)
+  const rung = () => {
+    if (!logs) return;
+    if (isNative()) { const n = attrs.find((a) => a.type === "name"), v = n && (record.values[n.id] as NameValue | null | undefined); noteCall(crm.workspaceId, record.id, clip(v?.first || record.name) || "them"); return; }
+    toast.action(`Called ${clip(record.name) || "them"}?`, "Log the call", run.call, { key: "crm-rang", ms: 30_000 });
+  };
   const short: Partial<Record<PageAction, string>> = { compose: "Email", note: "Note", task: "Task", call: "Call", list: "List", sequence: "Sequence", workflow: "Workflow" };
   const copy = async () => {
     const url = siteOrigin() + crmPath({ page: "record", slug: object.slug, id: record.id });
     if (isNative() && await shareLink(record.name || object.singular, url)) return;
     try { await navigator.clipboard.writeText(url); toast.success("Link copied"); } catch { toast.error("Your browser didn't let us copy. Copy it from the address bar."); }
   };
+  /** Into the phone's own contacts: only what's here goes there, nothing comes back. */
+  const keep = async () => {
+    const all = (slug: string) => { const a = attrs.find((x) => x.slug === slug), v = a && record.values[a.id]; return (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []) as string[]; };
+    const named = attrs.find((a) => a.type === "name"), n = named && (record.values[named.id] as NameValue | null | undefined), firm = all("company")[0];
+    const at = firm ? crm.peek(firm) ?? (await crm.backend.recordsById([firm]).catch(() => []))[0] : undefined;
+    await addToContacts({ name: record.name, first: n?.first ?? "", last: n?.last ?? "", company: at?.name ?? "", job: all("job_title")[0] ?? "", phones: numbersOf(record, attrs), emails: all("email_addresses") })
+      .catch(() => toast.error("That didn't reach your phone's contacts. Try again."));
+  };
   const report = useReport();
   const items: MenuItem[] = [
     ...under.map((a) => ({ id: a, label: ACTION_INFO[a].label, icon: ACTION_INFO[a].icon, onSelect: run[a] })),
     { id: "copy", label: isNative() ? "Share link" : "Copy link", icon: isNative() ? "share" : "link", divider: under.length > 0, onSelect: () => void copy() },
+    ...(isNative() && object.slug === "people" ? [{ id: "contact", label: "Add to phone contacts", icon: "user", onSelect: () => void keep() }] : []),
     ...(report ? [{ id: "report", label: `Report ${object.singular.toLowerCase()}`, icon: "flag", onSelect: () => report("crm_record", record.id, { by: record.createdBy, text: record.name }) }] : []),
     ...(enrichable ? [{ id: "enrich", label: "Look up missing details", icon: "refresh", divider: true, onSelect: () => void enrich([record.id]) }] : []),
     ...(searchable ? [{ id: "research", label: "Research on the web", icon: "search", divider: !enrichable, onSelect: () => setSheet("research") }] : []),

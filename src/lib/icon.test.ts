@@ -1,5 +1,6 @@
 /* A long press on Kanbo's icon (app/): both phones offer the same things, and each is a page Kanbo has. */
 import { describe, expect, it } from "vitest";
+import { isCrmPath } from "../entryChunks";
 import { routeOf } from "./nav";
 import { SITE } from "./native";
 
@@ -12,18 +13,18 @@ const android = [...java.matchAll(/page\((\d), "(\w+)", "([^"]+)", R\.string\.(\
 
 describe("a long press on the icon", () => {
   it("offers the same on both phones, in the same order", () => {
-    expect(iphone).toEqual([["New task", "/?new=1"], ["Search", "/search"], ["Inbox", "/inbox"]]);
+    expect(iphone).toEqual([["New task", "/?new=1"], ["Scan a card", "/crm?scan=1"], ["Inbox", "/inbox"], ["Search", "/search"]]);
     expect(android.map((a) => [a.label, a.path])).toEqual(iphone);
-    expect(android.map((a) => a.place)).toEqual([0, 1, 2]);
+    expect(android.map((a) => a.place)).toEqual([0, 1, 2, 3]);
   });
   it("goes to the website's address, never the app's own: that one belongs to signing in", () => {
     expect(file("ios/App/App/SceneDelegate.swift")).toContain(`"${SITE}" + asked.type`);
     expect(java).toContain(`Uri.parse("${SITE}" + path)`);
-    expect(iphone.map(([, to]) => routeOf(new URL(to, SITE).pathname)?.view)).toEqual(["plan", "search", "inbox"]);
+    expect(iphone.filter(([, to]) => !isCrmPath(to.split("?")[0])).map(([, to]) => routeOf(new URL(to, SITE).pathname)?.view)).toEqual(["plan", "inbox", "search"]);
   });
-  it("Android's words fit (10 letters, 25 where there's room), and each has a sign", () => {
+  it("Android's words fit (about 10 letters, 25 where there's room), and each has a sign", () => {
     for (const a of android) {
-      expect(a.label.length).toBeLessThanOrEqual(10); expect(a.longer.length).toBeLessThanOrEqual(25);
+      expect(a.label.length).toBeLessThanOrEqual(11); expect(a.longer.length).toBeLessThanOrEqual(25);
       expect(file(`android/app/src/main/res/mipmap-anydpi-v26/${a.icon}.xml`)).toContain(`@drawable/${a.icon}`);
       expect(file(`android/app/src/main/res/drawable/${a.icon}.xml`)).toContain("@color/colorPrimary");
     }

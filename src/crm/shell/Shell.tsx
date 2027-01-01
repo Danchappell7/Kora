@@ -26,6 +26,7 @@ import { Menu, Skeleton } from "../kit";
 import { CrmLink, crmPath, go, mayLeave, useCrmRoute } from "../router";
 import { calendarTrip, OFFER } from "../views/email/calendarTrip";
 import { useFinishDeletes } from "../views/record/around";
+import { FromPhone } from "./FromPhone";
 import { Handed } from "./Handed";
 import { useShellKeys } from "./keys";
 import { leaveForKanbo } from "./leave";
@@ -156,6 +157,7 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
       </div>
       {phone && drawer && <Drawer onClose={() => setDrawer(false)} />}
       <Handed />
+      {inApp && <FromPhone />}
       <MailboxFound />
       <CalendarToo />
     </div>

@@ -150,6 +150,10 @@ export interface Overlays {
   newTask(q?: { recordIds?: Id[]; title?: string }): void;
   newNote(q?: { recordId?: Id; /** and about these too */ linkedIds?: Id[]; interactionId?: Id; title?: string }): void;
   logCall(q?: { recordIds?: Id[] }): void;
+  /** in the phone app: back from ringing somebody, how did it go? */
+  askAboutCall(q: { recordId: Id; name: string; at: number; minutes: number }): void;
+  /** in the phone app: a business card, read by the phone, into the form for a new person */
+  scanCard(): void;
   /** the log form for a call, a meeting, something else or one of the workspace's own kinds; `edit` changes one already logged */
   logActivity(q?: { recordIds?: Id[]; kind?: "call" | "meeting" | "other"; kindId?: Id; edit?: Interaction }): void;
   /** one meeting, call or activity: who's coming, the link, the place, the records it's on */

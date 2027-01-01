@@ -64,7 +64,7 @@ export const PICKABLE_ICONS: { name: IconName; words: string }[] = [
   { name: "settings", words: "operations gear" }, { name: "sliders", words: "options" }, { name: "refresh", words: "renewal subscription" },
   { name: "timeline", words: "roadmap plan" }, { name: "alert", words: "risk issue incident" }, { name: "play", words: "media video start" },
 ];
-const OTHER_ICONS = ["plus", "logout", "chevronDown", "chevronRight", "chevronLeft", "pause", "x", "more", "arrowUpRight", "command", "filter", "sort", "dot", "circle", "arrowRight", "arrowLeft", "trash", "menu", "projects", "kanbo", "undo", "keyboard", "copy", "share", "reply", "phone", "branch"];
+const OTHER_ICONS = ["plus", "logout", "chevronDown", "chevronRight", "chevronLeft", "pause", "x", "more", "arrowUpRight", "command", "filter", "sort", "dot", "circle", "arrowRight", "arrowLeft", "trash", "menu", "projects", "kanbo", "undo", "keyboard", "copy", "share", "reply", "phone", "branch", "card"];
 const KNOWN = new Set<string>([...PICKABLE_ICONS.map((i) => i.name), ...OTHER_ICONS]);
 export const isIconName = (s: string | undefined): s is IconName => !!s && KNOWN.has(s);
 

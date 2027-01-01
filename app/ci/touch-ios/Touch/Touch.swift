@@ -91,6 +91,55 @@ final class Touch: XCTestCase {
         line.tap(); _ = app.wait(for: .runningForeground, timeout: 40)
     }
 
+    // MARK: The CRM in somebody's hand
+
+    /// "Scan a card" has been tapped. A simulator has no camera, so Kanbo asks for a picture (Cards.swift): the newest is the card (pictures-ios.sh).
+    /// True once the form is there, filled in.
+    func scanned(_ name: String) -> Bool {
+        let form = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'Check the details'")).firstMatch
+        let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+        for i in 1...4 {
+            guard photos.firstMatch.waitForExistence(timeout: 20) else { say("NO PHOTOS TO CHOOSE FROM  ->  \(labels(app, 260))"); photo("\(name)-none"); return false }
+            sleep(2); photo("\(name)-photos-\(i)")
+            // (which end the newest is at has changed between systems: the last, the first, and then their neighbours)
+            let all = photos.allElementsBoundByIndex, at = [all.count - 1, 0, all.count - 2, 1][i - 1]
+            guard all.indices.contains(at) else { break }
+            say("photo \(at + 1) of \(all.count): \(all[at].label)")
+            all[at].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if form.waitForExistence(timeout: 20) { sleep(1); photo(name); return true }
+            say("that was no card  ->  \(see())"); guard thing("=Try again").exists else { break }
+            tap("=Try again", wait: 1)
+        }
+        say("NO CARD WAS READ"); photo("\(name)-unread"); return false
+    }
+    /// What the fields of the open window hold.
+    func fields() -> String {
+        app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.textField, .textView].map { $0.rawValue })).allElementsBoundByIndex.compactMap { $0.value as? String }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+    /// A card becomes a person, the person is rung, the call is logged, and they go among the phone's contacts.
+    func hand() {
+        tap("=Create"); photo("in-26-menu"); tap("=Scan a card", wait: 1)
+        guard scanned("in-26-card") else { if thing("=Cancel").exists { tap("=Cancel") }; if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(2) }; return }
+        say("the card: \(fields())  |  the company: \(says("Harbour & Vale") ? "yes" : "NO")  |  the fax beside it: \(says("020 7946 0299") ? "yes" : "NO")")
+        tap("=Save", wait: 3); photo("in-26-saved")
+        tap("Open menu"); tap("=People", wait: 3); say("Ivy Chen is \(says("Ivy Chen") ? "in the list" : "NOT IN THE LIST")"); photo("in-26-people")
+        tap("Ivy Chen", wait: 3); photo("in-27-person")
+        // (a simulator can't ring anybody: the phone only notes that it was asked to. Kanbo is left, as it is for a call)
+        tap("=Call", wait: 1); XCUIDevice.shared.press(.home); sleep(12); app.activate()
+        let asks = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'How did the call with Ivy go?'")).firstMatch
+        say(asks.waitForExistence(timeout: 15) ? "back after 12 s: it asks how the call went" : "IT DOESN'T ASK HOW THE CALL WENT  ->  \(see())"); sleep(1); photo("in-27-asks")
+        tap("=Left a voicemail", wait: 1); tap("What was it about?", wait: 1); if app.keyboards.count > 0 { type("Spring prices") } else { say("NO KEYBOARD") }
+        photo("in-27-typed"); tap("=Save", wait: 3); say("the call is \(says("Spring prices") ? "on their page" : "NOT ON THEIR PAGE")"); photo("in-27-logged")
+        tap("=More"); tap("=Add to phone contacts", wait: 5); photo("in-28-contact")
+        // the phone's own window for what's shared: that it's there, with a contact in it, is as far as this goes (the rest is the phone's)
+        let close = app.buttons.matching(NSPredicate(format: "label == 'Close' OR identifier == 'header.closeButton'")).firstMatch, sheet = app.otherElements["ActivityListView"].firstMatch
+        let there = sheet.exists || close.exists
+        say("the phone's window for the contact: \(there)  ->  \(sheet.exists ? sheet.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map { $0.label }.filter { !$0.isEmpty }.joined(separator: " / ") : labels(home, 260))")
+        if close.exists { close.tap() } else if there { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap() }
+        sleep(2); say("\u{2026}and closed  ->  \(see())")
+        tap("Open menu"); tap("Companies", wait: 3); tap("Harbour & Vale", wait: 3)   // (where the next step begins)
+    }
+
     // MARK: Notices
 
     let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -278,7 +327,7 @@ final class Touch: XCTestCase {
         }
         // a task; then nobody answers, and the sign-in has run out (pretend.mjs): closed and opened, another task, closed and opened again, and back
         tap("My tasks"); add("Order the new sign"); say("online: \(tasks())"); photo("in-7-online")
-        tap("CRM", wait: 4); photo("in-7-crm"); tap("Open menu"); tap("Companies", wait: 3); tap("Harbour & Vale", wait: 3); say("the CRM, online: \(crm())"); photo("in-7-crm-company"); sleep(8)
+        tap("CRM", wait: 4); photo("in-7-crm"); tap("Open menu"); tap("Companies", wait: 3); tap("Harbour & Vale", wait: 3); say("the CRM, online: \(crm())"); photo("in-7-crm-company"); hand(); sleep(8)
         away(true); XCUIDevice.shared.press(.home); sleep(3); app.terminate(); open()   // (put away first, as people do: that's when it notes where they were)
         let since = Date(); _ = thing("My tasks").waitForExistence(timeout: 60)
         say(String(format: "nobody answers, closed and opened: there after %.0f s", Date().timeIntervalSince(since))); sleep(6); say("the CRM, on the same company: \(crm())"); photo("in-8-crm-company")
@@ -358,5 +407,6 @@ final class Touch: XCTestCase {
         app.terminate(); fromIcon("New task", "21-icon"); say("the same with Kanbo closed: \(newTask())"); sleep(1); photo("21-icon-new")
         fromIcon("Inbox", "22-icon"); sleep(3); say("the Inbox from the icon  ->  \(see())"); photo("22-icon-inbox")
         fromIcon("Search", "23-icon"); sleep(3); say("the search from the icon  ->  \(see())"); photo("23-icon-search")
+        fromIcon("Scan a card", "24-icon"); say("a card, from the icon: \(scanned("24-icon-card") ? "the form is filled in" : "NO")")
     }
 }
