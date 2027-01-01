@@ -170,6 +170,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- told of a restart, for the meetings that are to come (Meeting.java). Nobody is asked for it -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- a running focus block as a Live Update, from Android 16 (Ring.java). Nobody is asked; the phone's settings have a switch for it -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- "Take a photo" asks whether there's a camera app before it opens one; the camera itself needs no permission of ours -->
     <queries>
         <intent>

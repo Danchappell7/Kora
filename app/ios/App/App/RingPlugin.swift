@@ -17,13 +17,15 @@ final class RingPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         Notices.shared.state { now in
             let said = Ring.set(now == "on" ? steps : [])
+            FocusCard.show(now == "on" ? FocusCard.read(call.getObject("card")) : nil)
             call.resolve(["on": now == "on", "said": said])
         }
     }
 
-    /// Paused, stopped, done or signed out.
+    /// Paused, stopped, done or signed out. (A paused one still stands on the Lock Screen, and says so)
     @objc func clear(_ call: CAPPluginCall) {
         let said = Ring.set([])
+        FocusCard.show(FocusCard.read(call.getObject("card")))
         Notices.shared.state { now in call.resolve(["on": now == "on", "said": said]) }
     }
 }
@@ -65,6 +67,7 @@ enum Ring {
     /// Its time has come while Kanbo is open. Nil: it isn't one of these. The page says it, except in the CRM, which has no timer.
     static func shown(_ notice: UNNotification, over page: URL?) -> UNNotificationPresentationOptions? {
         guard names.contains(notice.request.identifier) else { return nil }
+        FocusCard.tidy()
         if let path = page?.path, path == "/crm" || path.hasPrefix("/crm/") { return [.banner, .list, .sound] }
         UserDefaults.standard.set(notice.request.content.userInfo["at"] as? Double ?? 0, forKey: quietKey)
         return []
