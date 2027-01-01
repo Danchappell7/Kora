@@ -205,10 +205,11 @@ public class Capture extends AppCompatActivity {
     /** Pictures and files are copied at once: Kanbo may read them only while this window is open. */
     private void bring(List<Uri> files) {
         Context kanbo = getApplicationContext();
+        String said = getIntent().getType();
         bringing = true;
         findViewById(R.id.capture_bringing).setVisibility(View.VISIBLE);
         new Thread(() -> {
-            Taking now = Taking.take(kanbo, files, id);
+            Taking now = Taking.take(kanbo, files, said, id);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     Brought.drop(kanbo, id);
@@ -297,20 +298,19 @@ public class Capture extends AppCompatActivity {
         } catch (JSONException never) {
             return;
         }
-        if (taken != null && taken.files.length() > 0) {
-            // (before it's asked: should the phone close Kanbo meanwhile, it's asked again when Kanbo opens, and has them)
-            try {
-                kept = Brought.keep(
-                    this,
-                    new JSONObject().put("id", id).put("user", me.optString("user")).put("title", said).put("body", body).put("made", System.currentTimeMillis()).put("sent", 0).put("files", taken.files)
-                );
-            } catch (JSONException never) {
-                return;
-            }
-            if (!kept) {
-                tell(getString(R.string.capture_no_room));
-                return;
-            }
+        // (before it's asked: should the phone close Kanbo meanwhile, or nobody answer, it's asked again, and has them)
+        JSONArray files = taken == null ? new JSONArray() : taken.files;
+        try {
+            kept = Brought.begin(this, id) && Brought.keep(
+                this,
+                new JSONObject().put("id", id).put("user", me.optString("user")).put("title", said).put("body", body).put("made", System.currentTimeMillis()).put("sent", 0).put("files", files)
+            );
+        } catch (JSONException never) {
+            return;
+        }
+        if (!kept && files.length() > 0) {
+            tell(getString(R.string.capture_no_room));
+            return;
         }
         why.setVisibility(View.GONE);
         add.setEnabled(false);
@@ -318,33 +318,31 @@ public class Capture extends AppCompatActivity {
         Context kanbo = getApplicationContext();
         new Thread(() -> {
             Press.Answer answer = Press.ask(me, "/task", body, id, 8_000);
-            boolean later = answer.status == 0 || answer.status == 429 || answer.status >= 500;
-            if (answer.status >= 200 && answer.status < 300) Brought.answered(kanbo, id, Press.added(answer.words));
+            boolean in = answer.status >= 200 && answer.status < 300, no = Press.isNo(answer), out = answer.status == 401 && Press.shut(kanbo, me), stays = kept;
+            String task = Press.in(answer.words, "id"), why = Press.in(answer.words, "message");
+            // (without the task's id it's left open, and asked again when Kanbo opens)
+            if (in && (!task.isEmpty() || files.length() == 0)) Brought.answered(kanbo, id, task);
             runOnUiThread(() -> {
-                if (later && Press.send(kanbo, "/task", body, id, said, "/today", me.optString("user"), "add:" + id)) {
-                    Brought.hand(kanbo, id, true);
-                    Toast.makeText(kanbo, R.string.capture_later, Toast.LENGTH_LONG).show();
+                if (!in && !no && (stays || (!out && Press.send(kanbo, "/task", body, id, said, "/today", me.optString("user"), "add:" + id)))) {
+                    // (signed out elsewhere: it's asked for once they're signed in here again)
+                    if (stays && !out) Press.sendTask(kanbo, id, me.optString("user"));
+                    Toast.makeText(kanbo, out ? R.string.capture_out : R.string.capture_later, Toast.LENGTH_LONG).show();
                     finish();
-                } else if (answer.status >= 200 && answer.status < 300) {
+                } else if (in) {
                     // (when it isn't where it was to go, that's said instead: the phone gives these words two lines at most)
-                    Toast.makeText(kanbo, Notices.or(instead(answer.words), getString(R.string.capture_added, added(answer.words, said))), Toast.LENGTH_LONG).show();
+                    Toast.makeText(kanbo, Notices.or(Press.in(answer.words, "instead"), getString(R.string.capture_added, added(answer.words, said))), Toast.LENGTH_LONG).show();
                     TodayWidget.refresh(kanbo);
                     finish();
                 } else if (isFinishing() || isDestroyed()) {
-                    // (put away meanwhile: Kanbo says it when it's next opened, and has the pictures)
+                    // (put away meanwhile: Kanbo says it when it's next opened, and has the pictures. What was only words is told at once)
+                    if (files.length() == 0) Notices.say(kanbo, said, Notices.or(why, getString(R.string.capture_no)), "/today", "add:" + id, false);
                     Brought.answered(kanbo, id, null);
                 } else {
                     Brought.unkeep(kanbo, id);
                     kept = false;
                     add.setText(R.string.capture_add);
                     add.setEnabled(true);
-                    String no = "";
-                    try {
-                        no = new JSONObject(answer.words).optString("message");
-                    } catch (JSONException none) {
-                        // the plain words then
-                    }
-                    tell(Notices.or(no, getString(R.string.capture_no)));
+                    tell(Notices.or(why, getString(R.string.capture_no)));
                 }
             });
         }).start();
@@ -357,15 +355,6 @@ public class Capture extends AppCompatActivity {
     private void tell(String no) {
         why.setText(no);
         why.setVisibility(View.VISIBLE);
-    }
-
-    /** "“Shop refit” is archived, so the task is in Personal." Nothing when it's where it was to go. */
-    private static String instead(String answer) {
-        try {
-            return new JSONObject(answer).optString("instead");
-        } catch (JSONException unread) {
-            return "";
-        }
     }
 
     /** "Call the printer, tomorrow at 10:00" */

@@ -15,7 +15,8 @@ import org.json.JSONObject;
 
 /**
  * The pictures and files of a task that was shared into Kanbo from another app (Capture). They wait here, each in the folder of its task's own
- * number, until Kanbo is open and its page puts them on the task (src/lib/brought.ts). The iPhone's is Brought.swift.
+ * number, until Kanbo is open and its page puts them on the task (src/lib/brought.ts). A task of nothing but words is here as well, until Kanbo
+ * has it. Signing out leaves them: they're that person's, and go on once they're signed in here again. The iPhone's is Brought.swift.
  *
  * What's written beside them (about.json): id, user, title and body as Kanbo was asked; made, when; files: [{ id, name, mime, size }]; sent, how
  * many are on the task by now. And once Kanbo has answered: task, the task's own id, or no, when it won't have it. handed: the phone is still
@@ -42,6 +43,12 @@ final class Brought {
     /** (named by ids only: whatever is asked, nothing outside is reached) */
     static File folder(Context context, String id) {
         return id != null && id.matches("[0-9a-fA-F-]{36}") ? new File(all(context), id) : null;
+    }
+
+    /** Its folder is there. */
+    static boolean begin(Context context, String id) {
+        File folder = folder(context, id);
+        return folder != null && (folder.isDirectory() || folder.mkdirs());
     }
 
     static File file(Context context, String id, String one) {
@@ -82,6 +89,12 @@ final class Brought {
         if (folder != null) new AtomicFile(new File(folder, "about.json")).delete();
     }
 
+    /** How many pictures and files it has (left). */
+    static int count(JSONObject it) {
+        JSONArray files = it.optJSONArray("files");
+        return files == null ? 0 : files.length();
+    }
+
     /** What this person's waits here, the oldest first. Nobody else's is ever told of. */
     static synchronized List<JSONObject> waiting(Context context, String user) {
         List<JSONObject> here = new ArrayList<>();
@@ -91,19 +104,23 @@ final class Brought {
             JSONObject it = read(context, one.getName());
             if (it != null) {
                 if (user.equals(it.optString("user"))) here.add(it);
-            } else if (one.lastModified() < System.currentTimeMillis() - 86_400_000L) remove(one); // a window that was put away before its Add left them
+            } else if (!new File(one, "about.json").exists() && one.lastModified() < System.currentTimeMillis() - 86_400_000L) remove(one); // a window that was put away before its Add left them
         }
         here.sort((a, b) -> Long.compare(a.optLong("made"), b.optLong("made")));
         return here;
     }
 
-    /** Kanbo has answered about the task: its id, or none when it won't have it. */
+    /** Kanbo has the task, under this id of its own; or (none) it won't have it. Never for an answer that leaves that open: Press.isNo. */
     static void answered(Context context, String id, String task) {
         synchronized (Brought.class) {
             JSONObject it = read(context, id);
             if (it == null || it.has("task")) return;
+            if (count(it) == 0) {
+                drop(context, id);
+                return;
+            }
             try {
-                if (task == null || task.isEmpty() || "null".equals(task)) it.put("no", true);
+                if (task == null) it.put("no", true);
                 else it.put("task", task);
             } catch (JSONException never) {
                 return;
@@ -134,14 +151,12 @@ final class Brought {
     }
 
     /**
-     * A task with pictures whose answer never came: Kanbo was closed meanwhile, or its wish went with a sign-out. Asked again under the same
-     * number it's added once. (A minute later: the window may still be waiting for its answer)
+     * A task whose answer never came: Kanbo was closed meanwhile, its wish went with a sign-out, or this phone's key was no good any more. Asked
+     * again under the same number it's added once. (A minute later: the window may still be waiting for its answer)
      */
     static synchronized void adopt(Context context, JSONObject it) {
         if (it.has("task") || it.optBoolean("no") || it.optBoolean("handed") || it.optLong("made") > System.currentTimeMillis() - 60_000) return;
-        String id = it.optString("id");
-        if (Press.send(context, "/task", it.optString("body"), id, it.optString("title"), "/today", it.optString("user"), "add:" + id)) hand(context, id, true);
-        else answered(context, id, null);
+        if (Press.open(context, it.optString("user"))) Press.sendTask(context, it.optString("id"), it.optString("user"));
     }
 
     /** One is on the task: it goes from the phone, and the folder with the last. */

@@ -1,5 +1,6 @@
 package uk.co.kanbo.app;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ShortcutInfo;
@@ -34,6 +35,9 @@ public class MainActivity extends BridgeActivity {
         if (words.getTextZoom() > MOST_ZOOM) words.setTextZoom(MOST_ZOOM);
         hold(getResources().getConfiguration());
         offer();
+        // (an hour old: one that was taken a moment ago may still be on its way to its task)
+        Context kanbo = getApplicationContext();
+        new Thread(() -> KanboPlugin.photos(kanbo, System.currentTimeMillis() - 3_600_000)).start();
     }
 
     /** What was changed here is on the Home Screen as soon as somebody sees it. */

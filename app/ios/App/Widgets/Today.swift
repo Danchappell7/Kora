@@ -55,7 +55,7 @@ struct Today: Codable {
             all.got = Date()
             all.keep()
             return (all, true)
-        case .no(let why) where why == Door.signIn: forget(); return (nil, false)
+        case .out: forget(); return (nil, false)
         case .no, .nobody: return (before, true)
         }
     }
@@ -90,6 +90,7 @@ struct Today: Codable {
             now.days[e].items[k].was = said["was"] as? String
             now.days[e].items[k].again = said["next"] != nil
         case .no(let why): back(why)
+        case .out: back(Door.signIn)
         case .nobody: back("Not saved. You're offline.")
         }
         now.ticked = Date()

@@ -32,9 +32,12 @@ struct AddTask: AppIntent {
             let when = Door.when(task["date"] as? String, task["time"] as? String)
             return "Added: \(task["title"] as? String ?? said)" + (when.map { ", \($0)." } ?? ". No date set.")
         case .no(let why): return why
+        case .out:
+            Waiting.add(wish)
+            return "It's kept on this \(await inHand). Open Kanbo and sign in again, and it's added."
         case .nobody:
             Waiting.add(wish)
-            return "You're offline. It's kept on this \(await inHand), and added when you next open Kanbo."
+            return "Kanbo can't be reached. It's kept on this \(await inHand), and added when you next open Kanbo."
         }
     }
 }
@@ -61,6 +64,7 @@ struct TodaysTasks: AppIntent {
             if late > 0 { words += late == 1 ? " 1 is overdue." : " \(late) are overdue." }
             return words
         case .no(let why): return why
+        case .out: return Door.signIn
         case .nobody: return "You're offline. Try again when you have a connection."
         }
     }

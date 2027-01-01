@@ -32,7 +32,7 @@ final class PlacesPlugin: CAPPlugin, CAPBridgedPlugin {
                 Places.keep(Array(all.prefix(200)), for: me)
                 call.resolve(["kept": true])
             // a function that doesn't know the question yet, or a key that has ended: nothing to choose from
-            case .no:
+            case .no, .out:
                 Places.keep([], for: me)
                 call.resolve(["kept": false])
             // nobody there: what was known stays

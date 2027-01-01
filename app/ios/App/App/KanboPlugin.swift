@@ -174,7 +174,10 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
             new[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             done = SecItemAdd(new as CFDictionary, nil)
         }
-        if done == errSecSuccess, call.getString("key") == "kanbo-phone" { Me.share(value) }
+        if done == errSecSuccess, call.getString("key") == "kanbo-phone" {
+            Me.share(value)
+            DispatchQueue.main.async { Notices.shared.sendWaiting() }   // (what has waited for somebody to sign in again)
+        }
         if done == errSecSuccess { call.resolve([:]) } else { call.reject("The Keychain said \(done)") }
     }
 

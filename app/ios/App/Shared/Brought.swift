@@ -57,13 +57,13 @@ struct Brought: Codable {
         var here: [Brought] = []
         for one in folders {
             if let it = read(one.lastPathComponent) { if it.wish.user == user { here.append(it) }; continue }
-            // a window that was put away before its Add left them
-            if let words = try? String(contentsOf: one.appendingPathComponent("begun"), encoding: .utf8), let begun = Double(words), begun < Date().timeIntervalSince1970 - 86_400 { try? FileManager.default.removeItem(at: one) }
+            // a window that was put away before its Add left them. (One that's written about but can't be read just now isn't that)
+            if !FileManager.default.fileExists(atPath: one.appendingPathComponent("about.json").path), let words = try? String(contentsOf: one.appendingPathComponent("begun"), encoding: .utf8), let begun = Double(words), begun < Date().timeIntervalSince1970 - 86_400 { try? FileManager.default.removeItem(at: one) }
         }
         return here.sorted { $0.made < $1.made }
     }
 
-    /// Kanbo has answered about the task: its id, or none when it won't have it.
+    /// Kanbo has answered about the task: its id, or none when it won't have it. (Never for an answer that leaves it open: Door.isNo)
     static func answered(_ id: String, _ task: String?) {
         guard var it = read(id), it.task == nil else { return }
         if let task { it.task = task } else { it.no = true }
