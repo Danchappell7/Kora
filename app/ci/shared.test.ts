@@ -39,7 +39,7 @@ function send(status: number, o: { path?: string; words?: string; tries?: number
     isNo, ask: () => { did.push("asked"); if (o.newer) me = o.newer; return { status, words: o.words ?? '{"id":"task-1","message":"words"}' }; },
   } as Record<string, any>;
   phone.open = run(press, "static boolean open(", ["context", "user"], { Notices: phone.Notices, shut: shut.key });
-  phone.shut = (c: any, was: any) => run(press.replace("shut = me.optString", "shut.key = me.optString"), "static boolean shut(", ["context", "me"], { Notices: phone.Notices, shut })(c, was);
+  phone.shut = (c: any, was: any) => run(press.replace("shut = me.optString", "shut.key = me.optString"), "static boolean shut(", ["context", "me"], { Notices: phone.Notices, shut, Places: { only: (_c: any, user: string) => did.push(user ? `names but ${user}'s gone` : "names gone") } })(c, was);
   phone.later = run(`x {${later}}`, "x ", ["kept", "id", "reply"], phone);
   return [run(`x {${body}}`, "x ", [], phone)(), ...did].join(", ");
 }
@@ -58,7 +58,7 @@ describe("what Kanbo answers a phone", () => {
     expect(send(200, { words: '{"id":"task-1","instead":"It is in Personal."}' })).toBe("over, asked, on task-1, ada is told of Call the printer: It is in Personal.");
   });
   it("Android: a key that Kanbo doesn't know leaves a task as it is, and isn't tried twice", () => {
-    expect(send(401)).toBe("over, asked, waits for Kanbo"); expect(send(401, { files: 0 })).toBe("over, asked, waits for Kanbo");
+    expect(send(401)).toBe("over, asked, names gone, waits for Kanbo"); expect(send(401, { files: 0 })).toBe("over, asked, names gone, waits for Kanbo");
     expect(send(401, { newer: { ...ada, key: "two" } })).toBe("again, asked");
     expect(send(200, { shut: "one" })).toBe("over, waits for Kanbo"); expect(send(200, { me: null })).toBe("over, waits for Kanbo"); expect(send(200, { me: { ...ada, user: "leo" } })).toBe("over, waits for Kanbo");
     const asks = (shut: string, it: any, me: any = ada) => { let n = 0; run(java("Brought"), "static synchronized void adopt(", ["context", "it"], { System: { currentTimeMillis: Date.now }, Press: { open: run(press, "static boolean open(", ["context", "user"], { Notices: { me: () => json(me) }, shut }), sendTask: () => n++ } })(null, json({ user: "ada", made: 1, ...it })); return n; };
@@ -67,7 +67,7 @@ describe("what Kanbo answers a phone", () => {
   });
   it("Android: a reply waits for whoever wrote it, and is told back word for word when it can't be sent", () => {
     const path = "/task/1/reply";
-    expect(send(401, { path })).toBe("again, asked, told: sign in"); expect(send(200, { path, me: null })).toBe("again"); expect(send(404, { path })).toBe("over, asked, told: not sent: The large one"); expect(send(200, { path })).toBe("over, asked, cleared");
+    expect(send(401, { path })).toBe("again, asked, names gone, told: sign in"); expect(send(200, { path, me: null })).toBe("again"); expect(send(404, { path })).toBe("over, asked, told: not sent: The large one"); expect(send(200, { path })).toBe("over, asked, cleared");
     expect(press).toMatch(/addTag\(path\.endsWith\("\/reply"\) \? REPLY : ALL\)/); expect(inside(press, "static void forget(")).not.toContain("REPLY");
   });
   it("Android: the window keeps the words before it asks, and only a no takes them out again", () => {

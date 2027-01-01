@@ -76,8 +76,14 @@ struct Taken {
     /// `site`: with nothing else to go by it's called after the page's site
     init(name: String, text: String, link: String, site: Bool = true) {
         var name = name.trimmingCharacters(in: .whitespacesAndNewlines), rest = text.trimmingCharacters(in: .whitespacesAndNewlines), link = link
-        if link.isEmpty, let found = rest.range(of: "https?://\\S+", options: .regularExpression) { link = String(rest[found]) }
-        if !link.isEmpty { rest = rest.replacingOccurrences(of: link, with: "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        // (it moves out of the words. Where it's only how another address begins, as a site's first page is, that other one stays whole)
+        if link.isEmpty, let found = rest.range(of: "https?://\\S+", options: .regularExpression) {
+            link = String(rest[found])
+            rest.removeSubrange(found)
+        } else if !link.isEmpty {
+            rest = rest.replacingOccurrences(of: "(?<!\\S)" + NSRegularExpression.escapedPattern(for: link) + "(?!\\S)", with: "", options: .regularExpression)
+        }
+        rest = rest.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty {
             name = rest.split(separator: "\n", maxSplits: 1).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
             if name.count <= 200 { rest = String(rest.dropFirst(name.count)).trimmingCharacters(in: .whitespacesAndNewlines) }

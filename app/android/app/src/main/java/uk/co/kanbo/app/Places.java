@@ -85,8 +85,8 @@ final class Places {
         }
     }
 
-    /** Somebody else is signed in now: what was theirs before goes, whether Kanbo can be asked or not. */
-    private static synchronized void only(Context context, String user) {
+    /** Somebody else is signed in now, or nobody (""): what was theirs before goes, whether Kanbo can be asked or not. */
+    static synchronized void only(Context context, String user) {
         if (!user.equals(read(context, "places.json").optString("user"))) file(context, "places.json").delete();
     }
 

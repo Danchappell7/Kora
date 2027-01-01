@@ -19,132 +19,146 @@
         android:paddingEnd="20dp"
         android:paddingBottom="14dp">
 
-        <TextView
-            android:id="@+id/capture_head"
+        <!-- where there isn't room for all of it (a phone held sideways, large letters), this part moves, and the buttons stay -->
+        <ScrollView
+            android:id="@+id/capture_scroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityHeading="true"
-            android:fontFamily="sans-serif-medium"
-            android:text="@string/capture_task"
-            android:textColor="#232529"
-            android:textSize="17sp" />
-
-        <EditText
-            android:id="@+id/capture_words"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@null"
-            android:gravity="top"
-            android:hint="@string/capture_what"
-            android:imeOptions="actionDone"
-            android:inputType="textCapSentences|textAutoCorrect"
-            android:minHeight="48dp"
-            android:paddingTop="12dp"
-            android:paddingBottom="8dp"
-            android:textColor="#232529"
-            android:textColorHint="#5C5E63"
-            android:textSize="17sp" />
-
-        <EditText
-            android:id="@+id/capture_note"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@null"
-            android:gravity="top"
-            android:hint="@string/capture_note"
-            android:inputType="textCapSentences|textMultiLine|textAutoCorrect"
-            android:maxLines="4"
-            android:minHeight="48dp"
-            android:paddingTop="12dp"
-            android:paddingBottom="8dp"
-            android:textColor="#44464C"
-            android:textColorHint="#5C5E63"
-            android:textSize="15sp" />
-
-        <!-- the day and the project: each opens a menu of the phone's own -->
-        <LinearLayout
-            android:id="@+id/capture_choose"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="8dp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/capture_when"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@drawable/sheet_piece"
-                android:ellipsize="end"
-                android:foreground="?android:attr/selectableItemBackground"
-                android:gravity="start|center_vertical"
-                android:maxLines="2"
-                android:minHeight="52dp"
-                android:paddingStart="12dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="6dp"
-                android:textAllCaps="false"
-                android:textColor="@color/sheet_ink"
-                android:textSize="15sp" />
-
-            <Button
-                android:id="@+id/capture_where"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:background="@drawable/sheet_piece"
-                android:ellipsize="end"
-                android:foreground="?android:attr/selectableItemBackground"
-                android:gravity="start|center_vertical"
-                android:maxLines="2"
-                android:minHeight="52dp"
-                android:paddingStart="12dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="6dp"
-                android:textAllCaps="false"
-                android:textColor="@color/sheet_ink"
-                android:textSize="15sp" />
-        </LinearLayout>
-
-        <!-- pictures and files that came along, and when they'll be on the task -->
-        <ProgressBar
-            android:id="@+id/capture_bringing"
-            android:layout_width="24dp"
-            android:layout_height="64dp"
-            android:indeterminateTint="#5C5E63"
-            android:visibility="gone" />
-
-        <HorizontalScrollView
-            android:id="@+id/capture_files_row"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:scrollbars="none"
-            android:visibility="gone">
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
             <LinearLayout
-                android:id="@+id/capture_files"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/capture_later"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityLiveRegion="polite"
-            android:paddingTop="8dp"
-            android:textColor="#5C5E63"
-            android:textSize="13sp"
-            android:visibility="gone" />
+                <TextView
+                    android:id="@+id/capture_head"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/capture_task"
+                    android:textColor="#232529"
+                    android:textSize="17sp" />
+
+                <EditText
+                    android:id="@+id/capture_words"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@null"
+                    android:gravity="top"
+                    android:hint="@string/capture_what"
+                    android:imeOptions="actionDone"
+                    android:inputType="textCapSentences|textAutoCorrect"
+                    android:minHeight="48dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="8dp"
+                    android:textColor="#232529"
+                    android:textColorHint="#5C5E63"
+                    android:textSize="17sp" />
+
+                <EditText
+                    android:id="@+id/capture_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@null"
+                    android:gravity="top"
+                    android:hint="@string/capture_note"
+                    android:inputType="textCapSentences|textMultiLine|textAutoCorrect"
+                    android:maxLines="4"
+                    android:minHeight="48dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="8dp"
+                    android:textColor="#44464C"
+                    android:textColorHint="#5C5E63"
+                    android:textSize="15sp" />
+
+                <!-- the day and the project: each opens a menu of the phone's own -->
+                <LinearLayout
+                    android:id="@+id/capture_choose"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="8dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/capture_when"
+                        style="?android:attr/borderlessButtonStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@drawable/sheet_piece"
+                        android:ellipsize="end"
+                        android:foreground="?android:attr/selectableItemBackground"
+                        android:gravity="start|center_vertical"
+                        android:maxLines="2"
+                        android:minHeight="52dp"
+                        android:paddingStart="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="6dp"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sheet_ink"
+                        android:textSize="15sp" />
+
+                    <Button
+                        android:id="@+id/capture_where"
+                        style="?android:attr/borderlessButtonStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/sheet_piece"
+                        android:ellipsize="end"
+                        android:foreground="?android:attr/selectableItemBackground"
+                        android:gravity="start|center_vertical"
+                        android:maxLines="2"
+                        android:minHeight="52dp"
+                        android:paddingStart="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="6dp"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sheet_ink"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <!-- pictures and files that came along, and when they'll be on the task -->
+                <ProgressBar
+                    android:id="@+id/capture_bringing"
+                    android:layout_width="24dp"
+                    android:layout_height="64dp"
+                    android:indeterminateTint="#5C5E63"
+                    android:visibility="gone" />
+
+                <HorizontalScrollView
+                    android:id="@+id/capture_files_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:scrollbars="none"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/capture_files"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <TextView
+                    android:id="@+id/capture_later"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:paddingTop="8dp"
+                    android:textColor="#5C5E63"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </ScrollView>
 
         <TextView
             android:id="@+id/capture_why"

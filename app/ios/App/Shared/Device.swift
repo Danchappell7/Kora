@@ -97,6 +97,9 @@ enum Door {
         if status == 401 {
             // (the page may have been given a new key a moment ago)
             if let now = Me.kept, now.user == me.user, now.key != me.key { return await Door.ask(now, path, method, body, id) }
+            #if !WIDGETS
+            Places.forget()   // (signed out on another device: the names of their projects aren't shown here any more)
+            #endif
             return .out
         }
         return isNo(status, said) ? .no(said["message"] as? String ?? "That didn't work. Open Kanbo to try again.") : .nobody

@@ -61,6 +61,11 @@ describe("a task that waited and isn't where it was to go", () => {
     await act(async () => { heard(); seen("visible"); await vi.advanceTimersByTimeAsync(1000); }); expect(screen.queryByText(/Order the sign/)).toBeNull();
     waits = [{ ...one, title: "Call the printer", task: "t2" }]; await act(async () => { heard(); await vi.advanceTimersByTimeAsync(50); }); expect(screen.getByText(/“Call the printer” was added/)).toBeTruthy();
   });
+  it("while nobody is looking it stays on the phone, which may shut Kanbo before they're back: said when they are", async () => {
+    inApp(); await there("ada"); Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); waits = [one];
+    await act(async () => { heard(); await vi.advanceTimersByTimeAsync(60_000); }); expect(waits).toHaveLength(1); expect(screen.queryByText(/Order the sign/)).toBeNull();
+    await act(async () => { seen("visible"); await vi.advanceTimersByTimeAsync(50); }); expect(waits).toEqual([]); expect(screen.getByText(/“Order the sign” was added/)).toBeTruthy();
+  });
   it("somebody else's isn't told", async () => {
     inApp(); waits = [one]; await there("tom"); expect(screen.queryByText(/Shop refit/)).toBeNull(); expect(waits).toHaveLength(1);
   });

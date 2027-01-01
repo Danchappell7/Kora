@@ -168,6 +168,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
                     // (the page may have been given a new key a moment ago)
                     if let now = Me.kept, now.user == me.user, now.key != me.key { return self.send(wish, now, ended) }
                     self.shut = me.key
+                    Places.forget()
                     return ended(.out)
                 }
                 let said = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:], task = said["id"] as? String

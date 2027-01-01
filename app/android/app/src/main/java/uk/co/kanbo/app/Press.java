@@ -103,6 +103,7 @@ public class Press extends BroadcastReceiver {
         JSONObject now = Notices.me(context);
         if (now != null && !now.optString("key").equals(me.optString("key"))) return false;
         shut = me.optString("key");
+        Places.only(context, ""); // (signed out on another device: the names of their projects aren't shown here any more)
         return true;
     }
 

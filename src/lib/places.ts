@@ -45,8 +45,9 @@ export interface Told { words: string; title: string; task: string }
 export function keepPlaces(uid: string | null, say: (t: Told) => void): () => void {
   owner = uid; told = 0; last = null;
   if (!uid || !isNative()) return () => { if (owner === uid) owner = null; };
-  // (the phone gives each of them once: nobody's who isn't here any more)
+  // (the phone gives each of them once: nobody's who isn't here any more, and not while nobody is looking: the phone may shut Kanbo before they're back)
   const hear = async () => {
+    if (document.visibilityState === "hidden") return;
     try {
       const { all } = await phone("Places", "said", { user: uid });
       if (owner !== uid) return;

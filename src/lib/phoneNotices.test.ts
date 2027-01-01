@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn(), invoke = vi.fn();
 vi.mock("./supabase", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), functions: { invoke: (...a: unknown[]) => invoke(...a) } }, isSupabaseConfigured: true }));
 import { offered, offersOf } from "./phoneOffers";
-import { __resetPhoneForTests, beenInHere, keepPhone, leavePhone, onIcon, PHONE_KEPT, phonePush, phoneState, RING, setPhone } from "./phoneNotices";
+import { __resetPhoneForTests, beenInHere, keepPhone, leavePhone, leftElsewhere, onIcon, PHONE_KEPT, phonePush, phoneState, RING, setPhone } from "./phoneNotices";
 
 const ADA = "0a0a0a0a-0000-4000-8000-000000000001", ROW = "0a0a0a0a-0000-4000-8000-0000000000d1", ROW2 = "0a0a0a0a-0000-4000-8000-0000000000d2";
 type Call = [plugin: string, method: string, o: Record<string, unknown>];
@@ -75,6 +75,17 @@ describe("this phone, at Kanbo's server", () => {
     says["CapacitorHttp.request"] = () => ({ status: 0 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeDefined();
     says["CapacitorHttp.request"] = () => ({ status: 204 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeUndefined();
     expect(last(calls.filter(([p]) => p === "CapacitorHttp"))[2]).toMatchObject({ method: "DELETE", headers: { Authorization: `Bearer ${key}` } });
+  });
+  it("signed out on another device, or not allowed in any more: nothing of theirs stays to be seen; a phone nobody was in on isn't bothered", async () => {
+    const left = () => calls.filter(([p, m]) => p === "Kanbo" && m === "leave").length;
+    await leftElsewhere(); expect(left()).toBe(0);
+    keepPhone(ADA)(); keepPhone(ADA); await done(); const key = mine()!.key; rpc.mockResolvedValue({ data: null, error: { code: "42501" } });   // (nobody's asking: there's no session)
+    await leftElsewhere(); expect(mine()).toBeNull(); expect(left()).toBe(1); expect(calls.some(([p, m]) => p === "Ring" && m === "clear")).toBe(true); expect(JSON.parse(kept["kanbo-phone-left"])).toEqual([expect.objectContaining({ key })]);
+    await leftElsewhere(); expect(left()).toBe(1);
+    // suspended: still signed in, and the server has no row for them. (Without a connection that isn't known, and everything stays)
+    kept = {}; rpc.mockReset().mockImplementation(async (fn: string) => ({ data: fn === "save_app_device" ? ROW : "kanbo_dk_5", error: null })); keepPhone(ADA); await done(); expect(mine()).not.toBeNull();
+    rpc.mockResolvedValue({ data: null, error: { message: "Failed to fetch" } }); keepPhone(ADA); await done(); expect(mine()).not.toBeNull(); expect(left()).toBe(1);
+    rpc.mockReset().mockResolvedValue({ data: null, error: null }); keepPhone(ADA); await done(); expect(mine()).toBeNull(); expect(left()).toBe(2);
   });
   it("somebody has been in on this phone: known from then on, signed out or not. Their yes to notices is asked for again, a no isn't", async () => {
     localStorage.clear(); keepPhone(null); expect(beenInHere()).toBe(false); keepPhone(ADA); await done(); expect(beenInHere()).toBe(true);

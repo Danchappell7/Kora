@@ -22,6 +22,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.Insets;
@@ -50,8 +51,8 @@ import org.json.JSONObject;
 public class Capture extends AppCompatActivity {
 
     private static final Pattern LINK = Pattern.compile("https?://\\S+");
-    /** The same one however often it's tried, so that it's added once. */
-    private final String id = UUID.randomUUID().toString();
+    /** The same one however often it's tried, so that it's added once: also when the phone closes this window for a while, and brings it back. */
+    private String id = UUID.randomUUID().toString();
     private EditText words, note;
     private TextView why;
     private Button add;
@@ -69,6 +70,11 @@ public class Capture extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle before) {
         super.onCreate(before);
+        if (before != null) {
+            id = before.getString("id", id);
+            when = before.getInt("when", when);
+            where = before.getString("where", where);
+        }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.capture);
         View all = findViewById(R.id.capture_all), sheet = findViewById(R.id.capture_sheet);
@@ -128,14 +134,27 @@ public class Capture extends AppCompatActivity {
         add.setOnClickListener((press) -> add(me));
     }
 
+    /** What's typed, the phone keeps by itself. */
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle now) {
+        super.onSaveInstanceState(now);
+        now.putString("id", id);
+        now.putInt("when", when);
+        now.putString("where", where);
+    }
+
     /** "When" and "Where", each a menu of the phone's own over the window: the keyboard stays where it is. Without a list from Kanbo it isn't asked where. */
     private void choose(String user) {
         whenIs = findViewById(R.id.capture_when);
         whereIs = findViewById(R.id.capture_where);
         places = Places.kept(this, user);
         whereIs.setVisibility(places.length() == 0 ? View.GONE : View.VISIBLE);
-        chosen(whenIs, R.string.capture_when, getString(R.string.when_none));
-        chosen(whereIs, R.string.capture_where, getString(R.string.capture_personal));
+        int day = 0, at = -1;
+        for (int i = 0; i < Places.DAYS.length; i++) if (Places.DAYS[i] == when) day = i;
+        for (int i = 0; i < places.length(); i++) if (places.optJSONObject(i).optString("id").equals(where)) at = i;
+        if (at < 0) where = ""; // (it isn't among them any more)
+        chosen(whenIs, R.string.capture_when, getString(Places.CALLED[day]));
+        chosen(whereIs, R.string.capture_where, at < 0 ? getString(R.string.capture_personal) : places.optJSONObject(at).optString("name"));
         whenIs.setOnClickListener((press) -> {
             PopupMenu menu = new PopupMenu(this, whenIs);
             for (int i = 0; i < Places.DAYS.length; i++) menu.getMenu().add(Menu.NONE, i, i, Places.CALLED[i]).setCheckable(true).setChecked(when == Places.DAYS[i]);
@@ -188,7 +207,8 @@ public class Capture extends AppCompatActivity {
         List<Uri> files = Taking.in(from);
         if (!files.isEmpty()) name = ""; // (what an app calls a picture says nothing: what's to be done with it is asked)
         Matcher found = LINK.matcher(text);
-        String link = found.find() ? found.group() : "", rest = text.replace(link, "").trim();
+        // (only that one moves out of the words: another address may begin with it)
+        String link = found.find() ? found.group() : "", rest = link.isEmpty() ? text : (text.substring(0, found.start()) + text.substring(found.end())).trim();
         if (name.isEmpty()) {
             name = rest.split("\n", 2)[0].trim();
             if (name.length() <= 200) rest = rest.substring(Math.min(rest.length(), name.length())).trim();

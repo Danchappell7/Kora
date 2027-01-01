@@ -68,6 +68,7 @@ async function register(uid: string, change: Partial<Pick<Mine, "on" | "details"
   if (on && (await allowed()) === "on") at = (await within(15_000, phone("Kanbo", "address") as Promise<unknown> as Promise<Address>)) ?? was?.at ?? null;
   const { data: id, error } = await supabase.rpc("save_app_device", { p_install: await install(), p_platform: platform(), p_name: named(),
     p_version: (await ask<{ version?: string }>("App", "getInfo"))?.version ?? null, p_handle: at?.handle ?? null, p_handle_kind: at?.kind ?? null, p_handle_env: at?.env ?? null, p_details: details });
+  if (!error && id === null && was && owner === uid) await clear();   // (suspended: they may have no phone here any more)
   if (error || typeof id !== "string" || owner !== uid) return null;
   let key = was?.id === id && Date.now() - was.made < NEW_KEY_MS ? was.key : "", made = was?.made ?? 0;
   if (!key) {
@@ -133,15 +134,23 @@ export async function phoneHere(uid: string | undefined): Promise<Pick<PhoneStat
 /** …and nothing of it is waiting any more. */
 export const quietRing = async (): Promise<void> => { if (isNative()) await ask("Ring", "clear"); };
 
+/** Nothing of theirs stays to be seen here: no key, no names, no notices. (A task or a reply that couldn't be sent yet waits for them: Press.java, Notices.swift) */
+async function clear(): Promise<Mine | null> {
+  const was = await read<Mine>(MINE);
+  await safe.removeItem(MINE);
+  await ask("Kanbo", "leave");
+  await quietRing();
+  return was;
+}
+/** Signed out without the button: on another device ("Sign out of all devices", when this phone is lost), or their sign-in ran out. */
+export async function leftElsewhere(): Promise<void> { if (isNative() && (await read<Mine>(MINE))) await leavePhone(); }
+
 /** Signing out. While the session can still say it, and never holding anybody up: without a connection the key says it later. */
 export async function leavePhone(): Promise<void> {
   if (!isNative()) return;
   owner = null; icon = null; clearTimeout(soon);
-  const was = await read<Mine>(MINE);
-  await safe.removeItem(MINE);
-  await ask("Kanbo", "leave");
+  const was = await clear();
   if (was) offersAfterSignOut(was.user);
-  await quietRing();
   if (!was?.id || !supabase) return;
   const gone = await within(4000, Promise.resolve(supabase.rpc("remove_app_device", { p_id: was.id })));
   if (!gone || gone.error) await safe.setItem(LEFT, JSON.stringify([...((await read<Left[]>(LEFT)) ?? []), { key: was.key, api: was.api }].slice(-5)));

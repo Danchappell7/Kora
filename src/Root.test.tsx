@@ -38,6 +38,15 @@ describe("Root's gate", () => {
     expect(appChunk.loaded).toBeNull();
   });
 
+  it("in the phone app, signed out from elsewhere: the phone hears of it, and not while that isn't certain", async () => {
+    const told: string[] = []; let key: string | undefined = JSON.stringify({ key: "kanbo_dk_1", user: "u1", api: "", id: "d1", made: 1, on: false, details: true });
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async (p: string, m: string, o: { key?: string }) => { if (o.key === "kanbo-phone" && m === "forget") key = undefined; if (m === "kept") return o.key === "kanbo-phone" && key ? { value: key } : {}; told.push(`${p}.${m}`); return {}; } };
+    try {
+      h.auth.loading = true; const { rerender } = render(<Gate />); await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); expect(key).toBeDefined();
+      h.auth = { ...h.auth, loading: false }; rerender(<Gate />); await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); expect(key).toBeUndefined(); expect(told).toContain("Kanbo.leave");
+    } finally { delete (window as { Capacitor?: unknown }).Capacitor; }
+  });
+
   it("a password link shows its screen (before the session or the app)", async () => {
     h.auth.recovery = true;
     render(<Gate />);

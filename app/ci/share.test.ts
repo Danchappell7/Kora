@@ -29,6 +29,34 @@ describe("what Safari hands over with a page", () => {
   });
 });
 
+describe("the window for a new task, as it's written down", () => {
+  const capture = read(`${JAVA}Capture.java`), swift = read(`${IOS}Share/Share.swift`);
+  it("Android: where there isn't room for all of it, what's above the buttons moves, and nothing that has to be seen is in there", () => {
+    const sheet = new DOMParser().parseFromString(read("app/android/app/src/main/res/layout/capture.xml"), "text/xml"), all = [...sheet.getElementsByTagName("*")], scroll = all.find((e) => e.tagName === "ScrollView")!;
+    const ids = (from: Element) => [...from.getElementsByTagName("*")].map((e) => e.getAttribute("android:id")?.slice(5)).filter((i): i is string => !!i);
+    expect([scroll.getAttribute("android:layout_height"), scroll.getAttribute("android:layout_weight")]).toEqual(["0dp", "1"]); expect(scroll.parentElement!.getAttribute("android:id")).toBe("@+id/capture_sheet");
+    expect(ids(scroll)).toEqual(expect.arrayContaining(["capture_words", "capture_note", "capture_when", "capture_where", "capture_files_row", "capture_later"]));
+    for (const stays of ["capture_why", "capture_cancel", "capture_add"]) { expect(ids(scroll)).not.toContain(stays); expect(ids(sheet.documentElement)).toContain(stays); }
+  });
+  it("Android: what was chosen, and the number it's asked under, come back with the window", () => {
+    const saved = /void onSaveInstanceState\([\s\S]*?\n    \}/.exec(capture)![0], begins = capture.slice(capture.indexOf("void onCreate("), capture.indexOf("setContentView("));
+    for (const what of ["id", "when", "where"]) { expect(saved).toMatch(new RegExp(`put(String|Int)\\("${what}", ${what}\\)`)); expect(begins).toMatch(new RegExp(`${what} = before\\.get(String|Int)\\("${what}", ${what}\\)`)); }
+    expect(capture).not.toMatch(/chosen\(when?Is, [^\n]*R\.string\.when_none/);
+  });
+  it("an address that only begins like the page's own stays whole, on both", () => {
+    // (the iPhone's rule, read from Share.swift and run here)
+    const rule = /rest\.replacingOccurrences\(of: "(.+?)" \+ NSRegularExpression\.escapedPattern\(for: link\) \+ "(.+?)"/.exec(swift)!.slice(1).map((r) => r.replaceAll("\\\\", "\\"));
+    const left = (words: string, link: string) => words.replace(new RegExp(rule[0] + link.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + rule[1], "g"), "").trim();
+    expect(left("Order at https://northwind.example/order?id=7 before Friday", "https://northwind.example/")).toBe("Order at https://northwind.example/order?id=7 before Friday");
+    expect(left("see https://x.example/about and https://x.example/a", "https://x.example/a")).toBe("see https://x.example/about and"); expect(left("https://x.example/a", "https://x.example/a")).toBe("");
+    expect(capture).not.toContain("text.replace(link"); expect(capture).toContain("text.substring(0, found.start()) + text.substring(found.end())");
+  });
+  it("a key that Kanbo doesn't know any more: the projects it was good for aren't named here again", () => {
+    expect(/static boolean shut\([\s\S]*?\n    \}/.exec(read(`${JAVA}Press.java`))![0]).toMatch(/return false;[\s\S]*Places\.only\(context, ""\);[\s\S]*return true;/);
+    expect(/if status == 401 \{[\s\S]*?return \.out/.exec(read(`${IOS}Shared/Device.swift`))![0]).toMatch(/return await Door\.ask[\s\S]*Places\.forget\(\)/); expect(/if status == 401 \{[\s\S]*?ended\(\.out\)/.exec(read(`${IOS}App/Notices.swift`))![0]).toContain("Places.forget()");
+  });
+});
+
 describe("the day and the project", () => {
   it("\"Next week\" is the day Kanbo's own quick dates mean by it, on both phones", () => {
     const away = (k: "today" | "tomorrow" | "nextweek") => Math.round((Date.parse(presetDate(k)) - Date.parse(presetDate("today"))) / 86_400_000), days = [away("today"), away("tomorrow"), away("nextweek")];
