@@ -2,8 +2,8 @@
 
    A phone may close an app that's out of sight, without a word to it. Half-written comments, a draft not saved yet and the like are kept
    for as long as the "tab" lives (sessionStorage), which in a browser is until somebody closes it. So as the app goes out of sight they're
-   put aside, and an app that was closed meanwhile starts with them, and where it was. While it's in sight there is no such copy: signing
-   out clears what it clears, and nothing brings it back.
+   put aside, and an app that was closed meanwhile starts with them, and where it was. While it's in sight there is no such copy. Signing
+   out may end while it's out of sight, so the copy goes with everything else of theirs, and nothing brings it back for the next person.
 
    On another day, or after more than four hours, Kanbo opens on Today instead, whether the phone had closed it or not. Never in the middle
    of something: words half written, a window that's open, somebody they've just rung, or whatever else says so (`holdPlace`). */
@@ -67,8 +67,15 @@ const listen = (f: () => void): (() => void) => { told.add(f); return () => { to
 export const useVisits = (): number => useSyncExternalStore(listen, visits, () => 0);
 /** For the line above the brief (lib/sinceAway.ts). */
 export const useLastHere = (): number | null => useSyncExternalStore(listen, () => since, () => null);
-/** Signed out: it was somebody else who was here. */
-export function forgetLastHere(): void { since = null; try { sessionStorage.removeItem(SINCE); } catch { /* blocked */ } told.forEach((f) => f()); }
+/** Signed out: it was somebody else who was here. Also what was put aside, if they left for the Home Screen while signing out. */
+export function forgetLastHere(): void { since = null; forget(); try { sessionStorage.removeItem(SINCE); } catch { /* blocked */ } told.forEach((f) => f()); }
+/** One thing is over and done with: not even what was put aside brings it back. */
+export function dropKept(key: string): void {
+  const was = read();
+  if (!was?.kept || !(key in was.kept)) return;
+  delete was.kept[key];
+  try { localStorage.setItem(KEY, JSON.stringify(was)); } catch { forget(); }
+}
 
 /* ---------------- going, and coming back ---------------- */
 

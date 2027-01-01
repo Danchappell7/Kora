@@ -25,7 +25,7 @@ import {
   PLAN_DEFAULT_SECTION, PLAN_LIMITS, PLAN_PROJECT_NAME_MAX, planEmoji, planLine, planText, resolveRosterHint, validatePlanReply,
 } from "../../supabase/functions/_shared/projectPlan.ts";
 import { supabase } from "./supabase";
-import { fromPhoneAi } from "./agreements";
+import { aiRefused, fromPhoneAi } from "./agreements";
 import { isNative } from "./native";
 import { SPECTRUM, spectrumColor, stableHash, type SpectrumKey } from "./projectIdentity";
 import { capacityOf, loadForWeek, loadTone, readCapacities } from "./radar";
@@ -757,7 +757,7 @@ async function invokeFailure(error: unknown): Promise<PlannerError> {
     const detail = typeof body.detail === "string" && body.detail.trim() ? body.detail.trim().slice(0, 300) : PLANNER_COPY.limit;
     return new PlannerError("daily_limit", detail, detail);
   }
-  if (code === "ai_consent") return new PlannerError("ai_unavailable", PLANNER_COPY.off);
+  if (code === "ai_consent") { aiRefused(); return new PlannerError("ai_unavailable", PLANNER_COPY.off); }
   if (code === "no_api_key" || code === "anthropic_error" || status === 404) return new PlannerError("ai_unavailable", PLANNER_COPY.unavailable);
   if (code === "not_allowed" || code === "unauthorized" || status === 401 || status === 403) return new PlannerError("not_allowed", PLANNER_COPY.notAllowed);
   if (code === "bad_output") return new PlannerError("bad_output", PLANNER_COPY.badOutput);

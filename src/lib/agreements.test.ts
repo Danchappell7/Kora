@@ -14,7 +14,7 @@ vi.mock("./supabase", () => ({ isSupabaseConfigured: true, supabase: {
   },
 } }));
 vi.mock("./termsVersion", () => ({ get TERMS_VERSION() { return h.terms; } }));
-import { AI_VERSION, aiMayAsk, agreeTerms, fromPhoneAi, keepAgreements, keepAiAnswer, onAiAnswer, termsAsked, termsDone, termsWanted, __resetAgreementsForTests } from "./agreements";
+import { AI_VERSION, aiMayAsk, aiRefused, agreeTerms, fromPhoneAi, keepAgreements, keepAiAnswer, onAiAnswer, termsAsked, termsDone, termsWanted, __resetAgreementsForTests } from "./agreements";
 import { aiUnasked, answerAi, loadAppearance, saveAppearance } from "./appearance";
 import { clearLocalUserData, claimLocalData } from "../auth/localData";
 
@@ -75,6 +75,19 @@ describe("the AI's yes, in the phone app", () => {
     claimLocalData("bo"); await opens("bo");
     expect([loadAppearance().ai, aiUnasked(), ai()]).toEqual([false, true, null]);
   });
+  it("off, said without a connection, holds though somebody else was here before it could be told", async () => {
+    claimLocalData("ada"); await opens(); await says(true); online(false); await says(false); ends.splice(0).forEach((f) => f());
+    online(true); claimLocalData("bo"); await opens("bo"); expect([loadAppearance().ai, aiUnasked()]).toEqual([false, true]); await says(true); ends.splice(0).forEach((f) => f());
+    h.me = "ada"; expect(ai()).toBe(AI_VERSION);                                                   // (her account doesn't know yet)
+    const heard: boolean[] = []; onAiAnswer((x) => heard.push(x)); claimLocalData("ada"); await opens();
+    expect([ai(), loadAppearance().ai, aiUnasked(), heard]).toEqual([null, false, false, [false]]);      // (told; and she isn't asked what she has answered)
+    h.me = "bo"; expect(ai()).toBe(AI_VERSION);
+  });
+  it("the server finds no yes, as it was taken back on another phone: the switch here goes off at once", async () => {
+    await opens(); await says(true); const heard: boolean[] = []; onAiAnswer((x) => heard.push(x));
+    aiRefused(); await settle(); expect([loadAppearance().ai, heard]).toEqual([true, []]);              // (there is one: whatever it was, it wasn't this)
+    h.rows = []; aiRefused(); await settle(); expect([loadAppearance().ai, heard, ai()]).toEqual([false, [false], null]);
+  });
   it("what asks the AI says it's the phone, once her yes has arrived", async () => {
     await opens(); h.error = { message: "no answer" }; await says(true); h.error = null;
     const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 120_000);          // (it was tried a moment ago: not at every question)
@@ -86,7 +99,7 @@ describe("the AI's yes, in the phone app", () => {
 describe("the website", () => {
   it("is as it was: nothing read, nothing told, nothing added to a question, and its switch is the browser's own", async () => {
     delete w.Capacitor; await opens();
-    saveAppearance({ ...loadAppearance(), ai: false }); keepAiAnswer(false); await settle();
+    saveAppearance({ ...loadAppearance(), ai: false }); keepAiAnswer(false); aiRefused(); await settle();
     expect([await fromPhoneAi(), h.calls, await aiMayAsk()]).toEqual([{}, [], true]);
     claimLocalData("ada"); claimLocalData("bo"); expect(loadAppearance().ai).toBe(false);
   });

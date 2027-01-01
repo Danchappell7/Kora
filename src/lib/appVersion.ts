@@ -14,9 +14,9 @@
    be in that phone's store first, for everybody.
    ============================================================ */
 import { useSyncExternalStore } from "react";
-import { open as layers } from "./backCloses";
 import { isSupabaseConfigured } from "./backend";
 import { isNative, phone, platform, SITE } from "./native";
+import { busyHere } from "./whileAway";
 
 /** Kanbo's page in each store, once there is one. Empty: no button, and the words say where to look. */
 export const STORE: { ios: string; android: string } = { ios: "", android: "" };
@@ -61,12 +61,12 @@ const unsaved = (): boolean => { const e = new Event("beforeunload", { cancelabl
 export function watchVersion(): () => void {
   if (!isNative() || !isSupabaseConfigured) return () => {};
   const since = Date.now();
-  let answered = 0, busy = false, held: ReturnType<typeof setInterval> | undefined, ended = false;
+  let answered = 0, busy = false, held: ReturnType<typeof setInterval> | undefined, ended = false, touched = false;
   const letGo = () => { clearInterval(held); held = undefined; };
   const show = () => {
-    // the page takes Kanbo's place, so it waits while somebody is in the middle of something. (As Kanbo opens, a window that's open is the
-    // one that was open the last time, with its words kept)
-    const now = () => !writing() && (!layers.length || Date.now() - since < OPENING_MS) && !unsaved();
+    // the page takes Kanbo's place and there's no way back, so it waits while somebody is in the middle of something: a window, or words in a box,
+    // which may be nowhere else. (As Kanbo opens, and until they touch it, that's what was there the last time, and it's kept)
+    const now = () => (!touched && Date.now() - since < OPENING_MS ? !writing() && !unsaved() : !busyHere());
     letGo();
     if (now()) say(true); else held = setInterval(() => { if (now()) { letGo(); say(true); } }, LOOK_MS);
   };
@@ -88,9 +88,11 @@ export function watchVersion(): () => void {
     } finally { busy = false; }
   };
   const seen = () => { if (document.visibilityState === "visible") void look(); }, online = () => { void look(); };
+  const touch = () => { touched = true; }, TOUCH = ["pointerdown", "keydown", "input"] as const;
   void look();
+  TOUCH.forEach((t) => window.addEventListener(t, touch, true));
   document.addEventListener("visibilitychange", seen); window.addEventListener("online", online);
-  return () => { ended = true; letGo(); document.removeEventListener("visibilitychange", seen); window.removeEventListener("online", online); };
+  return () => { ended = true; letGo(); TOUCH.forEach((t) => window.removeEventListener(t, touch, true)); document.removeEventListener("visibilitychange", seen); window.removeEventListener("online", online); };
 }
 
 /** For tests: as at the start. */

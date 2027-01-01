@@ -2,6 +2,8 @@
    (What it asks the database, and what comes back, is checked against the real migration in supabaseBackend.pglite.test.ts.) */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const aiRefused = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/agreements", async (real) => ({ ...await real<object>(), aiRefused }));
 import { NoteChanged, WorkflowChanged, type LiveEvent } from "./backend";
 import { timeZone } from "./engine";
 import { NEEDS_SETUP } from "./remoteFunction";
@@ -444,6 +446,9 @@ describe("the function", () => {
     w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android" };
     try { await t.b.ask([{ role: "user", text: "Hi" }]); } finally { delete w.Capacitor; }
     expect(said).toEqual([undefined, "phone"]);
+    // refused for want of that yes: the app looks at its switch again. Any other refusal is none of its business
+    up(() => json({ error: "CRM_FORBIDDEN", message: "You don't have access to that." }, 403)); await expect(t.b.ask([])).rejects.toMatchObject({ code: "CRM_FORBIDDEN" }); expect(aiRefused).not.toHaveBeenCalled();
+    up(() => json({ error: "CRM_FORBIDDEN", message: "Kanbo’s AI needs your yes", detail: { why: "ai_consent" } }, 403)); await expect(t.b.ask([])).rejects.toMatchObject({ message: "Kanbo’s AI needs your yes" }); expect(aiRefused).toHaveBeenCalledTimes(1);
   });
 
   it("runs what's due on opening, every two minutes, and never while the tab is hidden", async () => {

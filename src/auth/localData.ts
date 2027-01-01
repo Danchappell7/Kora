@@ -46,7 +46,7 @@ export const PER_ACCOUNT_KEYS = ["kanbo-blocked", "kanbo-filters", "kanbo-inbox-
 export const PER_ACCOUNT_PREFIXES = ["kanbo-filters:"];
 
 /** In the phone app a yes to Kanbo's AI is a person's own (lib/agreements). In a browser the switch is the browser's. */
-const THEIR_YES = ["kanbo-ai", "kanbo-ai-said"];
+const THEIR_YES = ["kanbo-ai"];
 
 /** Drop another account's snapshot and view state (exact keys, then every key under a per-account prefix). */
 function dropTheirs(s: Storage | null): void {

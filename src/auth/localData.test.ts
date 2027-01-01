@@ -94,6 +94,16 @@ describe("local data belongs to one account at a time", () => {
     expect(t.claimLocalData("user-b")).toBe(false);
   });
 
+  it("the phone app, out of sight as the session ends: a sign-out takes all of its copy, a session that ran out only the invitation", async () => {
+    const t = await freshTab(), copy = JSON.stringify({ at: Date.now(), path: "/inbox", kept: { "kanbo-claim": "{}", "kanbo-draft:user-a:t1": "They open in" } });
+    t.claimLocalData("user-a");
+    localStorage.setItem("kanbo-app-away", copy); t.parkLocalData("user-a");
+    expect(JSON.parse(localStorage.getItem("kanbo-app-away")!)).toMatchObject({ path: "/inbox", kept: { "kanbo-draft:user-a:t1": "They open in" } });
+    expect(localStorage.getItem("kanbo-app-away")).not.toContain("kanbo-claim");
+    localStorage.setItem("kanbo-app-away", copy); t.clearLocalUserData(null);
+    expect(localStorage.getItem("kanbo-app-away")).toBeNull();
+  });
+
   it("a project template saved on this device (a project's name, task titles and notes) isn't offered to the next account", async () => {
     const t = await freshTab();
     const tpl = await import("../lib/templates");

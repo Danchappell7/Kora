@@ -7,7 +7,7 @@
    ============================================================ */
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from "@supabase/supabase-js";
 import { isNative } from "../lib/native";
-import { fromPhoneAi } from "../lib/agreements";
+import { aiRefused, fromPhoneAi } from "../lib/agreements";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { offlineQueue, LEGACY_QUEUE_KEY, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
@@ -1332,7 +1332,7 @@ async function noteAiRefusal(error: unknown): Promise<"limit" | "not_allowed" | 
     aiNoticeText = typeof body.detail === "string" && body.detail ? body.detail : "You've used today's AI requests. They reset at midnight (UK time).";
     return "limit";
   }
-  if (body.error === "ai_consent" && typeof body.detail === "string") { aiNoticeText = body.detail; return "not_allowed"; }
+  if (body.error === "ai_consent" && typeof body.detail === "string") { aiNoticeText = body.detail; aiRefused(); return "not_allowed"; }
   if (body.error === "not_allowed") {
     aiNoticeText = "Your account is still awaiting approval, so AI isn't available yet.";
     return "not_allowed";

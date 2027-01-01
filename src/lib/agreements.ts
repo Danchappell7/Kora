@@ -80,10 +80,12 @@ export async function agreeTerms(uid: string): Promise<"done" | "gone" | "failed
 
 /** What was last said about the AI on this phone, and whether the server has it. */
 interface Said { uid: string; yes: boolean; sent: boolean }
-const SAID = "kanbo-ai-said";      // (auth/localData drops it, and the answer, when somebody else signs in here)
+/** Under each person's own id, and it stays when somebody else signs in here (auth/localData drops the answer itself): an "off" that was said without a
+ *  connection is told as soon as they're back, before the account's older yes can count again. */
+const SAID = "kanbo-ai-said:";
 const AGAIN_MS = 5 * 60_000, REST_MS = 60_000;
-const said = (uid: string): Said | null => { try { const s = JSON.parse(localStorage.getItem(SAID) || "null") as Partial<Said> | null; return s?.uid === uid && typeof s.yes === "boolean" ? { uid, yes: s.yes, sent: s.sent === true } : null; } catch { return null; } };
-const note = (s: Said): void => { try { localStorage.setItem(SAID, JSON.stringify(s)); } catch { /* blocked: it's said again the next time */ } };
+const said = (uid: string): Said | null => { try { const s = JSON.parse(localStorage.getItem(SAID + uid) || "null") as Partial<Said> | null; return s?.uid === uid && typeof s.yes === "boolean" ? { uid, yes: s.yes, sent: s.sent === true } : null; } catch { return null; } };
+const note = (s: Said): void => { try { localStorage.setItem(SAID + s.uid, JSON.stringify(s)); } catch { /* blocked: it's said again the next time */ } };
 
 let owner: string | null = null, failedAt = 0, line: Promise<unknown> = Promise.resolve(), first: Promise<boolean> = Promise.resolve(true);
 /** one after the other, so that the last thing said is the last to arrive */
@@ -111,6 +113,8 @@ async function look(uid: string): Promise<boolean> {
   if (!a || a === "none" || owner !== uid || (s && !s.sent)) return false;
   const yes = a.ai !== null;
   if (yes !== (here() ?? false)) { answerAi(yes); note({ uid, yes, sent: true }); listeners.forEach((f) => f(yes)); }
+  // (they said no on this phone before, and somebody else has been here since: they aren't asked again)
+  else if (!yes && here() === null && s?.yes === false) { answerAi(false); listeners.forEach((f) => f(false)); }
   return true;
 }
 /** While somebody is signed in, in the app. Returns the end of it. */
@@ -144,6 +148,9 @@ export async function fromPhoneAi(): Promise<{ from?: "phone" }> {
   if (uid && supabase && said(uid)?.sent === false && Date.now() - failedAt > REST_MS) await within(5000, inLine(() => tell(uid)));
   return fromPhone();
 }
+
+/** The AI wasn't asked: the server finds no yes on their account (taken back on another phone). Then the switch here is wrong, and is put right. */
+export function aiRefused(): void { const uid = owner; if (uid && supabase && isNative()) void inLine(() => look(uid)).catch(() => {}); }
 
 /** For tests: as at the start. */
 export function __resetAgreementsForTests(): void { owner = null; failedAt = 0; asking = null; askedNow = false; line = Promise.resolve(); first = Promise.resolve(true); listeners.clear(); }

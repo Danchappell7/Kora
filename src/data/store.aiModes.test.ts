@@ -79,4 +79,13 @@ describe("what's asked of ai-assist says where it comes from", () => {
     expect(await all()).toEqual(Array(5).fill("phone"));
   });
   it("the website: nothing is added", async () => { expect(await all()).toEqual(Array(5).fill(undefined)); });
+  it("refused for want of that yes: the switch is looked at again, and the words say how to give it", async () => {
+    const refused = vi.fn(); vi.doMock("../lib/agreements", () => ({ aiRefused: refused, fromPhoneAi: async () => ({ from: "phone" }) }));
+    try {
+      const no = (body: object) => { const context = { status: 403, json: async () => body, clone: () => ({ json: async () => body }) }; return { data: null, error: { name: "FunctionsHttpError", message: "no", context } }; };
+      const fake = fakeClient([]); let body: object = { error: "not_allowed" }; fake.client.functions.invoke = (async () => no(body)) as never;
+      const s = await load(fake); await s.aiStatus({ project: "Launch" }); expect(refused).not.toHaveBeenCalled();
+      body = { error: "ai_consent", detail: "Kanbo’s AI needs your yes" }; await s.aiStatus({ project: "Launch" }); expect([refused.mock.calls.length, s.aiNotice()]).toEqual([1, "Kanbo’s AI needs your yes"]);
+    } finally { vi.doUnmock("../lib/agreements"); }
+  });
 });

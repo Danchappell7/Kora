@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { open } from "./backCloses";
-import { askedFor, backDown, backFromAway, busyHere, forgetLastHere, halfWritten, holdPlace, keepWhileAway, longAway, useLastHere, visits } from "./whileAway";
+import { askedFor, backDown, backFromAway, busyHere, dropKept, forgetLastHere, halfWritten, holdPlace, keepWhileAway, longAway, useLastHere, visits } from "./whileAway";
 
 const AWAY = "kanbo-app-away", HOUR = 3_600_000, DAY = 24 * HOUR;
 let state: DocumentVisibilityState = "visible";
@@ -34,6 +34,17 @@ describe("the app out of sight", () => {
   it("back in sight there's no copy, so what a sign-out clears stays cleared", () => {
     sessionStorage.setItem("kanbo-draft:u1:t-1", "Secret"); see("hidden"); see("visible"); expect(localStorage.getItem(AWAY)).toBeNull();
     again(); expect(sessionStorage.getItem("kanbo-draft:u1:t-1")).toBeNull(); expect(here()).toBe("/");
+  });
+  it("signed out while it's out of sight: nothing of theirs is there for whoever opens it next", () => {
+    sessionStorage.setItem("kanbo-draft:u1:t-1", "Secret"); sessionStorage.setItem("kanbo-claim", "{}"); see("hidden"); expect(localStorage.getItem(AWAY)).toContain("Secret");
+    forgetLastHere(); expect(localStorage.getItem(AWAY)).toBeNull();
+    again(); expect([sessionStorage.getItem("kanbo-draft:u1:t-1"), sessionStorage.getItem("kanbo-claim"), here()]).toEqual([null, null, "/"]);
+  });
+  it("what's over and done with doesn't come back with the rest", () => {
+    sessionStorage.setItem("kanbo-draft:u1:t-1", "They open in"); sessionStorage.setItem("kanbo-claim", "{}"); dropKept("kanbo-claim");
+    expect(localStorage.getItem(AWAY)).toBeNull();                                                 // (in sight there's no copy, and none is made)
+    see("hidden"); dropKept("kanbo-claim"); dropKept("nothing");
+    again(); expect([sessionStorage.getItem("kanbo-draft:u1:t-1"), sessionStorage.getItem("kanbo-claim"), here()]).toEqual(["They open in", null, "/tasks?task=t-1"]);
   });
   it("a page loaded afresh in an app that never closed stays where it was sent", () => {
     sessionStorage.setItem("kanbo-draft:u1:t-1", "Old"); see("hidden"); sessionStorage.removeItem("kanbo-draft:u1:t-1"); window.history.replaceState(null, "", "/"); backFromAway();

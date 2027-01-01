@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { freshDatabase, migrationFiles, type Pg } from "../../../tests/pglite/harness.ts";
 import { NO_YES } from "../aiYes.ts";
-import { act, ACTIONS } from "./serverActions.ts";
+import { act, ACTIONS, problem } from "./serverActions.ts";
 import { client, hasPglite, team, World } from "./serverTestkit.ts";
 import type { CrmRecord } from "./types.ts";
 
@@ -33,6 +33,7 @@ describe.skipIf(!hasPglite)("the CRM's AI, from the phone app", () => {
     for (const [action, args] of [["ask", ask], ["summarizeRecord", { recordId: gantry.id }], ["draftEmail", { instruction: "Say hello", recordId: gantry.id }], ["fillAttribute", {}], ["research", {}], ["summarizeCall", {}], ["followUp", {}], ["draftWorkflow", {}]] as const)
       expect([action, await fail(as("ann")(action, { ...args, from: "phone" }))]).toEqual([action, `CRM_FORBIDDEN: ${NO_YES}`]);
     expect(w.asked).toEqual([]);
+    expect(problem(await as("ann")("ask", { ...ask, from: "phone" }).catch((e) => e))).toMatchObject({ status: 403, body: { error: "CRM_FORBIDDEN", message: NO_YES, detail: { why: "ai_consent" } } });      // (so the app looks at its switch)
     await yes(db("bob")); expect(await fail(as("ann")("ask", { ...ask, from: "phone" }))).toMatch(/^CRM_FORBIDDEN/);      // (a teammate's yes is theirs)
     expect((await yes(db("ann"))).error).toBeNull();
     w.claude = ["Nobody yet."]; expect(await fail(as("ann")("ask", { ...ask, from: "phone" }))).toBe("it worked"); expect(w.asked).toHaveLength(1);

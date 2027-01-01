@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({ auth: {} as Record<string, unknown> }));
 vi.mock("../auth/AuthProvider", () => ({ useAuth: () => h.auth, AuthProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("../lib/backend", () => ({ isSupabaseConfigured: true }));
 vi.mock("../lib/supabase", () => ({ isSupabaseConfigured: true, supabase: null }));
-vi.mock("../App", () => ({ default: () => <><p>The app</p><input aria-label="Title" /></> }));
+vi.mock("../App", () => ({ default: () => <><p>The app</p><input aria-label="Title" /><textarea aria-label="Comment" /></> }));
 vi.mock("../auth/LoginScreen", () => ({ PublicSite: () => <p>The sign-in site</p>, UpdatePasswordScreen: () => null, PendingApproval: () => null }));
 import Root from "../Root";
 import { isBelow, STORE, __resetVersionForTests } from "../lib/appVersion";
@@ -78,6 +78,18 @@ describe("a version that's too old", () => {
     layers.push({ close: () => {} }); title.blur(); await pass(10_000); expect(page()).toBeNull();
     const stay = (e: Event) => e.preventDefault(); window.addEventListener("beforeunload", stay); layers.length = 0; await pass(10_000); expect(page()).toBeNull();
     window.removeEventListener("beforeunload", stay); await pass(3_100); expect(page()).toBeInTheDocument();
+  });
+  it("words left in a box for more than a line are waited for too, though the finger is somewhere else", async () => {
+    await open(); await pass(7 * H); says = ok({ ios: "2.0" });
+    const words = screen.getByLabelText("Comment"); fireEvent.change(words, { target: { value: "They open in the spring" } });
+    await back(); await pass(10_000); expect(page()).toBeNull(); expect(words).toHaveValue("They open in the spring");
+    fireEvent.change(words, { target: { value: "" } }); await pass(3_100); expect(page()).toBeInTheDocument();
+  });
+  it("as Kanbo opens, a window from the last time isn't waited for; one they've opened since is, however soon", async () => {
+    says = ok({ ios: "2.0" }); layers.push({ close: () => {} }); await open(); expect(page()).toBeInTheDocument(); shut(); localStorage.clear();
+    let answer = (_: unknown) => {}; says = () => new Promise((r) => { answer = r; });
+    await open(); fireEvent.pointerDown(screen.getByText("The app")); answer(ok({ ios: "2.0" })()); await pass(6_000); expect(page()).toBeNull();
+    layers.length = 0; await pass(3_100); expect(page()).toBeInTheDocument();
   });
 });
 

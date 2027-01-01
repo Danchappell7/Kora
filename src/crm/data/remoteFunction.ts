@@ -6,14 +6,14 @@
    ============================================================ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
-import { fromPhoneAi } from "../../lib/agreements";
+import { aiRefused, fromPhoneAi } from "../../lib/agreements";
 import { isNative } from "../../lib/native";
 import { CrmError } from "./backend";
 import { timeZone } from "./engine";
 import { cantReach, isCrmCode, offline } from "./remoteRows";
 
 export const NEEDS_SETUP = "Email, AI and automations switch on once setup is finished.";
-interface Said { ok?: boolean; result?: unknown; error?: string; message?: string; detail?: { attributeId?: Id; recordId?: Id; row?: number } }
+interface Said { ok?: boolean; result?: unknown; error?: string; message?: string; detail?: { attributeId?: Id; recordId?: Id; row?: number; why?: string } }
 /** How long "it isn't there" is believed before asking again. */
 const ASK_AGAIN_MS = 5 * 60_000;
 /** A function that hasn't said it's there by now is taken as not there, and asked again at the next look. */
@@ -75,6 +75,7 @@ export class CrmFunction {
   /** Why it said no, in words that can be shown. */
   private no(res: Response, out: Said): CrmError {
     if (res.status === 404 && !out.message) return new CrmError("NOT_READY", this.notThere);
+    if (out.detail?.why === "ai_consent") aiRefused();
     const message = out.message || (res.status === 429 ? "That's a lot at once. Wait a minute, then try again." : "That didn't work. Try again in a moment.");
     const code = isCrmCode(out.error) || out.error === "NOT_READY" ? out.error : out.error === "LIMIT" || res.status === 429 ? "CRM_LIMIT" : res.status === 401 ? "CRM_FORBIDDEN" : "UNKNOWN";
     return new CrmError(code, message, out.detail);

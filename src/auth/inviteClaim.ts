@@ -5,6 +5,7 @@
    (Google and Apple leave the page), and goes as they sign out.
    InviteQuestion asks with it.
    ============================================================ */
+import { dropKept } from "../lib/whileAway";
 import { withoutParams } from "./authLinks";
 
 export const CLAIM_KEY = "kanbo-claim";
@@ -37,4 +38,5 @@ export function pendingClaim(now = Date.now()): string | null {
 export function forgetClaim(): void {
   held = null;
   try { sessionStorage.removeItem(CLAIM_KEY); } catch { /* blocked */ }
+  dropKept(CLAIM_KEY);
 }

@@ -77,7 +77,7 @@ export async function act(all: Deps, who: { userId: Id; db: Sb }, { timeZone, fr
   const c = await enter(d, who, body.workspaceId);
   // the phone app, for somebody who hasn't said yes to the AI there (looking a company up also works without one)
   const noYes = (ASKS_AI.has(name) || name === "enrich") && await withoutYes(from, who.db, who.userId);
-  if (noYes && name !== "enrich") throw forbidden(NO_YES);
+  if (noYes && name !== "enrich") throw new CrmFail("CRM_FORBIDDEN", NO_YES, { why: "ai_consent" });      // (the app then looks at its switch again)
   return await ACTIONS[name](noYes ? { ...d, env: { ...d.env, ai: { ...d.env.ai, key: "" } } } : d, isTimeZone(timeZone) ? { ...c, tz: timeZone } : c, spreadArgs(body));
 }
 

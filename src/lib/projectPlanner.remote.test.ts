@@ -4,7 +4,8 @@
    out-of-date function, offline. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+const { invoke, aiRefused } = vi.hoisted(() => ({ invoke: vi.fn(), aiRefused: vi.fn() }));
+vi.mock("./agreements", async (real) => ({ ...await real<object>(), aiRefused }));
 vi.mock("./supabase", () => ({
   supabase: { functions: { invoke: (...a: unknown[]) => invoke(...a) } },
   isSupabaseConfigured: true,
@@ -30,7 +31,7 @@ const PLAN = {
   ],
 };
 
-beforeEach(() => { invoke.mockReset(); resetPlannerSession(); setOnline(true); });
+beforeEach(() => { invoke.mockReset(); aiRefused.mockClear(); resetPlannerSession(); setOnline(true); });
 afterEach(() => setOnline(true));
 
 describe("planWithAi", () => {
@@ -56,7 +57,7 @@ describe("planWithAi", () => {
     try {
       invoke.mockResolvedValue({ data: null, error: httpError(403, { error: "ai_consent", detail: "Kanbo’s AI needs your yes" }) });
       const e = await fail(planWithAi({ goal: "x" }, ctx));
-      expect([e.reason, e.message]).toEqual(["ai_unavailable", PLANNER_COPY.off]);
+      expect([e.reason, e.message]).toEqual(["ai_unavailable", PLANNER_COPY.off]); expect(aiRefused).toHaveBeenCalledTimes(1);      // (and the switch is looked at again)
       expect((invoke.mock.calls[0][1] as { body: object }).body).toMatchObject({ mode: "plan", from: "phone" });
     } finally { delete w.Capacitor; }
   });
