@@ -191,6 +191,28 @@ describe("ListView under Due grouping", () => {
   });
 });
 
+describe("the open add row, and a press on something below it", () => {
+  const later = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+  /** as a browser does it: the focus goes while the button is down, the click comes after */
+  const press = (from: HTMLElement, to: HTMLElement) => { fireEvent.mouseDown(to); fireEvent.blur(from); const there = from.isConnected; fireEvent.mouseUp(to); if (to.isConnected) fireEvent.click(to); return there; };
+  const show = (extra: Partial<Parameters<typeof ListView>[0]> = {}) => {
+    const onQuickAdd = vi.fn(), onOpen = vi.fn(), page = render(<ListView {...base([mk({ id: "ring", title: "Ring Leo", dueDate: iso(0) }), mk({ title: "Order the sign", dueDate: iso(9) })], { groupBy: "due", onQuickAdd, onOpen, ...extra })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add a task to Today" })); return { onQuickAdd, onOpen, page, box: screen.getByRole("textbox", { name: "New task in Today" }) };
+  };
+  it("the row stays until the press has met what's under the finger, and closes then", async () => {
+    const { onQuickAdd, onOpen, box } = show(); expect(press(box, screen.getByText("Ring Leo"))).toBe(true); expect(onOpen).toHaveBeenCalledTimes(1);
+    await later(); expect(box.isConnected).toBe(false); expect(onQuickAdd).not.toHaveBeenCalled();
+  });
+  it("what was typed is added once, also when that press leaves the page; another add row that it opens stays open", async () => {
+    const one = show(); fireEvent.change(one.box, { target: { value: "Call the printer" } }); press(one.box, screen.getByText("Ring Leo")); await later();
+    expect(one.onQuickAdd.mock.calls).toEqual([[{ title: "Call the printer", dueDate: iso(0) }]]); one.page.unmount();
+    const gone = show({ onOpen: () => gone.page.unmount() }); fireEvent.change(gone.box, { target: { value: "Call the printer" } }); press(gone.box, screen.getByText("Ring Leo")); await later();
+    expect(gone.onQuickAdd.mock.calls).toEqual([[{ title: "Call the printer", dueDate: iso(0) }]]);
+    const two = show(); press(two.box, screen.getByRole("button", { name: "Add a task to Later" })); await later();
+    expect(screen.queryByRole("textbox", { name: "New task in Today" })).toBeNull(); expect(screen.getByRole("textbox", { name: "New task in Later" })).toBeInTheDocument();
+  });
+});
+
 describe("ListView read-only (guests)", () => {
   it("hides add/edit/bulk controls but still opens tasks", () => {
     const t = mk({ title: "Read me" });

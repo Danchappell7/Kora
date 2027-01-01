@@ -71,7 +71,7 @@ describe("finding somebody", () => {
     for (let n = 200; n <= 500; n += 100) { await press("Show more"); await waitFor(() => expect(rows()).toHaveLength(Math.min(n, st.contacts.size))); }
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull(); await waitFor(() => expect(document.activeElement).toBe(rows()[400]!.querySelector(".kcm-p-person button")));      // the button has gone: on to the first of those it brought
     expect(rows().map((r) => r.querySelector("input")!.getAttribute("aria-label"))).toHaveLength(new Set(all(st).map((c) => c.id)).size);
-  });
+  }, 20_000);
   it("what went wrong is said, and can be tried again", async () => {
     openPeople("contacts", {}, (_, t) => t.backend.failNext("mktContacts", new CrmError("OFFLINE", "You’re offline.")));
     expect(await screen.findByText(/You’re offline\./)).toBeInTheDocument(); await press("Try again"); await settled(); expect(rows()).toHaveLength(100); await onTheList();

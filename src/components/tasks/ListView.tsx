@@ -23,6 +23,7 @@ import {
 import { Popover } from "../primitives/Popover";
 import { useToast } from "../Toast";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useAfterPress } from "../../hooks/useAfterPress";
 import { PHONE } from "../../lib/breakpoints";
 import { useListKeyboard, isTypingTarget, type ListKeyAction } from "../../hooks/useListKeyboard";
 import { pushUndo } from "../../lib/undoStack";
@@ -740,6 +741,7 @@ export function ListView({ tasks: tasksIn, allTasks: allTasksIn, projects = NO_P
   const bulkEnabled = !readOnly && !!onBulkPatch;
   const [adding, setAdding] = useState<{ key: string; at: "top" | "end" } | null>(null);
   const [addDraft, setAddDraft] = useState("");
+  const afterPress = useAfterPress();
   const [live, setLive] = useState(""); // screen-reader announcements (keyboard moves, range selection)
   // cheap windowing: very large groups render a capped slice with a "show all"
   const ROW_CAP = 100;
@@ -1319,7 +1321,7 @@ export function ListView({ tasks: tasksIn, allTasks: allTasksIn, projects = NO_P
               {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
               <input autoFocus className="ktv-add-field" value={addDraft} onChange={(e) => setAddDraft(e.target.value)} aria-label={`New task in ${g.label}`}
                 onKeyDown={(e) => { if (e.key === "Enter") quickAdd(g.key, g.addPatch); else if (e.key === "Escape") { setAddDraft(""); setAdding(null); } }}
-                onBlur={() => { quickAdd(g.key, g.addPatch); setAdding(null); }} placeholder="Task name, then Enter…" />
+                onBlur={() => afterPress(() => { if (addDraft.trim()) quickAdd(g.key, g.addPatch); setAdding((now) => (now === adding ? null : now)); })} placeholder="Task name, then Enter…" />
             </div>
           );
           return (
