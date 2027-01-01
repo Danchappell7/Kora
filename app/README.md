@@ -1,7 +1,7 @@
 # Kanbo's iPhone and Android app
 
 The website's own code (`../src`, built with `VITE_NATIVE=1`), packed in a small shell (Capacitor 9). Every push to the branch `app-shell` (or `app-next`, what comes after it) builds it on
-GitHub's machines (`.github/workflows/app-check.yml`) and leaves pictures and reports on the `app-results-…` branches.
+GitHub's machines (`.github/workflows/app-check.yml`) and leaves pictures and reports on the `app-results-…` branches (`next-results-…` for pushes to `app-next`, the version after).
 
 The iPhone's app is the iPad's as well: one build, `TARGETED_DEVICE_FAMILY = "1,2"` in all three programs. An iPhone stays upright, an iPad turns and
 takes any size of window (`CapacitorView.swift`). `app-results-ipad` has its pictures, and in `pictures/store` the ones for the store: 13 inches, as Apple
