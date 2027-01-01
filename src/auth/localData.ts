@@ -129,6 +129,8 @@ export function claimLocalData(uid: string): boolean {
   // what the CRM keeps in this tab goes with whoever was here; what it keeps on the device, once the device is someone else's
   if (memOwner && memOwner !== uid) clearCrmData("tab");
   if (storeOwner && storeOwner !== uid) clearCrmData();
+  // (it was somebody else who was last here: theirs isn't what "Since yesterday" counts from)
+  if ((memOwner && memOwner !== uid) || (storeOwner && storeOwner !== uid)) forgetLastHere();
 
   // 1. This tab's queue holds someone else's edits: take them out of the
   //    queue before anything else can fail, so they never replay as `uid`.

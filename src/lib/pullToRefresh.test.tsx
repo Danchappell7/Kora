@@ -4,11 +4,11 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBackCloses } from "./backCloses";
-import { FAR, MOST_MS, NO_ANSWER, OFFLINE, UPDATED, usePullToRefresh } from "./pullToRefresh";
+import { FAR, MOST_MS, NO_ANSWER, NOT_ALL, OFFLINE, SLOW, UPDATED, usePullToRefresh, type Read } from "./pullToRefresh";
 
 const w = window as { Capacitor?: unknown }, online = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine")!;
 const line = (on: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => on });
-let refresh: ReturnType<typeof vi.fn<() => Promise<boolean>>>, tell: ReturnType<typeof vi.fn<(words: string) => void>>, taps: number[];
+let refresh: ReturnType<typeof vi.fn<() => Promise<Read>>>, tell: ReturnType<typeof vi.fn<(words: string) => void>>, taps: number[];
 
 function Page({ on = true, over = false, children }: { on?: boolean; over?: boolean; children?: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
@@ -56,11 +56,23 @@ describe("pulled down from its top", () => {
     touch("touchstart", row(), [200, 200]); touch("touchmove", row(), [200, 400]); touch("touchmove", row(), [200, 210]); touch("touchend", row());
     expect(refresh).not.toHaveBeenCalled();
   });
-  it("eight seconds at the most, and then it says that Kanbo can't be reached", async () => {
+  it("eight seconds at the most, and then it says that Kanbo is slow, not that it can't be reached", async () => {
     refresh.mockReturnValue(new Promise(() => {})); render(<Page />); pull();
     await later(MOST_MS - 100); expect(arrow()).toHaveAttribute("data-busy"); pull(); expect(refresh).toHaveBeenCalledTimes(1);   // (one at a time)
-    await later(200); expect(arrow()).toBeNull(); expect(tell.mock.calls).toEqual([[NO_ANSWER]]); expect(said()).toBe("");
-    refresh.mockRejectedValueOnce(new Error("no")); pull(); await later(700); expect(tell).toHaveBeenCalledTimes(2);
+    await later(200); expect(arrow()).toBeNull(); expect(tell.mock.calls).toEqual([[SLOW]]); expect(said()).toBe("");
+    refresh.mockRejectedValueOnce(new Error("no")); pull(); await later(700); expect(tell).toHaveBeenLastCalledWith(NO_ANSWER);
+  });
+  it("says what it knows: no answer, or an answer with something missing; neither is “updated”", async () => {
+    render(<Page />);
+    for (const [how, words] of [[false, NO_ANSWER], ["partly", NOT_ALL], ["late", SLOW]] as const) { refresh.mockResolvedValueOnce(how); pull(); await later(700); expect(tell).toHaveBeenLastCalledWith(words); expect(said()).toBe(""); await later(300); }
+  });
+  it("the row under the finger goes (somebody else has done it): the arrow goes with it, and nothing is asked", async () => {
+    for (const end of ["touchmove", "touchend", "touchcancel"] as const) {
+      const { rerender, unmount } = render(<Page><p key="a" data-testid="row">Order the new sign</p></Page>), el = row();
+      touch("touchstart", el, [200, 200]); touch("touchmove", el, [200, 400]); expect(arrow()).not.toBeNull();
+      rerender(<Page><p key="b">Nothing left</p></Page>); touch(end, el, ...(end === "touchmove" ? [[200, 410] as [number, number]] : [])); expect(arrow()).toBeNull(); unmount();
+    }
+    await later(700); expect(refresh).not.toHaveBeenCalled(); expect(tell).not.toHaveBeenCalled();
   });
   it("offline it says so, and doesn't pretend to look", async () => {
     line(false); render(<Page />); pull(); await later(0);

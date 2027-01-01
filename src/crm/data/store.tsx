@@ -19,6 +19,7 @@ import type { CrmEntry, CrmRecord, Id, Row } from "../../../supabase/functions/_
 import type { Crm, LoadState, Src } from "../contracts";
 import { Button, EmptyState } from "../../components/primitives";
 import { useToast } from "../../components/Toast";
+import type { Read } from "../../lib/pullToRefresh";
 import { CrmError, type Boot, type CrmBackend } from "./backend";
 import { CrmEngine, type Lookups, type RowsSnapshot, type SideSnapshot, type SideWatch } from "./engine";
 
@@ -70,7 +71,7 @@ export function useEngine(): CrmEngine {
 }
 
 /** Everything on the page is read again (somebody pulled it down). True: Kanbo has answered. */
-export function useRefresh(): () => Promise<boolean> { const e = useEngine(); return useCallback(() => e.refresh(), [e]); }
+export function useRefresh(): () => Promise<Read> { const e = useEngine(); return useCallback(() => e.refresh(), [e]); }
 
 export function useCrm(): Crm {
   const e = useEngine();

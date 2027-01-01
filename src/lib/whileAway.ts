@@ -79,14 +79,14 @@ export function dropKept(key: string): void {
 
 /* ---------------- going, and coming back ---------------- */
 
-/** What scrolls: all of Kanbo's page on a phone. */
-const page = (): HTMLElement | null => document.getElementById("main")?.parentElement ?? null;
+/** What scrolls: all of Kanbo's page on a phone; in the CRM, and on an iPad, the part below its bars. */
+const page = (): HTMLElement | null => { const main = document.getElementById("main"); return main?.scrollTop ? main : main?.parentElement ?? null; };
 
 function putAside(): void {
   try {
     const kept: Record<string, string> = {};
     for (let i = 0; i < sessionStorage.length; i++) { const k = sessionStorage.key(i)!; if (!passing(k)) kept[k] = sessionStorage.getItem(k) ?? ""; }
-    localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), path: here(), kept, down: page()?.scrollTop || undefined, busy: halfWritten() || undefined } satisfies Away));
+    localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), path: here(), kept, down: page()?.scrollTop || undefined, busy: busyHere() || undefined } satisfies Away));
   } catch { /* full, or blocked: as it was before */ }
 }
 
@@ -125,11 +125,13 @@ export function keepWhileAway(today: () => void): void {
 
 /** Opened again where they were: as far down the page, once there's enough of it. Until they touch it, and not for long. */
 export function backDown(el: HTMLElement | null): () => void {
-  const to = (window.history.state as { kScroll?: unknown } | null)?.kScroll;
-  if (!el || typeof to !== "number" || to <= 0) return () => {};
-  const until = Date.now() + 4000, stop = () => { window.clearInterval(every); window.removeEventListener("pointerdown", stop, true); };
-  const same = () => (window.history.state as { kScroll?: unknown } | null)?.kScroll === to;   // (a link may take them somewhere else at once)
-  const every = window.setInterval(() => { if (same()) el.scrollTop = to; if (!same() || el.scrollTop >= to - 1 || Date.now() > until) stop(); }, 60);
-  window.addEventListener("pointerdown", stop, true);
+  const at = () => (window.history.state as { kScroll?: unknown } | null)?.kScroll, to = at();
+  return el && typeof to === "number" && to > 0 ? downTo(el, to, () => at() === to) : () => {};   // (a link may take them somewhere else at once)
+}
+/** …and the same for a list that scrolls by itself. `over`: it's there, or it won't be. */
+export function downTo(el: HTMLElement, to: number, still: () => boolean, over?: () => void): () => void {
+  const until = Date.now() + 4000, stop = () => { window.clearInterval(every); window.removeEventListener("pointerdown", end, true); }, end = () => { stop(); over?.(); };
+  const every = window.setInterval(() => { if (still()) el.scrollTop = to; if (!still() || el.scrollTop >= to - 1 || Date.now() > until) end(); }, 60);
+  window.addEventListener("pointerdown", end, true);
   return stop;
 }

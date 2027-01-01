@@ -15,10 +15,11 @@ import type { EvalCtx as FullCtx } from "../../../supabase/functions/_shared/crm
 import { addMove } from "../../../supabase/functions/_shared/crm/time";
 import { loadAppearance } from "../../lib/appearance";
 import { isNative } from "../../lib/native";
+import type { Read } from "../../lib/pullToRefresh";
 import { pushUndo, undoPlace } from "../../lib/undoStack";
 import type { Crm, CrmActions, EvalCtx, LoadState, OneChange, Src } from "../contracts";
 import { CrmError, newUuid, notInCopy, type Boot, type CrmBackend, type EntryPatch, type LiveEvent, type RecordPatch } from "./backend";
-import { copyUp } from "./copy";
+import { copyShown, copyUp } from "./copy";
 import { Layer } from "./layer";
 import { fromBoth, holdsSeveral, onto } from "./several";
 
@@ -92,7 +93,11 @@ export function toCrmError(e: unknown): CrmError {
   return new CrmError("UNKNOWN", "Something went wrong and that wasn't saved. Try again.");
 }
 
-interface Table { key: string; kind: "object" | "list"; id: Id; state: LoadState; loading: Promise<void> | null; /** something changed while it was loading: once more when it's done */ again?: boolean; ids: Set<Id>; order: Id[]; pos: Map<Id, number> | null; rows: Row[]; full: boolean; dirty: Set<Id>; snap: RowsSnapshot | null; retry: () => void }
+interface Table { key: string; kind: "object" | "list"; id: Id; state: LoadState; loading: Promise<Read> | null; /** something changed while it was loading: once more when it's done */ again?: boolean; ids: Set<Id>; order: Id[]; pos: Map<Id, number> | null; rows: Row[]; full: boolean; dirty: Set<Id>; snap: RowsSnapshot | null; retry: () => void }
+/** How a read went, from its error: nothing answered, or Kanbo did and something went wrong there. */
+const unread = (e: unknown): Read => (toCrmError(e).code === "OFFLINE" ? false : "partly");
+/** …and of several together: the worst of them. */
+const worst = (all: Read[]): Read => ([false, "late", "partly"] as const).find((r) => all.includes(r)) ?? true;
 interface Side { key: string; data: unknown; has: boolean; error: string | null; snap: SideSnapshot; subs: Map<() => void, SideWatch | undefined>; load: (b: CrmBackend) => Promise<unknown>; seq: number; busy: boolean; at: number; timer: ReturnType<typeof setTimeout> | null; used: number }
 type Move = Pick<Change, "at" | "old" | "new">;
 interface History { attr: Attribute; state: LoadState; seq?: number; /** read at least once, so what's missing is really missing */ known?: true; rows: Map<Id, Move[]> }
@@ -351,33 +356,41 @@ export class CrmEngine {
    *  the new answers arrive, and changes still being saved stay on top. */
   resync(): void { void this.readAll(); }
   /** …and when somebody asks for it, by pulling the page down. True: Kanbo has answered all of it. */
-  async refresh(): Promise<boolean> {
-    const ok = await this.readAll();
-    return ok && !copyUp();
+  async refresh(): Promise<Read> {
+    const how = await this.readAll();
+    return how !== false && copyUp() ? (copyShown() === null ? "late" : false) : how;    // (what the phone has is no answer)
   }
-  private async readAll(): Promise<boolean> {
+  private reads = new Map<string, Promise<Read>>();
+  /** A read that's begun again before it was answered is as good as the one that came after it. */
+  private noteRead(key: string, p: Promise<Read>): Promise<Read> {
+    const mine: Promise<Read> = p.then((how) => { const now = this.reads.get(key); if (now !== mine) return now ?? how; this.reads.delete(key); return how; });
+    this.reads.set(key, mine);
+    return mine;
+  }
+  private async readAll(): Promise<Read> {
     if (this._status.state !== "ready") return this.reloadModel();
-    const going: Promise<unknown>[] = [], model = this.reloadModel();
+    const going: Promise<Read>[] = [this.reloadModel()];
     this.absent.clear(); this.asked.clear(); this.traced.clear();
     if (this.noAnswer.size) this.lookUpAgain();
     // (one that's still loading may have read its first pages before the gap: it goes again when it's done)
-    for (const t of this.tables.values()) if (t.loading || t.state !== "loading") going.push(this.loadTable(t, true));
-    for (const h of [...this.histories.values()]) this.loadHistory(h.attr);
-    if (this.tasks) this.loadTasks();
-    if (this.listsLoaded) this.loadLists();
+    for (const t of this.tables.values()) if (t.loading || t.state !== "loading") going.push(this.loadTable(t, true).then((how) => t.loading ?? how));
+    for (const h of [...this.histories.values()]) { this.loadHistory(h.attr); going.push(this.reads.get(`h:${h.attr.id}`) ?? Promise.resolve(true)); }
+    if (this.tasks) going.push(this.loadTasks());
+    if (this.listsLoaded) going.push(this.loadLists());
     // the lists a record is in: those on screen now, the rest when they're next looked at
-    for (const id of [...this.entriesAsked.keys()]) { this.entriesAsked.delete(id); if (this.keys.has(`er:${id}`)) this.wantEntriesOf(id); }
-    this.lookAgain();
+    for (const id of [...this.entriesAsked.keys()]) { this.entriesAsked.delete(id); if (this.keys.has(`er:${id}`)) { this.wantEntriesOf(id); const p = this.reads.get(`er:${id}`); if (p) going.push(p); } }
+    going.push(this.lookAgain());
     for (const s of this.sides.values()) { s.at = 0; if (s.subs.size) going.push(this.runSide(s)); }
-    await Promise.all(going);
-    return model;
+    const how = worst(await Promise.all(going));
+    return how === true && this.noAnswer.size ? "partly" : how;      // (what a filter or a column looks up, and couldn't)
   }
   /** Records seen on their own or through links, whose object isn't loaded as a table: the ones on screen are read again. */
-  private lookAgain(): void { void this.fetchRecords([...this.recSnaps.keys()].map((id) => this.real(id)).filter((id) => !isTemp(id) && this.keys.has(`r:${id}`))); }
+  private lookAgain(): Promise<Read> { return this.fetchRecords([...this.recSnaps.keys()].map((id) => this.real(id)).filter((id) => !isTemp(id) && this.keys.has(`r:${id}`))); }
 
   /* ============================== the model ============================== */
   /** True: there was an answer. */
-  async reloadModel(): Promise<boolean> {
+  reloadModel(): Promise<Read> { return this.noteRead("model", this.readModel()); }
+  private async readModel(): Promise<Read> {
     if (this.stopped) return false; // they've moved to another workspace: this one is over
     const seq = ++this.modelSeq;
     if (this._status.state === "error") { this._status = { state: "loading" }; this.emit("status"); }
@@ -390,12 +403,12 @@ export class CrmEngine {
       return true;
     } catch (e) {
       const error = toCrmError(e);
-      if (seq !== this.modelSeq || this.stopped || (this.boot && error.code !== "CRM_FORBIDDEN")) return false; // what's on screen still stands
+      if (seq !== this.modelSeq || this.stopped || (this.boot && error.code !== "CRM_FORBIDDEN")) return unread(error); // what's on screen still stands
       const lost = !!this.boot;
       this._status = { state: "error", error };
       this.emit("status");
       if (lost) this.forgetAll();
-      return false;
+      return unread(error);
     }
   }
   /** Taken out of the workspace, or made a guest, while it was open: nothing of it stays. */
@@ -591,10 +604,11 @@ export class CrmEngine {
     if (t.state === "loading" && !t.loading) void this.loadTable(t);
   }
   /** Loads (or reads again, `quiet`: with what's there staying up). Rows stream in as pages arrive. */
-  private loadTable(t: Table, quiet = false): Promise<void> {
+  private loadTable(t: Table, quiet = false): Promise<Read> {
     if (t.loading) { if (quiet) t.again = true; return t.loading; }
     if (!quiet) { t.state = "loading"; t.snap = null; this.emit(t.key); }
-    const run = async () => {
+    const run = async (): Promise<Read> => {
+      let how: Read = true;
       const seen = new Set<Id>();
       // rows made while the pages were on their way aren't "missing" from them
       const before = new Set([...t.ids].filter((id) => !isTemp(id)));
@@ -607,7 +621,7 @@ export class CrmEngine {
           const page = (rows: CrmRecord[]) => land(() => { for (const r of rows) { seen.add(r.id); this.records.put(r); } });
           page(await this.raw.records(t.id, page));
         } else {
-          const waits: Promise<unknown>[] = [], left = new Set<Id>(), objectId = this.boot?.lists.find((l) => l.id === t.id)?.objectId;
+          const waits: Promise<Read>[] = [], left = new Set<Id>(), objectId = this.boot?.lists.find((l) => l.id === t.id)?.objectId;
           let byId = 0;
           const missingOf = (ids: Iterable<Id>) => [...new Set(ids)].filter((id) => !this.records.server(id) && !this.asked.has(id));
           const page = (rows: CrmEntry[]) => {
@@ -620,8 +634,8 @@ export class CrmEngine {
             } else if (missing.length) { byId += missing.length; waits.push(this.fetchRecords(missing)); }
           };
           page(await this.raw.entries(t.id, page));
-          await Promise.all(waits);
-          if (left.size) await this.fetchRecords(missingOf(left)); // made since, or its pages didn't come
+          how = worst(await Promise.all(waits));
+          if (left.size) how = worst([how, await this.fetchRecords(missingOf(left))]); // made since, or its pages didn't come
         }
         this.later(() => {
           const gone = [...before].filter((id) => !seen.has(id));
@@ -630,13 +644,14 @@ export class CrmEngine {
         }, true);
       } catch (e) {
         t.loading = null;
-        if (quiet && t.state === "ready") return;
+        if (quiet && t.state === "ready") return unread(e);
         t.state = "error"; t.snap = null; this.emit(t.key);
         console.warn("[crm] rows didn't load", toCrmError(e).code);
-        return;
+        return unread(e);
       }
       t.loading = null;
       if (t.again && !this.stopped && this.tables.get(t.key) === t) void this.loadTable(t, true);
+      return how;
     };
     return t.loading = run();
   }
@@ -923,10 +938,10 @@ export class CrmEngine {
     ids.forEach((id) => this.asked.delete(id));
     this.tx(() => { ids.forEach((id) => { if (!this.records.server(id)) { this.absent.add(id); this.emit(`r:${id}`); } }); this.settle(ids, true); });
   }
-  private async fetchRecords(ids: Id[], soon = false): Promise<void> {
+  private async fetchRecords(ids: Id[], soon = false): Promise<Read> {
     const todo = [...new Set(ids)];
     todo.forEach((id) => { this.asked.add(id); this.coming.add(id); });
-    await Promise.all(chunk(todo, IDS_CHUNK).map(async (part) => {
+    return worst(await Promise.all(chunk(todo, IDS_CHUNK).map(async (part): Promise<Read> => {
       if (this.idLanes >= ID_LANES) await new Promise<void>((go) => { this.idQueue.push(go); }); else this.idLanes++;
       try {
         const went = new Set(part.filter((id) => this.records.isGone(id))); // seen deleted, and asked for since: if it's there, it was put back
@@ -935,17 +950,19 @@ export class CrmEngine {
         const there = new Set(rows.map((r) => r.id)), unsaid = new Set(notInCopy.get(rows)), lost = part.filter((id) => !there.has(id) && !unsaid.has(id));
         if (soon) this.later(() => this.land(put)); else this.land(put);
         if (unsaid.size) this.unheard([...unsaid]);
-        if (!lost.length) return;
+        if (!lost.length) return true;
         await this.trace(lost);
         this.land(() => {
           for (const id of lost) if (!this.merged.has(id) && !this.absent.has(id)) { if (this.records.server(id)) this.dropRecord(id, false); this.absent.add(id); this.emit(`r:${id}`); }
           if (lost.some((id) => this.linked.has(id))) { this.relink(); this.emit("ctx"); } // a group of theirs is called something else from now on
           this.settle(lost);
         });
-      } catch {
+        return true;
+      } catch (e) {
         this.unheard(part);
+        return unread(e);
       } finally { const go = this.idQueue.shift(); if (go) go(); else this.idLanes--; } // its place goes straight to the next one
-    }));
+    })));
   }
 
   /** Entries that were here before they were asked for, and aren't in the answer: taken off their list meanwhile. */
@@ -959,10 +976,10 @@ export class CrmEngine {
     if (isTemp(id) || this.entriesAsked.has(id)) return;
     this.entriesAsked.set(id, "loading");
     const before = [...(this.entriesByRecord.get(id) ?? [])].filter((e) => !isTemp(e));
-    this.raw.entriesOfRecord(id).then(
-      (rows) => this.land(() => { rows.forEach((r) => this.entries.put(r)); this.missing(before, rows); this.entriesAsked.set(id, "ready"); this.entrySnaps.delete(id); this.emit(`er:${id}`); }),
-      () => { this.entriesAsked.set(id, "error"); this.entrySnaps.delete(id); this.emit(`er:${id}`); setTimeout(() => this.entriesAsked.delete(id), 5000); },
-    );
+    void this.noteRead(`er:${id}`, this.raw.entriesOfRecord(id).then(
+      (rows): Read => { this.land(() => { rows.forEach((r) => this.entries.put(r)); this.missing(before, rows); this.entriesAsked.set(id, "ready"); this.entrySnaps.delete(id); this.emit(`er:${id}`); }); return true; },
+      (e) => { this.entriesAsked.set(id, "error"); this.entrySnaps.delete(id); this.emit(`er:${id}`); setTimeout(() => this.entriesAsked.delete(id), 5000); return unread(e); },
+    ));
   }
   entriesOf(recordId: Id): { entries: CrmEntry[]; state: LoadState } {
     const id = this.real(recordId), had = this.entrySnaps.get(id);
@@ -1002,29 +1019,31 @@ export class CrmEngine {
     this.emitSide(s);
   }
   /** `strict`: what's there stays only if the answer still has it (somebody has lost something, and it may be this) */
-  private runSide(s: Side, strict = false): Promise<void> {
+  private runSide(s: Side, strict = false): Promise<Read> {
     const seq = ++s.seq;
     if (s.timer) { clearTimeout(s.timer); s.timer = null; }
     s.busy = true;
     if (!s.has && s.snap.state === "error") { s.snap = { data: undefined, state: "loading", error: null }; this.emitSide(s); }
     let p: Promise<unknown>;
     try { p = s.load(this.backend); } catch (e) { p = Promise.reject(e); }
-    return p.then((data) => {
-      if (seq !== s.seq) return;
+    return this.noteRead(`side:${s.key}`, p.then((data): Read => {
+      if (seq !== s.seq) return true;
       s.busy = false; s.at = Date.now(); s.error = null;
       const still = s.has && same(s.data, data);
-      if (still && s.snap.state === "ready" && !s.snap.error) return;
+      if (still && s.snap.state === "ready" && !s.snap.error) return true;
       if (!still) s.data = data;
       s.has = true; s.snap = { data: s.data, state: "ready", error: null };
       this.emitSide(s);
+      return true;
     }, (e: unknown) => {
-      if (seq !== s.seq) return;
+      if (seq !== s.seq) return unread(e);
       s.busy = false;
       if (strict) { s.data = undefined; s.has = false; }
       const message = e instanceof CrmError ? e.message : "This didn't load. Try again.";
       s.error = message; s.snap = { data: s.data, state: s.has ? "ready" : "error", error: message };
       this.emitSide(s);
-    });
+      return unread(e);
+    }));
   }
   private emitSide(s: Side): void { [...s.subs.keys()].forEach((cb) => cb()); }
   /** Something changed: whoever shows it reads it again (a burst of changes, once). ids null: whichever record. */
@@ -1189,7 +1208,7 @@ export class CrmEngine {
     const seq = h.seq = (h.seq ?? 0) + 1;
     this.histories.set(attr.id, h);
     this.reading(attr.id, !h.known);
-    void (async () => {
+    void this.noteRead(`h:${attr.id}`, (async (): Promise<Read> => {
       const all: Change[] = [];
       try {
         const q = { ...(attr.listId ? { listId: attr.listId } : { objectId: attr.objectId! }), attributeId: attr.id, limit: 1000 };
@@ -1200,14 +1219,15 @@ export class CrmEngine {
           if (page.length < q.limit) break;
           before = Math.min(...page.map((c) => c.id));
         }
-      } catch { if (seq === h.seq) { h.state = "error"; this.histories.delete(attr.id); this.settle([attr.id], true); } return; }
-      if (seq !== h.seq) return;
+      } catch (e) { if (seq === h.seq) { h.state = "error"; this.histories.delete(attr.id); this.settle([attr.id], true); } return unread(e); }
+      if (seq !== h.seq) return true;
       h.rows = new Map();
       for (const c of all.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id - b.id))) if (c.attributeId === attr.id) moved(h.rows, attr.listId ? c.entryId ?? c.recordId : c.recordId, { at: c.at, old: c.old, new: c.new });
       const first = !h.known;
       h.state = "ready"; h.known = true;
       this.arrived(first, attr.id);
-    })();
+      return true;
+    })());
     return h;
   }
   /** One of the things filters and formulas look things up in is being read, for the first time: until it's here, what they say isn't the whole answer. */
@@ -1233,30 +1253,33 @@ export class CrmEngine {
     }
   }
   private tasksSeq = 0;
-  private loadTasks(): void {
+  private loadTasks(): Promise<Read> {
     const first = !this.tasks || this.coming.has("tasks"), seq = ++this.tasksSeq;
     this.tasks = { state: "loading", byRecord: this.tasks?.byRecord ?? new Map() };
     this.reading("tasks", first);
-    this.raw.tasks({}).then((tasks) => {
-      if (seq !== this.tasksSeq) return; // asked again since: the later answer is the one
+    return this.noteRead("tasks", this.raw.tasks({}).then((tasks): Read => {
+      if (seq !== this.tasksSeq) return true; // asked again since: the later answer is the one
       const byRecord = new Map<Id, CrmTask[]>();
       for (const t of tasks.filter((x) => !x.done).sort((a, b) => ((a.dueDate ?? "9999") < (b.dueDate ?? "9999") ? -1 : 1))) for (const r of t.recordIds) push(byRecord, r, t);
       this.tasks = { state: "ready", byRecord };
       this.arrived(first, "tasks");
-    }, () => { if (seq === this.tasksSeq) { this.tasks = null; this.settle(["tasks"], true); } });
+      return true;
+    }, (e) => { if (seq === this.tasksSeq) { this.tasks = null; this.settle(["tasks"], true); } return unread(e); }));
   }
   /** The open task due soonest on a record ("Next task" columns): undefined until tasks have loaded. */
   nextTaskOf(recordId: Id): CrmTask | undefined { if (!this.tasks) this.loadTasks(); return this.tasks?.byRecord.get(this.real(recordId))?.[0]; }
-  private loadLists(): void {
+  private loadLists(): Promise<Read> {
     this.listsLoaded = true;
+    const all: Promise<Read>[] = [];
     for (const l of this.boot?.lists ?? []) if (!l.archived) {
       if (this.tables.get(`l:${l.id}`)?.state === "ready") continue;
       const before = [...this.entries.baseIds()].filter((e) => !isTemp(e) && this.entries.get(e)?.listId === l.id);
       this.listsDue.add(l.id);
       const answered = () => { this.listsDue.delete(l.id); if (this.listsDue.size) return; this.listsRead ||= this.listsLoaded; this.settle(["lists"], !this.listsLoaded); };
-      this.raw.entries(l.id).then((rows) => this.land(() => { rows.forEach((r) => this.entries.put(r)); this.missing(before, rows); this.relink(); this.emit("ctx"); answered(); }), () => { this.listsLoaded = false; answered(); }); // asked for again at the next look
+      all.push(this.raw.entries(l.id).then((rows): Read => { this.land(() => { rows.forEach((r) => this.entries.put(r)); this.missing(before, rows); this.relink(); this.emit("ctx"); answered(); }); return true; }, (e) => { this.listsLoaded = false; answered(); return unread(e); })); // asked for again at the next look
     }
     this.reading("lists", !!this.listsDue.size && !this.listsRead);
+    return Promise.all(all).then(worst);
   }
 
   /* ============================== changes ============================== */

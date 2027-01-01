@@ -32,6 +32,9 @@ describe("a notification clicked while the CRM is open", () => {
     expect(p.choose).not.toHaveBeenCalled();
     expect(at()).toBe("/crm/tasks");
   });
+  it("pressed before anyone knows which workspaces are theirs (the phone had shut Kanbo): the one it's about is asked for all the same", () => {
+    const p = places({ here: null, mine: [] }); openNotice("/crm/o/companies/r1?ws=ws-2", p); expect(p.choose).toHaveBeenCalledWith("ws-2"); expect(at()).toBe("/crm/o/companies/r1");
+  });
   it("goes over to Kanbo for one of Kanbo's own", () => {
     const crossed = vi.fn(); window.addEventListener(AREA_EVENT, crossed);
     openNotice("/today?task=t1", places());

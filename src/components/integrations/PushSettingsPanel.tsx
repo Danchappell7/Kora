@@ -102,6 +102,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
     say(null);
     if (on) {
       setBusyBoth("disable");
+      if (app) phonePush.chose(false);
       await way.disable();
       if (!alive.current) return;
       setOn(false);
@@ -111,6 +112,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
     }
     setBusyBoth("enable");
     const r = await way.enable();
+    if (app && (r.ok || r.reason !== "failed")) phonePush.chose(r.ok);   // (a no to the phone's own question is one too)
     if (!alive.current) return;
     setBusyBoth(null);
     const a = way.availability();

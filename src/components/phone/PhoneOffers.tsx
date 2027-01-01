@@ -31,7 +31,7 @@ interface Shown { id: OfferId; visit: number; /** notices: switched off for Kanb
 export function PhoneOffers({ me, tasks, home, widgetAnswered, widgetListed, online, onSteps, onAnswered }: PhoneOffersProps) {
   const visit = useVisits(), toast = useToast(), iphone = platform() === "ios";
   const [shown, setShown] = useState<Shown | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const now = shown?.visit === visit ? shown : null;
+  const now = shown?.visit === visit && !offersOf(me)[shown.id]?.answer ? shown : null;      // (or answered in Settings meanwhile)
   const rings = ringsFor(tasks, me), theirs = dayIsTheirs(tasks, me, offersOf(me), visit) && !widgetAnswered && !widgetListed && !!home && !home.there;
 
   useEffect(() => {

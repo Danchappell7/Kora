@@ -247,6 +247,12 @@ describe("local data belongs to one account at a time", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it("somebody else on this phone doesn't start with when the last one was here; the same person does", async () => {
+    sessionStorage.setItem("kanbo-app-since", "1767000000000");
+    (await freshTab()).claimLocalData("una"); (await freshTab()).claimLocalData("una"); expect(sessionStorage.getItem("kanbo-app-since")).toBe("1767000000000");
+    (await freshTab()).claimLocalData("ben"); expect(sessionStorage.getItem("kanbo-app-since")).toBeNull();
+  });
+
   it("another tab's CRM text goes too when someone else signed in elsewhere, and theirs on the device is left alone", async () => {
     const tab = await freshTab();
     tab.claimLocalData("una");

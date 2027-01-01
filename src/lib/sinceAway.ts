@@ -1,6 +1,7 @@
 /* KANBO, in the app: what came while somebody was away, for the one line above Today's brief (the website has no such moment). It's
    counted from what's unread in the Inbox, which is where the line goes, so it has gone once they've been there. */
-import type { Activity, Task } from "../data/types";
+import { useEffect, useState } from "react";
+import type { Activity, NotificationSnooze, Task } from "../data/types";
 import { groupOf, isNotification } from "./inboxTriage";
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : one + "s"}`;
@@ -13,6 +14,26 @@ export function sinceWhen(from: number, now = Date.now()): string {
   if (days === 1) return "Since yesterday";
   if (days < 7) return `Since ${at.toLocaleDateString("en-GB", { weekday: "long" })}`;
   return `Since ${at.toLocaleDateString("en-GB", { day: "numeric", month: "long", ...(at.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }) })}`;
+}
+
+/** What's snoozed in the Inbox isn't on its list, so it isn't counted either: a task's thread, or (from before there were those) one item on
+ *  this device. Null while it isn't known yet: better no line for a moment than one that says too much. If it can't be read, the Inbox can't
+ *  hide them either. Read again each time it's wanted (`from`: when they were last here; null: it isn't). */
+export function useSnoozed(me: string, from: number | null): ((a: Activity, now?: number) => boolean) | null {
+  const [read, setRead] = useState<{ me: string; from: number; threads: NotificationSnooze[]; items: Record<string, number> } | null>(null);
+  useEffect(() => {
+    if (from === null) return;
+    let here = true;
+    void import("./notifyPrefs").then(async (m) => {
+      const threads = await m.listSnoozes().catch((): NotificationSnooze[] => []);
+      let items: Record<string, number> = {};
+      try { items = (JSON.parse(localStorage.getItem(m.LEGACY_SNOOZE_KEY) ?? "{}") as Record<string, number> | null) ?? {}; } catch { /* unreadable */ }
+      if (here) setRead({ me, from, threads, items });
+    }, () => { if (here) setRead({ me, from, threads: [], items: {} }); });
+    return () => { here = false; };
+  }, [me, from]);
+  if (!read || read.me !== me || read.from !== from) return null;
+  return (a, now = Date.now()) => (read.items[a.id] ?? 0) > now || (!!a.taskId && read.threads.some((s) => s.taskId === a.taskId && Date.parse(s.until) > now));
 }
 
 /** "Since yesterday: 3 comments, 2 new tasks", or null when nothing came. `inbox`: the Inbox as it is on this page. */

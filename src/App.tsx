@@ -21,7 +21,7 @@ import { useBackCloses } from "./lib/backCloses";
 import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
 import { isNative, keysForField, leaveFor } from "./lib/native";
 import { putOnHomeScreen, useHomeScreen, type OfferId } from "./lib/phoneOffers";
-import { sinceLine } from "./lib/sinceAway";
+import { sinceLine, useSnoozed } from "./lib/sinceAway";
 import { backDown, useLastHere } from "./lib/whileAway";
 import { onIcon } from "./lib/phoneNotices";
 import { tellPlaces } from "./lib/places";
@@ -89,7 +89,7 @@ import { retargetSummary, stayedCount } from "./lib/retargetNotes";
 import { shutdownDone } from "./lib/rituals";
 import { momentumCounts } from "./lib/brief";
 import type { AskAction, AskContext } from "./lib/askTypes";
-import { usePullToRefresh } from "./lib/pullToRefresh";
+import { usePullToRefresh, type Read } from "./lib/pullToRefresh";
 import { isPushOnHere, listenForPushMessages } from "./lib/push";
 import { installState, isStandalone, promptInstall, takeNewTaskShortcut } from "./lib/install";
 import { takeFocusLink, takeNewWorkspaceLink, takeSettingsLink } from "./lib/settingsLink";
@@ -435,9 +435,10 @@ export default function App() {
   // …and the comment it was opened for (a notice, the Inbox, an email's link, a search): the panel goes to it (lib/atComment). Asked for
   // again, `n` is another number, and it goes there again. Any other task, or none, and it's forgotten
   const [commentAsked, setCommentAsked] = useState<{ task: string; comment: string; n: number } | null>(null);
+  const commentAsks = useRef(0);   // (only ever up: a number the open panel has had already would take it nowhere)
   const openTaskAt = useCallback((id: string, comment: string | null) => {
     setDetailId(id);
-    setCommentAsked((was) => (comment ? { task: id, comment, n: (was?.n ?? 0) + 1 } : null));
+    setCommentAsked(comment ? { task: id, comment, n: ++commentAsks.current } : null);
   }, []);
   useEffect(() => { setCommentAsked((c) => (c && c.task !== detailId ? null : c)); }, [detailId]);
   const atComment = commentAsked?.task === detailId ? commentAsked : null;
@@ -504,12 +505,17 @@ export default function App() {
        still being inserted wait for it instead of failing.
      unsavedRef: inserts that failed. The row stays on screen, flagged, with Retry.
      recentWritesRef: recent local edits/deletes, laid over a realtime refetch so
-       a background reload can't revert a change whose write hasn't landed. */
+       a background reload can't revert a change whose write hasn't landed.
+     savingRef: the fields among them whose save hasn't been answered yet: those stay
+       until it is, however long that takes, and for WRITE_TTL after it. */
   const pendingTasksRef = useRef<PendingCreate[]>([]);
   const createsRef = useRef(new Map<string, Promise<string>>());
   const unsavedRef = useRef(new Set<string>());
   const cancelledRef = useRef(new Set<string>()); // deleted before their insert ran — never insert them
   const recentWritesRef = useRef<Map<string, { deleted: boolean; patch: Partial<Task>; until: number }>>(new Map());
+  const savingRef = useRef(new Map<string, number>()); // `${taskId}:${field}` (`${taskId}:` for a delete) → saves under way
+  const laidOverRef = useRef(new Set<string>()); // …and those a reload has come in under meanwhile
+  const ticksRef = useRef(new Map<string, { done: boolean; until: number }>()); // checklist items ticked or unticked here, likewise
   const spawnedRef = useRef(new Map<string, string>()); // completed recurring task → its next occurrence
   const pendingDeletesRef = useRef(new Map<number, () => void>()); // undo-able deletes waiting to be sent
   const delSeqRef = useRef(0);
@@ -531,7 +537,7 @@ export default function App() {
   // when they were created. Those reloads can't know about them, so they must not drop them.
   const recentCreatesRef = useRef(new Map<string, { seq: number; until: number }>());
   const requestReloadRef = useRef<(() => void) | null>(null); // realtime mode: ask for a fresh snapshot
-  const readNowRef = useRef<(() => Promise<boolean>) | null>(null); // …at once, and whether Kanbo answered
+  const readNowRef = useRef<(() => Promise<Read>) | null>(null); // …at once, and whether Kanbo answered
   const skipWsPersistRef = useRef(false); // the next workspace change isn't the user's choice — don't remember it
 
   const WRITE_TTL = 8000;
@@ -559,6 +565,22 @@ export default function App() {
       if (Object.keys(patch).length) recentWritesRef.current.set(id, { ...w, patch: patch as Partial<Task> });
       else recentWritesRef.current.delete(id);
     });
+  }, []);
+  /** A save on its way: what it changes isn't undone by a reload until it's answered, nor for a while after (the reload may have begun before).
+   *  If it fails, and a reload came in meanwhile, the list is asked for once more: what's put back is from before that. */
+  const whileSaving = useCallback(<T,>(ids: string | string[], fields: string[], save: Promise<T>): Promise<T> => {
+    const arr = Array.isArray(ids) ? ids : [ids], m = savingRef.current;
+    const keys = arr.flatMap((id) => fields.map((f) => `${id}:${f}`));
+    keys.forEach((k) => m.set(k, (m.get(k) ?? 0) + 1));
+    const answered = () => {
+      const until = Date.now() + WRITE_TTL;
+      let under = false;
+      keys.forEach((k) => { const n = (m.get(k) ?? 1) - 1; if (n > 0) m.set(k, n); else { m.delete(k); under = laidOverRef.current.delete(k) || under; } });
+      arr.forEach((id) => { const w = recentWritesRef.current.get(id); if (w && w.until < until) recentWritesRef.current.set(id, { ...w, until }); });
+      return under;
+    };
+    save.then(answered, () => { if (answered()) requestReloadRef.current?.(); });
+    return save;
   }, []);
   const dropPending = useCallback((ids: Set<string>) => {
     pendingTasksRef.current = pendingTasksRef.current.filter((p) => !ids.has(p.id));
@@ -973,16 +995,25 @@ export default function App() {
   const mergeServerTasks = useCallback((serverTasks: Task[]): Task[] => {
     const now = Date.now();
     const m = recentWritesRef.current;
-    for (const [id, w] of m) if (w.until < now) m.delete(id);
+    const saving = (id: string, field = "") => savingRef.current.has(`${id}:${field}`);
+    for (const [id, w] of m) {
+      if (w.until >= now || (w.deleted && saving(id))) continue;
+      const still = w.deleted ? [] : (Object.keys(w.patch) as (keyof Task)[]).filter((f) => saving(id, f));
+      if (still.length) m.set(id, { ...w, patch: pickFields(w.patch as Task, still) }); else m.delete(id);
+    }
+    serverTasks.forEach((d) => { const w = m.get(d.id); if (w) Object.keys(w.patch).forEach((f) => { if (saving(d.id, f)) laidOverRef.current.add(`${d.id}:${f}`); }); });
     const merged = serverTasks
       .filter((d) => !m.get(d.id)?.deleted)
       .map((d) => { const w = m.get(d.id); return w && !w.deleted ? { ...d, ...w.patch } : d; });
+    const ticks = ticksRef.current;
+    for (const [id, t] of ticks) if (t.until < now) ticks.delete(id);
+    const ticked = !ticks.size ? merged : merged.map((d) => (d.subtasks.some((s) => ticks.has(s.id)) ? { ...d, subtasks: d.subtasks.map((s) => { const t = ticks.get(s.id); return t ? { ...s, done: t.done } : s; }) } : d));
     const serverIds = new Set(serverTasks.map((d) => d.id));
     const queued = new Set(offlineQueue.all().flatMap((q) => (q.kind === "create" ? [q.task.id] : [])));
     pendingTasksRef.current = pendingTasksRef.current.filter((p) => !serverIds.has(p.id) && (p.until === null || p.until > now || queued.has(p.id)));
     const local = new Map((tasksRef.current ?? []).map((t) => [t.id, t]));
     const pending = pendingTasksRef.current.filter((p) => !m.get(p.id)?.deleted).map((p) => local.get(p.id) ?? p.task);
-    return pending.length ? [...pending, ...merged] : merged;
+    return pending.length ? [...pending, ...ticked] : ticked;
   }, []);
 
   /** A project or workspace was just created here: reloads already under way keep it. */
@@ -1070,7 +1101,7 @@ export default function App() {
       setTasks(null); setCantOpen(false); setStale(false); setEarly(false); earlyRef.current = null; bootedRef.current = false; onboardCheckedRef.current = false;
       askedTaskRef.current = null; planReadRef.current = false;
       pendingTasksRef.current = []; createsRef.current.clear(); unsavedRef.current.clear(); setUnsavedIds([]);
-      recentWritesRef.current.clear(); spawnedRef.current.clear(); readLocallyRef.current.clear(); archivedHereRef.current.clear();
+      recentWritesRef.current.clear(); savingRef.current.clear(); laidOverRef.current.clear(); ticksRef.current.clear(); spawnedRef.current.clear(); readLocallyRef.current.clear(); archivedHereRef.current.clear();
       // (0048: the Inbox's thread snoozes are kept per person; nothing of this one's stays for the next)
       void import("./components/inbox/useThreadSnoozes").then((m) => m.forgetSnoozeCache(), () => undefined);
       return;
@@ -1120,9 +1151,8 @@ export default function App() {
     let feedTimer: ReturnType<typeof setTimeout> | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined, misses = 0;
     let firstAt = 0, alive = true, running = false, dirty = false;
-    /** True: Kanbo has answered, and what's on the screen is as it says. */
-    const reload = async (): Promise<boolean> => {
-      if (running) { dirty = true; return false; }
+    /** True: Kanbo has answered, and what's on the screen is as it says. "partly": it answered, and something went wrong there. */
+    const reload = async (): Promise<Read> => {
       running = true;
       clearTimeout(retry);
       const seq = ++reloadSeqRef.current;
@@ -1132,14 +1162,15 @@ export default function App() {
         if (!alive) return false;
         if (!applyBoot(b, seq, !bootedRef.current)) return true;
         await readRest(seq, () => alive);
-        return !b.copy;
+        return b.copy ? false : b.partial ? "partly" : true;
       } catch (e) {
         if (!isNetworkError(e)) reportError(e, { op: "realtime-reload" });
         if (!alive) return false;
         if (!bootedRef.current) setCantOpen(true);
         sayTaskWaits();
         // no answer: what's on the screen stays, and it's asked again, less and less often. (Without a signal: when it's back.)
-        if (navigator.onLine === false || (bootedRef.current && !isNetworkError(e))) return false;
+        if (navigator.onLine === false) return false;
+        if (bootedRef.current && !isNetworkError(e)) return "partly";
         if (misses && bootedRef.current) setStale(true); // (once can be a laptop waking up)
         retry = setTimeout(() => { void again(); }, Math.min(60_000, 3000 * 2 ** misses++));
         return false;
@@ -1149,8 +1180,9 @@ export default function App() {
         if (dirty && alive) { dirty = false; schedule(); }
       }
     };
-    let under: Promise<unknown> = Promise.resolve();
-    const again = () => (under = reload());
+    let under: Promise<Read> = Promise.resolve(true);
+    // (one under way is the one to wait for: it goes round again when it's done)
+    const again = () => { if (running) dirty = true; else under = reload(); return under; };
     const schedule = () => {
       const now = Date.now();
       if (!firstAt) firstAt = now;
@@ -1173,7 +1205,7 @@ export default function App() {
     };
     requestReloadRef.current = schedule;
     // (a page pulled down: one that's under way may have asked before the last change, so it's let finish and then asked once more)
-    readNowRef.current = async () => { if (running) await under; return reloadNow(); };
+    readNowRef.current = async () => { while (running) await under; return alive ? reloadNow() : false; };
     const unsub = store.subscribeToChanges(onChange);
     return () => { alive = false; requestReloadRef.current = null; readNowRef.current = null; clearTimeout(retry); if (timer) clearTimeout(timer); if (feedTimer) clearTimeout(feedTimer); unsub(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1691,6 +1723,9 @@ export default function App() {
   // like the ?task= deep link, anything else (Today) is a route
   const openPath = useCallback((path: string) => {
     const u = new URL(path, window.location.origin);
+    // whatever they ask for comes before what the page began with (the phone had shut Kanbo: that's where they were before), and before a
+    // task that was asked for earlier and is still on its way
+    deepLinkDone.current = true; askedTaskRef.current = null;
     if (isCrmPath(u.pathname)) { switchArea(path); return; } // the CRM's: over there, in place (it reads ?ws= itself)
     if (u.searchParams.get("new") === "1") { newTaskAsked.current = true; newTaskFromAddress(); return; } // over whatever is open
     // (these would cover what was asked for; words half written in the phone's New task are still there the next time)
@@ -1701,7 +1736,7 @@ export default function App() {
     if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
     const t = (tasksRef.current ?? []).find((x) => x.id === tid);
     if (t) { setWorkspace(t.workspaceId ?? null); openTaskAt(tid, comment); }
-    else if (requestReloadRef.current) { askedTaskRef.current = { id: tid, comment, since: reloadSeqRef.current }; requestReloadRef.current(); } // (it may be new: ask first)
+    else if (requestReloadRef.current || tasksRef.current === null) { askedTaskRef.current = { id: tid, comment, since: reloadSeqRef.current }; requestReloadRef.current?.(); } // (it may be new: ask first)
     else toastInfoRef.current("That task doesn't exist any more, or you don't have access to it.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1864,9 +1899,8 @@ export default function App() {
     if (unsavedRef.current.has(id)) return Promise.resolve(null); // its insert failed: the row, edit included, is saved on Retry
     const creating = createsRef.current.get(id);
     const send = (sid: string) => withRealSections(patch).then((p) => store.updateTask(sid, p)).then(() => sid);
-    if (creating) return creating.then(send, () => null);
-    return send(id);
-  }, [withRealSections]);
+    return whileSaving(id, Object.keys(patch), creating ? creating.then(send, () => null) : send(id));
+  }, [withRealSections, whileSaving]);
 
   const applyLocal = useCallback((patches: Map<string, Partial<Task>>) => {
     setTasks((ts) => ts && ts.map((t) => { const p = patches.get(t.id); return p ? { ...t, ...p } : t; }));
@@ -2099,11 +2133,11 @@ export default function App() {
     const live = rows.filter((r) => !unsavedRef.current.delete(r.id));
     if (live.length !== rows.length) setUnsavedIds([...unsavedRef.current]);
     const roots = live.filter((r) => !r.parentId || !ids.has(r.parentId));
-    return runLimited(roots, 6, (r) => {
+    return whileSaving([...ids], [""], runLimited(roots, 6, (r) => {
       const creating = createsRef.current.get(r.id);
       return creating ? creating.then((sid) => store.deleteTask(sid), () => undefined) : store.deleteTask(r.id);
-    }).then((oks) => roots.filter((_, i) => !oks[i]).map((r) => r.id));
-  }, []);
+    }).then((oks) => roots.filter((_, i) => !oks[i]).map((r) => r.id)));
+  }, [whileSaving]);
 
   /** Remove tasks (and all their sub-tasks) now, send the delete after the Undo window —
    *  or straight away if the page is closed (or, on a phone, put in the background),
@@ -2511,7 +2545,7 @@ export default function App() {
     const seq = (followSeqRef.current.get(id) ?? 0) + 1; followSeqRef.current.set(id, seq);
     const latest = () => followSeqRef.current.get(id) === seq; // a quicker second click wins
     applyLocal(new Map([[id, { followers: apply(t.followers ?? [], follow) }]]));
-    store.setTaskFollow(id, follow).then((followers) => {
+    whileSaving(id, ["followers"], store.setTaskFollow(id, follow)).then((followers) => {
       if (!latest()) return;
       if (followers) { applyLocal(new Map([[id, { followers }]])); return; }
       // (0058: someone who can only view or comment on it follows through the function alone: a row save
@@ -2530,7 +2564,7 @@ export default function App() {
       applyLocal(new Map([[id, { followers: apply(now(), !follow) }]]));
       toastError(follow ? `Couldn't follow “${t.title}”` : `Couldn't unfollow “${t.title}”`);
     });
-  }, [applyLocal, commit, toastError, accessNow]);
+  }, [applyLocal, commit, toastError, accessNow, whileSaving]);
 
   // toggle the signed-in user's emoji reaction on a task itself
   const toggleTaskReaction = useCallback((id: string, emoji: string) => {
@@ -2791,7 +2825,10 @@ export default function App() {
     const setDone = (done: boolean) => setTasks((ts) => ts && ts.map((t) => t.id === taskId ? { ...t, subtasks: t.subtasks.map((s) => s.id === subId ? { ...s, done } : s) } : t));
     const done = !sub.done;
     setDone(done);
-    store.setSubtaskDone(subId, done).catch((e) => { reportError(e, { op: "setSubtaskDone" }); setDone(!done); toastError("Couldn't save — change undone"); });
+    // (a reload leaves the tick as it is until its save is answered, and for a while after. The item's own: the rest of the list is the server's)
+    const tick = { done, until: Infinity }, m = ticksRef.current;
+    m.set(subId, tick);
+    store.setSubtaskDone(subId, done).then(() => { tick.until = Date.now() + WRITE_TTL; }, (e) => { if (m.get(subId) === tick) m.delete(subId); throw e; }).catch((e) => { reportError(e, { op: "setSubtaskDone" }); setDone(!done); toastError("Couldn't save — change undone"); });
   }, [denyEdit, toastError]);
 
   // a sub-task is a full task with parentId — it inherits the parent's project
@@ -2826,24 +2863,24 @@ export default function App() {
     if (denyEdit([cur])) return;
     const before = cur.dependencies ?? [];
     setDeps(taskId, [...new Set([...before, dependsOn])]);
-    whenSaved([taskId, dependsOn]).then(([a, b]) => store.addDependency(a, b)).catch((e) => {
+    whileSaving(taskId, ["dependencies"], whenSaved([taskId, dependsOn]).then(([a, b]) => store.addDependency(a, b))).catch((e) => {
       reportError(e, { op: "addDependency" });
       const now = tasksRef.current?.find((t) => t.id === taskId)?.dependencies ?? [];
       setDeps(taskId, now.filter((d) => d !== dependsOn || before.includes(d)));
       toastError("Couldn't save — change undone");
     });
-  }, [denyEdit, setDeps, whenSaved, toastError]);
+  }, [denyEdit, setDeps, whenSaved, toastError, whileSaving]);
   const removeDependency = useCallback((taskId: string, dependsOn: string) => {
     const cur = tasksRef.current?.find((t) => t.id === taskId); if (!cur) return;
     if (denyEdit([cur])) return;
     setDeps(taskId, (cur.dependencies ?? []).filter((d) => d !== dependsOn));
-    whenSaved([taskId, dependsOn]).then(([a, b]) => store.removeDependency(a, b)).catch((e) => {
+    whileSaving(taskId, ["dependencies"], whenSaved([taskId, dependsOn]).then(([a, b]) => store.removeDependency(a, b))).catch((e) => {
       reportError(e, { op: "removeDependency" });
       const now = tasksRef.current?.find((t) => t.id === taskId)?.dependencies ?? [];
       setDeps(taskId, [...new Set([...now, dependsOn])]);
       toastError("Couldn't save — change undone");
     });
-  }, [denyEdit, setDeps, whenSaved, toastError]);
+  }, [denyEdit, setDeps, whenSaved, toastError, whileSaving]);
 
   /* ---- new tasks from every entry point ---- */
   /** Tell the user when a new task landed outside the workspace they're looking at. */
@@ -4304,7 +4341,7 @@ export default function App() {
   const home = useHomeScreen(), homeRef = useRef(home); homeRef.current = home;
   const [widgetSteps, setWidgetSteps] = useState(false);
   const phoneAnswered = useCallback((id: OfferId) => changeOnboarding({ ...onboardingRef.current, phone: { ...onboardingRef.current.phone, [id]: new Date().toISOString() } }), [changeOnboarding]);
-  const lastHere = useLastHere();
+  const lastHere = useLastHere(), snoozed = useSnoozed(currentUserId, tasks !== null && route.view === "plan" ? lastHere : null);
 
   /** "Get set up": each item's button takes you where it's done. */
   const onSetupAction = useCallback((id: SetupItemId) => {
@@ -4748,8 +4785,8 @@ export default function App() {
   const searchPresetKey = route.list ?? searchPrefill?.key;
 
   const activeWsName = workspaces.find((w) => w.id === workspace)?.name || "Personal";
-  // (the app; counted where the Inbox's own list is, so what the line says is what they find)
-  const cameSince = route.view === "plan" && lastHere !== null ? sinceLine(biz.all ? biz.inbox : scopedActivity, new Map(seen.map((t) => [t.id, t])), currentUserId, lastHere) : null;
+  // (the app; counted where the Inbox's own list is, without what's snoozed there, so what the line says is what they find)
+  const cameSince = snoozed && route.view === "plan" && lastHere !== null ? sinceLine((biz.all ? biz.inbox : scopedActivity).filter((a) => !snoozed(a)), new Map(seen.map((t) => [t.id, t])), currentUserId, lastHere) : null;
   const myRole = wsMembers.find((m) => m.userId === currentUserId && (m.workspaceId ?? null) === workspace && m.status === "active")?.role;
   // guests can view and comment only — views can use these to hide editing controls
   const activeReadOnly = myRole === "guest";

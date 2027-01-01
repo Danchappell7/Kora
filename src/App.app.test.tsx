@@ -7,6 +7,7 @@ import { store } from "./data/store";
 import type { ActivityKind } from "./data/types";
 import { arrive, __resetNativeForTests } from "./lib/native";
 import { backFromAway, forgetLastHere, keepWhileAway } from "./lib/whileAway";
+import { resetDemoSnoozes } from "./lib/notifyPrefs";
 import { ToastProvider } from "./components/Toast";
 import { loadAllChunks } from "./lib/lazyLoad";
 
@@ -111,6 +112,14 @@ describe("Kanbo in the app", () => {
     await back(); await waitFor(() => expect(screen.queryByRole("dialog", { name: /Finalise Q3 launch/ })).toBeNull()); expect(address()).toBe("/today");
   }, 30_000);
 
+  it("…and the third one too: about a comment, then the task itself, then another comment", async () => {
+    await boot();
+    const marked = () => document.querySelector<HTMLElement>(".ktd-c[data-marked]")?.dataset.comment, press = (q: string) => act(() => arrive(`https://www.kanbo.co.uk/?${q}`));
+    press("task=t-1&comment=dc-2"); await waitFor(() => expect(marked()).toBe("dc-2"), { timeout: 4000 });
+    press("task=t-1"); await waitFor(() => expect(address()).toBe("/today?task=t-1")); await beat();
+    press("task=t-1&comment=dc-4"); await waitFor(() => expect(marked()).toBe("dc-4")); expect(address()).toBe("/today?task=t-1&comment=dc-4");
+  }, 30_000);
+
   it("Today, My tasks, the Inbox and a project's list can be pulled down; a page that isn't a list can't, nor anything with a task open over it", async () => {
     await boot();
     const arrow = () => !!document.querySelector(".kpull:not([data-gone])");
@@ -184,10 +193,18 @@ describe("coming back to it", () => {
     await away(60_000); expect(address()).toBe("/tasks");
     await away(24 * HOUR); await waitFor(() => expect(address()).toBe("/today"));
     expect(await screen.findByRole("heading", { level: 1, name: /Today/ })).toBeInTheDocument();
-    const said = line()!; expect(said).toHaveTextContent(/^Since yesterday: 2 comments, 1 new task$/);
+    await waitFor(() => expect(line()).not.toBeNull()); const said = line()!; expect(said).toHaveTextContent(/^Since yesterday: 2 comments, 1 new task$/);
     expect(said.compareDocumentPosition(screen.getByRole("button", { name: /Plan my day|Re-plan|Shut down|Plan tomorrow/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(said); await waitFor(() => expect(address()).toMatch(/^\/inbox/)); await beat(200);
     fireEvent.click(bar().getByRole("button", { name: "Today" })); await waitFor(() => expect(address()).toBe("/today")); await beat(); expect(line()).toBeNull();
+  }, 30_000);
+
+  it("what's snoozed in the Inbox isn't counted above the brief, as the Inbox won't show it", async () => {
+    const { tasks } = await store.bootstrap(null), its = tasks.find((t) => t.id === "t-1")!, near = tasks.find((t) => t.id !== its.id && t.workspaceId === its.workspaceId && t.projectId === its.projectId)!;
+    const put = async (t: typeof its, kind: ActivityKind) => { const a = await store.logActivity({ taskId: t.id, taskTitle: t.title, kind, detail: "Sana Rao" }, "m-self"); a.readAt = undefined; return a; };
+    const came = [await put(its, "comment"), await put(near, "assigned")];
+    resetDemoSnoozes([{ taskId: "t-1", until: new Date(Date.now() + 90 * HOUR).toISOString(), createdAt: new Date().toISOString() }]);
+    try { await boot(); await away(24 * HOUR); await waitFor(() => expect(line()).toHaveTextContent(/^Since yesterday: 1 new task$/)); } finally { resetDemoSnoozes(); came.forEach((a) => { a.readAt = new Date().toISOString(); }); }
   }, 30_000);
 
   it("a task that was open is still open, and half a task in the + window is still there", async () => {
@@ -204,7 +221,7 @@ describe("coming back to it", () => {
   it("closed by the phone: the page it was on, or Today when it's another day", async () => {
     const put = (ms: number) => { sessionStorage.clear(); localStorage.setItem(AWAY, JSON.stringify({ at: Date.now() - ms, path: "/calendar", kept: {} })); window.history.replaceState(null, "", "/"); backFromAway(); };
     put(1000); expect(address()).toBe("/calendar"); put(30 * HOUR); expect(address()).toBe("/");
-    await comes("comment"); await boot(); await waitFor(() => expect(address()).toBe("/today")); expect(line()).toHaveTextContent(/: 1 comment$/);
+    await comes("comment"); await boot(); await waitFor(() => expect(address()).toBe("/today")); await waitFor(() => expect(line()).toHaveTextContent(/: 1 comment$/));
   }, 30_000);
 });
 

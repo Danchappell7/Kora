@@ -9,6 +9,7 @@ vi.mock("../../lib/phoneNotices", () => ({ phonePush: { availability: () => way.
 import { ToastProvider } from "../Toast";
 import { open } from "../../lib/backCloses";
 import { phonePush } from "../../lib/phoneNotices";
+import { offered } from "../../lib/phoneOffers";
 import { backFromAway, keepWhileAway } from "../../lib/whileAway";
 import { PhoneOffers, type PhoneOffersProps } from "./PhoneOffers";
 import { WidgetSteps } from "./WidgetSteps";
@@ -67,6 +68,10 @@ describe("notices", () => {
     fireEvent.click(button("Not now")!); expect(card()).toBeNull(); expect(phonePush.enable).not.toHaveBeenCalled(); expect(answered).toHaveBeenCalledWith("notices");
     localStorage.removeItem("kanbo-offers:me"); way.says = { ok: false, reason: "denied", message: "no" }; on("ios"); await away(3_600_000); await pass(12_000);
     await act(async () => { fireEvent.click(button("Continue")!); }); expect(card()).toBeNull(); await away(3_600_000); await pass(12_000); expect(card()).toBeNull();
+  });
+  it("switched off in Settings is a no: the card goes, and isn't offered again", async () => {
+    const { rerender } = render(page(rings)); await pass(12_000); expect(card()).toBe(NOTICES);
+    offered("me", "notices", { visit: 0, answer: "no" }); rerender(page({ ...rings, tasks: [...timed] })); expect(card()).toBeNull(); await away(3_600_000); await pass(12_000); expect(card()).toBeNull();
   });
   it("when it couldn't be done the card says so and stays", async () => {
     way.says = { ok: false, reason: "failed", message: "Kanbo couldn’t be reached." }; render(page(rings)); await pass(12_000);
