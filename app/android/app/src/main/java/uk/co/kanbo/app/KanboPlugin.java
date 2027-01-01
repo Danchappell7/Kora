@@ -152,12 +152,17 @@ public class KanboPlugin extends Plugin {
         call.resolve();
     }
 
-    /* ---------------- outside Kanbo: the Home Screen, and the quick settings (src/components/integrations/OnThisPhone.tsx) ---------------- */
+    /* ---------------- outside Kanbo: the Home Screen, and the quick settings (src/components/integrations/OnThisPhone.tsx, src/lib/phoneOffers.ts) ---------------- */
 
-    /** What this phone lets an app offer by itself. */
+    /** What this phone lets an app offer by itself, and whether today's tasks are on its Home Screen already. */
     @PluginMethod
     public void offers(PluginCall call) {
-        call.resolve(new JSObject().put("widget", AppWidgetManager.getInstance(getContext()).isRequestPinAppWidgetSupported()).put("tile", Build.VERSION.SDK_INT >= 33));
+        call.resolve(
+            new JSObject()
+                .put("widget", AppWidgetManager.getInstance(getContext()).isRequestPinAppWidgetSupported())
+                .put("tile", Build.VERSION.SDK_INT >= 33)
+                .put("there", TodayWidget.placed(getContext()).length > 0)
+        );
     }
 
     /** Offers to put "Add a task" among the quick settings: the phone asks the person. Answers whether it's there now. */

@@ -15,6 +15,7 @@
    - clearLocalUserData() runs on an explicit sign-out.
    ============================================================ */
 import { clearCrmData } from "../lib/crmLocal";
+import { forgetLastHere } from "../lib/whileAway";
 import { offlineQueue, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
 import { NEEDS_PASSWORD_KEY } from "./authLinks";
@@ -197,6 +198,7 @@ export function clearLocalUserData(discard?: string | null): void {
   try { sessionStorage.removeItem(NEEDS_PASSWORD_KEY); } catch { /* ignore */ }
   forgetClaim();
   forgetApple();
+  forgetLastHere();
 }
 
 /** supabase-js's persisted session keys (default `sb-<ref>-auth-token`, plus

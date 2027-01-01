@@ -31,6 +31,8 @@ export interface ChecklistOpts {
   personal?: boolean;
   /** the workspace a team's rollout items are ticked in */
   workspaceId?: string | null;
+  /** in the phone app: it's installed already, so "Install the app" makes way for its widget */
+  inApp?: boolean;
 }
 
 /** When an item was ticked: a team's rollout items in their workspace, the rest for you everywhere. */
@@ -42,5 +44,5 @@ export function tickedAt(checklist: OnboardingChecklistState | undefined, id: Se
 /** The items the card lists for a role (SETUP_ITEMS, less what a guest can't do and what the host hides). */
 export function setupItemsFor(role: TourRole, opts: ChecklistOpts = {}): SetupItemId[] {
   const items = role === "owner" && opts.personal ? PERSONAL_SETUP_ITEMS : SETUP_ITEMS[role];
-  return items.filter((id) => (role !== "guest" || !GUEST_CANNOT.has(id)) && !opts.hidden?.includes(id));
+  return items.map((id) => (opts.inApp && id === "install_app" ? "add_widget" : id)).filter((id) => (role !== "guest" || !GUEST_CANNOT.has(id)) && !opts.hidden?.includes(id));
 }

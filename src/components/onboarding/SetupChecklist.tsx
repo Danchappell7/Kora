@@ -5,7 +5,8 @@
    (in Personal: invite your team, connect a calendar, and for a site
    admin the company domain). For members: plan your day, complete a
    task, install the app, set notifications (guests: the two of those
-   they can do: install, notifications). A progress ring ("2 of 4"),
+   they can do: install, notifications). In the phone app its widget takes
+   the place of installing it. A progress ring ("2 of 4"),
    each item a button that takes you there (onAction), ticked items
    struck through with a check, "Dismiss" (and it leaves by itself once
    complete, after a moment of celebration — none with reduced motion).
@@ -28,6 +29,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, IconButton, StatusGlyph } from "../primitives";
 import type { OnboardingState, SetupItemId, TourRole } from "../../data/types";
+import { isNative } from "../../lib/native";
 import {
   checklistView, dismissSetupChecklist, setupItemsFor, tickedAt, tickSetupItem, withSignalTicks, type SetupSignals,
 } from "../../lib/onboarding";
@@ -83,7 +85,7 @@ function SetupRing({ done, total }: { done: number; total: number }) {
 }
 
 export function SetupChecklist({ role, onboarding, signals, onChange, onAction, hidden, personal, workspaceId, fold }: SetupChecklistProps) {
-  const opts = { hidden, personal, workspaceId };
+  const opts = { hidden, personal, workspaceId, inApp: isNative() };
   const view = checklistView(role, onboarding, signals, opts);
   const headId = "ksetup" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const listId = headId + "-list";

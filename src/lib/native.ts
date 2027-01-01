@@ -16,7 +16,7 @@ import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
 import { hearEdgeSwipes } from "./edgeSwipe";
 import { publicPageOf } from "./publicPages";
 import { keepUnsent } from "./unsentKept";
-import { backFromAway, keepWhileAway } from "./whileAway";
+import { askedFor, backFromAway, keepWhileAway } from "./whileAway";
 
 type Data = Record<string, unknown>;
 interface Shell {
@@ -72,6 +72,7 @@ export function arrive(raw: string): void {
   let u: URL;
   try { u = new URL(asOurs(raw), SITE); } catch { return; }
   if (!isOurs(u)) return;
+  askedFor();
   if (away && raw !== asOurs(raw)) { away(u); return; }   // (what they went to sign in for)
   if (/^#apple=/.test(u.hash)) {                            // (Apple's answer. The phone had shut Kanbo meanwhile: auth/apple.ts takes it as the page loads, if it's the one that was asked for)
     if (localStorage.getItem("kanbo-apple")) load("/?apple=1" + u.hash);
@@ -243,7 +244,8 @@ export function startNative(): void {
   const page = document.documentElement;
   page.dataset.native = platform();
   backFromAway();
-  keepWhileAway();
+  // (on Today already: at its top, where the day begins)
+  keepWhileAway(() => { if (/^\/(today)?$/.test(window.location.pathname)) toTop(); arrive("/today"); });
   void keepUnsent(safe);
   rememberBlobs();
   guardWindows();

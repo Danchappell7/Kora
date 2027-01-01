@@ -271,6 +271,15 @@ describe("in the app", () => {
       document.dispatchEvent(new Event("visibilitychange")); out.mockRestore();
       expect(document.documentElement.dataset.keyboard).toBeUndefined();
     });
+    it("another day, or more than four hours later: Today; sooner, where it was", () => {
+      inApp(); window.history.replaceState(null, "", "/tasks"); startNative(); const go = vi.fn(); onArrive(go);
+      const out = (ms: number) => {
+        const sight = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden"); document.dispatchEvent(new Event("visibilitychange", { bubbles: true })); sight.mockRestore();
+        const was = JSON.parse(localStorage.getItem("kanbo-app-away")!) as { at: number }; localStorage.setItem("kanbo-app-away", JSON.stringify({ ...was, at: was.at - ms }));
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+      };
+      out(0); expect(go).not.toHaveBeenCalled(); out(5 * 3_600_000); expect(go.mock.calls).toEqual([["/today"]]);
+    });
     it("a link from another app goes to its place; the keyboard is written on the page", () => {
       inApp(); startNative(); const go = vi.fn(); onArrive(go);
       heard.get("App.appUrlOpen")!({ url: `${APP_FRONT}/tasks` }); heard.get("App.appUrlOpen")!({}); expect(go.mock.calls).toEqual([["/tasks"]]);

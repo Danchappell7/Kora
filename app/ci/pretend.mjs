@@ -94,6 +94,7 @@ function session(from) {
 function rest(q, url, body, answer) {
   const name = url.pathname.slice("/rest/v1/".length), one = /vnd\.pgrst\.object/.test(q.headers.accept ?? "");
   // what a new person answered (the tour, the first questions) is remembered, or they'd be asked for ever
+  if (name === "rpc/merge_onboarding" && body?.p_patch?.phone) say(`her record says what this phone offered: ${Object.keys(body.p_patch.phone).join(" and ")}`);
   if (name === "rpc/merge_onboarding") return answer(200, tables.profiles[0].onboarding = { ...tables.profiles[0].onboarding, ...body?.p_patch });
   if (name === "rpc/report_content") {
     say(`reported: ${body?.p_type}, ${body?.p_reason}${body?.p_only_kanbo ? ", to Kanbo only" : ""}`);
@@ -178,6 +179,14 @@ const server = createServer(async (q, r) => {
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself
   if (at === "/notice") return answer(200, noticeFor(url.searchParams.get("buttons") ?? "due", url.searchParams.get("title")));
+  // what comes in while she's away: a task from Leo and two comments on it, in her Inbox (the team's that she joined last)
+  if (at === "/since") {
+    const was = tables.tasks?.at(-1); if (!was) return answer(404, { message: "no task yet" });
+    const t = { ...was, id: randomUUID(), title: "Choose the new lamps", user_id: leo.id, assignee_id: ada.id, workspace_id: inIt() ? RILL : WS, project_id: null, status: "todo", completed_at: null, due_date: null, due_time: null, created_at: new Date().toISOString() };
+    tables.tasks.push(t);
+    (tables.activity ??= []).push(...["comment", "comment", "assigned"].map((kind) => ({ id: randomUUID(), user_id: ada.id, task_id: t.id, task_title: t.title, kind, detail: leo.name, actor_id: leo.id, read_at: null, archived_at: null, created_at: new Date().toISOString() })));
+    say("Leo writes twice, and gives her a task"); return answer(200, {});
+  }
   if (at === "/said") { say(raw); return answer(200, {}); }
   answer(404, { message: "nothing here" });
 });

@@ -11,6 +11,7 @@ import {
 } from "./onboarding";
 
 const NOW = new Date("2026-10-09T10:00:00+01:00");
+const inApp = (fn: () => void) => { const w = window as { Capacitor?: unknown }; w.Capacitor = { isNativePlatform: () => true }; try { fn(); } finally { delete w.Capacitor; } };
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); __resetTourBus(); __resetOnboardingMemory(); });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -89,6 +90,21 @@ describe("when the tour starts by itself", () => {
     // a tour record with no step that's neither done nor skipped (never got going): only new accounts aren't asked twice
     expect(shouldAutoStartTour({ tour: { step: null, done: false } }, { isNewAccount: true })).toBe(false);
   });
+  it("never by itself in the phone app, not even half done; it still can be asked for", () => {
+    inApp(() => {
+      expect(shouldAutoStartTour({}, { isNewAccount: true })).toBe(false);
+      expect(shouldAutoStartTour({ tour: { step: "search", done: false } }, { isNewAccount: false })).toBe(false);
+      startTour({ from: "help" }); expect(tourWanted()).toBe(true);
+    });
+  });
+  it("in the app its words are about the app's own bar and menu", () => {
+    const places = (ctx: Parameters<typeof tourSteps>[1]) => tourSteps("member", ctx)[0].touchBody;
+    expect(places({ app: true, crmInBar: true })).toBe("Today, My tasks, Inbox and your CRM sit in the bar at the bottom. The menu at the top left opens Projects, Team and your workspaces.");
+    for (const ctx of [{}, { app: true }]) expect(places(ctx)).toMatch(/More opens Projects/);      // (no CRM: the bar has More, as on the website)
+    const last = (ctx: Parameters<typeof tourSteps>[1]) => tourSteps("owner", ctx).slice(-1)[0];
+    expect(last({ app: true, crmInBar: true }).touchBody).toMatch(/the switcher at the top of the menu/); expect(last({}).touchBody).toBeUndefined();
+    for (const s of tourSteps("owner", { team: true, app: true, crmInBar: true })) expect(s.touchBody ?? s.body, s.id).not.toMatch(/\bMore\b|sidebar|Press |⌘/);
+  });
   it("tour states: a move, a finish, a skip", () => {
     expect(tourState("member", { step: "search" })).toEqual({ step: "search", done: false, skipped: false, role: "member", updatedAt: NOW.toISOString() });
     expect(tourState("owner", "done")).toMatchObject({ step: null, done: true, skipped: false });
@@ -148,10 +164,23 @@ describe("the “Get set up” checklist", () => {
     // a team without update days yet (before 0053): that item's left out
     expect(setupItemsFor("owner", { hidden: ["set_update_day"] })).toEqual(["pick_pack", "import_work", "invite_pilot", "post_update"]);
   });
+  it("in the phone app the widget takes the place of installing it, and ticks itself once it's there", () => {
+    expect(setupItemsFor("member", { inApp: true })).toEqual(["plan_day", "complete_task", "add_widget", "set_notifications"]);
+    expect(setupItemsFor("guest", { inApp: true })).toEqual(["add_widget", "set_notifications"]);
+    expect(setupItemsFor("owner", { inApp: true })).toEqual([...SETUP_ITEMS.owner]);
+    const item = checklistView("member", {}, setupSignals({ widget: true }), { inApp: true }).items[2];
+    expect(item).toMatchObject({ label: "Put your day on your Home Screen", done: true, auto: true });
+    expect(checklistView("member", tickSetupItem({}, "add_widget", true, NOW), {}, { inApp: true }).items[2].done).toBe(true);
+  });
+  it("what the phone app offered and they answered is kept in their record", () => {
+    const was: OnboardingState = { phone: { notices: NOW.toISOString() } }, next: OnboardingState = { phone: { ...was.phone, widget: NOW.toISOString() } };
+    expect(onboardingPatch(was, next)).toMatchObject({ phone: { notices: NOW.toISOString(), widget: NOW.toISOString() } });
+    expect(parseOnboardingState({ phone: { widget: "2027-01-01", notices: 3, other: "x" } })).toEqual({ phone: { widget: "2027-01-01" } }); expect(parseOnboardingState({ phone: "x" })).toEqual({});
+  });
   it("signals from the app's own facts", () => {
     expect(setupSignals({ teammates: 2, calendars: 0, slack: true, plannedToday: true, installed: false })).toEqual({
       invite_team: true, connect_calendar: false, add_domain: false, connect_slack: true,
-      plan_day: true, complete_task: false, install_app: false, set_notifications: false,
+      plan_day: true, complete_task: false, install_app: false, add_widget: false, set_notifications: false,
       pick_pack: false, import_work: false, invite_pilot: false, set_update_day: false, post_update: false,
     });
     // a team's rollout: three projects (what a pack makes), an established backlog, a pilot group of three, the update day, an update

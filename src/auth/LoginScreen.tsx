@@ -21,6 +21,7 @@ import { useOffline } from "../hooks/useOffline";
 import { friendlyGoogleError, googleSignInEnabled, usesGoogle } from "./googleSignIn";
 import { isOAuthAuthorizePath, pendingOAuthRequest } from "../lib/oauthRequest";
 import { isSlackLinkPath } from "../lib/slackLinkToken";
+import { beenInHere } from "../lib/phoneNotices";
 
 type Mode = "signin" | "signup" | "reset";
 
@@ -60,13 +61,13 @@ function AuthPage({ children, width = 400, center, label }: { children: ReactNod
   );
 }
 
-function Brand({ subtitle, marginBottom = 22 }: { subtitle: string; marginBottom?: number }) {
+function Brand({ subtitle, marginBottom = 22 }: { subtitle?: string; marginBottom?: number }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom }}>
       <KanboLogo size={34} />
       <div>
         <div style={{ fontFamily: "var(--font-head)", fontSize: 19, fontWeight: 600, letterSpacing: "-0.02em" }}>Kanbo</div>
-        <div style={{ fontSize: 12.5, color: "var(--ink-4)" }}>{subtitle}</div>
+        {subtitle && <div style={{ fontSize: 12.5, color: "var(--ink-4)" }}>{subtitle}</div>}
       </div>
     </div>
   );
@@ -269,12 +270,13 @@ export function LoginScreen({ initialMode = "signin", onBack }: { initialMode?: 
     if (res.error) setGoogleError(friendlyGoogleError(res.error, friendlyAuthError));
   };
 
-  const subtitle = mode === "signin" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password";
+  // (the app opens here for everybody: only somebody who has been in on this phone is back)
+  const subtitle = mode === "signin" ? (isNative() && !beenInHere() ? undefined : "Welcome back") : mode === "signup" ? "Create your account" : "Reset your password";
   const cta = mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link";
   const busyLabel = mode === "signin" ? "Signing in…" : mode === "signup" ? "Creating account…" : "Sending…";
 
   return (
-    <AuthPage label={subtitle}>
+    <AuthPage label={subtitle ?? "Kanbo"}>
       {onBack && <BackHome onBack={onBack} />}
       <Brand subtitle={subtitle} />
       {offline && (

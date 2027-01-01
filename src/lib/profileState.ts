@@ -25,7 +25,7 @@ export const BOARD_SETTINGS_MAX_BYTES = 4096;
 
 const TOUR_ROLES: readonly TourRole[] = ["owner", "member", "guest"];
 const SETUP_ITEMS: readonly SetupItemId[] = ["invite_team", "connect_calendar", "add_domain", "connect_slack",
-  "pick_pack", "import_work", "invite_pilot", "set_update_day", "post_update", "plan_day", "complete_task", "install_app", "set_notifications"];
+  "pick_pack", "import_work", "invite_pilot", "set_update_day", "post_update", "plan_day", "complete_task", "install_app", "set_notifications", "add_widget"];
 /** the welcome cards a person keeps (one per workspace they've joined) */
 const WELCOMED_MAX = 60;
 
@@ -82,6 +82,10 @@ export function parseOnboardingState(raw: unknown): OnboardingState {
     const w: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw.welcomed).slice(0, WELCOMED_MAX)) { const at = str(v); if (k && at) w[k] = at; }
     out.welcomed = w;
+  }
+  if (isObj(raw.phone)) {
+    const notices = str(raw.phone.notices), widget = str(raw.phone.widget);
+    out.phone = { ...(notices ? { notices } : {}), ...(widget ? { widget } : {}) };
   }
   return out;
 }

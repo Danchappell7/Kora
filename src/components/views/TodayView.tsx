@@ -109,6 +109,11 @@ export interface TodayViewProps {
   /** "Welcome to <workspace>" for someone who joined lately: the first card under the brief, and its line in the brief */
   welcomeSlot?: TodayCardSlot;
   welcomeLine?: ReactNode;
+  /* ---- the iPhone and Android app (Today works without) ---- */
+  /** what came while they were away, above the brief ("Since yesterday: 3 comments, 2 new tasks"): it opens the Inbox */
+  since?: { line: string; onOpen: () => void };
+  /** what the app offers by itself (components/phone/PhoneOffers): the first card under the brief */
+  phoneSlot?: ReactNode;
   /** leading a team's rollout: Kanbo noticed's one next fix (lib/rollout healthNudge), and running it */
   rollout?: { noticed: Noticed[]; onFix: (fix: string) => void };
 }
@@ -157,6 +162,11 @@ type RankSource = Awaited<ReturnType<TodayViewProps["onRank"]>>;
 
 const TODAY_CSS = `
 .ktoday-lede { flex: none; padding: 24px var(--kp-gutter, 32px) 0; }
+/* (the app) what came while they were away: one line, all of it to press */
+.ktoday-since { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 40px; margin: -8px 0 4px; padding: 0; border: 0; background: none; cursor: pointer; text-align: start;
+  font: 500 14px/20px var(--font-ui, var(--font-display)); color: var(--ink-2); -webkit-tap-highlight-color: transparent; }
+.ktoday-since > span { min-width: 0; }
+.ktoday-since > svg { flex: none; color: var(--ink-3); }
 /* under the brief card: the day's shape, and what Plan my day will do */
 .ktoday-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; min-height: 40px; margin-top: 16px; max-width: 920px; }
 /* what Plan my day will do, and under it the one quiet switch for the suggestions (H's mouse path) */
@@ -307,7 +317,7 @@ function TodayDay({
   onRank, ranking, onStartFocus, onShutdown, onExtractFromMeeting, onConnectCalendar, setup, showSuggestions,
   riskCount, onOpenRisks, readOnly = false, onOpenMyTasks, members, projects, risks, onAsk, dayClosed = false, onPlanTomorrow,
   setupSlot, winsSlot, templates, businessLead, busyElsewhere, names, noCapture = false, goalFor, goalsBehind, onOpenGoal, updates, away,
-  welcomeSlot, welcomeLine, rollout,
+  welcomeSlot, welcomeLine, rollout, since, phoneSlot,
 }: TodayViewProps) {
   const toast = useOptionalToast();
   const { nowMin, day } = useDayClock();
@@ -620,6 +630,7 @@ function TodayDay({
     <section className="ktoday-lede" aria-label="Your day in brief">
       <style>{TODAY_CSS}</style>
       <style>{BRIEF_CSS}</style>
+      {since && <button type="button" className="ktoday-since" onClick={since.onOpen}><span>{since.line}</span><Icon name="chevronRight" size={16} /></button>}
       <BriefCard brief={brief} nowMin={nowMin} railFocus={railFocus} onFact={onFact} onOpen={onOpen} onOpenRisks={onOpenRisks} onOpenGoal={onOpenGoal}
         hero={hero} onShowList={onOpenMyTasks} onAsk={onAsk}
         lead={(businessLead || updates?.line || welcomeLine) && <>
@@ -649,8 +660,9 @@ function TodayDay({
         )}
       </div>
       {setupSlot === undefined && !readOnly && <SetupChip steps={setup} />}
-      {(setupSlot !== undefined || winsSlot !== undefined || welcomeSlot !== undefined) && (
+      {(setupSlot !== undefined || winsSlot !== undefined || welcomeSlot !== undefined || !!phoneSlot) && (
         <div className="ktoday-cards">
+          {phoneSlot}
           {card(welcomeSlot, "welcome", stacked)}
           {card(setupSlot, "setup", stacked)}
           {card(winsSlot, "wins", stacked)}

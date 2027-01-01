@@ -322,6 +322,16 @@ final class Touch: XCTestCase {
         for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if join.waitForExistence(timeout: 12) { break } }
         say("asked whether to join: \(join.exists)  ->  \(see())"); sleep(1); photo("in-25-asks")
         tap("=Join Rillbrook", wait: 6); say("joined: \(says("Rillbrook"))  ->  \(see())"); photo("in-25-joined")
+        offers()
+    }
+    /// What Kanbo offers by itself on Today (components/phone/PhoneOffers.tsx): signing out had switched this phone's notices off, and now there's a
+    /// task with a time. (The phone has said yes already, so it isn't asked again. That a day has passed can't be pretended here: Android's test does.)
+    func offers() {
+        add("Ring Leo tomorrow at 10"); tap("=Today", wait: 3)
+        let yes = thing("=Continue"); let there = yes.waitForExistence(timeout: 40); sleep(1); photo("in-26-offer")
+        say("its card: \(says("Know when something needs you") ? "it's there" : "NOT THERE"), and \(thing("Not now").exists ? "A WAY ROUND IT" : "one button")")
+        guard there else { return }
+        yes.tap(); sleep(5); say("…and pressed: \(says("Know when something needs you") ? "THE CARD IS STILL THERE" : "it has gone")  ->  \(see())"); photo("in-26-on")
     }
 
     func testKanbo() {

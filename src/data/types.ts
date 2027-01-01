@@ -1606,7 +1606,8 @@ export interface OnboardingTourState {
 export type SetupItemId =
   | "invite_team" | "connect_calendar" | "add_domain" | "connect_slack"          // Personal (and owners before 0057's rollout list)
   | "pick_pack" | "import_work" | "invite_pilot" | "set_update_day" | "post_update"   // a team's owners / admins
-  | "plan_day" | "complete_task" | "install_app" | "set_notifications";         // everyone else
+  | "plan_day" | "complete_task" | "install_app" | "set_notifications"          // everyone else
+  | "add_widget";                                                               // …in the phone app, in place of install_app
 export interface OnboardingChecklistState {
   /** item → when it was ticked (ISO). Items also tick themselves from what the app sees (SetupSignals). */
   done?: Partial<Record<SetupItemId, string>>;
@@ -1622,9 +1623,11 @@ export interface MomentumPrefs { streakHidden?: boolean; recapHidden?: boolean; 
 export interface BusinessesPrefs { all?: boolean }
 /** "Welcome to <workspace>" on Today: workspace id → when you put it away (shown once per workspace). */
 export type WelcomedPrefs = Record<string, string>;
+/** What the phone app offered and they answered, yes or no: when (lib/phoneOffers). The widget isn't offered again on a second phone. */
+export interface PhoneAnswers { notices?: string; widget?: string }
 /** profiles.onboarding. ONE top-level key per feature, merged one level deep by
  *  merge_onboarding(patch) (null removes a key): tour / checklist (U1), sample (U1), momentum (U10),
- *  businesses (All businesses), welcomed (the new-member welcome card). */
+ *  businesses (All businesses), welcomed (the new-member welcome card), phone (the phone app's own offers). */
 export interface OnboardingState {
   v?: 1;
   tour?: OnboardingTourState;
@@ -1634,6 +1637,7 @@ export interface OnboardingState {
   businesses?: BusinessesPrefs;
   /** the new-member welcome card, put away per workspace */
   welcomed?: WelcomedPrefs;
+  phone?: PhoneAnswers;
 }
 export type OnboardingPatch = { [K in keyof OnboardingState]?: OnboardingState[K] | null };
 

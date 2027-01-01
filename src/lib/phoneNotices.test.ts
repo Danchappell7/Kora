@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /* This phone at Kanbo's server (0065): its row, its key, and everything off it again at sign-out. */
 const rpc = vi.fn(), invoke = vi.fn();
 vi.mock("./supabase", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), functions: { invoke: (...a: unknown[]) => invoke(...a) } }, isSupabaseConfigured: true }));
-import { __resetPhoneForTests, keepPhone, leavePhone, onIcon, phonePush, phoneState, setPhone } from "./phoneNotices";
+import { offered, offersOf } from "./phoneOffers";
+import { __resetPhoneForTests, beenInHere, keepPhone, leavePhone, onIcon, phonePush, phoneState, setPhone } from "./phoneNotices";
 
 const ADA = "0a0a0a0a-0000-4000-8000-000000000001", ROW = "0a0a0a0a-0000-4000-8000-0000000000d1", ROW2 = "0a0a0a0a-0000-4000-8000-0000000000d2";
 type Call = [plugin: string, method: string, o: Record<string, unknown>];
@@ -65,6 +66,12 @@ describe("this phone, at Kanbo's server", () => {
     says["CapacitorHttp.request"] = () => ({ status: 0 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeDefined();
     says["CapacitorHttp.request"] = () => ({ status: 204 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeUndefined();
     expect(last(calls.filter(([p]) => p === "CapacitorHttp"))[2]).toMatchObject({ method: "DELETE", headers: { Authorization: `Bearer ${key}` } });
+  });
+  it("somebody has been in on this phone: known from then on, signed out or not. Their yes to notices is asked for again, a no isn't", async () => {
+    localStorage.clear(); keepPhone(null); expect(beenInHere()).toBe(false); keepPhone(ADA); await done(); expect(beenInHere()).toBe(true);
+    offered(ADA, "notices", { visit: 1, answer: "yes" }); offered(ADA, "widget", { visit: 2, answer: "yes" }); await leavePhone();
+    expect(beenInHere()).toBe(true); expect(offersOf(ADA).notices).toBeUndefined(); expect(offersOf(ADA).widget).toEqual({ visit: 2, answer: "yes" });
+    keepPhone(ADA); await done(); offered(ADA, "notices", { visit: 3, answer: "no" }); await leavePhone(); expect(offersOf(ADA).notices?.answer).toBe("no"); localStorage.clear();
   });
   it("somebody else signs in while the first is still being told about: nothing of the first is kept", async () => {
     let answer: (v: unknown) => void = () => {};

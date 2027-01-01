@@ -36,6 +36,7 @@ import type {
   OnboardingPatch, OnboardingState, Role, SetupItemId, TourRole,
 } from "../data/types";
 import { parseOnboardingState } from "./profileState";
+import { isNative } from "./native";
 import { supabase } from "./supabase";
 import type { TourSampleDeps } from "./onboardingSample";
 import { setupItemsFor, tickedAt, TEAM_SETUP_ITEMS, type ChecklistOpts } from "./onboardingItems";
@@ -90,6 +91,8 @@ export interface SetupFacts {
   completedAny?: boolean;
   /** running as the installed app (lib/install isStandalone) */
   installed?: boolean;
+  /** the phone app: today's tasks are on the Home Screen (lib/phoneOffers useHomeScreen) */
+  widget?: boolean;
   /** push on here (lib/push isPushOnHere), or notification preferences saved */
   notificationsChosen?: boolean;
   /* ---- a team's rollout (0057) ---- */
@@ -115,6 +118,7 @@ export function setupSignals(f: SetupFacts): SetupSignals {
     plan_day: !!f.plannedToday,
     complete_task: !!f.completedAny,
     install_app: !!f.installed,
+    add_widget: !!f.widget,
     set_notifications: !!f.notificationsChosen,
     pick_pack: (f.projects ?? 0) >= 3,
     import_work: (f.tasks ?? 0) >= IMPORTED_AT_TASKS,
@@ -133,9 +137,11 @@ export const TOUR_MINUTES = 3;
  *  TourHost loads them). */
 export { tourSteps, resumeIndex, type TourContext } from "./onboardingCopy";
 
-/** Should the tour start by itself? (a new person who hasn't finished or skipped it, or one part-way through) */
+/** Should the tour start by itself? (a new person who hasn't finished or skipped it, or one part-way through. Never in the phone app:
+ *  there it's in Help, for whoever wants it) */
 export function shouldAutoStartTour(state: OnboardingState, opts: { isNewAccount: boolean }): boolean {
   const t = state.tour;
+  if (isNative()) return false;
   if (t?.done || t?.skipped) return false;
   if (t?.step) return true;                 // part-way: carry on where they left off
   return !!opts.isNewAccount && !t;         // never started: new accounts only
@@ -280,7 +286,7 @@ export function dismissSetupChecklist(state: OnboardingState, dismissed: boolean
 
 /* ================================ saving ================================ */
 
-const KEYS = ["v", "tour", "checklist", "sample", "momentum", "businesses", "welcomed"] as const;
+const KEYS = ["v", "tour", "checklist", "sample", "momentum", "businesses", "welcomed", "phone"] as const;
 
 /** What merge_onboarding does, on the client: one level deep, a key set to null is removed. */
 export function applyOnboardingPatch(state: OnboardingState, patch: OnboardingPatch): OnboardingState {
