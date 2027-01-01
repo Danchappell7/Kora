@@ -1,7 +1,7 @@
 /* Somebody was rung from the CRM: what's remembered, for how long, and when nothing is asked. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCrmData } from "./crmLocal";
-import { backFromCall, callToAsk, forgetCall, hearCalls, noteCall, onRang } from "./rang";
+import { backFromCall, callToAsk, forgetCall, hearCalls, holdCall, noteCall, onRang } from "./rang";
 import { backFromAway, keepWhileAway } from "./whileAway";
 
 let state: DocumentVisibilityState = "visible";
@@ -30,12 +30,21 @@ describe("back from a call", () => {
     wait(5); see("hidden"); wait(9); see("visible"); expect(told).toHaveBeenCalledTimes(1); expect(asked()).toEqual({ id: "r-1", name: "Ana", at, minutes: 6 });
     forgetCall(at); expect(asked()).toBeNull(); stop();
   });
-  it("a look at their notes in the middle of it: the call lasted until they were back from it", () => {
+  it("a look at their notes as it rang, and straight back to it: the call lasted until they were back from that", () => {
     const told = vi.fn(), stop = onRang(told);
     noteCall("ws-1", "r-1", "Ana"); away(20); expect(asked()).toMatchObject({ minutes: 1 });
-    away(25 * 60, 40); expect(told).toHaveBeenCalledTimes(2); expect(asked()).toMatchObject({ minutes: 26 });
-    // …also when the phone shut Kanbo the second time
-    wait(3); see("hidden"); wait(4 * 60); sessionStorage.clear(); state = "visible"; backFromAway(); backFromCall(); expect(asked()).toMatchObject({ minutes: 30 }); stop();
+    away(25 * 60, 20); expect(told).toHaveBeenCalledTimes(2); expect(asked()).toMatchObject({ minutes: 26 });
+    // …and that was it: what comes after is something else
+    away(4 * 60); expect(asked()).toMatchObject({ minutes: 26 }); stop();
+    // (also when the phone shut Kanbo the second time)
+    noteCall("ws-1", "r-1", "Ana"); away(20); wait(3); see("hidden"); wait(4 * 60); sessionStorage.clear(); state = "visible"; backFromAway(); backFromCall(); expect(asked()).toMatchObject({ minutes: 4 });
+  });
+  it("any other time out of sight isn't the call: they'd rung for longer, or stayed a while, or begun to answer", () => {
+    noteCall("ws-1", "r-1", "Ana"); away(4 * 60); away(45 * 60); expect(asked()).toMatchObject({ minutes: 4 });
+    noteCall("ws-1", "r-1", "Ana"); away(61); away(600, 2); expect(asked()).toMatchObject({ minutes: 1 });
+    noteCall("ws-1", "r-1", "Ana"); away(40); away(600, 31); expect(asked()).toMatchObject({ minutes: 1 });
+    noteCall("ws-1", "r-1", "Ana"); away(40); holdCall(Date.now() - 1); holdCall(asked()!.at); away(600, 5); expect(asked()).toMatchObject({ minutes: 1 });
+    noteCall("ws-1", "r-1", "Ana"); away(40); holdCall(asked()!.at); see("hidden"); wait(600); sessionStorage.clear(); state = "visible"; backFromAway(); backFromCall(); expect(asked()).toMatchObject({ minutes: 1 });
   });
   it("answered out of sight, just before the phone shuts Kanbo: what's put aside doesn't ask again", () => {
     noteCall("ws-1", "r-1", "Ana"); const at = Date.now(); away(60);

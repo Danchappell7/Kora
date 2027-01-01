@@ -10,7 +10,7 @@ import { homeOf, plainFirm, type Card } from "../../../lib/cardText";
 import type { Crm } from "../../contracts";
 import { closeName } from "./duplicates";
 
-export interface FromCard { values: Values; /** as printed, for the person to place */ left: string[]; /** somebody with this very address is here already */ same: CrmRecord | null }
+export interface FromCard { values: Values; /** as printed, for the person to place */ left: string[]; /** where a number among them may be, the likeliest first */ likely: string[]; /** somebody with this very address is here already */ same: CrmRecord | null }
 
 const strings = (v: Value | null | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []) as string[];
 
@@ -36,9 +36,9 @@ export async function fromCard(crm: Crm, card: Card): Promise<FromCard> {
   put(numbers, numbers?.multi ? card.phones : card.phones[0], card.phones.map(formatPhone).join(", "));
   if (numbers && !numbers.multi) left.push(...card.phones.slice(1).map(formatPhone));
   if (card.address) {
-    // (its country isn't always printed, and tells which part is the postcode)
-    const where = parseLocation(card.address), known = where?.country || !card.country ? where : parseLocation(`${card.address}, ${countryName(card.country)}`);
-    if (place?.type === "location" && known) values[place.id] = known; else left.push(card.address);
+    // its country isn't always printed, and tells which part is the postcode. Without one the parts would be guesses ("TN" is Tennessee, and Trento): it stays one line, as printed
+    const as = card.country, known = as ? [card.address, `${card.address}, ${countryName(as)}`].map(parseLocation).find((l) => l?.country === as) : null;
+    if (place?.type === "location") values[place.id] = known ?? { line1: card.address }; else left.push(card.address);
   }
 
   const find = (q: string, slug: string): Promise<CrmRecord[]> => { const o = crm.object(slug); return o?.enabled ? soon(crm.backend.search(q, { objectIds: [o.id], limit: 20 })) : Promise.resolve([]); };
@@ -55,5 +55,5 @@ export async function fromCard(crm: Crm, card: Card): Promise<FromCard> {
   if (card.company && !(firm && company && closeName(firm.name, card.company))) left.unshift(card.company);
   // (its website isn't news when that's how the company was found, or when their address has it)
   if (card.website && !(theirs && homeOf(card.website) === home) && homeOf(card.website) !== (card.email ? homeOf(domainOf(card.email)) : "")) left.push(card.website);
-  return { values, left: [...new Set([...left, ...card.rest])], same };
+  return { values, left: [...new Set([...left, ...card.rest])], likely: card.likely, same };
 }

@@ -48,11 +48,12 @@ export function homeCountry(): string {
   const region = typeof navigator !== "undefined" ? /-([A-Z]{2})\b/.exec(navigator.language ?? "")?.[1] : undefined;
   return region && COUNTRIES.some((c) => c.code === region) && !/^en-US$/.test(navigator.language) ? region : "GB";
 }
-export function CountryPicker({ value, onPick, compact, label = "Country" }: { value: string | undefined; onPick(code: string | null): void; compact?: boolean; label?: string }) {
+export function CountryPicker({ value, onPick, compact, label = "Country", first }: { value: string | undefined; onPick(code: string | null): void; compact?: boolean; label?: string; /** at the top of the list, the likeliest first */ first?: string[] }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null), field = useRef<HTMLInputElement>(null);
   const country = COUNTRIES.find((c) => c.code === value);
-  const items = useMemo<PickItem[]>(() => COUNTRIES.map((c) => ({ id: c.code, label: c.name, keywords: `${c.code} ${c.dial}`, on: c.code === value, lead: <span className="kck-flag" aria-hidden="true">{flagOf(c.code)}</span>, meta: compact ? <span className="kck-mono">{dialOf(c.code)}</span> : undefined })), [value, compact]);
+  const top = first?.join() ?? "", all = useMemo(() => { const t = top.split(",").flatMap((code) => COUNTRIES.find((c) => c.code === code) ?? []); return t.length ? [...t, ...COUNTRIES.filter((c) => !t.includes(c))] : COUNTRIES; }, [top]);
+  const items = useMemo<PickItem[]>(() => all.map((c) => ({ id: c.code, label: c.name, keywords: `${c.code} ${c.dial}`, on: c.code === value, lead: <span className="kck-flag" aria-hidden="true">{flagOf(c.code)}</span>, meta: compact ? <span className="kck-mono">{dialOf(c.code)}</span> : undefined })), [all, value, compact]);
   return (
     <>
       <button ref={btn} type="button" className={compact ? "kck-dial" : "kck-select kck-select-full"} aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${country?.name ?? "not set"}`} tabIndex={compact ? -1 : 0}

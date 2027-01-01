@@ -149,18 +149,33 @@ describe("what was left on the card", () => {
   const open = async (print: string, before?: () => void) => { scans = [reads(print)]; show(); before?.(); act(askToScan); return within(await dialog("Check the details")); };
   const lines = (form: ReturnType<typeof within>) => within(form.getByRole("region", { name: "Also on the card" })).getAllByRole("listitem").map((l) => l.querySelector("span")!.textContent);
   const save = async (form: ReturnType<typeof within>, name: string) => { fireEvent.click(form.getByRole("button", { name: "Save" })); await waitFor(async () => expect(await person(name)).toHaveLength(1), { timeout: 4000 }); const [made] = await person(name); return (slug: string) => made!.values[crm.attr("people", slug).id]; };
+  const pick = async (form: ReturnType<typeof within>, country: string) => { fireEvent.click(form.getByRole("button", { name: "Country of the number: not set" })); fireEvent.change(await screen.findByRole("combobox"), { target: { value: country } }); fireEvent.click(await screen.findByRole("option", { name: new RegExp(country) })); };
   it("one press puts a number where it belongs, with the country they say it's in", async () => {
     const form = await open("24 Byrne Legal Ltd\n30 Aoife Byrne\n16 Solicitor\n14 087 123 4567\n14 Fax 01 555 0199\n14 aoife@byrnelegal.example");
     expect(lines(form)).toEqual(["Byrne Legal Ltd", "Fax 01 555 0199", "087 123 4567"]); expect(form.queryByRole("button", { name: /^Add .*0199/ })).toBeNull();
     fireEvent.click(form.getByRole("button", { name: "Add 087 123 4567 to Phone numbers" })); expect(form.getByText("Which country is this number in?")).toBeInTheDocument(); expect(form.queryByText(/^\+44/)).toBeNull();
-    const pick = async (country: string) => { fireEvent.click(form.getByRole("button", { name: "Country of the number: not set" })); fireEvent.change(await screen.findByRole("combobox"), { target: { value: country } }); fireEvent.click(await screen.findByRole("option", { name: new RegExp(country) })); };
-    await pick("Ireland"); expect(await form.findByText("+353 87 123 4567")).toBeInTheDocument(); expect(form.queryByText("Which country is this number in?")).toBeNull(); expect(form.queryByRole("button", { name: /^Add 087/ })).toBeNull();
+    await pick(form, "Kingdom"); expect(form.getByText("That isn't a number there. Which country is it in?")).toBeInTheDocument(); expect(form.queryByText(/^\+44/)).toBeNull();
+    await pick(form, "Ireland"); expect(await form.findByText("+353 87 123 4567")).toBeInTheDocument(); expect(form.queryByText("Which country is this number in?")).toBeNull(); expect(form.queryByRole("button", { name: /^Add 087/ })).toBeNull();
     expect((await save(form, "Aoife Byrne"))("phone_numbers")).toEqual(["+353871234567"]);
   });
-  it("one that's written as ours are goes straight in, after those that are there", async () => {
+  it("one that's written as ours are is asked about too, and what they say is offered for the next", async () => {
     const form = await open("30 Ada Park\n16 Partner\n14 ada@gantryworks.example\n14 ben@gantryworks.example\n14 07700 900111\n14 07700 900222");
-    fireEvent.click(form.getByRole("button", { name: "Add 07700 900222 to Phone numbers" })); fireEvent.click(form.getByRole("button", { name: "Add 07700 900111 to Phone numbers" })); fireEvent.click(form.getByRole("button", { name: "Add ben@gantryworks.example to Email addresses" }));
+    fireEvent.click(form.getByRole("button", { name: "Add 07700 900222 to Phone numbers" })); expect(form.queryByText(/^\+44/)).toBeNull(); expect(form.queryByRole("button", { name: "United Kingdom" })).toBeNull(); await pick(form, "Kingdom"); expect(await form.findByText("+44 7700 900222")).toBeInTheDocument();
+    fireEvent.click(form.getByRole("button", { name: "Add 07700 900111 to Phone numbers" })); expect(form.queryByText("+44 7700 900111")).toBeNull(); fireEvent.click(form.getByRole("button", { name: "United Kingdom" })); fireEvent.click(form.getByRole("button", { name: "Add ben@gantryworks.example to Email addresses" }));
     const of = await save(form, "Ada Park"); expect(of("phone_numbers")).toEqual(["+447700900222", "+447700900111"]); expect(of("email_addresses")).toEqual(["ada@gantryworks.example", "ben@gantryworks.example"]);
+  });
+  it("where it may be is at the top of the list", async () => {
+    const form = await open("30 Marco Conti\n16 Titolare\n24 Conti Ceramiche srl\n14 Cell. 347 555 0123\n14 marco@conticeramiche.example"); expect(form.queryByText(/^\+1/)).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Add 347 555 0123 to Phone numbers" })); fireEvent.click(form.getByRole("button", { name: "Country of the number: not set" })); const [first] = await screen.findAllByRole("option"); expect(first).toHaveTextContent("Italy"); fireEvent.click(first!);
+    expect((await save(form, "Marco Conti"))("phone_numbers")).toEqual(["+393475550123"]);
+  });
+  it("a number with its country's code is asked nothing", async () => {
+    const form = await open("30 Ada Park\n16 Partner\n14 ada@gantryworks.example\n14 Ben Ross +39 051 000 0012"); expect(form.queryByText("+39 051 000 0012")).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Add +39 051 000 0012 to Phone numbers" })); expect(form.queryByText("Which country is this number in?")).toBeNull(); expect(await form.findByText("+39 051 000 0012")).toBeInTheDocument();
+  });
+  it("an address that may be in more than one country stays one line, as printed", async () => {
+    const form = await open("30 Luca Moser\n16 Falegname\n14 luca@people.example\n14 12 Mill Road, Rovereto, TN 38068"), of = await save(form, "Luca Moser");
+    expect(of("primary_location")).toEqual({ line1: "12 Mill Road, Rovereto, TN 38068" });
   });
   it("a company found by its address, and called something else on the card: both are there to see", async () => {
     show(); const firm = crm.record("Harbour & Vale"), site = (firm.values[crm.attr("companies", "domains").id] as string[])[0]!;
@@ -213,10 +228,22 @@ describe("back from a call", () => {
     const log = vi.spyOn(crm.backend, "logActivity"); crm.backend.failNext("interactions", new CrmError("OFFLINE", "You're offline.")); fireEvent.click(asks.getByRole("button", { name: "Save" }));
     expect(await asks.findByRole("alert")).toHaveTextContent("You're offline."); expect(log).not.toHaveBeenCalled();
   });
-  it("they looked at Kanbo during the call: the length goes along, until they've said it themselves", async () => {
+  it("they looked at Kanbo as it rang: the length goes along", async () => {
     show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(20); const asks = within(await dialog(/^How did the call/)), length = () => asks.getByLabelText("Length in minutes");
     expect(length()).toHaveValue("1"); await away(25 * 60); expect(length()).toHaveValue("25"); expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    fireEvent.change(length(), { target: { value: "20" } }); await away(10 * 60); expect(length()).toHaveValue("20"); expect(callToAsk(crm.workspaceId)?.minutes).toBe(35);
+    await away(10 * 60); expect(length()).toHaveValue("25"); expect(callToAsk(crm.workspaceId)?.minutes).toBe(25);
+  });
+  it("…and stays once they've touched anything", async () => {
+    for (const touch of [(a: ReturnType<typeof within>) => connected(a), (a: ReturnType<typeof within>) => fireEvent.change(a.getByLabelText("What was it about?"), { target: { value: "Terms" } }), (a: ReturnType<typeof within>) => fireEvent.change(a.getByLabelText("Length in minutes"), { target: { value: "2" } })]) {
+      const { unmount } = show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(20); const asks = within(await dialog(/^How did the call/)); touch(asks); const is = (asks.getByLabelText("Length in minutes") as HTMLInputElement).value;
+      await away(25 * 60); expect(asks.getByLabelText("Length in minutes")).toHaveValue(is); expect(callToAsk(crm.workspaceId)?.minutes).toBe(1); unmount(); vi.useRealTimers(); sessionStorage.clear(); localStorage.clear();
+    }
+  });
+  it("more than an hour away: it says so, and the length is theirs to say", async () => {
+    const { unmount } = show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(60 * 60); let asks = within(await dialog(/^How did the call/)); expect(asks.getByLabelText("Length in minutes")).toHaveValue("60"); expect(asks.queryByText(/^You were away/)).toBeNull(); unmount(); vi.useRealTimers(); sessionStorage.clear();
+    show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(75 * 60); asks = within(await dialog(/^How did the call/));
+    expect(asks.getByLabelText("Length in minutes")).toHaveValue(""); expect(asks.getByText("You were away for 1 hour 15 minutes.")).toBeInTheDocument();
+    connected(asks); fireEvent.click(asks.getByRole("button", { name: "Save" })); await screen.findByText("Call logged"); const [call] = await logged(); expect(call!.durationMin ?? null).toBeNull();
   });
   it("one small question, and the call is in the CRM", async () => {
     show(); noteCall(crm.workspaceId, ana().id, "Tom"); const at = JSON.parse(sessionStorage.getItem("kanbo-crm-rang")!).at as number; await away(6 * 60);

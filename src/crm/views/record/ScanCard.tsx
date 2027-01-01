@@ -16,9 +16,11 @@ import { go } from "../../router";
 import { CreateRecord } from "./CreateRecord";
 import { fromCard, mayScan } from "./fromCard";
 
-interface Form { values: Values; card?: string[] }
+interface Form { values: Values; card?: string[]; likely?: string[] }
 type Now = "scanning" | "no_camera" | "not_readable" | "not_ready" | { same: CrmRecord; form: Form } | { form: Form };
 
+/** The country the phone is set to, when it says one. */
+const phonesCountry = (): string | null => /-([A-Z]{2})\b/.exec(navigator.language ?? "")?.[1] ?? null;
 /** Less than this, and words would only flash by. */
 const SLOW_MS = 400;
 
@@ -35,9 +37,9 @@ export function ScanCard({ left, onClose }: { /** the one the phone has kept, fr
     setReading(true);
     if (!lines) { onClose(); return; }
     if (typeof lines === "string") { setNow(lines); return; }
-    const card = readCard(lines);
+    const card = readCard(lines, phonesCountry());
     if (!card.name && !card.email && !card.phones.length && !card.company) { setNow("not_readable"); return; }
-    const { values, left, same } = await fromCard(crm, card), form = { values, card: left };
+    const { values, left, likely, same } = await fromCard(crm, card), form = { values, card: left, likely };
     setNow(same ? { same, form } : { form });
   };
   useEffect(() => { if (!may || started.current) return; started.current = true; void scan(left); }, []); // eslint-disable-line react-hooks/exhaustive-deps

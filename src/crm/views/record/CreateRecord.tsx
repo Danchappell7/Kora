@@ -23,7 +23,7 @@ import { OnCard } from "./OnCard";
 import { planOf } from "../settings/formModel";
 import { isNameAttr } from "./pageConfig";
 
-export interface CreateRecordProps { objectId?: Id; values?: Values; listId?: Id; entryValues?: Values; onClose(): void; onCreated?(r: CrmRecord): void; /** filled in from a business card: what of it is left over (ScanCard.tsx) */ card?: string[] }
+export interface CreateRecordProps { objectId?: Id; values?: Values; listId?: Id; entryValues?: Values; onClose(): void; onCreated?(r: CrmRecord): void; /** filled in from a business card: what of it is left over (ScanCard.tsx) */ card?: string[]; /** …and where its numbers may be */ likely?: string[] }
 
 const LAST = "kanbo-crm-last-object";
 const listOf = (v: Value | null | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []);
@@ -70,7 +70,7 @@ export function startValues(attrs: Attribute[], preset: Values, me: Id): Values 
   return { ...out, ...preset };
 }
 
-export function CreateRecord({ objectId, values: preset = {}, listId, entryValues, onClose, onCreated, card }: CreateRecordProps): JSX.Element | null {
+export function CreateRecord({ objectId, values: preset = {}, listId, entryValues, onClose, onCreated, card, likely: places }: CreateRecordProps): JSX.Element | null {
   const crm = useCrm();
   const toast = useToast();
   const confirm = useConfirm();
@@ -275,7 +275,7 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
         {listId && own.first.length + (all ? own.rest.length : 0) > 0 && (
           <fieldset className="kcr-ownlist"><legend className="kcr-h">In {list?.name ?? "the list"}</legend>{[...own.first, ...(all ? own.rest : [])].map((a) => field(a, 1))}</fieldset>
         )}
-        {card && card.length > 0 && !stuck && <OnCard lines={card} phones={attrs.find((a) => a.slug === "phone_numbers" && a.type === "phone")} emails={mailAttr} values={values} onSet={set} />}
+        {card && card.length > 0 && !stuck && <OnCard lines={card} likely={places} phones={attrs.find((a) => a.slug === "phone_numbers" && a.type === "phone")} emails={mailAttr} values={values} onSet={set} />}
         {later.length > 0 && !all && !stuck && <button type="button" className="kcr-textbtn" onClick={showAll}>Show {plural(later.length, "more detail")}</button>}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>

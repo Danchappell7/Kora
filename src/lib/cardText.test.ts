@@ -1,6 +1,6 @@
 /* What's what on a card. Each one is scored field by field: right, empty, or wrong. Wrong is the one that matters: somebody would save it. */
 import { describe, expect, it } from "vitest";
-import { atHome } from "./cardCountry";
+import { inCountry } from "./cardCountry";
 import { contactsIn, homeOf, readCard, type Card, type CardLine } from "./cardText";
 import { CARDS, HARD, OTHERS, printed, type Expected, type Made } from "./cardText.cards";
 
@@ -16,14 +16,14 @@ function mark(got: Card, is: Expected, f: (typeof FIELDS)[number]): Mark {
 function score(cards: Made[]) {
   const n = { right: 0, empty: 0, wrong: 0 }, notes: string[] = [];
   for (const card of cards) {
-    const got = readCard(printed(card.print));
+    const got = readCard(printed(card.print), "GB");
     for (const f of FIELDS) {
       const m = mark(got, card.is, f); n[m]++;
       if (m !== "right") notes.push(`  ${m.toUpperCase().padEnd(5)} ${card.what}: ${f} is ${JSON.stringify(got[f])}, the card says ${JSON.stringify(card.is[f] ?? "")}`);
     }
   }
   const all = n.right + n.empty + n.wrong;
-  for (const card of cards) { const { rest } = readCard(printed(card.print)); for (const l of card.left ?? []) if (!rest.includes(l)) notes.push(`  LOST  ${card.what}: ${JSON.stringify(l)} isn't in ${JSON.stringify(rest)}`); }
+  for (const card of cards) { const { rest } = readCard(printed(card.print), "GB"); for (const l of card.left ?? []) if (!rest.includes(l)) notes.push(`  LOST  ${card.what}: ${JSON.stringify(l)} isn't in ${JSON.stringify(rest)}`); }
   return { ...n, all, lost: notes.filter((x) => x.startsWith("  LOST")), says: `${cards.length} cards, ${all} fields: ${n.right} right, ${n.empty} empty, ${n.wrong} WRONG (${((100 * n.wrong) / all).toFixed(1)} %)\n${notes.join("\n")}` };
 }
 
@@ -40,7 +40,7 @@ describe("reading a card", () => {
   it("goes by where things stand, not by which the phone read first", () => {
     const all = [...CARDS, ...OTHERS, ...HARD];
     for (const turn of [(l: CardLine[]) => [...l].reverse(), (l: CardLine[]) => [...l].sort((a, b) => a.text.length - b.text.length)]) {
-      const wrong = all.flatMap(({ what, print, is }) => { const got = readCard(turn(printed(print))); return FIELDS.filter((f) => mark(got, is, f) === "wrong").map((f) => `${what}: ${f} is ${JSON.stringify(got[f])}`); });
+      const wrong = all.flatMap(({ what, print, is }) => { const got = readCard(turn(printed(print)), "GB"); return FIELDS.filter((f) => mark(got, is, f) === "wrong").map((f) => `${what}: ${f} is ${JSON.stringify(got[f])}`); });
       expect(wrong).toEqual([]);
     }
   });
@@ -53,6 +53,7 @@ describe("reading a card", () => {
 18 T 020 7946 0200
 18 priya@fernsideprint.example
 18 info@fernsideprint.example
+18 4 Carver Street, London SE1 9XX
 14 linkedin.com/in/priya-shah
 14 Printed on waste paper`));
     expect(got.phones).toEqual(["+442079460200"]);
@@ -69,9 +70,19 @@ describe("reading a card", () => {
     const of = (l: string) => contactsIn(l).map((c) => c.text);
     expect([of("087 123 4567"), of("Ben Ross 07700 900222 ben.ross@gantryworks.example"), of("020 7946 0111 x204"), of("Tel 22 00 00 12")]).toEqual([["087 123 4567"], ["ben.ross@gantryworks.example", "07700 900222"], ["020 7946 0111"], ["22 00 00 12"]]);
     for (const l of ["Fax 020 7946 0112", "Registered charity 1234567", "12-14 80337 München", "01/03/2026 12:44", "Lagos", "HRB 1234567", "4 Canal Walk"]) expect([l, of(l)]).toEqual([l, []]);
-    // as it's dialled from here, or it has to be said where it is: a stranger would answer
-    expect([atHome("07700 900222", "GB"), atHome("020 7946 0111", "GB"), atHome("+353 87 123 4567", "GB"), atHome("01 555 0123", "IE")]).toEqual(["+447700900222", "+442079460111", "+353871234567", "+35315550123"]);
-    for (const n of ["087 123 4567", "079 555 01 23", "0802 555 0123", "0703 555 0123", "082 555 0123", "0470 12 34 56", "06 12 34 56 78", "030 23125 011", "089 99998 120", "0300 1234567", "98765 43210"]) expect([n, atHome(n, "GB")]).toEqual([n, null]);
+  });
+  it("a number in the country they say it's in, or not one from there", () => {
+    const fine = [["07700 900222", "GB", "+447700900222"], ["+353 87 123 4567", "GB", "+353871234567"], ["01 555 0123", "IE", "+35315550123"], ["347-555-0123", "IT", "+393475550123"], ["393 555 0123", "IT", "+393935550123"], ["(442) 555-0123", "MX", "+524425550123"], ["0661 23 45 67", "MA", "+212661234567"], ["06 30 123 4567", "HU", "+36301234567"],
+      ["8 (495) 555-01-23", "RU", "+74955550123"], ["0712 345 678", "UG", "+256712345678"], ["06 1234 5678", "GA", "+2410612345678"], ["971 50 555 0123", "AE", "+971505550123"], ["(876) 555-0123", "JM", "+18765550123"], ["347 555 0123", "US", "+13475550123"]] as const;
+    for (const [n, c, is] of fine) expect([n, c, inCountry(n, c, true)]).toEqual([n, c, is]);
+    for (const [n, c] of [["087 123 4567", "GB"], ["0231 5550123", "GB"], ["12 34", "FR"], ["0111 234 5678", "GB"], ["06 12 34 56 78", "GB"]] as const) expect([n, c, inCountry(n, c, true)]).toEqual([n, c, null]);
+  });
+  it("a number beside words that aren't theirs is left with the whole of its line", () => {
+    const of = (line: string) => { const c = readCard(printed(`24 Gantry Works\n30 Ada Park\n16 Partner\n14 ${line}\n14 ada@gantryworks.example`), "GB"); return [c.name, c.job, c.email, c.phones, c.rest]; };
+    for (const line of ["Assistant to Ada: Ben Ross 07700 900222", "Ben Ross (assistant) 07700 900222", "Secretary Ben 07700 900222", "Bookings: Ben 07700 900222", "Office Manager: Ben Ross 07700 900222", "Sales: Ben Ross, 07700 900222", "07700 900222 (Ben)", "07700 900111 / Ben 07700 900222", "Husband 07700 900222", "Out of hours 07700 900222", "Bookings: Ben 01326 496012", "Free quotes 07700 900222 ben@gantryworks.example"])
+      expect([line, ...of(line)]).toEqual([line, "Ada Park", "Partner", "ada@gantryworks.example", [], [line]]);
+    for (const line of ["07700 900222", "M 07700 900222", "Ada's mobile 07700 900222", "Call Ada on 07700 900222", "Gantry Works 07700 900222", "Mobile/WhatsApp: 07700 900222", "Partner | 07700 900222"])
+      expect([line, ...of(line)]).toEqual([line, "Ada Park", "Partner", "ada@gantryworks.example", ["+447700900222"], []]);
   });
   it("whose an address on the web is", () => {
     expect(["www.gantryworks.co.uk", "mail.gantryworks.example", "foxglovestudio.wixsite.com", "ada.github.io", "gantry-works.business.site", "wixsite.com", "sites.google.com", "linktr.ee"].map(homeOf)).toEqual(["gantryworks.co.uk", "gantryworks.example", "foxglovestudio.wixsite.com", "ada.github.io", "gantry-works.business.site", "wixsite.com", null, null]);
@@ -94,7 +105,7 @@ describe("reading a card", () => {
     expect(readCard(printed("32 \u0410\u043d\u043d\u0430 \u041f\u0435\u0442\u0440\u043e\u0432\u0430\n18 anna@people.example")).rest).toEqual(["\u0410\u043d\u043d\u0430 \u041f\u0435\u0442\u0440\u043e\u0432\u0430"]);
   });
   it("nothing, or nonsense, is an empty card", () => {
-    const none = { name: "", job: "", company: "", email: "", phones: [], website: "", address: "", country: null, rest: [] };
+    const none = { name: "", job: "", company: "", email: "", phones: [], website: "", address: "", country: null, likely: [], rest: [] };
     expect(readCard([])).toEqual(none); expect(readCard(printed("20 ---\n20 ~ . ,"))).toEqual(none);
     let n = 7; const any = () => (n = (n * 16807) % 2147483647) / 2147483647, letters = "aA9 .,@/-+()|&'éŞł:0ö\n";
     for (let i = 0; i < 400; i++) expect(() => readCard(Array.from({ length: 1 + Math.floor(any() * 9) }, () => ({ text: Array.from({ length: Math.floor(any() * 40) }, () => letters[Math.floor(any() * letters.length)]).join(""), x: any() * 900, y: any() * 600, w: any() * 400, h: any() * 60 })))).not.toThrow();

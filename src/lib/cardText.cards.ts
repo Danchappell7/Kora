@@ -23,8 +23,7 @@ export function printed(print: string): CardLine[] {
   return out;
 }
 
-const c = (what: string, print: string, is: Expected): Made => ({ what, print, is });
-const h = (what: string, print: string, is: Expected, left?: string[]): Made => ({ what, print, is, left });
+const c = (what: string, print: string, is: Expected, left?: string[]): Made => ({ what, print, is, left }), h = c;
 
 /** The ones the rules were made with. */
 export const CARDS: Made[] = [
@@ -62,7 +61,7 @@ export const CARDS: Made[] = [
 18 TEL: 0161 496 0333
 18 FAX: 0161 496 0334
 18 TOM.ONEILL@BLUEHARBOUR.EXAMPLE
-18 WWW.BLUEHARBOUR.EXAMPLE`, { name: "Tom O'Neill", job: "Managing Director", company: "BLUE HARBOUR CONSULTING", email: "tom.oneill@blueharbour.example", phones: ["+441614960333"], website: "blueharbour.example" }),
+18 WWW.BLUEHARBOUR.EXAMPLE`, { name: "Tom O'Neill", job: "Managing Director", company: "BLUE HARBOUR CONSULTING", email: "tom.oneill@blueharbour.example", website: "blueharbour.example" }, ["TEL: 0161 496 0333"]),
   c("UK, several numbers and a fax", `
 34 Priya Shah
 20 Senior Account Manager
@@ -71,7 +70,7 @@ export const CARDS: Made[] = [
 18 Switchboard 020 7946 0200
 18 Mobile 07700 900321
 18 Fax 020 7946 0299
-18 priya.shah@fernsideprint.example`, { name: "Priya Shah", job: "Senior Account Manager", company: "Fernside Print Ltd", email: "priya.shah@fernsideprint.example", phones: ["+447700900321", "+442079460201", "+442079460200"] }),
+18 priya.shah@fernsideprint.example`, { name: "Priya Shah", job: "Senior Account Manager", company: "Fernside Print Ltd", email: "priya.shah@fernsideprint.example", phones: ["+447700900321"] }, ["Direct 020 7946 0201", "Switchboard 020 7946 0200"]),
   c("UK, all on a few lines", `
 30 Jon Abara | Partner
 24 Abara & Finch LLP
@@ -82,7 +81,7 @@ export const CARDS: Made[] = [
 20 Medical Director
 26 Willow Road Clinic
 18 helen.marsh@willowroad.example
-18 0117 496 0100`, { name: "Dr Helen Marsh", job: "Medical Director", company: "Willow Road Clinic", email: "helen.marsh@willowroad.example", phones: ["+441174960100"] }),
+18 0117 496 0100`, { name: "Dr Helen Marsh", job: "Medical Director", company: "Willow Road Clinic", email: "helen.marsh@willowroad.example" }, ["0117 496 0100"]),
   c("UK, a name with a hyphen, a name with two parts", `
 32 Anna-Lena Smith-Jones
 18 Project Lead, Cooper & Vale
@@ -97,7 +96,7 @@ export const CARDS: Made[] = [
 36 The Copper Kettle
 20 Nadia Rahman, Owner
 16 hello@copperkettle.example
-16 01273 496 555`, { name: "Nadia Rahman", job: "Owner", company: "The Copper Kettle", email: "hello@copperkettle.example", phones: ["+441273496555"] }),
+16 01273 496 555`, { name: "Nadia Rahman", job: "Owner", company: "The Copper Kettle", email: "hello@copperkettle.example" }, ["01273 496 555"]),
   c("UK, a mail provider's address", `
 34 Ruth Ellery
 18 Illustrator
@@ -118,7 +117,7 @@ export const CARDS: Made[] = [
 16 g.oduya@tallowandwick.example
 16 020 7946 0666
 12 Registered in England No. 01234567
-12 VAT No. GB 123 4567 89`, { name: "Grace Oduya", job: "Finance Director", company: "Tallow & Wick Limited", email: "g.oduya@tallowandwick.example", phones: ["+442079460666"] }),
+12 VAT No. GB 123 4567 89`, { name: "Grace Oduya", job: "Finance Director", company: "Tallow & Wick Limited", email: "g.oduya@tallowandwick.example" }, ["020 7946 0666"]),
   c("UK, a slogan larger than it should be", `
 44 Lantern
 20 We light the way home
@@ -147,7 +146,7 @@ export const CARDS: Made[] = [
 18 Accountant
 18 1.415.555.0110
 18 casey.lin@bayledger.example
-26 Bay Ledger Inc.`, { name: "Casey Lin", job: "Accountant", company: "Bay Ledger Inc.", email: "casey.lin@bayledger.example", phones: ["+14155550110"] }),
+26 Bay Ledger Inc.`, { name: "Casey Lin", job: "Accountant", company: "Bay Ledger Inc.", email: "casey.lin@bayledger.example" }, ["1.415.555.0110"]),
   c("US, a middle letter and a line for each", `
 30 Morgan T. Ellis
 18 Attorney at Law
@@ -162,7 +161,7 @@ export const CARDS: Made[] = [
 18 REAL ESTATE BROKER
 16 DANA@PINECRESTHOMES.EXAMPLE
 16 303.555.0121
-26 PINE CREST HOMES`, { name: "Dana McAllister", job: "Real Estate Broker", company: "PINE CREST HOMES", email: "dana@pinecresthomes.example", phones: ["+13035550121"] }),
+26 PINE CREST HOMES`, { name: "Dana McAllister", job: "Real Estate Broker", company: "PINE CREST HOMES", email: "dana@pinecresthomes.example" }, ["303.555.0121"]),
   c("German, plain", `
 36 Max Brandt
 20 Vertriebsleiter
@@ -310,11 +309,11 @@ export const CARDS: Made[] = [
 28 Karl Whitfield
 24 Whitfield Flowers
 16 flowers@whitfield.example
-16 01904 496 010`, { company: "Whitfield Flowers", email: "flowers@whitfield.example", phones: ["+441904496010"] }),
+16 01904 496 010`, { company: "Whitfield Flowers", email: "flowers@whitfield.example" }, ["01904 496 010"]),
   c("only a shop: a firm is nobody's name", `
 50 Blue Harbour
 18 Fish and Chips
-16 01326 496 020`, { phones: ["+441326496020"] }),
+16 01326 496 020`, {}, ["01326 496 020"]),
   c("two offices: neither address", `
 32 Amir Haddad
 18 Associate
@@ -455,14 +454,14 @@ export const OTHERS: Made[] = [
 28 Cllr Peter Nash
 14 Ward member, Canal Side
 14 peter.nash@millbrook.example
-14 01632 960 120`, { name: "Peter Nash", company: "Millbrook Town Council", email: "peter.nash@millbrook.example", phones: ["+441632960120"] }),
+14 01632 960 120`, { name: "Peter Nash", company: "Millbrook Town Council", email: "peter.nash@millbrook.example" }, ["01632 960 120"]),
   c("an estate agent with a partner's line under the name", `
 30 Fraser & Bligh
 24 Kirsty Bligh MRICS
 14 Partner
 14 Commercial property
 14 kirsty.bligh@fraserbligh.example
-14 0141 496 0188 / 07700 900188`, { name: "Kirsty Bligh", job: "Partner", company: "Fraser & Bligh", email: "kirsty.bligh@fraserbligh.example", phones: ["+447700900188", "+441414960188"] }),
+14 0141 496 0188 / 07700 900188`, { name: "Kirsty Bligh", job: "Partner", company: "Fraser & Bligh", email: "kirsty.bligh@fraserbligh.example" }, ["0141 496 0188 / 07700 900188"]),
   c("a card with its back's words on it", `
 26 Ben Achterberg
 14 Founder
@@ -480,14 +479,14 @@ export const OTHERS: Made[] = [
 28 Mrs J. Whitaker
 16 Head Teacher
 14 office@ashgrove.example
-14 0115 496 0111`, { job: "Head Teacher", company: "Ashgrove Primary School", email: "office@ashgrove.example", phones: ["+441154960111"] }),
+14 0115 496 0111`, { job: "Head Teacher", company: "Ashgrove Primary School", email: "office@ashgrove.example" }, ["0115 496 0111"]),
   c("a bakery in Wales, the owner in small letters under it", `
 48 Bara & Co
 18 sourdough, pastries, coffee
 24 Megan Rhys
 14 Head Baker
 14 megan@baraandco.example
-14 Call us: 029 2018 0123`, { name: "Megan Rhys", job: "Head Baker", company: "Bara & Co", email: "megan@baraandco.example", phones: ["+442920180123"] }),
+14 Call us: 029 2018 0123`, { name: "Megan Rhys", job: "Head Baker", company: "Bara & Co", email: "megan@baraandco.example" }, ["Call us: 029 2018 0123"]),
   c("a consultant with a middle name and a long job", `
 26 Oliver James Pemberton
 14 Regional Director, Northern Europe
@@ -506,12 +505,12 @@ export const OTHERS: Made[] = [
 14 Office (512) 555-0101
 14 Mobile (512) 555-0102
 14 tasha@bluebonnetrealty.example
-14 bluebonnetrealty.example/tasha`, { name: "Tasha Greene", job: "Realtor", company: "Bluebonnet Realty", email: "tasha@bluebonnetrealty.example", phones: ["+15125550102", "+15125550101"], website: "bluebonnetrealty.example" }),
+14 bluebonnetrealty.example/tasha`, { name: "Tasha Greene", job: "Realtor", company: "Bluebonnet Realty", email: "tasha@bluebonnetrealty.example", website: "bluebonnetrealty.example" }, ["Mobile (512) 555-0102", "Office (512) 555-0101"]),
   c("no job, a name beside a logo that isn't the site", `
 40 MERIDIAN
 26 Farah Aziz
 14 farah.aziz@mrdn.example
-14 020 7946 0321`, { name: "Farah Aziz", company: "MERIDIAN", email: "farah.aziz@mrdn.example", phones: ["+442079460321"] }),
+14 020 7946 0321`, { name: "Farah Aziz", company: "MERIDIAN", email: "farah.aziz@mrdn.example" }, ["020 7946 0321"]),
   c("French, a doctor and his hours", `
 26 Dr Hugo Blanchard
 16 Chirurgien-dentiste
@@ -524,7 +523,7 @@ export const OTHERS: Made[] = [
 22 Patrick Doyle
 14 Fundraising Manager
 14 patrick@handsacross.example
-14 0118 496 0222`, { name: "Patrick Doyle", job: "Fundraising Manager", company: "Hands Across the Water", email: "patrick@handsacross.example", phones: ["+441184960222"] }),
+14 0118 496 0222`, { name: "Patrick Doyle", job: "Fundraising Manager", company: "Hands Across the Water", email: "patrick@handsacross.example" }, ["0118 496 0222"]),
   c("Italian, a lawyer", `
 26 Avv. Paolo Ricci
 18 Studio Legale Ricci
@@ -579,7 +578,7 @@ export const OTHERS: Made[] = [
 14 Directrice des ventes / Sales Director
 20 Érablière Nord Inc.
 14 chloe.tremblay@erablierenord.example
-14 514-555-0144`, { name: "Chloé Tremblay", job: "Directrice des ventes", company: "Érablière Nord Inc.", email: "chloe.tremblay@erablierenord.example", phones: ["+15145550144"] }),
+14 514-555-0144`, { name: "Chloé Tremblay", job: "Directrice des ventes", company: "Érablière Nord Inc.", email: "chloe.tremblay@erablierenord.example" }, ["514-555-0144"]),
   c("Australian", `
 26 Liam O'Connor
 14 Site Supervisor
@@ -611,19 +610,19 @@ export const OTHERS: Made[] = [
 14 HR Manager
 20 Ironbridge Foods plc
 14 01952 496 100 ext. 214
-14 blowe@ironbridgefoods.example`, { name: "Bridget Lowe", job: "HR Manager", company: "Ironbridge Foods plc", email: "blowe@ironbridgefoods.example", phones: ["+441952496100"] }),
+14 blowe@ironbridgefoods.example`, { name: "Bridget Lowe", job: "HR Manager", company: "Ironbridge Foods plc", email: "blowe@ironbridgefoods.example" }, ["01952 496 100 ext. 214"]),
   c("French, a place for a name", `
 30 Le Jardin d'Olivia
 16 Fleurs & plantes
 18 Olivia Renard
 14 06 39 98 00 11
-14 contact@jardindolivia.example`, { name: "Olivia Renard", company: "Le Jardin d'Olivia", email: "contact@jardindolivia.example", phones: ["+33639980011"] }),
+14 contact@jardindolivia.example`, { name: "Olivia Renard", company: "Le Jardin d'Olivia", email: "contact@jardindolivia.example" }, ["06 39 98 00 11"]),
   c("Turkish, a mobile with brackets", `
 24 Emre Kaya
 14 Satış Uzmanı
 20 Kaya Otomotiv San. ve Tic. A.Ş.
 14 Cep: 0 (532) 000 00 12
-14 emre@kayaotomotiv.example`, { name: "Emre Kaya", job: "Satış Uzmanı", company: "Kaya Otomotiv San. ve Tic. A.Ş.", email: "emre@kayaotomotiv.example", phones: ["+905320000012"] }),
+14 emre@kayaotomotiv.example`, { name: "Emre Kaya", job: "Satış Uzmanı", company: "Kaya Otomotiv San. ve Tic. A.Ş.", email: "emre@kayaotomotiv.example" }, ["Cep: 0 (532) 000 00 12"]),
   c("a venture firm: first name only, and an email", `
 30 Juniper Capital
 26 Saskia
@@ -664,7 +663,7 @@ export const OTHERS: Made[] = [
 22 Dev Malhotra
 14 Co-founder & CEO
 14 dev@quillbox.example
-14 628.555.0108`, { name: "Dev Malhotra", job: "Co-founder & CEO", company: "quillbox", email: "dev@quillbox.example", phones: ["+16285550108"] }),
+14 628.555.0108`, { name: "Dev Malhotra", job: "Co-founder & CEO", company: "quillbox", email: "dev@quillbox.example" }, ["628.555.0108"]),
   c("Portuguese", `
 24 Inês Carvalho
 14 Gestora de projetos
@@ -686,7 +685,7 @@ export const OTHERS: Made[] = [
 14 gareth.llewellyn@castlegate.example
 14 T 029 2018 0200
 14 M 07700 900 480
-12 Castlegate Bank plc is authorised and regulated`, { name: "Gareth Llewellyn", job: "Relationship Director", company: "CASTLEGATE BANK", email: "gareth.llewellyn@castlegate.example", phones: ["+447700900480", "+442920180200"] }),
+12 Castlegate Bank plc is authorised and regulated`, { name: "Gareth Llewellyn", job: "Relationship Director", company: "CASTLEGATE BANK", email: "gareth.llewellyn@castlegate.example", phones: ["+447700900480"] }, ["T 029 2018 0200"]),
   c("Spanish, a lawyer with a degree in front", `
 22 D. Álvaro Montes Gil
 14 Abogado
@@ -704,7 +703,7 @@ export const OTHERS: Made[] = [
 14 Estate Manager
 20 Fenwick Estates Ltd
 14 01434 496 001  07700 900 334
-14 lydia@fenwickestates.example`, { name: "Lydia Fenwick", job: "Estate Manager", company: "Fenwick Estates Ltd", email: "lydia@fenwickestates.example", phones: ["+447700900334", "+441434496001"] }),
+14 lydia@fenwickestates.example`, { name: "Lydia Fenwick", job: "Estate Manager", company: "Fenwick Estates Ltd", email: "lydia@fenwickestates.example" }, ["01434 496 001 07700 900 334"]),
   c("Dutch, the postcode without its space", `
 24 Sanne de Vries
 14 Accountmanager
@@ -723,7 +722,7 @@ export const OTHERS: Made[] = [
 20 Fiona Macrae || 12 Mon to Fri 8.30 - 17.30
 14 Practice Manager || 12 Sat 9 - 13
 14 fiona@bridgestreetdental.example
-14 01463 496 010`, { name: "Fiona Macrae", job: "Practice Manager", company: "Bridge Street Dental", email: "fiona@bridgestreetdental.example", phones: ["+441463496010"] }),
+14 01463 496 010`, { name: "Fiona Macrae", job: "Practice Manager", company: "Bridge Street Dental", email: "fiona@bridgestreetdental.example" }, ["01463 496 010"]),
   c("a wine merchant", `
 30 Tannin & Oak
 12 Wine merchants
@@ -744,7 +743,7 @@ export const OTHERS: Made[] = [
 14 Illustratrice
 14 camille@camillefontaine.example
 14 07 39 98 00 21
-14 @camille.dessine`, { name: "Camille Fontaine", job: "Illustratrice", email: "camille@camillefontaine.example", phones: ["+33739980021"] }),
+14 @camille.dessine`, { name: "Camille Fontaine", job: "Illustratrice", email: "camille@camillefontaine.example" }, ["07 39 98 00 21"]),
   c("US, a professor of law in capitals", `
 24 REBECCA STONE, J.D.
 14 CLINICAL PROFESSOR OF LAW
@@ -769,12 +768,12 @@ export const OTHERS: Made[] = [
 14 Accounts Manager
 22 Thomas Cole & Sons
 14 anita@thomascole.example
-14 0114 496 0333`, { name: "Anita Desai", job: "Accounts Manager", company: "Thomas Cole & Sons", email: "anita@thomascole.example", phones: ["+441144960333"] }),
+14 0114 496 0333`, { name: "Anita Desai", job: "Accounts Manager", company: "Thomas Cole & Sons", email: "anita@thomascole.example" }, ["0114 496 0333"]),
   c("no email, a firm with a man's name", `
 24 Thomas Cole
 20 Joan Petty
 14 Seamstress
-14 0114 496 0334`, { phones: ["+441144960334"] }),
+14 0114 496 0334`, {}, ["0114 496 0334"]),
   c("Danish", `
 24 Søren Holm
 14 Indkøbschef
@@ -792,21 +791,21 @@ export const HARD: Made[] = [
 16 Solicitor
 14 087 123 4567
 14 aoife@byrnelegal.example
-14 12 Mill Street, Dublin 2`, { name: "Aoife Byrne", job: "Solicitor", company: "Byrne Legal Ltd", email: "aoife@byrnelegal.example", address: "12 Mill Street, Dublin 2" }, ["087 123 4567"]),
+14 12 Mill Street, Dublin 2`, { name: "Aoife Byrne", job: "Solicitor", company: "Byrne Legal Ltd", email: "aoife@byrnelegal.example", phones: ["+353871234567"], address: "12 Mill Street, Dublin 2" }),
   h("Swiss, an AG and a town", `
 26 Nordwind AG
 28 Lena Hofer
 16 Projektleiterin
 14 079 555 01 23
 14 lena.hofer@nordwind.example
-14 8001 Zürich`, { name: "Lena Hofer", job: "Projektleiterin", company: "Nordwind AG", email: "lena.hofer@nordwind.example", address: "8001 Zürich" }, ["079 555 01 23"]),
+14 8001 Zürich`, { name: "Lena Hofer", job: "Projektleiterin", company: "Nordwind AG", email: "lena.hofer@nordwind.example", phones: ["+41795550123"], address: "8001 Zürich" }),
   h("Nigerian, a Ltd and a town", `
 26 Northwind Ltd
 28 Chidi Eze
 16 Operations Manager
 14 0802 555 0123
 14 chidi@northwind.example
-14 Lagos`, { name: "Chidi Eze", job: "Operations Manager", company: "Northwind Ltd", email: "chidi@northwind.example" }, ["0802 555 0123", "Lagos"]),
+14 Lagos`, { name: "Chidi Eze", job: "Operations Manager", company: "Northwind Ltd", email: "chidi@northwind.example", phones: ["+2348025550123"] }, ["Lagos"]),
   h("Nigerian, written as Britain's mobiles are", `
 26 Northwind Ltd
 28 Ngozi Eze
@@ -819,13 +818,13 @@ export const HARD: Made[] = [
 16 Sales Director
 14 082 555 0123
 14 thandi@northwind.example
-14 Cape Town`, { name: "Thandi Nkosi", job: "Sales Director", company: "Northwind (Pty) Ltd", email: "thandi@northwind.example" }, ["082 555 0123", "Cape Town"]),
+14 Cape Town`, { name: "Thandi Nkosi", job: "Sales Director", company: "Northwind (Pty) Ltd", email: "thandi@northwind.example", phones: ["+27825550123"] }, ["Cape Town"]),
   h("Belgian, a street in Dutch", `
 28 Bram Peeters
 16 Architect
 14 0470 12 34 56
 14 bram@peeters.example
-14 Molenstraat 12, 2000 Antwerpen`, { name: "Bram Peeters", job: "Architect", email: "bram@peeters.example", address: "Molenstraat 12, 2000 Antwerpen" }, ["0470 12 34 56"]),
+14 Molenstraat 12, 2000 Antwerpen`, { name: "Bram Peeters", job: "Architect", email: "bram@peeters.example", phones: ["+32470123456"], address: "Molenstraat 12, 2000 Antwerpen" }),
   h("Irish, its own postcode", `
 28 Ciara Nolan
 16 Head of Finance
@@ -848,7 +847,7 @@ export const HARD: Made[] = [
 16 Geschäftsführerin
 14 Tel 01 555 01 23
 14 anna.gruber@almhof.example
-14 Hauptstraße 9, 1010 Wien`, { name: "Anna Gruber", job: "Geschäftsführerin", company: "Almhof GmbH", email: "anna.gruber@almhof.example", address: "Hauptstraße 9, 1010 Wien" }, ["Tel 01 555 01 23"]),
+14 Hauptstraße 9, 1010 Wien`, { name: "Anna Gruber", job: "Geschäftsführerin", company: "Almhof GmbH", email: "anna.gruber@almhof.example", phones: ["+4315550123"], address: "Hauptstraße 9, 1010 Wien" }),
   h("no country, and a number no country can be read from", `
 30 Ada Park
 16 Consultant
@@ -859,7 +858,7 @@ export const HARD: Made[] = [
 16 Consultant
 14 07700 900123
 14 020 7946 0111
-14 ada.park@people.example`, { name: "Ada Park", job: "Consultant", email: "ada.park@people.example", phones: ["+447700900123", "+442079460111"] }),
+14 ada.park@people.example`, { name: "Ada Park", job: "Consultant", email: "ada.park@people.example", phones: ["+447700900123"] }, ["020 7946 0111"]),
   h("a number too short for its country", `
 30 Ada Park
 22 Gantry Works Ltd
@@ -874,7 +873,7 @@ export const HARD: Made[] = [
 14 +353 87 123 4567
 14 020 7946 0111
 14 niall@gantryworks.example
-14 12 Mill Lane, London SE1 9XX`, { name: "Niall Byrne", job: "Site Manager", company: "Gantry Works Ltd", email: "niall@gantryworks.example", phones: ["+353871234567", "+442079460111"], address: "12 Mill Lane, London SE1 9XX" }),
+14 12 Mill Lane, London SE1 9XX`, { name: "Niall Byrne", job: "Site Manager", company: "Gantry Works Ltd", email: "niall@gantryworks.example", phones: ["+353871234567"], address: "12 Mill Lane, London SE1 9XX" }, ["020 7946 0111"]),
 
   h("Monaco, with a French postcode", `
 28 Luc Blanc
@@ -925,7 +924,7 @@ export const HARD: Made[] = [
 14 (404) 555-0123
 14 ada@gantryworks.example
 14 12 Peach Street
-14 Atlanta, Georgia`, { name: "Ada Park", job: "Partner", email: "ada@gantryworks.example", phones: ["+14045550123"] }),
+14 Atlanta, Georgia`, { name: "Ada Park", job: "Partner", email: "ada@gantryworks.example", phones: ["+14045550123"], address: "12 Peach Street, Atlanta, Georgia" }),
 
   h("a British number, and a town that isn't", `
 30 Ada Park
@@ -946,7 +945,7 @@ export const HARD: Made[] = [
 14 12 Mill Lane, London SE1 9XX
 14 020 7946 0111
 14 12 Rue de Lille, 75007 Paris, France
-14 01 55 55 01 23`, { name: "Ada Park", job: "Partner", company: "Gantry Works Ltd", email: "ada.park@gantryworks.example", phones: ["+442079460111", "+33155550123"] }, ["12 Mill Lane, London SE1 9XX"]),
+14 01 55 55 01 23`, { name: "Ada Park", job: "Partner", company: "Gantry Works Ltd", email: "ada.park@gantryworks.example" }, ["12 Mill Lane, London SE1 9XX", "020 7946 0111", "01 55 55 01 23"]),
   h("London and Paris, side by side", `
 30 Ada Park
 16 Partner
@@ -954,7 +953,7 @@ export const HARD: Made[] = [
 
 14 12 Mill Lane || 14 12 Rue de Lille
 14 London SE1 9XX || 14 75007 Paris, France
-14 020 7946 0111 || 14 01 55 55 01 23`, { name: "Ada Park", job: "Partner", email: "ada.park@gantryworks.example", phones: ["+442079460111", "+33155550123"] }),
+14 020 7946 0111 || 14 01 55 55 01 23`, { name: "Ada Park", job: "Partner", email: "ada.park@gantryworks.example" }, ["020 7946 0111", "01 55 55 01 23"]),
   h("London and Dublin, and a number by neither", `
 30 Ada Park
 16 Partner
@@ -998,13 +997,13 @@ export const HARD: Made[] = [
   h("an assistant of a firm", `
 30 Ben Ross
 16 PA - Gantry Works Ltd
-14 020 7946 0111`, { name: "Ben Ross", company: "Gantry Works Ltd", phones: ["+442079460111"] }, ["PA"]),
+14 020 7946 0111`, { name: "Ben Ross", company: "Gantry Works Ltd" }, ["PA", "020 7946 0111"]),
   h("an assistant head teacher", `
 30 Ben Ross
 16 Assistant Head Teacher
 22 Mill Lane School
 14 ben.ross@milllane.example
-14 01326 496012`, { name: "Ben Ross", job: "Assistant Head Teacher", company: "Mill Lane School", email: "ben.ross@milllane.example", phones: ["+441326496012"] }),
+14 01326 496012`, { name: "Ben Ross", job: "Assistant Head Teacher", company: "Mill Lane School", email: "ben.ross@milllane.example" }, ["01326 496012"]),
   h("she is the assistant", `
 30 Ben Ross
 16 Executive Assistant to the Chair
@@ -1036,7 +1035,7 @@ export const HARD: Made[] = [
 14 ada@gantryworks.example || 14 ben@gantryworks.example
 14 07700 900111 || 14 07700 900222
 
-14 020 7946 0111`, { name: "Ada Park", job: "Head of Buying", company: "Gantry Works Ltd", email: "ada@gantryworks.example", phones: ["+447700900111", "+442079460111"] }, ["Ben Ross: 07700 900222"]),
+14 020 7946 0111`, { name: "Ada Park", job: "Head of Buying", company: "Gantry Works Ltd", email: "ada@gantryworks.example", phones: ["+447700900111"] }, ["Ben Ross: 07700 900222", "020 7946 0111"]),
   h("a line for emergencies, with its own name", `
 30 Ada Park
 16 Practice Manager
@@ -1085,22 +1084,26 @@ export const HARD: Made[] = [
 16 Partner
 14 Telephone: 020 7946 0111
 14 Facsimile: 020 7946 0112
-14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+14 imogen@carverholt.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["Fax 020 7946 0112"]),
   h("what they are in brackets behind them", `
 30 Imogen Holt
 16 Partner
 14 020 7946 0111 (tel) 020 7946 0112 (fax)
-14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+14 imogen@carverholt.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["Fax 020 7946 0112"]),
   h("one letter in brackets before each", `
 30 Imogen Holt
 16 Partner
 14 (t) 020 7946 0111 (f) 020 7946 0112
-14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+14 imogen@carverholt.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["Fax 020 7946 0112"]),
   h("both words, then both numbers", `
 30 Imogen Holt
 16 Partner
 14 Fax/Tel: 020 7946 0112 / 020 7946 0111
-14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+14 imogen@carverholt.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["Fax 020 7946 0112"]),
   h("what it is, under each number", `
 30 Imogen Holt
 16 Partner
@@ -1108,23 +1111,27 @@ export const HARD: Made[] = [
 12 telephone
 14 020 7946 0112
 12 facsimile
-14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+14 imogen@carverholt.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["Fax 020 7946 0112"]),
   h("a word before the first, and brackets behind both", `
 30 Imogen Holt
 16 Partner
 14 Tel 020 7946 0111 (direct) 020 7946 0112 (fax)
-14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+14 imogen@carverholt.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["Fax 020 7946 0112"]),
   h("one letter behind each", `
 30 Imogen Holt
 16 Partner
 14 020 7946 0111 T   020 7946 0112 F
-14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+14 imogen@carverholt.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["Fax 020 7946 0112"]),
   h("a column of what they are, to the right", `
 30 Imogen Holt
 16 Partner
 14 020 7946 0111 || 14 Tel
 14 020 7946 0112 || 14 Fax
-14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+14 imogen@carverholt.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["Fax 020 7946 0112"]),
   h("Fx and Telefax, one of each", `
 30 Ines Wagner
 16 Beraterin
@@ -1137,7 +1144,8 @@ export const HARD: Made[] = [
 30 Ada Park
 16 Head of Buying
 14 T: 020 7946 0111 x204
-14 ada@gantryworks.example`, { name: "Ada Park", job: "Head of Buying", email: "ada@gantryworks.example", phones: ["+442079460111"] }, ["020 7946 0111 x204"]),
+14 ada@gantryworks.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Ada Park", job: "Head of Buying", email: "ada@gantryworks.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["020 7946 0111 x204"]),
   h("an extension in full, in America", `
 30 Gloria Mendes
 16 Sales Manager
@@ -1148,7 +1156,8 @@ export const HARD: Made[] = [
 30 Ada Park
 16 Head of Buying
 14 T 020 7946 0111-204
-14 ada@gantryworks.example`, { name: "Ada Park", job: "Head of Buying", email: "ada@gantryworks.example", phones: ["+442079460111"] }, ["020 7946 0111-204"]),
+14 ada@gantryworks.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Ada Park", job: "Head of Buying", email: "ada@gantryworks.example", phones: ["+442079460111"], address: "12 Mill Lane, London SE1 9XX" }, ["020 7946 0111-204"]),
 
   /* ---- all capitals, and the backs of cards ---- */
   h("everything in capitals", `
@@ -1167,7 +1176,7 @@ export const HARD: Made[] = [
 14 020 7946 0111
 16 Dublin
 14 01 555 0123
-14 gantryworks.example`, { phones: ["+442079460111"], website: "gantryworks.example" }, ["01 555 0123"]),
+14 gantryworks.example`, { website: "gantryworks.example" }, ["01 555 0123", "020 7946 0111"]),
   h("a back for an appointment", `
 20 Your next appointment
 14 Date
