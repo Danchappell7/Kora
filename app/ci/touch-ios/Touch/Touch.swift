@@ -674,8 +674,12 @@ final class Touch: XCTestCase {
         let came = sheet.waitForExistence(timeout: 10); say(came ? "the window for sharing is open" : "NO WINDOW FOR SHARING  ->  \(labels(app, 300))"); shot("ipad-6-share")
         XCTAssertEqual(app.state, .runningForeground, "sharing closed the app")
         let outside = app.otherElements["PopoverDismissRegion"].firstMatch, close = app.buttons["Close"].firstMatch
-        if outside.exists { outside.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap() } else if close.exists, close.isHittable { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap() }
-        sleep(2); say("the window for sharing is \(sheet.exists ? "STILL THERE" : "closed")  ->  \(see())")
+        // (beside the window, at the very top: halfway down the left side a press that comes late lands on the sidebar, and another page opens)
+        for _ in 0..<2 where sheet.exists {
+            if close.exists, close.isHittable { close.tap() } else { (outside.exists ? outside : app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.008)).tap() }
+            sleep(2)
+        }
+        say("the window for sharing is \(sheet.exists ? "STILL THERE" : "closed")  ->  \(see())")
         press("Close task"); stands("the task closed"); shot("ipad-7-lying")
 
         // another app beside it: Kanbo takes the left half with the keys for that (Globe, Control and the left arrow), if this iPad has windows
