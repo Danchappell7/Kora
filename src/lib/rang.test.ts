@@ -51,6 +51,13 @@ describe("back from a call", () => {
     sessionStorage.clear(); state = "visible"; window.history.replaceState(null, "", "/"); backFromAway(); hearCalls();
     expect(window.location.pathname).toBe("/crm/o/people/r-1"); expect(asked()).toMatchObject({ name: "Ana", minutes: 50 });
   });
+  it("past midnight, and hours long: nobody is moved to Today while the call waits to be logged, and without a call they are", () => {
+    const evening = new Date(2027, 0, 4, 23, 50).getTime();
+    for (const [rang, s, moved] of [[true, 20 * 60, 0], [false, 20 * 60, 1], [true, 2.5 * 3600, 0], [false, 60, 0]] as const) {
+      vi.setSystemTime(evening); sessionStorage.clear(); elsewhere = 0; if (rang) noteCall("ws-1", "r-1", "Ana");
+      away(s); expect([rang, s, elsewhere]).toEqual([rang, s, moved]); if (rang) expect(asked()).toMatchObject({ name: "Ana" });
+    }
+  });
   it("signing out forgets it", () => { noteCall("ws-1", "r-1", "Ana"); away(60); clearCrmData(); expect(asked()).toBeNull(); });
   it("what can't be read is nothing", () => { for (const x of ["{", "null", "[]", '{"id":1}']) { sessionStorage.setItem("kanbo-crm-rang", x); see("hidden"); see("visible"); expect(asked()).toBeNull(); } });
 });
