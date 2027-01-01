@@ -1,6 +1,6 @@
 # Kanbo's iPhone and Android app
 
-The website's own code (`../src`, built with `VITE_NATIVE=1`), packed in a small shell (Capacitor 9). Every push to the branch `app-shell` builds it on
+The website's own code (`../src`, built with `VITE_NATIVE=1`), packed in a small shell (Capacitor 9). Every push to the branch `app-shell` (or `app-next`, what comes after it) builds it on
 GitHub's machines (`.github/workflows/app-check.yml`) and leaves pictures and reports on the `app-results-…` branches.
 
 The iPhone's app is the iPad's as well: one build, `TARGETED_DEVICE_FAMILY = "1,2"` in all three programs. An iPhone stays upright, an iPad turns and

@@ -11,7 +11,7 @@ name: App
 
 on:
   push:
-    branches: [app-shell]
+    branches: [app-shell, app-next]   # (app-next: the version after the one the stores get first)
 
 permissions:
   contents: read
@@ -75,7 +75,7 @@ jobs:
     steps:
       - id: turn
         env:
-          AT: https://api.github.com/repos/${{ github.repository }}/actions/workflows/app-check.yml/runs?branch=app-shell&per_page=20
+          AT: https://api.github.com/repos/${{ github.repository }}/actions/workflows/app-check.yml/runs?per_page=20
           ME: ${{ github.run_number }}
         run: |
           for k in $(seq 1 340); do
