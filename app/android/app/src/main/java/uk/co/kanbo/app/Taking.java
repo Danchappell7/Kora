@@ -10,6 +10,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ImageDecoder;
 import android.graphics.Matrix;
+import android.graphics.PorterDuff;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
@@ -38,6 +39,8 @@ import org.json.JSONObject;
 final class Taking {
 
     private static final int LONGEST = 2048;
+    /** The dots of a long picture (see `part`): about 120 MB while it's drawn again. */
+    private static final int MOST = 30_000_000;
     /** What's there now, as Brought keeps it, and a small look at each picture (none for a file). */
     final JSONArray files = new JSONArray();
     final List<Bitmap> looks = new ArrayList<>();
@@ -66,18 +69,19 @@ final class Taking {
         return all;
     }
 
-    /** Never on the thread that draws. One after the other, so only one picture is ever in memory. */
-    static Taking take(Context context, List<Uri> came, String id) {
+    /** Never on the thread that draws. One after the other, so only one picture is ever in memory. `said`: what the other app calls it all. */
+    static Taking take(Context context, List<Uri> came, String said, String id) {
         Taking taken = new Taking();
         File folder = Brought.folder(context, id);
-        boolean room = folder != null && (folder.isDirectory() || folder.mkdirs());
+        boolean room = Brought.begin(context, id);
         int noPictures = 0, noFiles = 0;
         for (Uri one : came.subList(0, Math.min(came.size(), Brought.MOST))) {
-            String type = type(context.getContentResolver(), one);
-            boolean picture = type.startsWith("image/");
+            boolean picture = said != null && said.startsWith("image/");
             try {
                 if (!room) throw new IOException("No room");
                 if (!"content".equals(one.getScheme()) || !open(context, one)) throw new IOException("Not something that's shared");
+                String type = type(context.getContentResolver(), one, said);
+                picture = type.startsWith("image/");
                 taken.add(context, folder, one, type, picture);
             } catch (IOException | RuntimeException | OutOfMemoryError cant) {
                 if (picture) noPictures++;
@@ -129,6 +133,7 @@ final class Taking {
                 } finally {
                     small.recycle();
                 }
+                if (to.length() > Brought.BIGGEST) throw new IOException("More than Kanbo takes");
                 BitmapFactory.Options few = new BitmapFactory.Options();
                 few.inSampleSize = 8;
                 look = BitmapFactory.decodeFile(to.getPath(), few);
@@ -176,18 +181,42 @@ final class Taking {
         return true;
     }
 
-    private static String type(ContentResolver from, Uri one) {
+    /**
+     * What it is. Many apps don't say so of the file itself: then it goes by its name, by the file (a picture that's taken for a file would go
+     * along with its place in it), and by what the app calls all that it shares.
+     */
+    private static String type(ContentResolver from, Uri at, String said) {
         String type = null;
         try {
-            type = from.getType(one);
+            type = from.getType(at);
         } catch (RuntimeException unsaid) {
             // then by its name
         }
-        if (type == null) {
-            String path = Notices.or(one.getLastPathSegment(), "");
+        String told = type;
+        if (vague(type)) {
+            String path = Notices.or(at.getLastPathSegment(), "");
             type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
         }
-        return type == null ? "application/octet-stream" : type;
+        if (vague(type)) type = looksLike(from, at);
+        if (type != null) return type;
+        for (String one : new String[] { told, said }) if (one != null && (one.startsWith("image/") || !vague(one))) return one;
+        return "application/octet-stream";
+    }
+
+    private static boolean vague(String type) {
+        return type == null || type.contains("*") || type.endsWith("/octet-stream");
+    }
+
+    /** The kind of picture that's in it, by its first few letters. null: none that this phone knows. */
+    private static String looksLike(ContentResolver from, Uri one) {
+        BitmapFactory.Options how = new BitmapFactory.Options();
+        how.inJustDecodeBounds = true;
+        try (InputStream in = from.openInputStream(one)) {
+            if (in != null) BitmapFactory.decodeStream(in, null, how);
+        } catch (IOException | RuntimeException unread) {
+            return null;
+        }
+        return how.outWidth > 0 && how.outHeight > 0 ? Notices.or(how.outMimeType, "image/*") : null;
     }
 
     /** A name that can be a file's everywhere. */
@@ -199,12 +228,30 @@ final class Taking {
         return end > 0 && one.length() - end <= 11 ? one.substring(0, 120 - (one.length() - end)) + one.substring(end) : one.substring(0, 120);
     }
 
-    /* ---------------- a picture, as Kanbo keeps it: at most 2,048 across, upright, never in memory whole ---------------- */
+    /* ---------------- a picture, as Kanbo keeps it: at most 2,048 across (but for a long one), and upright ---------------- */
+
+    /**
+     * 0: it's an ordinary one. Otherwise it's a long one (a whole conversation in one screenshot), which nobody could read at 2,048: it stays as it
+     * is, or becomes a half, a quarter or an eighth of it, as long as it's still about 1,000 across. The iPhone does the same (Picture, in Taking.swift).
+     */
+    static int part(int wide, int high) {
+        int longer = Math.max(wide, high), shorter = Math.min(wide, high), part = 1;
+        if (longer * 2L <= shorter * 5L) return 0;
+        while (part < 8 && shorter / (part * 2) >= 900) part *= 2;
+        // (one with even more in it than this phone can draw at once)
+        while ((long) wide * high / ((long) part * part) > MOST) part *= 2;
+        return part;
+    }
 
     private static Bitmap smaller(ContentResolver from, Uri one) throws IOException {
         Bitmap small = Build.VERSION.SDK_INT >= 28 ? decoded(from, one) : sampled(from, one);
         if (!small.hasAlpha()) return small;
-        // a JPEG can't be seen through: what was clear is white, as on the page it came from
+        // a JPEG can't be seen through: what was clear is white, as on the page it came from. (Painted behind it: a second one of a long picture
+        // may be more than the phone has room for)
+        if (small.isMutable()) {
+            new Canvas(small).drawColor(Color.WHITE, PorterDuff.Mode.DST_OVER);
+            return small;
+        }
         Bitmap paper = Bitmap.createBitmap(small.getWidth(), small.getHeight(), Bitmap.Config.ARGB_8888);
         Canvas on = new Canvas(paper);
         on.drawColor(Color.WHITE);
@@ -218,9 +265,12 @@ final class Taking {
     private static Bitmap decoded(ContentResolver from, Uri one) throws IOException {
         return ImageDecoder.decodeBitmap(ImageDecoder.createSource(from, one), (decoder, about, source) -> {
             Size size = about.getSize();
+            int part = part(size.getWidth(), size.getHeight());
             float much = (float) LONGEST / Math.max(size.getWidth(), size.getHeight());
-            if (much < 1) decoder.setTargetSize(Math.max(1, Math.round(size.getWidth() * much)), Math.max(1, Math.round(size.getHeight() * much)));
+            if (part > 0) decoder.setTargetSampleSize(part);
+            else if (much < 1) decoder.setTargetSize(Math.max(1, Math.round(size.getWidth() * much)), Math.max(1, Math.round(size.getHeight() * much)));
             decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+            decoder.setMutableRequired(true);
         });
     }
 
@@ -232,9 +282,11 @@ final class Taking {
             BitmapFactory.decodeStream(in, null, how);
         }
         int longest = Math.max(how.outWidth, how.outHeight), turned = ExifInterface.ORIENTATION_NORMAL;
-        if (longest <= 0) throw new IOException("Not a picture");
+        if (how.outWidth <= 0 || how.outHeight <= 0) throw new IOException("Not a picture");
+        int part = part(how.outWidth, how.outHeight);
         how.inJustDecodeBounds = false;
-        how.inSampleSize = Math.max(1, Integer.highestOneBit(longest / LONGEST));
+        how.inMutable = true;
+        how.inSampleSize = part > 0 ? part : Math.max(1, Integer.highestOneBit(longest / LONGEST));
         try (InputStream in = from.openInputStream(one)) {
             if (in != null) turned = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
         } catch (IOException unsaid) {
@@ -245,7 +297,7 @@ final class Taking {
             all = BitmapFactory.decodeStream(in, null, how);
         }
         if (all == null) throw new IOException("Not a picture");
-        float much = Math.min(1f, (float) LONGEST / Math.max(all.getWidth(), all.getHeight()));
+        float much = part > 0 ? 1f : Math.min(1f, (float) LONGEST / Math.max(all.getWidth(), all.getHeight()));
         Matrix way = new Matrix();
         way.postScale(much, much);
         // 2, 4, 5 and 7 are mirrored as well: what front cameras make
@@ -254,6 +306,7 @@ final class Taking {
         if (turned == ExifInterface.ORIENTATION_ROTATE_180) way.postRotate(180);
         if (turned == ExifInterface.ORIENTATION_ROTATE_90 || turned == ExifInterface.ORIENTATION_TRANSVERSE) way.postRotate(90);
         if (turned == ExifInterface.ORIENTATION_ROTATE_270 || turned == ExifInterface.ORIENTATION_TRANSPOSE) way.postRotate(270);
+        if (way.isIdentity()) return all;
         Bitmap small = Bitmap.createBitmap(all, 0, 0, all.getWidth(), all.getHeight(), way, true);
         if (small != all) all.recycle();
         return small;

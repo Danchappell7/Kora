@@ -117,16 +117,16 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         default: return ended()
         }
         let more = UIApplication.shared.beginBackgroundTask(withName: "A button on a notice")
-        send(wish, me) { went in
+        send(wish, me) { end in
             func over() {
                 ended()
                 UIApplication.shared.endBackgroundTask(more)
             }
-            if went { return over() }
+            if end == .over { return over() }
             // without a connection the phone does "In 1 Hour" itself; anything else waits for Kanbo to be opened
             if let again { return self.center.add(UNNotificationRequest(identifier: again.identifier, content: again.content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))) { _ in DispatchQueue.main.async(execute: over) } }
             Waiting.add(wish)
-            self.say("wait", wish, "There's no connection. This is sent when you next open Kanbo.", over)
+            self.say("wait", wish, end == .out ? "Open Kanbo and sign in again. This is sent then." : "Kanbo can't be reached. This is sent when you next open it.", over)
         }
     }
 
@@ -146,9 +146,11 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: Asking Kanbo for it
 
-    /// true: Kanbo has answered (and if it was a no, the person has been told). false: nobody there, or not now.
-    private func send(_ wish: Wish, _ me: Me, _ ended: @escaping (Bool) -> Void) {
-        guard let url = URL(string: me.api + wish.path) else { return ended(true) }
+    /// over: Kanbo has answered (and if it was a no, the person has been told). later: not now. nobody: nobody's there. out: Kanbo doesn't know
+    /// this phone's key any more.
+    private enum End { case over, later, nobody, out }
+    private func send(_ wish: Wish, _ me: Me, _ ended: @escaping (End) -> Void) {
+        guard let url = URL(string: me.api + wish.path) else { return ended(.later) }
         var ask = URLRequest(url: url, timeoutInterval: 20)
         ask.httpMethod = "POST"
         ask.setValue("Bearer " + me.key, forHTTPHeaderField: "Authorization")
@@ -160,12 +162,22 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
             DispatchQueue.main.async {
                 let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
                 mark("answered: \(status)")
-                if status == 0 || status == 429 || status >= 500 { return ended(false) }
-                let said = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any], went = (200..<300).contains(status)
-                if wish.path == "/task" { Brought.answered(wish.id, went ? said?["id"] as? String : nil) }   // (its pictures wait for this)
-                if went { return ended(true) }
-                let why = said?["message"] as? String
-                self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? why ?? "That didn't work. Open Kanbo to try again.") { ended(true) }
+                if status == 0 { return ended(.nobody) }
+                if status == 401 {
+                    // (the page may have been given a new key a moment ago)
+                    if let now = Me.kept, now.user == me.user, now.key != me.key { return self.send(wish, now, ended) }
+                    self.shut = me.key
+                    return ended(.out)
+                }
+                let said = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:], task = said["id"] as? String
+                if (200..<300).contains(status) {
+                    // (its pictures wait for this. An answer without the task's id leaves it open)
+                    if wish.path == "/task" { if let task { Brought.answered(wish.id, task) } else { self.unsure.insert(wish.id) } }
+                    return ended(.over)
+                }
+                guard Door.isNo(status, said) else { return ended(.later) }
+                if wish.path == "/task" { Brought.answered(wish.id, nil) }
+                self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? said["message"] as? String ?? "That didn't work. Open Kanbo to try again.") { ended(.over) }
             }
         }.resume()
     }
@@ -182,26 +194,33 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     /// Kanbo is open again: what's waiting goes, in the order it was pressed. Each stays kept until Kanbo has answered.
     func sendWaiting() {
         Left.hand(to: Waiting.add)   // (and what was shared into it meanwhile)
-        guard !sending, let me = Me.kept else { return }
-        Waiting.adopt(me.user)
+        // (a key that Kanbo doesn't know isn't tried again: what waits goes with the next one, when they've signed in again)
+        guard !sending, let me = Me.kept, me.key != shut else { return }
+        Waiting.adopt(me.user, but: unsure)
         sending = true
+        var later: Set<String> = []
         func next() {
-            guard let wish = Waiting.all.first(where: { $0.user == me.user }) else { return sending = false }
-            send(wish, me) { [self] went in
-                if !went { return sending = false }
-                Waiting.remove(wish)
-                center.removeDeliveredNotifications(withIdentifiers: ["wait-\(wish.id)"])
+            guard let wish = Waiting.all.first(where: { $0.user == me.user && !later.contains($0.id) }) else { return sending = false }
+            send(wish, me) { [self] end in
+                if end == .over {
+                    Waiting.remove(wish)
+                    center.removeDeliveredNotifications(withIdentifiers: ["wait-\(wish.id)"])
+                } else if end == .later, wish.path == "/task" {
+                    later.insert(wish.id)   // (one task that can't be added just now doesn't hold up what's behind it)
+                } else { return sending = false }
                 next()
             }
         }
         next()
     }
     private var sending = false
+    private var shut: String?
+    /// Tasks that are in Kanbo, which didn't say under what id: their pictures ask again the next time it starts.
+    private var unsure: Set<String> = []
 
-    /// Signed out: nothing here is for the next person.
+    /// Signed out: nothing here is for the next person. (A task or a reply they've written stays theirs, as pictures do: it goes once they're signed in here again)
     func leave() {
-        Waiting.keep([])
-        Left.hand { _ in }
+        Waiting.keep(Waiting.all.filter { $0.path == "/task" || $0.body["body"] != nil })
         center.removeAllDeliveredNotifications()
         center.removeAllPendingNotificationRequests()
         center.setBadgeCount(0)
@@ -221,9 +240,9 @@ enum Waiting {
     static func add(_ wish: Wish) { keep(all + [wish]) }
     /// A task with pictures whose answer never came: the window that asked was put away, or its wish went with a sign-out. Asked again under
     /// the same id it's added once. (A minute later: that window may still be waiting for its answer)
-    static func adopt(_ user: String) {
+    static func adopt(_ user: String, but unsure: Set<String>) {
         let here = Set(all.map(\.id))
-        for it in Brought.waiting(user) where it.task == nil && !it.no && it.made < Date(timeIntervalSinceNow: -60) && !here.contains(it.wish.id) { add(it.wish) }
+        for it in Brought.waiting(user) where it.task == nil && !it.no && it.made < Date(timeIntervalSinceNow: -60) && !here.contains(it.wish.id) && !unsure.contains(it.wish.id) { add(it.wish) }
     }
     static func remove(_ wish: Wish) { keep(all.filter { $0.id != wish.id }) }
     static func keep(_ wishes: [Wish]) {

@@ -7,7 +7,7 @@ struct Wish: Codable {
     let title: String, page: String, user: String
 }
 
-/// What was shared into Kanbo while nobody answered. The window that takes it is a program of its own (Share/), so it leaves it here, and
+/// What was shared into Kanbo and has no answer yet. The window that takes it is a program of its own (Share/), so it leaves it here, and
 /// Kanbo sends it when it's next opened (Waiting, in Notices.swift).
 enum Left {
     private static var folder: URL? {
@@ -25,6 +25,9 @@ enum Left {
         try? file.setResourceValues(out)
         return true
     }
+
+    /// Kanbo has answered.
+    static func drop(_ id: String) { if let file = folder?.appendingPathComponent(id + ".json") { try? FileManager.default.removeItem(at: file) } }
 
     /// Each is gone from here once it has been handed over.
     static func hand(to keep: (Wish) -> Void) {

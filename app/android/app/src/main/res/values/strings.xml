@@ -28,6 +28,7 @@
     <string name="notices_sending">Your reply is on its way.</string>
     <string name="notices_no">That didn’t work. Open Kanbo to try again.</string>
     <string name="notices_no_reply">Your reply wasn’t sent: “%1$s”</string>
+    <string name="notices_reply_out">Open Kanbo and sign in again. Your reply is sent after that.</string>
     <string name="notices_hidden">Something new in your Inbox</string>
     <string name="notices_hidden_task">A task is due</string>
 
@@ -40,7 +41,8 @@
     <string name="capture_add">Add</string>
     <string name="capture_adding">Adding…</string>
     <string name="capture_added">Added: %1$s</string>
-    <string name="capture_later">Saved on this phone. It’s added when you’re back online.</string>
+    <string name="capture_later">Saved on this phone. It’s added as soon as Kanbo can be reached.</string>
+    <string name="capture_out">Saved on this phone. Open Kanbo and sign in again, and it’s added.</string>
     <string name="capture_no">That didn’t work. Open Kanbo to try again.</string>
     <string name="capture_sign_in">Open Kanbo and sign in first.</string>
     <string name="capture_open">Open Kanbo</string>

@@ -47,6 +47,9 @@ if [ -n "$in" ]; then
   xcrun simctl uninstall "$u" "$id"; xcrun simctl install "$u" "$signs"
   # (the phone comes with pictures of its own; if it ever doesn't, there's one to share)
   xcrun simctl addmedia "$u" "$out/iphone-0-home.png"
+  # …and a long one, as of a whole conversation: the last that came, so it's told apart by its size (picture, in Touch.swift)
+  cp "$out/iphone-0-home.png" "$out/long.png"
+  sips --resampleWidth 1206 "$out/long.png" > /dev/null; sips --padToHeightWidth 9000 1206 --padColor FFFFFF "$out/long.png" > /dev/null; xcrun simctl addmedia "$u" "$out/long.png"; rm -f "$out/long.png"
   TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test-without-building -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testSignIn 2>&1 | tail -60 > "$out/iphone-signin-build.txt"
   xcrun simctl spawn "$u" log show --last 5m --style compact --predicate 'process == "App"' 2> /dev/null | grep -aE "⚡|rror|CAP|Kanbo|ATS|Keychain" | tail -200 > "$out/iphone-log-signin.txt"
   # when each step happened inside Kanbo (mark, in Shared/Device.swift)

@@ -4,12 +4,14 @@ import android.Manifest;
 import android.app.StatusBarManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.provider.Settings;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -24,6 +26,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import com.google.firebase.messaging.FirebaseMessaging;
+import java.io.File;
 
 /** What Kanbo asks of an Android phone that Capacitor's own plugins don't do. The page's side is src/lib/native.ts, the iPhone's is KanboPlugin.swift. */
 @CapacitorPlugin(name = "Kanbo", permissions = @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notices"))
@@ -132,11 +135,24 @@ public class KanboPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * "Take a photo" has the camera write into a folder of Kanbo's own (createImageFile, in Capacitor's BridgeWebChromeClient), and nobody empties
+     * it: each as large as the camera makes it, with the place in it. Kanbo has sent a smaller one by then. Never on the thread that draws.
+     */
+    static void photos(Context context, long before) {
+        File folder = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        File[] all = folder == null ? null : folder.listFiles();
+        if (all == null) return;
+        // (one that can't be removed now is tried again the next time)
+        for (File one : all) if (one.isFile() && one.lastModified() < before) one.delete();
+    }
+
     /** Somebody signs out: nothing of theirs stays on the screen, or is sent later. */
     @PluginMethod
     public void leave(PluginCall call) {
         NotificationManagerCompat.from(getContext()).cancelAll();
         Press.forget(getContext());
+        photos(getContext(), Long.MAX_VALUE);
         try {
             FirebaseMessaging.getInstance().deleteToken();
         } catch (RuntimeException notHere) {

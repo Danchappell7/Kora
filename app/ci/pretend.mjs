@@ -118,8 +118,9 @@ function session(from) {
 
 /** Files on tasks (Supabase's storage): kept here, and said what came and how big it was. */
 const files = new Map();
-/** What a JPEG says of itself: how many dots, and whether somebody could read in it where and with what it was taken. */
+/** What a PNG or a JPEG says of itself: how many dots, and whether somebody could read in it where and with what it was taken. */
 function jpeg(b) {
+  if (b.toString("latin1", 1, 4) === "PNG") return `${b.readUInt32BE(16)} x ${b.readUInt32BE(20)}${/eXIf|tEXt|iTXt|zTXt/.test(b.toString("latin1")) ? ", WITH SOMETHING WRITTEN IN IT" : ", no place or camera in it"}`;
   if (b.readUInt16BE(0) !== 0xffd8) return "not a JPEG";
   let size = "no size", more = "";
   for (let at = 2; at + 9 < b.length && b[at] === 0xff && b[at + 1] !== 0xda; at += 2 + b.readUInt16BE(at + 2)) {
@@ -143,7 +144,7 @@ function storage(q, url, whole, body, answer, send) {
   const file = named < 0 ? { data: whole, type: q.headers["content-type"] } : { data: whole.subarray(whole.indexOf("\r\n\r\n", named) + 4, whole.lastIndexOf(`\r\n--${edge}`)), type: /content-type: ([^\r\n]+)/i.exec(whole.toString("latin1", named, named + 300))?.[1] };
   const name = path.split("/").pop();
   if (files.has(path)) { say(`a file came A SECOND TIME: ${name}`); return answer(400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" }); }
-  files.set(path, file); say(`a file came: ${name.slice(37)}, ${file.type}, ${Math.round(file.data.length / 1024)} KB${/jpe?g/.test(file.type ?? "") ? `, ${jpeg(file.data)}` : ""}`);
+  files.set(path, file); say(`a file came: ${name.slice(37)}, ${file.type}, ${Math.round(file.data.length / 1024)} KB${/jpe?g|png/.test(file.type ?? "") ? `, ${jpeg(file.data)}` : ""}`);
   answer(200, { Key: `task-files/${path}`, Id: randomUUID(), path });
 }
 

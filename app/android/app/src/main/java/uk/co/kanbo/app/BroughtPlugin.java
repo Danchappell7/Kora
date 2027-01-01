@@ -42,6 +42,7 @@ public class BroughtPlugin extends Plugin {
         JSArray items = new JSArray();
         for (JSONObject it : Brought.waiting(getContext(), call.getString("user", ""))) {
             Brought.adopt(getContext(), it);
+            if (Brought.count(it) == 0) continue; // (only words: there's nothing for the page to put anywhere)
             JSObject said = new JSObject();
             said.put("id", it.optString("id"));
             said.put("title", it.optString("title"));
@@ -123,10 +124,10 @@ public class BroughtPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Somebody signs out, and has said that what waits may go. */
+    /** Somebody signs out, and has said that what waits may go: these, which they were told of. */
     @PluginMethod
     public void forget(PluginCall call) {
-        for (JSONObject it : Brought.waiting(getContext(), call.getString("user", ""))) Brought.drop(getContext(), it.optString("id"));
+        for (JSONObject it : Brought.waiting(getContext(), call.getString("user", ""))) if (Brought.count(it) > 0) Brought.drop(getContext(), it.optString("id"));
         Brought.remove(shown(getContext()));
         call.resolve();
     }

@@ -25,7 +25,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -38,7 +40,14 @@ import org.json.JSONObject;
  */
 public class Press extends BroadcastReceiver {
 
-    private static final String ALL = "kanbo-press";
+    private static final String ALL = "kanbo-press", REPLY = "kanbo-reply";
+    /**
+     * The answers that are a no for good: Kanbo has read it, and won't have it. After any other one it's asked again later, and nothing is told or
+     * thrown away: 409 on a task is "Still on it", when the first answer was lost on its way. The iPhone's are in Device.swift.
+     */
+    private static final List<Integer> NO_FOR_GOOD = Arrays.asList(400, 403, 404, 405, 410, 413, 422);
+    /** A key of this phone's that Kanbo doesn't know any more. What waits goes with the next one, when they've signed in again. */
+    private static volatile String shut = "";
 
     @Override
     public void onReceive(Context context, Intent press) {
@@ -76,10 +85,38 @@ public class Press extends BroadcastReceiver {
             return;
         }
         if (!send(context, "/task/" + task + "/" + way, body.toString(), UUID.randomUUID().toString(), said.getString("title"), said.getString("url"), said.getString("user"), tag)) {
-            Notices.say(context, Notices.or(said.getString("title"), "Kanbo"), context.getString(R.string.notices_no), Notices.or(said.getString("url"), "/inbox"), tag, false);
+            // (only words that are very long are too much for it: then they're told back)
+            String why = "reply".equals(what) ? context.getString(R.string.notices_no_reply, body.optString("body")) : context.getString(R.string.notices_no);
+            Notices.say(context, Notices.or(said.getString("title"), "Kanbo"), why, Notices.or(said.getString("url"), "/inbox"), tag, false);
             return;
         }
         if (!"reply".equals(what)) Notices.clear(context, tag);
+    }
+
+    static boolean isNo(Answer answer) {
+        // (on a tick, another task that comes first: that's a no as well)
+        return NO_FOR_GOOD.contains(answer.status) || (answer.status == 409 && "blocked".equals(in(answer.words, "error")));
+    }
+
+    /** Kanbo doesn't know this key. True: nor is there another by now (the page may have been given one a moment ago). */
+    static boolean shut(Context context, JSONObject me) {
+        JSONObject now = Notices.me(context);
+        if (now != null && !now.optString("key").equals(me.optString("key"))) return false;
+        shut = me.optString("key");
+        return true;
+    }
+
+    /** Is there any use in asking for this person now? */
+    static boolean open(Context context, String user) {
+        JSONObject me = Notices.me(context);
+        return me != null && user.equals(me.optString("user")) && !shut.equals(me.optString("key"));
+    }
+
+    /** A task that's kept here (Brought), with all that's to be said about it: the phone asks for it from now on. */
+    static void sendTask(Context context, String id, String user) {
+        // (written down first: it may be answered before the next line)
+        Brought.hand(context, id, true);
+        if (!send(context, "/task", null, id, null, "/today", user, "add:" + id)) Brought.hand(context, id, false);
     }
 
     /** Goes off as soon as there's a connection, and is kept by the phone until then. False: it's too long to keep (ten thousand letters). */
@@ -102,7 +139,7 @@ public class Press extends BroadcastReceiver {
             .setInputData(wish)
             .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
-            .addTag(ALL);
+            .addTag(path.endsWith("/reply") ? REPLY : ALL);
         // (before Android 12 "at once" would need a notice of its own while it's sent)
         if (Build.VERSION.SDK_INT >= 31) send.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST);
         WorkManager.getInstance(context).enqueue(send.build());
@@ -143,10 +180,11 @@ public class Press extends BroadcastReceiver {
         return answer;
     }
 
-    /** The id of a task that was added, from Kanbo's answer. */
-    static String added(String words) {
+    /** One thing from Kanbo's answer: "id" of a task that was added, "message" when it wasn't. Empty: it doesn't say. */
+    static String in(String words, String name) {
         try {
-            return new JSONObject(words).optString("id");
+            JSONObject all = new JSONObject(words);
+            return all.isNull(name) ? "" : all.optString(name);
         } catch (JSONException unread) {
             return "";
         }
@@ -175,7 +213,7 @@ public class Press extends BroadcastReceiver {
         );
     }
 
-    /** Signed out: nothing here is for the next person. */
+    /** Signed out: nothing here is for the next person. (A task or a reply they've written stays theirs: it goes once they're signed in here again) */
     static void forget(Context context) {
         WorkManager.getInstance(context).cancelAllWorkByTag(ALL);
         Brought.unhandAll(context);
@@ -198,38 +236,57 @@ public class Press extends BroadcastReceiver {
         }
     }
 
-    /** Asks Kanbo for it. Not now, or nobody there: again later, by the phone's own clock. A no is told to the person. */
+    /**
+     * Asks Kanbo for it. Not now, or nobody there: again later, by the phone's own clock. A no is told to the person. A task that still has no
+     * answer after all that isn't given up: it's asked for again when Kanbo is next open, and somebody it belongs to is signed in (Brought.adopt).
+     */
     public static class Send extends Worker {
 
         public Send(@NonNull Context context, @NonNull WorkerParameters how) {
             super(context, how);
         }
 
+        /** Whoever wrote it has to be signed in here first. A task waits with Brought; a reply waits here, and is looked at again within hours. */
+        private Result later(JSONObject kept, String id, boolean reply) {
+            if (kept != null) Brought.hand(getApplicationContext(), id, false);
+            return reply ? Result.retry() : Result.success();
+        }
+
         @NonNull
         @Override
         public Result doWork() {
             Context context = getApplicationContext();
-            String path = getInputData().getString("path"), body = getInputData().getString("body"), tag = getInputData().getString("tag");
-            JSONObject me = Notices.me(context);
-            if (me == null || path == null || body == null || !me.optString("user").equals(getInputData().getString("user"))) return Result.success();
-            Answer answer = ask(me, path, body, getInputData().getString("id"), 20_000);
-            int status = answer.status;
+            String path = getInputData().getString("path"), body = getInputData().getString("body"), tag = getInputData().getString("tag"), id = getInputData().getString("id"), title = getInputData().getString("title");
+            JSONObject me = Notices.me(context), kept = "/task".equals(path) ? Brought.read(context, id) : null;
+            if (kept != null) {
+                body = kept.optString("body");
+                title = kept.optString("title");
+            }
+            if (path == null || body == null) return Result.success();
             boolean reply = path.endsWith("/reply");
-            if (status >= 200 && status < 300) {
-                if ("/task".equals(path)) Brought.answered(context, getInputData().getString("id"), added(answer.words)); // (its pictures wait for this)
+            if (me == null || !open(context, Notices.or(getInputData().getString("user"), ""))) return later(kept, id, reply);
+            Answer answer = ask(me, path, body, id, 20_000);
+            int status = answer.status;
+            String task = in(answer.words, "id");
+            // (a task is in when Kanbo says under what id: its pictures wait for that)
+            if (status >= 200 && status < 300 && (kept == null || !task.isEmpty() || Brought.count(kept) == 0)) {
+                if (kept != null) Brought.answered(context, id, task);
                 if (reply) Notices.clear(context, tag);
                 TodayWidget.refresh(context);
                 return Result.success();
             }
-            if ((status == 0 || status == 429 || status >= 500) && getRunAttemptCount() < 20) return Result.retry();
-            if ("/task".equals(path)) Brought.answered(context, getInputData().getString("id"), null);
-            String why = "";
-            try {
-                why = reply ? context.getString(R.string.notices_no_reply, new JSONObject(body).optString("body")) : new JSONObject(answer.words).optString("message");
-            } catch (JSONException none) {
-                // the plain words then
+            if (status == 401) {
+                if (!shut(context, me)) return Result.retry();
+                // (a button pressed on a notice, such as Done: nothing of theirs is lost with it, so it's only told)
+                if (reply) Notices.say(context, Notices.or(title, "Kanbo"), context.getString(R.string.notices_reply_out), Notices.or(getInputData().getString("page"), "/inbox"), tag, true);
+                if (reply || kept != null) return later(kept, id, reply);
+            } else if (!isNo(answer)) {
+                if (getRunAttemptCount() < 20) return Result.retry();
+                if (kept != null) return later(kept, id, false);
             }
-            Notices.say(context, Notices.or(getInputData().getString("title"), "Kanbo"), Notices.or(why, context.getString(R.string.notices_no)), Notices.or(getInputData().getString("page"), "/inbox"), tag, false);
+            if (kept != null) Brought.answered(context, id, null);
+            String why = reply ? context.getString(R.string.notices_no_reply, in(body, "body")) : in(answer.words, "message");
+            Notices.say(context, Notices.or(title, "Kanbo"), Notices.or(why, context.getString(R.string.notices_no)), Notices.or(getInputData().getString("page"), "/inbox"), tag, false);
             return Result.success();
         }
     }

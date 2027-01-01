@@ -224,18 +224,31 @@ if (signin) {
   await open();
   // a picture shared from another app (Taking.java), made here: 4,000 by 3,000, lying on its side, with a place and a camera written in it. Kanbo's window takes it, and it's on its
   // task when Kanbo is next opened (src/lib/brought.ts): made smaller, upright, and without either. The pretend service says what came
-  const jpeg = Buffer.from(String(await ask(`(() => { const c = Object.assign(document.createElement("canvas"), { width: 4000, height: 3000 }), x = c.getContext("2d"); x.fillStyle = "#22aa66"; x.fillRect(0, 0, 4000, 3000); x.fillStyle = "#ffdd33"; x.fillRect(0, 0, 4000, 900); return c.toDataURL("image/jpeg", 0.7).split(",")[1]; })()`, 20_000)), "base64");
+  const drawing = async (wide, high) => Buffer.from(String(await ask(`(() => { const c = Object.assign(document.createElement("canvas"), { width: ${wide}, height: ${high} }), x = c.getContext("2d"); x.fillStyle = "#22aa66"; x.fillRect(0, 0, ${wide}, ${high}); x.fillStyle = "#ffdd33"; x.fillRect(0, 0, ${wide}, 900); return c.toDataURL("image/jpeg", 0.7).split(",")[1]; })()`, 20_000)), "base64");
   const note = (tag, kind, count, value) => { const b = Buffer.alloc(12); b.writeUInt16BE(tag, 0); b.writeUInt16BE(kind, 2); b.writeUInt32BE(count, 4); typeof value === "string" ? b.write(value, 8) : kind === 3 ? b.writeUInt16BE(value, 8) : b.writeUInt32BE(value, 8); return b; }, end = Buffer.alloc(4);
-  const exif = Buffer.concat([Buffer.from("Exif\0\0MM\0*\0\0\0\x08\0\x03", "latin1"), note(0x10f, 2, 5, 50), note(0x112, 3, 1, 6), note(0x8825, 4, 1, 56), end, Buffer.from("Acme\0\0\0\x01", "latin1"), note(1, 2, 2, "N"), end]), size = Buffer.alloc(2); size.writeUInt16BE(exif.length + 2);
-  writeFileSync(`${out}/picture.jpg`, Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1]), size, exif, jpeg.subarray(2)]));
+  const taken = (jpeg, turned) => {
+    const exif = Buffer.concat([Buffer.from("Exif\0\0MM\0*\0\0\0\x08\0\x03", "latin1"), note(0x10f, 2, 5, 50), note(0x112, 3, 1, turned), note(0x8825, 4, 1, 56), end, Buffer.from("Acme\0\0\0\x01", "latin1"), note(1, 2, 2, "N"), end]), size = Buffer.alloc(2); size.writeUInt16BE(exif.length + 2);
+    return Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1]), size, exif, jpeg.subarray(2)]);
+  };
+  writeFileSync(`${out}/picture.jpg`, taken(await drawing(4000, 3000), 6));
   const came = () => readFileSync(`${out}/android-signin-service.txt`, "utf8").split("\n").filter((l) => /a file came|  on "/.test(l)).map((l) => l.slice(10)).join("  |  ") || "nothing", at = "/sdcard/Pictures/whiteboard.jpg";
-  adb("push", `${out}/picture.jpg`, at); try { sh("content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", at); } catch { /* then by the next line */ } sh("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", `file://${at}`); await nap(3000);
+  const gallery = async (file, at) => { adb("push", file, at); try { sh("content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", at); } catch { /* then by the next line */ } sh("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", `file://${at}`); await nap(3000); };
+  const handed = async (address, type) => { sh("input", "keyevent", "3"); await nap(1500); sh("am", "start", "-a", "android.intent.action.SEND", "-d", address, "-t", type, "--eu", "android.intent.extra.STREAM", address, "--grant-read-uri-permission", "-n", `${id}/.Capture`); await nap(5000); };
+  await gallery(`${out}/picture.jpg`, at);
   const row = /_id=(\d+)/.exec(sh("content", "query", "--uri", "content://media/external/images/media", "--projection", "_id:_display_name", "--where", `"_display_name='whiteboard.jpg'"`))?.[1], picture = `content://media/external/images/media/${row}`;
   say(row ? "a picture is among the phone's own" : "THE PICTURE ISN'T AMONG THE PHONE'S OWN");
-  sh("input", "keyevent", "3"); await nap(1500); sh("am", "start", "-a", "android.intent.action.SEND", "-d", picture, "-t", "image/jpeg", "--eu", "android.intent.extra.STREAM", picture, "--grant-read-uri-permission", "-n", `${id}/.Capture`); await nap(5000);
+  await handed(picture, "image/jpeg");
   say(`a picture shared  ->  ${window()}`); photo("in-26-shared"); sh("input", "text", "Hang%sthe%spicture"); await nap(1200); photo("in-26-typed"); await press("Add"); await nap(4000); say(`added  ->  asked: ${asked().split("  |  ").at(-1)}  |  files: ${came()}`);
   await open(); let line = ""; for (let i = 0; i < 40 && !/Hang the picture/.test(line = came()); i++) await nap(500); say(`Kanbo opened  ->  files: ${line}`); await nap(1200); photo("in-26-line");
   await tap("=Open", 4000); say(`on its task  ->  ${await ask(`[...document.querySelectorAll(".ktd-files img")].map((i) => i.naturalWidth + " x " + i.naturalHeight + " " + i.alt).join(", ") || "NO PICTURE"`)}`); await ask(`document.querySelector(".ktd-files")?.scrollIntoView({ block: "center" })`); await drawn(); photo("in-26-task"); await back();
+  // a long one (a whole conversation in one screenshot), as a file without an ending that nobody calls a picture: it stays as wide as it was, and its place goes as well
+  writeFileSync(`${out}/long`, taken(await drawing(1080, 12000), 1)); await gallery(`${out}/long`, "/sdcard/Download/conversation");
+  const long = /_id=(\d+)/.exec(sh("content", "query", "--uri", "content://media/external/file", "--projection", "_id:_display_name", "--where", `"_display_name='conversation'"`))?.[1];
+  if (!long) say("THE LONG PICTURE ISN'T AMONG THE PHONE'S FILES");
+  else {
+    await handed(`content://media/external/file/${long}`, "'*/*'"); say(`a long one shared, as a file without a name for what it is  ->  ${window()}`); sh("input", "text", "Read%sthis%sone"); await nap(1200); photo("in-26-long"); await press("Add"); await nap(4000);
+    await open(); let line = ""; for (let i = 0; i < 40 && !/Read this one/.test(line = came()); i++) await nap(500); const last = line.split("  |  ").slice(-2).join("  |  "); say(`Kanbo opened  ->  ${/1080 x 12000, no place/.test(last) ? "as wide as it was" : "NOT AS IT SHOULD BE"}: ${last}`);
+  }
   await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
   sh("input", "keyevent", "3"); await nap(1000); sh("cmd", "statusbar", "expand-settings"); await nap(3000); sh("cmd", "statusbar", "click-tile", tile); await nap(4000); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000); spot("Today"); say(`the Home Screen, signed out  ->  ${words()}`); photo("in-23-home");
   await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
@@ -272,6 +285,10 @@ if (signin) {
   await tap("Measure the window"); await tap("More actions"); photo("in-30-menu"); await tap("Take a photo", 6000);
   say(`the camera: ${/topResumedActivity=.*?(\S+\/\S+)/.exec(sh("dumpsys", "activity", "activities"))?.[1] ?? "nothing"}${front() ? "  <- NOT THE CAMERA" : ""}`); photo("in-30-camera");
   sh("input", "keyevent", "4"); await nap(2500); say("closed  ->  " + await see()); photo("in-30-after");
+  // the camera's own photos (KanboPlugin.photos): one from long ago goes as Kanbo starts, one from just now stays, and signing out takes them all
+  const folder = `/data/media/0/Android/data/${id}/files/Pictures`, photos = () => { try { return sh("su", "0", "ls", folder).trim().split(/\s+/).filter(Boolean).join(", ") || "none"; } catch { return "NO FOLDER"; } };
+  try { sh("su", "0", "touch", "-t", "202601010900", `${folder}/long-ago.jpg`); sh("su", "0", "touch", `${folder}/just-now.jpg`); } catch (e) { say(`no photos could be put there: ${String(e.message).slice(0, 120)}`); }
+  say(`the camera's photos  ->  ${photos()}`);
   // links to the website (src/lib/appLinks.ts): allowed by hand, as somebody can in the phone's settings, since no website names this app yet. The phone is
   // only asked who would open each. None is opened: that would be the real website
   try { sh("pm", "set-app-links-allowed", "--user", "0", "--package", id, "true"); sh("pm", "set-app-links-user-selection", "--user", "0", "--package", id, "true", "www.kanbo.co.uk"); } catch (e) { say(`links couldn't be allowed: ${String(e.message).slice(0, 120)}`); }
@@ -282,7 +299,8 @@ if (signin) {
     say(`links that ${wanted ? "open Kanbo" : "stay in the browser"}  ->  ${pages.map((p) => { const now = opens(p); return `${now === null ? "NOT TOLD" : now === wanted ? "yes" : "NO"} ${p.slice(0, 34)}`; }).join("  |  ")}`);
   // the Terms, once (TermsAsk.tsx), by somebody who signs in again; then the AI's question (AiAsk.tsx), as Kanbo is opened the next time: both answers go with the account
   const agreed = () => readFileSync(`${out}/android-signin-service.txt`, "utf8").split("\n").filter((l) => l.includes("Ada agreed to the")).map((l) => l.slice(l.indexOf("Ada "))).join("  |  ") || "nothing";
-  await open(); await heading(/Today|My tasks/); await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); await heading(/Continue with Google/);
+  await open(); await heading(/Today|My tasks/); let left = photos(); say(`…once Kanbo has started  ->  ${/just-now/.test(left) && !/long-ago/.test(left) ? "only what's new" : "NOT AS IT SHOULD BE"}: ${left}`);
+  await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); await heading(/Continue with Google/); left = photos(); say(`…and signed out  ->  ${left === "none" ? "none" : `STILL THERE: ${left}`}`);
   writeFileSync(`${out}/asks`, ""); await tap("Continue with Google", 7000); sh("input", "tap", "540", "1300"); await nap(4000);
   say("signed in again  ->  " + await until(/over it: Before you go on/)); await drawn(); photo("in-26-terms");
   await tap("=Agree", 3000); say(`agreed: ${agreed()}  ->  ${await heading(/Today|My tasks/)}`); photo("in-26-agreed");

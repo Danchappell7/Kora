@@ -67,8 +67,15 @@ struct OpenKanbo: OpenIntent {
 
 /// One question to Kanbo, and its answer.
 enum Door {
-    enum Answer { case done([String: Any]), no(String), nobody }
+    /// `out`: Kanbo doesn't know this phone's key (any more). `nobody`: nobody there, or not now.
+    enum Answer { case done([String: Any]), no(String), out, nobody }
     static let signIn = "Open Kanbo and sign in first."
+
+    /// The answers that are a no for good: Kanbo has read it, and won't have it. After any other one it's asked again later, and nothing is told or
+    /// thrown away: 409 on a task is "Still on it", when the first answer was lost on its way. (On a tick it's another task that comes first: that's
+    /// a no.) Android's are in Press.java.
+    static let noForGood: Set<Int> = [400, 403, 404, 405, 410, 413, 422]
+    static func isNo(_ status: Int, _ said: [String: Any]) -> Bool { noForGood.contains(status) || (status == 409 && said["error"] as? String == "blocked") }
 
     /// (Siri gives up after half a minute, so it's told well before that that nobody answers)
     static func ask(_ me: Me, _ path: String, _ method: String, _ body: [String: String]? = nil, _ id: String? = nil) async -> Answer {
@@ -77,13 +84,16 @@ enum Door {
         ask.httpMethod = method
         ask.setValue("Bearer " + me.key, forHTTPHeaderField: "Authorization")
         if let body { ask.httpBody = try? JSONSerialization.data(withJSONObject: body); ask.setValue("application/json", forHTTPHeaderField: "Content-Type") }
-        if let id { ask.setValue(id, forHTTPHeaderField: "Idempotency-Key") }   // sent twice, done once
+        if method == "POST" { ask.setValue(id ?? UUID().uuidString, forHTTPHeaderField: "Idempotency-Key") }   // sent twice, done once: also a tick in the widget
         guard let (data, answer) = try? await URLSession.shared.data(for: ask) else { return .nobody }
         let status = (answer as? HTTPURLResponse)?.statusCode ?? 0, said = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         if (200..<300).contains(status) { return .done(said) }
-        if status == 401 { return .no(signIn) }
-        if status == 0 || status == 429 || status >= 500 { return .nobody }
-        return .no(said["message"] as? String ?? "That didn't work. Open Kanbo to try again.")
+        if status == 401 {
+            // (the page may have been given a new key a moment ago)
+            if let now = Me.kept, now.user == me.user, now.key != me.key { return await Door.ask(now, path, method, body, id) }
+            return .out
+        }
+        return isNo(status, said) ? .no(said["message"] as? String ?? "That didn't work. Open Kanbo to try again.") : .nobody
     }
 
     /// "today at 15:00", "tomorrow", "Friday at 10:00", "3 February". The clock as this phone shows it.
