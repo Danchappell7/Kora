@@ -103,6 +103,7 @@ async function tap(name, wait = 1800) {
 }
 /** The first tap after Kanbo has opened can come before a slow test machine has drawn it: then once more, and it's said. */
 const settled = async (name) => { await tap(name); if (!(await see()).includes(name)) { say("(that tap came too early: once more)"); await tap(name); } };
+const menu = async () => { await tap("Open menu"); await nap(1200); if (!/over it: .*Menu/.test(await see())) { say("(that tap came too early: once more)"); await tap("Open menu"); } };
 const back = async () => { sh("input", "keyevent", "4"); await nap(1500); say(`Back  ->  ${await see()}`); };
 const swipe = async () => { sh("input", "swipe", "2", "1300", "760", "1300", "260"); await nap(1700); say(`swipe from the edge  ->  ${await see()}`); };
 const type = async (words) => { sh("input", "text", words.replaceAll(" ", "%s")); await nap(1200); say(`type "${words}"  ->  ${await see()}`); };
@@ -125,13 +126,13 @@ async function scanned(name) {
 async function hand() {
   lay("card.png"); await tap("=Create"); photo("in-26-menu"); await tap("=Scan a card", 2500);
   say(`a card  ->  ${await scanned("in-26-card")}`); await tap("=Save", 3500); photo("in-26-saved");
-  await tap("Open menu"); await tap("=People", 3000); say(`in the list: ${(await ask(`document.body.innerText.includes("Ivy Chen")`)) ? "yes" : "NO"}`); photo("in-26-people"); await tap("Ivy Chen", 3000); photo("in-27-person");
+  await menu(); await tap("=People", 3000); say(`in the list: ${(await ask(`document.body.innerText.includes("Ivy Chen")`)) ? "yes" : "NO"}`); photo("in-26-people"); await tap("Ivy Chen", 3000); photo("in-27-person");
   await tap("=Call", 3000); spot("Ivy"); say(`Call  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-27-dialler"); await nap(12_000);
   sh("am", "start", "-n", `${id}/.MainActivity`); say(`back after that  ->  ${await until(/How did the call with Ivy go/)}`); await nap(1000); photo("in-27-asks");
   await tap("=Left a voicemail"); await tap("Pricing for the"); await type("Spring prices"); photo("in-27-typed"); await tap("=Save", 2500); say(`and after it  ->  ${await see()}`); photo("in-27-logged");
   await tap("=More"); await tap("=Add to phone contacts", 5000); spot("Ivy"); say(`into the phone's contacts  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-28-contact");
   for (let i = 0; i < 4 && !front(); i++) { sh("input", "keyevent", "4"); await nap(1200); const no = spot("Discard") ?? spot("DISCARD"); if (no) { sh("input", "tap", ...no); await nap(1200); } }
-  await inFront(); await tap("Open menu"); await tap("Companies", 2500); await tap("Harbour & Vale", 2500);   // (where the next step begins)
+  await inFront(); await menu(); await tap("Companies", 2500); await tap("Harbour & Vale", 2500);   // (where the next step begins)
 }
 
 sh("settings", "put", "secure", "show_ime_with_hard_keyboard", "1");
@@ -163,7 +164,7 @@ if (signin) {
   // the CRM: what the line under its bar says, and how much of a table or a company is there
   const crm = () => ask(`[document.querySelector(".kcs-offline")?.innerText.trim() || "no line", "Harbour & Vale", "Tom Okoro", "Discovery call"].map((t, i) => (!i ? t : document.body.innerText.includes(t) ? t : "no " + t)).join("  |  ")`);
   await tap("My tasks"); await add("Order the new sign"); say(`online  ->  ${await page()}`); photo("in-6-online");
-  await tap("CRM", 4000); photo("in-6-crm"); await tap("Open menu"); await tap("Companies", 3000); await tap("Harbour & Vale", 3000); say(`the CRM, online  ->  ${await crm()}`); photo("in-6-crm-company"); await nap(7000);
+  await tap("CRM", 4000); photo("in-6-crm"); await menu(); await tap("Companies", 3000); await tap("Harbour & Vale", 3000); say(`the CRM, online  ->  ${await crm()}`); photo("in-6-crm-company"); await nap(7000);
   await hand(); sh("cmd", "connectivity", "airplane-mode", "enable"); writeFileSync(`${out}/away`, ""); await nap(3000); say(`flight mode  ->  ${await page()}`);
   sh("input", "keyevent", "3"); await nap(2000);   // (put away first, as people do: that's when it notes where they were)
   let t2 = Date.now(); await open(); say(`closed and opened, on the same company  ->  ${await heading(/^Harbour & Vale/)}  after ${((Date.now() - t2) / 1000).toFixed(1)} s`); await drawn(); say(`the CRM  ->  ${await crm()}`); photo("in-7-flight-company");
@@ -194,7 +195,7 @@ if (signin) {
   };
   const clean = async () => { sh("cmd", "statusbar", "expand-notifications"); await nap(1800); const all = spot("Clear all"); if (all) sh("input", "tap", ...all); await nap(1200); sh("cmd", "statusbar", "collapse"); await nap(800); };
   const press = async (what, how = spot) => { const at = how(what); if (!at) { say(`THE PHONE DOESN'T OFFER: ${what}  |  ${words()}`); return false; } sh("input", "tap", ...at); await nap(1500); return true; };
-  await tap("Open menu"); await tap("=Settings", 2500); await tap("Notifications", 2000); await tap("Push notifications on this device", 2500);
+  await menu(); await tap("=Settings", 2500); await tap("Notifications", 2000); await tap("Push notifications on this device", 2500);
   if (spot("Allow")) { photo("in-12-asks"); await press("Allow"); } else say(`THE PHONE DIDN'T ASK  |  ${words()}`);
   await nap(3500); say(`notifications  ->  ${await ask(`document.querySelector('[aria-label="Push notifications on this device"]')?.getAttribute("aria-checked") === "true" ? "on" : "NOT ON"`)}`); photo("in-12-on");
   sh("input", "keyevent", "3"); await nap(1500); await clean();
@@ -215,7 +216,7 @@ if (signin) {
   sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
   await open();
   // today's tasks on the Home Screen (TodayWidget.java): offered by Kanbo, put there, a task ticked and the tick taken back
-  await tap("Open menu"); await tap("=Settings", 2500); await tap("Shortcuts", 2500); photo("in-21-shortcuts"); await tap("Add Today to your Home Screen", 3500);
+  await menu(); await tap("=Settings", 2500); await tap("Shortcuts", 2500); photo("in-21-shortcuts"); await tap("Add Today to your Home Screen", 3500);
   spot("Add"); say(`a place on the Home Screen  ->  ${words()}`); photo("in-21-offered");
   for (const yes of ["Add to home screen", "Add to Home screen", "Add automatically", "Add"]) if (spot(yes)) { await press(yes); break; }
   await nap(2500); sh("input", "keyevent", "3"); await nap(7000); spot("Today"); if (!/ left/.test(words())) { sh("input", "swipe", "900", "1200", "150", "1200", "250"); await nap(2500); spot("Today"); }
@@ -236,7 +237,7 @@ if (signin) {
   say(`a picture shared  ->  ${window()}`); photo("in-26-shared"); sh("input", "text", "Hang%sthe%spicture"); await nap(1200); photo("in-26-typed"); await press("Add"); await nap(4000); say(`added  ->  asked: ${asked().split("  |  ").at(-1)}  |  files: ${came()}`);
   await open(); let line = ""; for (let i = 0; i < 40 && !/Hang the picture/.test(line = came()); i++) await nap(500); say(`Kanbo opened  ->  files: ${line}`); await nap(1200); photo("in-26-line");
   await tap("=Open", 4000); say(`on its task  ->  ${await ask(`[...document.querySelectorAll(".ktd-files img")].map((i) => i.naturalWidth + " x " + i.naturalHeight + " " + i.alt).join(", ") || "NO PICTURE"`)}`); await ask(`document.querySelector(".ktd-files")?.scrollIntoView({ block: "center" })`); await drawn(); photo("in-26-task"); await back();
-  await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
+  await menu(); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
   sh("input", "keyevent", "3"); await nap(1000); sh("cmd", "statusbar", "expand-settings"); await nap(3000); sh("cmd", "statusbar", "click-tile", tile); await nap(4000); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000); spot("Today"); say(`the Home Screen, signed out  ->  ${words()}`); photo("in-23-home");
   await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/)); await nap(2500); photo("in-24-apple");
@@ -273,9 +274,9 @@ if (signin) {
   say(`the camera: ${/topResumedActivity=.*?(\S+\/\S+)/.exec(sh("dumpsys", "activity", "activities"))?.[1] ?? "nothing"}${front() ? "  <- NOT THE CAMERA" : ""}`); photo("in-30-camera");
   sh("input", "keyevent", "4"); await nap(2500); say("closed  ->  " + await see()); photo("in-30-after");
   // links to the website (src/lib/appLinks.ts): allowed by hand, as somebody can in the phone's settings, since no website names this app yet. The phone is
-  // only asked who would open each. None is opened: that would be the real website
+  // only asked who would open each (with both categories, as when somebody presses one: without DEFAULT Android doesn't count it as a link an app may have). None is opened: that would be the real website
   try { sh("pm", "set-app-links-allowed", "--user", "0", "--package", id, "true"); sh("pm", "set-app-links-user-selection", "--user", "0", "--package", id, "true", "www.kanbo.co.uk"); } catch (e) { say(`links couldn't be allowed: ${String(e.message).slice(0, 120)}`); }
-  const opens = (page) => { try { return sh("cmd", "package", "resolve-activity", "--brief", "--user", "0", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE", "-d", `'https://www.kanbo.co.uk${page}'`).includes(`${id}/`); } catch { return null; } };
+  const opens = (page) => { try { return sh("cmd", "package", "resolve-activity", "--brief", "--user", "0", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.DEFAULT", "-c", "android.intent.category.BROWSABLE", "-d", `'https://www.kanbo.co.uk${page}'`).includes(`${id}/`); } catch { return null; } };
   const some = "0a0a0a0a-0000-4000-8000-000000000001";
   for (const [wanted, pages] of [[true, [`/?task=${some}`, `/?claim=${"I".repeat(43)}`, `/p/${some}`, "/inbox", "/crm", `/crm/o/people/${some}?ws=${some}`]],
     [false, ["/", "/?code=x", `/?token_hash=x&type=invite&claim=${"I".repeat(43)}`, "/?calendar=finish&calendar_code=x", "/crm/campaigns?canva=finish", "/privacy", "/delete-account", "/admin", "/f/x"]]])
@@ -293,7 +294,7 @@ if (signin) {
   sh("am", "start", "-n", `${id}/.MainActivity`); await nap(3500); say(`Kanbo says  ->  ${await toast()}`); photo("in-29-said"); await open(); await heading(/Today|My tasks|Rillbrook/); await nap(2500); say(`opened once more  ->  ${await toast()}`);
   // the Terms, once (TermsAsk.tsx), by somebody who signs in again; then the AI's question (AiAsk.tsx), as Kanbo is opened the next time: both answers go with the account
   const agreed = () => readFileSync(`${out}/android-signin-service.txt`, "utf8").split("\n").filter((l) => l.includes("Ada agreed to the")).map((l) => l.slice(l.indexOf("Ada "))).join("  |  ") || "nothing";
-  await open(); await heading(/Today|My tasks/); await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); await heading(/Continue with Google/);
+  await open(); await heading(/Today|My tasks/); await menu(); await tap("Ada Park"); await tap("Sign out", 4000); await heading(/Continue with Google/);
   writeFileSync(`${out}/asks`, ""); await tap("Continue with Google", 7000); sh("input", "tap", "540", "1300"); await nap(4000);
   say("signed in again  ->  " + await until(/over it: Before you go on/)); await drawn(); photo("in-26-terms");
   await tap("=Agree", 3000); say(`agreed: ${agreed()}  ->  ${await heading(/Today|My tasks/)}`); photo("in-26-agreed");
@@ -340,10 +341,10 @@ await tap("Finalise Q3 launch"); await swipe(); photo("4-swiped");
 // the same swipe over the list itself: back a page, and the task under the finger is left alone
 const ticked = async () => say((await ask(`document.body.innerText.includes("Completed “")`)) ? "THE TASK UNDER THE FINGER WAS COMPLETED" : "no task was completed by that");
 await swipe(); await ticked(); await tap("My tasks");
-await tap("Open menu"); photo("5-menu"); await tap("Projects"); photo("6-projects"); await back();
+await menu(); photo("5-menu"); await tap("Projects"); photo("6-projects"); await back();
 await tap("Add a task"); photo("7-new"); await type("Call the printer tomorrow"); photo("8-typed"); await back(); await back(); photo("9-after");
 await tap("My tasks"); say(`the task typed before going back is ${(await ask(`document.body.innerText.includes("Call the printer tomorrow")`)) ? "there" : "LOST"}`); // (now: the demo begins afresh after the CRM)
-await tap("CRM", 3500); photo("10-crm"); await tap("Open menu"); await tap("Companies", 2500); photo("11-companies"); await tap("Gantry Works", 2500); photo("12-company");
+await tap("CRM", 3500); photo("10-crm"); await menu(); await tap("Companies", 2500); photo("11-companies"); await tap("Gantry Works", 2500); photo("12-company");
 await tap("Add a note", 2500); await type("They open in spring"); photo("13-note"); await back(); await back(); say(await see());
 await tap("CRM"); await tap("Search"); await type("harbour"); photo("14-search"); await back(); await back();
 // half a comment, and the phone closes the app while something else is in front (src/lib/whileAway.ts). Its storage is written down within seconds
