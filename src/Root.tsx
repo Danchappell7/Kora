@@ -8,19 +8,22 @@
      • the app                           App (its own chunk)
      • /admin                            AdminApp
    in the same order App checks them (App keeps its own checks too).
-   Somebody who came with an invitation to another address is asked
-   about it before any of the last four (InviteQuestion).
+   Before any of the last four: the Terms, once (TermsFirst), and an
+   invitation to another address (InviteQuestion). In the phone app one
+   page stands in for all of it when the app is too old (UpdateNeeded).
    So a visitor who isn't signed in never downloads the app, and a
    signed-in person never downloads the sign-in site. While the
    session is restored, and while either one's code arrives, the app's
    loading silhouette shows, as it always has.
    ============================================================ */
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "./lib/beforeLeaving"; // (before anything here listens for Back)
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { AppleConnected } from "./auth/AppleConnected";
 import { InviteQuestion } from "./auth/InviteQuestion";
 import { FullLoader } from "./components/FullLoader";
+import { TermsFirst } from "./components/TermsAsk";
+import { UpdateNeeded } from "./components/UpdateNeeded";
 import { AdminApp, App, AREA_EVENT, crmArea, isCrmPath, OAuthConsentPage, PublicSite, safetyChunk, SafetyWindow, UpdatePasswordScreen } from "./entryChunks";
 import { forgetOAuthRequest, isOAuthAuthorizePath, takeOAuthRequest } from "./lib/oauthRequest";
 import { rememberSlackLink, slackLinkTokenFromUrl } from "./lib/slackLinkToken";
@@ -29,6 +32,8 @@ import { rememberSettingsLink } from "./lib/settingsLink";
 import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
 import { keepZone } from "./lib/deviceZone";
 import { keepPhone } from "./lib/phoneNotices";
+import { keepAgreements } from "./lib/agreements";
+import { useTooOld, watchVersion } from "./lib/appVersion";
 import { endAsk, keepSafety, useSafety, useSafetyAsk } from "./lib/safety";
 import { prefetchWhenIdle } from "./lib/lazyLoad";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -36,9 +41,16 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 export default function Root({ admin = false }: { admin?: boolean }) {
   return (
     <AuthProvider>
-      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <><InviteQuestion><Gate /></InviteQuestion><AppleConnected /><Safety /><Zone /></>}
+      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <Current><TermsFirst><InviteQuestion><Gate /></InviteQuestion></TermsFirst><AppleConnected /><Safety /><Zone /></Current>}
     </AuthProvider>
   );
+}
+
+/** In the phone app: Kanbo, unless this version is too old for its server. */
+function Current({ children }: { children: ReactNode }) {
+  const old = useTooOld();
+  useEffect(() => watchVersion(), []);
+  return old ? <UpdateNeeded /> : <>{children}</>;
 }
 
 /** Report and Block (0064), over whichever area is open: who this person has blocked, and the window for either. */
@@ -66,6 +78,7 @@ function Zone() {
   const { user } = useAuth(), uid = user?.id ?? null;
   useEffect(() => keepZone(uid), [uid]);
   useEffect(() => keepPhone(uid), [uid]);
+  useEffect(() => keepAgreements(uid), [uid]);
   return null;
 }
 

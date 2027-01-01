@@ -205,6 +205,16 @@ if (signin) {
   sh("am", "start", "-a", "android.intent.action.VIEW", "-d", `https://www.kanbo.co.uk/?claim=${"I".repeat(43)}`, "-n", `${id}/.MainActivity`); await nap(3000);
   say("an invitation opened  ->  " + await until(/over it: Join Rillbrook/)); await nap(800); photo("in-25-asks");
   await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
+  // the Terms, once (TermsAsk.tsx), by somebody who signs in again; then the AI's question (AiAsk.tsx), as Kanbo is opened the next time: both answers go with the account
+  const agreed = () => readFileSync(`${out}/android-signin-service.txt`, "utf8").split("\n").filter((l) => l.includes("Ada agreed to the")).map((l) => l.slice(l.indexOf("Ada "))).join("  |  ") || "nothing";
+  await open(); await heading(/Today|My tasks/); await tap("Open menu"); await tap("Ada Park"); await tap("Sign out", 4000); await heading(/Continue with Google/);
+  writeFileSync(`${out}/asks`, ""); await tap("Continue with Google", 7000); sh("input", "tap", "540", "1300"); await nap(4000);
+  say("signed in again  ->  " + await until(/over it: Before you go on/)); await drawn(); photo("in-26-terms");
+  await tap("=Agree", 3000); say(`agreed: ${agreed()}  ->  ${await heading(/Today|My tasks/)}`); photo("in-26-agreed");
+  await open(); say("opened again  ->  " + await until(/over it: Use Kanbo/)); await drawn(); photo("in-27-ai"); await tap("=Use the AI", 3000); say(`agreed: ${agreed()}  ->  ${await see()}`);
+  // and an app that's too old for Kanbo's server (UpdateNeeded.tsx)
+  writeFileSync(`${out}/lowest`, "99"); await open(); say("a version that's too old  ->  " + await heading(/Time to update Kanbo/)); await drawn(); photo("in-28-too-old");
+  rmSync(`${out}/lowest`, { force: true }); await open(); say("the number put right  ->  " + await heading(/^(My tasks|Today)/)); rmSync(`${out}/asks`, { force: true });
   process.exit(0);
 }
 

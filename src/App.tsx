@@ -113,6 +113,7 @@ import type { DocMakeTask } from "./components/docs/DocEditor";
 import type { HistoryLogProps } from "./components/bin/HistoryLog";
 import type { InsightsNavProps } from "./components/views/InsightsSummary";
 import { aiUnasked, answerAi, loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
+import { keepAiAnswer, onAiAnswer, termsAsked } from "./lib/agreements";
 import { SMART_LISTS, smartListQuery } from "./lib/smartLists";
 import { useGoalWrites } from "./components/goals/useGoalWrites";
 // 0052 in the day's work: the goal panel (anywhere), "Serves" chips, the brief's goal line, Kanbo noticed, the Team place
@@ -805,6 +806,9 @@ export default function App() {
   // (theme-init.js keeps <meta name="theme-color"> in step with data-theme)
   useEffect(() => { paintTheme(resolvedTheme); }, [resolvedTheme]);
   useEffect(() => { saveAppearance(appearance); }, [appearance]);
+  // the app: a yes to the AI goes with the account, to the server and to their other phone (lib/agreements)
+  useEffect(() => { if (!aiUnasked()) keepAiAnswer(appearance.ai !== false); }, [appearance.ai]);
+  useEffect(() => onAiAnswer((ai) => setAppearance((a) => ({ ...a, ai }))), []);
 
   /* ---- keyboard ---- */
   const overlayRef = useRef({ quick: false, cmd: false, upgrade: false, deleteProject: false, newWorkspace: false, newProject: false, newTask: false, focus: false, detail: false, sidebar: false, selfManaged: false });
@@ -4701,7 +4705,7 @@ export default function App() {
   const photoOpen = clear && !profile?.avatarUrl && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
   // the app asks about the AI once, as it opens: not straight after something else that greeted them, nor in the middle of things as the
   // connection comes back. Then it waits for the next time
-  if (welcomeOpen || onboardOpen || photoOpen || tourWanted || !online || stale) greeted.current = true;
+  if (welcomeOpen || onboardOpen || photoOpen || tourWanted || !online || stale || termsAsked()) greeted.current = true;
   const aiAskOpen = clear && !greeted.current && !aiAnswered && aiUnasked();
   const navCtx: NavCtx = { personal, guest: activeReadOnly, admin: isAdmin, group: biz.group };
   guestKeysRef.current = activeReadOnly;

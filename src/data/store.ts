@@ -7,6 +7,7 @@
    ============================================================ */
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from "@supabase/supabase-js";
 import { isNative } from "../lib/native";
+import { fromPhoneAi } from "../lib/agreements";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { offlineQueue, LEGACY_QUEUE_KEY, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
@@ -1330,6 +1331,7 @@ async function noteAiRefusal(error: unknown): Promise<"limit" | "not_allowed" | 
     aiNoticeText = typeof body.detail === "string" && body.detail ? body.detail : "You've used today's AI requests. They reset at midnight (UK time).";
     return "limit";
   }
+  if (body.error === "ai_consent" && typeof body.detail === "string") { aiNoticeText = body.detail; return "not_allowed"; }
   if (body.error === "not_allowed") {
     aiNoticeText = "Your account is still awaiting approval, so AI isn't available yet.";
     return "not_allowed";
@@ -1546,6 +1548,10 @@ const AI_MODE_WAVE: Readonly<Record<string, number>> = { command: 1, extract: 1,
 let aiMissingFrom = Infinity;
 const AI_UNAVAILABLE = { data: null, source: "unavailable" } as const;
 
+/** From the phone app it goes with the word that it does: the server then wants this person's yes to the AI (lib/agreements). */
+const askAiAssist = async (o: { body: Record<string, unknown>; timeout?: number }) =>
+  supabase!.functions.invoke("ai-assist", isNative() ? { ...o, body: { ...o.body, ...(await fromPhoneAi()) } } : o);
+
 /** One call to ai-assist in one of the redesign's modes. `pick` turns the
  *  reply into the caller's data, or null when it isn't usable. */
 async function callAiMode<T>(body: Record<string, unknown>, pick: (d: Record<string, unknown>) => T | null, timeout = AI_TIMEOUT_MS): Promise<AiOutcome<T>> {
@@ -1553,7 +1559,7 @@ async function callAiMode<T>(body: Record<string, unknown>, pick: (d: Record<str
   const wave = AI_MODE_WAVE[String(body.mode)] ?? 99;   // (a mode not listed here: newer than all of them)
   if (!supabase || isOffline() || wave >= aiMissingFrom) return AI_UNAVAILABLE;
   try {
-    const { data, error } = await supabase.functions.invoke("ai-assist", { body, timeout });
+    const { data, error } = await askAiAssist({ body, timeout });
     if (error) {
       const refused = await noteAiRefusal(error);
       if (refused === "limit") return { data: null, source: "limit", detail: aiNoticeText ?? undefined };
@@ -3612,7 +3618,7 @@ export const store = {
         id: t.id, title: t.title, status: t.status, priority: t.priority, dueDate: t.dueDate ?? null, tags: t.tags, focusMin: t.focusMin,
         blockedBy: t.dependencies,
       }));
-      const { data, error } = await supabase.functions.invoke("ai-assist", { body: { tasks: payload, today } });
+      const { data, error } = await askAiAssist({ body: { tasks: payload, today } });
       if (error) await noteAiRefusal(error);
       if (error || !data || !Array.isArray(data.items)) return heuristic();
       return { items: data.items, summary: data.summary || "Here's how I'd approach your day.", source: "ai" };
@@ -3626,7 +3632,7 @@ export const store = {
     aiNoticeText = null;
     if (!supabase) return [];
     try {
-      const { data, error } = await supabase.functions.invoke("ai-assist", { body: { mode: "breakdown", title, description } });
+      const { data, error } = await askAiAssist({ body: { mode: "breakdown", title, description } });
       if (error) await noteAiRefusal(error);
       if (error || !data || !Array.isArray(data.subtasks)) return [];
       return (data.subtasks as unknown[]).map((s) => String(s)).filter(Boolean).slice(0, 12);
@@ -3639,7 +3645,7 @@ export const store = {
     if (!supabase) return null;
     try {
       const payload = aiTaskContext(tasks, today);
-      const { data, error } = await supabase.functions.invoke("ai-assist", { body: { mode: "summary", tasks: payload, today } });
+      const { data, error } = await askAiAssist({ body: { mode: "summary", tasks: payload, today } });
       if (error) await noteAiRefusal(error);
       if (error || !data?.summary) return null;
       return String(data.summary);
@@ -3652,7 +3658,7 @@ export const store = {
     if (!supabase) return null;
     try {
       const payload = aiTaskContext(tasks, today);
-      const { data, error } = await supabase.functions.invoke("ai-assist", { body: { mode: "ask", question, tasks: payload, today } });
+      const { data, error } = await askAiAssist({ body: { mode: "ask", question, tasks: payload, today } });
       if (error) await noteAiRefusal(error);
       if (error || !data?.answer) return null;
       return String(data.answer);

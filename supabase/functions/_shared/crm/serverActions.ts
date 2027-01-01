@@ -18,6 +18,7 @@ import { activeEnrollments, endAndTell, type SequenceCache } from "./serverSeque
 import { isTimeZone } from "./sequence.ts";
 import { answerRun, cancelRun, cancelRuns, pumpEvents, pumpRuns, pumpSchedules, receiveHook, retryRun, runByHand, tidyWorkflows, webhookUrl } from "./serverWorkflow.ts";
 import { asKanbo, by, rationed, readUnsubscribeToken, WORK, type Caller, type Deps } from "./server.ts";
+import { NO_YES, withoutYes } from "../aiYes.ts";
 import { hit } from "../limits.ts";
 import type { CrmRecord, Id } from "./types.ts";
 
@@ -67,12 +68,17 @@ async function clock(d: Deps, userId: Id): Promise<string | null> {
   if (!p?.is_admin || p.suspended) throw forbidden("That's for Kanbo's own admin.");
   return await run<string>(d.admin.rpc("crm_svc_clock", { p_secret: d.env.cronSecret ?? "" }));
 }
-export async function act(all: Deps, who: { userId: Id; db: Sb }, { timeZone, ...body }: Q): Promise<unknown> {
+/** What sends this person's words or records to the AI because they asked for it. (A workflow isn't in it: it runs for whoever published it.) */
+const ASKS_AI: ReadonlySet<string> = new Set(["draftWorkflow", "research", "summarizeRecord", "fillAttribute", "draftEmail", "summarizeCall", "followUp", "ask"]);
+export async function act(all: Deps, who: { userId: Id; db: Sb }, { timeZone, from, ...body }: Q): Promise<unknown> {
   const name = String(body.action ?? ""), d = rationed(all, 1.5 * WORK);
   if (name === "clock") return await clock(d, who.userId);
   if (!Object.prototype.hasOwnProperty.call(ACTIONS, name)) throw invalid("Kanbo doesn't know that action.");
   const c = await enter(d, who, body.workspaceId);
-  return await ACTIONS[name](d, isTimeZone(timeZone) ? { ...c, tz: timeZone } : c, spreadArgs(body));
+  // the phone app, for somebody who hasn't said yes to the AI there (looking a company up also works without one)
+  const noYes = (ASKS_AI.has(name) || name === "enrich") && await withoutYes(from, who.db, who.userId);
+  if (noYes && name !== "enrich") throw forbidden(NO_YES);
+  return await ACTIONS[name](noYes ? { ...d, env: { ...d.env, ai: { ...d.env.ai, key: "" } } } : d, isTimeZone(timeZone) ? { ...c, tz: timeZone } : c, spreadArgs(body));
 }
 
 // ---------- what's due ----------

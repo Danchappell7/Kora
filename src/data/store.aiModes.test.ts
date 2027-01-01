@@ -65,3 +65,18 @@ describe("ai-assist that predates a mode", () => {
     expect((await s.aiStatus({ project: "Launch" })).source).toBe("ai");
   });
 });
+
+describe("what's asked of ai-assist says where it comes from", () => {
+  const w = window as { Capacitor?: unknown };
+  afterEach(() => { delete w.Capacitor; });
+  const all = async () => {
+    const fake = fakeClient(["command", "extract", "standup", "status", "portfolio"]), s = await load(fake);
+    await s.aiStatus({ project: "Launch" }); await s.aiPrioritize([], "2026-11-10"); await s.aiBreakdown("Plan", ""); await s.aiSummary([], "2026-11-10"); await s.aiAsk("Late?", [], "2026-11-10");
+    return fake.invokes.map((b) => b.from);
+  };
+  it("the phone app: everything does, so the server can look for that person's yes", async () => {
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    expect(await all()).toEqual(Array(5).fill("phone"));
+  });
+  it("the website: nothing is added", async () => { expect(await all()).toEqual(Array(5).fill(undefined)); });
+});

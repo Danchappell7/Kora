@@ -6,6 +6,8 @@
    ============================================================ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
+import { fromPhoneAi } from "../../lib/agreements";
+import { isNative } from "../../lib/native";
 import { CrmError } from "./backend";
 import { timeZone } from "./engine";
 import { cantReach, isCrmCode, offline } from "./remoteRows";
@@ -19,6 +21,8 @@ const PING_MS = 10_000;
 
 export class CrmFunction {
   private url: string;
+  /** the one that asks an AI hears when it's the phone app that asks: it wants that person's yes first (lib/agreements) */
+  private says: boolean;
   private there: Promise<boolean> | null = null;
   private askedAt = 0;
   private yes = false;       // it has answered, and that stays so until a reload
@@ -27,6 +31,7 @@ export class CrmFunction {
 
   /** `changed`: a key was added since it was last asked · `name`: which function · `notThere`: what to say while it isn't deployed */
   constructor(private client: SupabaseClient, private changed: () => void = () => {}, name = "crm", private notThere = NEEDS_SETUP) {
+    this.says = name === "crm";
     this.url = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) || ""}/functions/v1/${name}`;
   }
 
@@ -58,11 +63,12 @@ export class CrmFunction {
     const { data } = await this.client.auth.getSession();
     const token = data.session?.access_token;
     if (!token) throw new CrmError("CRM_FORBIDDEN", "You've been signed out. Reload the page and sign in again.");
+    const phone = this.says && isNative() ? await fromPhoneAi() : {};
     try {
       return await fetch(this.url, {
         method: "POST",
         headers: { apikey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || "", Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ ...args, action, workspaceId, timeZone: timeZone() }),       // "today" is the day it is here
+        body: JSON.stringify({ ...args, action, workspaceId, timeZone: timeZone(), ...phone }),       // "today" is the day it is here
       });
     } catch { throw cantReach(); }
   }

@@ -436,6 +436,16 @@ describe("the function", () => {
     await expect(t.b.ask([])).rejects.toMatchObject({ code: "OFFLINE" });
   });
 
+  it("the phone app says that it is one, so the server can look for that person's yes to the AI; a browser says nothing of it", async () => {
+    const said: unknown[] = [], w = window as { Capacitor?: unknown };
+    up((body) => { said.push(body.from); return json({ ok: true, result: "Nobody yet." }); });
+    const t = fake(HOME); await t.b.boot(WS);
+    await t.b.ask([{ role: "user", text: "Hi" }]);
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android" };
+    try { await t.b.ask([{ role: "user", text: "Hi" }]); } finally { delete w.Capacitor; }
+    expect(said).toEqual([undefined, "phone"]);
+  });
+
   it("runs what's due on opening, every two minutes, and never while the tab is hidden", async () => {
     vi.useFakeTimers();
     const ran: string[] = [];

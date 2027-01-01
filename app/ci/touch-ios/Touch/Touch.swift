@@ -309,6 +309,38 @@ final class Touch: XCTestCase {
             photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
         } else { say("NO BUTTON FOR APPLE") }
         invitation()
+        terms()
+    }
+    /// A file beside `away` that the pretend service looks for (app/ci/pretend.mjs), or none any more.
+    func tell(_ name: String, _ words: String?) {
+        if let words { try? words.write(toFile: out + "/" + name, atomically: true, encoding: .utf8) } else { try? FileManager.default.removeItem(atPath: out + "/" + name) }
+    }
+    /// What the pretend service has noted of what Ada agreed to.
+    func agreed() -> String {
+        let all = (try? String(contentsOfFile: out + "/iphone-signin-service.txt", encoding: .utf8)) ?? ""
+        let hers = all.components(separatedBy: "\n").filter { $0.contains("Ada agreed to the") }.map { String($0.drop(while: { $0 != "A" })) }
+        return hers.isEmpty ? "nothing" : hers.joined(separator: " | ")
+    }
+    /// The Terms, once (TermsAsk.tsx), by somebody who signs in again; the AI's question (AiAsk.tsx) the next time Kanbo is opened; and an app that's too old for Kanbo's server (UpdateNeeded.tsx).
+    func terms() {
+        app.terminate(); open(); _ = thing("My tasks").waitForExistence(timeout: 60)
+        tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); _ = thing("Continue with Google").waitForExistence(timeout: 30)
+        tell("asks", ""); tap("Continue with Google", wait: 1)
+        let go = home.buttons["Continue"]; if go.waitForExistence(timeout: 15) { go.tap() }
+        let window = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService"), named = NSPredicate(format: "label CONTAINS 'Ada Park'")
+        let pages = [app, window].map { $0.descendants(matching: .any).matching(named).firstMatch }, agree = thing("=Agree")
+        for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
+        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); if agree.waitForExistence(timeout: 12) { break } }
+        say("signed in again, asked about the Terms: \(agree.exists)  ->  \(see())"); sleep(1); photo("in-26-terms")
+        tap("=Agree", wait: 4); say("agreed: \(agreed())  ->  \(see())"); photo("in-26-agreed")
+        app.terminate(); open(); let use = thing("=Use the AI")
+        say("opened again, asked about the AI: \(use.waitForExistence(timeout: 40))  ->  \(see())"); sleep(1); photo("in-27-ai")
+        tap("=Use the AI", wait: 4); say("agreed: \(agreed())  ->  \(see())")
+        tell("lowest", "99"); app.terminate(); open(); var old = false
+        for _ in 1...20 { old = says("This version is too old"); if old { break }; sleep(2) }
+        say("a version that's too old: \(old)  ->  \(see())"); sleep(1); photo("in-28-too-old")
+        tell("lowest", nil); app.terminate(); open()
+        say("the number put right, Kanbo is back: \(thing("My tasks").waitForExistence(timeout: 60))  ->  \(see())"); tell("asks", nil)
     }
     /// An invitation that went to another address of hers, opened on this phone while nobody is signed in: she signs in with Google, is asked, and joins.
     func invitation() {

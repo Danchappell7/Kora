@@ -98,6 +98,13 @@ export function backCloses(yes: boolean): void {
   note(); soon();
 }
 
+/** The page is about to load afresh: no more steps from here on. Going back one makes the browser forget the load it had begun, and after
+ *  signing out from a menu (which closes as they go) the page stayed, and let nobody sign in. */
+export function leaveFresh(go: () => void): void {
+  armed = false; window.clearTimeout(due);
+  if (!afterStep(go)) go();
+}
+
 /* ---- for whatever writes the page's address ---- */
 /** What a page's step says besides: Kanbo's own pages keep how far down they were. */
 let remembers: () => object = () => ({});

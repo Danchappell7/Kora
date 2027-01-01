@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Popover } from "../components/primitives/Popover";
-import { backCloses, pageRemembers } from "./backSteps";
+import { backCloses, leaveFresh, ownStep, pageRemembers } from "./backSteps";
 import { currentRoute, go } from "../crm/router";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useBackCloses } from "./backCloses";
@@ -31,6 +31,18 @@ beforeEach(async () => {
 afterEach(async () => { cleanup(); act(() => backCloses(false)); await beat(); });
 
 describe("Back on a phone", () => {
+  // (Chrome drops a load it has begun when the page then goes back a step: signing out from the menu left the page standing)
+  it("a page that's about to load afresh goes back no more steps, for what closes as it leaves or has just closed", async () => {
+    const went = vi.spyOn(window.history, "go"), load = vi.fn();
+    try {
+      await show("menu"); act(() => { leaveFresh(load); }); await show();
+      expect(load).toHaveBeenCalledTimes(1); expect(went).not.toHaveBeenCalled();
+      act(() => backCloses(true)); await beat(); went.mockClear(); load.mockClear();
+      await show("menu"); shown = []; draw(); await vi.waitFor(() => expect(ownStep()).toBe(true), { interval: 1 });
+      leaveFresh(load); expect(load).not.toHaveBeenCalled();                     // (that step is being taken: it's let go first)
+      await beat(); expect(load).toHaveBeenCalledTimes(1); expect(went).toHaveBeenCalledTimes(1);
+    } finally { went.mockRestore(); }
+  });
   it("closes what's open over the page, newest first, then leaves the page", async () => {
     await show("record");
     await show("record", "sheet");

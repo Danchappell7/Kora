@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { __resetAiThereForTests } from "../lib/aiThere";
 import { aiUnasked, answerAi, DEFAULT_APPEARANCE, loadAppearance, saveAppearance } from "../lib/appearance";
 import { mayResearch } from "../crm/shell/nav";
+const h = vi.hoisted(() => ({ may: true }));
+vi.mock("../lib/agreements", () => ({ aiMayAsk: async () => h.may }));
 import { AiAsk } from "./AiAsk";
 
 const w = window as { Capacitor?: unknown };
@@ -46,6 +48,10 @@ describe("Kanbo's AI in the phone app", () => {
     expect(await quiet(false)).toBe(false);               // no key for it
     __resetAiThereForTests();                             // (Kanbo opened again, with a key by now)
     expect(await quiet(true)).toBe(true);
+  });
+  it("nor while it isn't known whether they've said yes on another phone", async () => {
+    h.may = false; server(true);
+    try { render(<AiAsk open onAnswer={() => {}} />); await settle(); expect(screen.queryByRole("dialog")).toBeNull(); } finally { h.may = true; }
   });
   it("not in the middle of things: an answer that took its time waits for the next opening", async () => {
     let say = (_r: Response) => {}; vi.stubGlobal("fetch", () => new Promise<Response>((done) => { say = done; }));
