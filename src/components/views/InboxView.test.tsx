@@ -693,3 +693,24 @@ describe("InboxView — integration notices (0046: a webhook switched off)", () 
     expect(screen.getByText(/switch it back on/)).toBeInTheDocument();
   });
 });
+
+describe("InboxView — something said opens where it was said", () => {
+  const press = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  const AT = (n: number) => `2026-12-31T10:0${n}:00.123456+00:00`;
+  it("a mention or a comment by its time, or by its id where the line has one; anything else opens the task", () => {
+    const onOpen = vi.fn(), onOpenComment = vi.fn(), t2 = { ...task, id: "t2", title: "Brief" } as Task, t3 = { ...task, id: "t3", title: "Roadmap" } as Task;
+    inbox([
+      act_({ id: "m1", kind: "mention", detail: "Sana Rao", createdAt: AT(1) }),
+      act_({ id: "c1", taskId: "t2", taskTitle: "Brief", detail: "Maya Lin", createdAt: AT(2), meta: { commentId: "c-7" } }),
+      act_({ id: "g1", kind: "assigned", taskId: "t3", taskTitle: "Roadmap", detail: "Theo Vance" }),
+    ], { tasks: [task, t2, t3], onOpen, onOpenComment });
+    press(/Sana Rao mentioned you in Q3 budget/); press(/Maya Lin commented on Brief/); press(/Theo Vance assigned you Roadmap/);
+    expect(onOpenComment.mock.calls).toEqual([["t1", AT(1)], ["t2", "c-7"]]); expect(onOpen.mock.calls).toEqual([["t3"]]);
+  });
+  it("several in one line: from the first one that's new; when all are read, the newest", () => {
+    const some = (read: string[]) => [3, 2, 1].map((n) => act_({ id: `c${n}`, detail: "Maya Lin", createdAt: AT(n), readAt: read.includes(`c${n}`) ? iso() : undefined }));
+    const onOpenComment = vi.fn(), { unmount } = inbox(some(["c1"]), { onOpenComment });
+    press(/3 comments on Q3 budget/); expect(onOpenComment).toHaveBeenLastCalledWith("t1", AT(2)); unmount();
+    inbox(some(["c1", "c2", "c3"]), { onOpenComment }); press(/3 comments on Q3 budget/); expect(onOpenComment).toHaveBeenLastCalledWith("t1", AT(3));
+  });
+});

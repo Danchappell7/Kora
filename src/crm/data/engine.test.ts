@@ -1565,6 +1565,15 @@ describe("while it's open", () => {
     await vi.waitFor(() => expect(t.engine.rows(k).rows.some((r) => r.record.id === made!.id)).toBe(true));
   });
 
+  it("pulled down: it's over when all that's on the screen has been read again, and it says whether Kanbo answered", async () => {
+    const k = t.key("companies"), side = vi.fn(async () => 1); await t.load(k); const off = t.engine.onSide("count", () => {}, side); await settle();
+    const gate = t.backend.hold("records"), done = vi.fn(), going = t.engine.refresh().then(done);
+    await settle(); expect(done).not.toHaveBeenCalled(); expect(side).toHaveBeenCalledTimes(2);
+    gate.release(); await going; expect(done).toHaveBeenCalledWith(true);
+    vi.spyOn(t.backend, "boot").mockRejectedValue(new CrmError("OFFLINE", "no")); expect(await t.engine.refresh()).toBe(false);
+    expect(t.engine.rows(k).rows.length).toBeGreaterThan(0); off();                       // (what was there stays)
+  });
+
   it("an older answer about tasks doesn't cover a newer one", async () => {
     await t.load(t.key("companies"));
     const c = t.rec("Castleford Homes"), real = t.backend.tasks, waits: (() => void)[] = [];

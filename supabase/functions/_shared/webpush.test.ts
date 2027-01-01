@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDecipheriv, createECDH, createPublicKey, generateKeyPairSync, hkdfSync, verify as nodeVerify } from "node:crypto";
 import {
   assignmentEventKey, b64urlDecode, b64urlEncode, dueDigestPush, PUSH_EVENT_WINDOW_SEC, pushOnceKeys, encodePushMessage, encryptPayload, importEcdhKeyPair, isAllowedPushEndpoint,
-  MAX_PAYLOAD_BYTES, pushDueDigest, pushToUser, safePushPath, sendWebPush, taskEventPush, TEST_PUSH, vapidAuthHeader, vapidFromEnv,
+  MAX_PAYLOAD_BYTES, pushDueDigest, pushToUser, safePushPath, sendWebPush, taskEventPush, taskPage, TEST_PUSH, vapidAuthHeader, vapidFromEnv,
   vapidKeysMatch, VAPID_MAX_TTL_SEC, type PushMessage, type VapidKeys,
 } from "./webpush.ts";
 import type { PushSenders } from "./phonepush.ts";
@@ -219,7 +219,8 @@ describe("messages", () => {
     expect(taskEventPush("assigned", "Ana Lima", "Write the brief", "t-1")).toEqual({
       title: "Ana Lima assigned you a task", body: "Write the brief", url: "/?task=t-1", tag: "task-t-1", kind: "assigned", task: "t-1", buttons: "given",
     });
-    expect(taskEventPush("comment", "Ben", "Brief", "t-1", "c-9")).toMatchObject({ task: "t-1", comment: "c-9", buttons: "talk" });
+    expect(taskEventPush("comment", "Ben", "Brief", "t-1", "c-9")).toMatchObject({ url: "/?task=t-1&comment=c-9", task: "t-1", comment: "c-9", buttons: "talk" });
+    expect(safePushPath(taskPage("t 1", "c&9"))).toBe("/?task=t%201&comment=c%269");
     expect(taskEventPush("mention", "", "  ", "t 2")).toMatchObject({ title: "Someone mentioned you", body: "A task", url: "/?task=t%202" });
     expect(taskEventPush("comment", "Ben", "Fix\nthe\tform", "t-3").title).toBe("Ben commented");
     expect(taskEventPush("comment", "Ben", "Fix\nthe\tform", "t-3").body).toBe("Fix the form");

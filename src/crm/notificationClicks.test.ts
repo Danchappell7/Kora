@@ -15,6 +15,15 @@ describe("a notification clicked while the CRM is open", () => {
     expect(p.choose).toHaveBeenCalledWith("ws-2");
     expect(at()).toBe("/crm/o/companies/r1/comments");
   });
+  it("keeps the comment it's about, for the record's page to go to; pressed again on that very page, it's told again", () => {
+    const told = vi.fn(() => window.location.hash); window.addEventListener("kanbo:crm-nav", told);
+    openNotice("/crm/o/companies/r1/comments?ws=ws-1#c-9", places());
+    expect(at() + window.location.hash).toBe("/crm/o/companies/r1/comments#c-9");
+    openNotice("/crm/o/companies/r1/comments?ws=ws-1#c-9", places());
+    window.removeEventListener("kanbo:crm-nav", told);
+    expect(told.mock.results.map((r) => r.value)).toEqual(["#c-9", "#c-9"]); expect(at() + window.location.hash).toBe("/crm/o/companies/r1/comments#c-9");
+    openNotice("/crm/tasks", places()); expect(window.location.hash).toBe("");
+  });
   it("stays in this workspace when that's the one, or when the other isn't theirs", () => {
     const p = places();
     openNotice("/crm/notifications?ws=ws-1", p);

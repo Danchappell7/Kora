@@ -69,6 +69,9 @@ export function useEngine(): CrmEngine {
   return e;
 }
 
+/** Everything on the page is read again (somebody pulled it down). True: Kanbo has answered. */
+export function useRefresh(): () => Promise<boolean> { const e = useEngine(); return useCallback(() => e.refresh(), [e]); }
+
 export function useCrm(): Crm {
   const e = useEngine();
   return useSyncExternalStore(e.onModel, e.crm, e.crm);

@@ -25,3 +25,15 @@ html[data-native] :is(a, button, [role="button"], nav, [role="tab"]) { -webkit-t
 }
 .kedge[data-on] { background: var(--accent); border-color: transparent; color: #fff; }
 .kedge[data-gone] { transition: translate 200ms ease-out; }
+
+/* a page pulled down from its top: an arrow comes down over it, and turns while it's read again (lib/pullToRefresh.ts) */
+.kpull {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) - 8px); left: 50%; z-index: var(--z-toast, 140); display: grid; place-items: center; width: 36px; height: 36px; pointer-events: none;
+  translate: -50% 0; opacity: 0; border: 1px solid var(--hairline); border-radius: 50%; background: var(--bg); color: var(--ink-3); box-shadow: 0 4px 14px -4px oklch(0.2 0.006 265 / 0.25);
+  transition: color 120ms;
+}
+.kpull[data-on] { color: var(--accent); }
+.kpull[data-busy] { transition: color 120ms, translate 160ms ease-out; }
+.kpull[data-busy] svg { animation: kspin 800ms linear infinite; }
+.kpull[data-gone] { transition: opacity 200ms; }
+@media (prefers-reduced-motion: reduce) { .kpull[data-busy] svg { animation: none; } }

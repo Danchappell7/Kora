@@ -770,6 +770,30 @@ describe("App (demo mode)", () => {
     await waitFor(() => expect(address()).toBe("/tasks"));
   });
 
+  it("?task= and &comment= open the task at that comment; closing it, or another task, takes both off the address", async () => {
+    at("/tasks?task=t-1&comment=dc-3");
+    await boot();
+    const marked = () => document.querySelector<HTMLElement>(".ktd-c[data-marked]")?.dataset.comment;
+    await waitFor(() => expect(marked()).toBe("dc-3"));
+    await waitFor(() => expect(address()).toBe("/tasks?task=t-1&comment=dc-3"));
+    key("Escape");
+    await waitFor(() => expect(address()).toBe("/tasks"));
+    // (opened from the list it's just the task)
+    fireEvent.click((await screen.findAllByRole("button", { name: new RegExp(DECK) }))[0]);
+    await waitFor(() => expect(address()).toBe("/tasks?task=t-1"));
+    await screen.findByText(/The cover still uses the old palette/);
+    expect(marked()).toBeUndefined();
+  });
+
+  it("a comment that's gone: the task, and nothing else said", async () => {
+    at("/tasks?task=t-1&comment=gone");
+    await boot();
+    expect(await screen.findByRole("dialog", { name: `Task: ${DECK}` })).toBeInTheDocument();
+    await screen.findByText(/The cover still uses the old palette/);
+    expect(document.querySelector(".ktd-c[data-marked]")).toBeNull();
+    expect(screen.queryByText(/doesn't exist any more/)).toBeNull();
+  });
+
   it("Search keeps the text it was handed in the address", async () => {
     at("/search?q=narrative");
     await boot();

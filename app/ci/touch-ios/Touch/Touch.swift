@@ -345,6 +345,29 @@ final class Touch: XCTestCase {
             photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
         } else { say("NO BUTTON FOR APPLE") }
         invitation()
+        comment()
+        pull()
+    }
+    /// A notice about one comment among many: pressed, its task opens there (src/lib/atComment.ts).
+    func comment() {
+        func one() -> String {
+            let it = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "This is the one")).firstMatch
+            guard it.waitForExistence(timeout: 15) else { return "THE COMMENT ISN'T THERE" }
+            return "\(it.frame.minY > 60 && it.frame.maxY < app.frame.height - 60 ? "in view" : "NOT IN VIEW"), at \(Int(it.frame.minY)) of \(Int(app.frame.height))"
+        }
+        XCUIDevice.shared.press(.home); sleep(2)
+        guard comes("comment", says: "Leo Grant commented", "in-26-notice") else { return app.activate() }
+        let notice = shown("Leo Grant commented"); if notice.exists, notice.isHittable { notice.tap() } else { say("(it had gone from the top)"); app.activate() }
+        _ = app.wait(for: .runningForeground, timeout: 15); say("a notice about a comment  ->  \(one())"); photo("in-26-comment"); sleep(5); say("a moment later  ->  \(one())"); photo("in-26-later")
+        swipeBack()
+    }
+    /// A page pulled down from its top is read again (src/lib/pullToRefresh.ts): the service tells nobody of this task by itself.
+    func pull() {
+        func there() -> String { says("Ring the electrician") ? "there" : "not there" }
+        tap("My tasks", wait: 3); try? "new|Ring the electrician".write(toFile: out + "/notice", atomically: true, encoding: .utf8); sleep(3)
+        say("a task from a colleague, before the page is pulled down  ->  \(there())")
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)), down = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
+        top.press(forDuration: 0.02, thenDragTo: down); photo("in-27-pulled"); sleep(5); say("pulled down  ->  \(there())  ->  \(see())"); photo("in-27-after")
     }
     /// An invitation that went to another address of hers, opened on this phone while nobody is signed in: she signs in with Google, is asked, and joins.
     func invitation() {

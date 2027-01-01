@@ -83,6 +83,7 @@ import { retargetSummary, stayedCount } from "./lib/retargetNotes";
 import { shutdownDone } from "./lib/rituals";
 import { momentumCounts } from "./lib/brief";
 import type { AskAction, AskContext } from "./lib/askTypes";
+import { usePullToRefresh } from "./lib/pullToRefresh";
 import { isPushOnHere, listenForPushMessages } from "./lib/push";
 import { installState, isStandalone, promptInstall, takeNewTaskShortcut } from "./lib/install";
 import { takeNewWorkspaceLink, takeSettingsLink } from "./lib/settingsLink";
@@ -214,15 +215,15 @@ type DueFocus = "today" | "overdue" | "week";
 const isDueFocus = (v: string | undefined): v is DueFocus => v === "today" || v === "overdue" || v === "week";
 
 /** Where the address bar should point: the route's canonical path and query,
- *  the open task (?task=), the text handed to Search (?q=), and every other
+ *  the open task (?task=, and the &comment= it was opened at), the text handed to Search (?q=), and every other
  *  parameter in `keep` (a billing or calendar return is cleared by its own effect). */
-function addressFor(route: Route, opts: { task?: string | null; q?: string | null }, keep = ""): string {
+function addressFor(route: Route, opts: { task?: string | null; comment?: string | null; q?: string | null }, keep = ""): string {
   const [path, own = ""] = pathOf(route).split("?");
   const params = new URLSearchParams(own);
   // (the route's own parameters — ?due=, a saved view's ?view= — come from the route, never from the old address)
-  new URLSearchParams(keep).forEach((v, k) => { if (k !== "due" && k !== "view" && k !== "task" && k !== "q") params.append(k, v); });
+  new URLSearchParams(keep).forEach((v, k) => { if (k !== "due" && k !== "view" && k !== "task" && k !== "comment" && k !== "q") params.append(k, v); });
   if (opts.q && route.view === "search" && !route.list) params.set("q", opts.q);
-  if (opts.task) params.set("task", opts.task);
+  if (opts.task) { params.set("task", opts.task); if (opts.comment) params.set("comment", opts.comment); }
   const qs = params.toString();
   return qs ? `${path}?${qs}` : path;
 }
@@ -360,18 +361,18 @@ export default function App() {
   /** what's on the screen is this device's copy, with or without a signal: something that isn't in it may still exist */
   const copyShownRef = useRef(false);
   /** a task asked for by a link or a notification: `since` says after which load it was asked for */
-  const askedTaskRef = useRef<{ id: string; since: number; told?: true } | null>(null);
+  const askedTaskRef = useRef<{ id: string; comment: string | null; since: number; told?: true } | null>(null);
   const planReadRef = useRef(false); // their subscription has been read
   const [pendingSync, setPendingSync] = useState(0); // queued offline task writes awaiting replay
   const [syncing, setSyncing] = useState(false);
   const [banner, setBanner] = useState<AppBanner | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState<string | null>(() => { try { return localStorage.getItem("kanbo-banner-dismissed"); } catch { return null; } });
   // the address this page opened at, read once (the URL effects below rewrite it)
-  const bootUrlRef = useRef<{ route: Route; task: string | null; q: string | null; newTask: boolean } | null>(null);
+  const bootUrlRef = useRef<{ route: Route; task: string | null; comment: string | null; q: string | null; newTask: boolean } | null>(null);
   if (!bootUrlRef.current) {
     const params = new URLSearchParams(window.location.search);
     // newTask: the installed app's "New task" shortcut (/today?new=1)
-    bootUrlRef.current = { route: routeOf(window.location.pathname, window.location.search) ?? { view: "plan" }, task: params.get("task"), q: params.get("q"), newTask: params.get("new") === "1" };
+    bootUrlRef.current = { route: routeOf(window.location.pathname, window.location.search) ?? { view: "plan" }, task: params.get("task"), comment: params.get("comment"), q: params.get("q"), newTask: params.get("new") === "1" };
   }
   const [route, setRouteRaw] = useState<Route>(() => bootUrlRef.current!.route);
   // 0049: /link/slack?t=… (or a link kept through signing in): "Link your Slack account?" over the app
@@ -420,6 +421,15 @@ export default function App() {
   // so it runs as the task panel lands: a passive one could still be waiting after a task the page opened
   // itself (?task=, a push), and a goal opened from that panel's Serves chip meanwhile was closed straight away
   useLayoutEffect(() => { if (detailId) setGoalPanel(null); }, [detailId]);
+  // …and the comment it was opened for (a notice, the Inbox, an email's link, a search): the panel goes to it (lib/atComment). Asked for
+  // again, `n` is another number, and it goes there again. Any other task, or none, and it's forgotten
+  const [commentAsked, setCommentAsked] = useState<{ task: string; comment: string; n: number } | null>(null);
+  const openTaskAt = useCallback((id: string, comment: string | null) => {
+    setDetailId(id);
+    setCommentAsked((was) => (comment ? { task: id, comment, n: (was?.n ?? 0) + 1 } : null));
+  }, []);
+  useEffect(() => { setCommentAsked((c) => (c && c.task !== detailId ? null : c)); }, [detailId]);
+  const atComment = commentAsked?.task === detailId ? commentAsked : null;
   const [focusOpen, setFocusOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTaskStatus, setNewTaskStatus] = useState<Status>("todo");
@@ -510,6 +520,7 @@ export default function App() {
   // when they were created. Those reloads can't know about them, so they must not drop them.
   const recentCreatesRef = useRef(new Map<string, { seq: number; until: number }>());
   const requestReloadRef = useRef<(() => void) | null>(null); // realtime mode: ask for a fresh snapshot
+  const readNowRef = useRef<(() => Promise<boolean>) | null>(null); // …at once, and whether Kanbo answered
   const skipWsPersistRef = useRef(false); // the next workspace change isn't the user's choice — don't remember it
 
   const WRITE_TTL = 8000;
@@ -1084,38 +1095,44 @@ export default function App() {
     let feedTimer: ReturnType<typeof setTimeout> | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined, misses = 0;
     let firstAt = 0, alive = true, running = false, dirty = false;
-    const reload = async () => {
-      if (running) { dirty = true; return; }
+    /** True: Kanbo has answered, and what's on the screen is as it says. */
+    const reload = async (): Promise<boolean> => {
+      if (running) { dirty = true; return false; }
       running = true;
       clearTimeout(retry);
       const seq = ++reloadSeqRef.current;
       try {
         const b = await store.bootstrap(auth.user, { again: bootedRef.current });
         misses = 0;
-        if (!alive || !applyBoot(b, seq, !bootedRef.current)) return;
+        if (!alive) return false;
+        if (!applyBoot(b, seq, !bootedRef.current)) return true;
         await readRest(seq, () => alive);
+        return !b.copy;
       } catch (e) {
         if (!isNetworkError(e)) reportError(e, { op: "realtime-reload" });
-        if (!alive) return;
+        if (!alive) return false;
         if (!bootedRef.current) setCantOpen(true);
         sayTaskWaits();
         // no answer: what's on the screen stays, and it's asked again, less and less often. (Without a signal: when it's back.)
-        if (navigator.onLine === false || (bootedRef.current && !isNetworkError(e))) return;
+        if (navigator.onLine === false || (bootedRef.current && !isNetworkError(e))) return false;
         if (misses && bootedRef.current) setStale(true); // (once can be a laptop waking up)
-        retry = setTimeout(() => { void reload(); }, Math.min(60_000, 3000 * 2 ** misses++));
+        retry = setTimeout(() => { void again(); }, Math.min(60_000, 3000 * 2 ** misses++));
+        return false;
       }
       finally {
         running = false;
         if (dirty && alive) { dirty = false; schedule(); }
       }
     };
+    let under: Promise<unknown> = Promise.resolve();
+    const again = () => (under = reload());
     const schedule = () => {
       const now = Date.now();
       if (!firstAt) firstAt = now;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { firstAt = 0; timer = undefined; reload(); }, Math.max(0, Math.min(500, firstAt + 3000 - now)));
+      timer = setTimeout(() => { firstAt = 0; timer = undefined; void again(); }, Math.max(0, Math.min(500, firstAt + 3000 - now)));
     };
-    const reloadNow = () => { if (timer) clearTimeout(timer); timer = undefined; firstAt = 0; reload(); };
+    const reloadNow = () => { if (timer) clearTimeout(timer); timer = undefined; firstAt = 0; return again(); };
     const refreshFeed = () => {
       if (feedTimer) return; // one feed read per burst
       feedTimer = setTimeout(() => {
@@ -1125,13 +1142,15 @@ export default function App() {
       }, 400);
     };
     const onChange = (change?: RealtimeChange) => {
-      if (change?.kind === "resync") reloadNow();
+      if (change?.kind === "resync") void reloadNow();
       else if (change?.kind === "row" && change.table === "activity") refreshFeed();
       else schedule();
     };
     requestReloadRef.current = schedule;
+    // (a page pulled down: one that's under way may have asked before the last change, so it's let finish and then asked once more)
+    readNowRef.current = async () => { if (running) await under; return reloadNow(); };
     const unsub = store.subscribeToChanges(onChange);
-    return () => { alive = false; requestReloadRef.current = null; clearTimeout(retry); if (timer) clearTimeout(timer); if (feedTimer) clearTimeout(feedTimer); unsub(); };
+    return () => { alive = false; requestReloadRef.current = null; readNowRef.current = null; clearTimeout(retry); if (timer) clearTimeout(timer); if (feedTimer) clearTimeout(feedTimer); unsub(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUserId]);
 
@@ -1599,16 +1618,16 @@ export default function App() {
     if (tasks === null) return;
     const linked = deepLinkDone.current ? null : bootUrlRef.current?.task;
     deepLinkDone.current = true;
-    if (linked) askedTaskRef.current = { id: linked, since: 0 };
+    if (linked) askedTaskRef.current = { id: linked, comment: bootUrlRef.current!.comment, since: 0 };
     const asked = askedTaskRef.current;
     if (!asked) return;
     const t = tasks.find((x) => x.id === asked.id);
     if (!t && copyShownRef.current) { sayTaskWaits(); return; }
     if (!t && appliedSeqRef.current <= asked.since) return;
     askedTaskRef.current = null;
-    if (t) { setWorkspace(t.workspaceId ?? null); setDetailId(t.id); }
+    if (t) { setWorkspace(t.workspaceId ?? null); openTaskAt(t.id, asked.comment); }
     else toastInfo("That task doesn't exist any more, or you don't have access to it.");
-  }, [tasks, toastInfo]);
+  }, [tasks, toastInfo, openTaskAt]);
 
   // the installed app's "New task" shortcut (/today?new=1), and the phone apps' (a long press on the icon: /?new=1, which can also come
   // while Kanbo is open): once tasks are loaded, what the + opens (it keeps guests out, as the keyboard shortcut does)
@@ -1646,11 +1665,11 @@ export default function App() {
     // (these would cover what was asked for; words half written in the phone's New task are still there the next time)
     if (newTaskAsked.current) newTaskAsked.current = false;
     setQuickAddOpen(false); setCmdOpen(false); closeSettings();
-    const tid = u.searchParams.get("task");
+    const tid = u.searchParams.get("task"), comment = u.searchParams.get("comment");
     if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
     const t = (tasksRef.current ?? []).find((x) => x.id === tid);
-    if (t) { setWorkspace(t.workspaceId ?? null); setDetailId(tid); }
-    else if (requestReloadRef.current) { askedTaskRef.current = { id: tid, since: reloadSeqRef.current }; requestReloadRef.current(); } // (it may be new: ask first)
+    if (t) { setWorkspace(t.workspaceId ?? null); openTaskAt(tid, comment); }
+    else if (requestReloadRef.current) { askedTaskRef.current = { id: tid, comment, since: reloadSeqRef.current }; requestReloadRef.current(); } // (it may be new: ask first)
     else toastInfoRef.current("That task doesn't exist any more, or you don't have access to it.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -4585,6 +4604,9 @@ export default function App() {
   const shellShown = (!auth.configured || (!!auth.user && !auth.loading)) && !auth.recovery && tasks !== null
     && !(gated && !letAdminIn) && !(subscription && !hasAccess(subscription));
   shellShownRef.current = shellShown;
+  // the app: a page of tasks or the Inbox, pulled down from its top, is read again (Today's meetings with it, as they come)
+  const pulls = route.view === "plan" || route.view === "tasks" || route.view === "inbox" || (route.view === "project" && route.tab === "list");
+  usePullToRefresh(rootRef, shellShown && pulls ? () => { if (route.view === "plan") void refreshCalendar(); return readNowRef.current?.() ?? Promise.resolve(true); } : null, toastInfo);
   // Code for the places someone is likely to go next is fetched while the browser is
   // idle, once the shell is up and again on each new place (its own tabs first), then
   // every other screen's, so the app works offline as it did when it was one file (on a
@@ -4613,11 +4635,11 @@ export default function App() {
     } catch { /* not an address */ }
   }, []);
   // keep the address in step: the route's canonical path (an old one like /home is
-  // rewritten), ?task= while a task is open, ?q= for text handed to Search
+  // rewritten), ?task= while a task is open (and the comment it was opened at), ?q= for text handed to Search
   useEffect(() => {
     if (!shellShown) return;
-    writeUrl(addressFor(route, { task: detailId, q: searchPrefill?.text }, window.location.search), "replace");
-  }, [shellShown, route, detailId, searchPrefill, writeUrl]);
+    writeUrl(addressFor(route, { task: detailId, comment: atComment?.comment, q: searchPrefill?.text }, window.location.search), "replace");
+  }, [shellShown, route, detailId, atComment?.comment, searchPrefill, writeUrl]);
   // the tab's title: the page, then Kanbo, with the unread count first so a background tab still tells you
   const baseTitleRef = useRef(typeof document !== "undefined" ? document.title.replace(/^\(\d+\)\s*/, "") : "Kanbo");
   const pageTitle = route.view === "project" ? projects.find((p) => p.id === route.projectId)?.name || "Project" : titleOf(route, { personal: workspace === null });
@@ -5075,7 +5097,7 @@ export default function App() {
       case "reports": return <PortfolioScope key={wsKey} workspaceId={workspace} portfolios={wsPortfolios} tasks={allTasks} projects={wsProjects}>
         {(t, ps) => <ReportsView key={wsKey} tasks={t} projects={ps} members={assignees} onOpen={setDetailId} {...insightsNav} />}</PortfolioScope>;
       // 0048 universal search: tasks, comments, docs, projects and people; saved as views (lib/views)
-      case "search": return <SearchView tasks={seen} projects={projects} members={everyone} currentUserId={currentUserId} onOpen={setDetailId}
+      case "search": return <SearchView tasks={seen} projects={projects} members={everyone} currentUserId={currentUserId} onOpen={setDetailId} onOpenComment={openTaskAt}
         goals={goalFlow.goals} onOpenGoal={openGoal}
         savedSearches={NO_SAVED_SEARCHES} onSaveSearch={noop} onDeleteSavedSearch={noop}
         preset={searchPreset} presetKey={searchView ? searchView.id : searchPresetKey} presetView={searchView?.query}
@@ -5143,7 +5165,7 @@ export default function App() {
         onAddCalendar={store.configured ? connectCalendarFor : undefined}
         onMakeTask={activeReadOnly ? undefined : (title, description) => { quickAddTask({ title, description }); toastSuccess("Task made from the email"); }}
         onAddToCrm={crmOn && crmForMail ? (who) => { void import("./lib/crmHandover").then((m) => { m.handOver(who); switchArea(`/crm/o/people?ws=${crmForMail}`); }); } : undefined} />;
-      case "inbox": return <InboxView key={biz.all ? "all" : "one"} activity={biz.all ? biz.inbox : scopedActivity} tasks={biz.all ? biz.liveSeen : allSeen} onOpen={setDetailId} onArchive={archiveActivity} onClearAll={clearInbox} onNewCount={setInboxLiveNew}
+      case "inbox": return <InboxView key={biz.all ? "all" : "one"} activity={biz.all ? biz.inbox : scopedActivity} tasks={biz.all ? biz.liveSeen : allSeen} onOpen={setDetailId} onOpenComment={openTaskAt} onArchive={archiveActivity} onClearAll={clearInbox} onNewCount={setInboxLiveNew}
         currentUserId={currentUserId} members={biz.all ? biz.people : assignees} readOnly={biz.all ? false : activeReadOnly}
         archived={biz.all ? [...archivedHereRef.current.values()].map((p) => p.item).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : inboxArchived} onUnarchive={unarchiveInbox}
         // a reply to someone mentions them, so they hear about it
@@ -5451,7 +5473,7 @@ export default function App() {
         onImport={(rows) => { if (!importTasks(rows)) return false; rollout.noteImport(rows.length); }} /></Deferred>
 
       {/* tasks and projects from every workspace (like Search); opening a project elsewhere switches to its workspace */}
-      <Deferred when={cmdOpen}><CommandPalette mailOn={mailOn} crmOn={crmOn} open={cmdOpen} onClose={() => setCmdOpen(false)} tasks={seen} onOpenTask={setDetailId}
+      <Deferred when={cmdOpen}><CommandPalette mailOn={mailOn} crmOn={crmOn} open={cmdOpen} onClose={() => setCmdOpen(false)} tasks={seen} onOpenTask={setDetailId} onOpenComment={openTaskAt}
         goals={goalFlow.goals} onOpenGoal={openGoal}
         projects={projects} workspaces={workspaces} canCreateProject={!activeReadOnly} canSeeGroup={biz.group}
         onOpenProject={(id) => {
@@ -5513,7 +5535,7 @@ export default function App() {
       {detailId && (
         <ErrorBoundary key={detailId} inline floating name="task-panel" onHome={() => setDetailId(null)} homeLabel="Close">
           <Suspense fallback={<PanelSkeleton mobile={isMobile} />}>
-          <TaskDetail taskId={detailId} ai={aiOn} onApprovalsChange={onApprovalsChange} tasks={seen} tags={tags} activity={activity} members={wsMembers} currentUserId={currentUserId} onClose={() => setDetailId(null)} onOpenTask={setDetailId} projects={projects} onToggle={toggleTask} onPatch={guardedPatch} onDelete={deleteTask} onDuplicate={duplicateTask} onArchive={archiveTask} onUnarchive={unarchiveTask} onToggleSubtask={toggleSubtask} onAddSubtask={addSubtask} onCreateTag={createTag} onDeleteTag={deleteTag} onAddComment={addComment} onFocus={focusTask} onAddDependency={addDependency} onRemoveDependency={removeDependency} onToggleFollow={toggleFollow} onToggleTaskReaction={toggleTaskReaction} onToggleCollaborator={toggleCollaborator} customFields={customFields.filter((f) => f.projectId === detailTask?.projectId)} onCreateCustomField={createCustomField} onDeleteCustomField={deleteCustomField} sections={sections.filter((s) => s.projectId === detailTask?.projectId)} onCreateSection={createSection} onConvertComment={(body, pid) => { quickAddTask({ title: body.slice(0, 200), projectId: pid }); toastSuccess("Comment added as a task"); }}
+          <TaskDetail taskId={detailId} atComment={atComment} onAtComment={(id) => setCommentAsked((c) => c && { ...c, comment: id })} ai={aiOn} onApprovalsChange={onApprovalsChange} tasks={seen} tags={tags} activity={activity} members={wsMembers} currentUserId={currentUserId} onClose={() => setDetailId(null)} onOpenTask={setDetailId} projects={projects} onToggle={toggleTask} onPatch={guardedPatch} onDelete={deleteTask} onDuplicate={duplicateTask} onArchive={archiveTask} onUnarchive={unarchiveTask} onToggleSubtask={toggleSubtask} onAddSubtask={addSubtask} onCreateTag={createTag} onDeleteTag={deleteTag} onAddComment={addComment} onFocus={focusTask} onAddDependency={addDependency} onRemoveDependency={removeDependency} onToggleFollow={toggleFollow} onToggleTaskReaction={toggleTaskReaction} onToggleCollaborator={toggleCollaborator} customFields={customFields.filter((f) => f.projectId === detailTask?.projectId)} onCreateCustomField={createCustomField} onDeleteCustomField={deleteCustomField} sections={sections.filter((s) => s.projectId === detailTask?.projectId)} onCreateSection={createSection} onConvertComment={(body, pid) => { quickAddTask({ title: body.slice(0, 200), projectId: pid }); toastSuccess("Comment added as a task"); }}
             readOnly={detailReadOnly} canComment={detailRank >= 2} canAttach={detailRank >= 3 || (detailGated && detailRank >= 2)} people={detailPeople} reviewers={detailReviewers} audienceNote={detailAudience} notionClosed={detailNotionClosed}
             moderates={["owner", "admin"].includes(roleIn(detailTask?.workspaceId ?? projectWs(detailTask?.projectId)) ?? "")}
             canMoveTo={(pid) => projectRank(pid, accessCtx) >= 3}

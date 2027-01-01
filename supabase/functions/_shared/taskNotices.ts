@@ -16,7 +16,7 @@ import { noticeAccess } from "./notifyCrm.ts";
 import { DEFAULT_RECIPIENT, deliverNotice, readRecipient, readSnoozedUntil, supabaseQueueStore, type Notice, type SendOutcome } from "./notifyQueue.ts";
 import { hit, KEY_PREFIX } from "./limits.ts";
 import type { PushSenders } from "./phonepush.ts";
-import { assignmentEventKey, PUSH_EVENT_WINDOW_SEC, pushOnceKeys, pushToUser, taskEventPush, type AssigneeEvent } from "./webpush.ts";
+import { assignmentEventKey, PUSH_EVENT_WINDOW_SEC, pushOnceKeys, pushToUser, taskEventPush, taskPage, type AssigneeEvent } from "./webpush.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const oneLine = (s: string) => String(s).replace(/[\r\n]+/g, " ").slice(0, 140);
@@ -152,9 +152,9 @@ export async function sendTaskNotice(supa: Supa, env: NoticeEnv, a: { actorId: s
   recips = told.recipients;
 
   const title = oneLine(t.title || "a task");
-  const path = `/?task=${encodeURIComponent(taskId)}`;
+  const commentId = eventKey?.startsWith("c:") ? eventKey.slice(2) : null, path = taskPage(taskId, commentId);
   const link = env.appUrl ? `${env.appUrl}${path}` : "";
-  const push = env.senders && eventKey ? taskEventPush(ev, actorName, t.title || "", taskId, eventKey.startsWith("c:") ? eventKey.slice(2) : null) : null;
+  const push = env.senders && eventKey ? taskEventPush(ev, actorName, t.title || "", taskId, commentId) : null;
   const mail = env.resendKey ? eventEmail(ev, actorName, t.title || "", link) : null;
   const line = noticeLine(ev, actorName);
   // without the queue (0048 not run): the old guard — once per recipient per event, at most once a minute per task and kind

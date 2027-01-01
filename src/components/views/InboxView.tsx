@@ -302,6 +302,8 @@ export interface InboxViewProps {
   activity: Activity[];
   tasks: Task[];
   onOpen: (id: string) => void;
+  /** something said on a task: opens it there. `comment`: its id, or the time of it (lib/atComment). Omitted: just the task */
+  onOpenComment?: (taskId: string, comment: string) => void;
   onArchive: (id: string) => void;
   /** Archive the given items — "Archive all" passes exactly what the inbox is
       currently showing (minus snoozed items); archiving a bundle passes its items. */
@@ -369,7 +371,7 @@ export interface InboxViewProps {
 }
 
 export function InboxView({
-  activity, tasks, onOpen, onArchive, onClearAll,
+  activity, tasks, onOpen, onOpenComment, onArchive, onClearAll,
   currentUserId, members, onReply, canComment, onAcceptToday, onSchedule, onComplete, readOnly, archived, onUnarchive,
   loading, loadError, onRetry, onNewCount, onOpenIntegration, approvals, onOpenDoc, onOpenUpdate, onOpenMeeting, onOpenReport,
   snoozes: snoozesProp, onSnooze, onUnsnooze, notifyPrefs, onOpenNotificationSettings, onOpenEmailSettings,
@@ -672,8 +674,11 @@ export function InboxView({
       return;
     }
     if (!a.taskId || !taskById.has(a.taskId)) return;
+    // several at once: from the first one that's new, down
+    const said = [...row.items].reverse().find((x) => unread.has(x.id)) ?? a;
     forget(row.items);
-    onOpen(a.taskId);
+    if (onOpenComment && (said.kind === "comment" || said.kind === "mention")) onOpenComment(a.taskId, said.meta?.commentId ?? said.createdAt);
+    else onOpen(a.taskId);
   };
   const noteArchived = (items: Activity[]) => {
     if (archived || !items.length) return;

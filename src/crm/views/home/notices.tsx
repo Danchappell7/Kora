@@ -114,12 +114,7 @@ export function useNotices(/** further back too */ older = false) {
     const to = placeOf(n);
     if (!to) return;
     const u = new URL(to, window.location.origin), route = parseCrmPath(u.pathname, u.search);
-    go(route);
-    // the router's addresses have no #: put it back, for the one comment it points at (unless something on the page kept them there)
-    if (u.hash && window.location.pathname === new URL(crmPath(route), window.location.origin).pathname) {
-      window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
-      window.dispatchEvent(new Event("hashchange"));
-    }
+    go(route, { hash: u.hash });
     if (new URL(n.link, window.location.origin).searchParams.get("celebrate") === "1") party.current();
   }, [read]);
   const gone = useSyncExternalStore(watchAway, () => away, () => away);

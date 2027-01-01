@@ -15,7 +15,7 @@ export function openNotice(path: string, places: Places): void {
     if (!mayLeave()) return;   // something unsaved: it has asked them, and they stay
     places.choose(ws);
   }
-  go(parseCrmPath(url.pathname, url.search));
+  go(parseCrmPath(url.pathname, url.search), { hash: url.hash });
 }
 
 export function onNotificationClick(open: (path: string) => void): () => void {

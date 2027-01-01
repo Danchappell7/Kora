@@ -39,6 +39,16 @@ describe("bundles", () => {
     expect(c.email?.html).not.toContain("href=");   // no APP_URL, no link
   });
 
+  it("opens at a comment: the first that mentions them, else the first of them all; one with no address of its own opens the task, as before", () => {
+    const at = (kind: string, n: string, id: string) => ({ ...row(kind, "Sana Rao", n), payload: { v: 1, line: "x", url: `/?task=${T}&comment=${id}` } });
+    const url = (...rows: ComposeRow[]) => composeBundle(rows, "https://www.kanbo.co.uk").push?.url;
+    expect(url(at("comment", "2", "c-2"), at("comment", "1", "c-1"))).toBe(`/?task=${T}&comment=c-1`);
+    expect(url(at("comment", "1", "c-1"), at("mention", "2", "c-2"), at("mention", "3", "c-3"))).toBe(`/?task=${T}&comment=c-2`);
+    expect(url(row("comment", "Sana Rao", "1"), at("comment", "2", "c-2"))).toBe(`/?task=${T}`);
+    expect(url(row("assigned", "Sana Rao", "1"), row("kudos", "Theo", "2"))).toBe(`/?task=${T}`);
+    expect(composeBundle([at("comment", "1", "c-1"), at("comment", "2", "c-2")], "https://www.kanbo.co.uk").email?.html).toContain(`/?task=${T}&amp;comment=c-1"`);
+  });
+
   it("escapes names and titles", () => {
     const c = composeBundle([row("comment", "<img src=x>", "1", "<script>"), row("comment", "Ann Lee", "2", "<script>")], "https://x.test");
     expect(c.email?.html).not.toMatch(/<script>|<img/);
@@ -115,6 +125,9 @@ describe("the daily digest", () => {
     expect(m.html).toContain("Overdue");
     expect(m.html).toContain("https://www.kanbo.co.uk/inbox");
     expect(m.text).toContain("one email a day at 08:00");
+    // (each task opens at the first thing said to them there: an Inbox item has the time of it, and the app finds it by that)
+    expect(m.html).toContain(`/?task=deck&amp;comment=${encodeURIComponent("2026-10-09T01:00:00Z")}"`);
+    expect(digestEmail(digestThreads([item("1", "assigned", "deck", "Maya Lin", "1")]), [], "2026-10-09", "https://www.kanbo.co.uk")!.html).toContain('/?task=deck"');
   });
 
   it("leaves out snoozed threads, tasks they can't see and kinds whose email is off", () => {

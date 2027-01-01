@@ -18,6 +18,7 @@ import {
 } from "./primitives";
 import { Popover } from "./primitives/Popover";
 import { useFocusTrap, isEditableTarget } from "../hooks/useFocusTrap";
+import { commentFor, stayAt } from "../lib/atComment";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useGrow } from "../hooks/useGrow";
 import { TagPicker } from "./TagPicker";
@@ -72,6 +73,8 @@ const RECUR_LABEL: Record<Recurrence, string> = { none: "Doesn't repeat", daily:
 const CONFLICT_MSG = "Someone else changed this while you were editing. Overwrite with your version?";
 // signed download links last an hour; refresh well before they lapse
 const FILES_REFRESH_MS = 45 * 60 * 1000;
+// how long the comment it was opened for stays marked
+const MARKED_MS = 3000;
 const NEW_SECTION = "__new-section";
 
 const fmtBytes = (n: number): string => {
@@ -317,7 +320,9 @@ button.ktd-row-title:focus-visible::after { outline: 2px solid var(--accent); ou
 
 /* activity */
 .ktd-tl { display: grid; gap: 14px; margin-top: 8px; }
-.ktd-c { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 10px; }
+.ktd-c { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 10px; border-radius: 2px; transition: background-color 400ms var(--ease), box-shadow 400ms var(--ease); }
+/* the one it was opened for, for a moment (the same colour a little way round it: nothing moves) */
+.ktd-c[data-marked] { background-color: var(--accent-dim); box-shadow: 0 0 0 6px var(--accent-dim); }
 .ktd-c[data-depth="1"] { margin-left: 12px; padding-left: 22px; border-left: 2px solid var(--hairline); grid-template-columns: 20px minmax(0, 1fr); }
 .ktd-c-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; font: 500 13px/20px ${UI}; color: var(--ink); }
 .ktd-c-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -850,6 +855,11 @@ export interface TaskDetailProps {
   onCreateSection?: (projectId: string, name: string) => string | void | undefined;
   onCreateTag: (label: string, color: string) => void;
   onDeleteTag: (id: string) => void;
+  /** opened for one comment (a notice, the Inbox, an email's link, a search): its id, or the time it was written (lib/atComment). The panel goes to
+   *  it and marks it for a moment; one that's gone, and it's the task and nothing else. Another `n`: asked for again */
+  atComment?: { comment: string; n: number } | null;
+  /** …found: its id */
+  onAtComment?: (id: string) => void;
   onAddComment: (taskId: string, body: string, mentions?: string[], parentId?: string) => Promise<Comment | null>;
   onConvertComment?: (body: string, projectId: string) => void;
   onFocus: (id: string) => void;
@@ -971,7 +981,7 @@ export function TaskDetail(props: TaskDetailProps) {
   );
 }
 
-function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, taskId, tasks, tags, activity, members, currentUserId, onClose, onToggle, onPatch, onDelete, onDuplicate, onArchive, onUnarchive, onAddDependency, onRemoveDependency, onToggleSubtask, onAddSubtask, onCreateTag, onDeleteTag, onAddComment, onFocus, onStartFocus, onOpenTask, onOpenProject, projects = [], onToggleFollow, onToggleTaskReaction, onToggleCollaborator, customFields = [], onCreateCustomField, onDeleteCustomField, sections = [], onCreateSection, onConvertComment, readOnly = false, canComment = true, canAttach: canAttachProp, people: canSee, reviewers, canMoveTo, audienceNote, notionClosed = false, moderates = false, ai, onApprovalsChange, onSaveAsTemplate, goalRow, crm, onOpenEmailSettings }: TaskDetailProps & {
+function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, taskId, tasks, tags, activity, members, currentUserId, onClose, onToggle, onPatch, onDelete, onDuplicate, onArchive, onUnarchive, onAddDependency, onRemoveDependency, onToggleSubtask, onAddSubtask, onCreateTag, onDeleteTag, atComment, onAtComment, onAddComment, onFocus, onStartFocus, onOpenTask, onOpenProject, projects = [], onToggleFollow, onToggleTaskReaction, onToggleCollaborator, customFields = [], onCreateCustomField, onDeleteCustomField, sections = [], onCreateSection, onConvertComment, readOnly = false, canComment = true, canAttach: canAttachProp, people: canSee, reviewers, canMoveTo, audienceNote, notionClosed = false, moderates = false, ai, onApprovalsChange, onSaveAsTemplate, goalRow, crm, onOpenEmailSettings }: TaskDetailProps & {
   task: Task;
   panelRef: RefObject<HTMLDivElement>;
   liveTasksRef: MutableRefObject<Task[]>;
@@ -1181,6 +1191,25 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
   // a long title is shown whole, never clipped; the comment box grows to about seven lines
   useGrow(titleRef, titleBuf);
   useGrow(commentRef, comment, 150);
+
+  // opened for one comment. It may not be here yet: the thread is still being read, or the panel was open already, on a phone that slept as it came
+  const found = useRef(0), openedFor = useRef(atComment?.n);
+  const [marked, setMarked] = useState<string | null>(null);
+  const keepAt = useRef<() => void>(() => {});
+  useEffect(() => { if (atComment && atComment.n !== openedFor.current) setAsked((n) => n + 1); }, [atComment?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!atComment || found.current === atComment.n) return;
+    const c = commentFor(thread, atComment.comment), row = c && Array.from(panelRef.current?.querySelectorAll<HTMLElement>("[data-comment]") ?? []).find((el) => el.dataset.comment === c.id);
+    const body = row?.closest<HTMLElement>(".ktd-body");
+    if (!c || !row || !body) return;
+    found.current = atComment.n;
+    keepAt.current(); keepAt.current = stayAt(row, body);
+    setMarked(c.id); onAtComment?.(c.id);
+    // (a screen reader begins there too; somebody who's writing, or in the list beside it, stays where they are)
+    if (!docked && !isEditableTarget(document.activeElement)) row.focus({ preventScroll: true });
+  }, [thread, atComment]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!marked) return; const t = window.setTimeout(() => setMarked(null), MARKED_MS); return () => window.clearTimeout(t); }, [marked, atComment?.n]);
+  useEffect(() => () => keepAt.current(), []);
 
   /* ---------- saving the title / description ---------- */
   const serverTask = () => liveTasksRef.current.find((t) => t.id === task.id);
@@ -2376,7 +2405,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
                 // (an iPhone's screen reader isn't given the words beside a name: that one waits is part of the name for it)
                 const reacts = Object.entries(c.reactions || {}).filter(([, u]) => u?.length);
                 return (
-                  <div key={item.id} className="ktd-c" data-depth={item.depth}>
+                  <div key={item.id} className="ktd-c" data-depth={item.depth} data-comment={c.id} data-marked={marked === c.id || undefined} tabIndex={-1} data-focus-ring="none">
                     <PersonFace id={c.authorId} name={c.authorName || "You"} size={item.depth ? 20 : 24} />
                     <div style={{ minWidth: 0 }}>
                       <div className="ktd-c-head"><b>{c.authorName || "You"}{c.waiting && <span className="sr-only">. {c.refused ? "Couldn't be sent" : "Not sent yet"}</span>}</b>{emailShown && viaEmail.has(c.id) && <span className="ktem-via"><span aria-hidden="true">·</span> via email</span>}{c.waiting ? <span className="ktd-wait" aria-hidden="true" title={noMouse() ? undefined : c.refused ? "Kanbo's server turned it down. It's kept on this device until you delete it" : "It's sent as soon as there's a connection"}><span aria-hidden="true">·</span> {c.refused ? "Couldn't be sent" : "Not sent yet"}</span> : stamp(c.createdAt)}</div>

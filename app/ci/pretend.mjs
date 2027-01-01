@@ -73,11 +73,24 @@ function device(q, at, body, answer) {
   if (at.endsWith("/reply")) (tables.comments ??= []).push({ id: randomUUID(), task_id: task.id, user_id: ada.id, author_name: "Ada Park", body: body?.body, mentions: [], created_at: new Date().toISOString() });
   answer(at.endsWith("/reply") ? 201 : 200, { id: task.id, title: task.title, date: task.due_date ?? null, time: null });
 }
-/** A notice for Ada's phone, with everything Kanbo's server sends (phonepush.ts). `buttons`: due, talk or given. */
+/** Leo has gone on and on about a task: the comment that a notice is about has others above it and below. */
+function longTalk(task) {
+  const all = (tables.comments ??= []), one = all.find((c) => c.task_id === task.id && c.body === "This is the one");
+  if (one) return one;
+  for (let i = 1; i <= 16; i++) all.push({ id: randomUUID(), task_id: task.id, user_id: leo.id, author_name: leo.name, body: i === 9 ? "This is the one" : `Another thought, number ${i}: the letters could be a little larger, and the lamp above them warmer.`, mentions: [], created_at: new Date(Date.now() + i * 1000).toISOString() });
+  return all.at(-8);
+}
+/** A task a teammate has just given her. Nothing tells the page (there's no live line here), so it's seen once the page is read again. */
+function given(title) { const like = tables.tasks?.[0]; if (!like) return; tables.tasks.push({ ...like, id: randomUUID(), title, description: null, status: "todo", completed_at: null, due_date: null, due_time: null, created_at: new Date().toISOString() }); say(`a task from Leo: "${title}"`); }
+/** A notice for Ada's phone, with everything Kanbo's server sends (phonepush.ts). `buttons`: due, talk or given; or "comment", about one of many. */
 function noticeFor(buttons, title) {
+  if (buttons === "comment") {
+    const task = tables.tasks?.find((t) => t.title === title) ?? tables.tasks?.[0], one = task && longTalk(task);
+    if (one) return { title: "Leo Grant commented", body: task.title, url: `/?task=${task.id}&comment=${one.id}`, user: ada.id, kind: "comment", task: task.id, tag: `task-${task.id}`, count: "4", channel: "tasks", buttons: "talk", comment: one.id };
+  }
   const task = tables.tasks?.find((t) => t.title === title) ?? tables.tasks?.at(-1) ?? { id: randomUUID(), title: "Order more chairs" };
   const words = buttons === "due" ? [task.title, "Due now"] : buttons === "talk" ? ["Leo Grant mentioned you", task.title] : ["Leo Grant assigned you a task", task.title];
-  return { title: words[0], body: words[1], url: `/?task=${task.id}`, user: ada.id, kind: buttons === "due" ? "due" : buttons === "talk" ? "mention" : "assigned", task: task.id, tag: `${buttons}:${task.id}`, count: "3", channel: buttons === "due" ? "today" : buttons === "talk" ? "people" : "tasks", buttons, ...(buttons === "talk" ? { comment: tables.comments?.at(0)?.id } : {}) };
+  return { title: words[0], body: words[1], url: `/?task=${task.id}${buttons === "talk" && tables.comments?.[0] ? `&comment=${tables.comments[0].id}` : ""}`, user: ada.id, kind: buttons === "due" ? "due" : buttons === "talk" ? "mention" : "assigned", task: task.id, tag: `${buttons}:${task.id}`, count: "3", channel: buttons === "due" ? "today" : buttons === "talk" ? "people" : "tasks", buttons, ...(buttons === "talk" ? { comment: tables.comments?.at(0)?.id } : {}) };
 }
 
 // (as at Supabase: the one before still works until its successor has been used, or an app closed halfway would be signed out)
@@ -212,6 +225,7 @@ const server = createServer(async (q, r) => {
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself
   if (at === "/notice") return answer(200, noticeFor(url.searchParams.get("buttons") ?? "due", url.searchParams.get("title")));
+  if (at === "/given") { given(url.searchParams.get("title") ?? "Ring the electrician"); return answer(200, {}); }
   if (at === "/said") { say(raw); return answer(200, {}); }
   answer(404, { message: "nothing here" });
 });
@@ -223,11 +237,12 @@ if (away) setInterval(() => {
   gone = !gone; say(gone ? `nobody answers from here on (sign-ins renewed so far: ${renewed})` : "it answers again");
   if (gone) { server.close(); server.closeAllConnections(); } else server.listen(+port);
 }, 200);
-// the iPhone's test asks for a notice with a file, "due|Order the new sign", and Apple's own tool brings it to that phone
+// the iPhone's test asks for a notice with a file, "due|Order the new sign", and Apple's own tool brings it to that phone ("new|…": a task from Leo, without a notice)
 const wanted = away && process.env.IPHONE ? new URL("notice", `file://${away}`) : null;
 if (wanted) setInterval(() => {
   if (!existsSync(wanted)) return;
   const [kind, about] = readFileSync(wanted, "utf8").split("|"); rmSync(wanted, { force: true }); if (!about) return;
+  if (kind === "new") return given(about.trim());
   const { title, body, count, buttons, tag, channel: _, ...rest } = noticeFor(kind, about.trim());
   execFile("xcrun", ["simctl", "push", process.env.IPHONE, "uk.co.kanbo.app", "-"], (no) => say(no ? `THE NOTICE COULDN'T BE BROUGHT: ${no.message.slice(0, 200)}` : `a notice came in: ${title}`))
     .stdin.end(JSON.stringify({ aps: { alert: { title, body }, badge: +count, sound: "default", "thread-id": tag, category: buttons }, ...rest }));

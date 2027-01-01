@@ -53,6 +53,34 @@ describe("Kanbo can't be reached", () => {
     expect(screen.queryByText(/doesn't exist any more/)).toBeNull();
   });
 
+  it("…and a link to a comment on it is still a link to that comment once the answer is there", async () => {
+    let answer = (_: Bootstrap) => {};
+    answers((how) => { how!.meanwhile!(copy(task.id)); return new Promise((r) => { answer = r; }); });
+    open(`/my-tasks?task=${task.id}&comment=c-9`);
+    await main(); await screen.findByText(/isn't on this device yet/);
+    await act(async () => { answer(full); });
+    await waitFor(() => expect(window.location.search).toBe(`?task=${task.id}&comment=c-9`));
+  });
+
+  it("in the app, a page pulled down asks once more after whatever was being asked, and says how it went", async () => {
+    const w = window as { Capacitor?: unknown }; w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    localStorage.setItem("kanbo-photo-later:m-self", String(Date.now()));   // (else "Add your photo" lies over the page, and it isn't pulled)
+    const finger = (type: string, y: number) => { const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: type === "touchend" ? [] : [{ identifier: 1, clientX: 150, clientY: y }] }); act(() => { document.querySelector("#main h1")!.dispatchEvent(e); }); };
+    const pull = () => { finger("touchstart", 120); finger("touchmove", 300); finger("touchend", 0); };
+    try {
+      let how: () => Promise<Bootstrap> = async () => full; const asked = answers(() => how());
+      let changed = () => {}; vi.mocked(store.subscribeToChanges).mockImplementation((fn) => { changed = () => fn({ kind: "resync" } as never); return () => {}; });
+      open("/my-tasks"); await main(); await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+      let first = (_: Bootstrap) => {}; how = () => new Promise((r) => { first = r; });
+      await act(async () => { changed(); }); expect(asked).toHaveBeenCalledTimes(2);
+      how = async () => full; pull(); expect(asked).toHaveBeenCalledTimes(2);
+      await act(async () => { first(full); }); await waitFor(() => expect(asked).toHaveBeenCalledTimes(3));
+      expect(await screen.findByText("Updated just now", undefined, { timeout: 3000 })).toBeInTheDocument();
+      how = async () => copy(); pull();                                  // (only what this phone has: that's no answer)
+      expect(await screen.findByText("Can’t reach Kanbo just now. Try again in a moment.", undefined, { timeout: 3000 })).toBeInTheDocument(); expect(screen.queryByText("Updated just now")).toBeNull();
+    } finally { delete w.Capacitor; }
+  }, 20_000);
+
   it("a task that isn't in the answer either is gone", async () => {
     answers(async () => ({ ...copy(task.id), copy: undefined }));
     open(`/my-tasks?task=${task.id}`);

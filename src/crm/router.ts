@@ -158,14 +158,14 @@ export function guardNavigation(g: Guard): () => void { guards.add(g); return ()
 /** Ask the same of leaving the CRM altogether (Back to Kanbo). The guard hears null for where to. */
 export function mayLeave(): boolean { for (const g of guards) if (!g(null)) return false; return true; }
 
-/** Go to a page of the CRM. Going where you already are does nothing to Back. */
-export function go(r: CrmRoute, opts: { replace?: boolean } = {}): void {
+/** Go to a page of the CRM. Going where you already are does nothing to Back. `hash`: with the # of the address it's from (one comment on a record). */
+export function go(r: CrmRoute, opts: { replace?: boolean; hash?: string } = {}): void {
   if (afterStep(() => go(r, opts))) return;
   const to = crmPath(r);
   if (!opts.replace) for (const g of guards) if (!g(r)) return;
-  const here = window.location.pathname + window.location.search;
-  if (opts.replace || to === here) window.history.replaceState(window.history.state, "", to);
-  else window.history[overPage() ? "replaceState" : "pushState"]({}, "", to);   // (on a phone, from something open over the page: Back returns to the page)
+  const here = window.location.pathname + window.location.search, whole = to + (opts.hash ?? "");
+  if (opts.replace || to === here) window.history.replaceState(window.history.state, "", whole);
+  else window.history[overPage() ? "replaceState" : "pushState"]({}, "", whole);   // (on a phone, from something open over the page: Back returns to the page)
   moved();
   window.dispatchEvent(new Event(NAV_EVENT));
 }
