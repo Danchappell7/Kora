@@ -47,7 +47,7 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     // (sue's account is suspended below, in her test; lee has left the workspace, and his phone is still signed in)
     await sql("delete from public.workspace_members where workspace_id = $1 and user_id = $2", ws, who.lee);
     const base = userDb(pg);
-    d = { db: base, service: base.service, appUrl: "https://www.kanbo.test", apiBase: "https://api.test/v1", rate: { max: 100_000 }, tell, remind: async () => true, log: vi.fn() };
+    d = { db: base, service: base.service, appUrl: "https://www.kanbo.test", apiBase: "https://api.test/v1", rate: { max: 100_000 }, tell, decided: () => {}, remind: async () => true, log: vi.fn() };
   }, 120_000);
   beforeEach(async () => { vi.clearAllMocks(); await sql("delete from public.tasks"); await sql("delete from public.projects"); await sql("delete from public.rate_limits"); });
   afterAll(async () => { await pg?.close(); });

@@ -65,6 +65,11 @@ export interface PushMessage {
   comment?: string;
   /** which buttons it has: a task that's due; something said to them; a task they were given */
   buttons?: "due" | "talk" | "given";
+  // (these two go only to an app that has buttons for them: presses, below)
+  /** they're asked to approve this, as it was when this was written (approvalAsked.ts) */
+  approval?: { id: string; asked: string };
+  /** somebody's comment in the CRM, which can be answered */
+  crm?: string;
 }
 
 export interface SendResult {
@@ -518,6 +523,16 @@ async function phonesOf(db: Db, userId: string, device?: string): Promise<Read<P
   console.warn("[webpush] couldn't read phones:", String(error?.message ?? error));
   return { rows: [], failed: true };
 }
+/** Which of them have the app that knows "Approve", "Add to Today" and a reply in the CRM: it says so behind its version ("1.1+press",
+ *  src/lib/phoneNotices.ts). Asked only for a notice that could have one of those; any other app, and one that can't be asked about, gets what it always got. */
+async function presses(db: Db, userId: string, m: PushMessage, rows: PhoneRow[]): Promise<PhoneRow[]> {
+  if (!rows.length || !(m.approval || m.crm || m.buttons === "given")) return rows;
+  try {
+    const { data } = await db.from("app_devices").select("id,app_version").eq("user_id", userId);
+    const know = new Set(((data ?? []) as { id: string; app_version: string | null }[]).filter((r) => /\+press(?![\w-])/.test(r.app_version ?? "")).map((r) => r.id));
+    return rows.map((r) => (know.has(r.id) ? { ...r, press: true } : r));
+  } catch { return rows; }
+}
 /**
  * Push `message` to every browser and phone `userId` has switched on (or
  * just the one with `endpoint` or `device`), noting the ones that worked and
@@ -549,6 +564,7 @@ export async function pushToUser(
     try { go = await opts.allow(); } catch { go = false; }
     if (!go) return { ...out, skipped: true };
   }
+  const known = await presses(db, userId, message, phones);
   const nowIso = new Date(opts.now ?? Date.now()).toISOString();
   const toPhone = async (p: PhoneRow) => {
     const r = await sendToPhone(p, userId, message, senders, opts);
@@ -561,7 +577,7 @@ export async function pushToUser(
     // the row stays: it holds the phone's key. The app gives its address again when it's next opened
     await note({ handle: null, handle_kind: null });
   };
-  await Promise.all([...phones.map(toPhone), ...subs.map(async (s) => {
+  await Promise.all([...known.map(toPhone), ...subs.map(async (s) => {
     if (!vapid) return;
     const r = await sendWebPush(s, message, vapid, opts);
     if (r.ok) {

@@ -22,9 +22,15 @@
 //   POST   /task/<id>/move               { date }   its time of day stays
 //   POST   /task/<id>/again              "In 1 Hour"
 //   POST   /task/<id>/reply              { body, to? }
+//   POST   /task/<id>/today              { date, timezone? }   "Add to Today", on the day it was pressed
+//   POST   /approval/<id>/approve        { asked }   only while it's still what the notice was about
+//   POST   /crm/<id>/reply               { body }   an answer to that comment in the CRM
+//                                        (these three: devicePress.ts. A phone is sent notices with such a
+//                                        button once its app knows them: phonepush.ts)
 //   DELETE /me                           signed out here (when there was no connection to say so)
 //
-// That's all this key can do. It can't read comments, people, files or the CRM,
+// That's all this key can do. It can't read comments, people, files or the CRM
+// (an answer goes to a comment that the phone names, and nothing of it comes back),
 // can't delete anything, and can't change a setting: each of these opens only
 // the API routes it names, whatever is asked. And each goes through the API's own
 // pipeline as the person, so row-level security, limits and kept answers are the
@@ -39,7 +45,9 @@ import type { Route, RouteContext } from "./api/router.ts";
 import type { ApiPrincipal, Tx, UserDb } from "./api/types.ts";
 import { API_LIMITS, isUuid } from "./api/validate.ts";
 import { PLACE_ROUTE, PLACES_ROUTE, type Place } from "./devicePlaces.ts";
+import { type Answerable, APPROVE_ROUTE, CRM_COMMENT_ROUTE, TODAY_ROUTE } from "./devicePress.ts";
 import { MCP_ROUTES, toolEnv } from "./mcp/handler.ts";
+import { readMentions } from "./mcp/names.ts";
 import { rateHit } from "./mcp/oauth.ts";
 import { label, pathId, readSentence, zoneOf, type ApiAnswer, type ToolEnv } from "./mcp/tools.ts";
 import { addDays, isTimeZone } from "./notifyTiming.ts";
@@ -56,6 +64,8 @@ export interface DeviceDeps {
   rate?: { windowSec?: number; max?: number };
   /** tell whoever it concerns (taskNotices.ts). The answer to the phone doesn't wait for it */
   tell(userId: string, ev: TaskEvent, taskId: string): void;
+  /** they've approved it: tell whoever asked (approvalSend.ts). The answer doesn't wait for this either */
+  decided(userId: string, approvalId: string): void;
   /** "In 1 Hour" (dueAt.ts). False: it couldn't be kept */
   remind(userId: string, task: { id: string; title: string | null; workspaceId: string | null }, now: Date): Promise<boolean>;
 }
@@ -79,6 +89,9 @@ const OPEN = {
   change: only(["PATCH", "/tasks/:id"]),
   again: only(["GET", "/tasks/:id"]),
   reply: only(["POST", "/tasks/:id/comments/tool"]),
+  plan: [TODAY_ROUTE],
+  approve: [APPROVE_ROUTE],
+  crm: [CRM_COMMENT_ROUTE, ...only(["POST", "/crm/records/:id/comments"])],
 };
 
 /** A refusal, in words for the phone's person. */
@@ -99,6 +112,19 @@ function got<T = Record<string, unknown>>(a: ApiAnswer, adding = false): T {
   if (e?.code === "idempotency_in_progress") throw new No(409, "busy", "Still on it. Try again in a moment.");
   if (a.status >= 500 || a.status === 409 || a.status === 401) throw AWAY();
   throw new No(422, "refused", adding ? "Kanbo couldn't add that task." : "Kanbo couldn't take that. Open Kanbo to try again.");
+}
+
+/** The same for what devicePress.ts answers: its refusals are sentences already. */
+function pressed<T = Record<string, unknown>>(a: ApiAnswer): T {
+  const e = (a.body as { error?: { message?: string; details?: { told?: boolean } } } | null)?.error;
+  if (a.status >= 400 && e?.details?.told) throw new No(a.status, a.status === 404 ? "gone" : a.status === 403 ? "not_allowed" : "refused", e.message ?? "");
+  return got<T>(a);
+}
+/** And for a comment in the CRM, where "that task" would be wrong. */
+function said<T = Record<string, unknown>>(a: ApiAnswer): T {
+  if (a.status === 404 || a.status === 422) throw new No(404, "gone", "That comment isn't there any more.");
+  if (a.status === 403) throw new No(403, "not_allowed", "You can't comment there.");
+  return got<T>(a);
 }
 
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -284,7 +310,26 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
       const routes = OPEN.add.map((r) => (r.method === "POST" ? { ...r, handler: (c: RouteContext) => createTaskWith(c, { id: wish }) } : r));
       return say(201, await add(env(routes), d, body, wish));
     }
-    const m = /^\/task\/([^/]+)\/(done|reopen|move|again|reply)$/.exec(path);
+    const other = /^\/(approval|crm)\/([^/]+)\/(approve|reply)$/.exec(path);
+    if (other && (other[1] === "crm") === (other[3] === "reply") && isUuid(other[2])) {
+      const id = other[2].toLowerCase(), k = once();
+      if (other[1] === "approval") {
+        await reach();
+        pressed(await env(OPEN.approve).api("POST", `/approvals/${id}/approve`, { body: { asked: body.asked }, idempotencyKey: k }));
+        // (told again when it's asked again: whoever asked hears of each decision once, approvalSend.ts)
+        d.decided(principal.userId, id);
+        return say(200, { id });
+      }
+      const words = text(body.body, API_LIMITS.comment), a = env(OPEN.crm);
+      if (!words) throw new No(422, "empty", "Write something first.");
+      await reach();
+      const about = said<Answerable>(await a.api("GET", `/crm/comments/${id}`));
+      const named = readMentions(words, about.people).people.map((p) => p.id).slice(0, 50);
+      // (never said anywhere else when that comment has gone: it may have been about something fewer people see. The database tells who it concerns)
+      const c = said<{ id: string }>(await a.api("POST", `/crm/records/${about.recordId}/comments`, { body: { text: words, replyTo: id, ...(named.length ? { mentions: named } : {}) }, idempotencyKey: k }));
+      return say(201, { id: c.id });
+    }
+    const m = /^\/task\/([^/]+)\/(done|reopen|move|again|reply|today)$/.exec(path);
     if (!m || !isUuid(m[1])) throw new No(404, "not_found", "There's nothing here.");
     const id = m[1].toLowerCase();
     switch (m[2]) {
@@ -299,6 +344,12 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
         const date = day(body.date);
         if (!date) throw new No(400, "bad_request", "Kanbo couldn't read that date.");
         return say(200, short(got<Made>(await env(OPEN.change).api("PATCH", `/tasks/${id}`, { body: { dueDate: date } }))));
+      }
+      case "today": {
+        const date = day(body.date), k = once();
+        if (!date) throw new No(400, "bad_request", "Kanbo couldn't read that date.");
+        const t = pressed<{ title: string }>(await env(OPEN.plan).api("POST", `/tasks/${id}/today`, { body: { date, timezone: body.timezone }, idempotencyKey: k }));
+        return say(200, { id, title: label(t.title), date });
       }
       case "again": {
         const t = got<Made>(await env(OPEN.again).api("GET", `/tasks/${id}`));

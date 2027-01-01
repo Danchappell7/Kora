@@ -23,6 +23,12 @@ Android's is made smaller by R8, which can break what's called by name, so it's 
 reason for, `ci/upload.test.ts` fails and says which. When something new is collected, the app's file, the form in App Store Connect and the one in
 Play Console change together.
 
+## Buttons on notices
+
+Kanbo's server sends a button only to an app that knows it. The app says so behind its version when it registers (`1.1+press`, `src/lib/phoneNotices.ts`);
+`webpush.ts` reads that, and an app that doesn't say it gets the buttons there always were. A later button needs a word of its own there
+(`1.2+press+snooze`): an app that's out already never learns a new one.
+
 ## When the company accounts exist
 
 None of this is switched on. Nothing here is a secret except where it says so.

@@ -105,7 +105,9 @@ export function composeCrm(notices: readonly CrmNotice[], appUrl: string): Compo
     });
     // (what's under it is often somebody's comment, or a customer's words: a phone gets the title only; and a workflow's
     // title can have a customer's words in it too)
-    return { push: { title: oneLine(title, 120), body: oneLine(body, 160), phoneBody: "Open the CRM to see it.", ...(n.kind === "workflow" ? { phoneTitle: "Something new in your CRM" } : {}), url, tag: `crm-${n.id}` }, email: { subject: oneLine(title, 180), html: mail.html, text: mail.text } };
+    // (and the comment it's about, for the app's "Reply". The link of a mention or a reply ends in it: crm_trg_comment_told)
+    const said = n.title !== null && (n.kind === "mention" || n.kind === "reply") ? /#([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.exec(n.link)?.[1].toLowerCase() : undefined;
+    return { push: { title: oneLine(title, 120), body: oneLine(body, 160), phoneBody: "Open the CRM to see it.", ...(n.kind === "workflow" ? { phoneTitle: "Something new in your CRM" } : {}), url, tag: `crm-${n.id}`, ...(said ? { crm: said } : {}) }, email: { subject: oneLine(title, 180), html: mail.html, text: mail.text } };
   }
   const heading = `${notices.length} things in your CRM`, url = withWorkspace(ALL, n.workspaceId);
   const mail = renderEmail({

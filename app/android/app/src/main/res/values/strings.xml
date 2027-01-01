@@ -24,6 +24,9 @@
     <string name="notices_hour">In 1 Hour</string>
     <string name="notices_move">Move to Tomorrow</string>
     <string name="notices_reply">Reply</string>
+    <string name="notices_add_today">Add to Today</string>
+    <string name="notices_approve">Approve</string>
+    <string name="notices_locked">Open Kanbo to approve this.</string>
     <string name="notices_write">Write a reply</string>
     <string name="notices_sending">Your reply is on its way.</string>
     <string name="notices_no">That didn’t work. Open Kanbo to try again.</string>

@@ -41,7 +41,7 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     }
     project = (await sql("insert into public.projects (workspace_id, user_id, name, owner_id) values ($1, $2, 'Shop refit', $2) returning id::text as id", ws, who.ada))[0].id;
     const base = userDb(pg);
-    d = { db: base, service: base.service, appUrl: APP, apiBase: "https://api.test/v1", rate: { max: 100_000 }, tell, remind, log };
+    d = { db: base, service: base.service, appUrl: APP, apiBase: "https://api.test/v1", rate: { max: 100_000 }, tell, decided: vi.fn(), remind, log };
   }, 120_000);
   beforeEach(async () => {
     vi.clearAllMocks(); remind.mockResolvedValue(true);
