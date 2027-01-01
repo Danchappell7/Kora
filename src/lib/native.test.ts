@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { __resetNativeForTests, APP_FRONT, appleSheet, arrive, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, shareLink, signInWindow, SITE, siteOrigin, startNative } from "./native";
+import { __resetNativeForTests, APP_FRONT, appleSheet, arrive, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, shareLink, signInWindow, SITE, siteOrigin, startNative, setVibrates } from "./native";
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
 const g = globalThis as { Capacitor?: unknown };
@@ -304,6 +304,8 @@ describe("in the app", () => {
       inApp(); startNative();
       navigator.vibrate(8); navigator.vibrate(20); navigator.vibrate([10, 40, 10]); navigator.vibrate(0);
       expect(calls.filter((c) => c[0] === "Haptics").map((c) => [c[1], c[2].style ?? c[2].type])).toEqual([["impact", "LIGHT"], ["impact", "MEDIUM"], ["notification", "SUCCESS"]]);
+      calls = []; setVibrates(false); navigator.vibrate(8); navigator.vibrate([10, 40, 10]); expect(calls.filter((c) => c[0] === "Haptics")).toEqual([]);   // turned off in Settings
+      setVibrates(true); navigator.vibrate(8); expect(calls.filter((c) => c[0] === "Haptics")).toHaveLength(1);
     });
     it("an app without one of these still starts", async () => {
       inApp("ios", () => { throw new Error("not implemented"); }); (g.Capacitor as { addListener?: unknown }).addListener = () => { throw new Error("no"); };

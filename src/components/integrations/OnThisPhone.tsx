@@ -2,14 +2,15 @@
    SettingsModal.) What Android lets an app offer has a button: KanboPlugin.java asks the phone, and the phone asks the person. The rest
    says where it is. An iPhone lets no app offer any of it. */
 import { useEffect, useState } from "react";
-import { Button, Icon, Pill } from "../primitives";
-import { phone, platform } from "../../lib/native";
+import { Button, Icon, Pill, Toggle } from "../primitives";
+import { phone, platform, setVibrates, vibrates } from "../../lib/native";
 import { SetGroup, SetIntro, SetRow } from "./settingsBits";
 
 export function OnThisPhone() {
   const iphone = platform() === "ios";
   const [can, setCan] = useState<{ widget?: unknown; tile?: unknown }>({});
   const [tile, setTile] = useState(false);
+  const [feel, setFeel] = useState(vibrates);
   useEffect(() => {
     if (iphone) return;
     let here = true;
@@ -17,7 +18,7 @@ export function OnThisPhone() {
     return () => { here = false; };
   }, [iphone]);
   const add = (what: string, press: () => void) => <Button size="sm" variant="secondary" aria-label={`Add ${what}`} onClick={press}>Add</Button>;
-  const icon = (name: "plus" | "send" | "message" | "sun" | "sliders" | "kanbo") => <Icon name={name} size={16} />;
+  const icon = (name: "plus" | "send" | "message" | "sun" | "sliders" | "kanbo" | "phone") => <Icon name={name} size={16} />;
   const share = <SetRow icon={icon("send")} label="Share" desc="Press Share in another app and pick Kanbo. A page’s address goes into the task’s notes; pictures and files go on the task when you next open Kanbo." />;
   const held = <SetRow icon={icon("kanbo")} label="Kanbo’s icon" desc="Touch and hold it for New task, Search and Inbox." />;
 
@@ -46,6 +47,10 @@ export function OnThisPhone() {
             : can.widget ? "What’s due today. You tick tasks off right there." : "Touch and hold the Home Screen, press Widgets and look for Kanbo. You tick tasks off right there."}>
           {!iphone && can.widget ? add("Today to your Home Screen", () => { phone("Kanbo", "widget").catch(() => {}); }) : null}
         </SetRow>
+        {iphone && <SetRow icon={icon("phone")} label="Today on your Lock Screen" desc="Touch and hold the Lock Screen, press Customise, then the space above or below the time, and look for Kanbo." />}
+      </SetGroup>
+      <SetGroup title="Under your finger">
+        <Toggle checked={feel} label="Vibrate" description="A light tap when you tick something off or pick something up." onChange={(on) => { setVibrates(on); setFeel(on); if (on) navigator.vibrate?.(8); }} />
       </SetGroup>
     </>
   );

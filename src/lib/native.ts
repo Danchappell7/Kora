@@ -240,6 +240,11 @@ export function keysForField(field?: string, patience = 8000): void {
 /** How long the start picture waits for the page before it makes way for the grey outline. */
 const START_MS = 2000;
 
+const STILL = "kanbo-still";
+/** Settings › Shortcuts › Vibrate: this phone's own choice, on until somebody turns it off. */
+export const vibrates = (): boolean => { try { return localStorage.getItem(STILL) !== "1"; } catch { return true; } };
+export function setVibrates(on: boolean): void { try { if (on) localStorage.removeItem(STILL); else localStorage.setItem(STILL, "1"); } catch { /* it stays as it was */ } }
+
 /** Before anything is drawn. Does nothing on the website. */
 export function startNative(): void {
   if (!isNative()) return;
@@ -253,9 +258,10 @@ export function startNative(): void {
   countSteps();
   if (platform() === "ios") hearEdgeSwipes();
 
-  // vibration: iPhones have none for pages, and Android's is coarse. Every place in Kanbo asks through this.
+  // vibration: iPhones have none for pages, and Android's is coarse. Every place in Kanbo asks through this, and Settings can turn it off.
   try {
     Object.defineProperty(navigator, "vibrate", { configurable: true, value: (p: number | number[]) => {
+      if (!vibrates()) return false;
       if (Array.isArray(p)) ask("Haptics", "notification", { type: "SUCCESS" }); else if (p > 0) ask("Haptics", "impact", { style: p > 15 ? "MEDIUM" : "LIGHT" });
       return true;
     } });

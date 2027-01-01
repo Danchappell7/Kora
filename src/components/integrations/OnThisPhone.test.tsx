@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { OnThisPhone } from "./OnThisPhone";
+import { vibrates } from "../../lib/native";
 
 const w = window as { Capacitor?: unknown };
 /** A phone, and what its own part of the app answers. */
@@ -13,9 +14,16 @@ const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)
 afterEach(() => { delete w.Capacitor; });
 
 describe("Settings › Shortcuts on a phone", () => {
+  it("vibration is this phone's own choice, and is felt as it's turned on", async () => {
+    const felt = vi.fn(() => true); Object.defineProperty(navigator, "vibrate", { configurable: true, value: felt });
+    on("android"); const first = render(<OnThisPhone />); await settle(); const toggle = () => screen.getByRole("switch", { name: /Vibrate/ });
+    expect(toggle()).toBeChecked(); fireEvent.click(toggle()); expect([vibrates(), felt.mock.calls.length]).toEqual([false, 0]);
+    first.unmount(); render(<OnThisPhone />); await settle(); expect(toggle()).not.toBeChecked();
+    fireEvent.click(toggle()); expect([vibrates(), felt.mock.calls.length]).toEqual([true, 1]); delete (navigator as { vibrate?: unknown }).vibrate;
+  });
   it("an iPhone: says where everything is, and offers no buttons (no app may)", async () => {
     const asked = on("ios"); render(<OnThisPhone />); await settle();
-    for (const words of [/Add a task in Kanbo/, /Control Center, Lock Screen, Action button/, /Press Share in another app/, /Add Widget/, /New task, Search and Inbox/]) expect(screen.getByText(words)).toBeInTheDocument();
+    for (const words of [/Add a task in Kanbo/, /Control Center, Lock Screen, Action button/, /Press Share in another app/, /Add Widget/, /New task, Search and Inbox/, /press Customise/]) expect(screen.getByText(words)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull(); expect(screen.queryByText("Quick settings")).toBeNull(); expect(asked).not.toHaveBeenCalled();
   });
   it("Android: the phone is asked for the widget and the tile, and says when the tile is there", async () => {

@@ -44,11 +44,11 @@ struct Fitted: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: -1) {
-                    Text("\(left)").font(.system(size: 22, weight: .semibold)).monospacedDigit().widgetAccentable()
+                    Text(now.signedIn ? "\(left)" : "–").font(.system(size: 22, weight: .semibold)).monospacedDigit().widgetAccentable()
                     Text("left").font(.system(size: 11))
                 }
             }
-            .accessibilityElement().accessibilityLabel("\(left) left today")
+            .accessibilityElement().accessibilityLabel(now.signedIn ? "\(left) left today" : "Sign in to see your day")
             .widgetURL(Look.page("/today")).containerBackground(.clear, for: .widget)
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
@@ -61,7 +61,7 @@ struct Fitted: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .widgetURL(Look.page(next?.path ?? "/today")).containerBackground(.clear, for: .widget)
         case .accessoryInline:
-            Text(left > 0 ? "\(left) left today" : "Nothing due today").widgetURL(Look.page("/today")).containerBackground(.clear, for: .widget)
+            Text(!now.signedIn ? "Sign in to Kanbo" : left > 0 ? "\(left) left today" : "Nothing due today").widgetURL(Look.page("/today")).containerBackground(.clear, for: .widget)
         default:
             TodayView(now: now, size: family == .systemSmall ? .small : family == .systemMedium ? .medium : .large).containerBackground(Look.paper(scheme == .dark), for: .widget)
         }
