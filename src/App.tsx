@@ -147,6 +147,7 @@ import {
 } from "./lib/taskOps";
 import { PeopleFacesProvider, type FacePerson } from "./components/people/EventFaces";
 import { isNewAccount as photoNewAccount, photoSnoozed, snoozePhoto } from "./lib/profilePhoto";
+import { justOpened } from "./lib/justOpened";
 import { takeConnectFrom } from "./lib/mail/connectFrom";
 import { useSafety } from "./lib/safety";
 import type { TeamReportsProps } from "./components/safety/TeamReports";
@@ -1530,7 +1531,7 @@ export default function App() {
 
   /* ---- your photo: everyone has a face (upload, or bring it from Google or LinkedIn) ---- */
   const [photoLater, setPhotoLater] = useState(false);
-  const [aiAnswered, setAiAnswered] = useState(false), greeted = useRef(false);
+  const [aiAnswered, setAiAnswered] = useState(false), greeted = useRef(false), slowStart = useRef(false);
   /** show a new photo everywhere. `save`: write it to your profile too (Google and LinkedIn
    *  photos are already saved by the server). Only the photo changes, never your name. */
   const setPhoto = useCallback(async (avatarUrl: string, save: boolean) => {
@@ -4852,8 +4853,10 @@ export default function App() {
   const photoOpen = clear && !profile?.avatarUrl && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
   // the app asks about the AI once, as it opens: not straight after something else that greeted them, nor in the middle of things as the
   // connection comes back. Then it waits for the next time
-  if (welcomeOpen || onboardOpen || photoOpen || tourWanted || !online || stale || termsAsked()) greeted.current = true;
-  const aiAskOpen = clear && !greeted.current && !aiAnswered && aiUnasked();
+  // (a slow start is still "as it opens": with the answer there soon, and nothing begun meanwhile, it's asked then. Else a phone that's always slow is never asked)
+  if (stale) slowStart.current = true; else if (slowStart.current) { slowStart.current = false; if (!justOpened()) greeted.current = true; }
+  if (welcomeOpen || onboardOpen || photoOpen || tourWanted || !online || termsAsked()) greeted.current = true;
+  const aiAskOpen = clear && !stale && !greeted.current && !aiAnswered && aiUnasked();
   const navCtx: NavCtx = { personal, guest: activeReadOnly, admin: isAdmin, group: biz.group };
   guestKeysRef.current = activeReadOnly;
   const aiOn = appearance.ai !== false;
