@@ -1488,8 +1488,8 @@ export default function App() {
     toastSuccess(limited ? "Your data is downloading. Where you're a guest, it has only your own tasks." : "Your data is downloading");
   }, [profile, workspaces, wsMembers, projects, sections, customFields, tags, goals, portfolios, statusUpdates, automationRules, forms, savedSearches, activity, toastSuccess]);
 
-  const deleteAccount = useCallback(async () => {
-    await store.deleteAccount();
+  const deleteAccount = useCallback(async (content: boolean) => {
+    await store.deleteAccount({ content });
     // wipe local state and bounce to the signed-out site (a deleted account's
     // unsynced edits can never sync, so don't ask about them)
     if (auth.configured) await auth.signOut({ discardUnsynced: true });

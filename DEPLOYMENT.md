@@ -148,7 +148,7 @@ SUPABASE_ACCESS_TOKEN=<token> supabase functions deploy notify --project-ref htn
 `delete-account` is redeployed so the live copy matches the code.
 
 ```bash
-SUPABASE_ACCESS_TOKEN=<token> supabase functions deploy delete-account --project-ref htnchiljplrnjkwimgla
+SUPABASE_ACCESS_TOKEN=<token> supabase functions deploy delete-account --no-verify-jwt --project-ref htnchiljplrnjkwimgla
 ```
 
 `request-access` backs the public "request early access" form, so it runs
@@ -1774,6 +1774,8 @@ select id, name from public.workspaces order by name;
 
 ### Step 26: Report and Block (database update 0064)
 
+*(Steps 26 to 29 can be done in one go: Step 30.)*
+
 People can report what somebody wrote, a file, a person or something the AI wrote,
 and they can block a teammate. Apple and Google both ask for this before they take
 the phone app. **Nobody sees any of it until you've run this update.** It can go
@@ -1951,7 +1953,7 @@ theirs again from the team page.
    when they delete their Kanbo account, which Apple asks for:
 
    ```bash
-   cd ~/Downloads/kora-app && git pull -q && { grep -Eq 'team: "[A-Z0-9]{10}"' supabase/functions/_shared/appIds.ts || { echo "The Team ID isn't in the code yet. Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy apple --no-verify-jwt --project-ref $R --use-api && supabase functions deploy delete-account --project-ref $R --use-api && supabase functions deploy daily-reminders --no-verify-jwt --project-ref $R --use-api && echo "All three are in"; unset SUPABASE_ACCESS_TOKEN
+   cd ~/Downloads/kora-app && git pull -q && { grep -Eq 'team: "[A-Z0-9]{10}"' supabase/functions/_shared/appIds.ts || { echo "The Team ID isn't in the code yet. Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy apple --no-verify-jwt --project-ref $R --use-api && supabase functions deploy delete-account --no-verify-jwt --project-ref $R --use-api && supabase functions deploy daily-reminders --no-verify-jwt --project-ref $R --use-api && echo "All three are in"; unset SUPABASE_ACCESS_TOKEN
    ```
 
    It ends with **All three are in**. Then open
@@ -1998,6 +2000,97 @@ paste, **Run**. Links in invitations that are already out go back to working for
 own address only, and whoever has joined stays. Kanbo also forgets what it needs to end
 an Apple sign-in, so don't run it while people still use Apple.
 
+### Step 29: What stays when somebody deletes their account (database update 0067)
+
+Work that somebody made for a team stays with the team when they delete their account.
+Until now their name stayed on it, and their files stayed in storage for good. After
+this step:
+
+- What stays says **Former member** in place of their name: comments, the history, the
+  bin and other people's Inbox. (An Inbox notice keeps the name when somebody else in
+  the team is called the same: it says a name and nothing more, so it could be theirs.)
+- A tick box under **Settings › Account › Delete account**, off unless they tick it:
+  **Also delete my comments and the files I added**.
+- Files that nobody can reach any more are removed. That includes what was deleted from
+  the bin and has waited since: 500 a day, after the morning reminders.
+- Google is told to end Kanbo's access to the mailbox and calendar they had connected.
+- A client who was a guest stays a contact of the team: its CRM emails with them keep
+  their name.
+
+It's for accounts deleted from now on. What says a name from before keeps it. Two
+small faults go with it: a reaction put the name of whoever reacted on a colleague's
+comment (those comments get their writer's name back), and a report that has been dealt
+with now really goes a year later, as the privacy policy says.
+
+1. **Run the database update.** Paste this into Terminal. It fetches the new files and
+   copies the update, and it shows nothing when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0067-0067_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0067` **true**, `not true` **none**. (If it stops with an
+   error, nothing has changed: wait a minute and run it again, or send me what it
+   says.) From here on names go. The website says so, and shows the tick box, after
+   number 2.
+2. **Renew two functions.** They need a Supabase token (Step 25, number 2, says how to
+   get one). The first deletes accounts. The second removes the files that are left,
+   every morning:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && { [ -f supabase/functions/_shared/leaving.ts ] || { echo "The new code isn't in this folder yet. Nothing has changed."; false; }; } && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy delete-account --no-verify-jwt --project-ref $R --use-api && supabase functions deploy daily-reminders --no-verify-jwt --project-ref $R --use-api && echo "Both are in"; unset SUPABASE_ACCESS_TOKEN
+   ```
+
+   It ends with **Both are in**. If it stops before that, run it again.
+3. **Look at it.** Open
+   <https://htnchiljplrnjkwimgla.supabase.co/functions/v1/delete-account?action=about>.
+   It should say `"names":true,"content":true`. Asking deletes nothing. Then open
+   **Settings › Account › Delete account**: the tick box is there. Close it again.
+
+**To undo:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0067_leaving_undo.sql`, paste,
+**Run**. The tick box goes by itself within a few minutes, and names stay again. What
+already says Former member stays that way, and what was deleted stays deleted. The two
+functions can stay as they are.
+
+### Step 30: Steps 26, 27, 28 A and 29 in one go
+
+Everything above that only waits for you, in two goes of a minute or so each. It
+switches on **Report** and **Block**, joining a team with the account somebody already
+has, and what stays when somebody leaves, and it gets the server ready for the phone
+app. Each of those steps says what it does and how to undo it. Have you done one of them
+already? Then this does no harm: what's there already stays as it is.
+
+1. **Run the four database updates.** Paste this into Terminal. It fetches the new files
+   and copies the updates, and it shows nothing when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0067_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0064`, `0065`, `0066` and `0067` **true**, `not true`
+   **none**. (If `not true` says `0065 ends_with_the_sign_in`, that's fine too. If it
+   stops with an error, nothing has changed: wait a minute and run it again, or send me
+   what it says.)
+2. **Make a Supabase token.** Open <https://supabase.com/dashboard/account/tokens> and
+   press **Generate new token**. Name `Kanbo`, expires in **7 days**, for the project
+   **Danchappell7's Project**, and under Permissions **Edge Functions: Read and write**.
+   Copy it. Don't send it to anybody, me included.
+3. **Renew the functions.** Paste this into Terminal, press Enter, paste the token when
+   it asks (nothing shows while you do) and press Enter again:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh
+   ```
+
+   It counts them, one line each, and ends with **All 13 are in.** If it stops before
+   that, it says why: run the same line again.
+4. **Look at it.** Reload <https://www.kanbo.co.uk>. Under somebody else's comment it
+   now says **Report**, and **Settings › Account › Delete account** has a tick box.
+
 ---
 
 ## Reference
@@ -2009,13 +2102,14 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 
 | Function | Gateway JWT check | Who calls it |
 |---|---|---|
-| `ai-assist`, `approve-access`, `create-checkout`, `customer-portal`, `delete-account`, `email-send`, `invite-member`, `notify`, `slack-post` | yes | the signed-in app (`notify` `{kind:"drain"}` also takes the service-role key or `x-cron-secret`; `email-send` needs 0060) |
+| `ai-assist`, `approve-access`, `create-checkout`, `customer-portal`, `email-send`, `invite-member`, `notify`, `slack-post` | yes | the signed-in app (`notify` `{kind:"drain"}` also takes the service-role key or `x-cron-secret`; `email-send` needs 0060) |
 | `notion` | yes | the signed-in app; pg_cron every 10 minutes with the anon key (Vault `kanbo_anon_key`) and `x-cron-secret` |
 | `health` | no | GitHub Actions uptime (every 10 min) and /admin › System status; answers ok/timings only, no data (needs 0047) |
 | `api` | no | scripts and tools with a Kanbo API key (`kanbo_sk_…` / `kanbo_pk_…`), checked against its SHA-256; every query runs as the key's user under RLS |
 | `webhook-dispatch` | no | pg_cron every minute, and the database right after a change, with `x-cron-secret` (anyone else gets 401) |
 | `request-access`, `reset-password` | no | signed-out forms (throttled per email and per network) |
 | `daily-reminders`, `slack-standup` | no | pg_cron with `x-cron-secret` (anyone else gets 401). Since 0048 `daily-reminders` has three jobs: the 07:30 due list, `{"mode":"drain"}` every minute and `{"mode":"digest"}` every 15 minutes |
+| `delete-account` | no | the signed-in app: deleting checks the person's own token itself. The public pages ask it what a deletion does (`?action=about`) before anybody is signed in |
 | `ics-feed` | no | calendar apps, with the person's private feed token |
 | `public-form` | no | signed-out visitors to a public request form (token, honeypot and limits) |
 | `calendar` | no | Google/Microsoft redirect back without a JWT. Every other action checks the user itself |

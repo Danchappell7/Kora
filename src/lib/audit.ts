@@ -109,7 +109,8 @@ export function auditFailure(e: unknown): AuditFailure {
 
 /** The columns the timeline reads (every column; listed so a later one never rides along). */
 export const AUDIT_COLUMNS = "id,workspace_id,actor_id,actor_name,action,target_kind,target_id,target_title,detail,created_at";
-/** Person filter value for what Kanbo did itself (cron, the bin's 30-day clean-up, a deleted account). */
+/** Person filter value for what Kanbo did itself (cron, the bin's 30-day clean-up, a deleted account). Such a row has no
+ *  actor; nor have those of somebody whose account is gone, but they don't say "Kanbo". */
 export const AUDIT_ACTOR_KANBO = "kanbo";
 /** Export CSV stops after this many rows (a year of a busy workspace fits easily). */
 export const AUDIT_EXPORT_MAX = 10_000;
@@ -178,7 +179,7 @@ export function listAuditEvents(query: AuditQuery): Promise<AuditPage> {
   return (async () => {
     const limit = clampLimit(query.limit);
     let q = supabase.from("audit_events").select(AUDIT_COLUMNS).eq("workspace_id", query.workspaceId);
-    if (query.actorId === AUDIT_ACTOR_KANBO) q = q.is("actor_id", null);
+    if (query.actorId === AUDIT_ACTOR_KANBO) q = q.is("actor_id", null).eq("actor_name", "Kanbo");
     else if (query.actorId) q = q.eq("actor_id", query.actorId);
     if (query.actions?.length) q = q.in("action", query.actions);
     const from = query.from ? londonDayStart(query.from) : null;
@@ -269,7 +270,8 @@ export function auditParts(e: AuditEvent, opts: { you?: string | null } = {}): A
     case "member.joined": {
       const role = asRole(d.role);
       const as = role ? ` as ${withArticle(role)}` : "";
-      return e.actorId && e.actorId === e.targetId
+      // (a deleted account's row has lost its actor: the same name twice is still one person joining)
+      return (e.actorId ? e.actorId === e.targetId : e.actorName === title)
         ? [actor, ` joined the workspace${as}`]
         : [actor, " added ", who, as];
     }
@@ -480,7 +482,7 @@ async function demoList(query: AuditQuery): Promise<AuditPage> {
   const acts = query.actions?.length ? new Set<string>(query.actions) : null;
   const c = query.before;
   const rows = demoSeed(query.workspaceId).filter((e) =>
-    (query.actorId === AUDIT_ACTOR_KANBO ? e.actorId === null : !query.actorId || e.actorId === query.actorId)
+    (query.actorId === AUDIT_ACTOR_KANBO ? e.actorId === null && e.actorName === "Kanbo" : !query.actorId || e.actorId === query.actorId)
     && (!acts || acts.has(e.action))
     && (!from || e.createdAt >= from) && (!to || e.createdAt < to)
     && (!c || e.createdAt < c.createdAt || (e.createdAt === c.createdAt && e.id < c.id)));

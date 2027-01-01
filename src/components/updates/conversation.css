@@ -76,8 +76,6 @@
 .kuc-c-acts { margin-left: auto; display: inline-flex; gap: 2px; }
 .kuc-c-body { margin: 2px 0 0; font: 400 14px/22px var(--font-ui, var(--font-display)); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .kuc-c-av { padding-top: 1px; }
-.kuc-c-initial { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--fill-2); font: 500 10px/1 var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kuc-reply { display: flex; flex-direction: column; gap: 8px; }
 .kuc-reply textarea.kpj-field { min-height: 40px; resize: vertical; font-size: 14px; line-height: 22px; }
 .kuc-reply-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }

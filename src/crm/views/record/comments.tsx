@@ -5,11 +5,12 @@
    ============================================================ */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { CrmComment, CrmEntry, CrmRecord, Id, Member } from "../../../../supabase/functions/_shared/crm/types";
-import { Button, EmojiPicker, EmptyState, Icon, IconButton } from "../../../components/primitives";
+import { Button, EmojiPicker, EmptyState, Icon, IconButton, PersonFace } from "../../../components/primitives";
 import { Popover } from "../../../components/primitives/Popover";
 import { resolveMentions } from "../../../components/taskDetailHelpers";
 import { useGrow } from "../../../hooks/useGrow";
 import { filterMembers } from "../../../lib/docBlocks";
+import { FORMER_MEMBER } from "../../../lib/formerMember";
 import { mayBeSaid, NOT_ALLOWED } from "../../../lib/wordFilter";
 import { useCrm } from "../../data/store";
 import { MemberChip, Menu, RelTime, Skeleton } from "../../kit";
@@ -162,7 +163,8 @@ function One({ c, on, reply, found, canWrite, onEdit, onDelete, onReact, onReply
   return (
     <div className="kcr-comment" data-reply={reply || undefined} data-focus={found || undefined} id={`comment-${c.id}`}>
       <div className="kcr-comment-head">
-        <MemberChip id={c.createdBy} size={20} />
+        {/* (only a person comments, so nobody is somebody whose account is gone) */}
+        {c.createdBy ? <MemberChip id={c.createdBy} size={20} /> : <span className="kck-member" data-gone=""><PersonFace id={null} name={FORMER_MEMBER} size={20} /><span className="kck-chip-text">{FORMER_MEMBER}</span></span>}
         <RelTime iso={c.createdAt} className="kcr-when" />
         {c.editedAt && <span className="kcr-when">edited</span>}
         <span className="kcr-grow" />

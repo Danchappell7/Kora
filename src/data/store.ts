@@ -10,6 +10,7 @@ import { isNative } from "../lib/native";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { offlineQueue, LEGACY_QUEUE_KEY, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
+import { ContentKept, isContentKept } from "../lib/leaving";
 import { parseActivityMeta } from "../lib/activityMeta";
 import { parseBoardSettings, parseOnboardingState } from "../lib/profileState";
 import { noteRhythmSchema, parseRhythm, rhythmOn, rhythmRow, type UpdateRhythm } from "../lib/updateRhythm";
@@ -712,12 +713,12 @@ export type PortfolioPatch = { name?: string; projectIds?: string[] } & Partial<
 // author_id arrives with 0051 (null once the author's account is deleted); before
 // it, user_id is the poster — until an account deletion hands the row to the owner
 interface StatusUpdateRow { id: string; workspace_id: string | null; project_id: string; summary: string; status: string; created_at: string; user_id?: string | null; author_id?: string | null; recovery_plan?: string | null; target_date?: string | null;
-  edited_at?: string | null; sections?: unknown; ask_user_ids?: string[] | null }
+  edited_at?: string | null; sections?: unknown; ask_user_ids?: string[] | null; /** 0067: their account is gone, whoever has the row now */ author_gone?: boolean | null }
 const rowToStatusUpdate = (r: StatusUpdateRow): StatusUpdate => {
   const sections = parseSections(r.sections);
   return {
     id: r.id, workspaceId: r.workspace_id, projectId: r.project_id, summary: r.summary, status: (r.status as StatusKind) ?? "on_track", createdAt: r.created_at,
-    authorId: "author_id" in r ? r.author_id ?? null : r.user_id ?? undefined,
+    authorId: r.author_gone ? null : "author_id" in r ? r.author_id ?? null : r.user_id ?? undefined,
     // 0053: an At risk / Off track update's plan to recover and new target date
     ...(r.recovery_plan ? { recoveryPlan: r.recovery_plan } : {}), ...(r.target_date ? { targetDate: String(r.target_date).slice(0, 10) } : {}),
     // 0054: edited, its sections and who its Asks name
@@ -3923,16 +3924,19 @@ export const store = {
 
   // Permanently delete the signed-in account + all its data (calls the
   // delete-account Edge Function, which verifies the JWT and cascades).
-  async deleteAccount(): Promise<void> {
+  // `content`: their comments and files in teams go too, or nothing does.
+  async deleteAccount({ content = false }: { content?: boolean } = {}): Promise<void> {
     if (!supabase) return; // demo mode has no real account to delete
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) throw new Error("Not signed in.");
     const res = await fetch((import.meta.env.VITE_SUPABASE_URL || "") + "/functions/v1/delete-account", {
       method: "POST",
-      headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || "", Authorization: `Bearer ${token}` },
+      headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || "", Authorization: `Bearer ${token}`, ...(content ? { "Content-Type": "application/json" } : {}) },
+      ...(content ? { body: JSON.stringify({ content: true }) } : {}),
     });
     const body = await res.json().catch(() => ({}));
+    if (!res.ok && isContentKept((body as { error?: unknown }).error)) throw new ContentKept();
     if (!res.ok) throw new Error((body as { error?: string }).error || `Couldn't delete account (${res.status})`);
     // nothing of a deleted account's should linger on this device
     const uid = data.session?.user?.id;

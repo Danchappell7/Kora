@@ -3442,7 +3442,7 @@ export async function projectAccessSuite(pg: Pg, files: string[], t: Checks): Pr
       await run(null, `select set_config('kanbo.trusted', 'on', true)`);
       await run(null, `update public.profiles set approved = true, is_admin = true where id = $1::uuid`, [P]);
       await run(null, `select set_config('kanbo.trusted', 'off', true)`);
-      const del = async (u: string) => { const r = await tryRun(P, `select public.admin_delete_user($1::uuid) as r`, [u]); return "error" in r ? `refused (${r.error})` : "deleted"; };
+      const del = async (u: string) => { const r = await tryRun(P, `select public.admin_delete_user($1::uuid) as r`, [u]); if ("error" in r) return `refused (${r.error})`; await exec("set constraints all immediate; set constraints all deferred"); return "deleted"; };      // (0067 looks at what's left at the commit, and nothing may be altered while that waits)
       // the bin's foreign key (trash.user_id) acting before the workspace's (workspaces.owner_id), as a live
       // database's trigger names may sort them: re-made, the workspace's acts last
       const fk = (await run(null, `select conname as c, pg_get_constraintdef(oid) as d from pg_constraint
@@ -3548,14 +3548,14 @@ export async function projectAccessSuite(pg: Pg, files: string[], t: Checks): Pr
       await run(null, `update public.workspaces set project_access = true where id = $1::uuid`, [w.ws]);
       return out;
     });
-    const want: Record<string, string> = {};
+    const want: Record<string, string> = {}, gone = (await pg.query(`select 1 from public.schema_migrations where version = '0067'`)).rows.length ? "Former member" : "Moe";
     for (const sw of ["on", "off"]) {
       want[`${sw}: written`] = "Moe's, “Moe”";
       want[`${sw}: after Ari's reaction`] = "Moe's, “Moe”";
       want[`${sw}: Moe's own edit`] = "ok; Moe's, “Moe”";
-      want[`${sw}: Pat deletes Moe`] = "deleted; nobody's, “Moe”";
+      want[`${sw}: Pat deletes Moe`] = `deleted; nobody's, “${gone}”`;
     }
-    eq(got, want, "Moe's comment stays his, by name, until his account goes; then it stays, by name");
+    eq(got, want, "Moe's comment stays his, by name, until his account goes; then it stays, by name (without one, since 0067)");
   });
 
   await test("0058: a bin row's summary names only its own scope's project and parent (a task of your own naming a Private project or task: whatever the switch says)", async () => {

@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// (late enough in a year for the year and its quarter to have something in them)
+vi.hoisted(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T10:00:00Z") }); });
 import { CrmError } from "../../data/backend";
 import { makeTestCrm, type TestCrm } from "../../data/testkit";
 import { useCrm } from "../../data/store";

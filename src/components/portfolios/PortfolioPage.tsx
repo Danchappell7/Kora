@@ -18,7 +18,7 @@
    ============================================================ */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canPrint } from "../../lib/native";
-import { AiMark, Avatar, AvatarStack, Button, DateChip, EmptyState, Icon, IconButton, Pill, ProjectCover, ProjectTile, Segmented, VellumFoot } from "../primitives";
+import { AiMark, Avatar, AvatarStack, Button, DateChip, EmptyState, Icon, IconButton, Pill, ProjectCover, ProjectTile, Segmented, VellumFoot, PersonFace } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { getMember, KANBO_TODAY, todayISO, WORKSPACES } from "../../data/data";
 import { accessOn, visibilityOf } from "../../lib/projectAccess";
@@ -218,7 +218,7 @@ function PortfolioUpdateItem({ u, me, canWrite, lead, editing, onEdit }: { u: Po
     <li>
       <div className="kpj-history-meta">
         <Pill tone={STATUS_TONES[u.status]}>{STATUS_WORDS[u.status]}</Pill>
-        {by && <span className="kpj-history-by">{u.authorId && getMember(u.authorId) && <Avatar id={u.authorId} size={18} />}{by}</span>}
+        {by && <span className="kpj-history-by"><PersonFace id={u.authorId} name={by} size={18} />{by}</span>}
         <span className="kpj-mono">{fmtShortDay(u.createdAt, KANBO_TODAY)}</span>
         {u.editedAt && <span className="kuc-edited" title={`Edited ${new Date(u.editedAt).toLocaleString("en-GB")}`}>· edited</span>}
         {(canEdit || canDelete) && !editing && (

@@ -6,6 +6,7 @@ import { WorkspaceSettingsPanel } from "./views/TeamView";
 import { AuthProvider } from "../auth/AuthProvider";
 import { __resetAiThereForTests } from "../lib/aiThere";
 import type { Workspace } from "../data/types";
+import { resetLeaving } from "../lib/leaving";
 
 type Props = Parameters<typeof SettingsModal>[0];
 const baseProps = (): Props => ({
@@ -78,13 +79,36 @@ describe("Settings → Password & sign-in", () => {
 });
 
 describe("Settings → Delete account", () => {
+  afterEach(() => { resetLeaving(true); });
+  // (before database update 0067, or when nobody answers: the words that were always there, and no box)
+  it("the old state: explains what happens to personal and team work, comments with the name, and has no box to tick", () => {
+    resetLeaving(false);
+    renderSettings();
+    goTo("Account");
+    fireEvent.click(screen.getByRole("button", { name: /delete account/i }));
+    expect(screen.getByText(/stay where they are/i)).toHaveTextContent("Kept for your team: tasks and projects you created in team workspaces stay where they are. Your comments stay too, still showing your name.");
+    expect(screen.queryByText(/Former member/)).toBeNull(); expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+  it("the box: off to begin with and again after Cancel, says what goes with it, and is sent", async () => {
+    const props = renderSettings();
+    goTo("Account");
+    const start = () => fireEvent.click(screen.getByRole("button", { name: /delete account/i }));
+    const box = () => screen.getByRole("checkbox", { name: "Also delete my comments and the files I added" });
+    start(); expect(box()).not.toBeChecked();
+    fireEvent.click(box()); expect(screen.getByText(/no longer show your name/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, without your comments and the files you added. They no longer show your name: what you created passes to the workspace’s owner.");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" })); start(); expect(box()).not.toBeChecked();
+    fireEvent.click(box());
+    fireEvent.change(screen.getByLabelText(/type delete to confirm/i), { target: { value: "DELETE" } }); fireEvent.click(screen.getByRole("button", { name: /delete forever/i }));
+    await waitFor(() => expect(props.onDeleteAccount).toHaveBeenCalledWith(true));
+  });
   it("explains what happens to personal and team work, and needs DELETE typed", async () => {
     const props = renderSettings();
     goTo("Account");
     fireEvent.click(screen.getByRole("button", { name: /delete account/i }));
     expect(screen.getByText(/your profile, your profile photo, and your personal tasks and projects/i)).toBeInTheDocument();
-    expect(screen.getByText(/stay where they are/i)).toBeInTheDocument();
-    expect(screen.getByText(/still showing your name/i)).toBeInTheDocument();
+    expect(screen.getByText(/Former member/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, with your comments and files. They no longer show your name: comments say “Former member”, and what you created passes to the workspace’s owner.");
+    expect(screen.getByRole("link", { name: "What goes and what stays, in full" })).toHaveAttribute("href", "/delete-account");
+    expect(screen.queryByText(/still showing your name/i)).toBeNull();
     expect(screen.getByText(/pass to their next admin/i)).toBeInTheDocument();
 
     const forever = screen.getByRole("button", { name: /delete forever/i });
@@ -92,7 +116,7 @@ describe("Settings → Delete account", () => {
     fireEvent.change(screen.getByLabelText(/type delete to confirm/i), { target: { value: "delete" } });
     expect(forever).toBeEnabled();
     fireEvent.click(forever);
-    await waitFor(() => expect(props.onDeleteAccount).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(props.onDeleteAccount).toHaveBeenCalledTimes(1)); expect(props.onDeleteAccount).toHaveBeenCalledWith(false);
   });
 
   it("shows a failed deletion inside the confirmation panel", async () => {

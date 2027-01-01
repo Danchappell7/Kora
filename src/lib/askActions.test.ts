@@ -1,4 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+// (a day in another year is written with its year)
+vi.hoisted(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-30T10:00:00+01:00") }); });
 import type { Task } from "../data/types";
 import type { AskAction, AskContext } from "./askTypes";
 import { validateActions, diffRows, headsUps, inversePatches, fmtDay, changeCount, MAX_ASK_CHANGES, CAP_REASON, GUEST_REASON, viewOnlyReason } from "./askActions";

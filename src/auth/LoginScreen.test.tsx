@@ -10,6 +10,7 @@ vi.mock("./AuthProvider", () => ({ useAuth: () => h.auth }));
 vi.mock("../data/store", () => ({ store: { getProfile: h.getProfile, deleteAccount: h.deleteAccount, createAccessRequest: vi.fn() } }));
 
 import { LoginScreen, UpdatePasswordScreen, PendingApproval } from "./LoginScreen";
+import { ContentKept, resetLeaving } from "../lib/leaving";
 
 function mockAuth(over: Record<string, unknown> = {}) {
   h.auth = {
@@ -132,7 +133,29 @@ describe("PendingApproval", () => {
     expect(word).toHaveFocus(); expect(forever).toBeDisabled(); expect(screen.getByRole("link", { name: "More about this" })).toHaveAttribute("href", "/delete-account");
     fireEvent.change(word, { target: { value: "delet" } }); fireEvent.submit(word); expect(forever).toBeDisabled(); expect(h.deleteAccount).not.toHaveBeenCalled();
     fireEvent.change(word, { target: { value: " delete " } }); fireEvent.click(forever);
-    await waitFor(() => expect(a.signOut).toHaveBeenCalledWith({ discardUnsynced: true })); expect(h.deleteAccount).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(a.signOut).toHaveBeenCalledWith({ discardUnsynced: true })); expect(h.deleteAccount).toHaveBeenCalledTimes(1); expect(h.deleteAccount).toHaveBeenCalledWith({ content: false });
+  });
+
+  it("before database update 0067, says it as it always did, with no box to tick", () => {
+    mockAuth(); resetLeaving(false);
+    render(<PendingApproval email="sam@company.com" onSignOut={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    expect(screen.getByText(/This can’t be undone/).closest("p")).toHaveTextContent("Your details and personal work are deleted. Work in a team’s workspace stays with the team. More about this");
+    expect(screen.queryByRole("checkbox")).toBeNull(); expect(screen.queryByText(/Former member/)).toBeNull();
+    resetLeaving(true);
+  });
+
+  it("since then says what the team keeps, without the name, and takes the comments and files along when that's ticked", async () => {
+    const a = mockAuth(); h.deleteAccount.mockReset().mockRejectedValueOnce(new ContentKept()).mockResolvedValue(undefined);
+    render(<PendingApproval email="sam@company.com" onSignOut={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    expect(screen.getByText(/Former member/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, with your comments and files. They no longer show your name: comments say “Former member”, and what you created passes to the workspace’s owner.");
+    const box = screen.getByRole("checkbox", { name: "Also delete my comments and the files I added" }), forever = screen.getByRole("button", { name: "Delete forever" });
+    expect(box).not.toBeChecked(); fireEvent.click(box);
+    fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } }); fireEvent.click(forever);
+    // it couldn't be honoured, so the account is still there
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your comments and files can’t be deleted right now, so nothing has been deleted."); expect(a.signOut).not.toHaveBeenCalled(); expect(box).toBeChecked();
+    fireEvent.click(forever); await waitFor(() => expect(a.signOut).toHaveBeenCalled()); expect(h.deleteAccount.mock.calls).toEqual([[{ content: true }], [{ content: true }]]);
   });
 
   it("stays signed in and says so when the account couldn't be deleted, and Cancel puts it away", async () => {

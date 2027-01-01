@@ -12,8 +12,10 @@ import { RecordCalls } from "./calls";
 import { Comments } from "./comments";
 import { RecordFiles } from "./files";
 import { RecordNotes } from "./notes";
+import { Guests } from "./activity";
 import { AiSummary } from "./overview";
 import { RecordPage } from "./RecordPage";
+import { TimelineList } from "./timeline";
 
 vi.mock("../../../entryChunks", async (real) => ({ ...(await real<object>()), switchArea: vi.fn() }));
 
@@ -48,6 +50,37 @@ describe("comments", () => {
     expect(await more(theirs.id)).toContain("Report");
     fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
     expect(target()).toEqual({ type: "crm_comment", id: theirs.id, text: theirs.body, workspaceId: crm.workspaceId, workspaceName: undefined, userId: theirs.createdBy, name: await nameOf(theirs.createdBy!) });
+  });
+  // (0067: their account is gone, and the comment stayed with the team)
+  it("a former member's says so with a grey face, and reporting it names nobody", async () => {
+    await show(JOB, (r) => <Comments record={r} canWrite />);
+    const theirs = (await crm.backend.comments(crm.record(JOB).id)).find((c) => c.createdBy !== me && !c.threadId)!;
+    const all = await crm.backend.comments(crm.record(JOB).id);
+    cleanup();
+    const W = crm.Wrapper; vi.spyOn(crm.backend, "comments").mockResolvedValue(all.map((c) => (c.id === theirs.id ? { ...c, createdBy: null } : c)));
+    render(<W><OverlaysProvider idle={false}><Live name={JOB}>{(r) => <Comments record={r} canWrite />}</Live></OverlaysProvider><Asked /></W>);
+    expect(await more(theirs.id)).toContain("Report");
+    const head = document.querySelector(`#comment-${theirs.id} .kck-member`)!;
+    expect(head).toHaveTextContent("Former member"); expect(head.querySelector('[data-face="gone"]')).toHaveTextContent("FM");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
+    expect(target()).toMatchObject({ id: theirs.id, userId: null, name: undefined });
+  });
+  it("nor is it Kanbo's in the record's history", async () => {
+    await show(JOB, (r) => <Comments record={r} canWrite />);
+    const c = (await crm.backend.comments(crm.record(JOB).id)).find((x) => !x.threadId)!, r = crm.record(JOB), W = crm.Wrapper;
+    cleanup();
+    const links = { comment: vi.fn(), tab: vi.fn() } as unknown as Parameters<typeof TimelineList>[0]["links"];
+    render(<W><OverlaysProvider idle={false}><Live name={JOB}>{() => <TimelineList record={r} links={links} items={[{ id: "c:1", kind: "comment", at: c.createdAt, who: null, comment: { ...c, createdBy: null }, replies: 0 }]} />}</Live></OverlaysProvider></W>);
+    expect(await screen.findByText(/commented/)).toHaveTextContent(/^Former member commented/);
+  });
+  it("nor somebody else on the team at a meeting, where what's left of them has no address", async () => {
+    crm = makeTestCrm();
+    const real = crm.backend.boot.bind(crm.backend), blank = "No Address";
+    vi.spyOn(crm.backend, "boot").mockImplementation(async (ws) => { const b = await real(ws); return { ...b, members: b.members.map((m) => (m.id === b.me.id ? m : { ...m, name: blank, email: "" })) }; });
+    const W = crm.Wrapper;
+    render(<W><Guests i={{ recordIds: [], participants: [{ name: "Former member", email: "", role: "to" }, { name: "Ana Silva", email: "ana@acme.example", role: "to" }] }} /></W>);
+    await act(async () => { await crm.engine().reloadModel(); });
+    expect(await screen.findByText(/Ana Silva/)).toHaveTextContent("Former member, Ana Silva");
   });
   it("your own can't", async () => {
     await show(JOB, (r) => <Comments record={r} canWrite />);

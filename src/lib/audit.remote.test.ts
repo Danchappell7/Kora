@@ -53,7 +53,7 @@ describe("listAuditEvents", () => {
     q = table({ data: [], error: null });
     from.mockReturnValue(q);
     await listAuditEvents({ workspaceId: WS, actorId: AUDIT_ACTOR_KANBO, from: "garbage" });
-    expect(q.calls).toContainEqual(["is", ["actor_id", null]]);
+    expect(q.calls).toContainEqual(["is", ["actor_id", null]]); expect(q.calls).toContainEqual(["eq", ["actor_name", "Kanbo"]]);          // (a deleted account's rows have no actor either)
     expect(q.calls.some(([k]) => k === "gte")).toBe(false);
   });
   it("keyset: older than the cursor, ties broken by id, the timestamp quoted", async () => {

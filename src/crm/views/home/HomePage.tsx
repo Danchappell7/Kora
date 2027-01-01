@@ -169,7 +169,7 @@ function Meeting({ m, mine, now, tz, today }: { m: Interaction; mine: boolean; n
   const about = m.recordIds.map((id) => records.get(id)).filter((r): r is CrmRecord => !!r);
   const people = about.filter((r) => crm.object(r.objectId)?.slug === "people").slice(0, 3);
   // whoever isn't a teammate: as records where we have them, else as the invitation names them
-  const guests = m.participants.filter((p) => !crm.members.some((x) => x.email.toLowerCase() === p.email.toLowerCase()));
+  const guests = m.participants.filter((p) => !p.email || !crm.members.some((x) => x.email.toLowerCase() === p.email.toLowerCase()));
   const named = people.length ? [] : guests.slice(0, 2);
   const extra = guests.length - (people.length || named.length);
   const live = Date.parse(m.at) <= now.getTime();
@@ -185,7 +185,7 @@ function Meeting({ m, mine, now, tz, today }: { m: Interaction; mine: boolean; n
         <span className="kcs-chips">
           {people.map((r) => <RecordChip key={r.id} id={r.id} record={r} />)}
           {!people.length && about.slice(0, 1).map((r) => <RecordChip key={r.id} id={r.id} record={r} />)}
-          {named.map((p) => <span key={p.email} className="kcs-guest">{p.name || p.email}</span>)}
+          {named.map((p, n) => <span key={p.email || n} className="kcs-guest">{p.name || p.email}</span>)}
           {extra > 0 && <span className="kcs-guest">and {extra} more</span>}
         </span>
       </span>

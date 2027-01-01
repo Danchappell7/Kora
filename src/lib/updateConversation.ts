@@ -13,6 +13,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { UpdateComment } from "../data/types";
 import { DEMO_UPDATE_THREADS, getMember } from "../data/data";
+import { FORMER_MEMBER } from "./formerMember";
 import { errText } from "./rowUtils";
 import { supabase } from "./supabase";
 import { mayBeSaid, NOT_ALLOWED } from "./wordFilter";
@@ -42,7 +43,7 @@ export function parseUpdateComment(r: unknown): UpdateComment | null {
   if (!o || typeof o.id !== "string" || typeof o.update_id !== "string" || typeof o.body !== "string") return null;
   return {
     id: o.id, updateId: o.update_id, authorId: typeof o.user_id === "string" ? o.user_id : null,
-    authorName: typeof o.author_name === "string" && o.author_name.trim() ? o.author_name : "Former member",
+    authorName: typeof o.author_name === "string" && o.author_name.trim() ? o.author_name : FORMER_MEMBER,
     body: o.body, mentions: Array.isArray(o.mentions) ? o.mentions.map(String) : [],
     createdAt: String(o.created_at ?? ""), editedAt: typeof o.edited_at === "string" ? o.edited_at : null,
   };

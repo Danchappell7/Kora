@@ -8,6 +8,7 @@ import { KanboLogo, AppBg } from "./primitives";
 import { FULL_HEIGHT } from "../lib/viewport";
 import type { PublicPage } from "../lib/publicPages";
 import { googleSignInEnabled } from "../auth/googleSignIn";
+import { ALSO_MINE, useNamesGo } from "../lib/leaving";
 
 const UPDATED = "30 December 2026";
 const CONTACT = "hello@kanbo.co.uk";
@@ -56,6 +57,7 @@ function Shell({ title, dated, children }: { title: string; dated?: boolean; chi
 }
 
 export function PrivacyPolicy() {
+  const namesGo = useNamesGo();
   return (
     <Shell title="Privacy Policy" dated>
       <P>Kanbo (“we”, “us”) is a productivity app that turns your tasks into a planned day. This policy explains what we collect, why, and the choices you have. We aim to collect as little as possible.</P>
@@ -93,7 +95,10 @@ export function PrivacyPolicy() {
       </ul>
 
       <H>Data retention</H>
-      <P>We keep your data while your account is active. When you delete your account, we delete your associated data, except where we’re required to retain limited records by law. What you made in a team’s workspace belongs to the team and stays with it, and your comments there keep your name.</P>
+      <P>We keep your data while your account is active. When you delete your account, we delete your associated data, except where we’re required to retain limited records by law. {namesGo
+        ? `What you made in a team’s workspace belongs to the team and stays with it, without your name. So do your comments and the files you added there, unless you tick “${ALSO_MINE}”.`
+        : "What you made in a team’s workspace belongs to the team and stays with it, and your comments there keep your name."}</P>
+      {namesGo && <P>A report about something you wrote or shared stays, with the name you had then, until a year after it has been dealt with. If you connected Google, we also ask Google to end the permission you gave Kanbo.</P>}
 
       <H>Cookies</H>
       <P>Kanbo uses only the storage needed to keep you signed in and remember your preferences. We don’t use third-party advertising cookies.</P>
@@ -172,6 +177,7 @@ export function Support() {
 }
 
 export function DeleteAccount() {
+  const namesGo = useNamesGo();
   return (
     <Shell title="Delete your Kanbo account">
       <P>You can delete your Kanbo account yourself, at any time. It happens straight away and can’t be undone.</P>
@@ -180,7 +186,7 @@ export function DeleteAccount() {
       <ol style={LIST}>
         <LI>Sign in to Kanbo and open Settings.</LI>
         <LI>Choose Account. At the bottom, under “Danger zone”, choose Delete account.</LI>
-        <LI>Read what goes and what stays, type DELETE, and choose “Delete forever”.</LI>
+        <LI>Read what goes and what stays{namesGo ? `, and tick “${ALSO_MINE}” if you want those gone too. Type DELETE,` : ", type DELETE,"} and choose “Delete forever”.</LI>
       </ol>
       <P>Still waiting to be let in, or is your account suspended? You’ll find “Delete my account” at the bottom of the page you see when you sign in.</P>
 
@@ -196,8 +202,10 @@ export function DeleteAccount() {
 
       <H>What stays</H>
       <ul style={LIST}>
-        <LI>Tasks, projects and files in a team’s workspace, and what the team’s CRM holds. They belong to the team.</LI>
-        <LI>Comments you wrote there, still with your name.</LI>
+        <LI>Tasks, projects and {namesGo ? "pages" : "files"} in a team’s workspace, and what the team’s CRM holds. They belong to the team.</LI>
+        <LI>{namesGo ? `Comments you wrote there and files you added, without your name, unless you tick “${ALSO_MINE}”. What you created there passes to the workspace’s owner.` : "Comments you wrote there, still with your name."}</LI>
+        {namesGo && <LI>A report about something you wrote or shared, with the name you had then. It goes a year after it has been dealt with.</LI>}
+        <LI>What other people wrote, even where they mention you by name.</LI>
         <LI>A team’s workspace that you own: it passes to its next admin or, if there isn’t one, to the longest-standing person in it.</LI>
       </ul>
       <P>Want a copy of your tasks and projects first? In Settings, choose Data, then Export.</P>
