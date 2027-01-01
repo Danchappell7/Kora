@@ -1,13 +1,13 @@
 /* Cards and the phone's contacts, from the page's side. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addToContacts, askToScan, contactCard, onScanAsked, scanCard, scanFromAddress, type Contact } from "./cards";
+import { __freshPageForTests, addToContacts, askToScan, cardWaits, contactCard, onScanAsked, scanCard, scanFromAddress, waitingCard, type Contact } from "./cards";
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
 const g = globalThis as { Capacitor?: unknown };
 let calls: Call[];
 const inApp = (on: "ios" | "android", answer: (c: Call) => unknown = () => ({})) => { g.Capacitor = { isNativePlatform: () => true, getPlatform: () => on, nativePromise: async (...c: Call) => { calls.push(c); return answer(c); } }; };
 const open = (path: string) => window.history.replaceState({ kept: 1 }, "", path), here = () => window.location.pathname + window.location.search;
-beforeEach(() => { calls = []; });
+beforeEach(() => { calls = []; __freshPageForTests(); });
 afterEach(() => { delete g.Capacitor; open("/"); onScanAsked(() => {})(); vi.useRealTimers(); });
 
 const ANA: Contact = { name: "Ana O'Neill; Ltd", first: "Ana", last: "O'Neill", company: "Harbour, Vale\\Co", job: "Buyer", phones: ["+447700900123", "+442079460018"], emails: ["ana@harbour.example"] };
@@ -19,6 +19,19 @@ describe("the scanner", () => {
     inApp("ios", () => ({})); expect(await scanCard()).toBeNull();
     inApp("android", () => ({ lines: [] })); expect(await scanCard()).toBe("not_readable");
     for (const [said, is] of [["no_camera", "no_camera"], ["not_readable", "not_readable"], ["\"KanboCards\" plugin is not implemented on ios", "not_readable"]]) { inApp("ios", () => { throw new Error(said); }); expect(await scanCard()).toBe(is); }
+  });
+});
+describe("a card that was scanned while the phone had shut Kanbo", () => {
+  const line = { text: "Ada Park", x: 1, y: 2, w: 3, h: 4 };
+  it("is asked about once, and then handed over", async () => {
+    inApp("android", ([, , o]) => (o?.take ? { lines: [line] } : { there: true }));
+    expect(await cardWaits()).toBe(true); expect(await waitingCard()).toEqual([line]); expect(await cardWaits()).toBe(false);
+    expect(calls).toEqual([["KanboCards", "left", {}], ["KanboCards", "left", { take: true }]]);
+  });
+  it("is nobody's after a scan from this page, in an older app, or on the website", async () => {
+    inApp("ios", () => ({ there: true })); await scanCard(); expect(await cardWaits()).toBe(false); expect(calls.map((c) => c[1])).toEqual(["scan"]);
+    __freshPageForTests(); inApp("ios", () => { throw new Error("not implemented"); }); expect(await cardWaits()).toBe(false);
+    __freshPageForTests(); delete g.Capacitor; expect(await cardWaits()).toBe(false);
   });
 });
 describe("“Scan a card” on the icon", () => {
@@ -37,6 +50,6 @@ describe("the phone's contacts", () => {
   });
   it("an Android without an app for contacts gets the card too", async () => {
     inApp("android", ([, m]) => { if (m === "contact") throw new Error("There's no app for contacts"); return m === "getUri" ? { uri: "u" } : {}; });
-    await addToContacts(ANA); expect(calls.map((c) => c[1])).toEqual(["contact", "writeFile", "getUri", "share"]);
+    await addToContacts(ANA); expect(calls.map((c) => c[1])).toEqual(["contact", "rmdir", "writeFile", "getUri", "share"]);
   });
 });

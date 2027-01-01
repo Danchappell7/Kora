@@ -4,15 +4,19 @@
    for, goes with what was left over. Nothing is saved here.
    ============================================================ */
 import type { Attribute, CrmRecord, Value, Values } from "../../../../supabase/functions/_shared/crm/types";
-import { domainOf, registrable, workDomain } from "../../../../supabase/functions/_shared/crm/sync";
+import { domainOf, workDomain } from "../../../../supabase/functions/_shared/crm/sync";
 import { countryName, formatPhone, normalizeValue, parseLocation } from "../../../../supabase/functions/_shared/crm/values";
-import { plainFirm, type Card } from "../../../lib/cardText";
+import { homeOf, plainFirm, type Card } from "../../../lib/cardText";
 import type { Crm } from "../../contracts";
 import { closeName } from "./duplicates";
 
 export interface FromCard { values: Values; /** as printed, for the person to place */ left: string[]; /** somebody with this very address is here already */ same: CrmRecord | null }
 
 const strings = (v: Value | null | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []) as string[];
+
+/** This long for the CRM to say who's in it already. A signal that hangs doesn't hold up what has been read: the form looks for the same itself once it's open. */
+const PATIENCE = 3000;
+const soon = (found: Promise<CrmRecord[]>): Promise<CrmRecord[]> => new Promise((done) => { const t = setTimeout(done, PATIENCE, []); found.then((r) => done(r), () => done([])).finally(() => clearTimeout(t)); });
 
 /** People is there, and theirs to add to. */
 export const mayScan = (crm: Pick<Crm, "objects" | "level">): boolean => crm.objects.some((o) => o.slug === "people" && o.enabled && crm.level({ objectId: o.id }) >= 2);
@@ -37,17 +41,19 @@ export async function fromCard(crm: Crm, card: Card): Promise<FromCard> {
     if (place?.type === "location" && known) values[place.id] = known; else left.push(card.address);
   }
 
-  const find = (q: string, slug: string): Promise<CrmRecord[]> => { const o = crm.object(slug); return o?.enabled ? crm.backend.search(q, { objectIds: [o.id], limit: 20 }).catch(() => []) : Promise.resolve([]); };
-  const home = workDomain(card.email) ?? (card.website ? registrable(card.website) : null), firms = crm.object("companies"), sites = firms && crm.attrsOf({ objectId: firms.id }).find((a) => a.slug === "domains"), company = of("company");
+  const find = (q: string, slug: string): Promise<CrmRecord[]> => { const o = crm.object(slug); return o?.enabled ? soon(crm.backend.search(q, { objectIds: [o.id], limit: 20 })) : Promise.resolve([]); };
+  const home = workDomain(card.email) ?? (card.website ? homeOf(card.website) : null), firms = crm.object("companies"), sites = firms && crm.attrsOf({ objectId: firms.id }).find((a) => a.slug === "domains"), company = of("company");
   const [known, bySite, byName] = await Promise.all([
     card.email && mail ? find(card.email, "people") : [], home && sites && company ? find(home, "companies") : [], card.company && company ? find(plainFirm(card.company), "companies") : [],
   ]);
   const same = known.find((r) => strings(r.values[mail!.id]).some((e) => e.toLowerCase() === card.email)) ?? null;
-  const theirs = bySite.find((r) => strings(r.values[sites!.id]).some((d) => registrable(d) === home)), called = byName.filter((r) => closeName(r.name, card.company) === "same");
+  const theirs = bySite.find((r) => strings(r.values[sites!.id]).some((d) => homeOf(d) === home)), called = byName.filter((r) => closeName(r.name, card.company) === "same");
   const firm = theirs ?? (called.length === 1 ? called[0] : null);
   // (a company that isn't here yet can't be in the form: it would have to be saved first. Its name is there to copy, and the form says when one comes by itself)
-  if (firm && company) values[company.id] = [firm.id]; else if (card.company) left.unshift(card.company);
+  if (firm && company) values[company.id] = [firm.id];
+  // (found by its address on the web, and called something else here: a group, a franchise, a shared office. They see both)
+  if (card.company && !(firm && company && closeName(firm.name, card.company))) left.unshift(card.company);
   // (its website isn't news when that's how the company was found, or when their address has it)
-  if (card.website && !(theirs && registrable(card.website) === home) && registrable(card.website) !== (card.email ? registrable(domainOf(card.email)) : "")) left.push(card.website);
+  if (card.website && !(theirs && homeOf(card.website) === home) && homeOf(card.website) !== (card.email ? homeOf(domainOf(card.email)) : "")) left.push(card.website);
   return { values, left: [...new Set([...left, ...card.rest])], same };
 }

@@ -3,7 +3,7 @@
 import type { CardLine } from "./cardText";
 
 export interface Expected { name?: string; job?: string; company?: string; email?: string; phones?: string[]; website?: string; address?: string }
-export interface Made { what: string; print: string; is: Expected }
+export interface Made { what: string; print: string; is: Expected; /** what comes back for the person */ left?: string[] }
 
 /** As a phone would hand it over. */
 export function printed(print: string): CardLine[] {
@@ -24,6 +24,7 @@ export function printed(print: string): CardLine[] {
 }
 
 const c = (what: string, print: string, is: Expected): Made => ({ what, print, is });
+const h = (what: string, print: string, is: Expected, left?: string[]): Made => ({ what, print, is, left });
 
 /** The ones the rules were made with. */
 export const CARDS: Made[] = [
@@ -409,7 +410,7 @@ export const OTHERS: Made[] = [
 24 Keller & Sohn KG
 14 Am Markt 3, 28195 Bremen
 14 Fon 0421 000-12 · Fax 0421 000-99
-14 s.keller@keller-sohn.example`, { name: "Sabine Keller", job: "Assistentin der Geschäftsführung", company: "Keller & Sohn KG", email: "s.keller@keller-sohn.example", address: "Am Markt 3, 28195 Bremen" }),
+14 s.keller@keller-sohn.example`, { name: "Sabine Keller", job: "Assistentin der Geschäftsführung", company: "Keller & Sohn KG", email: "s.keller@keller-sohn.example", phones: ["+4942100012"], address: "Am Markt 3, 28195 Bremen" }),
   c("French, a firm without letters after it", `
 24 Cabinet Morel
 30 Émilie Rousseau
@@ -780,4 +781,396 @@ export const OTHERS: Made[] = [
 20 Nordhavn Møbler ApS
 14 soren.holm@nordhavnmobler.example
 14 Tlf. +45 32 00 00 12`, { name: "Søren Holm", company: "Nordhavn Møbler ApS", email: "soren.holm@nordhavnmobler.example", phones: ["+4532000012"] }),
+];
+
+/** Where a wrong answer is easy: whose country, whose number, whose address, which of them is the fax. `left`: what has to come back for the person, as it's printed. */
+export const HARD: Made[] = [
+  /* ---- which country? ---- */
+  h("Irish, a Ltd and no country", `
+24 Byrne Legal Ltd
+30 Aoife Byrne
+16 Solicitor
+14 087 123 4567
+14 aoife@byrnelegal.example
+14 12 Mill Street, Dublin 2`, { name: "Aoife Byrne", job: "Solicitor", company: "Byrne Legal Ltd", email: "aoife@byrnelegal.example", address: "12 Mill Street, Dublin 2" }, ["087 123 4567"]),
+  h("Swiss, an AG and a town", `
+26 Nordwind AG
+28 Lena Hofer
+16 Projektleiterin
+14 079 555 01 23
+14 lena.hofer@nordwind.example
+14 8001 Zürich`, { name: "Lena Hofer", job: "Projektleiterin", company: "Nordwind AG", email: "lena.hofer@nordwind.example", address: "8001 Zürich" }, ["079 555 01 23"]),
+  h("Nigerian, a Ltd and a town", `
+26 Northwind Ltd
+28 Chidi Eze
+16 Operations Manager
+14 0802 555 0123
+14 chidi@northwind.example
+14 Lagos`, { name: "Chidi Eze", job: "Operations Manager", company: "Northwind Ltd", email: "chidi@northwind.example" }, ["0802 555 0123", "Lagos"]),
+  h("Nigerian, written as Britain's mobiles are", `
+26 Northwind Ltd
+28 Ngozi Eze
+16 Director
+14 0703 555 0123
+14 ngozi@northwind.example`, { name: "Ngozi Eze", job: "Director", company: "Northwind Ltd", email: "ngozi@northwind.example" }, ["0703 555 0123"]),
+  h("South African, a (Pty) Ltd", `
+26 Northwind (Pty) Ltd
+28 Thandi Nkosi
+16 Sales Director
+14 082 555 0123
+14 thandi@northwind.example
+14 Cape Town`, { name: "Thandi Nkosi", job: "Sales Director", company: "Northwind (Pty) Ltd", email: "thandi@northwind.example" }, ["082 555 0123", "Cape Town"]),
+  h("Belgian, a street in Dutch", `
+28 Bram Peeters
+16 Architect
+14 0470 12 34 56
+14 bram@peeters.example
+14 Molenstraat 12, 2000 Antwerpen`, { name: "Bram Peeters", job: "Architect", email: "bram@peeters.example", address: "Molenstraat 12, 2000 Antwerpen" }, ["0470 12 34 56"]),
+  h("Irish, its own postcode", `
+28 Ciara Nolan
+16 Head of Finance
+22 Kestrel Foods Ltd
+14 01 555 0123
+14 087 123 4567
+14 ciara.nolan@kestrelfoods.example
+14 4 Canal Walk, Dublin 8, D08 X2Y3`, { name: "Ciara Nolan", job: "Head of Finance", company: "Kestrel Foods Ltd", email: "ciara.nolan@kestrelfoods.example", phones: ["+353871234567", "+35315550123"], address: "4 Canal Walk, Dublin 8, D08 X2Y3" }),
+  h("Swiss, the country named", `
+26 Nordwind AG
+28 Reto Hofer
+16 Geschäftsführer
+14 079 555 01 23
+14 reto.hofer@nordwind.example
+14 Seestrasse 4, 8001 Zürich
+14 Schweiz`, { name: "Reto Hofer", job: "Geschäftsführer", company: "Nordwind AG", email: "reto.hofer@nordwind.example", phones: ["+41795550123"], address: "Seestrasse 4, 8001 Zürich, Schweiz" }),
+  h("Austrian, a street in German and four figures", `
+26 Almhof GmbH
+28 Anna Gruber
+16 Geschäftsführerin
+14 Tel 01 555 01 23
+14 anna.gruber@almhof.example
+14 Hauptstraße 9, 1010 Wien`, { name: "Anna Gruber", job: "Geschäftsführerin", company: "Almhof GmbH", email: "anna.gruber@almhof.example", address: "Hauptstraße 9, 1010 Wien" }, ["Tel 01 555 01 23"]),
+  h("no country, and a number no country can be read from", `
+30 Ada Park
+16 Consultant
+14 06 12 34 56 78
+14 ada.park@people.example`, { name: "Ada Park", job: "Consultant", email: "ada.park@people.example" }, ["06 12 34 56 78"]),
+  h("no country, but written as only Britain's are", `
+30 Ada Park
+16 Consultant
+14 07700 900123
+14 020 7946 0111
+14 ada.park@people.example`, { name: "Ada Park", job: "Consultant", email: "ada.park@people.example", phones: ["+447700900123", "+442079460111"] }),
+  h("a number too short for its country", `
+30 Ada Park
+22 Gantry Works Ltd
+14 T 020 7946 011
+14 M 07700 900123
+14 ada@gantryworks.example
+14 12 Mill Lane, Falmouth TR11 3XA`, { name: "Ada Park", company: "Gantry Works Ltd", email: "ada@gantryworks.example", phones: ["+447700900123"], address: "12 Mill Lane, Falmouth TR11 3XA" }, ["T 020 7946 011"]),
+  h("a British address with an Irish mobile", `
+30 Niall Byrne
+16 Site Manager
+22 Gantry Works Ltd
+14 +353 87 123 4567
+14 020 7946 0111
+14 niall@gantryworks.example
+14 12 Mill Lane, London SE1 9XX`, { name: "Niall Byrne", job: "Site Manager", company: "Gantry Works Ltd", email: "niall@gantryworks.example", phones: ["+353871234567", "+442079460111"], address: "12 Mill Lane, London SE1 9XX" }),
+
+  h("Monaco, with a French postcode", `
+28 Luc Blanc
+16 Broker
+14 06 12 34 56 78
+14 luc@blanc.example
+14 4 Rue Basse, 98000 Monaco`, { name: "Luc Blanc", job: "Broker", email: "luc@blanc.example", address: "4 Rue Basse, 98000 Monaco" }, ["06 12 34 56 78"]),
+
+  /* ---- a first name that is a country's ---- */
+  h("Jordan, by himself on a line", `
+30 Jordan
+30 Ellis
+16 Director
+22 Northwind Ltd
+14 07700 900123
+14 jordan.ellis@northwind.example`, { name: "Jordan Ellis", job: "Director", company: "Northwind Ltd", email: "jordan.ellis@northwind.example", phones: ["+447700900123"] }),
+  h("GEORGIA, in capitals, over a British address", `
+34 GEORGIA
+34 ELLIS
+16 CREATIVE DIRECTOR
+14 07700 900123
+14 georgia@northwind.example
+14 12 Mill Lane, Falmouth TR11 3XA`, { name: "Georgia Ellis", job: "Creative Director", email: "georgia@northwind.example", phones: ["+447700900123"], address: "12 Mill Lane, Falmouth TR11 3XA" }),
+  h("Chad, whose address doesn't say his name", `
+30 Chad
+30 Turner
+16 Head Coach
+14 (212) 555-0166
+14 hello@northwind.example
+14 77 Water Street, New York, NY 10005`, { job: "Head Coach", email: "hello@northwind.example", phones: ["+12125550166"], address: "77 Water Street, New York, NY 10005" }, ["Chad", "Turner"]),
+  h("Jordan, as small as the address over him", `
+14 12 Mill Lane, Falmouth TR11 3XA
+16 Jordan
+16 Ellis
+16 Director
+14 07700 900123
+14 jordan.ellis@northwind.example`, { name: "Jordan Ellis", job: "Director", email: "jordan.ellis@northwind.example", phones: ["+447700900123"], address: "12 Mill Lane, Falmouth TR11 3XA" }),
+  h("Israel, under the street", `
+14 12 Mill Lane, Falmouth TR11 3XA
+28 Israel Mendes
+16 Head Chef
+14 07700 900123
+14 israel@kestrelfoods.example`, { name: "Israel Mendes", job: "Head Chef", email: "israel@kestrelfoods.example", phones: ["+447700900123"], address: "12 Mill Lane, Falmouth TR11 3XA" }),
+
+  h("Georgia, the state", `
+30 Ada Park
+16 Partner
+14 (404) 555-0123
+14 ada@gantryworks.example
+14 12 Peach Street
+14 Atlanta, Georgia`, { name: "Ada Park", job: "Partner", email: "ada@gantryworks.example", phones: ["+14045550123"] }),
+
+  h("a British number, and a town that isn't", `
+30 Ada Park
+16 Partner
+14 +44 20 7946 0111
+14 0113 496 0155
+14 ada@gantryworks.example
+
+14 Lagos`, { name: "Ada Park", job: "Partner", email: "ada@gantryworks.example", phones: ["+442079460111"] }, ["0113 496 0155", "Lagos"]),
+
+  /* ---- two offices ---- */
+  h("London and Paris, one under the other", `
+30 Ada Park
+16 Partner
+22 Gantry Works Ltd
+14 ada.park@gantryworks.example
+
+14 12 Mill Lane, London SE1 9XX
+14 020 7946 0111
+14 12 Rue de Lille, 75007 Paris, France
+14 01 55 55 01 23`, { name: "Ada Park", job: "Partner", company: "Gantry Works Ltd", email: "ada.park@gantryworks.example", phones: ["+442079460111", "+33155550123"] }, ["12 Mill Lane, London SE1 9XX"]),
+  h("London and Paris, side by side", `
+30 Ada Park
+16 Partner
+14 ada.park@gantryworks.example
+
+14 12 Mill Lane || 14 12 Rue de Lille
+14 London SE1 9XX || 14 75007 Paris, France
+14 020 7946 0111 || 14 01 55 55 01 23`, { name: "Ada Park", job: "Partner", email: "ada.park@gantryworks.example", phones: ["+442079460111", "+33155550123"] }),
+  h("London and Dublin, and a number by neither", `
+30 Ada Park
+16 Partner
+14 087 123 4567
+14 ada.park@gantryworks.example
+
+14 12 Mill Lane, London SE1 9XX
+
+14 4 Canal Walk, Dublin 8, D08 X2Y3`, { name: "Ada Park", job: "Partner", email: "ada.park@gantryworks.example" }, ["087 123 4567"]),
+  h("London and New York, towns in a strapline", `
+24 GANTRY WORKS
+12 London | New York | Paris
+30 Ada Park
+16 Partner
+14 +44 20 7946 0111
+14 (212) 555-0166
+14 ada@gantryworks.example`, { name: "Ada Park", job: "Partner", company: "GANTRY WORKS", email: "ada@gantryworks.example", phones: ["+442079460111"] }, ["(212) 555-0166"]),
+
+  /* ---- somebody else on the card ---- */
+  h("her assistant above her own address", `
+30 Ada Park
+16 Head of Buying
+22 Gantry Works Ltd
+14 Assistant: Ben Ross ben.ross@gantryworks.example 07700 900222
+14 ada.park@gantryworks.example
+14 07700 900111`, { name: "Ada Park", job: "Head of Buying", company: "Gantry Works Ltd", email: "ada.park@gantryworks.example", phones: ["+447700900111"] }, ["Assistant: Ben Ross ben.ross@gantryworks.example 07700 900222"]),
+  h("an assistant, and no job of her own", `
+30 Ada Park
+22 Gantry Works Ltd
+14 ada@gantryworks.example
+14 07700 900111
+14 PA: Ben Ross, 07700 900222`, { name: "Ada Park", company: "Gantry Works Ltd", email: "ada@gantryworks.example", phones: ["+447700900111"] }, ["PA: Ben Ross, 07700 900222"]),
+  h("a German secretary's office", `
+30 Ines Wagner
+16 Geschäftsführerin
+22 Lindenhof GmbH
+14 Sekretariat: 030 23125 010
+14 T 030 23125 011
+14 ines.wagner@lindenhof.example
+14 Lindenweg 4, 10115 Berlin`, { name: "Ines Wagner", job: "Geschäftsführerin", company: "Lindenhof GmbH", email: "ines.wagner@lindenhof.example", phones: ["+493023125011"], address: "Lindenweg 4, 10115 Berlin" }, ["Sekretariat: 030 23125 010"]),
+  h("an assistant of a firm", `
+30 Ben Ross
+16 PA - Gantry Works Ltd
+14 020 7946 0111`, { name: "Ben Ross", company: "Gantry Works Ltd", phones: ["+442079460111"] }, ["PA"]),
+  h("an assistant head teacher", `
+30 Ben Ross
+16 Assistant Head Teacher
+22 Mill Lane School
+14 ben.ross@milllane.example
+14 01326 496012`, { name: "Ben Ross", job: "Assistant Head Teacher", company: "Mill Lane School", email: "ben.ross@milllane.example", phones: ["+441326496012"] }),
+  h("she is the assistant", `
+30 Ben Ross
+16 Executive Assistant to the Chair
+22 Gantry Works Ltd
+14 ben.ross@gantryworks.example
+14 07700 900222`, { name: "Ben Ross", job: "Executive Assistant to the Chair", company: "Gantry Works Ltd", email: "ben.ross@gantryworks.example", phones: ["+447700900222"] }),
+  h("two people, side by side", `
+26 Gantry Works Ltd
+
+24 Ada Park || 24 Ben Ross
+16 Head of Buying || 16 Sales Manager
+14 07700 900111 || 14 07700 900222
+14 ada@gantryworks.example || 14 ben@gantryworks.example`, { name: "Ada Park", job: "Head of Buying", company: "Gantry Works Ltd", email: "ada@gantryworks.example", phones: ["+447700900111"] }, ["Ben Ross: 07700 900222", "Ben Ross: ben@gantryworks.example"]),
+  h("two people, one under the other", `
+26 Gantry Works Ltd
+24 Ada Park
+16 Head of Buying
+14 07700 900111
+14 ada@gantryworks.example
+24 Ben Ross
+16 Sales Manager
+14 07700 900222
+14 ben@gantryworks.example`, { name: "Ada Park", job: "Head of Buying", company: "Gantry Works Ltd", email: "ada@gantryworks.example", phones: ["+447700900111"] }, ["Ben Ross: 07700 900222", "Ben Ross: ben@gantryworks.example"]),
+  h("two people and the firm's own number", `
+26 Gantry Works Ltd
+
+24 Ada Park || 24 Ben Ross
+16 Head of Buying || 16 Sales Manager
+14 ada@gantryworks.example || 14 ben@gantryworks.example
+14 07700 900111 || 14 07700 900222
+
+14 020 7946 0111`, { name: "Ada Park", job: "Head of Buying", company: "Gantry Works Ltd", email: "ada@gantryworks.example", phones: ["+447700900111", "+442079460111"] }, ["Ben Ross: 07700 900222"]),
+  h("a line for emergencies, with its own name", `
+30 Ada Park
+16 Practice Manager
+14 ada.park@gantryworks.example
+14 07700 900111
+14 Ben Ross 07700 900222 ben.ross@gantryworks.example`, { name: "Ada Park", job: "Practice Manager", email: "ada.park@gantryworks.example", phones: ["+447700900111"] }, ["Ben Ross 07700 900222 ben.ross@gantryworks.example"]),
+  h("two addresses of her own", `
+30 Ada Park
+16 Consultant
+14 ada.park@gantryworks.example
+14 ada.park@people.example
+14 07700 900111`, { name: "Ada Park", job: "Consultant", phones: ["+447700900111"] }, ["ada.park@gantryworks.example", "ada.park@people.example"]),
+  h("two addresses, and neither says her name", `
+30 Ada Park
+16 Head of Buying
+14 buyer7@gantryworks.example
+14 tr11@people.example
+14 07700 900111`, { name: "Ada Park", job: "Head of Buying", phones: ["+447700900111"] }, ["buyer7@gantryworks.example", "tr11@people.example"]),
+
+  h("her assistant on lines of his own", `
+30 Ada Park
+16 Director
+14 ada@gantryworks.example
+14 07700 900111
+
+14 Assistant:
+14 Ben Ross
+14 07700 900222
+14 ben@gantryworks.example`, { name: "Ada Park", job: "Director", email: "ada@gantryworks.example", phones: ["+447700900111"] }, ["Ben Ross: 07700 900222", "Ben Ross: ben@gantryworks.example"]),
+  h("two people and one address", `
+26 Hale & Byrne
+24 Tom Hale || 24 Sue Byrne
+14 07700 900111 || 14 07700 900222
+14 hello@halebyrne.example`, { company: "Hale & Byrne", email: "hello@halebyrne.example" }, ["Tom Hale: 07700 900111", "Sue Byrne: 07700 900222"]),
+  h("somebody else's address without a name, and two mobiles", `
+30 Ada Park
+16 Partner
+14 ada@gantryworks.example
+14 ben@gantryworks.example
+14 07700 900111
+14 07700 900222`, { name: "Ada Park", job: "Partner", email: "ada@gantryworks.example" }, ["ben@gantryworks.example", "07700 900111", "07700 900222"]),
+
+  /* ---- which is the fax? and who's behind the switchboard? ---- */
+  h("Facsimile, in full", `
+30 Imogen Holt
+16 Partner
+14 Telephone: 020 7946 0111
+14 Facsimile: 020 7946 0112
+14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+  h("what they are in brackets behind them", `
+30 Imogen Holt
+16 Partner
+14 020 7946 0111 (tel) 020 7946 0112 (fax)
+14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+  h("one letter in brackets before each", `
+30 Imogen Holt
+16 Partner
+14 (t) 020 7946 0111 (f) 020 7946 0112
+14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+  h("both words, then both numbers", `
+30 Imogen Holt
+16 Partner
+14 Fax/Tel: 020 7946 0112 / 020 7946 0111
+14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+  h("what it is, under each number", `
+30 Imogen Holt
+16 Partner
+14 020 7946 0111
+12 telephone
+14 020 7946 0112
+12 facsimile
+14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+  h("a word before the first, and brackets behind both", `
+30 Imogen Holt
+16 Partner
+14 Tel 020 7946 0111 (direct) 020 7946 0112 (fax)
+14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+  h("one letter behind each", `
+30 Imogen Holt
+16 Partner
+14 020 7946 0111 T   020 7946 0112 F
+14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+  h("a column of what they are, to the right", `
+30 Imogen Holt
+16 Partner
+14 020 7946 0111 || 14 Tel
+14 020 7946 0112 || 14 Fax
+14 imogen@carverholt.example`, { name: "Imogen Holt", job: "Partner", email: "imogen@carverholt.example", phones: ["+442079460111"] }, ["Fax 020 7946 0112"]),
+  h("Fx and Telefax, one of each", `
+30 Ines Wagner
+16 Beraterin
+14 Fon 030 23125 011
+14 Telefax 030 23125 012
+14 Fx 030 23125 013
+14 ines.wagner@lindenhof.example
+14 Lindenweg 4, 10115 Berlin`, { name: "Ines Wagner", job: "Beraterin", email: "ines.wagner@lindenhof.example", phones: ["+493023125011"], address: "Lindenweg 4, 10115 Berlin" }, ["Fax 030 23125 012", "Fax 030 23125 013"]),
+  h("an extension with an x", `
+30 Ada Park
+16 Head of Buying
+14 T: 020 7946 0111 x204
+14 ada@gantryworks.example`, { name: "Ada Park", job: "Head of Buying", email: "ada@gantryworks.example", phones: ["+442079460111"] }, ["020 7946 0111 x204"]),
+  h("an extension in full, in America", `
+30 Gloria Mendes
+16 Sales Manager
+14 (212) 555-0123 ext. 45
+14 gloria@seaview.example
+14 77 Water Street, New York, NY 10005`, { name: "Gloria Mendes", job: "Sales Manager", email: "gloria@seaview.example", phones: ["+12125550123"], address: "77 Water Street, New York, NY 10005" }, ["(212) 555-0123 ext. 45"]),
+  h("an extension behind a dash", `
+30 Ada Park
+16 Head of Buying
+14 T 020 7946 0111-204
+14 ada@gantryworks.example`, { name: "Ada Park", job: "Head of Buying", email: "ada@gantryworks.example", phones: ["+442079460111"] }, ["020 7946 0111-204"]),
+
+  /* ---- all capitals, and the backs of cards ---- */
+  h("everything in capitals", `
+30 ADA PARK
+16 HEAD OF BUYING
+22 GANTRY WORKS LTD
+14 TEL 020 7946 0111
+14 FACSIMILE 020 7946 0112
+14 ADA.PARK@GANTRYWORKS.EXAMPLE
+14 12 MILL LANE, FALMOUTH TR11 3XA`, { name: "Ada Park", job: "Head of Buying", company: "GANTRY WORKS LTD", email: "ada.park@gantryworks.example", phones: ["+442079460111"], address: "12 MILL LANE, FALMOUTH TR11 3XA" }, ["Fax 020 7946 0112"]),
+  h("a back with only the firm and its site", `
+40 GANTRY WORKS
+14 gantryworks.example`, { company: "GANTRY WORKS", website: "gantryworks.example" }),
+  h("a back with the firm's offices", `
+16 London
+14 020 7946 0111
+16 Dublin
+14 01 555 0123
+14 gantryworks.example`, { phones: ["+442079460111"], website: "gantryworks.example" }, ["01 555 0123"]),
+  h("a back for an appointment", `
+20 Your next appointment
+14 Date
+14 Time
+14 Please give us 24 hours' notice`, {}, ["Your next appointment", "Please give us 24 hours' notice"]),
 ];

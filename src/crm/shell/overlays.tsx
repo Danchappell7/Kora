@@ -194,7 +194,7 @@ export function OverlaysProvider({ children, idle = true }: { children: ReactNod
     newNote: (q = {}) => push("note", q),
     logCall: (q = {}) => push("call", { recordIds: q.recordIds ?? [] }),
     askAboutCall: (q) => push("after", q),
-    scanCard: () => push("scan", {}),
+    scanCard: (left) => push("scan", { left }),
     logActivity: (q = {}) => { const props = { ...q, recordIds: q.recordIds ?? q.edit?.recordIds ?? [] }; push("call", props); },
     openMeeting: (id) => push("meeting", { id }),
     openDuplicates: (objectId) => push("twins", { objectId }),

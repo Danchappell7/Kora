@@ -1,7 +1,8 @@
 /* What's what on a card. Each one is scored field by field: right, empty, or wrong. Wrong is the one that matters: somebody would save it. */
 import { describe, expect, it } from "vitest";
-import { readCard, type Card, type CardLine } from "./cardText";
-import { CARDS, OTHERS, printed, type Expected, type Made } from "./cardText.cards";
+import { atHome } from "./cardCountry";
+import { contactsIn, homeOf, readCard, type Card, type CardLine } from "./cardText";
+import { CARDS, HARD, OTHERS, printed, type Expected, type Made } from "./cardText.cards";
 
 const FIELDS = ["name", "job", "company", "email", "phones", "website", "address"] as const;
 type Mark = "right" | "empty" | "wrong";
@@ -22,17 +23,22 @@ function score(cards: Made[]) {
     }
   }
   const all = n.right + n.empty + n.wrong;
-  return { ...n, all, says: `${cards.length} cards, ${all} fields: ${n.right} right, ${n.empty} empty, ${n.wrong} WRONG (${((100 * n.wrong) / all).toFixed(1)} %)\n${notes.join("\n")}` };
+  for (const card of cards) { const { rest } = readCard(printed(card.print)); for (const l of card.left ?? []) if (!rest.includes(l)) notes.push(`  LOST  ${card.what}: ${JSON.stringify(l)} isn't in ${JSON.stringify(rest)}`); }
+  return { ...n, all, lost: notes.filter((x) => x.startsWith("  LOST")), says: `${cards.length} cards, ${all} fields: ${n.right} right, ${n.empty} empty, ${n.wrong} WRONG (${((100 * n.wrong) / all).toFixed(1)} %)\n${notes.join("\n")}` };
 }
 
 describe("reading a card", () => {
   it("gets nearly everything, and next to nothing wrong", () => {
-    const s = score([...CARDS, ...OTHERS]); console.log(s.says);
+    console.log(score([...CARDS, ...OTHERS]).says); const s = score([...CARDS, ...OTHERS, ...HARD]); console.log(s.says);
     expect(CARDS.length + OTHERS.length).toBeGreaterThanOrEqual(100);
     expect(s.wrong / s.all).toBeLessThan(0.01); expect(s.right / s.all).toBeGreaterThan(0.98);
   });
+  it("where a wrong answer is easy: nothing wrong, and what nobody can be sure of comes back as it's printed", () => {
+    const s = score(HARD); expect(HARD.length).toBeGreaterThanOrEqual(40);
+    expect([s.wrong, s.lost, s.empty]).toEqual([0, [], 0]);
+  });
   it("goes by where things stand, not by which the phone read first", () => {
-    const all = [...CARDS, ...OTHERS];
+    const all = [...CARDS, ...OTHERS, ...HARD];
     for (const turn of [(l: CardLine[]) => [...l].reverse(), (l: CardLine[]) => [...l].sort((a, b) => a.text.length - b.text.length)]) {
       const wrong = all.flatMap(({ what, print, is }) => { const got = readCard(turn(printed(print))); return FIELDS.filter((f) => mark(got, is, f) === "wrong").map((f) => `${what}: ${f} is ${JSON.stringify(got[f])}`); });
       expect(wrong).toEqual([]);
@@ -55,8 +61,20 @@ describe("reading a card", () => {
   it("a number without its country's code: by what else the card says, else it's left for the person", () => {
     const of = (print: string) => { const c = readCard(printed(print)); return [c.phones, c.country]; };
     expect(of("18 Tel 089 99998 120\n18 80337 München, Deutschland")).toEqual([["+498999998120"], "DE"]);
-    expect(of("18 Tel 089 99998 120\n18 Lindenhof GmbH")).toEqual([["+498999998120"], "DE"]);
+    // a firm's letters, or a word, are no country: an AG is Swiss too, and a Ltd Irish
+    for (const hint of ["Lindenhof GmbH", "Nordwind AG", "Molenstraat 12"]) expect([hint, of(`18 Tel 089 99998 120\n18 ${hint}`)]).toEqual([hint, [[], null]]);
     expect(of("18 Tel 22 00 00 12")).toEqual([[], null]); expect(readCard(printed("18 Tel 22 00 00 12")).rest).toEqual(["Tel 22 00 00 12"]);
+  });
+  it("what a line that's left over can be added as", () => {
+    const of = (l: string) => contactsIn(l).map((c) => c.text);
+    expect([of("087 123 4567"), of("Ben Ross 07700 900222 ben.ross@gantryworks.example"), of("020 7946 0111 x204"), of("Tel 22 00 00 12")]).toEqual([["087 123 4567"], ["ben.ross@gantryworks.example", "07700 900222"], ["020 7946 0111"], ["22 00 00 12"]]);
+    for (const l of ["Fax 020 7946 0112", "Registered charity 1234567", "12-14 80337 München", "01/03/2026 12:44", "Lagos", "HRB 1234567", "4 Canal Walk"]) expect([l, of(l)]).toEqual([l, []]);
+    // as it's dialled from here, or it has to be said where it is: a stranger would answer
+    expect([atHome("07700 900222", "GB"), atHome("020 7946 0111", "GB"), atHome("+353 87 123 4567", "GB"), atHome("01 555 0123", "IE")]).toEqual(["+447700900222", "+442079460111", "+353871234567", "+35315550123"]);
+    for (const n of ["087 123 4567", "079 555 01 23", "0802 555 0123", "0703 555 0123", "082 555 0123", "0470 12 34 56", "06 12 34 56 78", "030 23125 011", "089 99998 120", "0300 1234567", "98765 43210"]) expect([n, atHome(n, "GB")]).toEqual([n, null]);
+  });
+  it("whose an address on the web is", () => {
+    expect(["www.gantryworks.co.uk", "mail.gantryworks.example", "foxglovestudio.wixsite.com", "ada.github.io", "gantry-works.business.site", "wixsite.com", "sites.google.com", "linktr.ee"].map(homeOf)).toEqual(["gantryworks.co.uk", "gantryworks.example", "foxglovestudio.wixsite.com", "ada.github.io", "gantry-works.business.site", "wixsite.com", null, null]);
   });
   it("what isn't a telephone number isn't taken for one", () => {
     for (const t of ["VAT No. GB 123 4567 89", "USt-IdNr. DE123456789", "NIP 123-456-32-18", "HRB 1234567", "01/03/2026 12:44", "12-14 80337 München", "IBAN DE00 1234 5678 9012", "2026"]) expect([t, readCard(printed(`18 ${t}`)).phones]).toEqual([t, []]);

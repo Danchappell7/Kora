@@ -200,14 +200,29 @@ const base64 = (part: Blob): Promise<string> => new Promise((done, fail) => {
   r.readAsDataURL(part);
 });
 
+/** What goes to the phone's sheet is a file in here first, and stays: other apps read it after the sheet has gone, and nobody says when they've done. */
+const OUT = { path: "out", directory: "CACHE" };
+let going = 0;
+/** So the last one goes when the next one comes, and all of them when somebody signs out. (Not from under one that's on its way.) */
+const emptyOut = async (now = false): Promise<void> => { if (now || !going) await phone("Filesystem", "rmdir", { ...OUT, recursive: true }).catch(() => { /* there was nothing yet */ }); };
+/** Signed out: what the phone itself still has of theirs. (A phone that doesn't answer doesn't keep anybody signed in.) */
+export async function forgetOnPhone(): Promise<void> {
+  if (!isNative()) return;
+  await Promise.race([Promise.all([emptyOut(true), phone("KanboCards", "forget").catch(() => { /* an older app keeps nothing */ })]), new Promise((done) => setTimeout(done, 1500))]);
+}
+
 /** The phone's own sheet for a file, with Save to Files, Mail, Messages and the rest. */
 export async function saveFile(name: string, file: Blob): Promise<void> {
   // eslint-disable-next-line no-control-regex
-  const path = `out/${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(-120) || "Kanbo"}`, directory = "CACHE";
-  // in pieces: the shell takes files as text, and a large one in one go would be in memory several times over
-  for (let at = 0; at === 0 || at < file.size; at += PIECE) await phone("Filesystem", at ? "appendFile" : "writeFile", { path, directory, data: await base64(file.slice(at, at + PIECE)), ...(at ? {} : { recursive: true }) });
-  const { uri } = await phone("Filesystem", "getUri", { path, directory });
-  try { await phone("Share", "share", { files: [uri] }); } catch { /* they closed the sheet */ }
+  const path = `${OUT.path}/${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(-120) || "Kanbo"}`, { directory } = OUT;
+  await emptyOut();
+  going++;
+  try {
+    // in pieces: the shell takes files as text, and a large one in one go would be in memory several times over
+    for (let at = 0; at === 0 || at < file.size; at += PIECE) await phone("Filesystem", at ? "appendFile" : "writeFile", { path, directory, data: await base64(file.slice(at, at + PIECE)), ...(at ? {} : { recursive: true }) });
+    const { uri } = await phone("Filesystem", "getUri", { path, directory });
+    try { await phone("Share", "share", { files: [uri] }); } catch { /* they closed the sheet */ }
+  } finally { going--; }
 }
 /** A page of Kanbo, sent on through the phone's own sheet: Messages, Mail, whatever they have. False: this phone couldn't, so copy the link instead. */
 export async function shareLink(title: string, url: string): Promise<boolean> {
@@ -315,5 +330,5 @@ export function startNative(): void {
 /** Tests only. */
 export function __resetNativeForTests(loads?: (path: string) => void): void {
   uncount(); uncount = () => {}; step = 0;
-  ready = null; held = null; away = null; realOpen = null; load = loads ?? ((path) => window.location.assign(path));
+  ready = null; held = null; going = 0; away = null; realOpen = null; load = loads ?? ((path) => window.location.assign(path));
 }

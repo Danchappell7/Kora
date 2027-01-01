@@ -7,7 +7,7 @@
    account's offline cache from leaking into the next (localData.ts).
    ============================================================ */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { APP_FRONT, isNative, safe, signInWindow, siteOrigin } from "../lib/native";
+import { APP_FRONT, forgetOnPhone, isNative, safe, signInWindow, siteOrigin } from "../lib/native";
 import type { User } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { setUserContext, reportError } from "../lib/monitoring";
@@ -275,6 +275,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // reload below keeps — don't leave them for the next person at this desk
     clearTaskDrafts();
     clearCrmData(); // emails, notes, comments and Ask chats half-written in the CRM, likewise
+    await forgetOnPhone(); // files that were shared, and a card that was read for nobody
     setPasswordReason(null);
     setPendingLink(null);
     reloading.current = true;

@@ -1,7 +1,7 @@
 /* Somebody was rung from the CRM: what's remembered, for how long, and when nothing is asked. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCrmData } from "./crmLocal";
-import { callToAsk, forgetCall, hearCalls, noteCall, onRang } from "./rang";
+import { backFromCall, callToAsk, forgetCall, hearCalls, noteCall, onRang } from "./rang";
 import { backFromAway, keepWhileAway } from "./whileAway";
 
 let state: DocumentVisibilityState = "visible";
@@ -26,16 +26,31 @@ describe("back from a call", () => {
     noteCall("ws-1", "r-1", "Ana"); expect(asked()).toBeNull();
     away(6 * 60 + 10);
     expect(told).toHaveBeenCalledTimes(1); expect(asked()).toEqual({ id: "r-1", name: "Ana", at, minutes: 6 });
-    // there until it's answered, and as it was, though they look at something else meanwhile
-    wait(5); see("hidden"); wait(600); see("visible"); expect(asked()).toEqual({ id: "r-1", name: "Ana", at, minutes: 6 });
+    // there until it's answered, and as it was, though they glance at something else meanwhile
+    wait(5); see("hidden"); wait(9); see("visible"); expect(told).toHaveBeenCalledTimes(1); expect(asked()).toEqual({ id: "r-1", name: "Ana", at, minutes: 6 });
     forgetCall(at); expect(asked()).toBeNull(); stop();
+  });
+  it("a look at their notes in the middle of it: the call lasted until they were back from it", () => {
+    const told = vi.fn(), stop = onRang(told);
+    noteCall("ws-1", "r-1", "Ana"); away(20); expect(asked()).toMatchObject({ minutes: 1 });
+    away(25 * 60, 40); expect(told).toHaveBeenCalledTimes(2); expect(asked()).toMatchObject({ minutes: 26 });
+    // …also when the phone shut Kanbo the second time
+    wait(3); see("hidden"); wait(4 * 60); sessionStorage.clear(); state = "visible"; backFromAway(); backFromCall(); expect(asked()).toMatchObject({ minutes: 30 }); stop();
+  });
+  it("answered out of sight, just before the phone shuts Kanbo: what's put aside doesn't ask again", () => {
+    noteCall("ws-1", "r-1", "Ana"); const at = Date.now(); away(60);
+    sessionStorage.setItem("kanbo-draft", "x"); see("hidden"); forgetCall(at - 1); forgetCall(at);
+    sessionStorage.clear(); wait(60); state = "visible"; backFromAway(); backFromCall(); expect(asked()).toBeNull(); expect(sessionStorage.getItem("kanbo-draft")).toBe("x");
+    // (another one made since is asked about all the same)
+    noteCall("ws-1", "r-2", "Tom"); wait(3); see("hidden"); forgetCall(at); wait(60); sessionStorage.clear(); state = "visible"; backFromAway(); backFromCall(); expect(asked()).toMatchObject({ name: "Tom" });
   });
   it("ten seconds to three hours: less wasn't a call, more is too long ago", () => {
     for (const [s, minutes] of [[9, 0], [11, 1], [89, 1], [91, 2], [3 * 3600 - 60, 179], [3 * 3600 + 60, 0]]) { noteCall("ws-1", "r-1", "Ana"); away(s); expect([s, asked()?.minutes ?? 0]).toEqual([s, minutes]); }
   });
   it("the phone's own question was answered with no: whatever they leave for later isn't the call", () => {
     noteCall("ws-1", "r-1", "Ana"); expect(asked()).toBeNull();
-    away(300, 45); expect(asked()).toBeNull();
+    away(300, 12); expect(asked()).toBeNull();
+    noteCall("ws-1", "r-1", "Ana"); away(300, 8); expect(asked()).not.toBeNull();
   });
   it("nobody asks after three hours, or in another workspace", () => {
     noteCall("ws-1", "r-1", "Ana"); away(60); expect(asked("ws-2")).toBeNull(); expect(asked("ws-1")).toBeNull();

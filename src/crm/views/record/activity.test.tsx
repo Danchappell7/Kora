@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CrmRecord, Interaction } from "../../../../supabase/functions/_shared/crm/types";
@@ -124,6 +124,36 @@ describe("logging what happened", () => {
     await waitFor(() => expect(close).toHaveBeenCalled());
     const i = (await crm.backend.interactions({ recordIds: [r.id], kinds: ["other"] }))[0];
     expect(i).toMatchObject({ kindId: kind.id, title: "Showroom tour", kindValues: { site: "Leeds", stage: "o2" } });
+  });
+
+  it("an answer that got lost: the next press goes on with what's in, as the form has it now", async () => {
+    crm = makeTestCrm();
+    const r = crm.record("Stratum Software"), b = crm.backend, close = vi.fn(), all = async (kind: "call" | "meeting") => (await b.interactions({ recordIds: [r.id], kinds: [kind], limit: 500 })).filter((i) => /^Terms/.test(i.title ?? ""));
+    const lose = (method: "logActivity" | "saveCall") => { const real = (b[method] as (a: unknown) => Promise<unknown>).bind(b); vi.spyOn(b, method).mockImplementationOnce((async (a: unknown) => { await real(a); throw new CrmError("OFFLINE", "Kanbo couldn't be reached."); }) as never); };
+    for (const [kind, button, method] of [["call", /^Log call/, "logActivity"], ["call", /^Log call/, "saveCall"], ["meeting", /^Log meeting/, "logActivity"]] as const) {
+      const before = (await all(kind)).length, pages = (await b.calls({ recordId: r.id })).length, { unmount } = put(<LogCall recordIds={[r.id]} kind={kind} onClose={close} />), title = `Terms ${method} ${kind}`;
+      type(await screen.findByRole("textbox", { name: "What was it about?" }), title); lose(method);
+      fireEvent.click(screen.getByRole("button", { name: button })); expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't be reached/);
+      expect(screen.getByRole("radio", { name: "Something else" })).toBeDisabled();   // (it's in as what it was)
+      type(screen.getByRole("textbox", { name: "Length in minutes" }), "25"); close.mockClear(); fireEvent.click(screen.getByRole("button", { name: button })); await waitFor(() => expect(close).toHaveBeenCalled());
+      const now = await all(kind); expect([title, now.length - before, (await b.calls({ recordId: r.id })).length - pages]).toEqual([title, 1, kind === "call" ? 1 : 0]);
+      if (method === "logActivity") { const i = now.find((x) => x.title === title)!; expect(Date.parse(i.endsAt!) - Date.parse(i.at)).toBe(25 * 60_000); }
+      unmount();
+    }
+  });
+  it("another one at the same minute isn't taken for it", async () => {
+    crm = makeTestCrm();
+    const r = crm.record("Stratum Software"), b = crm.backend, close = vi.fn(); const at = new Date(); at.setSeconds(0, 0);
+    await b.logActivity({ kind: "call", at: at.toISOString(), title: "Delivery", body: "", outcome: null, recordIds: [r.id] });
+    vi.useFakeTimers({ toFake: ["Date"], now: at.getTime() + 1000 }); put(<LogCall recordIds={[r.id]} onClose={close} />);
+    type(await screen.findByRole("textbox", { name: "What was it about?" }), "Terms"); b.failNext("logActivity", new CrmError("OFFLINE", "You're offline."));
+    fireEvent.click(screen.getByRole("button", { name: /^Log call/ })); await screen.findByRole("alert"); fireEvent.click(screen.getByRole("button", { name: /^Log call/ })); await waitFor(() => expect(close).toHaveBeenCalled());
+    const then = async () => (await b.interactions({ recordIds: [r.id], kinds: ["call"] })).filter((i) => i.at === at.toISOString()).map((i) => i.title).sort(); expect(await then()).toEqual(["Delivery", "Terms"]);
+    // (…and theirs is found behind it)
+    close.mockClear(); cleanup(); put(<LogCall recordIds={[r.id]} onClose={close} />); type(await screen.findByRole("textbox", { name: "What was it about?" }), "Colours");
+    const real = b.logActivity.bind(b); vi.spyOn(b, "logActivity").mockImplementationOnce(async (a) => { await real(a); throw new CrmError("UNKNOWN", "That took too long."); });
+    fireEvent.click(screen.getByRole("button", { name: /^Log call/ })); await screen.findByRole("alert"); fireEvent.click(screen.getByRole("button", { name: /^Log call/ })); await waitFor(() => expect(close).toHaveBeenCalled()); vi.useRealTimers();
+    expect(await then()).toEqual(["Colours", "Delivery", "Terms"]);
   });
 
   it("changes a call that was logged, and the call behind it", async () => {

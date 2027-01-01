@@ -6,18 +6,35 @@
    Nothing is ever read from the phone's contacts.
    ============================================================ */
 import type { CardLine } from "./cardText";
-import { isNative, phone, platform, saveFile } from "./native";
+import { isNative, onPhone, phone, platform, saveFile } from "./native";
 
 const ask = (method: string, options?: Record<string, unknown>) => phone("KanboCards", method, options);
 
+/** Nothing has been scanned since this page was loaded. */
+let fresh = true;
+export function __freshPageForTests(): void { fresh = true; }
+
 /** The phone's own scanner. Null: they closed it. Or why it couldn't: the camera isn't allowed, or there was nothing to read. */
-export async function scanCard(): Promise<CardLine[] | null | "no_camera" | "not_readable"> {
+export function scanCard(): Promise<Read> { fresh = false; return read("scan"); }
+export type Read = CardLine[] | null | "no_camera" | "not_readable";
+async function read(method: string, options?: Record<string, unknown>): Promise<Read> {
   try {
-    const { lines } = await ask("scan");
+    const { lines } = await ask(method, options);
     if (!Array.isArray(lines)) return null;
     return lines.length ? (lines as CardLine[]) : "not_readable";
   } catch (e) { return String((e as { message?: unknown } | null)?.message ?? e).includes("no_camera") ? "no_camera" : "not_readable"; }
 }
+/** The phone may shut Kanbo behind its scanner, or the page alone. Then the card was read for nobody, and the phone has kept the words (Cards.java): is there one?
+ *  Asked once, as the CRM opens, and never after a scan from this same page. */
+export async function cardWaits(): Promise<boolean> {
+  if (!fresh || !isNative()) return false;
+  fresh = false;
+  try { return (await ask("left")).there === true; } catch { return false; }
+}
+/** …that card, as soon as it's read. The phone forgets it with this. */
+export const waitingCard = (): Promise<Read> => read("left", { take: true });
+/** The picture is taken, and the phone is reading it. */
+export const onReading = (f: () => void): (() => void) => onPhone("KanboCards", "reading", f);
 /** The phone's settings, at Kanbo's page. */
 export const openPhoneSettings = (): void => { ask("settings").catch(() => { /* an older app: they know where it is */ }); };
 

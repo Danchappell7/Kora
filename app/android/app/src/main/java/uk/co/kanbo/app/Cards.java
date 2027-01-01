@@ -47,7 +47,23 @@ public class Cards extends Plugin {
 
     private ActivityResultLauncher<IntentSenderRequest> scanner;
     private ActivityResultLauncher<PickVisualMediaRequest> photos;
+    /** The scanner is open for this one. */
     private PluginCall waiting;
+    /** A card has been asked for since Kanbo was started. */
+    private boolean asked;
+    /** The picture that's being read, until its answer has gone; and after that, when there was nobody to give it to. In memory only. */
+    private Reading latest;
+
+    /** One picture, and the request it answers: a second card may be asked for while the first is still being read. */
+    private static final class Reading {
+
+        PluginCall call;
+        JSObject found;
+
+        Reading(PluginCall call) {
+            this.call = call;
+        }
+    }
 
     @Override
     public void load() {
@@ -72,6 +88,9 @@ public class Cards extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (waiting != null) waiting.resolve(new JSObject());
             waiting = call;
+            asked = true;
+            // (one that was kept for a page that never came for it is older than this)
+            if (latest != null && latest.call == null) latest = null;
             if (instead != null) {
                 instead.accept(this);
                 return;
@@ -93,6 +112,35 @@ public class Cards extends Plugin {
         });
     }
 
+    /**
+     * Android may shut Kanbo behind the scanner, and start it again for the picture: then nobody is waiting for it. Is there such a card, read or
+     * nearly? { there: true }. With `take` it's handed over, now or as soon as it's read, in the same form as scan's. (The page asks as it opens.)
+     */
+    @PluginMethod
+    public void left(PluginCall call) {
+        boolean take = Boolean.TRUE.equals(call.getBoolean("take", false));
+        getActivity().runOnUiThread(() -> {
+            if (latest == null && waiting == null) call.resolve(new JSObject());
+            else if (!take) call.resolve(new JSObject().put("there", true));
+            else if (latest == null) waiting = call;
+            else if (latest.found == null) latest.call = call;
+            else {
+                JSObject found = latest.found;
+                latest = null;
+                call.resolve(found);
+            }
+        });
+    }
+
+    /** Signed out. */
+    @PluginMethod
+    public void forget(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            latest = null;
+            call.resolve();
+        });
+    }
+
     /** A phone without Google's services, or too small for its scanner: a picture of the card from their photos. */
     private void pick() {
         try {
@@ -102,19 +150,26 @@ public class Cards extends Plugin {
         }
     }
 
+    /** The picture is taken. Whoever asked for it gets what's in it, whatever is asked for next; and the page can say that it's being read. */
     void read(Uri picture) {
+        Reading one = new Reading(waiting);
+        waiting = null;
         try {
+            // (nobody asked, in a Kanbo that has been running all along: it's the other of two scanners, and its request has been answered)
+            if (one.call == null && asked) return;
+            latest = one;
+            notifyListeners("reading", new JSObject());
             InputImage image = InputImage.fromFilePath(getContext(), picture);
-            read(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS), image, 20);
+            read(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS), image, 20, one);
         } catch (IOException | RuntimeException unreadable) {
-            fail();
+            done(one, null);
         } finally {
             // (the scanner leaves its picture among Kanbo's own files; one from their photos is theirs)
             if ("file".equals(picture.getScheme()) && picture.getPath() != null) new File(picture.getPath()).delete();
         }
     }
 
-    private void read(TextRecognizer reader, InputImage image, int tries) {
+    private void read(TextRecognizer reader, InputImage image, int tries, Reading one) {
         reader
             .process(image)
             .addOnSuccessListener((found) -> {
@@ -125,18 +180,31 @@ public class Cards extends Plugin {
                     if (at != null) lines.put(new JSObject().put("text", line.getText()).put("x", at.left).put("y", at.top).put("w", at.width()).put("h", at.height()));
                 }
                 boolean turned = image.getRotationDegrees() % 180 != 0;
-                if (lines.length() == 0) fail();
-                else answer(new JSObject().put("lines", lines).put("width", turned ? image.getHeight() : image.getWidth()).put("height", turned ? image.getWidth() : image.getHeight()));
+                if (lines.length() == 0) done(one, null);
+                else done(one, new JSObject().put("lines", lines).put("width", turned ? image.getHeight() : image.getWidth()).put("height", turned ? image.getWidth() : image.getHeight()));
             })
             .addOnFailureListener((why) -> {
                 // the first card on a phone that has never read one: Google is still bringing the reader, which takes some seconds
                 boolean coming = why instanceof MlKitException && ((MlKitException) why).getErrorCode() == MlKitException.UNAVAILABLE;
-                if (coming && tries > 0) new Handler(Looper.getMainLooper()).postDelayed(() -> read(reader, image, tries - 1), 1500);
+                if (coming && tries > 0) new Handler(Looper.getMainLooper()).postDelayed(() -> read(reader, image, tries - 1, one), 1500);
                 else {
                     reader.close();
-                    fail();
+                    done(one, null);
                 }
             });
+    }
+
+    /** What's in it. Null: nothing that could be read. */
+    private void done(Reading one, JSObject found) {
+        PluginCall call = one.call;
+        if (call == null) {
+            // (no lines means "couldn't be read", which the page has to hear when it comes)
+            one.found = found != null ? found : new JSObject().put("lines", new JSArray());
+            return;
+        }
+        if (latest == one) latest = null;
+        if (found != null) call.resolve(found);
+        else call.reject("not_readable");
     }
 
     void answer(JSObject found) {

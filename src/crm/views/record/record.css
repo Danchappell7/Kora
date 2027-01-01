@@ -551,9 +551,11 @@ button.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 
 /* from a business card (the phone app): what's left of it, to copy; and the few words a scan can end in */
 .kcr-oncard { padding-top: var(--s-3); border-top: 1px solid var(--line); }
 .kcr-oncard > ul { margin: 4px 0 0; padding: 0; list-style: none; }
-.kcr-oncard > ul > li { display: flex; align-items: center; gap: var(--s-2); min-height: 32px; color: var(--ink-2); }
+.kcr-oncard > ul > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: 32px; color: var(--ink-2); }
 .kcr-oncard > ul > li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.kcr-oncard-ask { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding-bottom: var(--s-2); }
 .kcr-say { margin: 0; color: var(--ink-2); font: 400 var(--t-ui)/var(--lh-ui) var(--font-ui); }
+.kcr-say > .kspin { display: inline-block; margin-right: var(--s-2); vertical-align: -2px; }
 /* back from a call: "About 6 minutes" */
 .kcr-about-l { margin-left: 0; align-self: flex-start; color: var(--ink-2); }
 

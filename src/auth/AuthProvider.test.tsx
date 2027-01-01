@@ -244,6 +244,8 @@ describe("sign-out on a shared device", () => {
       signedIn(); kept = []; const { keepBrought, nav } = await inKanbo(); const stop = keepBrought("u1", () => {}); kept = [pictures(2)];
       fireEvent.click(screen.getByText("sign out")); await waitFor(() => expect(nav.restart).toHaveBeenCalled(), { timeout: 3000 });
       expect(h.attach).toHaveBeenCalledTimes(2); expect(kept).toEqual([]); expect(asked).not.toContain("Brought.forget"); stop();
+      // (files that went to the phone's sheet, and a card that was read for nobody, go from the phone as well)
+      expect(asked).toEqual(expect.arrayContaining(["Filesystem.rmdir", "KanboCards.forget"]));
     });
     it("they can't be: it says so, in their own words; staying keeps them, and signing out takes them along, for nobody else to have", async () => {
       signedIn(); kept = [pictures(2), { ...pictures(1), id: "w2", user: "u2" }]; h.attach.mockResolvedValue("later");
