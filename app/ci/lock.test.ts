@@ -68,6 +68,9 @@ describe("Android's countdown as a Live Update", () => {
   it("is asked for from Android 16, and keeps to what Google wants of one", () => {
     expect(read(`${AND}AndroidManifest.xml`)).toContain('<uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />');
     const made = inside(java, "NotificationCompat.Builder countdown("); expect(made).toContain("if (Build.VERSION.SDK_INT >= 36) notice.setRequestPromotedOngoing(true);");
+    // (the call is in this library since 1.17, and our own code only sees the version that's named in the app's own list)
+    expect(read("android/app/build.gradle")).toContain('implementation "androidx.core:core:$androidxCoreVersion"');
+    const [, big, small] = /androidxCoreVersion = '(\d+)\.(\d+)/.exec(read("android/variables.gradle"))!; expect(+big > 1 || +small >= 17).toBe(true);
     for (const must of [".setOngoing(true)", ".setContentTitle(", ".setUsesChronometer(true)", ".setShowWhen(true)", ".setWhen(at)"]) expect(made).toContain(must);
     expect(java).not.toMatch(/setColorized|RemoteViews|setCustom\w*ContentView|setGroupSummary|IMPORTANCE_MIN/);
     // (a bar stands still while Kanbo sleeps; and the end is a notice like any other)
