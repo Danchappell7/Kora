@@ -94,7 +94,7 @@ describe("Settings → Delete account", () => {
     const start = () => fireEvent.click(screen.getByRole("button", { name: /delete account/i }));
     const box = () => screen.getByRole("checkbox", { name: "Also delete my comments and the files I added" });
     start(); expect(box()).not.toBeChecked();
-    fireEvent.click(box()); expect(screen.getByText(/Former member/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, without your comments and the files you added. They no longer show your name: they say “Former member”.");
+    fireEvent.click(box()); expect(screen.getByText(/no longer show your name/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, without your comments and the files you added. They no longer show your name: what you created passes to the workspace’s owner.");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" })); start(); expect(box()).not.toBeChecked();
     fireEvent.click(box());
     fireEvent.change(screen.getByLabelText(/type delete to confirm/i), { target: { value: "DELETE" } }); fireEvent.click(screen.getByRole("button", { name: /delete forever/i }));
@@ -105,7 +105,8 @@ describe("Settings → Delete account", () => {
     goTo("Account");
     fireEvent.click(screen.getByRole("button", { name: /delete account/i }));
     expect(screen.getByText(/your profile, your profile photo, and your personal tasks and projects/i)).toBeInTheDocument();
-    expect(screen.getByText(/Former member/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, with your comments and files. They no longer show your name: they say “Former member”.");
+    expect(screen.getByText(/Former member/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, with your comments and files. They no longer show your name: comments say “Former member”, and what you created passes to the workspace’s owner.");
+    expect(screen.getByRole("link", { name: "What goes and what stays, in full" })).toHaveAttribute("href", "/delete-account");
     expect(screen.queryByText(/still showing your name/i)).toBeNull();
     expect(screen.getByText(/pass to their next admin/i)).toBeInTheDocument();
 

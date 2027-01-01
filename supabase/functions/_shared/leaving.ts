@@ -87,10 +87,21 @@ export async function emptyStorage(db: LeavingDb, until: number, most = 500): Pr
       if (!rows.length) break;
       for (const bucket of new Set(rows.map((r) => r.bucket))) {
         const paths = rows.filter((r) => r.bucket === bucket).map((r) => r.path);
-        const failed = await Promise.resolve(db.storage.from(bucket).remove(paths)).then((r) => (r.error ? "storage said no" : null), word);
-        const { data: n } = await db.rpc("storage_cleanup_done", { p_bucket: bucket, p_paths: paths, p_error: failed });
-        if (typeof n === "number") given = n;
-        out[failed ? "failed" : "removed"] += paths.length;
+        const remove = (some: string[]) => Promise.resolve(db.storage.from(bucket).remove(some)).then((r) => (r.error ? "storage said no" : null), word);
+        const done = async (some: string[], failed: string | null) => {
+          const { data: n } = await db.rpc("storage_cleanup_done", { p_bucket: bucket, p_paths: some, p_error: failed });
+          if (typeof n === "number") given = n;
+          out[failed ? "failed" : "removed"] += some.length;
+        };
+        const failed = await remove(paths);
+        if (!failed || paths.length === 1) { await done(paths, failed); continue; }
+        // (one that storage won't take mustn't keep the others here: each by itself)
+        const gone: string[] = [];
+        for (const path of paths) {
+          const why = Date.now() < until ? await remove([path]) : "no time left";
+          if (why) await done([path], why); else gone.push(path);
+        }
+        if (gone.length) await done(gone, null);
       }
     }
   } catch (e) { console.warn(`[leaving] files: ${word(e)}`); }
@@ -108,6 +119,14 @@ export async function finishNames(db: Pick<LeavingDb, "rpc">, until: number): Pr
       if (data !== true) return;
     }
   } catch (e) { console.warn(`[leaving] names: ${word(e)}`); }
+}
+
+/** Reports that were dealt with a year ago. Never throws. */
+export async function oldReports(db: Pick<LeavingDb, "rpc">): Promise<void> {
+  try {
+    const { error } = await db.rpc("leaving_reports", {});
+    if (error && !/^(42883|PGRST202)$/.test(error.code ?? "")) console.warn(`[leaving] reports: ${word(error)}`);
+  } catch (e) { console.warn(`[leaving] reports: ${word(e)}`); }
 }
 
 /** What's left over, for at most this long. Never throws. */

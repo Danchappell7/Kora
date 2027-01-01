@@ -600,7 +600,7 @@ function DeleteHere() {
   const [word, setWord] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const namesGo = useNamesGo(), [alsoMine, setAlsoMine] = useState(false);
+  const namesGo = useNamesGo(true, open), [alsoMine, setAlsoMine] = useState(false);
   const sure = word.trim().toUpperCase() === "DELETE";
   const remove = async (e: React.FormEvent) => {
     e.preventDefault();

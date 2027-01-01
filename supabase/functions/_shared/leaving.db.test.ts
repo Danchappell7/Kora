@@ -247,6 +247,103 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     });
   });
 
+  describe("what two reviewers found", () => {
+    const email = async (w: string, who_: { name: string; email: string }, title = "Our contract", owner = who.olive) => (await one(`insert into public.crm_interactions (workspace_id, kind, at, title, user_id, participants)
+      values ($1, 'email', now(), $2, $3, $4::jsonb) returning id::text as id`, w, title, owner, JSON.stringify([{ ...who_, role: "from" }, { name: "Tom Ray", email: "tom@people.example", role: "to" }]))).id as string;
+    const from = async (id: string) => { const p = (await one("select participants -> 0 as p from public.crm_interactions where id = $1", id)).p; return [p.name, p.email]; };
+    const ada = { name: "Ada Lee", email: "Ada@people.example" };
+
+    it("somebody who had left the team before: their name goes from there as well", async () => {
+      const t = await task(who.olive, "Plan");
+      await comment("ada", t, "Mine"); await as("ada", "update public.tasks set assignee_id = $2 where id = $1", t, who.tom);
+      const mail = await email(ws, ada), other = await team("Fabrikam", who.zoe); await join(other, who.zoe, "zoe@people.example", "owner");
+      const elsewhere = await email(other, ada);
+      await as("olive", "select public.remove_member((select id from public.workspace_members where user_id = $1))", who.ada);
+      await leave();
+      for (const q of ["activity where user_id <> $1", "audit_events where $1::uuid is not null", "comments where user_id is distinct from $1"]) expect(JSON.stringify(await sql(`select * from public.${q}`, who.ada)), q).not.toMatch(/Ada Lee|ada@people/i);
+      expect(await from(mail)).toEqual([FORMER, ""]);
+      expect(await from(elsewhere)).toEqual(["Ada Lee", "Ada@people.example"]);     // (a team she was never in)
+    });
+
+    it("a guest, a client say, is the team's contact: its emails with them stay as they are, before and after they were let go", async () => {
+      await sql("update public.workspace_members set role = 'guest' where user_id = $1", who.ada); const mail = await email(ws, ada);
+      await leave(); expect(await from(mail)).toEqual(["Ada Lee", "Ada@people.example"]);
+      await sql("update public.workspace_members set role = 'guest' where user_id = $1", who.tom); const second = await email(ws, { name: "Tom Ray", email: "tom@people.example" });
+      await as("olive", "select public.remove_member((select id from public.workspace_members where user_id = $1))", who.tom);
+      await leave(who.tom); expect(await from(second)).toEqual(["Tom Ray", "tom@people.example"]);
+    });
+
+    it("a teammate the CRM has as a contact too keeps their place there", async () => {
+      const attribute = (await one("insert into public.crm_attributes (workspace_id, object_id, slug, title, type) values ($1, $2, 'mail', 'Email', 'email') returning id::text as id", ws, object)).id;
+      await sql("insert into public.crm_unique (attribute_id, value, record_id, workspace_id) values ($1, 'ada@people.example', $2, $3)", attribute, record, ws);
+      const mail = await email(ws, ada); await leave(); expect(await from(mail)).toEqual(["Ada Lee", "Ada@people.example"]);
+      expect(await sql("select * from public.leaving_names")).toEqual([]);
+    });
+
+    it("the rest is done days later: not what came after it, and nothing once somebody else has the address", async () => {
+      const ids = []; for (let i = 0; i < 3; i++) ids.push(await email(ws, ada, `no ${i}`));
+      await sql("insert into public.leaving_names (person, addresses, workspaces, asked_at) values (gen_random_uuid(), '{ada@people.example}', array[$1::uuid], now() - interval '1 hour')", ws);
+      await sql("delete from auth.users where id = $1", who.zoe); await sql("update auth.users set email = 'gone@people.example' where id = $1", who.ada);
+      while ((await one("select public.leaving_names_next(2) as more")).more) { /* part by part */ }
+      for (const id of ids) expect(await from(id)).toEqual(["Ada Lee", "Ada@people.example"]);     // (written since)
+      await sql("update public.crm_interactions set created_at = now() - interval '2 hours'");
+      await sql("insert into public.leaving_names (person, addresses, workspaces) values (gen_random_uuid(), '{ada@people.example}', array[$1::uuid])", ws);
+      await person("ada3", "New", "Here"); await sql("update auth.users set email = 'ada@people.example' where email = 'ada3@people.example'");
+      expect((await one("select public.leaving_names_next(2) as more")).more).toBe(false);
+      for (const id of ids) expect(await from(id)).toEqual(["Ada Lee", "Ada@people.example"]);
+      await sql("update auth.users set email = 'other@people.example' where email = 'ada@people.example'");
+      await sql("insert into public.leaving_names (person, addresses, workspaces) values (gen_random_uuid(), '{ada@people.example}', array[$1::uuid])", ws);
+      while ((await one("select public.leaving_names_next(2) as more")).more) { /* part by part */ }
+      for (const id of ids) expect(await from(id)).toEqual([FORMER, ""]);
+    });
+
+    it("a reaction leaves a comment its writer's name, and one that had lost it gets it back", async () => {
+      const t = await task(who.olive, "Plan"), c = await comment("tom", t, "Mine");
+      await as("ada", "select public.toggle_comment_reaction($1, '👍')", c);
+      const name_ = async () => (await one("select author_name from public.comments where id = $1", c)).author_name;
+      expect(await name_()).toBe("Tom Ray");
+      await sql("update public.comments set author_name = 'Ada Lee' where id = $1", c);     // (as it was until now)
+      await applyFile(pg, FILE); expect(await name_()).toBe("Tom Ray");
+      await sql("update public.comments set author_name = 'Ada Lee' where id = $1", c); await leave(); expect(await name_()).toBe("Tom Ray");
+      // their own edit still takes their name of today
+      await sql("update public.profiles set last_name = 'Rae' where id = $1", who.tom); await as("tom", "update public.comments set body = 'Mine!' where id = $1", c); expect(await name_()).toBe("Tom Rae");
+    });
+
+    it("a project update isn't shown as the owner's, who has the row now", async () => {
+      await sql("insert into public.status_updates (user_id, workspace_id, project_id, summary, status) values ($1, $2, $3, 'We are late', 'at_risk'), ($4, $2, $3, 'Fine', 'on_track')", who.ada, ws, project, who.olive);
+      await leave();
+      expect(await sql("select summary, user_id::text as u, author_gone from public.status_updates order by summary")).toEqual([{ summary: "Fine", u: who.olive, author_gone: false }, { summary: "We are late", u: who.olive, author_gone: true }]);
+    });
+
+    it("a teammate who had their address before isn't renamed; a name they only ever had on comments goes too", async () => {
+      await sql("insert into public.audit_events (workspace_id, actor_name, action, target_kind, target_id, target_title, detail) values ($1, 'Olive Ek', 'member.joined', 'member', $2, 'Tom Ray', '{\"email\": \"ada@people.example\"}')", ws, who.tom);
+      const t = await task(who.olive, "Plan");
+      await sql("insert into public.comments (task_id, user_id, author_name, body) values ($1, $2, 'Ada Kos', 'Before')", t, who.ada); await sql("delete from public.activity");
+      await sql("insert into public.activity (user_id, kind, detail) values ($1, 'comment', 'Ada Kos')", who.tom);
+      await leave();
+      expect(await one("select target_title, detail ->> 'email' as email from public.audit_events where target_id = $1", who.tom)).toEqual({ target_title: "Tom Ray", email: "ada@people.example" });
+      expect((await inbox(who.tom)).map((r) => r.detail)).toEqual([FORMER]);
+    });
+
+    it("what a workspace that goes still had to send goes with it", async () => {
+      const own = await team("Ada's own", who.ada); await join(own, who.ada, "ada@people.example", "owner");
+      await sql("insert into public.webhooks (workspace_id, url, events, secret, created_by) values ($1, 'https://hooks.example.com/x', '{comment.created}', $3, $2)", own, who.ada, `whsec_${"x".repeat(43)}`);
+      await comment("ada", await task(who.ada, "Private", own), "secret");
+      expect(await sql("select 1 from public.webhook_outbox where workspace_id = $1", own)).toHaveLength(1);
+      await leave(); expect(await sql("select 1 from public.webhook_outbox where workspace_id = $1", own)).toEqual([]);
+    });
+
+    it.runIf(everything)("a report goes a year after it was dealt with, by either; one that's open stays, with the name", async () => {
+      const made = async (team_: string | null, kanbo: string | null) => (await one("insert into public.content_reports (workspace_id, subject_type, subject_name, reason, team_done_at, kanbo_done_at) values ($1, 'person', 'Ada Lee', 'rude', now() - $2::interval, now() - $3::interval) returning id::text as id", ws, team_, kanbo)).id;
+      const old = [await made("13 months", null), await made(null, "13 months")], stay = [await made("13 months", "2 months"), await made("11 months", null), await made(null, null)];
+      for (const id of [old[0], stay[2]]) await sql("insert into public.activity (user_id, kind, detail, task_title, meta) values ($1, 'report', 'Rude', 'Ada Lee', jsonb_build_object('report_id', $2::text))", who.olive, id);
+      expect((await one("select public.leaving_reports() as n")).n).toBe(2);
+      expect((await sql("select id::text as id from public.content_reports")).map((r) => r.id).sort()).toEqual([...stay].sort());
+      expect(await sql("select meta ->> 'report_id' as id from public.activity where kind = 'report'")).toEqual([{ id: stay[2] }]);
+    });
+    it.runIf(!everything)("without reports (0064) there's nothing to do", async () => { expect((await one("select public.leaving_reports() as n")).n).toBe(0); });
+  });
+
   describe("with the tick", () => {
     it("their comments and files go; what others wrote stays, and so do the tasks", async () => {
       const t = await task(who.olive, "Plan"), hers = await task(who.ada, "Hers"), head = await comment("ada", t, "First"), reply = await comment("tom", t, "Answer", head);

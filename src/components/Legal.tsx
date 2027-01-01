@@ -203,8 +203,9 @@ export function DeleteAccount() {
       <H>What stays</H>
       <ul style={LIST}>
         <LI>Tasks, projects and {namesGo ? "pages" : "files"} in a team’s workspace, and what the team’s CRM holds. They belong to the team.</LI>
-        <LI>{namesGo ? `Comments you wrote there and files you added, without your name, unless you tick “${ALSO_MINE}”.` : "Comments you wrote there, still with your name."}</LI>
+        <LI>{namesGo ? `Comments you wrote there and files you added, without your name, unless you tick “${ALSO_MINE}”. What you created there passes to the workspace’s owner.` : "Comments you wrote there, still with your name."}</LI>
         {namesGo && <LI>A report about something you wrote or shared, with the name you had then. It goes a year after it has been dealt with.</LI>}
+        <LI>What other people wrote, even where they mention you by name.</LI>
         <LI>A team’s workspace that you own: it passes to its next admin or, if there isn’t one, to the longest-standing person in it.</LI>
       </ul>
       <P>Want a copy of your tasks and projects first? In Settings, choose Data, then Export.</P>

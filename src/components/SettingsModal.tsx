@@ -316,7 +316,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteWord, setDeleteWord] = useState("");
   const [alsoMine, setAlsoMine] = useState(false);
-  const namesGo = useNamesGo(open && active === "account");
+  const namesGo = useNamesGo(open && active === "account", confirmDelete);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   // password & sign-in
@@ -1095,6 +1095,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
               <p className="kset-panel-text">
                 Want a copy first?{" "}
                 <button type="button" className="kset-link" onClick={onExport}>Export my data</button>
+                {" · "}<a href="/delete-account" target="_blank" rel="noopener" className="kset-link">What goes and what stays, in full</a>
               </p>
               {namesGo && <AlsoMine checked={alsoMine} onChange={(on) => { setAlsoMine(on); setDeleteError(null); }} disabled={deleting} />}
               <div className="kset-field">

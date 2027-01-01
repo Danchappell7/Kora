@@ -78,7 +78,7 @@ import { crmNoticesOut, crmNotSaid, noticeAccess, type CrmNotice } from "../_sha
 import { archivedProjectIds, digestItemProjects, dueTasksTheySee, inArchivedProject, projectsTheySee, scopeKey, type DigestScope } from "../_shared/notifyAccess.ts";
 import { queueDueAt } from "../_shared/dueAt.ts";
 import { emailHousekeepingDaily } from "../_shared/emailReply.ts";
-import { tidyAfterLeaving } from "../_shared/leaving.ts";
+import { oldReports, tidyAfterLeaving } from "../_shared/leaving.ts";
 
 interface TaskRow {
   id: string; title: string | null; due_date: string; status: string; assignee_id: string | null;
@@ -132,6 +132,7 @@ Deno.serve(async (req) => {
     const done = await dueReminders(supa, env);
     await retryAppleOrphans(supa, appleKeysFromEnv((k) => Deno.env.get(k)));   // 0066: sign-ins with Apple whose account is gone; nothing without it
     await tidyAfterLeaving(supa);   // 0067: stored files nobody can reach any more, 500 a day; nothing without it
+    await oldReports(supa);         // …and reports that were dealt with a year ago
     return done;
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500);

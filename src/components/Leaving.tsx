@@ -7,7 +7,7 @@ import { ALSO_MINE } from "../lib/leaving";
 
 /** `content`: the box is ticked. */
 export function KeptForTeam({ content }: { content: boolean }) {
-  return <><strong style={{ fontWeight: 600 }}>Kept for your team:</strong> tasks, projects and pages in team workspaces, {content ? "without your comments and the files you added" : "with your comments and files"}. They no longer show your name: they say “Former member”.</>;
+  return <><strong style={{ fontWeight: 600 }}>Kept for your team:</strong> tasks, projects and pages in team workspaces, {content ? "without your comments and the files you added" : "with your comments and files"}. They no longer show your name: {content ? "" : "comments say “Former member”, and "}what you created passes to the workspace’s owner.</>;
 }
 
 export function AlsoMine({ checked, onChange, disabled }: { checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {

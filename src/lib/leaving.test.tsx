@@ -50,6 +50,15 @@ describe("useNamesGo", () => {
     render(<Says />); expect(await screen.findByText("names go")).toBeInTheDocument();
   });
 
+  it("a page that has been open for a while asks again, and as soon as the panel that deletes is opened; the last answer stands until then", async () => {
+    const f = answer({ ok: true, names: false, content: false }); vi.stubGlobal("fetch", f);
+    const Panel = ({ open }: { open: boolean }) => <p>{useNamesGo(true, open) ? "names go" : "names stay"}</p>;
+    resetLeaving(true); const { rerender, unmount } = render(<Panel open={false} />); rerender(<Panel open />); await settle();
+    expect(f).not.toHaveBeenCalled(); expect(screen.getByText("names go")).toBeInTheDocument();     // (just answered)
+    resetLeaving(true, Date.now() - 61_000); rerender(<Panel open={false} />);
+    expect(screen.getByText("names go")).toBeInTheDocument(); expect(await screen.findByText("names stay")).toBeInTheDocument(); expect(f).toHaveBeenCalledTimes(1); unmount();
+  });
+
   it("doesn't ask before it's needed", async () => {
     resetLeaving(null);
     const f = answer({ ok: true, names: true, content: true }); vi.stubGlobal("fetch", f);

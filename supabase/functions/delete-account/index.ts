@@ -10,6 +10,7 @@
 //   POST /delete-account { content? }   (JWT)   -> { ok: true }
 //        409 content_unavailable / 500 content_failed: with the tick, when it
 //        can't be honoured. The account and everything in it is still there.
+//        400 bad_request: something was sent that can't be read. Likewise.
 //
 // Verifies the caller from their JWT itself, then uses the service-role key to
 // delete that auth user. Their personal data goes with them (ON DELETE
@@ -19,9 +20,9 @@
 // A user can only ever delete themselves — the id comes from the verified
 // token, never the request body.
 // Their face photos ("<uid>/avatar-*" in the public avatars bucket) are not
-// part of that cascade, so they are removed first (best-effort; workspace
-// logos stay with the workspaces). This covers every route to deletion, not
-// just the Settings screen's own clean-up.
+// part of that cascade: they go as soon as the account has (best-effort;
+// workspace logos stay with the workspaces). This covers every route to
+// deletion, not just the Settings screen's own clean-up.
 // Once the account is gone: their sign-in with Apple is ended there (0066),
 // Google's permission is given back, and the files nobody can reach any more
 // go (0067). That happens after the answer, or has four seconds before it, and
@@ -30,7 +31,7 @@
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { appleKeysFromEnv, appleSubs, endAppleSignIns } from "../_shared/appleSignIn.ts";
-import { forgetRemovedAvatar, removeAvatarPhotos } from "../_shared/avatars.ts";
+import { removeAvatarPhotos } from "../_shared/avatars.ts";
 import { giveBackGoogle, googleGrants, leavingReady, tidyAfterLeaving } from "../_shared/leaving.ts";
 
 const CORS = {
@@ -51,12 +52,13 @@ Deno.serve(async (req) => {
 
   try {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    if (req.method === "GET" && new URL(req.url).searchParams.get("action") === "about") {
+    const asks = new URL(req.url).searchParams.get("action") === "about";
+    if (req.method === "GET" && asks) {
       const ready = await leavingReady(admin);
       return json({ ok: true, names: ready, content: ready }, 200, { "Cache-Control": ready ? "public, max-age=300" : "no-store" });
     }
     // (looking at it never deletes anything)
-    if (req.method !== "POST") return json({ error: "unknown action" }, 405);
+    if (req.method !== "POST" || asks) return json({ error: "unknown action" }, 405);
 
     const supa = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
@@ -65,27 +67,29 @@ Deno.serve(async (req) => {
     if (!ures?.user) return json({ error: "unauthorized" }, 401);
 
     const uid = ures.user.id, subs = appleSubs(ures.user);
-    // (a page from before the tick sends nothing)
-    const content = (await req.json().catch(() => null) as { content?: unknown } | null)?.content === true;
+    // (a page from before the tick sends nothing. One that says something nobody can read may have asked for the comments to go)
+    const content = tickOf(await req.text());
+    if (content === null) return json({ error: "bad_request" }, 400);
     const ready = await leavingReady(admin);
     if (content && !ready) return json({ error: "content_unavailable" }, 409);
+    // (twice at once, on two devices: the one without the tick doesn't take the other's away)
+    const asked_at = new Date().toISOString();
     if (ready) {
-      const { error } = await admin.from("account_leaving").upsert({ user_id: uid, content, asked_at: new Date().toISOString() }, { onConflict: "user_id" });
+      const { error } = await admin.from("account_leaving").upsert({ user_id: uid, content, asked_at }, { onConflict: "user_id", ignoreDuplicates: !content });
       if (error && content) return json({ error: "content_unavailable" }, 409);
     }
 
     const google = await googleGrants(admin, uid);
-    const photos = await removeAvatarPhotos(admin, uid);
     const { error } = await admin.auth.admin.deleteUser(uid);
     if (error) {
       // was it the comments and files? The database tries that part by itself, and takes it back
       const why = content ? (await admin.rpc("leaving_content_ok", { p_user: uid })).data : null;
-      if (ready) await admin.from("account_leaving").delete().eq("user_id", uid);
-      // still here, so don't leave the profile pointing at a photo just removed
-      await forgetRemovedAvatar(admin, uid, photos);
+      if (ready) await admin.from("account_leaving").delete().eq("user_id", uid).eq("asked_at", asked_at);      // (only what was written here)
       return why === false ? json({ error: "content_failed" }, 500) : json({ error: error.message }, 400);
     }
 
+    // their photos now, not before: while the account is there, so is its face
+    await removeAvatarPhotos(admin, uid);
     await afterwards(Promise.all([
       subs.length ? endAppleSignIns(admin, appleKeysFromEnv((k) => Deno.env.get(k)), subs) : null,
       giveBackGoogle(admin, google),
@@ -96,6 +100,12 @@ Deno.serve(async (req) => {
     return json({ error: String(e) }, 400);
   }
 });
+
+/** Nothing at all is no tick. Null: it can't be read. */
+function tickOf(raw: string): boolean | null {
+  if (!raw.trim()) return false;
+  try { const { content = false } = (JSON.parse(raw) ?? {}) as { content?: unknown }; return typeof content === "boolean" ? content : null; } catch { return null; }
+}
 
 function json(body: unknown, status = 200, more: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", ...more } });

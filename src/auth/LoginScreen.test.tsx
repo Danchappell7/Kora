@@ -149,7 +149,7 @@ describe("PendingApproval", () => {
     const a = mockAuth(); h.deleteAccount.mockReset().mockRejectedValueOnce(new ContentKept()).mockResolvedValue(undefined);
     render(<PendingApproval email="sam@company.com" onSignOut={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
-    expect(screen.getByText(/Former member/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, with your comments and files. They no longer show your name: they say “Former member”.");
+    expect(screen.getByText(/Former member/)).toHaveTextContent("Kept for your team: tasks, projects and pages in team workspaces, with your comments and files. They no longer show your name: comments say “Former member”, and what you created passes to the workspace’s owner.");
     const box = screen.getByRole("checkbox", { name: "Also delete my comments and the files I added" }), forever = screen.getByRole("button", { name: "Delete forever" });
     expect(box).not.toBeChecked(); fireEvent.click(box);
     fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } }); fireEvent.click(forever);

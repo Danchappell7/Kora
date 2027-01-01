@@ -8,20 +8,20 @@ import { emptyStorage, finishNames, giveBackGoogle, googleGrants, type LeavingDb
 
 const ENV: Record<string, string> = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", APP_URL: "https://www.kanbo.example/", RESEND_API_KEY: "re_x" };
 type Row = Record<string, any>;
-let DB: Record<string, Row[]>, missing: Set<string>, caller: Row | null, deleteFails: boolean, contentOk: boolean, storageSays: () => Promise<{ error: { message: string } | null }>;
+let DB: Record<string, Row[]>, missing: Set<string>, caller: Row | null, deleteFails: boolean, contentOk: boolean, storageSays: (paths: string[]) => Promise<{ error: { message: string } | null }>, photos: string[];
 let files: { bucket: string; path: string }[], parts: number, given: number, steps: string[], removed: string[][], doneWith: Row[];
 
 function table(name: string) {
-  let op = "select", payload: Row = {}; const is: Array<(r: Row) => boolean> = [];
+  let op = "select", payload: Row = {}, keepFirst = false; const is: Array<(r: Row) => boolean> = [];
   const run = () => {
     if (missing.has(name)) return { data: null, error: { code: "PGRST205", message: "no table" } };
     const rows = (DB[name] ??= []), hits = rows.filter((r) => is.every((f) => f(r)));
-    if (op === "upsert") { DB[name] = [...rows.filter((r) => r.user_id !== payload.user_id), payload]; steps.push(`${name} ${payload.content}`); return { data: null, error: null }; }
+    if (op === "upsert") { const had = rows.some((r) => r.user_id === payload.user_id); if (!had || !keepFirst) DB[name] = [...rows.filter((r) => r.user_id !== payload.user_id), payload]; steps.push(`${name} ${payload.content}`); return { data: null, error: null }; }
     if (op === "delete") { DB[name] = rows.filter((r) => !hits.includes(r)); steps.push(`${name} taken back`); return { data: null, error: null }; }
     return { data: hits, error: null };
   };
   const q: Row = {
-    select: () => q, upsert: (p: Row) => { op = "upsert"; payload = p; return q; }, delete: () => { op = "delete"; return q; }, eq: (c: string, v: unknown) => { is.push((r) => r[c] === v); return q; },
+    select: () => q, upsert: (p: Row, o?: Row) => { op = "upsert"; payload = p; keepFirst = !!o?.ignoreDuplicates; return q; }, delete: () => { op = "delete"; return q; }, eq: (c: string, v: unknown) => { is.push((r) => r[c] === v); return q; },
     ilike: (c: string, v: string) => { is.push((r) => String(r[c]).toLowerCase() === v.replace(/\\(.)/g, "$1").toLowerCase()); return q; },
     in: () => q, lte: () => q, lt: () => q, neq: () => q, is: () => q, not: () => q, order: () => q, range: () => q, limit: () => q, maybeSingle: async () => ({ data: (run().data as Row[] | null)?.[0] ?? null, error: null }),
     then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) => Promise.resolve().then(run).then(ok, no),
@@ -33,11 +33,12 @@ const rpc = async (fn: string, a: Row = {}) => {
   if (fn === "leaving_content_ok") return { data: contentOk, error: null };
   if (fn === "leaving_names_next") return { data: --parts > 0, error: null };
   if (fn === "storage_cleanup_next") return { data: files.splice(0, a.p_limit), error: null };
+  if (fn === "leaving_reports") { steps.push("old reports"); return { data: 0, error: null }; }
   if (fn === "storage_cleanup_done") { doneWith.push(a); return { data: given, error: null }; }
   return { data: null, error: null };
 };
 const client = () => ({
-  from: table, rpc, storage: { from: (bucket: string) => ({ list: async () => ({ data: [], error: null }), remove: async (paths: string[]) => { removed.push([bucket, ...paths]); return await storageSays(); } }) },
+  from: table, rpc, storage: { from: (bucket: string) => ({ list: async () => ({ data: photos.map((name) => ({ name })), error: null }), remove: async (paths: string[]) => { if (bucket === "avatars") steps.push("photo"); removed.push([bucket, ...paths]); return await storageSays(paths); } }) },
   auth: { getUser: async () => ({ data: { user: caller }, error: null }), admin: { deleteUser: async (id: string) => {
     steps.push("deleted?"); if (deleteFails) return { error: { message: "Database error deleting user" } };
     for (const t of ["mail_accounts", "calendar_connections", "account_leaving"]) DB[t] = (DB[t] ?? []).filter((r) => r.user_id !== id);
@@ -60,7 +61,7 @@ beforeAll(async () => {
 });
 afterAll(() => { vi.unstubAllGlobals(); for (const s of spies) s.mockRestore(); });
 beforeEach(() => {
-  DB = {}; missing = new Set(); caller = ADA; deleteFails = false; contentOk = true; storageSays = async () => ({ error: null });
+  DB = {}; missing = new Set(); caller = ADA; deleteFails = false; contentOk = true; storageSays = async () => ({ error: null }); photos = [];
   files = []; parts = 1; given = 0; steps = []; removed = []; doneWith = []; asked = []; later = []; logs.length = 0; googleSays = () => new Response("{}");
 });
 const ADA = { id: "aaaaaaaa-0000-4000-8000-000000000001", email: "ada@people.example", identities: [] };
@@ -89,8 +90,27 @@ describe("deleting", () => {
 
   it("a page that sends nothing: as before, with the names; the tick is written down just before", async () => {
     expect(await go()).toEqual([200, { ok: true }]); expect(steps).toEqual(["account_leaving false", "deleted?", "gone"]);
-    for (const b of [{}, { content: "yes" }, { content: 1 }, null, [true]]) { steps = []; expect(await go(b)).toEqual([200, { ok: true }]); expect(steps[0]).toBe("account_leaving false"); }
+    for (const b of [{}, { content: false }, null]) { steps = []; expect(await go(b)).toEqual([200, { ok: true }]); expect(steps[0]).toBe("account_leaving false"); }
     steps = []; expect(await go({ content: true })).toEqual([200, { ok: true }]); expect(steps).toEqual(["account_leaving true", "deleted?", "gone"]);
+  });
+
+  it("one that says something nobody can read: nothing is deleted, as they may have asked for the comments to go", async () => {
+    for (const b of [{ content: "true" }, { content: 1 }, { content: null }]) expect(await go(b)).toEqual([400, { error: "bad_request" }]);
+    for (const body of ['{"content":tr', "x"]) expect((await handlers.delete(new Request(URL_, { method: "POST", body }))).status).toBe(400);
+    expect((await handlers.delete(new Request(`${URL_}?action=about`, { method: "POST" }))).status).toBe(405);
+    expect(steps).toEqual([]);
+  });
+
+  it("their photo goes once the account has, and stays when it does", async () => {
+    photos = ["avatar-1.jpg", "workspace-logo.png"];
+    deleteFails = true; contentOk = false; expect((await go({ content: true }))[1]).toEqual({ error: "content_failed" }); expect(removed).toEqual([]);
+    deleteFails = false; steps = []; expect(await go({ content: true })).toEqual([200, { ok: true }]);
+    expect(removed[0]).toEqual(["avatars", `${ADA.id}/avatar-1.jpg`]); expect(steps).toEqual(["account_leaving true", "deleted?", "gone", "photo"]);
+  });
+
+  it("at once on two devices: the one without the tick neither takes the other's away nor takes it back", async () => {
+    DB.account_leaving = [{ user_id: ADA.id, content: true, asked_at: "a moment ago" }]; deleteFails = true;
+    await go({ content: false }); expect(DB.account_leaving).toEqual([{ user_id: ADA.id, content: true, asked_at: "a moment ago" }]);
   });
 
   it("before 0067: with the tick nothing is deleted, without it all is as it was", async () => {
@@ -163,6 +183,11 @@ describe("the parts", () => {
     expect(await emptyStorage(db(), soon())).toEqual({ removed: 0, failed: 1 }); expect(doneWith[0].p_error).toBe("TypeError");
     expect(logs.find((l) => l.startsWith("error:"))).toContain("3 stored files couldn't be removed in ten tries"); quiet();
   });
+  it("files: one that storage won't take doesn't keep the other ninety-nine", async () => {
+    files = Array.from({ length: 100 }, (_, i) => ({ bucket: "task-files", path: `f${i}` })); storageSays = async (paths) => ({ error: paths.includes("f7") ? { message: "no" } : null });
+    expect(await emptyStorage(db(), soon())).toEqual({ removed: 99, failed: 1 });
+    expect(doneWith.map((d) => [d.p_paths.length, d.p_error])).toEqual([[1, "storage said no"], [99, null]]); expect(doneWith[0].p_paths).toEqual(["f7"]);
+  });
   it("names: until there's nothing left, or no time", async () => {
     parts = 4; await finishNames(db(), soon()); expect(parts).toBe(0);
     parts = 4; await finishNames(db(), Date.now() - 1); expect(parts).toBe(4);
@@ -170,8 +195,8 @@ describe("the parts", () => {
   it("in the morning, after the reminders; without 0067 they answer as they always did", async () => {
     const morning = async () => (await handlers.daily(new Request("https://project.supabase.co/functions/v1/daily-reminders", { method: "POST", headers: { Authorization: "Bearer service" }, body: "{}" }))).json();
     files = [{ bucket: "task-files", path: "x" }]; parts = 2;
-    expect(await morning()).toEqual({ sent: 0, note: "nothing due" }); expect(removed).toEqual([["task-files", "x"]]); expect(parts).toBe(0);
+    expect(await morning()).toEqual({ sent: 0, note: "nothing due" }); expect(removed).toEqual([["task-files", "x"]]); expect(parts).toBe(0); expect(steps).toContain("old reports");
     storageSays = async () => { throw new Error("x"); }; files = [{ bucket: "task-files", path: "x" }]; expect(await morning()).toEqual({ sent: 0, note: "nothing due" });
-    missing = new Set(["storage_cleanup_next", "leaving_names_next"]); logs.length = 0; expect(await morning()).toEqual({ sent: 0, note: "nothing due" }); expect(logs.join()).not.toContain("leaving");
+    missing = new Set(["storage_cleanup_next", "leaving_names_next", "leaving_reports"]); logs.length = 0; expect(await morning()).toEqual({ sent: 0, note: "nothing due" }); expect(logs.join()).not.toContain("leaving");
   });
 });

@@ -712,12 +712,12 @@ export type PortfolioPatch = { name?: string; projectIds?: string[] } & Partial<
 // author_id arrives with 0051 (null once the author's account is deleted); before
 // it, user_id is the poster — until an account deletion hands the row to the owner
 interface StatusUpdateRow { id: string; workspace_id: string | null; project_id: string; summary: string; status: string; created_at: string; user_id?: string | null; author_id?: string | null; recovery_plan?: string | null; target_date?: string | null;
-  edited_at?: string | null; sections?: unknown; ask_user_ids?: string[] | null }
+  edited_at?: string | null; sections?: unknown; ask_user_ids?: string[] | null; /** 0067: their account is gone, whoever has the row now */ author_gone?: boolean | null }
 const rowToStatusUpdate = (r: StatusUpdateRow): StatusUpdate => {
   const sections = parseSections(r.sections);
   return {
     id: r.id, workspaceId: r.workspace_id, projectId: r.project_id, summary: r.summary, status: (r.status as StatusKind) ?? "on_track", createdAt: r.created_at,
-    authorId: "author_id" in r ? r.author_id ?? null : r.user_id ?? undefined,
+    authorId: r.author_gone ? null : "author_id" in r ? r.author_id ?? null : r.user_id ?? undefined,
     // 0053: an At risk / Off track update's plan to recover and new target date
     ...(r.recovery_plan ? { recoveryPlan: r.recovery_plan } : {}), ...(r.target_date ? { targetDate: String(r.target_date).slice(0, 10) } : {}),
     // 0054: edited, its sections and who its Asks name

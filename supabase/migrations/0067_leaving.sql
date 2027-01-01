@@ -12,6 +12,9 @@
 --      Nothing else in here ever stops a deletion.
 --   3. Files that nothing points at any more join 0047's queue, and storage_cleanup_next() at last gives the server
 --      what's in it: theirs, and those of what was deleted from the bin. Each is looked at again just before.
+--   4. Two things that were wrong before: a reaction no longer puts the name of whoever reacted on somebody else's
+--      comment (the ones that had it get their writer's name back), and a report that has been dealt with goes a year
+--      later, as the privacy policy says (0064 only did that when somebody sent another one).
 --   4. Two deletions that Postgres could refuse now work: see the end of before_user_delete_0067.
 --
 -- It works from the moment it has run, whichever way an account is deleted. The website says so, and offers the tick,
@@ -54,6 +57,9 @@ do $rls$ declare t text; begin
 end $rls$;
 -- when a file was last tried: not again within the hour
 alter table public.storage_cleanup add column if not exists tried_at timestamptz;
+-- 0042 hands a project update to the workspace's owner, and before 0051 no other column says whose words it is: without
+-- this it would read as the owner's own
+alter table public.status_updates add column if not exists author_gone boolean not null default false;
 
 -- ---------- 2. whose name is it ----------
 -- What this person is called, and was called when the database wrote something down for them.
@@ -65,6 +71,7 @@ language sql stable security definer set search_path = public as $$
     union all select btrim(m.name) from public.workspace_members m where m.user_id = p_user
        and not exists (select 1 from public.profiles p where p.id = p_user and btrim(coalesce(p.first_name, '') || coalesce(p.last_name, '')) <> '')
     union all select e.actor_name from public.task_events e where e.actor_id = p_user
+    union all select c.author_name from public.comments c where c.user_id = p_user
     union all select a.actor_name from public.audit_events a where a.actor_id = p_user) q
    where btrim(q.n) <> '' and q.n not in ('Kanbo', 'Someone', 'Former member');
 $$;
@@ -228,7 +235,7 @@ create or replace function public.before_user_delete_0067() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   me text := old.id::text; began timestamptz := clock_timestamp();
-  tick boolean := false; email_ text; names text[] := '{}'; teams uuid[] := '{}'; going uuid[] := '{}'; mates uuid[] := '{}'; ok uuid[]; shut uuid[]; addrs text[];
+  tick boolean := false; email_ text; names text[] := '{}'; teams uuid[] := '{}'; desks uuid[] := '{}'; going uuid[] := '{}'; mates uuid[] := '{}'; more uuid[]; ok uuid[]; shut uuid[]; addrs text[];
   part record; n text; k text; was text[] := '{}';
   before constant text[] := array['lock_timeout', 'request.jwt.claims', 'request.jwt.claim.sub', 'request.jwt.claim.role', 'request.jwt.claim.email'];
 begin
@@ -246,6 +253,17 @@ begin
     teams := array(select w.id from public.workspaces w where w.owner_id = old.id
                    union select m.workspace_id from public.workspace_members m where m.user_id = old.id and m.status = 'active'
                    except select unnest(going));
+    -- where they were on the team, and not a guest: a client's emails are the team's, and so is the client's name there
+    desks := array(select w.id from public.workspaces w where w.owner_id = old.id
+                   union select m.workspace_id from public.workspace_members m where m.user_id = old.id and m.status = 'active' and m.role <> 'guest'
+                   union select a.workspace_id from public.audit_events a where a.target_kind = 'member' and a.target_id = me and a.action = 'member.removed' and a.detail ->> 'role' <> 'guest'
+                   except select unnest(going));
+    -- and the teams they had left, or been taken off, before: as long as something there is theirs or about them
+    teams := array(select unnest(teams) union select unnest(desks) union select q.w from (
+        select a.workspace_id as w from public.audit_events a where a.actor_id = old.id or (a.target_kind = 'member' and a.target_id = me)
+        union all select t.workspace_id from public.comments c join public.tasks t on t.id = c.task_id where c.user_id = old.id
+        union all select t.workspace_id from public.task_events e join public.tasks t on t.id = e.task_id where e.actor_id = old.id
+        union all select t.workspace_id from public.tasks t where t.user_id = old.id or t.assignee_id = me) q where q.w is not null and not (q.w = any (going)));
     mates := array(select m.user_id from public.workspace_members m where m.workspace_id = any (teams) and m.status = 'active' and m.user_id is not null and m.user_id <> old.id
                    union select w.owner_id from public.workspaces w where w.id = any (teams) and w.owner_id <> old.id);
   exception when others then
@@ -289,15 +307,20 @@ begin
   -- what has no table here is left out. Supabase gives a deletion ten seconds, so past six no other part is begun.
   -- Each also empties every column that names them, which the foreign keys would do a moment later: changing a row
   -- twice in one go makes Postgres look again whether its workspace is there, and one that goes with them isn't.
-  -- $1 who, $2 their names, $3 the teams that stay, $4 their address, $5 who's in those teams
+  -- $1 who, $2 their names, $3 the teams that stay, $4 their address, $5 who's in those teams, $6 the workspaces that go
   for part in select * from (values
     ('comments', 'comments', 'update public.comments set author_name = ''Former member'', user_id = null where user_id = $1'),
+    -- (somebody else's that got their name through a reaction, before this)
+    ('comments by others', 'comments', $q$update public.comments c set author_name = public.kanbo_person_name(c.user_id) from public.tasks t
+       where t.id = c.task_id and t.workspace_id = any ($3) and c.user_id <> $1 and c.author_name = any ($2) and public.kanbo_person_name(c.user_id) <> c.author_name$q$),
+    ('updates', 'status_updates', 'update public.status_updates set author_gone = true where user_id = $1'),
     ('update comments', 'status_update_comments', 'update public.status_update_comments set author_name = ''Former member'', user_id = null where user_id = $1'),
     ('task history', 'task_events', 'update public.task_events set actor_name = ''Former member'', actor_id = null where actor_id = $1'),
     ('history', 'audit_events', 'update public.audit_events set actor_name = ''Former member'', actor_id = null where actor_id = $1'),
     -- (their address only: an invitation they took up may have been somebody else's, and one that's still open is nobody's yet)
     ('history about them', 'audit_events', $q$update public.audit_events a set target_title = 'Former member', detail = a.detail - 'email', actor_id = nullif(a.actor_id, $1)
        where a.target_kind = 'member' and (a.target_id = $1::text or (lower(btrim(a.detail ->> 'email')) = $4
+         and not exists (select 1 from auth.users u where u.id::text = a.target_id)
          and not exists (select 1 from public.workspace_members m where m.workspace_id = a.workspace_id and m.user_id is null and lower(btrim(m.email)) = $4)))$q$),
     ('bin', 'trash', 'update public.trash set deleted_by_name = ''Former member'', deleted_by = null, restored_by = nullif(restored_by, $1) where deleted_by = $1'),
     ('bin contents', 'trash', 'update public.trash t set snapshot = public.leaving_snapshot(t.snapshot, $1, false), deleted_by = nullif(t.deleted_by, $1), restored_by = nullif(t.restored_by, $1) where position($1::text in t.snapshot::text) > 0'),
@@ -313,6 +336,7 @@ begin
          || case when coalesce(o.payload #>> '{status_update,author_id}', o.payload #>> '{status_update,user_id}') = $1::text then '{"author_name": "Former member"}'::jsonb else '{}' end
          || case when o.payload #>> '{member,user_id}' = $1::text then jsonb_build_object('member', ((o.payload -> 'member') - 'email') || '{"name": "Former member"}') else '{}' end
        where o.workspace_id = any ($3) and position($1::text in o.payload::text) > 0$q$),
+    ('webhooks of what goes', 'webhook_outbox', 'delete from public.webhook_outbox where workspace_id = any ($6)'),
     ('workflow runs', 'crm_workflow_runs', $q$update public.crm_workflow_runs r set trigger = jsonb_set(r.trigger, '{actor}', (r.trigger -> 'actor') || '{"name": "Former member", "email": ""}')
        where r.workspace_id = any ($3) and r.trigger #>> '{actor,id}' = $1::text$q$),
     ('meetings', 'meetings', $q$update public.meetings m set presenter_id = nullif(m.presenter_id, $1), started_by = nullif(m.started_by, $1), ended_by = nullif(m.ended_by, $1), agenda = (select jsonb_agg(case when x.v ->> 'personId' = $1::text then x.v || '{"title": "Former member"}'
@@ -331,7 +355,7 @@ begin
     if to_regclass('public.' || part.tbl) is null then continue; end if;
     if clock_timestamp() > began + interval '6 seconds' then raise warning 'leaving: no time left for %', part.what; continue; end if;
     begin
-      execute part.q using old.id, names, teams, email_, mates;
+      execute part.q using old.id, names, teams, email_, mates, going;
     exception when others then
       raise warning 'leaving: a name stayed in % (%)', part.what, sqlstate;
     end;
@@ -361,12 +385,16 @@ begin
 
   -- the CRM's emails and meetings, by their addresses: not one that a teammate has too
   begin
-    if to_regclass('public.crm_interactions') is not null and cardinality(teams) > 0 then
+    if to_regclass('public.crm_interactions') is not null then
+      execute 'select array(select distinct i.workspace_id from public.crm_interactions i where i.user_id = $1 and not (i.workspace_id = any ($2)))' into more using old.id, going;
+      desks := array(select unnest(desks) union select unnest(more));
+    end if;
+    if to_regclass('public.crm_interactions') is not null and cardinality(desks) > 0 then
       addrs := array(select x.a from (select email_ as a union select lower(btrim(b.address)) from public.crm_mailboxes b where b.user_id = old.id) x
         where coalesce(x.a, '') <> '' and not exists (select 1 from auth.users u where u.id <> old.id and lower(btrim(u.email)) = x.a)
           and not exists (select 1 from public.crm_mailboxes b where b.user_id <> old.id and lower(btrim(b.address)) = x.a));
       if cardinality(addrs) > 0 then
-        insert into public.leaving_names (person, addresses, workspaces) values (old.id, addrs, teams) on conflict (person) do nothing;
+        insert into public.leaving_names (person, addresses, workspaces) values (old.id, addrs, desks) on conflict (person) do nothing;
         if clock_timestamp() < began + interval '3 seconds' then perform public.leaving_names_next(3000); end if;      -- (all of it, where there's little)
       end if;
     end if;
@@ -472,34 +500,91 @@ end; $$;
 
 -- SERVICE ROLE ONLY. The next part of the CRM's emails and meetings. True: there's more. One with a protected address
 -- keeps the address, which is how it's known to be protected (0062); nobody but its owner reads more than that.
+-- An address is left alone where the team has it in its CRM (there it's their contact), and everywhere once somebody
+-- else has it: this may run days after the deletion, and never looks at what came after it.
 create or replace function public.leaving_names_next(p_limit int default 3000) returns boolean
 language plpgsql security definer set search_path = public as $$
-declare l public.leaving_names; last_ uuid; n integer;
+declare l public.leaving_names; last_ uuid; n integer; free jsonb;
 begin
   if to_regclass('public.crm_interactions') is null then delete from public.leaving_names; return false; end if;
   select * into l from public.leaving_names x order by x.asked_at, x.person limit 1 for update skip locked;
   if l.person is null then return false; end if;
+  select jsonb_object_agg(q.w, q.a) into free from (
+    select w::text as w, jsonb_agg(a) as a from unnest(l.workspaces) w, unnest(l.addresses) a
+     where not exists (select 1 from auth.users u where u.id <> l.person and lower(btrim(u.email)) = a)
+       and not exists (select 1 from public.crm_mailboxes b where b.user_id <> l.person and lower(btrim(b.address)) = a)
+       and not exists (select 1 from public.crm_unique k where k.workspace_id = w and k.value = a) group by w) q;
+  if free is null then
+    delete from public.leaving_names x where x.person = l.person;
+    return exists (select 1 from public.leaving_names);
+  end if;
   select count(*), (array_agg(q.id order by q.id desc))[1] into n, last_
     from (select i.id from public.crm_interactions i where l.after is null or i.id > l.after order by i.id limit greatest(coalesce(p_limit, 3000), 1)) q;
-  update public.crm_interactions i set user_id = nullif(i.user_id, l.person), participants = (select jsonb_agg(case when lower(btrim(p.x ->> 'email')) = any (l.addresses)
+  update public.crm_interactions i set user_id = nullif(i.user_id, l.person), participants = (select jsonb_agg(case when free -> i.workspace_id::text ? lower(btrim(p.x ->> 'email'))
            then p.x || case when i.protected then '{"name": "Former member"}'::jsonb else '{"name": "Former member", "email": ""}'::jsonb end else p.x end order by p.n)
          from jsonb_array_elements(i.participants) with ordinality p(x, n))
-   where (l.after is null or i.id > l.after) and i.id <= last_ and i.workspace_id = any (l.workspaces)
-     and exists (select 1 from jsonb_array_elements(i.participants) p where lower(btrim(p ->> 'email')) = any (l.addresses));
+   where (l.after is null or i.id > l.after) and i.id <= last_ and i.created_at <= l.asked_at and free ? i.workspace_id::text
+     and exists (select 1 from jsonb_array_elements(i.participants) p where free -> i.workspace_id::text ? lower(btrim(p ->> 'email')));
   if n < greatest(coalesce(p_limit, 3000), 1) then delete from public.leaving_names x where x.person = l.person;
   else update public.leaving_names x set after = last_ where x.person = l.person; end if;
   return exists (select 1 from public.leaving_names);
 end; $$;
 
--- ---------- 7. who may call what ----------
+-- SERVICE ROLE ONLY. A report goes a year after it was dealt with, by the team or by Kanbo, and with it the line about it
+-- in the inboxes of whoever looks after such things.
+create or replace function public.leaving_reports() returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer := 0;
+begin
+  if to_regclass('public.content_reports') is null then return 0; end if;
+  execute $q$with gone as (delete from public.content_reports r where greatest(r.team_done_at, r.kanbo_done_at) < now() - interval '1 year' returning r.id),
+    lines as (delete from public.activity a using gone g where a.kind = 'report' and a.meta ->> 'report_id' = g.id::text)
+    select count(*) from gone$q$ into n;
+  return n;
+end; $$;
+
+-- ---------- 7. a comment keeps its writer's name ----------
+-- 0041's put the name of whoever touched a comment on it, so somebody's thumbs-up put theirs on a colleague's words. 0058
+-- has it right, and isn't in everywhere yet: this is 0058's, word for word, where it's missing.
+do $c$ begin
+  if not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'comment_author_from_profile' and p.prosrc like '%old.user_id is distinct from auth.uid()%') then
+    execute $fn$
+create or replace function public.comment_author_from_profile() returns trigger
+language plpgsql security definer set search_path = public as $b$
+declare n text;
+begin
+  if coalesce(auth.role(), '') not in ('authenticated', 'anon') then return new; end if;
+  if tg_op = 'UPDATE' then
+    new.task_id := old.task_id;
+    if not (new.user_id is null and not exists (select 1 from auth.users u where u.id = old.user_id)) then
+      new.user_id := old.user_id;
+    end if;
+    if old.user_id is distinct from auth.uid() then
+      new.author_name := old.author_name;
+      return new;
+    end if;
+  end if;
+  select nullif(btrim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), '')
+    into n from public.profiles p where p.id = auth.uid();
+  new.author_name := coalesce(n, (select email from auth.users where id = auth.uid()), 'Someone');
+  return new;
+end; $b$ $fn$;
+  end if;
+end $c$;
+-- the ones that carry a teammate's name get their writer's back
+update public.comments c set author_name = public.kanbo_person_name(c.user_id) from public.tasks t
+ where t.id = c.task_id and t.workspace_id is not null and c.user_id is not null and public.kanbo_person_name(c.user_id) <> c.author_name
+   and exists (select 1 from public.workspace_members m where m.workspace_id = t.workspace_id and m.user_id <> c.user_id and public.kanbo_person_name(m.user_id) = c.author_name);
+
+-- ---------- 8. who may call what ----------
 do $grants$ declare f text; begin
   foreach f in array array['public.leaving_names_of(uuid)', 'public.leaving_namesakes(uuid,text)', 'public.leaving_say(text,text[])', 'public.leaving_snapshot(jsonb,uuid,boolean,uuid[])', 'public.leaving_going(uuid)',
     'public.leaving_content(uuid)', 'public.storage_in_use(text,text[])', 'public.before_user_delete_0067()', 'public.after_user_delete_0067()', 'public.leaving_unnamed()',
-    'public.leaving_content_ok(uuid)', 'public.storage_cleanup_next(int)', 'public.storage_cleanup_done(text,text[],text)', 'public.leaving_names_next(int)'] loop
+    'public.leaving_content_ok(uuid)', 'public.storage_cleanup_next(int)', 'public.storage_cleanup_done(text,text[],text)', 'public.leaving_names_next(int)', 'public.leaving_reports()'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
   begin
-    foreach f in array array['public.leaving_content_ok(uuid)', 'public.storage_cleanup_next(int)', 'public.storage_cleanup_done(text,text[],text)', 'public.leaving_names_next(int)'] loop
+    foreach f in array array['public.leaving_content_ok(uuid)', 'public.storage_cleanup_next(int)', 'public.storage_cleanup_done(text,text[],text)', 'public.leaving_names_next(int)', 'public.leaving_reports()'] loop
       execute format('grant execute on function %s to service_role', f);
     end loop;
     grant select, insert, update, delete on public.account_leaving, public.leaving_names to service_role;
@@ -524,6 +609,7 @@ commit;
 --     and not has_table_privilege('authenticated', 'public.leaving_names', 'select,insert,update,delete')
 --     and not has_table_privilege('anon', 'public.account_leaving', 'select,insert,update,delete')
 --     and not has_table_privilege('anon', 'public.leaving_names', 'select,insert,update,delete') as closed,
---   (select count(*) = 14 and bool_and(not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
+--   (select count(*) = 15 and bool_and(not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
 --      from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'leaving\_%' or p.proname like 'storage\_cleanup\_%' or p.proname in ('storage_in_use', 'before_user_delete_0067', 'after_user_delete_0067'))) as server_only,
+--   (select p.prosrc like '%old.user_id is distinct from auth.uid()%' from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'comment_author_from_profile') as comments_keep_their_writer,
 --   (select count(*) = 0 from public.storage_cleanup_next(0)) as files_queue;
