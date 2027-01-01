@@ -3,7 +3,7 @@
    The app is this same code, packed in a small native shell (Capacitor: app/ in
    this repository). The shell puts window.Capacitor on the page before our code
    runs, so isNative() can be asked anywhere; on the website it's always false,
-   and nothing in here does anything.
+   and nothing in here does anything or is even in its download.
 
    The phone's own functions are called by name (phone("Share", "share", …)), not
    through the plugins' own packages: the website's download stays as it is, and
@@ -28,7 +28,9 @@ interface Shell {
 }
 const shell = (): Shell | undefined => (globalThis as { Capacitor?: Shell }).Capacitor;
 
-export const isNative = (): boolean => shell()?.isNativePlatform?.() === true;
+/** Built for the website, the answer is no before anything runs, and the builder leaves out all that only a phone needs. (The demo and the tests ask.) */
+const MAY_BE = import.meta.env.DEV || import.meta.env.VITE_NATIVE === "1";
+export const isNative = (): boolean => MAY_BE && shell()?.isNativePlatform?.() === true;
 export const platform = (): "ios" | "android" | "web" => (isNative() ? (shell()!.getPlatform?.() === "ios" ? "ios" : "android") : "web");
 
 /** The iPad has the iPhone's app. (Should its page ever be given a computer's name, as Safari's are there, that's an iPad as well.) */

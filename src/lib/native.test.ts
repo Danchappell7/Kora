@@ -342,3 +342,17 @@ describe("in the app", () => {
     });
   });
 });
+
+describe("the website's build", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); delete (window as { Capacitor?: unknown }).Capacitor; });
+  it("is never a phone, whatever stands on the page; the app's is, and so are the demo and the tests", async () => {
+    const asks = async (built: { DEV: boolean; VITE_NATIVE: string }) => {
+      vi.resetModules(); vi.stubEnv("DEV", built.DEV); vi.stubEnv("VITE_NATIVE", built.VITE_NATIVE);
+      (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+      const { isNative, platform } = await import("./native"); return [isNative(), platform()];
+    };
+    expect(await asks({ DEV: false, VITE_NATIVE: "" })).toEqual([false, "web"]);
+    expect(await asks({ DEV: false, VITE_NATIVE: "1" })).toEqual([true, "ios"]);
+    expect(await asks({ DEV: true, VITE_NATIVE: "" })).toEqual([true, "ios"]);
+  });
+});
