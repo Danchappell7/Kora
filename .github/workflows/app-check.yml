@@ -77,10 +77,11 @@ jobs:
         env:
           AT: https://api.github.com/repos/${{ github.repository }}/actions/workflows/app-check.yml/runs?per_page=20
           ME: ${{ github.run_number }}
+          ON: ${{ github.ref_name }}
         run: |
           for k in $(seq 1 340); do
             runs=$(curl -sf "$AT" -H "authorization: Bearer ${{ github.token }}") || { sleep 60; continue; }
-            [ "$(jq "[.workflow_runs[] | select(.run_number > $ME)] | length" <<< "$runs")" = 0 ] || { echo "a later push goes instead"; exit 0; }
+            [ "$(jq "[.workflow_runs[] | select(.run_number > $ME and .head_branch == \"$ON\")] | length" <<< "$runs")" = 0 ] || { echo "a later push goes instead"; exit 0; }
             [ "$(jq "[.workflow_runs[] | select(.run_number < $ME and .status != \"completed\")] | length" <<< "$runs")" = 0 ] && { echo "go=yes" >> "$GITHUB_OUTPUT"; exit 0; }
             sleep 60
           done
