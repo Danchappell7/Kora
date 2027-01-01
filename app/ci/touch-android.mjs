@@ -156,6 +156,15 @@ const idle = async () => { const now = () => sh("cat", "/proc/stat").split("\n")
 let free = 0, calm = 0; for (let i = 0; i < 40 && calm < 2; i++) { free = await idle(); calm = free > 70 ? calm + 1 : 0; } say(`the phone is ${free}% idle`);
 
 const heading = async (wanted) => { for (let i = 0; i < 80; i++) { const now = String(await ask(`(document.querySelector("h1")?.innerText ?? "") + " | " + document.body?.innerText.replace(/\\s+/g, " ").slice(0, 90)`)); if (wanted.test(now)) return now; await nap(400); } return `NEVER CAME: ${wanted}  |  ${await see()}`; };
+  // signed out: a fresh page, and on it the way in. If it isn't there soon, what this one is waiting for (round 35: it stood empty until Kanbo was started again); then started again, so that the rest is seen
+  let born = 0;
+  const wayIn = async (what) => {
+    for (let i = 0; i < 40; i++) { if (/Continue with Google/.test(String(await ask(`document.body?.innerText ?? ""`)))) { const now = Number(await ask("performance.timeOrigin")); say(`${what}  ->  the way in, on ${now > born ? "a fresh page" : "THE SAME PAGE"}`); return; } await nap(500); }
+    say(`${what}  ->  NO WAY IN AFTER 20 s  |  ${await ask(`(async () => JSON.stringify({ born: performance.timeOrigin > ${born} ? "a fresh page" : "the same page", ready: document.readyState, seen: document.visibilityState, state: history.state, steps: history.length, page: document.getElementById("root")?.innerHTML.length ?? "no root",
+      locks: await Promise.race([navigator.locks.query().then((l) => [l.held.map((x) => x.name), l.pending.map((x) => x.name)]), new Promise((r) => setTimeout(r, 2000, "no answer"))]), phone: await Promise.race([Capacitor.nativePromise("Kanbo", "kept", { key: "nothing" }).then(() => "answers", String), new Promise((r) => setTimeout(r, 3000, "says nothing"))]) }))()`, 12_000)}`);
+    photo("in-11-stuck"); await open(); say(`started again  ->  ${await heading(/Continue with Google/)}`);
+  };
+  const leaves = async () => { born = Number(await ask("performance.timeOrigin")); };
 if (signin) {
   const open = async () => { sh("am", "force-stop", id); sh("am", "start", "-n", `${id}/.MainActivity`); await attach(); };
   await open(); say("opened  ->  " + await heading(/Continue with Google/)); at0 = await corner() ?? at0; say(`the page starts at ${at0.join(",")}`); photo("in-1-first");
@@ -266,7 +275,7 @@ if (signin) {
     await handed(`content://media/external/file/${long}`, "'*/*'"); say(`a long one shared, as a file without a name for what it is  ->  ${window()}`); sh("input", "text", "Read%sthis%sone"); await nap(1200); photo("in-26-long"); await press("Add"); await nap(4000);
     await open(); let line = ""; for (let i = 0; i < 40 && !/Read this one/.test(line = came()); i++) await nap(500); const last = line.split("  |  ").slice(-2).join("  |  "); say(`Kanbo opened  ->  ${/1080 x 12000, no place/.test(last) ? "as wide as it was" : "NOT AS IT SHOULD BE"}: ${last}`);
   }
-  await menu(); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
+  await leaves(); await menu(); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out"); await wayIn("signed out");
   sh("input", "keyevent", "3"); await nap(1000); sh("cmd", "statusbar", "expand-settings"); await nap(3000); sh("cmd", "statusbar", "click-tile", tile); await nap(4000); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000); spot("Today"); say(`the Home Screen, signed out  ->  ${words()}`); photo("in-23-home");
   await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/)); await nap(2500); photo("in-24-apple");
@@ -336,7 +345,7 @@ if (signin) {
   // the Terms, once (TermsAsk.tsx), by somebody who signs in again; then the AI's question (AiAsk.tsx), as Kanbo is opened the next time: both answers go with the account
   const agreed = () => readFileSync(`${out}/android-signin-service.txt`, "utf8").split("\n").filter((l) => l.includes("Ada agreed to the")).map((l) => l.slice(l.indexOf("Ada "))).join("  |  ") || "nothing";
   await open(); await heading(/Today|My tasks/); let left = photos(); say(`…once Kanbo has started  ->  ${/just-now/.test(left) && !/long-ago/.test(left) ? "only what's new" : "NOT AS IT SHOULD BE"}: ${left}`);
-  await menu(); await tap("Ada Park"); await tap("Sign out", 4000); await heading(/Continue with Google/); left = photos(); say(`…and signed out  ->  ${left === "none" ? "none" : `STILL THERE: ${left}`}`);
+  await leaves(); await menu(); await tap("Ada Park"); await tap("Sign out", 4000); await wayIn("signed out again"); left = photos(); say(`…and signed out  ->  ${left === "none" ? "none" : `STILL THERE: ${left}`}`);
   writeFileSync(`${out}/asks`, ""); await tap("Continue with Google", 7000); sh("input", "tap", "540", "1300"); await nap(4000);
   say("signed in again  ->  " + await until(/over it: Before you go on/)); await drawn(); photo("in-26-terms");
   await tap("=Agree", 3000); say(`agreed: ${agreed()}  ->  ${await heading(/Today|My tasks/)}`); photo("in-26-agreed");
