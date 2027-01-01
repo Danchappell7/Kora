@@ -191,7 +191,7 @@ export function FocusMode({ focus, ring, tasks, onClose, onOpenTask }: {
           <Button variant="ghost" size="sm" icon="bell" onClick={requestNotify}>Notify me when time's up</Button>
         )}
         {ring?.silent && (
-          <p className="kfocus-silent">Your {inHand()} stays silent when the time is up. <Button variant="ghost" size="sm" onClick={ring.switchOn}>Switch it on</Button></p>
+          <p className="kfocus-silent">{`Your ${inHand()} stays silent when the time is up. `}<Button variant="ghost" size="sm" onClick={ring.switchOn}>Switch it on</Button></p>
         )}
       </div>
 

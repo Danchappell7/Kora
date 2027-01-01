@@ -8,6 +8,12 @@ import { ToastProvider } from "./components/Toast";
 import { store, type Bootstrap } from "./data/store";
 import type { Task } from "./data/types";
 import { offlineQueue } from "./lib/offlineQueue";
+import { __resetAiThereForTests } from "./lib/aiThere";
+
+/** Whether Kanbo has only just been opened (lib/justOpened): the tests say so themselves. */
+const started = vi.hoisted(() => ({ justNow: false }));
+vi.mock("./lib/justOpened", () => ({ justOpened: () => started.justNow }));
+vi.mock("./lib/agreements", async (original) => ({ ...(await original<typeof import("./lib/agreements")>()), aiMayAsk: async () => true }));
 
 type How = { again?: boolean; meanwhile?: (copy: Bootstrap) => void; noAnswer?: () => void };
 const real = store.bootstrap.bind(store), wasConfigured = store.configured;
@@ -232,6 +238,20 @@ describe("the phone app, whose copy is up before Kanbo has answered", () => {
     expect(screen.queryByRole("dialog", { name: "Welcome to Kanbo" })).toBeNull();
   });
 
+  it.each([["nothing touched meanwhile", false], ["something begun meanwhile", true]] as const)("in the app, a slow start is still a start: the AI's question comes with the answer (%s)", async (_what, begun) => {
+    const w = window as { Capacitor?: unknown }; w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android" };
+    localStorage.setItem("kanbo-photo-later:m-self", String(Date.now())); vi.stubEnv("VITE_SUPABASE_URL", "https://kanbo.example");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, ai: true })))); __resetAiThereForTests(); started.justNow = true;
+    const question = () => screen.queryByRole("dialog", { name: "Use Kanbo’s AI?" }), a_while = () => act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+    try {
+      const { noAnswer, answer } = await opening("/my-tasks");
+      await noAnswer(); await a_while(); expect(question()).toBeNull();        // (not while nobody answers)
+      if (begun) started.justNow = false;
+      await answer(full); await a_while();
+      if (begun) expect(question()).toBeNull(); else await waitFor(() => expect(question()).toBeInTheDocument());
+    } finally { delete w.Capacitor; vi.unstubAllGlobals(); vi.unstubAllEnvs(); started.justNow = false; }
+  });
+
   it("an error from the server instead of the answer: it's asked again, and again, with what's on the screen left as it is", async () => {
     let n = 0, up = false;
     vi.spyOn(store, "bootstrap").mockImplementation((async (_u: unknown, h?: How) => { n++; if (up) return full; if (n === 1) h!.meanwhile!(early()); throw Object.assign(new Error("statement timeout"), { code: "57014" }); }) as never);
@@ -257,7 +277,7 @@ describe("the phone app, whose copy is up before Kanbo has answered", () => {
     const rep: Task = { ...task, id: "11111111-1111-4111-8111-111111111111", title: "Water the plants", recurrence: "weekly", dueDate: "2026-01-09", tags: ["t-a"], dependencies: [], subtasks: [{ id: "s-1", title: "Sill", done: true }] };
     const list = { ...full, tasks: [rep, ...full.tasks] }, next = vi.spyOn(store, "setNextHandler"), save = vi.spyOn(store, "updateTask"), create = vi.spyOn(store, "createTask");
     try {
-      const { answer } = await opening(`/my-tasks?task=${rep.id}`, { ...early(), tasks: list.tasks }), made = () => next.mock.calls[0][0]!(rep.id), dialog = await screen.findByRole("dialog", { name: /Water the plants/ });
+      const { answer } = await opening(`/my-tasks?task=${rep.id}`, { ...early(), tasks: list.tasks }), made = (since = Date.now()) => next.mock.calls[0][0]!(rep.id, since), dialog = await screen.findByRole("dialog", { name: /Water the plants/ });
       fireEvent.click(within(dialog).getByRole("checkbox", { name: "Done: Water the plants" }));
       await waitFor(() => expect(save).toHaveBeenCalledWith(rep.id, expect.objectContaining({ status: "done" }), expect.objectContaining({ next: true })));
       expect([create.mock.calls.length, made()]).toEqual([0, "later"]);
@@ -266,6 +286,9 @@ describe("the phone app, whose copy is up before Kanbo has answered", () => {
       expect(got).toMatchObject({ rows: [{ title: rep.title, status: "todo", subtasks: [{ title: "Sill", done: false }] }], items: [{ title: "Sill", done: false, position: 0 }] });
       expect((got as unknown as { rows: Task[]; items: { id: string }[] }).rows[0].subtasks[0].id).toBe((got as unknown as { items: { id: string }[] }).items[0].id);
       act(() => { expect(made()).toBeNull(); }); expect(create).not.toHaveBeenCalled();
+      // (the same one in a window that hasn't heard of the tick: later. Still open after ten minutes, it has been taken back: none)
+      const open = full.tasks.find((t) => t.status === "todo" && t.id !== rep.id)!, ofOpen = (since: number) => next.mock.calls[0][0]!(open.id, since);
+      expect([ofOpen(Date.now() - 60_000), ofOpen(Date.now() - 11 * 60_000), next.mock.calls[0][0]!("nobody-knows-it", Date.now())]).toEqual(["later", null, null]);
     } finally { next.mockRestore(); save.mockRestore(); create.mockRestore(); }
   }, 20_000);
 });

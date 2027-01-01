@@ -125,8 +125,8 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
   );
   const lead = meet?.allowed === "on" ? leadOf(meet.choice, on) : 0;
   // what's wrong with it on this phone, and where that's put right
-  const meetWrong = !lead || !meet ? null : !meet.on ? { text: "It's switched off in this phone's settings, so nothing is said.", press: "Open settings", go: () => phonePush.openSettings() }
-    : !meet.exact ? { text: "Android may bring it late, or not at all when the phone has been lying still.", press: "Alarms & reminders", go: onTime } : null;
+  const meetWrong = !lead || !meet ? null : !meet.on ? { text: `It's switched off in this ${inHand()}'s settings, so nothing is said.`, press: "Open settings", go: () => phonePush.openSettings() }
+    : !meet.exact ? { text: `Android may bring it late, or not at all when your ${inHand()} has been lying still.`, press: "Alarms & reminders", go: onTime } : null;
   const meetingRow = meet && (<>
     <div className="kset-row">
       <div className="kset-row-text">

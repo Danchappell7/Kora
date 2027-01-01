@@ -148,6 +148,7 @@ import {
 } from "./lib/taskOps";
 import { PeopleFacesProvider, type FacePerson } from "./components/people/EventFaces";
 import { isNewAccount as photoNewAccount, photoSnoozed, snoozePhoto } from "./lib/profilePhoto";
+import { justOpened } from "./lib/justOpened";
 import { takeConnectFrom } from "./lib/mail/connectFrom";
 import { useSafety } from "./lib/safety";
 import type { TeamReportsProps } from "./components/safety/TeamReports";
@@ -1128,7 +1129,7 @@ export default function App() {
     // retries the store schedules by itself (a request that died mid-flight) can
     // swap optimistic ids too, even when the queue was empty at load
     store.setRemapHandler(onQueuedCreateSaved);
-    store.setNextHandler((id) => nextOfRef.current(id));
+    store.setNextHandler((id, since) => nextOfRef.current(id, since));
     // (no answer at all, not even a no, and no copy to show: say so rather than load for ever. It opens all the same when it comes)
     const silent = setTimeout(() => { if (!cancelled && !bootedRef.current) setCantOpen(true); }, 15_000);
     // (no answer yet, or none at all: from here on it's a copy like any other)
@@ -1531,7 +1532,7 @@ export default function App() {
 
   /* ---- your photo: everyone has a face (upload, or bring it from Google or LinkedIn) ---- */
   const [photoLater, setPhotoLater] = useState(false);
-  const [aiAnswered, setAiAnswered] = useState(false), greeted = useRef(false);
+  const [aiAnswered, setAiAnswered] = useState(false), greeted = useRef(false), slowStart = useRef(false);
   /** show a new photo everywhere. `save`: write it to your profile too (Google and LinkedIn
    *  photos are already saved by the server). Only the photo changes, never your name. */
   const setPhoto = useCallback(async (avatarUrl: string, save: boolean) => {
@@ -2358,10 +2359,12 @@ export default function App() {
   /** The same for one that was ticked off on this device's copy, once the server has said that it was still open and its list
    *  is on the screen (store.setNextHandler): what's to be made, which the queue then sends. */
   const nextOfRef = useRef<Parameters<typeof store.setNextHandler>[0] & object>(() => "later");
-  nextOfRef.current = (id) => {
+  nextOfRef.current = (id, since) => {
     const all = tasksRef.current;
     if (!all || copyShownRef.current) return "later";
     const t = all.find((x) => x.id === id);
+    // (the tick was made in another window, and hasn't reached this one. Still open after a while: somebody has taken it back)
+    if (t && t.status !== "done" && Math.abs(Date.now() - since) < 10 * 60_000) return "later";
     const made = t && t.status === "done" && !spawnedRef.current.has(id) ? buildRecurrence(t, all) : null;
     if (!t || !made) return null;
     spawnedRef.current.set(id, made[0].id);
@@ -4854,8 +4857,10 @@ export default function App() {
   const photoOpen = clear && !profile?.avatarUrl && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
   // the app asks about the AI once, as it opens: not straight after something else that greeted them, nor in the middle of things as the
   // connection comes back. Then it waits for the next time
-  if (welcomeOpen || onboardOpen || photoOpen || tourWanted || !online || stale || termsAsked()) greeted.current = true;
-  const aiAskOpen = clear && !greeted.current && !aiAnswered && aiUnasked();
+  // (a slow start is still "as it opens": with the answer there soon, and nothing begun meanwhile, it's asked then. Else a phone that's always slow is never asked)
+  if (stale) slowStart.current = true; else if (slowStart.current) { slowStart.current = false; if (!justOpened()) greeted.current = true; }
+  if (welcomeOpen || onboardOpen || photoOpen || tourWanted || !online || termsAsked()) greeted.current = true;
+  const aiAskOpen = clear && !stale && !greeted.current && !aiAnswered && aiUnasked();
   const navCtx: NavCtx = { personal, guest: activeReadOnly, admin: isAdmin, group: biz.group };
   guestKeysRef.current = activeReadOnly;
   const aiOn = appearance.ai !== false;

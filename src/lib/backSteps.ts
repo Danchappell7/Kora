@@ -26,6 +26,7 @@ let at: { step: Step | null; href: string } = { step: null, href: "" };      // 
 let going = 0;                                                               // a step back of our own that the browser hasn't answered yet
 let due = 0;
 const later: (() => void)[] = [];
+let leaving: (() => void) | null = null;                                     // this page is on its way out (leaveFresh): this begins the load, again if need be
 
 const note = () => { at = { step: now(), href: address() }; };
 /** Soon, not at once: one thing often closes as the next one opens, and then there's nothing to change. */
@@ -67,6 +68,7 @@ function settled() { note(); for (const fn of later.splice(0)) fn(); soon(); }
 
 function onPop(e: PopStateEvent) {
   const own = going !== 0;
+  if (leaving && !own) { leaving(); return; }                                // (a step that came later than we waited for it)
   if (!on && !own) return;
   window.clearTimeout(going); going = 0;
   const from = at, step = now();
@@ -89,6 +91,7 @@ function shut(deep: number) {
 
 /** Turned on by the area on the screen, while it's on a phone's. Either way it clears a step that a reload, or a trip to Kanbo and back, left behind. */
 export function backCloses(yes: boolean): void {
+  if (leaving) return;                                                       // (the app goes off the screen as the page leaves)
   on = yes;
   if (!armed) {
     if (!yes && !now()) return;
@@ -99,11 +102,15 @@ export function backCloses(yes: boolean): void {
 }
 
 /** The page is about to load afresh: no more steps from here on. Going back one makes the browser forget the load it had begun, and after
- *  signing out from a menu (which closes as they go) the page stayed, and let nobody sign in. */
+ *  signing out from a menu (which closes as they go) the page stayed, and let nobody sign in. Whatever makes it forget, a page that still
+ *  stands begins the load again: after a step back at once, otherwise a little later each time, as a slow connection needs its time. */
 export function leaveFresh(go: () => void): void {
-  armed = false; window.clearTimeout(due);
-  if (!afterStep(go)) go();
+  armed = false; window.clearTimeout(due); leaving = go;
+  let wait = 5_000;
+  const load = () => { if (leaving !== go) return; go(); window.setTimeout(load, wait); wait *= 2; };
+  if (!afterStep(load)) load();
 }
+export function __stayForTests(): void { leaving = null; }
 
 /* ---- for whatever writes the page's address ---- */
 /** What a page's step says besides: Kanbo's own pages keep how far down they were. */

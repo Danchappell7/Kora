@@ -31,7 +31,8 @@ xcrun simctl spawn "$u" log show --last 10m --style compact --predicate 'process
 # …and as a finger uses it (touch-ios), filmed
 xcrun simctl io "$u" recordVideo --codec h264 --force "$out/iphone-film.mp4" 2> /dev/null &
 film=$!
-TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testKanbo CODE_SIGN_IDENTITY=- 2>&1 | tail -60 > "$out/iphone-touch-build.txt"
+TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testKanbo CODE_SIGN_IDENTITY=- > "$out/whole.txt" 2>&1
+{ grep -a "error: " "$out/whole.txt" | head -20; tail -60 "$out/whole.txt"; } > "$out/iphone-touch-build.txt"; rm "$out/whole.txt"
 kill -INT $film; wait $film
 
 # signing in: the same app with those pages in it. The pretend service runs here, and a simulator's "localhost" is this machine
@@ -50,7 +51,8 @@ if [ -n "$in" ]; then
   # …and a long one, as of a whole conversation: the last that came, so it's told apart by its size (picture, in Touch.swift)
   cp "$out/iphone-0-home.png" "$out/long.png"
   sips --resampleWidth 1206 "$out/long.png" > /dev/null; sips --padToHeightWidth 9000 1206 --padColor FFFFFF "$out/long.png" > /dev/null; xcrun simctl addmedia "$u" "$out/long.png"; rm -f "$out/long.png"
-  TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test-without-building -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testSignIn 2>&1 | tail -60 > "$out/iphone-signin-build.txt"
+  TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test-without-building -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testSignIn > "$out/whole.txt" 2>&1
+  { grep -a "error: " "$out/whole.txt" | head -20; tail -60 "$out/whole.txt"; } > "$out/iphone-signin-build.txt"; rm "$out/whole.txt"
   xcrun simctl spawn "$u" log show --last 5m --style compact --predicate 'process == "App"' 2> /dev/null | grep -aE "⚡|rror|CAP|Kanbo|ATS|Keychain" | tail -200 > "$out/iphone-log-signin.txt"
   # when each step happened inside Kanbo (mark, in Shared/Device.swift)
   xcrun simctl spawn "$u" log show --last 90m --style compact --predicate 'category == "marks"' 2> /dev/null | cut -c1-160 | tail -80 > "$out/iphone-marks.txt"

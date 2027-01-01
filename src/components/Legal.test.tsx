@@ -22,6 +22,26 @@ describe("the privacy page", () => {
   });
 });
 
+// (the app stores ask for both before they take the phone app. What the owner read and said yes to, word for word)
+describe("what isn’t allowed, and what becomes of a report", () => {
+  afterEach(() => { resetLeaving(true); });
+  const RULES = ["hatred, bullying, harassment or threats", "sexual or violent material, and anything that harms or exploits children", "spam, scams, or pretending to be somebody else", "somebody’s private details without a good reason", "anything unlawful, or that belongs to somebody else and you may not share"];
+  it.each([["before", false], ["since", true]] as const)("the Terms: the five, and what we do about it; a report is named only where there is one (%s database update 0064)", (_, now) => {
+    resetLeaving(now);
+    const { container } = render(<LegalPage page="/terms" />), says = container.textContent!;
+    expect(screen.getByRole("heading", { name: "What isn’t allowed" })).toBeInTheDocument();
+    for (const rule of RULES) expect(screen.getByText(rule).closest("li")).toBeTruthy();
+    expect(says.includes("We don’t tolerate it. You can report something, or someone, from inside Kanbo. We look at every report. Whoever runs your workspace can remove what was written. We can remove it too, and suspend or close the account behind it.")).toBe(now);
+    expect(says.includes("We don’t tolerate it. Whoever runs your workspace can remove what was written.")).toBe(!now);
+  });
+  it.each([["before", false], ["since", true]] as const)("the privacy policy: what’s kept of a report, who sees it, and who isn’t told (%s database update 0064)", (_, now) => {
+    resetLeaving(now);
+    const { container } = render(<LegalPage page="/privacy" />);
+    expect(container.textContent!.includes("Reports and blocks: when you report something, we keep what it said at that moment, the reason you chose, anything you added, and your name.")).toBe(now);
+    expect(container.textContent!.includes("Only you can see who you’ve blocked.")).toBe(now);
+  });
+});
+
 describe("the public pages", () => {
   afterEach(() => { vi.unstubAllEnvs(); resetLeaving(true); });
   it("each has its address, with or without a slash at the end, and nothing else does", () => {

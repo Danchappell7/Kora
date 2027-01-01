@@ -702,9 +702,10 @@ final class Touch: XCTestCase {
         let pages = [app, XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")].map { $0.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Ada Park'")).firstMatch }
         for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
         sleep(1)
-        let welcome = thing("Skip for now")
-        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) { break } }
-        XCTAssertTrue(welcome.exists, "nobody is signed in")
+        // (somebody who has answered the first questions long ago, as in the store's week, isn't asked them: then the way in has gone, and that's all)
+        let welcome = thing("Skip for now"), door = thing("Continue with Google")
+        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) || !door.exists { break } }
+        XCTAssertTrue(welcome.exists || !door.exists, "nobody is signed in")
         for _ in 1...6 { guard let no = ["Skip for now", "Not now", "Later"].first(where: { thing("=" + $0).waitForExistence(timeout: 3) }) else { break }; press(no) }
         say("signed in  ->  \(see())")
     }

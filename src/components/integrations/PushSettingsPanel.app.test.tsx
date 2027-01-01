@@ -66,7 +66,7 @@ it("…also where the rest has nothing to offer yet, with the names beside it; t
   before.row = { choice: { min: 10, own: true }, allowed: "off" }; shown(); fireEvent.click(await screen.findByRole("button", { name: "Open settings" })); expect(phonePush.openSettings).toHaveBeenCalled(); expect(screen.queryByRole("combobox", MEET)).toBeNull();
 });
 it("…Android may be late with it: one sentence, and the way to allow it; gone once it's allowed, and not there for who wants no reminder", async () => {
-  const LATE = "Android may bring it late, or not at all when the phone has been lying still."; way.on = true; before.row = { choice: null, allowed: "on", exact: false }; shown();
+  const LATE = "Android may bring it late, or not at all when your phone has been lying still."; way.on = true; before.row = { choice: null, allowed: "on", exact: false }; shown();
   expect(await screen.findByText(LATE)).toBeInTheDocument(); fireEvent.click(screen.getByRole("button", { name: "Alarms & reminders" })); expect(onTime).toHaveBeenCalledTimes(1);
   // (back from there)
   before.row = { ...before.row, exact: true }; fireEvent(document, new Event("visibilitychange")); await waitFor(() => expect(screen.queryByText(LATE)).toBeNull()); expect(screen.queryByRole("button", { name: "Alarms & reminders" })).toBeNull(); expect(screen.getByRole("combobox", MEET)).toHaveValue("10");

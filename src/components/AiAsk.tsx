@@ -8,13 +8,14 @@ import { AiMark, Button, Sheet } from "./primitives";
 
 export function AiAsk({ open, onAnswer }: { open: boolean; onAnswer(yes: boolean): void }) {
   // only about an AI that's there, and not when they've said yes on another phone of theirs. An answer that takes its time would open this
-  // in the middle of things: then it waits for the next time
+  // in the middle of things, once they've begun with something: then it waits for the next time
   const [there, setThere] = useState(false), late = useRef(false);
   useEffect(() => {
     if (!open || there || late.current) return;
-    let gone = false; const since = Date.now();
-    void Promise.all([aiThere(), aiMayAsk()]).then(([yes, may]) => { if (gone || !yes || !may) return; if (Date.now() - since < 2500) setThere(true); else late.current = true; });
-    return () => { gone = true; };
+    let gone = false, begun = false; const since = Date.now(), begin = () => { begun = true; }, hands = ["pointerdown", "keydown"] as const;
+    hands.forEach((h) => window.addEventListener(h, begin, true));
+    void Promise.all([aiThere(), aiMayAsk()]).then(([yes, may]) => { if (gone || !yes || !may) return; if (Date.now() - since < (begun ? 2500 : 10_000)) setThere(true); else late.current = true; });
+    return () => { gone = true; hands.forEach((h) => window.removeEventListener(h, begin, true)); };
   }, [open, there]);
   return (
     <Sheet open={open && there} onClose={() => onAnswer(false)} width={420} label="Use Kanbo’s AI?" title="Use Kanbo’s AI?"

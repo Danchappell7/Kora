@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Popover } from "../components/primitives/Popover";
-import { backCloses, leaveFresh, ownStep, pageRemembers } from "./backSteps";
+import { __stayForTests, backCloses, leaveFresh, ownStep, pageRemembers } from "./backSteps";
 import { currentRoute, go } from "../crm/router";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useBackCloses } from "./backCloses";
@@ -28,7 +28,7 @@ beforeEach(async () => {
   act(() => backCloses(true));
   await beat();
 });
-afterEach(async () => { cleanup(); act(() => backCloses(false)); await beat(); });
+afterEach(async () => { __stayForTests(); cleanup(); act(() => backCloses(false)); await beat(); });
 
 describe("Back on a phone", () => {
   // (Chrome drops a load it has begun when the page then goes back a step: signing out from the menu left the page standing)
@@ -37,11 +37,33 @@ describe("Back on a phone", () => {
     try {
       await show("menu"); act(() => { leaveFresh(load); }); await show();
       expect(load).toHaveBeenCalledTimes(1); expect(went).not.toHaveBeenCalled();
-      act(() => backCloses(true)); await beat(); went.mockClear(); load.mockClear();
+      __stayForTests(); act(() => backCloses(true)); await beat(); went.mockClear(); load.mockClear();
       await show("menu"); shown = []; draw(); await vi.waitFor(() => expect(ownStep()).toBe(true), { interval: 1 });
       leaveFresh(load); expect(load).not.toHaveBeenCalled();                     // (that step is being taken: it's let go first)
       await beat(); expect(load).toHaveBeenCalledTimes(1); expect(went).toHaveBeenCalledTimes(1);
     } finally { went.mockRestore(); }
+  });
+  it("nor for what was still open as the whole app went off the screen: the phone stood there without a page after signing out", async () => {
+    const went = vi.spyOn(window.history, "go"), load = vi.fn();
+    try {
+      await show("menu"); leaveFresh(load); cleanup(); act(() => backCloses(false)); await beat();
+      expect(load).toHaveBeenCalledTimes(1); expect(went).not.toHaveBeenCalled();
+    } finally { went.mockRestore(); }
+  });
+  it("a step back that comes later than anybody waited for it takes the load along: it's begun again, and again for as long as the page stands", async () => {
+    const went = vi.spyOn(window.history, "go").mockImplementation(() => {}), load = vi.fn();
+    try {
+      await show("menu"); shown = []; draw(); await vi.waitFor(() => expect(ownStep()).toBe(true), { interval: 1 });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      leaveFresh(load); await vi.advanceTimersByTimeAsync(900); expect(load).not.toHaveBeenCalled();
+      __stayForTests(); vi.useRealTimers(); await vi.waitFor(() => expect(ownStep()).toBe(false), { timeout: 2000 });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      leaveFresh(load); expect(load).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new PopStateEvent("popstate")); expect(load).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(5_100); expect(load).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(5_100); expect(load).toHaveBeenCalledTimes(3);   // (a slow connection isn't begun anew every few seconds)
+      await vi.advanceTimersByTimeAsync(5_100); expect(load).toHaveBeenCalledTimes(4);
+    } finally { vi.useRealTimers(); went.mockRestore(); }
   });
   it("closes what's open over the page, newest first, then leaves the page", async () => {
     await show("record");

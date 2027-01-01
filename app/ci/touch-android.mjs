@@ -156,6 +156,15 @@ const idle = async () => { const now = () => sh("cat", "/proc/stat").split("\n")
 let free = 0, calm = 0; for (let i = 0; i < 40 && calm < 2; i++) { free = await idle(); calm = free > 70 ? calm + 1 : 0; } say(`the phone is ${free}% idle`);
 
 const heading = async (wanted) => { for (let i = 0; i < 80; i++) { const now = String(await ask(`(document.querySelector("h1")?.innerText ?? "") + " | " + document.body?.innerText.replace(/\\s+/g, " ").slice(0, 90)`)); if (wanted.test(now)) return now; await nap(400); } return `NEVER CAME: ${wanted}  |  ${await see()}`; };
+  // signed out: a fresh page, and on it the way in. If it isn't there soon, what this one is waiting for (round 35: it stood empty until Kanbo was started again); then started again, so that the rest is seen
+  let born = 0;
+  const wayIn = async (what) => {
+    for (let i = 0; i < 40; i++) { if (/Continue with Google/.test(String(await ask(`document.body?.innerText ?? ""`)))) { const now = Number(await ask("performance.timeOrigin")); say(`${what}  ->  the way in, on ${now > born ? "a fresh page" : "THE SAME PAGE"}`); return; } await nap(500); }
+    say(`${what}  ->  NO WAY IN AFTER 20 s  |  ${await ask(`(async () => JSON.stringify({ born: performance.timeOrigin > ${born} ? "a fresh page" : "the same page", ready: document.readyState, seen: document.visibilityState, state: history.state, steps: history.length, page: document.getElementById("root")?.innerHTML.length ?? "no root",
+      locks: await Promise.race([navigator.locks.query().then((l) => [l.held.map((x) => x.name), l.pending.map((x) => x.name)]), new Promise((r) => setTimeout(r, 2000, "no answer"))]), phone: await Promise.race([Capacitor.nativePromise("Kanbo", "kept", { key: "nothing" }).then(() => "answers", String), new Promise((r) => setTimeout(r, 3000, "says nothing"))]) }))()`, 12_000)}`);
+    photo("in-11-stuck"); await open(); say(`started again  ->  ${await heading(/Continue with Google/)}`);
+  };
+  const leaves = async () => { born = Number(await ask("performance.timeOrigin")); };
 if (signin) {
   const open = async () => { sh("am", "force-stop", id); sh("am", "start", "-n", `${id}/.MainActivity`); await attach(); };
   await open(); say("opened  ->  " + await heading(/Continue with Google/)); at0 = await corner() ?? at0; say(`the page starts at ${at0.join(",")}`); photo("in-1-first");
@@ -206,6 +215,10 @@ if (signin) {
     photo(name);
   };
   const clean = async () => { sh("cmd", "statusbar", "expand-notifications"); await nap(1800); const all = spot("Clear all"); if (all) sh("input", "tap", ...all); await nap(1200); sh("cmd", "statusbar", "collapse"); await nap(800); };
+  // no connection at all: in flight mode the phone still reaches this computer (adb's own line), so the service falls silent too. It answers again before the
+  // phone hears that it's connected, or what waits is tried against nobody and waits half a minute longer
+  const cutOff = async () => { writeFileSync(`${out}/away`, ""); sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); };
+  const connect = async () => { rmSync(`${out}/away`, { force: true }); await nap(1500); sh("cmd", "connectivity", "airplane-mode", "disable"); };
   const press = async (what, how = spot) => { const at = how(what); if (!at) { say(`THE PHONE DOESN'T OFFER: ${what}  |  ${words()}`); return false; } sh("input", "tap", ...at); await nap(1500); return true; };
   await menu(); await tap("=Settings", 2500); await tap("Notifications", 2000); await tap("Push notifications on this device", 2500);
   if (spot("Allow")) { photo("in-12-asks"); await press("Allow"); } else say(`THE PHONE DIDN'T ASK  |  ${words()}`);
@@ -224,8 +237,8 @@ if (signin) {
   sh("input", "keyevent", "3"); sh("cmd", "statusbar", "add-tile", tile); await nap(2500); sh("cmd", "statusbar", "expand-settings"); await nap(3000); photo("in-17-tile"); sh("cmd", "statusbar", "click-tile", tile); await nap(4000);
   say(`the tile  ->  ${window()}`); photo("in-17-window"); sh("input", "text", "Call%sthe%sprinter%stomorrow%sat%s10"); await nap(1200); photo("in-17-typed"); await press("Add"); photo("in-17-added"); await nap(3000); say(`added there  ->  ${window()}  |  asked: ${asked()}`);
   share("Shop signs, prices", "https://signs.example/prices"); await nap(3500); say(`shared from another app  ->  ${window()}`); photo("in-18-shared"); await press("Add"); await nap(3000); say(`added  ->  asked: ${asked()}`);
-  sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); share("", "Ask about the lights"); await nap(3500); await press("Add"); photo("in-19-later"); await nap(3000); say(`shared in flight mode  ->  ${window()}  |  asked: ${asked()}`);
-  sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
+  await cutOff(); share("", "Ask about the lights"); await nap(3500); await press("Add"); photo("in-19-later"); await nap(3000); say(`shared in flight mode  ->  ${window()}  |  asked: ${asked()}`);
+  await connect(); await nap(20_000); say(`a connection again  ->  asked: ${asked()}`);
   await open();
   // today's tasks on the Home Screen (TodayWidget.java): offered by Kanbo, put there, a task ticked and the tick taken back
   await menu(); await tap("=Settings", 2500); await tap("Shortcuts", 2500); photo("in-21-shortcuts"); await tap("Add Today to your Home Screen", 3500);
@@ -262,7 +275,7 @@ if (signin) {
     await handed(`content://media/external/file/${long}`, "'*/*'"); say(`a long one shared, as a file without a name for what it is  ->  ${window()}`); sh("input", "text", "Read%sthis%sone"); await nap(1200); photo("in-26-long"); await press("Add"); await nap(4000);
     await open(); let line = ""; for (let i = 0; i < 40 && !/Read this one/.test(line = came()); i++) await nap(500); const last = line.split("  |  ").slice(-2).join("  |  "); say(`Kanbo opened  ->  ${/1080 x 12000, no place/.test(last) ? "as wide as it was" : "NOT AS IT SHOULD BE"}: ${last}`);
   }
-  await menu(); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out");
+  await leaves(); await menu(); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out"); await wayIn("signed out");
   sh("input", "keyevent", "3"); await nap(1000); sh("cmd", "statusbar", "expand-settings"); await nap(3000); sh("cmd", "statusbar", "click-tile", tile); await nap(4000); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000); spot("Today"); say(`the Home Screen, signed out  ->  ${words()}`); photo("in-23-home");
   await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/)); await nap(2500); photo("in-24-apple");
@@ -273,7 +286,7 @@ if (signin) {
   say("an invitation opened  ->  " + await until(/over it: Join Rillbrook/)); await nap(800); photo("in-25-asks");
   await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
   // what Kanbo offers by itself on Today (components/phone/PhoneOffers.tsx): signing out had switched this phone's notices off, and now there's a task with a time
-  const shows = async (words) => { for (let i = 0; i < 80; i++) { const line = await ask(`document.body.innerText.split("\\n").find((l) => l.includes(${JSON.stringify(words)})) ?? ""`); if (line) return line; await nap(500); } return `NOT SEEN: ${words}  |  ${await see()}`; };
+  const shows = async (words) => { for (let i = 0; i < 80; i++) { const line = await ask(`document.body?.innerText.split("\\n").find((l) => l.includes(${JSON.stringify(words)})) ?? ""`); if (line && !/^\w*Error: /.test(line)) return line; await nap(500); } return `NOT SEEN: ${words}  |  ${await see()}`; };
   await add("Ring Leo tomorrow at 10"); if (Array.isArray(await place("Close"))) await tap("Close");
   // (all of its name: "Today · 07:00–22:00" is the button that opens the day's hours)
   await tap("=Today", 2500); say("its card  ->  " + await shows("Know when something needs you")); await drawn(); photo("in-26-offer");
@@ -325,14 +338,14 @@ if (signin) {
   share("Shop lamps", "https://lamps.example/brass"); await nap(3500); say(`shared, to choose a day and a project  ->  ${window()}`); photo("in-28-window");
   await choose("When", "No date", "Tomorrow"); say(`the keyboard stays: ${/mInputShown=true/.test(sh("dumpsys", "input_method"))}`); await choose("Where", "Personal", "Shop refit[^\"]*"); say(`chosen  ->  ${window()}`); photo("in-28-chosen");
   await press("Add"); await nap(3500); say(`added  ->  asked: ${sent()}`);
-  sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); share("", "Ask about the lamps"); await nap(3500); await choose("When", "No date", "Next week"); await choose("Where", "Personal", "Shop refit[^\"]*"); await press("Add"); await nap(2500); photo("in-29-later");
-  sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${sent()}`);
+  await cutOff(); share("", "Ask about the lamps"); await nap(3500); await choose("When", "No date", "Next week"); await choose("Where", "Personal", "Shop refit[^\"]*"); await press("Add"); await nap(2500); photo("in-29-later");
+  await connect(); await nap(20_000); say(`a connection again  ->  asked: ${sent()}`);
   const toast = async () => String(await ask(`[...document.querySelectorAll("[role=status],[role=alert]")].map((e) => e.innerText.replace(/\\s+/g, " ")).filter((t) => t.includes("archived")).join(" / ")`)) || "NOTHING SAID";
   sh("am", "start", "-n", `${id}/.MainActivity`); await nap(3500); say(`Kanbo says  ->  ${await toast()}`); photo("in-29-said"); await open(); await heading(/Today|My tasks|Rillbrook/); await nap(2500); say(`opened once more  ->  ${await toast()}`);
   // the Terms, once (TermsAsk.tsx), by somebody who signs in again; then the AI's question (AiAsk.tsx), as Kanbo is opened the next time: both answers go with the account
   const agreed = () => readFileSync(`${out}/android-signin-service.txt`, "utf8").split("\n").filter((l) => l.includes("Ada agreed to the")).map((l) => l.slice(l.indexOf("Ada "))).join("  |  ") || "nothing";
   await open(); await heading(/Today|My tasks/); let left = photos(); say(`…once Kanbo has started  ->  ${/just-now/.test(left) && !/long-ago/.test(left) ? "only what's new" : "NOT AS IT SHOULD BE"}: ${left}`);
-  await menu(); await tap("Ada Park"); await tap("Sign out", 4000); await heading(/Continue with Google/); left = photos(); say(`…and signed out  ->  ${left === "none" ? "none" : `STILL THERE: ${left}`}`);
+  await leaves(); await menu(); await tap("Ada Park"); await tap("Sign out", 4000); await wayIn("signed out again"); left = photos(); say(`…and signed out  ->  ${left === "none" ? "none" : `STILL THERE: ${left}`}`);
   writeFileSync(`${out}/asks`, ""); await tap("Continue with Google", 7000); sh("input", "tap", "540", "1300"); await nap(4000);
   say("signed in again  ->  " + await until(/over it: Before you go on/)); await drawn(); photo("in-26-terms");
   await tap("=Agree", 3000); say(`agreed: ${agreed()}  ->  ${await heading(/Today|My tasks/)}`); photo("in-26-agreed");
@@ -351,8 +364,8 @@ if (signin) {
   await tap("Switch it on", 2500); say(`switched on  ->  ${await focusing()}  |  the countdown: ${listed("focus-countdown") ? "there" : "NOT THERE"}`);
   await tap("Pause focus timer"); await nap(1000); say(`paused  ->  the countdown: ${listed("focus-countdown") ? "STILL THERE" : "gone"}`); await tap("Resume focus timer");
   // that one notice by itself, in Settings. The names are switched off and Kanbo is left with Settings still open: they're gone from the phone's list. Switched off, it goes, and it comes back
-  const doing = String(await ask(`document.querySelector(".kfocus-task span")?.innerText ?? "NO TASK"`));
-  const turn = async (label) => { const now = await ask(`(() => { const l = [...document.querySelectorAll(".ktoggle-label")].find((x) => x.textContent === ${JSON.stringify(label)}), b = l && document.getElementById(l.htmlFor); if (!b) return "NO SUCH SWITCH"; b.scrollIntoView({ block: "center" }); b.click(); return new Promise((r) => setTimeout(r, 1500, b.isConnected ? b.getAttribute("aria-checked") === "true" ? "on" : "off" : "gone")); })()`); return `${label}: ${now}`; };
+  const doing = String(await ask(`document.querySelector(".kfocus-task")?.innerText.trim() || "NO TASK"`));
+  const turn = async (label) => { const now = await ask(`(() => { const l = [...document.querySelectorAll(".ktoggle-label")].find((x) => x.textContent === ${JSON.stringify(label)}), b = l && document.getElementById(l.htmlFor); if (!b) return "NO SUCH SWITCH"; b.scrollIntoView({ block: "center" }); b.click(); return new Promise((r) => setTimeout(() => r(b.isConnected ? b.getAttribute("aria-checked") === "true" ? "on" : "off" : "gone"), 1500)); })()`); return `${label}: ${now}`; };
   const atHome = async () => { sh("input", "keyevent", "3"); await nap(1000); sh("cmd", "statusbar", "expand-notifications"); await nap(2500); spot("Focus"); const now = words(); sh("cmd", "statusbar", "collapse"); return now; };
   await tap("Exit"); await menu(); await tap("=Settings", 2500); await tap("Notifications", 3000); photo("in-31-settings");
   const less = await turn("Show names and titles"), list = await atHome(); say(`${less}, and Kanbo left from there  ->  ${list.includes(doing) ? "THE TASK'S NAME IS STILL THERE" : "no name"}, ${listed("focus-countdown") ? "the countdown is there" : "NO COUNTDOWN"}  |  ${list.slice(0, 200)}`);
@@ -364,9 +377,9 @@ if (signin) {
   say(`its end  ->  ${told ? `said about ${((told - over) / 1000).toFixed(0)} s after` : "NOT SAID WITHIN TWO MINUTES"}  |  ${sh("logcat", "-d", "-s", "kanbo-ring").split("\n").filter((l) => l.includes("woken")).map((l) => l.slice(l.indexOf("woken"))).join(", ").trim() || "nothing woke it"}  |  the countdown: ${listed("focus-countdown") ? "STILL THERE" : "gone"}`);
   await shade("in-31-over", "Focus time is over"); if (await press("Focus time is over", spot)) { await nap(4000); say(`a press on it  ->  ${front() ? `${await see()}  |  ${await focusing()}` : "KANBO DIDN'T OPEN"}  |  the notice: ${listed("focus-end") ? "STILL THERE" : "gone"}`); await drawn(); photo("in-31-done"); }
   // a tap beside the window after writing in the notes: it stays. And words that Kanbo won't have, sent once there's a connection: they're still on the phone, with the reason, until they're deleted
-  sh("input", "keyevent", "3"); await nap(1200); sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); share("", "Ask about everything"); await nap(3500);
+  sh("input", "keyevent", "3"); await nap(1200); await cutOff(); share("", "Ask about everything"); await nap(3500);
   await press("Notes"); sh("input", "text", "Door%scode%s4411"); await nap(1200); sh("input", "tap", "540", "200"); await nap(1500); const stays = window(); say(`notes written, and a tap beside the window  ->  ${/Door code 4411/.test(stays) ? "it's still there" : `IT HAS GONE: ${stays}`}`); photo("in-33-beside");
-  await press("Add"); await nap(2000); sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(18_000); await open(); say(`words that Kanbo won't have  ->  ${await shows("isn’t in Kanbo")}`); await nap(800); photo("in-33-refused");
+  await press("Add"); await nap(2000); await connect(); await nap(18_000); await open(); say(`words that Kanbo won't have  ->  ${await shows("isn’t in Kanbo")}`); await nap(800); photo("in-33-refused");
   const block = () => ask(`document.querySelector('[aria-label="What you wrote"]')?.innerText.replace(/\\s+/g, " ") ?? "NOTHING"`); say(`what was written  ->  ${await block()}`); await tap("=Copy", 1500); say(`copied  ->  ${await shows("Copied.")}`); photo("in-33-copied");
   await tap("=Delete it", 2000); await open(); await heading(/Today|My tasks|Rillbrook/); await nap(3000); say(`deleted, and opened again  ->  ${(await block()) === "NOTHING" ? "it has gone" : "IT'S STILL ASKED ABOUT"}`);
   // before a meeting (Meeting.java): her calendar is there from here on (pretend.mjs), with one in about seven minutes and one she declined. Told five minutes before, with Join;
@@ -422,7 +435,7 @@ if (signin) {
     g.onsuccess = () => { q.result.close(); done(g.result.reduce((n, r) => n + (r.tasks?.length ?? 0), 0) + " tasks on the phone's shelf, and " + (localStorage.getItem("kanbo-offline-snapshot")?.length ?? 0) + " letters about them in the page's own storage"); }; } catch (e) { done(String(e)); } }; })`, 20_000);
   const started = async (what, words, most = 60) => {
     sh("input", "keyevent", "3"); await nap(2000); sh("am", "force-stop", id); const from = Date.now(); sh("am", "start", "-n", `${id}/.MainActivity`); await attach();
-    let now = ""; while (Date.now() - from < most * 1000 && !(now = String(await ask(`document.body.innerText.includes(${JSON.stringify(words)}) ? "there " + Math.round(performance.now()) + " ms after its page began" : ""`, 700))).startsWith("there")) await nap(100);
+    let now = ""; while (Date.now() - from < most * 1000 && !(now = String(await ask(`document.body?.innerText.toLowerCase().includes(${JSON.stringify(words.toLowerCase())}) ? "there " + Math.round(performance.now()) + " ms after its page began" : ""`, 700))).startsWith("there")) await nap(100);
     say(`${what}  ->  ${now.startsWith("there") ? `after ${((Date.now() - from) / 1000).toFixed(1)} s (${now})` : `NOT THERE WITHIN ${most} s`}  |  ${await see()}`);
   };
   await started("one more start: Today", "Today"); writeFileSync(`${out}/many`, "20000"); await nap(5000);
