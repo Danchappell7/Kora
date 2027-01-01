@@ -17,6 +17,8 @@
 //
 // Guard rails (every call is billed to our Anthropic key):
 //   • signed-in, approved, not-suspended accounts only (401 / 403)
+//   • from the phone app (`from: "phone"`): only with this person's yes to the
+//     AI on their account (0064, _shared/aiYes.ts), else 403 { error: "ai_consent" }
 //   • request body ≤ 4 MB (413 only for payloads no real workspace sends —
 //     the app posts every task in view, ~250 bytes each); question/title/
 //     description capped at 4,000 characters, every task field trimmed, and
@@ -32,6 +34,7 @@
 //          optional: AI_MODEL (default DEFAULT_MODEL below)
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { NO_YES, withoutYes } from "../_shared/aiYes.ts";
 import { countAiCall, dayIn } from "../_shared/limits.ts";
 import { cleanTasks, str } from "./tasks.ts";
 import { firstJsonObject, modeRequest } from "./prompts.ts";
@@ -76,6 +79,7 @@ Deno.serve(async (req: Request) => {
     const raw = await req.text();
     if (raw.length > MAX_BODY) return json({ error: "payload_too_large" }, 413);
     const b = (JSON.parse(raw || "{}") ?? {}) as Record<string, unknown>;
+    if (await withoutYes(b.from, supa, user.id)) return json({ error: "ai_consent", detail: NO_YES }, 403);
     const mode = str(b.mode, 20) || "prioritize";
     // the redesign's modes: prompt + reply check from prompts.ts (plan: plan.ts)
     const planned = mode === PLAN_MODE ? planRequest(b) : modeRequest(mode, b);

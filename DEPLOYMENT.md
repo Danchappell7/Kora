@@ -100,7 +100,7 @@ there. If so, just check the value.
 | `RESEND_API_KEY` | `re_…` from <https://resend.com/api-keys> | Probably already set |
 | `REMINDER_FROM` | `Kanbo <no-reply@kanbo.co.uk>` | Must use the verified domain from 3a |
 | `APP_URL` | `https://www.kanbo.co.uk` | No slash at the end |
-| `ANTHROPIC_API_KEY` | `sk-ant-…` from <https://console.anthropic.com/settings/keys> | Powers the AI features |
+| `ANTHROPIC_API_KEY` | `sk-ant-…` from <https://console.anthropic.com/settings/keys> | Powers the AI features. Do Step 30 before you add it |
 | `CRON_SECRET` | the string from 3b | **New.** Guards the daily reminder email |
 | `ADMIN_NOTIFY_EMAIL` | e.g. `danchappell7@gmail.com` | Optional. Who gets "new access request" emails. Every platform admin gets them anyway; separate several addresses with commas |
 | `AI_DAILY_LIMIT` | `200` | Optional. AI requests per person per day (UK time). Default 200 |

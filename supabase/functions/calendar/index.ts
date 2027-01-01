@@ -68,6 +68,7 @@ import {
   type FetchTarget, type ProviderCalendar, type ProviderKey, type SelectedCalendar,
 } from "../_shared/calendars.ts";
 import { googleAttendees, microsoftAttendees, type Attendee } from "../_shared/attendees.ts";
+import { homeOf, phoneMark } from "../_shared/phoneApp.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -476,7 +477,8 @@ Deno.serve(async (req) => {
   if (url.pathname.endsWith("/callback")) {
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
-    const back = (msg: string) => Response.redirect(`${APP_URL}/?calendar=${msg}`, 302);
+    const home = homeOf(state, APP_FINISH, APP_URL);
+    const back = (msg: string) => Response.redirect(`${home}/?calendar=${msg}`, 302);
     try {
       if (!code || !state) {
         if (state) await admin.from("oauth_states").delete().eq("state", state); // cancelled at the consent screen
@@ -490,7 +492,7 @@ Deno.serve(async (req) => {
       if (state.startsWith(APP_FINISH)) {
         // the app finishes as the signed-in person (action=finish)
         const qs = new URLSearchParams({ calendar: "finish", calendar_state: state, calendar_code: code });
-        return Response.redirect(`${APP_URL}/?${qs}`, 302);
+        return Response.redirect(`${home}/?${qs}`, 302);
       }
       // legacy handshake from an app that predates action=finish
       await admin.from("oauth_states").delete().eq("state", state); // single-use
@@ -520,8 +522,8 @@ Deno.serve(async (req) => {
       const cfg = PROVIDERS[provider];
       if (!cfg) return json({ error: "unknown provider" }, 400);
       if (!cfg.clientId()) return json({ error: `${provider} is not configured yet` }, 400);
-      // finish=app: this app handles ?calendar=finish and calls action=finish
-      const state = (url.searchParams.get("finish") === "app" ? APP_FINISH : "") + crypto.randomUUID();
+      // finish=app: this app handles ?calendar=finish and calls action=finish (from=phone: it's the iPhone or Android app)
+      const state = (url.searchParams.get("finish") === "app" ? APP_FINISH + phoneMark(url.searchParams.get("from")) : "") + crypto.randomUUID();
       // tidy abandoned handshakes, then start this one
       await admin.from("oauth_states").delete().lt("created_at", new Date(Date.now() - STATE_TTL_MS).toISOString());
       await admin.from("oauth_states").insert({ state, user_id: user.id, provider });

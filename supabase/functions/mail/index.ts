@@ -37,6 +37,7 @@
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cleanIdentity, idTokenIdentity, isUuid, mapLimit, sameEmail, TimeoutError, withTimeout } from "../_shared/calendars.ts";
+import { homeOf, phoneMark } from "../_shared/phoneApp.ts";
 import {
   buildMime, checkOutgoing, cleanLine, gmailQuery, isAttachmentId, isEmail, isGmailId, isPageToken, labelChange,
   MAIL_ACTIONS, parseAddressesStrict, replySubject, summariseThread, toBase64Url, toMessage, type Addr, type MailAction,
@@ -203,7 +204,7 @@ Deno.serve(async (req) => {
   if (url.pathname.endsWith("/callback")) {
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
-    const back = (qs: Record<string, string>) => Response.redirect(`${APP_URL}/?${new URLSearchParams(qs)}`, 302);
+    const back = (qs: Record<string, string>) => Response.redirect(`${homeOf(state, STATE_PREFIX, APP_URL)}/?${new URLSearchParams(qs)}`, 302);
     try {
       if (!state || !state.startsWith(STATE_PREFIX)) return back({ mail: "error" });
       const { data: st } = await admin.from("oauth_states").select("*").eq("state", state).maybeSingle();
@@ -234,7 +235,7 @@ Deno.serve(async (req) => {
       if (provider !== "google") return json({ error: "unknown provider" }, 400);
       if (!GOOGLE.clientId()) return json({ error: "Gmail isn't set up in Kanbo yet." }, 400);
       const hint = String(param("hint") ?? "").trim().toLowerCase();
-      const state = STATE_PREFIX + crypto.randomUUID();
+      const state = STATE_PREFIX + phoneMark(param("from")) + crypto.randomUUID();
       await admin.from("oauth_states").delete().lt("created_at", new Date(Date.now() - STATE_TTL_MS).toISOString());
       const ins = await admin.from("oauth_states").insert({ state, user_id: user.id, provider: "mail:google" });
       if (ins.error) throw new Error(ins.error.message);

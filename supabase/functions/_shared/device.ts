@@ -7,7 +7,16 @@
 //
 //   GET    /today?timezone=&place=       today and tomorrow, and how much is unread
 //                                        (place: all · personal · a workspace's id)
+//   GET    /places?first=                where a new task can go: ids and names (devicePlaces.ts)
 //   POST   /task                         { text? · title?, note?, link?, date?, projectId?, timezone?, at? }
+//                                        a day or a project that was chosen wins over the words;
+//                                        `instead` says what became of it when that project can't take it,
+//                                        or whoever the words name can't see it there.
+//                                        Asked again under the same number, however late: that task, or 404
+//                                        if it has been deleted since. It's never made a second time.
+//                                        Words aren't refused: with nothing left for a title they are the
+//                                        title, and a long one is cut, with all of it in the notes.
+//                                        503: trouble here, or too much at once. The phone asks again
 //   POST   /task/<id>/done               finished: 409 while it waits for another task
 //   POST   /task/<id>/reopen             { was? }   the tick was a slip
 //   POST   /task/<id>/move               { date }   its time of day stays
@@ -24,12 +33,15 @@
 // Refusals are in words for the person holding the phone.
 // Pure but for its database: device.db.test.ts. device/index.ts wires it up.
 // ============================================================
-import type { Route } from "./api/router.ts";
+import { sha256Hex } from "./api/auth.ts";
+import { createTaskWith } from "./api/handlers.ts";
+import type { Route, RouteContext } from "./api/router.ts";
 import type { ApiPrincipal, Tx, UserDb } from "./api/types.ts";
 import { API_LIMITS, isUuid } from "./api/validate.ts";
+import { PLACE_ROUTE, PLACES_ROUTE, type Place } from "./devicePlaces.ts";
 import { MCP_ROUTES, toolEnv } from "./mcp/handler.ts";
 import { rateHit } from "./mcp/oauth.ts";
-import { label, pathId, readSentence, ToolFault, zoneOf, type ApiAnswer, type ToolEnv } from "./mcp/tools.ts";
+import { label, pathId, readSentence, zoneOf, type ApiAnswer, type ToolEnv } from "./mcp/tools.ts";
 import { addDays, isTimeZone } from "./notifyTiming.ts";
 import type { TaskEvent } from "./taskNotices.ts";
 
@@ -61,7 +73,8 @@ const only = (...want: [string, string][]): Route[] => want.map(([method, path])
 });
 const OPEN = {
   today: only(["GET", "/my-day"], ["GET", "/tasks"], ["GET", "/projects"]),
-  add: only(["POST", "/tasks"], ["GET", "/projects"], ["GET", "/projects/:id"], ["GET", "/members"], ["GET", "/me/timezone"]),
+  places: [PLACES_ROUTE],
+  add: [PLACE_ROUTE, ...only(["POST", "/tasks"], ["GET", "/tasks/:id"], ["GET", "/projects"], ["GET", "/projects/:id"], ["GET", "/members"], ["GET", "/me/timezone"])],
   done: only(["GET", "/tasks/:id/blockers"], ["POST", "/tasks/:id/complete"]),
   change: only(["PATCH", "/tasks/:id"]),
   again: only(["GET", "/tasks/:id"]),
@@ -74,20 +87,29 @@ const say = (status: number, body: unknown, headers: Record<string, string> = {}
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
 const SIGNED_OUT = () => new No(401, "signed_out", "Open Kanbo to sign in again.");
 const AWAY = () => new No(503, "unavailable", "Kanbo can't be reached right now.");
+const GONE = () => new No(404, "gone", "That task isn't there any more.");
 
 /** The API's answer, or its refusal in our words. `adding`: there's no task yet, so it's about where it should go. */
 function got<T = Record<string, unknown>>(a: ApiAnswer, adding = false): T {
   if (a.status < 400) return a.body as T;
   const e = (a.body as { error?: { code?: string; message?: string } } | null)?.error;
-  if (a.status === 404) throw new No(404, "gone", adding ? "That project isn't there any more." : "That task isn't there any more.");
+  if (a.status === 404) throw new No(404, "gone", adding ? "That project isn't there any more." : GONE().message);
   if (a.status === 403) throw new No(403, "not_allowed", adding ? "You can't add tasks to that project." : "You can't change that task.");
-  if (a.status === 429) throw new No(429, "slow_down", "That's a lot at once. Try again in a minute.");
+  if (a.status === 429) throw new No(503, "slow_down", "That's a lot at once. Try again in a minute.");
   if (e?.code === "idempotency_in_progress") throw new No(409, "busy", "Still on it. Try again in a moment.");
   if (a.status >= 500 || a.status === 409 || a.status === 401) throw AWAY();
-  throw new No(422, "refused", "Kanbo couldn't take that. Open Kanbo to try again.");
+  throw new No(422, "refused", adding ? "Kanbo couldn't add that task." : "Kanbo couldn't take that. Open Kanbo to try again.");
 }
 
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+/** All of it, however long. (The database can't hold a NUL) */
+const whole = (v: unknown): string => (typeof v === "string" ? v.replaceAll("\u0000", "").trim() : "");
+/** As much of it as a title holds: up to a word, where there is one. */
+const headline = (all: string): string => {
+  if (all.length <= API_LIMITS.title) return all;
+  const most = all.slice(0, API_LIMITS.title - 1), at = most.search(/\s\S*$/u);
+  return `${(at > API_LIMITS.title / 2 ? most.slice(0, at) : most).trim().replace(/[\uD800-\uDBFF]$/, "")}…`;
+};
 const day = (v: unknown): string | undefined => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v) ? v : undefined);
 
 export interface WidgetTask { id: string; title: string; time: string | null; overdue: boolean; done: false; place: string | null; path: string }
@@ -124,36 +146,101 @@ async function today(env: ToolEnv, d: DeviceDeps, q: URLSearchParams): Promise<u
 
 interface Made { id: string; title: string; status: string; dueDate: string | null; dueTime: string | null; assigneeId: string | null; projectId: string | null; workspaceId: string | null; url: string | null }
 
-async function add(env: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, key: string): Promise<unknown> {
-  const words = text(b.text, 2000), title = text(b.title, API_LIMITS.title);
+/** Why it isn't where they chose, and where it is. Said once, by the phone: in two lines, so a long name is cut. */
+const instead = (p: Place, now: string | null) => {
+  const called = (name: string) => { const all = [...name]; return `“${all.length > 40 ? `${all.slice(0, 39).join("").trim()}…` : name}”`; };
+  const why = !p.name ? "That project isn't there any more" : p.state === "archived" ? `${called(p.name)} is archived` : `You can't add tasks to ${called(p.name)}`;
+  return `${why}, so the task is in ${now ? called(now) : "Personal"}.`;
+};
+
+/**
+ * The id of the task that's made for a phone's wish. A phone that was put away on Friday asks again on Monday: the task itself has to say that
+ * it's there, and two that ask at the same moment can't both have it. It's made from the person and the phone's number, not the number itself,
+ * so whatever number is sent, nobody can find out from the answer whether somebody else's task exists, nor take its id while it's in the bin.
+ */
+async function wishId(userId: string, key: string): Promise<string> {
+  const h = await sha256Hex(`kanbo:wish:${userId.toLowerCase()}:${key.toLowerCase()}`);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+/** A wish that was granted leaves a mark for a year (in rate_limits, as Slack's stand-ups do): a task that was deleted for good leaves nothing else. */
+const GRANTED = "kanbo:wish:";
+
+/**
+ * The task a phone wants, under the id `wish`. It may have waited for days, and nobody is there to put it right: what can't be had is left out, and
+ * said, and words are never refused. Trouble in the database, or too many questions at once, isn't a no: the phone asks again (503).
+ */
+async function add(from: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, wish: string): Promise<unknown> {
+  const env: ToolEnv = { ...from, api: async (...ask) => { const a = await from.api(...ask); if (a.status === 429 || a.status >= 500) got(a, true); return a; } };
+  const words = whole(b.text), title = whole(b.title), note = whole(b.note), link = whole(b.link).slice(0, 2000);
   if (!words && !title) throw new No(422, "empty", "Write what needs doing first.");
+  const placeOf = async (id: string) => ({ id, ...got<Place>(await env.api("GET", `/places/${id}`)) });
+  const nameOf = async (id: string | null) => (id && isUuid(id) ? (await placeOf(id)).name : null);
+  const chosen = isUuid(String(b.projectId ?? "")) ? String(b.projectId).toLowerCase() : null;
+  // asked before? (first of all: the project it names may be gone by now, and the words may mean something else)
+  const [was] = await d.service.query<{ there: boolean; gone: boolean }>(
+    `select exists (select 1 from public.tasks where id = $1::uuid) as there,
+            exists (select 1 from public.trash_ids where id = $1::uuid) or exists (select 1 from public.rate_limits where key = $2) as gone`, [wish, GRANTED + wish]);
+  if (was?.there) {
+    const t = got<Made>(await env.api("GET", `/tasks/${wish}`));   // (as them: one they can't see any more is gone)
+    // (the first answer may have been lost, and with it the word that it isn't where they chose)
+    const p = chosen && t.projectId !== chosen ? await placeOf(chosen) : null;
+    return { id: t.id, title: t.title, date: t.dueDate, time: t.dueTime, path: `/?task=${t.id}`, said: [], notes: [], ...(p && p.state !== "open" ? { instead: instead(p, await nameOf(t.projectId)) } : {}) };
+  }
+  if (was?.gone) throw GONE();
+  const wanted = chosen ? await placeOf(chosen) : null;
+  // `into`: the project they chose. `shut`: the one that can't have it. `but`: what the words can't have
+  let into = wanted?.state === "open" ? wanted : null, shut = into ? null : wanted, theirs = "";
+  const but = { projects: true, people: true }; let plain = false;
   // "tomorrow", typed on Friday night and sent on Saturday, is Saturday
   const typed = Date.parse(String(b.at ?? "")), now = (d.now?.() ?? new Date()).getTime();
   const then: ToolEnv = typed <= now && typed > now - 7 * 86_400_000 ? { ...env, now: () => new Date(typed) } : env;
-  const read = words ? await readSentence(words, isTimeZone(b.timezone) ? b.timezone : await zoneOf(env), undefined, then) : { fields: {} as Record<string, unknown>, read: [] as string[], notes: [] as string[] };
-  const fields: Record<string, unknown> = { ...read.fields, ...(title ? { title } : {}) };
-  if (!fields.title) throw new No(422, "empty", "Kanbo read all of that as a date. Add what needs doing.");
-  const note = text(b.note, API_LIMITS.description), link = text(b.link, 2000);
-  const more = [note, /^https?:\/\//i.test(link) && !note.includes(link) && !words.includes(link) ? link : ""].filter(Boolean).join("\n\n").slice(0, API_LIMITS.description);
-  if (more) fields.description = more;
-  if (!fields.dueDate && day(b.date)) fields.dueDate = day(b.date);
-  if (!fields.projectId && isUuid(String(b.projectId ?? ""))) fields.projectId = b.projectId;
-  // whose it is when the words name nobody: the project's owner's, or their own, as in Kanbo
-  if (!fields.assigneeId) {
-    const p = fields.projectId && isUuid(String(fields.projectId)) ? await env.api("GET", `/projects/${pathId(fields.projectId)}`) : null;
-    fields.assigneeId = (p && p.status < 400 && (p.body as { ownerId?: string | null }).ownerId) || "me";
+  const zone = words ? isTimeZone(b.timezone) ? b.timezone : await zoneOf(env) : "";
+  /** What's to be written. */
+  const plan = async () => {
+    const read: Awaited<ReturnType<typeof readSentence>> = words && !plain ? await readSentence(words, zone, into?.id, then, { ...but, workspace: into?.workspace }) : { fields: {}, read: [], notes: [] };
+    // (where all of it was a day, a project or a name, "Tomorrow 10am", it's called what they wrote)
+    const called = title || String(read.fields.title ?? "").trim() || words, long = called.length > API_LIMITS.title;
+    const fields: Record<string, unknown> = { ...read.fields, title: headline(called) }; let said = read.read;
+    const more = [long ? title || words : "", note, /^https?:\/\//i.test(link) && !note.includes(link) && !words.includes(link) ? link : ""].filter(Boolean).join("\n\n");
+    // (never cut in silence: the phone keeps it, and shows it)
+    if (more.length > API_LIMITS.description) throw new No(413, "too_long", "That's too long for one task.");
+    if (more) fields.description = more;
+    // what was chosen wins over what was typed ("fri 3pm" with Tomorrow chosen: tomorrow, at 3)
+    const date = day(b.date);
+    if (date) { fields.dueDate = date; if (String(fields.startDate ?? "") > date) delete fields.startDate; said = said.filter((w) => !/” read as due /.test(w)); }
+    if (into) { fields.projectId = into.id; said = said.filter((w) => !/” read as project /.test(w)); }
+    // whose it is when the words name nobody: the project's owner's, or their own, as in Kanbo
+    if (!fields.assigneeId) {
+      const p = but.people && !into && isUuid(String(fields.projectId ?? "")) ? await env.api("GET", `/projects/${pathId(fields.projectId)}`) : null;
+      fields.assigneeId = (but.people && (into?.owner || (p && p.status < 400 && (p.body as { ownerId?: string | null }).ownerId))) || "me";
+    }
+    return { fields, said, notes: read.notes, named: read.named };
+  };
+  const post = () => env.api("POST", "/tasks", { body: at.fields });   // (its id sees to it that there's only one: routes, below)
+  let at = await plan(), answer = await post();
+  const no = (field: string) => answer.status === 422 && !!(answer.body as { error?: { details?: { fields?: Record<string, unknown> } } } | null)?.error?.details?.fields?.[field];
+  for (let tries = 0; tries < 3; tries++) {
+    if ((answer.status === 403 || no("projectId")) && isUuid(String(at.fields.projectId ?? ""))) {
+      // it closed between the look and the writing, or it's one they can only look at: without it, then
+      const p = await placeOf(String(at.fields.projectId));
+      shut ??= p.state === "open" ? { ...p, state: "closed" } : p;
+      if (into) into = null; else but.projects = false;
+    } else if (no("assigneeId") && but.people) {
+      // somebody who doesn't see that project, or has just left: their name stays in the title, as in Kanbo
+      but.people = false;
+      if (at.named) theirs = `${at.named} can't see that project, so the task is yours.`;
+    } else break;
+    at = await plan(); answer = await post();
   }
-  const answer = await env.api("POST", "/tasks", { body: fields, idempotencyKey: key });
-  // sent again because its answer was lost, and by now the words mean something else (another owner, another day): it's in all the same
-  const e = (answer.body as { error?: { code?: string; details?: { idempotency?: string } } } | null)?.error;
-  if (e?.code === "idempotency_mismatch" || e?.details?.idempotency === "applied") {
-    const [kept] = await d.service.query<{ body: unknown }>("select response -> 'body' as body from public.api_idempotency where key_id = $1::uuid and idem_key = $2 and status < 300", [env.principal.keyId, key]);
-    const was = (typeof kept?.body === "string" ? JSON.parse(kept.body) : kept?.body) as Made | null | undefined;
-    return { id: was?.id ?? null, title: was?.title ?? fields.title, date: was?.dueDate ?? null, time: was?.dueTime ?? null, path: was?.id ? `/?task=${was.id}` : "/today", said: [], notes: [] };
-  }
+  // something in the words that Kanbo read, and then won't have: they're only words, then
+  if (answer.status === 422 && words) { plain = true; at = await plan(); answer = await post(); }
   const made = got<Made>(answer, true);
+  await d.service.query(`insert into public.rate_limits (key, last_at, count) values ($1, now(), 0) on conflict (key) do nothing`, [GRANTED + wish])
+    .then(() => d.service.query(`delete from public.rate_limits where key like '${GRANTED}%' and last_at < now() - interval '1 year'`))
+    .catch((x) => (d.log ?? ((l, m, o) => console[l](m, o ?? "")))("warn", "[device] a wish left no mark", { message: String((x as Error)?.message ?? x).slice(0, 300) }));
   if (made.assigneeId && made.assigneeId !== env.principal.userId) d.tell(env.principal.userId, "assigned", made.id);
-  return { id: made.id, title: made.title, date: made.dueDate, time: made.dueTime, path: `/?task=${made.id}`, said: read.read, notes: read.notes };
+  const elsewhere = shut ? instead(shut, await nameOf(made.projectId)) : theirs;
+  return { id: made.id, title: made.title, date: made.dueDate, time: made.dueTime, path: `/?task=${made.id}`, said: at.said, notes: at.notes, ...(elsewhere ? { instead: elsewhere } : {}) };
 }
 
 const short = (t: Made) => ({ id: t.id, title: label(t.title), date: t.dueDate, time: t.dueTime });
@@ -178,6 +265,7 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
 
     if (req.method === "GET") {
       if (path === "/today") return say(200, await today(env(OPEN.today), d, url.searchParams));
+      if (path === "/places") return say(200, { v: 1, ...got<{ projects: unknown[] }>(await env(OPEN.places).api("GET", "/places", { query: { first: (url.searchParams.get("first") ?? "").slice(0, 40) } })) });
       throw new No(404, "not_found", "There's nothing here.");
     }
     if (req.method !== "POST") return say(405, { error: "method", message: "Use GET, POST or DELETE." }, { Allow: "GET, POST, DELETE" });
@@ -189,7 +277,13 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
     // what lands with other people has a limit of its own, as for an AI app (WRITE_BUDGETS)
     const reach = async () => { if (!(await rateHit(d.service, `kanbo:mcp:w:reach:m:${principal.keyId}`, 60, 20)).allowed) throw new No(429, "slow_down", "That's a lot at once. Try again in a minute."); };
 
-    if (path === "/task") { const k = once(); await reach(); return say(201, await add(env(OPEN.add), d, body, k)); }
+    if (path === "/task") {
+      const wish = await wishId(principal.userId, once());
+      await reach();
+      // (the id goes along inside, for this one request: there's no way to send one)
+      const routes = OPEN.add.map((r) => (r.method === "POST" ? { ...r, handler: (c: RouteContext) => createTaskWith(c, { id: wish }) } : r));
+      return say(201, await add(env(routes), d, body, wish));
+    }
     const m = /^\/task\/([^/]+)\/(done|reopen|move|again|reply)$/.exec(path);
     if (!m || !isUuid(m[1])) throw new No(404, "not_found", "There's nothing here.");
     const id = m[1].toLowerCase();
@@ -227,8 +321,8 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
     }
   } catch (e) {
     if (e instanceof No) return say(e.status, { error: e.code, message: e.message });
-    if (e instanceof ToolFault) return say(422, { error: "refused", message: "Kanbo couldn't take that. Open Kanbo to try again." });
     // before 0065 there are no phones; and a database that can't be asked is never "signed out"
+    // (a ToolFault: the projects couldn't be read just now, readSentence)
     log("error", "[device]", { message: String((e as Error)?.message ?? e).slice(0, 300) });
     const no = AWAY();
     return say(no.status, { error: no.code, message: no.message }, { "Retry-After": "30" });

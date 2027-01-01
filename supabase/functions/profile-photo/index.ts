@@ -25,6 +25,7 @@
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { TimeoutError, withTimeout } from "../_shared/calendars.ts";
+import { homeOf, phoneMark } from "../_shared/phoneApp.ts";
 import { imageKind, photoHostAllowed, sizedGooglePhoto } from "../_shared/photoSource.ts";
 
 const CORS = {
@@ -121,8 +122,8 @@ Deno.serve(async (req) => {
 
   // ---- LinkedIn's redirect (no JWT): hand the code to the app, which finishes as the signed-in person ----
   if (url.pathname.endsWith("/callback")) {
-    const back = (qs: Record<string, string>) => Response.redirect(`${APP_URL}/?${new URLSearchParams(qs)}`, 302);
     const code = url.searchParams.get("code"), state = url.searchParams.get("state");
+    const back = (qs: Record<string, string>) => Response.redirect(`${homeOf(state, STATE_PREFIX, APP_URL)}/?${new URLSearchParams(qs)}`, 302);
     try {
       if (!state || !state.startsWith(STATE_PREFIX)) return back({ photo: "error" });
       const { data: st } = await admin.from("oauth_states").select("*").eq("state", state).maybeSingle();
@@ -155,7 +156,7 @@ Deno.serve(async (req) => {
 
     if (action === "linkedin") {
       if (!LI_ID() || !LI_SECRET()) return json({ error: "LinkedIn isn't set up in Kanbo yet." }, 400);
-      const state = STATE_PREFIX + crypto.randomUUID();
+      const state = STATE_PREFIX + phoneMark(url.searchParams.get("from") ?? body.from) + crypto.randomUUID();
       await admin.from("oauth_states").delete().lt("created_at", new Date(Date.now() - STATE_TTL_MS).toISOString());
       const ins = await admin.from("oauth_states").insert({ state, user_id: user.id, provider: "photo:linkedin" });
       if (ins.error) throw new Error(ins.error.message);
