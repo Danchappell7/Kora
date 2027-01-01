@@ -220,7 +220,7 @@ describe("App · across businesses: each task keeps its own workspace's rules", 
 
   it("Today › Week on a phone names the open workspace (only Day goes across)", async () => {
     const orig = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ ...orig(q), matches: q.includes("max-width: 860px") })) as typeof window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...orig(q), matches: q.includes("max-width: 799px") })) as typeof window.matchMedia;
     spies.push({ mockRestore: () => { window.matchMedia = orig; } });
     renderApp();
     expect(await screen.findByRole("heading", { level: 1, name: "Today" })).toBeInTheDocument();

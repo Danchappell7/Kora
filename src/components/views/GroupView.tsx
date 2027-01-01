@@ -116,7 +116,7 @@ const GROUP_CSS = `
   .kgrp-side { order: 3; width: 100%; }
   .kgrp-meet { order: 4; margin: -4px 0 0 -8px; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kgrp-biz { padding: 16px 14px 14px; border-radius: var(--r-lg, 12px); }
   .kgrp-name { font-size: 18px; line-height: 24px; }
   .kgrp-block[data-calm] { display: none; }

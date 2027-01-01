@@ -14,6 +14,7 @@ import { Button, DateChip, Icon, IconButton, Meter, Pill, ProjectTile, Sheet, pr
 import { Popover } from "../primitives/Popover";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { KANBO_TODAY, toLocalISO, WORKSPACES } from "../../data/data";
 import type { Goal, GoalExtras, GoalLink, GoalLinkKind, GoalPatch, GoalStatus, Project, Role, StatusUpdate, Task, WorkspaceMember } from "../../data/types";
 import { goalDescendants, goalTree } from "../views/reportingUtils";
@@ -68,7 +69,7 @@ export interface GoalPanelProps {
 
 export function GoalPanel(props: GoalPanelProps) {
   const { goal, onClose, docked = false } = props;
-  const isMobile = useMediaQuery("(max-width: 859px)");
+  const isMobile = useMediaQuery(PHONE);
   const isDocked = docked && !isMobile;
   const trapRef = useFocusTrap<HTMLDivElement>(!isDocked, onClose);
   // docked there's no focus trap to hand focus back: closed, it goes back to whatever opened the

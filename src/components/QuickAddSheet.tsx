@@ -24,6 +24,7 @@
 import { forwardRef, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, Avatar, Button, PriorityGlyph, ProjectTile, Sheet } from "./primitives";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { PHONE } from "../lib/breakpoints";
 import { getMember, todayISO, KANBO_TODAY, TAGS } from "../data/data";
 import { segments, stripTokens, type NlpKind, type NlpSpan } from "../lib/nlp";
 import {
@@ -73,7 +74,7 @@ export function QuickAddSheet({ open, onClose, projects, members, recentProjectI
   const [tpl, setTpl] = useState<LibraryTemplate | null>(draft.tpl ?? null);
   const [pickerOff, setPickerOff] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const isPhone = useMediaQuery("(max-width: 859px)");
+  const isPhone = useMediaQuery(PHONE);
   const uid = useId();
   const fieldId = `kqa-${uid.replace(/[^a-zA-Z0-9_-]/g, "")}-field`;
 
@@ -406,7 +407,7 @@ export const QUICK_ADD_CSS = `
 .kqa-tip[data-added="true"] { color: var(--ink-2); }
 .kqa-tip[data-added="true"] svg { color: var(--ok, var(--st-done)); }
 .kqa-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; min-width: 0; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kqa-chips { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
   .kqa-foot { flex-direction: column-reverse; align-items: stretch; gap: 4px; }
   .kqa-foot .kbtn { width: 100%; height: var(--h-touch, 44px); justify-content: center; }

@@ -348,7 +348,8 @@
   .kcm-d-drop { display: none; }
   .kcm-d-list:has(> .kcm-d-item[data-writing]) > .kcm-d-gap[data-near]:not([data-drop]) > button { opacity: 1; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
+  .kcm-d:has(> .kcm-d-plist) { padding-inline: calc(var(--gutter) - 4px); }
   .kcm-d-preview[data-device="phone"] { padding: 0; }
   .kcm-d-preview[data-device="phone"] > .kcm-d-iframe { max-width: 100%; border-radius: 0; box-shadow: none; }
   .kcm-d-see { height: calc(92vh - 100px); height: calc(92dvh - 100px - env(safe-area-inset-bottom, 0px)); min-height: 0; }

@@ -20,7 +20,7 @@
   --kpj-hover: var(--fill-1, color-mix(in oklch, var(--ink) 5%, transparent));
   --kpj-press: var(--fill-2, color-mix(in oklch, var(--ink) 8%, transparent));
 }
-@media (max-width: 859px) { html:root { --kpj-gutter: var(--gutter, 16px); } }
+@media (max-width: 799px) { html:root { --kpj-gutter: var(--gutter, 16px); } }
 
 /* ---------------- page frame (every Projects tab shares it, so tabs never jump) ---------------- */
 .kpj-page {
@@ -198,7 +198,7 @@ select.kpj-field { cursor: pointer; }
 .kpj-gcard-more { position: absolute; top: 8px; right: 8px; z-index: 1; }
 .kpj-gcard-more .kibtn { border-radius: 999px; background: var(--surface-raised); color: var(--ink-2);
   box-shadow: 0 0 0 1px var(--hairline-strong), var(--e1, var(--kpj-e1)); }
-@media (max-width: 859px) { .kpj-gallery { gap: 12px; } }
+@media (max-width: 799px) { .kpj-gallery { gap: 12px; } }
 @media (prefers-reduced-motion: reduce) { .kpj-gcard, .kpj-gcard:hover { transform: none; transition: none; } }
 
 /* ---------------- project header: title addon + actions ---------------- */
@@ -216,9 +216,11 @@ select.kpj-field { cursor: pointer; }
 @container kph (max-width: 639px) { .kpj-addon-of { display: none; } }
 .kpj-people { display: inline-flex; align-items: center; gap: 6px; }
 .kpj-people-more { font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+/* (beside the sidebar on a tablet held upright the people gave way until their faces lay over the next thing: About has them) */
+@media (max-width: 1023px) { @container kph (max-width: 639px) { .kpj-people { display: none; } } }
 .kpj-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .kpj-btn-mark { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kpj-addon-progress, .kpj-people { display: none; }
   .kpj-actions .kpj-hide-phone { display: none; }
 }
@@ -386,6 +388,11 @@ select.kpj-field { cursor: pointer; }
 .kpj-pf-open:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hairline-strong); }
 .kpj-pf-archived { font-weight: 400; color: var(--ink-3); }
 .kpj-pf-side { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; }
+/* beside the sidebar on a tablet held upright: the name has its line, the rest goes under it */
+@media (min-width: 800px) and (max-width: 1023px) {
+  .kpj-pf-row { grid-template-columns: 10px minmax(0, 1fr); row-gap: 4px; padding-block: 10px; }
+  .kpj-pf-side { grid-column: 2; justify-content: flex-start; }
+}
 .kpj-pf-exec { margin-bottom: 32px; }
 .kpj-pf-exec:last-child { margin-bottom: 0; }
 .kpj-pf-exec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
@@ -415,7 +422,7 @@ select.kpj-field { cursor: pointer; }
 .kpj-form-fill > .kbtn { align-self: flex-start; margin-top: 4px; }
 .kpj-form-fill-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kpj-card { padding: 14px 16px; }
   .kpj-about { grid-template-columns: minmax(0, 1fr); }
   .kpj-about > dt { padding: 12px 0 0; }
@@ -523,6 +530,6 @@ select.kpj-field { cursor: pointer; }
 .kpj-choice-title { font: 600 14px/20px var(--kpj-font); color: var(--ink); }
 .kpj-choice-desc { font: 500 12px/16px var(--kpj-font); color: var(--ink-3); text-wrap: pretty; }
 .kpj-choice-extra { padding-left: 56px; }
-@media (max-width: 859px) { .kpj-choice-extra { padding-left: 28px; } }
+@media (max-width: 799px) { .kpj-choice-extra { padding-left: 28px; } }
 @media (prefers-reduced-motion: reduce) { .kpj-choice, .kpj-np-emoji-btn { transition: none; } }
 .kpj-team-step:focus { outline: none; }

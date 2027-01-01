@@ -146,7 +146,7 @@ ${compactCreate("@container kph (max-width: 479px)", ".kph")}
    between its two heights. */
 .kph[data-mobile] { transition: margin-bottom var(--d-2, 160ms) var(--ease); }
 .kph[data-mobile][data-stuck="true"] { margin-bottom: 8px; }
-.kph[data-mobile] > .kph-row { height: 52px; gap: 10px; padding: 0 16px; transition: height var(--d-2, 160ms) var(--ease); }
+.kph[data-mobile] > .kph-row { height: 52px; gap: 10px; padding: 0 var(--gutter, 16px); transition: height var(--d-2, 160ms) var(--ease); }
 .kph[data-mobile] .kph-lead { gap: 10px; }
 .kph[data-mobile] .kph-title { font-size: 17px; line-height: 24px; transition: font-size var(--d-2, 160ms) var(--ease); }
 .kph[data-mobile] .kph-meta { font-size: 12px; }
@@ -163,12 +163,12 @@ ${compactCreate("@container kph (max-width: 479px)", ".kph")}
   content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; translate: -50% -50%;
 }
 .kph-sub {
-  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px;
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 var(--gutter, 16px);
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
 }
 .kph-sub::-webkit-scrollbar { display: none; }
 .kph-sub > * { flex-shrink: 0; }
-.kph[data-mobile] .kph-tabs > .ktabs { height: 40px; padding: 0 16px; }
+.kph[data-mobile] .kph-tabs > .ktabs { height: 40px; padding: 0 var(--gutter, 16px); }
 .kph[data-mobile]:not([data-tabs]) > :last-child { box-shadow: inset 0 -1px 0 var(--hairline); }
 .kph[data-mobile][data-momentum]:not([data-tabs]) > .kph-momentum:last-child { box-shadow: none; }
 

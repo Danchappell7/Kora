@@ -9,6 +9,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Avatar, Button, EmptyState, PriorityGlyph, ProjectDot, StatusGlyph } from "../primitives";
 import { Bars, BarList, StackedBar, shares, type BarDatum, type BarRow } from "../charts";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { focusKeys, todayKey } from "../../hooks/useFocusTimer";
 import { STATUS_META, STATUS_ORDER, PRIORITY_META, KANBO_TODAY, todayISO, getProject, getMember } from "../../data/data";
 import type { Task, Priority, Status, CustomFieldDef } from "../../data/types";
@@ -58,7 +59,7 @@ export function AnalyticsView({ tasks, members = [], customFields = [], projects
   /** open a task's detail (makes the "Biggest differences" rows clickable) */
   onOpen?: (id: string) => void;
 } & InsightsNavProps) {
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
   const { scope, setScope, showScope, filterMine, who } = useInsightsScope(nav);
   const [dim, setDim] = useState<Dim>("status");
   const [state, setState] = useState<"all" | "open" | "done">("all");

@@ -659,7 +659,7 @@ describe("TodayView: the cards under the brief keep out of the day's way", () =>
 
   it("in one column (a phone) they're whole: the page scrolls, so there's nothing to fold", () => {
     const mm = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ ...mm(q), matches: q.includes("max-width: 859px") })) as typeof window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...mm(q), matches: q.includes("max-width: 799px") })) as typeof window.matchMedia;
     try {
       renderToday([], slots);
       expect(state("Get set up")).toBe("whole");

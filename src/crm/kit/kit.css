@@ -556,7 +556,7 @@ textarea.kck-tok-input { height: auto; min-height: 72px; padding-top: 8px; paddi
   body:has(.kcs) .kfield { min-height: 44px; }
   .kck-unit { line-height: 44px; font-size: 16px; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   /* a page's name and its buttons take two lines when they don't fit on one */
   .kck-page-head { flex-wrap: wrap; row-gap: 4px; }
   .kck-page-where { flex: 1 1 auto; max-width: 100%; }

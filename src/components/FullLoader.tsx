@@ -5,13 +5,14 @@
    the app itself.
    ============================================================ */
 import { AppBg } from "./primitives";
+import { PHONE } from "../lib/breakpoints";
 
 /** The shell's own silhouette while the workspace loads: the sidebar (or, on a
  *  phone, the bottom bar), the page header and a column of 36px rows, so
  *  nothing jumps when it lands. The silhouette is hidden from assistive tech;
  *  a status line says what's happening instead. */
 export function FullLoader() {
-  const isMobile = typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches;
+  const isMobile = typeof window !== "undefined" && window.matchMedia(PHONE).matches;
   const bar = (w: number | string, h = 12, style: React.CSSProperties = {}) => <div className="skel" style={{ width: w, height: h, borderRadius: "var(--r-xs, 4px)", ...style }} />;
   return (
     <div data-loading="" style={{ position: "relative", height: "100vh", overflow: "hidden", display: "flex", background: "var(--bg)" }}>

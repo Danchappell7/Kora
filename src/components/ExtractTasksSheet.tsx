@@ -16,6 +16,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Check, DateChip, EmptyState, Icon, PriorityGlyph, ProjectDot, Sheet, Vellum } from "./primitives";
 import { useToast } from "./Toast";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { PHONE } from "../lib/breakpoints";
 import { KANBO_TODAY, PRIORITY_META } from "../data/data";
 import { extractTasks } from "../lib/extractHeuristic";
 import { matchMember, parseDateText } from "../lib/nlp";
@@ -127,7 +128,7 @@ export function ExtractTasksSheet({
   const reviewRef = useRef<HTMLDivElement>(null);
   const run = useRef(0);
   const toast = useOptionalToast();
-  const isPhone = useMediaQuery("(max-width: 859px)");
+  const isPhone = useMediaQuery(PHONE);
   const uid = useId();
 
   // A fresh start each time it opens, decided while rendering so the sheet's
@@ -436,7 +437,7 @@ const EXTRACT_CSS = `
 .kext-flag { display: inline-flex; align-items: center; gap: 4px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--warn, var(--st-review)); }
 .kext-meta .kdate-wrap { flex-direction: row; }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kext-notes { min-height: 200px; font-size: 15px; }
   .kext-bar { flex-wrap: wrap; row-gap: 4px; }
   .kext-proj { flex-basis: 100%; }

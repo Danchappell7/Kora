@@ -317,12 +317,14 @@ li:hover > * > .kcx-grip, .kcx-grip:focus-visible { color: var(--ink-2); }
 :is(.kcx-open, .kcx-link, .kcx-chip, .kcx-pick, .kcx-kind, .kcx-target, .kcx-fn, .kcx-dot, .kcx-grip, .kcx-switch, .kcx-disclose, .kcx-place, .kcx-nav-link):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---------- small screens ---------- */
-@media (max-width: 860px) {
+/* (beside the sidebar on a tablet held upright, the list of settings goes across the top as well) */
+@media (max-width: 1023px) {
   .kcx-settings { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .kcx-nav { position: static; flex-direction: row; overflow-x: auto; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter) 8px; border-bottom: 1px solid var(--hairline); scrollbar-width: none; }
   .kcx-nav::-webkit-scrollbar { display: none; }
-  .kcx-nav-link { height: 44px; padding: 0 12px; }
+  .kcx-nav-link { flex: none; padding: 0 12px; }
 }
+@media (max-width: 799px) { .kcx-nav-link { height: 44px; } }
 @media (max-width: 600px) {
   .kcx-block-head { flex-direction: column; gap: 10px; }
   .kcx-detail-head { flex-direction: column; align-items: stretch; gap: 8px; }

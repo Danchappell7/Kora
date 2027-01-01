@@ -9,6 +9,7 @@ import type { Access, Enrollment, Id, Level, Sequence, SequenceSettings, Sequenc
 import { validateSequence } from "../../../../supabase/functions/_shared/crm/sequence";
 import { useToast } from "../../../components/Toast";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { ONE_PANE } from "../../../lib/breakpoints";
 import type { Crm, CrmRoute, MenuItem } from "../../contracts";
 import { useCrm, useSide } from "../../data/store";
 import { CrmPage, MemberChip, Menu, RelTime, Skeleton, useConfirm } from "../../kit";
@@ -290,7 +291,7 @@ function Detail({ sequence: s, tab }: { sequence: Sequence; tab: "steps" | "peop
   const [enrolling, setEnrolling] = useState<Id[] | null>(null);
   const [blank, setBlank] = useState<Blank | null>(null);
   const [showProblems, setShowProblems] = useState(false);
-  const phone = useMediaQuery("(max-width: 859px)"); // Pause is in the menu there
+  const phone = useMediaQuery(ONE_PANE); // Pause is in the menu there, so the name can be read
   const asked = useRef<HTMLDivElement>(null), team = crm.members.length > 1;
   const state = stateOf(s), st = STATE_LABEL[state];
   const problems = useMemo(() => validateSequence(work.steps, work.settings), [work.steps, work.settings]);

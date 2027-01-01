@@ -20,6 +20,7 @@ import { clipWords, heldClip, holdClip } from "./clipboard";
 import { EditorContext } from "./context";
 import { DescribeChange, type Drafted } from "./Describe";
 import { allSlots, copyBlock, endOfPath, FIRST, insertBlock, moveBlock, moveSubtree, newBlockId, pasteClip, removeBlock, removeSubtree, sameExactly, sameSlot, slotAfter, slotOf, subtree, targetOf, type Slot } from "./graph";
+import { ONE_PANE } from "../../../lib/breakpoints";
 import { useNarrow } from "./hooks";
 import { Inspector } from "./Inspector";
 import { byTouch, Picker, type PickOption } from "./Picker";
@@ -41,7 +42,7 @@ export interface EditorProps {
   /** come from a run: open this step */ openAt?: { id: string | null } | null; onOpened?(): void;
 }
 export function Editor({ wf, draft, readOnly, problems, testing, onTesting, testWith, issues, onIssues, onNotes, startOpen, openAt, onOpened }: EditorProps) {
-  const crm = useCrm(), toast = useToast(), narrow = useNarrow();
+  const crm = useCrm(), toast = useToast(), narrow = useNarrow(ONE_PANE);
   const graph = draft.value, { set, undo, redo } = draft, me = crm.me.id;
   const [selected, setSelected] = useState<Selection>(startOpen ? null : undefined);
   const [panel, setPanel] = useState(!!startOpen);

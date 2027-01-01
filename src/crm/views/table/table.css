@@ -43,7 +43,7 @@
 .kct-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .kct-toolsend { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 /* with the room for it, Find goes at the end of the last row the tools need, not on a row of its own */
-@media (min-width: 860px) and (min-height: 481px) {
+@media (min-width: 800px) and (min-height: 481px) {
   .kct-toolbar { column-gap: 4px; }
   .kct-tools { display: contents; }
   .kct-toolsend { padding-left: 8px; }
@@ -319,7 +319,7 @@
 .kct-bulk { position: absolute; z-index: 20; bottom: 48px; left: 50%; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 24px); height: 40px; padding: 0 6px 0 12px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--e3); transform: translateX(-50%); animation: kct-rise 160ms var(--ease); }
 @keyframes kct-rise { from { opacity: 0; transform: translate(-50%, 8px); } }
 /* messages sit above the bar, not over its count */
-@media (min-width: 860px) { body:has(.kct-main .kct-bulk) .ktoasts { bottom: 104px; } }
+@media (min-width: 800px) { body:has(.kct-main .kct-bulk) .ktoasts { bottom: 104px; } }
 /* the last rows can be scrolled clear of the bar */
 .kct-main[data-selecting] .kct-body { margin-bottom: 56px; }
 .kct-bulkn { padding-right: 4px; color: var(--ink-2); white-space: nowrap; }
@@ -335,7 +335,7 @@
 @media (max-width: 1099px) { .kct-bulk .kct-bulkwide { display: none; } }
 
 /* ---- fingers, and small screens ---- */
-@media (pointer: coarse), (max-width: 859px) {
+@media (pointer: coarse), (max-width: 799px) {
   .kct-cell { touch-action: pan-x pan-y; }
   /* there's no Enter key on a phone, so a second tap always edits; links are followed from the record */
   .kct-cell[data-active]:not(.kct-name):not([data-editing]):not([aria-readonly]) a, .kct-cell[data-active]:not(.kct-name):not([data-editing]):not([aria-readonly]) button { pointer-events: none; }
@@ -373,7 +373,7 @@
   .kct-bulk { height: 52px; }
   .kct-embed, [data-density="compact"] .kct-embed { --kct-erow: 44px; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kct-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .kct-tools::-webkit-scrollbar { display: none; }
   .kct-tools > * { flex: none; }
@@ -395,7 +395,7 @@
   .kct-bulkbtn { padding: 0 10px; }
   .kct-bulksep { display: none; }
 }
-@media (max-width: 859px) { .kct-sharebtn { display: none; } }
+@media (max-width: 799px) { .kct-sharebtn { display: none; } }
 /* a phone on its side: the views share a line with the tools, or with what there is to save, and a column's + is enough to add to it */
 @media (max-height: 480px) and (min-width: 560px) {
   .kct-viewrow { flex-wrap: nowrap; }

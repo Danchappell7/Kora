@@ -193,7 +193,7 @@ select.kbpk-field { cursor: pointer; }
 .kbpk-err > svg { flex: none; margin-top: 2px; }
 
 /* phones: one card per row, wrapping rows, touch-sized targets */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kbpk-grid { grid-template-columns: 1fr; }
   .kbpk-fline { display: none; }
   .kbpk-poster { flex-wrap: wrap; }

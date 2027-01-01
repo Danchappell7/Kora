@@ -59,11 +59,11 @@ const FOCUS_CSS = `
 .kfocus-chip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/20px var(--kf-ui); }
 .kfocus-chip small { flex-shrink: 0; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .kfocus-ring-arc { transition: none; } }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   /* a phone is all middle */
   .kfocus { background: var(--bg); }
-  .kfocus-top { padding: 8px 16px; }
-  .kfocus-picker { padding: 0 16px 20px; }
+  .kfocus-top { padding: 8px var(--gutter, 16px); }
+  .kfocus-picker { padding: 0 var(--gutter, 16px) 20px; }
   /* a phone swipes through them in one row instead: centred while they fit, and
      from the first one when they don't (auto margins give way to the scroll) */
   .kfocus-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding-bottom: 4px; }

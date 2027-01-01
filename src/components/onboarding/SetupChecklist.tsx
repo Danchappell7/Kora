@@ -228,7 +228,7 @@ export const SETUP_CSS = `
 @keyframes ksetupPop { 0% { scale: 0.9; } 60% { scale: 1.08; } 100% { scale: 1; } }
 @keyframes ksetupDraw { to { stroke-dashoffset: 0; } }
 @keyframes ksetupLeave { to { opacity: 0.35; translate: 0 -4px; } }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ksetup { padding: 14px 12px 6px 16px; }
   .ksetup-item { min-height: 60px; }
   .ksetup-item > .kbtn { height: var(--h-touch, 44px); }

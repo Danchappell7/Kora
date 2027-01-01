@@ -4,6 +4,7 @@ import { CrmError } from "../../data/backend";
 import { makeTestCrm } from "../../data/testkit";
 import { useCrmRoute } from "../../router";
 import { OverlaysProvider } from "../../shell/overlays";
+import { screenOf } from "../../../test/screen";
 import { dock } from "./drafts";
 import { EmailsPage } from "./EmailsPage";
 import { user, wordsIn } from "./testUser";
@@ -123,8 +124,7 @@ describe("the conversations", () => {
     fireEvent.click(row(on + 3), { detail: 1 }); await waitFor(() => expect(row(on + 3)).toHaveFocus());
   });
   it("on a phone the arrows only move, the email takes the focus with it, and Back is to its row", async () => {
-    const wide = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ ...wide(q), matches: q.includes("max-width: 859px") })) as typeof window.matchMedia;
+    const phone = screenOf(390);
     window.history.pushState({}, "", "/crm/emails");
     try {
       const t = makeTestCrm(); render(<OverlaysProvider idle={false}><Here /></OverlaysProvider>, { wrapper: t.Wrapper });
@@ -138,11 +138,10 @@ describe("the conversations", () => {
       await waitFor(() => expect(screen.getByRole("article").querySelector("h2")).toHaveFocus());
       await user.click(screen.getByRole("button", { name: "Back to the list" }));
       await waitFor(() => expect(rows()[2]).toHaveFocus()); expect(rows()[2].querySelector(".kce-row-who")).toHaveTextContent(who!);
-    } finally { window.matchMedia = wide; }
+    } finally { phone.back(); }
   });
   it("on a phone the way back to the list is the step back itself, so Back never does nothing", async () => {
-    const wide = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ ...wide(q), matches: q.includes("max-width: 859px") })) as typeof window.matchMedia;
+    const phone = screenOf(390);
     window.history.pushState({}, "", "/crm/tasks"); window.history.pushState({}, "", "/crm/emails");
     try {
       const t = makeTestCrm(); render(<OverlaysProvider idle={false}><Here /></OverlaysProvider>, { wrapper: t.Wrapper });
@@ -158,7 +157,7 @@ describe("the conversations", () => {
       act(() => window.history.back());
       expect(await screen.findByText("somewhere else")).toBeInTheDocument();
       expect(window.location.pathname).toBe("/crm/tasks");
-    } finally { window.matchMedia = wide; window.history.replaceState({}, "", "/"); }
+    } finally { phone.back(); window.history.replaceState({}, "", "/"); }
   });
   it("with no mailbox, connects one from here: Google in its own tab, and says why when it can't", async () => {
     const t = makeTestCrm(), boot = t.backend.boot.bind(t.backend);

@@ -19,7 +19,7 @@ const real = window.matchMedia;
 const w = window as { Capacitor?: unknown };
 
 beforeEach(() => {
-  window.matchMedia = ((q: string) => ({ ...real(q), matches: q.includes("max-width: 860px") })) as typeof window.matchMedia;
+  window.matchMedia = ((q: string) => ({ ...real(q), matches: q.includes("max-width: 799px") })) as typeof window.matchMedia;
   w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android" };
   window.history.pushState({}, "", "/today");
 });

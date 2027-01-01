@@ -13,7 +13,7 @@ beforeAll(loadAllChunks, 60_000);
 const real = window.matchMedia, w = window as { Capacitor?: unknown };
 let renewed = 0, end = () => {};
 beforeEach(() => {
-  renewed = 0; window.matchMedia = ((q: string) => ({ ...real(q), matches: q.includes("max-width: 860px") })) as typeof window.matchMedia;
+  renewed = 0; window.matchMedia = ((q: string) => ({ ...real(q), matches: q.includes("max-width: 799px") })) as typeof window.matchMedia;
   w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", addListener: () => {}, nativePromise: async (p: string, m: string) => { if (p !== "Places") throw new Error("not here"); if (m === "renew") renewed++; return {}; } };
   window.history.pushState({}, "", "/today");
 });

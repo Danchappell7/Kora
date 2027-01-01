@@ -30,6 +30,7 @@ import type {
 import { Icon, chipInk, chipFill, chipEdge, Button, Kbd, StatusGlyph, ProjectTile, EmptyState, SectionLabel, projectIdentity, projectPaint } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { useToast } from "../Toast";
 import { useAuth } from "../../auth/AuthProvider";
 import {
@@ -205,7 +206,7 @@ export const PLAN_CSS = `
   position: relative; flex: 1; display: flex; min-width: 0; min-height: 0;
 }
 .kplan[data-stacked="true"] { flex-direction: column; overflow-y: auto; overflow-x: hidden; }
-@media (max-width: 859px) { .kplan { --kp-gutter: var(--gutter, 16px); } }
+@media (max-width: 799px) { .kplan { --kp-gutter: var(--gutter, 16px); } }
 /* Side by side, the day always keeps room of its own (DAY_MIN): when what's above it (the brief and
    its cards) is taller than the window allows, the column scrolls to the day instead of squeezing it
    away. The day still scrolls its own hours inside that room. */
@@ -1211,7 +1212,7 @@ export function PlanView({
   const nowMin = nowProp ?? clock.nowMin;
   const day = clock.day;
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const isPhone = useMediaQuery("(max-width: 859px)");
+  const isPhone = useMediaQuery(PHONE);
   const helpId = useId();
 
   // Once a real calendar is connected, plan around its events (today's, timed).

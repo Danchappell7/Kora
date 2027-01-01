@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button, EmptyState, Icon, IconButton, Segmented, Sheet } from "../primitives";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { getMember } from "../../data/data";
 import {
   createLibraryTemplate, deleteLibraryTemplate, matchTemplates, templateFailure, templateMeta, updateLibraryTemplate,
@@ -68,7 +69,7 @@ export function TemplateLibrary({
   canApply = true, initialTemplateId, members, tags,
 }: TemplateLibraryProps) {
   const uid = safeId(useId());
-  const isPhone = useMediaQuery("(max-width: 859px)");
+  const isPhone = useMediaQuery(PHONE);
   const toast = useOptionalToast();
   const { templates, status, failure, reload } = useLibraryTemplates(workspaceId, open);
   const [query, setQuery] = useState("");
@@ -79,6 +80,9 @@ export function TemplateLibrary({
   const [message, setMessage] = useState<{ tone: "signal" | "ok"; text: string; undo?: () => void } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [phoneDetail, setPhoneDetail] = useState(false);
+  // turned to a phone's layout while one is being written: it's what's shown, with what's typed in it
+  const [wasPhone, setWasPhone] = useState(isPhone);
+  if (wasPhone !== isPhone) { setWasPhone(isPhone); if (isPhone && pane.kind !== "preview") setPhoneDetail(true); }
   // a template just saved here, shown as saved until the library's reload has it
   const [recent, setRecent] = useState<LibraryTemplate | null>(null);
   useEffect(() => { setRecent(null); }, [templates]);

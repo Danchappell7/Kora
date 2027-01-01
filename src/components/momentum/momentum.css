@@ -205,7 +205,7 @@ button.kwins-moment-text:hover { color: var(--ink); text-decoration-color: curre
 .kwins-sum { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kwins[data-folded] .kwins-acts { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .kwins-fold > svg { transition: none; } }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kwins { padding: 16px 16px 14px; border-radius: var(--r-lg, 12px); }
   .kwins-lede { font-size: 17px; line-height: 24px; }
   .kwins-acts > .kslk-post { flex: 1 1 auto; }

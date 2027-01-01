@@ -68,11 +68,12 @@
 .kup-line-proj:hover { background: var(--fill-2); }
 .kup-line-proj > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .kup-sheet { padding: 4px 0 0; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kup-line { margin-top: 12px; }
   .kup-line-text { font-size: 14px; line-height: 24px; }
   .kup-line > .kbtn { flex: 1 1 100%; height: var(--h-touch, 44px); }
 }
+@media (min-width: 600px) and (max-width: 799px) { .kup-line > .kbtn { flex: 0 1 auto; } }
 
 /* no keyboard, no shortcut hint on Post update */
 @media (hover: none), (pointer: coarse) { .kpj-composer .kpj-composer-foot .kkbd { display: none; } }

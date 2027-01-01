@@ -47,6 +47,10 @@
   background: var(--surface-raised, var(--surface)); color: var(--ink-3); cursor: pointer;
 }
 .kmail-view-wrap:hover .kmail-view-x, .kmail-view-x:focus-visible { display: inline-flex; }
+@media (hover: none), (pointer: coarse) {
+  .kmail-view-x { display: inline-grid; place-items: center; width: 40px; height: 40px; right: 0; background: none; }
+  .kmail-view-wrap:has(> .kmail-view-x) > .kmail-view { padding-right: 40px; }
+}
 .kmail-addview {
   display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 2px; padding: 0 8px; border: 0; border-radius: var(--r-sm);
   background: none; color: var(--ink-3); font: 500 13px/18px var(--font-ui); cursor: pointer; text-align: left;
@@ -185,14 +189,22 @@
 
 /* ---------- narrower windows, then phones: one pane at a time ---------- */
 @media (max-width: 1180px) { .kmail { grid-template-columns: 196px minmax(280px, 340px) minmax(0, 1fr); } .kmail-rail { padding-left: 12px; } }
-@media (max-width: 859px) {
+/* beside the sidebar on a tablet held upright: your views and the list, then the open email over both */
+@media (max-width: 1024px) {
+  .kmail { grid-template-columns: 196px minmax(0, 1fr); }
+  .kmail[data-reading] { grid-template-columns: minmax(0, 1fr); }
+  .kmail[data-reading] > .kmail-pane { border-left: 0; }
+}
+@media (max-width: 799px) {
   .kmail { display: flex; flex-direction: column; height: auto; min-height: 0; }
-  .kmail-rail { overflow: visible; padding: 10px 16px 6px; }
+  .kmail-rail { overflow: visible; padding: 10px var(--gutter, 16px) 6px; }
   .kmail-list, .kmail-pane { border-left: 0; }
   .kmail-list { border-top: 1px solid var(--hairline); }
   .kmail-acct { margin-bottom: 8px; }
-  .kmail-head { padding: 14px 16px 12px; }
-  .kmail-thread { padding: 14px 12px 88px; }
+  .kmail-search { padding: 0 var(--gutter, 16px); }
+  .kmail-rows { padding: 0 calc(var(--gutter, 16px) - 8px) 16px; }
+  .kmail-head { padding: 14px var(--gutter, 16px) 12px; }
+  .kmail-thread { padding: 14px calc(var(--gutter, 16px) - 4px) 88px; }
   .kmail-fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-  .kmail-compose { right: 8px; left: 8px; bottom: 8px; width: auto; }
+  .kmail-compose { right: max(8px, calc((100vw - 560px) / 2)); left: max(8px, calc((100vw - 560px) / 2)); bottom: 8px; width: auto; }
 }

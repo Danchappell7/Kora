@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { makeTestCrm, type TestCrm } from "../data/testkit";
 import { resetSafety } from "../../lib/safety";
+import { screenOf } from "../../test/screen";
 import { useOverlays, type ShellOverlays } from "./overlays";
 import { Palette } from "./Palette";
 import { Shortcuts } from "./Shortcuts";
@@ -406,6 +407,18 @@ describe("Back", () => {
     expect(window.location.pathname).toBe("/crm/o/deals");
     await back();
     expect(window.location.pathname).toBe("/crm");
+  });
+
+  it("the menu that's open on a phone's layout goes when the tablet is turned and the sidebar is there", async () => {
+    const page = screenOf(744);
+    await open("/crm");
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    await beat();
+    expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+    page.turn(1133); await beat();
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+    page.turn(744); await beat();
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
   });
 
   it("on a wide screen, with the record beside the page, goes back a page", async () => {

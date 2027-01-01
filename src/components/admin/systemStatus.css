@@ -121,7 +121,7 @@
 .ksys-link:hover > svg { color: var(--ink-3); }
 
 /* ---- phones ---- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ksys { padding: 14px 14px 16px; }
   .ksys-body { grid-template-columns: minmax(0, 1fr); }
   .ksys-checked { order: 5; margin-left: 0; flex-basis: 100%; }

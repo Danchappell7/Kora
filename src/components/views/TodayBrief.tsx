@@ -92,7 +92,7 @@ button.kbrief-fact[aria-pressed="true"] { background: var(--bg-selected, var(--a
 .kbrief-ask:hover { color: var(--ink); background: var(--fill-1); }
 .kbrief-ask .kkbd { height: 18px; }
 @media (hover: none), (pointer: coarse) { .kbrief-ask .kkbd { display: none; } }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kbrief { padding: 18px 18px 20px; }
   .kbrief-head { margin-top: 10px; font-size: 24px; line-height: 31px; }
   .kbrief-why dl { grid-template-columns: 1fr; }
@@ -105,6 +105,8 @@ button.kbrief-fact[aria-pressed="true"] { background: var(--bg-selected, var(--a
   .kbrief-ask { margin-left: 0; }
   .kbrief-fresh { display: none; }
 }
+/* wider than any phone: side by side, each as wide as its words */
+@media (min-width: 600px) and (max-width: 799px) { .kbrief-actions > .kbtn { flex: 0 1 auto; } }
 
 /* Kanbo noticed (the rail, above Unplanned) */
 .knoticed { margin: 0 0 8px; }

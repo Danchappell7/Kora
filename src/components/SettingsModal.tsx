@@ -26,6 +26,7 @@ import { getMember, memberInitials } from "../data/data";
 import type { IconName, CalendarConnection, CalendarWarning, CalProvider, ExtCalendar, NotifyPrefs, Project, Role, Subscription, TagDef } from "../data/types";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { PHONE } from "../lib/breakpoints";
 import { useAuth } from "../auth/AuthProvider";
 import { usesApple } from "../auth/apple";
 import { useAppleState } from "../auth/AppleButton";
@@ -254,7 +255,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   const auth = useAuth();
   const uid = auth.user?.id ?? null;
   const ids = "kset" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const phone = useMediaQuery("(max-width: 859px)");
+  const phone = useMediaQuery(PHONE);
 
   // closing with unsaved profile edits asks first (Keep editing · Discard ·
   // Save and close); `then` is what the close was for (Import tasks…, Members & roles)
@@ -280,6 +281,9 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   // for. (Mounted already open, any section given counts.)
   const [restSection, setRestSection] = useState<SettingsSection | undefined>(open ? undefined : section);
   const [pushed, setPushed] = useState(open && section !== undefined);
+  // turned or folded with Settings open: a phone's layout carries on in the section they were in, not at the list
+  const [wasPhone, setWasPhone] = useState(phone), turned = useRef(false);
+  if (wasPhone !== phone) { setWasPhone(phone); if (phone && open && !pushed) { turned.current = true; setPushed(true); } }
   const pick = (s: SettingsSection) => {
     setInner(s);
     if (s !== active) onSection?.(s);
@@ -443,6 +447,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
 
   // each section starts at its top
   useEffect(() => {
+    if (turned.current) { turned.current = false; return; }          // (still the same one, and maybe being typed in)
     scrollRef.current?.scrollTo?.({ top: 0 });
     setScrolled(false);
   }, [active, pushed]);
@@ -1217,9 +1222,10 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
 
   const profileDot = dirty ? <><span className="kset-tab-dot" aria-hidden="true" /><span className="sr-only">, unsaved changes</span></> : null;
 
-  const desktop = (
+  // One pane for both layouts: turning a tablet changes what's round a section, and what's half typed in it stays.
+  const reading = (
     <>
-      <div className="kset-nav">
+      {!phone && <div className="kset-nav">
         <p className="kset-nav-title" aria-hidden="true">Settings</p>
         <div role="tablist" aria-orientation="vertical" aria-label="Settings sections" className="kset-tabs" onKeyDown={onTabKey}>
           {available.map((s, i) => {
@@ -1235,14 +1241,16 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
             );
           })}
         </div>
-      </div>
+      </div>}
       <div className="kset-pane">
-        <div className="kset-head" data-scrolled={scrolled || undefined}>
+        <div className="kset-head" data-scrolled={scrolled || undefined} data-phone={phone ? "" : undefined}>
+          {phone && <IconButton ref={backRef} icon="arrowLeft" label="All settings" onClick={() => backToList()} />}
           <h2 id={`${ids}-title`} className="kset-title">{meta.label}</h2>
           <IconButton icon="x" label="Close settings" onClick={() => requestClose()} />
         </div>
-        <div ref={scrollRef} className="kset-scroll" role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-tab-${active}`} tabIndex={0} onScroll={onScroll}>
-          <div key={active} className="kset-sec" data-section={active}>{bodyOf(active)}</div>
+        <div ref={scrollRef} className="kset-scroll" onScroll={onScroll}
+          {...(phone ? { role: "region", "aria-labelledby": `${ids}-title` } : { role: "tabpanel", id: `${ids}-panel`, "aria-labelledby": `${ids}-tab-${active}`, tabIndex: 0 })}>
+          <div key={active} className={phone ? "kset-sec kset-push" : "kset-sec"} data-section={active}>{bodyOf(active)}</div>
         </div>
         {footer}
       </div>
@@ -1258,19 +1266,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
     return null;
   };
 
-  const mobile = pushed ? (
-    <>
-      <div className="kset-head" data-scrolled={scrolled || undefined} data-phone="">
-        <IconButton ref={backRef} icon="arrowLeft" label="All settings" onClick={backToList} />
-        <h2 id={`${ids}-title`} className="kset-title">{meta.label}</h2>
-        <IconButton icon="x" label="Close settings" onClick={() => requestClose()} />
-      </div>
-      <div ref={scrollRef} className="kset-scroll" role="region" aria-labelledby={`${ids}-title`} onScroll={onScroll}>
-        <div key={active} className="kset-sec kset-push" data-section={active}>{bodyOf(active)}</div>
-      </div>
-      {footer}
-    </>
-  ) : (
+  const list = (
     <>
       <div className="kset-head" data-scrolled={scrolled || undefined} data-phone="">
         <h2 id={`${ids}-title`} className="kset-title">Settings</h2>
@@ -1321,7 +1317,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
       <style>{SETTINGS_CSS}</style>
       <div ref={trapRef} className="ksheet kset" role={closing ? undefined : "dialog"} aria-modal={closing ? undefined : true} aria-label="Settings"
         data-phone={phone || undefined}>
-        {phone ? mobile : desktop}
+        {phone && !pushed ? list : reading}
         <div role="status" className="sr-only">{savedFlash ? "Profile saved" : ""}</div>
       </div>
     </div>,
@@ -1648,17 +1644,17 @@ const SETTINGS_CSS = `
 @keyframes ksetPush { from { opacity: 0.35; translate: 24px 0; } }
 @keyframes ksetPop { from { opacity: 0.35; translate: -24px 0; } }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ksheet-layer.kset-layer { padding: 0; align-items: stretch; }
   .ksheet.kset {
     flex-direction: column; width: 100%; height: 100%; border-radius: 0; box-shadow: none; animation-name: ksheetUp;
     padding-top: env(safe-area-inset-top, 0px); padding-bottom: 0;
   }
-  .kset-head { height: 52px; padding: 0 8px 0 16px; }
+  .kset-head { height: 52px; padding: 0 calc(var(--gutter, 16px) - 8px) 0 var(--gutter, 16px); }
   .kset-head > .kibtn:first-child { margin-left: -8px; }
   /* the page runs on under the phone's home bar, as its own apps' do, and ends above it */
-  .kset-scroll { padding: 8px 16px calc(32px + env(safe-area-inset-bottom, 0px)); }
-  .kset-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .kset-scroll { padding: 8px var(--gutter, 16px) calc(32px + env(safe-area-inset-bottom, 0px)); }
+  .kset-foot { padding: 12px var(--gutter, 16px) calc(12px + env(safe-area-inset-bottom, 0px)); }
   /* the note takes what the buttons leave (two lines if it must); the question gets a line of its own */
   .kset-foot-text { flex: 1 1 0; }
   .kset-foot[data-state="ask"] .kset-foot-text { flex-basis: 100%; }

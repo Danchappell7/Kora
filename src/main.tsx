@@ -19,6 +19,7 @@ import {
 import "./styles/fonts";
 import "./styles/globalSheets";
 import "./styles/kanbo.css";
+import "./styles/touch.css";
 import "./styles/native.css";
 
 startNative(); // (first: in the app nothing may open a window before its guard is up)

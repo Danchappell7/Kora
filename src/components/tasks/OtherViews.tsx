@@ -8,6 +8,7 @@ import {
   StatusGlyph, PriorityGlyph, DateChip, ProjectTile, projectPaint, Button, IconButton, EmptyState,
 } from "../primitives";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { useListKeyboard, type ListKeyAction } from "../../hooks/useListKeyboard";
 import { BulkMenuButton, CustomChips, useFloatBounds } from "./ListView";
 import { WorkspaceChip, useGuestRow } from "../businesses/Businesses";
@@ -542,7 +543,7 @@ const wipCopiedKey = (scope: string) => `kanbo-board-wip-copied:${scope}`;
 
 export function BoardView({ tasks, allTasks, onOpen, onAdd, onMove, onPatch, onBulkPatch, onBulkDelete, members = [], customFields = [], readOnly = false, scopeKey, group: groupProp, onGroupChange, showProject = true, onToggle, activeId,
   boardSettings, onChangeBoardSettings, projectId: projectIdProp, coverUrls: coverUrlsProp, swimlane: swimlaneProp, onSwimlaneChange }: BoardViewProps) {
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
   const editable = !readOnly;
   const patch = editable ? onPatch : undefined;
   const canDrag = editable && !isMobile;
@@ -1136,7 +1137,7 @@ export function TimelineView({ tasks, onOpen, onPatch, readOnly = false }: {
   /** view-only timeline (guests): bars open, but can't be dragged or nudged */
   readOnly?: boolean;
 }) {
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
   const canEdit = !!onPatch && !readOnly;
   // (0058: a task in a project you can only view keeps its bar where it is: it opens, but doesn't drag or nudge)
   const guestRow = useGuestRow();
@@ -1647,7 +1648,7 @@ export function CalendarView({ tasks, onOpen, onPatch, connections = [], externa
   // "09:00 · Standup · Work" for the hover title, and the calendar's name for screen readers
   const evTitle = (e: ExternalEvent, time: string) => `${time ? time + " · " : ""}${e.title}${e.calendarName ? ` · ${e.calendarName}` : ""}`;
   const evCal = (e: ExternalEvent) => e.calendarName ? <span className="sr-only">, {e.calendarName}</span> : null;
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
   const todayIso = toLocalISO(KANBO_TODAY);
 
   const scopeSwitch = scope && onScopeChange && (

@@ -11,6 +11,7 @@ import { num, people } from "../../../../supabase/functions/_shared/campaigns/wo
 import { useToast } from "../../../components/Toast";
 import { Button, EmptyState, IconButton, Pill, Sheet } from "../../../components/primitives";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { PHONE } from "../../../lib/breakpoints";
 import { chunk, lazyComponent } from "../../../lib/lazyLoad";
 import { useCrm } from "../../data/store";
 import { Choice, Menu, RelTime, Skeleton, useConfirm } from "../../kit";
@@ -221,7 +222,7 @@ export const bringIn = (): void => go({ page: "campaigns", tab: "contacts", id: 
 function Everybody({ setup, reload, openId }: { setup: CampaignSetup; reload(): void; openId?: number }) {
   const [text, setText] = useState(""), [show, setShow] = useState<ContactsShow>("all"), [brandId, setBrandId] = useState<number | null>(null), [rules, setRules] = useState<Rules | null>(null);
   const [open, setOpen] = useState<number | null>(openId ?? null), [sheet, setSheet] = useState<"no" | "rules" | "fields" | null>(null), [no, setNo] = useState<{ emails: string[]; clear(): void } | null>(null), [menu, setMenu] = useState<"more" | "down" | null>(null);
-  const page = useStay<HTMLDivElement>(), tools = useStay<HTMLSpanElement>(), moreBtn = useRef<HTMLButtonElement>(null), downBtn = useRef<HTMLButtonElement>(null), rulesBtn = useRef<HTMLButtonElement>(null), phone = useMediaQuery("(max-width: 859px)"), down = useDownload(setup), find = useDebounced(text.trim(), 250), brands = brandsOf(setup), lost = rules ? rulesProblem(rules, setup.fields) : null;
+  const page = useStay<HTMLDivElement>(), tools = useStay<HTMLSpanElement>(), moreBtn = useRef<HTMLButtonElement>(null), downBtn = useRef<HTMLButtonElement>(null), rulesBtn = useRef<HTMLButtonElement>(null), phone = useMediaQuery(PHONE), down = useDownload(setup), find = useDebounced(text.trim(), 250), brands = brandsOf(setup), lost = rules ? rulesProblem(rules, setup.fields) : null;
   useEffect(() => { if (openId) setOpen(openId); }, [openId]);
   // rules about a field somebody has deleted since: said, and nobody's shown as if they matched
   const ask = useMemo(() => (lost ? null : { ...(find ? { find } : {}), show, brandId, rules }), [find, show, brandId, rules, lost]);

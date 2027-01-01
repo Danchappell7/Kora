@@ -12,6 +12,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button, EmojiPicker, Icon, Sheet, Toggle } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import {
   TEMPLATE_LIMITS, createLibraryTemplate, templateDayLabel, templateFailure, templateFromTask, templateRecurrence, templateRepeatLabel,
   templateRoleLabel,
@@ -46,7 +47,7 @@ const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? o
 export function SaveAsTemplate({ open, task, subtasks, workspaceId, workspaceName, canShare, onClose, onSaved, currentUserId, projectOwnerId, tags, today }: SaveAsTemplateProps) {
   const uid = safeId(useId());
   const id = (k: string) => `ktpl-save-${uid}-${k}`;
-  const isPhone = useMediaQuery("(max-width: 859px)");
+  const isPhone = useMediaQuery(PHONE);
   const toast = useOptionalToast();
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState<string | null>(null);

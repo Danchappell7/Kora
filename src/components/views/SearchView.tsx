@@ -43,6 +43,7 @@ import { supabase } from "../../lib/supabase";
 import { useListKeyboard } from "../../hooks/useListKeyboard";
 import { useTaskDragSource } from "../../lib/dnd";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { useEntrance } from "../../hooks/useEntrance";
 import { SaveViewButton } from "./SavedViewEditor";
 import {
@@ -134,7 +135,7 @@ export function SearchView(props: SearchViewProps) {
   } = props;
   const uid = currentUserId ?? "";
   const entrance = useEntrance(presetKey);
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const panelId = useId(), helpId = useId(), resultsId = useId(), saveHintId = useId();

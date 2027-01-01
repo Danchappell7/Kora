@@ -52,7 +52,7 @@ button.kcm-p-pick-name:hover { text-decoration-color: currentColor; }
   button.kcm-p-pick-name { min-height: 44px; }
   .kcm-p-aud-label { padding: 12px 0; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kcm-p-rule > .kcm-p-rule-bad { grid-column: 1; }
   .kcm-p-foot { flex-wrap: wrap; }
 }
@@ -148,7 +148,7 @@ th.kcm-p-tick > label { height: 31px; }
   .kcm-p-back { min-height: 44px; }
   .kck-link.kcm-p-inline { padding: 12px 0; margin: -12px 0; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kcm-p-tools > .kcm-p-find { flex: 1 1 100%; max-width: none; }
   .kcm-p-tools-end { margin-left: 0; justify-content: flex-start; }
   /* a row is a card: who, then what's worth knowing, each with its name */
@@ -294,7 +294,7 @@ th.kcm-p-tick > label { height: 31px; }
   .kcm-p-left > summary { display: flex; align-items: center; }
   .kcm-p-order input { width: 20px; height: 20px; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kcm-p-stepper span { display: none; }
   .kcm-p-stepper [data-state="now"] span { display: inline; }
   .kcm-p-col, .kcm-p-col-field, .kcm-p-answers > li { grid-template-columns: minmax(0, 1fr); }

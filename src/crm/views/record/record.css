@@ -459,20 +459,10 @@ button.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 
   .kcr-box-in, .kcr-quickadd-in, .kcr-task-in { font-size: 16px; }
   .kcr-task-in { height: 44px; }
 }
-/* ---------- phones ---------- */
-@media (max-width: 859px) {
-  .kcr-peek { position: fixed; z-index: var(--z-panel); inset: 0; width: 100%; border-left: 0; padding-bottom: env(safe-area-inset-bottom); padding-top: env(safe-area-inset-top); }
+/* a tablet held upright: a record opens over the end of the page (as Ask does), and a task's records go under its name */
+@media (max-width: 1024px) {
+  .kcr-peek { position: absolute; z-index: 20; inset: 0 0 0 auto; width: min(440px, 100%); box-shadow: var(--e2-drop); }
   .kcr-peek-edge { display: none; }
-  /* the way back is an arrow, as on every other page (kit.css) */
-  .kcr-crumb > a > svg:first-child { display: block; margin-right: -2px; color: var(--ink-2); }
-  .kcr-crumb > a > svg:first-child + * { display: none; }
-  .kcr-head-main { flex-wrap: wrap; }
-  .kcr-head-main > .kcr-title { flex: 1 1 60%; }
-  .kcr-head-main > .kcr-grow { display: none; }
-  .kcr-main { padding-top: var(--s-3); }
-  .kcr-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); }
-  .kcr-filter > button { flex: none; }
-  .kcr-bar-t { flex-wrap: nowrap; }
   .kcr-task { flex-wrap: wrap; row-gap: 0; padding-top: 4px; padding-bottom: 4px; }
   .kcr-task > .kcr-task-t { flex: 1 1 60%; white-space: normal; }
   .kcr-task > .kcr-task-in { flex: 1 1 60%; }
@@ -480,9 +470,25 @@ button.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 
   .kcr-task-about > .kcr-links { flex-wrap: nowrap; }
   .kcr-task-about > .kcr-links > * { flex: 0 1 auto; min-width: 0; }
   .kcr-task-about > .kcr-links > :is(.kcr-add, .kcr-more) { flex: none; }
+  .kcr-task-about:empty { display: none; }
+}
+/* ---------- phones ---------- */
+@media (max-width: 799px) {
+  .kcr-peek { position: fixed; z-index: var(--z-panel); inset: 0; width: 100%; border-left: 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); padding-top: env(safe-area-inset-top); }
+  /* the way back is an arrow, as on every other page (kit.css) */
+  .kcr-crumb > a > svg:first-child { display: block; margin-right: -2px; color: var(--ink-2); }
+  .kcr-crumb > a > svg:first-child + * { display: none; }
+  .kcr-peek-h { padding-inline: var(--gutter); }
+  .kcr-peek-b { padding-inline: var(--gutter); }
+  .kcr-head-main { flex-wrap: wrap; }
+  .kcr-head-main > .kcr-title { flex: 1 1 60%; }
+  .kcr-head-main > .kcr-grow { display: none; }
+  .kcr-main { padding-top: var(--s-3); }
+  .kcr-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); }
+  .kcr-filter > button { flex: none; }
+  .kcr-bar-t { flex-wrap: nowrap; }
   /* (the + takes one off as well) */
   .kcr-task-about .kck-x { display: none; }
-  .kcr-task-about:empty { display: none; }
   .kcr-item-w { display: none; }
   .kcr-his { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kcr-merge-row, .kcr-merge-row[data-n="3"] { grid-template-columns: minmax(0, 1fr); }
@@ -557,7 +563,7 @@ button.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 
 /* back from a call: "About 6 minutes" */
 .kcr-about-l { margin-left: 0; align-self: flex-start; color: var(--ink-2); }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kcr-research-go { flex-direction: column; align-items: stretch; }
 }
 @media (max-width: 480px) { .kcr-twin-two { grid-template-columns: minmax(0, 1fr); } .kcr-found-l { flex-basis: 100px; } }
@@ -694,7 +700,7 @@ a.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 2px; 
 .kcr-unsent h2 { margin: 0; color: var(--ink-2); font: 500 var(--t-meta)/var(--lh-meta) var(--font-ui); }
 .kcr-unsent .kcr-words { align-self: stretch; max-height: 240px; overflow: auto; color: var(--ink); user-select: text; }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ksheet:has(> .ksheet-body > .kcr-meet) { height: 92%; }
   /* no margin to wait in: the boxes come with "Select" */
   .kcr-task-pick { position: static; display: none; width: 32px; margin-left: -8px; opacity: 1; }
@@ -722,7 +728,7 @@ a.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 2px; 
 /* ---- a detail with many links ---- */
 .kcr-long:not([data-open]) .kck-chips { max-height: 128px; overflow: hidden; }
 .kcr-long > .kcr-textbtn { display: block; margin: 2px 0 6px auto; }
-@media (max-width: 859px) { .kcr-merge-row .kcr-inert > .kck-text { -webkit-line-clamp: 10; } }
+@media (max-width: 799px) { .kcr-merge-row .kcr-inert > .kck-text { -webkit-line-clamp: 10; } }
 /* a long refusal wraps beside its sign, not under it */
 .kcr-alert-top > svg { align-self: flex-start; margin-top: 3px; }
 .kcr-alert-top > span:first-of-type { flex: 1 1 0; min-width: 60%; }
@@ -741,7 +747,7 @@ a.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 2px; 
 
 }
 /* the warning on a line of its own, above the buttons */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   :has(> .kcr-merge-warn) { flex-wrap: wrap; row-gap: var(--s-2); }
   :has(> .kcr-merge-warn) > .kcr-merge-warn { flex: 1 0 100%; }
 }

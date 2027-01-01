@@ -92,7 +92,7 @@
 .kslk-in { animation: kslkIn var(--d-2, 160ms) var(--ease, ease); }
 
 /* ---- phones ---- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kslk-fields { grid-template-columns: minmax(0, 1fr); }
   .kslk-form { padding: 4px 12px 12px; }
   .kslk-url { font-size: 16px; }              /* 16px stops iOS zooming into the field */

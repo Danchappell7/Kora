@@ -146,16 +146,21 @@
 .kcg-present footer { flex: none; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 
 @media (max-width: 1099px) { .kcg-build-body { grid-template-columns: minmax(0, 1fr) 340px; } }
-@media (max-width: 859px) {
+@media (max-width: 1023px) {
   .kcg-word { display: none; }
   .kcg-word-s { display: inline; }
+  /* a report being made: what it shows, and under it what it's made of */
   .kcg-build { height: auto; min-height: 100%; }
-  .kcg-build-head { position: sticky; top: 0; z-index: var(--z-header); flex-wrap: wrap; padding: var(--s-2) var(--s-3); background: var(--bg); }
+  .kcg-build-head { position: sticky; top: 0; z-index: var(--z-header); background: var(--bg); }
+  .kcg-build-body { display: block; }
+  .kcg-build-view, .kcg-build-side { overflow: visible; }
+  .kcg-build-side { border-left: 0; border-top: 1px solid var(--hairline); }
+}
+@media (max-width: 799px) {
+  .kcg-build-head { flex-wrap: wrap; padding: var(--s-2) calc(var(--gutter) - 4px); }
   .kcg-build-name { order: 5; flex-basis: 100%; }
   .kcg-build-head > button:first-child { margin-right: auto; }
-  .kcg-build-body { display: block; }
-  .kcg-build-view, .kcg-build-side { overflow: visible; padding: var(--s-4); }
-  .kcg-build-side { border-left: 0; border-top: 1px solid var(--hairline); }
+  .kcg-build-view, .kcg-build-side { padding: var(--s-4) var(--gutter); }
   .kcg-grip { position: static; flex: none; width: 44px; height: 44px; margin: -10px -6px 0 -16px; opacity: 1; }
   .kcg-bar-note { margin-left: 0; }
   .kcg-bar-period { flex: 1 1 40%; min-width: 0; }
