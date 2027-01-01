@@ -32,6 +32,7 @@ import { rememberSettingsLink } from "./lib/settingsLink";
 import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
 import { keepZone } from "./lib/deviceZone";
 import { isNative } from "./lib/native";
+import { keepMeetings } from "./lib/beforeMeeting";
 import { keepPhone, leftElsewhere, quietRing } from "./lib/phoneNotices";
 import { keepAgreements } from "./lib/agreements";
 import { useTooOld, watchVersion } from "./lib/appVersion";
@@ -81,6 +82,7 @@ function Zone() {
   const { user } = useAuth(), uid = user?.id ?? null;
   useEffect(() => keepZone(uid), [uid]);
   useEffect(() => keepPhone(uid), [uid]);
+  useEffect(() => keepMeetings(uid), [uid]);
   useEffect(() => keepAgreements(uid), [uid]);
   return isNative() ? <><Brought key={uid ?? "nobody"} uid={uid} /><Placed uid={uid} /></> : null;
 }

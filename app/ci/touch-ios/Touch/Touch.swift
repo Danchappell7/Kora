@@ -405,6 +405,7 @@ final class Touch: XCTestCase {
         whenAndWhere()
         terms()
         focus()
+        meeting()
         many()
     }
     /// A notice about one comment among many: pressed, its task opens there (src/lib/atComment.ts).
@@ -547,6 +548,27 @@ final class Touch: XCTestCase {
         say("its card: \(says("Know when something needs you") ? "it's there" : "NOT THERE"), and \(thing("Not now").exists ? "A WAY ROUND IT" : "one button")")
         guard there else { return }
         yes.tap(); sleep(5); say("…and pressed: \(says("Know when something needs you") ? "THE CARD IS STILL THERE" : "it has gone")  ->  \(see())"); photo("in-26-on")
+    }
+    /// Before a meeting (MeetingPlugin.swift): her calendar is there from here on (pretend.mjs), with one in about seven minutes and one she declined. The phone
+    /// says so five minutes before, with Kanbo out of sight, and "Join" opens the link outside Kanbo.
+    func meeting() {
+        let starts = (Date().timeIntervalSince1970 / 60).rounded(.up) * 60 + 420, due = Date(timeIntervalSince1970: starts - 300), words = "Design review"
+        tell("meeting", String(Int(starts) * 1000))
+        app.terminate(); open(); _ = thing("My tasks").waitForExistence(timeout: 60); sleep(8)
+        tap("Open menu"); tap("=Settings", wait: 3); tap("Notifications", wait: 3)
+        // (the phone's own list of choices opens over the page)
+        tap("Before a meeting"); let five = app.buttons["5 minutes"].firstMatch.waitForExistence(timeout: 5) ? app.buttons["5 minutes"].firstMatch : app.descendants(matching: .any).matching(NSPredicate(format: "label == '5 minutes'")).firstMatch
+        if five.exists { five.tap(); sleep(3) } else { say("NO LIST OF MINUTES  ->  \(see())") }
+        let names = opener("Show names and titles"); if names.exists, "\(names.value ?? "")" == "0" { tap("=Show names and titles") }   // (switched off before, for the focus block)
+        photo("in-40-meeting-settings"); say("its row in Settings: \(says("made since you last opened Kanbo") ? "there" : "NOT THERE")")
+        XCUIDevice.shared.press(.home)
+        guard shown(words).waitForExistence(timeout: max(10, due.timeIntervalSinceNow + 45)) else { say("THE PHONE DIDN'T SAY THAT THERE'S A MEETING"); photo("in-40-meeting"); return tell("meeting", nil) }
+        say("before a meeting  ->  said \(Int(Date().timeIntervalSince(due))) s after it was due: \(shown(words).label.prefix(120))\(shown("she declined").exists ? "  |  THE ONE SHE DECLINED IS THERE TOO" : "")"); photo("in-40-meeting")
+        if !shown(words).isHittable { home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))); sleep(2) }
+        if shown(words).exists { shown(words).press(forDuration: 1.3) }
+        let join = home.buttons["Join"].firstMatch, safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"), there = join.waitForExistence(timeout: 5); photo("in-40-meeting-held")
+        if there { join.tap(); say("Join  ->  \(safari.wait(for: .runningForeground, timeout: 20) ? "opened outside Kanbo" : "NOT OPENED")"); sleep(2); photo("in-40-meeting-join") } else { say("IT HAS NO BUTTON TO JOIN") }
+        tell("meeting", nil); app.activate(); sleep(2)
     }
     /// How long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and with nobody answering.
     func many() {

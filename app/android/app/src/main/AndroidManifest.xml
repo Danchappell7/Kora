@@ -138,6 +138,13 @@
         <receiver android:name=".Press" android:exported="false" />
         <!-- the end of a focus block. Without SCHEDULE_EXACT_ALARM or USE_EXACT_ALARM: Ring.java says what that means -->
         <receiver android:name=".Ring" android:exported="false" />
+        <!-- before a meeting, in the same way. These are planned for days ahead, so it asks again after a restart, and after a new version of Kanbo -->
+        <receiver android:name=".Meeting" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
 
         <!-- a business card's words are read on the phone (Cards.java): Google Play brings the reader as Kanbo is installed -->
@@ -161,6 +168,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- asked for when somebody switches notifications on in Kanbo's settings, never before -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- told of a restart, for the meetings that are to come (Meeting.java). Nobody is asked for it -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- "Take a photo" asks whether there's a camera app before it opens one; the camera itself needs no permission of ours -->
     <queries>
         <intent>

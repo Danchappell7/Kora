@@ -16,11 +16,14 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         let hour = UNNotificationAction(identifier: "hour", title: "In 1 Hour")
         let move = UNNotificationAction(identifier: "move", title: "Move to Tomorrow", options: .authenticationRequired)
         let reply = UNTextInputNotificationAction(identifier: "reply", title: "Reply", options: .authenticationRequired, textInputButtonTitle: "Send", textInputPlaceholder: "Write a reply")
+        // (only an app that's in front may open another, so this one brings Kanbo there first)
+        let join = UNNotificationAction(identifier: Meeting.join, title: "Join", options: .foreground)
         func kind(_ name: String, _ buttons: [UNNotificationAction], hidden: String = "Something new in your Inbox") -> UNNotificationCategory {
             UNNotificationCategory(identifier: name, actions: buttons, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden)
         }
         center.delegate = self
-        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour]), kind(Ring.group, [], hidden: "The time is up")])
+        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour]), kind(Ring.group, [], hidden: "The time is up"),
+                                            kind(Meeting.joined, [join], hidden: "A meeting is coming up"), kind(Meeting.plain, [], hidden: "A meeting is coming up")])
     }
 
     // MARK: May Kanbo show any?
@@ -95,6 +98,10 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         mark("a notice was pressed")
         if press.actionIdentifier == UNNotificationDefaultActionIdentifier {
             open(said["url"] as? String ?? "/inbox")
+            return ended()
+        }
+        if press.actionIdentifier == Meeting.join {
+            Meeting.open(said["join"] as? String)
             return ended()
         }
         // for whoever is signed in here, and nobody before them
@@ -235,6 +242,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         Told.forget()
         center.removeAllDeliveredNotifications()
         center.removeAllPendingNotificationRequests()
+        Meeting.set([])   // (nor one that's being planned at this very moment)
         center.setBadgeCount(0)
         DispatchQueue.main.async { UIApplication.shared.unregisterForRemoteNotifications() }
     }

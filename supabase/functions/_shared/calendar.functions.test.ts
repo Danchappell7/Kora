@@ -115,6 +115,8 @@ const GOOGLE_LISTS: Record<string, Row[]> = {
   ],
 };
 const ev = (id: string, title: string, start: string, end: string, extra: Row = {}) => ({ id, summary: title, start: { dateTime: start }, end: { dateTime: end }, ...extra });
+/** what Outlook's one event has besides */
+let OUTLOOK: Row = {};
 const GOOGLE_EVENTS: Record<string, Row[]> = {
   "ana@work.example": [ev("e1", "Standup", "2026-10-05T08:00:00Z", "2026-10-05T08:30:00Z", { iCalUID: "standup@work" })],
   primary: [ev("p1", "Primary thing", "2026-10-05T09:00:00Z", "2026-10-05T09:30:00Z")],
@@ -177,7 +179,7 @@ function fakeFetch(input: string | URL, init: RequestInit = {}) {
     ] });
   }
   if (u.host === "graph.microsoft.com" && (u.pathname === "/v1.0/me/calendarview" || /\/calendarView$/.test(u.pathname))) {
-    return ok({ value: [{ id: "o1", subject: "Dentist", iCalUId: "dentist@outlook", start: { dateTime: "2026-10-05T14:00:00.0000000" }, end: { dateTime: "2026-10-05T14:30:00.0000000" } }] });
+    return ok({ value: [{ id: "o1", subject: "Dentist", iCalUId: "dentist@outlook", start: { dateTime: "2026-10-05T14:00:00.0000000" }, end: { dateTime: "2026-10-05T14:30:00.0000000" }, ...OUTLOOK }] });
   }
   return no(404);
 }
@@ -483,6 +485,35 @@ describe("events", () => {
     expect(new Set(r.body.events.map((e: Row) => e.id)).size).toBe(3);
     expect(r.text).not.toContain("bob");
     expect(noSecrets(r.text)).toBe(true);
+  });
+
+  it("the link to join, by the CRM's own rule, and what the phone needn't remind of: declined, or no meeting at all", async () => {
+    const team = "team@group.calendar.google.com", at = (id: string, h: number, o: Row = {}) => ev(id, id, `2026-10-06T${String(h).padStart(2, "0")}:00:00Z`, `2026-10-06T${String(h).padStart(2, "0")}:30:00Z`, { iCalUID: `${id}@work`, ...o });
+    const me = (responseStatus: string) => ({ attendees: [{ email: "ana@work.example", self: true, responseStatus }] }), leo = (responseStatus: string) => ({ attendees: [{ email: "leo@work.example", self: true, responseStatus }] });
+    DB.calendar_connections[0].selected_calendars = [{ id: "ana@work.example", name: "Work", color: "#3f7fe0", primary: true }, { id: team, name: "Leo", color: "#2e9d6a", primary: false }];
+    const was = { own: GOOGLE_EVENTS["ana@work.example"], team: GOOGLE_EVENTS[team] };
+    GOOGLE_EVENTS["ana@work.example"] = [
+      at("meet", 8, { hangoutLink: "https://meet.google.com/abc-defg-hij" }), at("only written", 9, { description: "Join: https://us02web.zoom.us/j/1", location: "https://evil.example/zoom.us/j/1" }), at("no", 10, me("declined")), at("focus", 11, { eventType: "focusTime" }),
+      at("not answered", 12, me("needsAction")), at("no here", 13, me("declined")), at("odd", 14, { start: { dateTime: "soon" } }), at("copy", 15),
+    ];
+    GOOGLE_EVENTS[team] = [at("not answered", 12, leo("declined")), at("no here", 13, leo("accepted")), at("copy", 15, { hangoutLink: "https://meet.google.com/zzz-zzzz-zzz" }), at("Leo's no", 16, leo("declined"))];
+    try {
+      const r = await read(await get("action=events&start=2026-10-06T00:00:00Z&end=2026-10-07T00:00:00Z")), by = Object.fromEntries(r.body.events.map((e: Row) => [e.title, e]));
+      expect(Object.keys(by)).toHaveLength(9);                                                // (they're all still there for the page)
+      expect(Object.values<Row>(by).filter((e) => e.joinUrl).map((e) => [e.title, e.joinUrl])).toEqual([["meet", "https://meet.google.com/abc-defg-hij"], ["copy", "https://meet.google.com/zzz-zzzz-zzz"]]);
+      expect(Object.values<Row>(by).filter((e) => e.remind === false).map((e) => e.title).sort()).toEqual(["Leo's no", "focus", "no", "no here", "odd"]);
+      for (const k of ["answer", "own", "meeting", "uid"]) expect(r.text).not.toContain(`"${k}":`);
+    } finally { GOOGLE_EVENTS["ana@work.example"] = was.own; GOOGLE_EVENTS[team] = was.team; }
+  });
+
+  it("…and from Outlook the same", async () => {
+    DB.calendar_connections.push({ id: "44444444-0000-4000-8000-000000000004", user_id: ANA, provider: "microsoft", account_email: "ana@outlook.example", access_token: "at-ms", expires_at: SOON(), created_at: "2026-03-01T00:00:00Z", selected_calendars: null });
+    const dentist = async (more: Row) => { OUTLOOK = more; return (await read(await get("action=events&start=2026-10-05T00:00:00Z&end=2026-10-06T00:00:00Z"))).body.events.find((e: Row) => e.title === "Dentist"); };
+    try {
+      const yes = await dentist({ onlineMeeting: { joinUrl: "https://teams.microsoft.com/l/meetup-join/x" }, responseStatus: { response: "tentativelyAccepted" } });
+      expect(yes.joinUrl).toBe("https://teams.microsoft.com/l/meetup-join/x"); expect(yes).not.toHaveProperty("remind");
+      expect(await dentist({ responseStatus: { response: "declined" } })).toMatchObject({ remind: false }); expect(await dentist({ responseStatus: { response: "organizer" } })).not.toHaveProperty("remind");
+    } finally { OUTLOOK = {}; }
   });
 
   it("one broken calendar and one revoked account are reported; everything else still arrives", async () => {

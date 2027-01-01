@@ -7,10 +7,14 @@ vi.mock("../../lib/phoneNotices", () => ({ phonePush: { availability: () => way.
   ringAlone: async () => way.ring && !way.on, setRing: vi.fn(async (yes: boolean) => { way.ring = yes; }),
   enable: vi.fn(async () => { way.on = true; return { ok: true }; }), disable: vi.fn(async () => { way.on = false; way.ring = false; }), chose: vi.fn(), test: vi.fn(async () => ({ ok: true, message: "Test notification sent." })),
   denied: () => "Notifications are off for Kanbo in this phone's settings.", unsupported: () => "No.", openSettings: vi.fn() } }));
+const before = vi.hoisted(() => ({ row: null as { choice: { min: number; own: boolean } | null; allowed: "on" | "off" | "ask" } | null, says: "on" as "on" | "off" | "ask" }));
+vi.mock("../../lib/beforeMeeting", () => ({ LEADS: [0, 5, 10, 15], leadOf: (c: { min: number; own: boolean } | null, on: boolean) => (on ? c?.min ?? 10 : c?.own ? c.min : 0), meetRow: async () => before.row,
+  setMeet: vi.fn(async (min: number, on: boolean) => { before.row = { allowed: before.says, choice: before.says === "on" ? { min, own: !on } : null }; return before.says; }) }));
+import { setMeet } from "../../lib/beforeMeeting";
 import { phonePush } from "../../lib/phoneNotices";
 import { PushSettingsPanel } from "./PushSettingsPanel";
 
-beforeEach(() => { way.at = "ready"; way.on = false; way.names = true; way.ring = false; });
+beforeEach(() => { way.at = "ready"; way.on = false; way.names = true; way.ring = false; before.row = null; before.says = "on"; });
 afterEach(() => { vi.clearAllMocks(); });
 const shown = () => render(<PushSettingsPanel notifyPrefs={{}} onSaveNotifyPrefs={() => {}} />);
 
@@ -45,4 +49,19 @@ it("only the focus timer's notice is on: it has a row here, to switch it off and
 it("…also where the rest has nothing to offer yet, and not once the phone itself shows nothing", async () => {
   way.ring = true; way.at = "unconfigured"; const { unmount } = shown(); expect(await screen.findByRole("switch", RING)).toBeChecked(); expect(screen.getByRole("switch", NAMES)).toBeInTheDocument(); expect(screen.queryByRole("switch", ALL)).toBeNull(); expect(screen.queryByText("Push me about")).toBeNull(); unmount();
   way.ring = false; way.at = "denied"; shown(); await screen.findByRole("button", { name: "Open settings" }); expect(screen.queryByRole("switch", RING)).toBeNull();
+});
+
+const MEET = { name: "Before a meeting" };
+it("before a meeting: no row without a calendar; ten minutes once Kanbo's notices are on, none before, and what they choose", async () => {
+  const first = shown(); await screen.findByRole("switch", ALL); await waitFor(() => expect(screen.getByRole("switch", ALL)).toBeEnabled()); expect(screen.queryByRole("combobox", MEET)).toBeNull(); first.unmount();
+  before.row = { choice: null, allowed: "on" }; shown(); const it = await screen.findByRole("combobox", MEET); expect(it).toHaveValue("0"); expect([...it.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["None", "5 minutes", "10 minutes", "15 minutes"]);
+  expect(it).toHaveAccessibleDescription(/made since you last opened Kanbo isn't known yet/); expect(screen.queryByRole("switch", NAMES)).toBeNull();
+  await waitFor(() => expect(screen.getByRole("switch", ALL)).toBeEnabled()); fireEvent.click(screen.getByRole("switch", ALL)); await waitFor(() => expect(screen.getByRole("combobox", MEET)).toHaveValue("10"));
+  fireEvent.change(screen.getByRole("combobox", MEET), { target: { value: "5" } }); expect(setMeet).toHaveBeenCalledWith(5, true); await waitFor(() => expect(screen.getByRole("combobox", MEET)).toHaveValue("5"));
+});
+it("…also where the rest has nothing to offer yet, with the names beside it; the phone's no is said, and the way to change it", async () => {
+  way.at = "unconfigured"; before.row = { choice: null, allowed: "ask" }; before.says = "ask"; const first = shown(); fireEvent.change(await screen.findByRole("combobox", MEET), { target: { value: "10" } });
+  expect((await screen.findAllByText(/Notifications weren't allowed/)).length).toBeGreaterThan(0); expect(screen.getByRole("combobox", MEET)).toHaveValue("0");
+  before.says = "on"; fireEvent.change(screen.getByRole("combobox", MEET), { target: { value: "10" } }); expect(await screen.findByRole("switch", NAMES)).toBeChecked(); expect(screen.queryByText(/weren't allowed/)).toBeNull(); expect(screen.queryByRole("switch", ALL)).toBeNull(); first.unmount();
+  before.row = { choice: { min: 10, own: true }, allowed: "off" }; shown(); fireEvent.click(await screen.findByRole("button", { name: "Open settings" })); expect(phonePush.openSettings).toHaveBeenCalled(); expect(screen.queryByRole("combobox", MEET)).toBeNull();
 });

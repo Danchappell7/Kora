@@ -271,7 +271,10 @@ const server = createServer(async (q, r) => {
   if (at === "/functions/v1/crm" && url.searchParams.get("action") === "ping" && asks()) return answer(200, { ok: true, ai: true });
   // the website's file with the lowest version that still works
   if (at === "/app-version.json") { const low = away && existsSync(beside("lowest")) ? readFileSync(beside("lowest"), "utf8").trim() : null; if (low) say(`asked for the lowest version: ${low}`); return low ? answer(200, { ios: low, android: low }) : answer(404, { message: "no such file" }); }
-  if (meets && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, selectedCalendars: null }] });
+  // (Ada's calendar: the store pictures have one from the start, the phones' test only once it has written when her meeting begins. Beside it lies one she declined)
+  const starts = away && existsSync(beside("meeting")) ? +readFileSync(beside("meeting"), "utf8") : 0;
+  const due = starts ? ["Design review", "A meeting she declined"].map((title, i) => ({ id: `m${i}`, title, start: new Date(starts).toISOString(), end: new Date(starts + 1_800_000).toISOString(), allDay: false, provider: "google", connectionId: "c1", calendarId: "w", ...(i ? { remind: false } : { joinUrl: "https://meet.example/design-review" }) })) : null;
+  if ((due ?? meets) && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: due ?? meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, selectedCalendars: null }] });
   if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself

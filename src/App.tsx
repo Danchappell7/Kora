@@ -71,6 +71,7 @@ import { useAuth } from "./auth/AuthProvider";
 import { useToast } from "./components/Toast";
 import { reportError } from "./lib/monitoring";
 import { useFocusRing } from "./hooks/useFocusRing";
+import { meetingsRead } from "./lib/beforeMeeting";
 import { useFocusTimer } from "./hooks/useFocusTimer";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { PHONE } from "./lib/breakpoints";
@@ -1580,22 +1581,25 @@ export default function App() {
   // (demo mode: two example accounts from the store)
   const refreshCalendar = useCallback(async () => {
     setCalSyncing(true);
+    let read = true; const missed = () => { read = false; };   // (nobody answered: that's not a calendar without meetings)
     try {
-      const conns = await store.listCalendarConnections();
+      const conns = await store.listCalendarConnections(missed);
       setCalConnections(conns);
       if (conns.length) {
         const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
         const end = new Date(start); end.setMonth(end.getMonth() + 2);
-        const { events, warnings } = await store.loadExternalEvents(start.toISOString(), end.toISOString());
+        const { events, warnings } = await store.loadExternalEvents(start.toISOString(), end.toISOString(), missed);
         setCalEvents(events);
         setCalWarnings(warnings);
+        if (read) meetingsRead(authUserId, { events, warnings });
       } else {
         setCalEvents([]);
         setCalWarnings([]);
+        if (read) meetingsRead(authUserId, null);
       }
     } catch (e) { reportError(e); }
     finally { setCalSyncing(false); }
-  }, []);
+  }, [authUserId]);
   // the demo's example accounts (a signed-in account loads its own below, on sign-in)
   useEffect(() => { if (!store.configured) void refreshCalendar(); }, [refreshCalendar]);
 

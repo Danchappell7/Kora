@@ -88,12 +88,12 @@ final class Notices {
         post(context, tag, plain(context, "people", title, words, page, tag).setSilent(quietly));
     }
 
-    /** With nothing unread any more, what was about the Inbox goes from the phone's list; what's due stays, and so does a focus block's (Ring). */
+    /** With nothing unread any more, what was about the Inbox goes from the phone's list; what's due stays, and so do a focus block's (Ring) and a meeting's. */
     static void read(Context context) {
         NotificationManager phone = context.getSystemService(NotificationManager.class);
         for (StatusBarNotification one : phone.getActiveNotifications()) {
             String kind = or(one.getNotification().getChannelId(), "");
-            if (!"today".equals(kind) && !kind.startsWith(Ring.KIND)) phone.cancel(one.getTag(), one.getId());
+            if (!"today".equals(kind) && !kind.startsWith(Ring.KIND) && !Meeting.KIND.equals(kind)) phone.cancel(one.getTag(), one.getId());
         }
     }
 

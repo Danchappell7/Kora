@@ -64,11 +64,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   clampWindow, cleanIdentity, dedupeEvents, eventId, fetchTargets, idTokenIdentity, isUuid, mapLimit, missingSelectionColumn,
   normaliseGoogleCalendars, normaliseMicrosoftCalendars, paintCalendars, PALETTE, parseSelected, primarySelection, sameEmail,
-  selectionFrom, TimeoutError, unsavedPrimaryColours, validateSelection, withTimeout,
-  type FetchTarget, type ProviderCalendar, type ProviderKey, type SelectedCalendar,
+  selectionFrom, shareAnswers, TimeoutError, unsavedPrimaryColours, validateSelection, withTimeout,
+  type FetchTarget, type ProviderCalendar, type ProviderKey, type Said, type SelectedCalendar,
 } from "../_shared/calendars.ts";
 import { googleAttendees, microsoftAttendees, type Attendee } from "../_shared/attendees.ts";
 import { homeOf, phoneMark } from "../_shared/phoneApp.ts";
+import { googleEvent, microsoftEvent } from "../_shared/crm/sync.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -233,11 +234,23 @@ interface ExtEvent {
   attendees?: Attendee[];
   /** the iCal UID, for de-duplication (not sent to the app) */
   uid?: string | null;
+  /** to join it by video, as the CRM's Join button has it; and false: nothing to be reminded of (shareAnswers). For the phone app's reminder */
+  joinUrl?: string | null; remind?: false;
+  /** …which those two come from (not sent to the app) */
+  answer?: Said["answer"]; own?: boolean; meeting?: boolean;
+}
+
+/** What the phone's reminder wants to know of one (lib/beforeMeeting.ts in the app). An event that can't be read that way is still an event. */
+function forReminder(e: Record<string, any>, read: typeof googleEvent, answer: unknown, own: boolean): Pick<ExtEvent, "joinUrl" | "answer" | "own" | "meeting"> {
+  let m: ReturnType<typeof googleEvent> = null;
+  try { m = read(e); } catch { /* a time nobody can read */ }
+  return { joinUrl: m?.joinUrl ?? null, meeting: !!m, own, ...(answer === "declined" ? { answer: "no" as const } : answer && answer !== "none" ? { answer: "yes" as const } : {}) };
 }
 
 /** One calendar's events in [startISO, endISO), tagged with where they came from. */
 async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, startISO: string, endISO: string): Promise<ExtEvent[]> {
   const tag = { connectionId: conn.id, calendarId: cal.id, calendarName: cal.name, color: cal.color };
+  const own = cal.primary || sameEmail(cal.id, conn.account_email);
   if (conn.provider === "google") {
     const u = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events`);
     u.searchParams.set("timeMin", startISO); u.searchParams.set("timeMax", endISO);
@@ -249,6 +262,7 @@ async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, 
       start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
       allDay: !e.start?.dateTime, provider: "google", uid: e.iCalUID ?? null, ...tag,
       attendees: googleAttendees(e),
+      ...forReminder(e, googleEvent, (Array.isArray(e.attendees) ? e.attendees as Record<string, any>[] : []).find((a) => a?.self === true)?.responseStatus, own),
     })).filter((e) => e.start && e.end);
   }
   const u = new URL(cal.id === "primary"
@@ -263,6 +277,7 @@ async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, 
     end: e.end?.dateTime ? `${e.end.dateTime}Z`.replace("ZZ", "Z") : "",
     allDay: !!e.isAllDay, provider: "microsoft", uid: e.iCalUId ?? null, ...tag,
     attendees: microsoftAttendees(e),
+    ...forReminder(e, microsoftEvent, e.responseStatus?.response, own),
   })).filter((e) => e.start && e.end);
 }
 
@@ -680,7 +695,7 @@ Deno.serve(async (req) => {
         }
         warnings.push({ connectionId: conn.id, provider: conn.provider, accountEmail: conn.account_email ?? "", calendarId: cal.id, calendarName: cal.name, reason });
       });
-      const events = dedupeEvents(all).map(({ uid: _uid, ...e }) => e)
+      const events = dedupeEvents(shareAnswers(all)).map(({ uid: _uid, answer: _answer, own: _own, meeting: _meeting, joinUrl, ...e }) => (joinUrl ? { ...e, joinUrl } : e))
         .sort((a, b) => (Date.parse(a.start) || 0) - (Date.parse(b.start) || 0));
       return json({ events, warnings });
     }

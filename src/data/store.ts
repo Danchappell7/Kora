@@ -4031,14 +4031,14 @@ export const store = {
   /* ---------- external calendars (Google / Microsoft) ---------- */
   /** The calendar accounts the user has connected: id, provider, account email and which
    *  calendars Kanbo shows from each (no tokens — those stay server-side). Demo: two
-   *  example accounts. [] when the function can't be reached. */
-  async listCalendarConnections(): Promise<CalendarConnection[]> {
+   *  example accounts. [] when the function can't be reached (then `missed` is called). */
+  async listCalendarConnections(missed?: () => void): Promise<CalendarConnection[]> {
     if (!supabase) return demoCalAccounts().map(demoConnection);
     try {
       const b = await callCalendarFn("?action=list");
       return (Array.isArray(b.connections) ? b.connections : [])
         .map((c) => toConnection(c, b.multi === true)).filter((c): c is CalendarConnection => !!c);
-    } catch { return []; }
+    } catch { missed?.(); return []; }
   },
 
   /** Every calendar in one connected account, as the provider lists them, with Kanbo's
@@ -4103,8 +4103,9 @@ export const store = {
 
   /** Events in a window from every calendar shown, across all accounts, each tagged with its
    *  account, calendar, name and colour; plus the accounts/calendars that couldn't be read
-   *  (one failing never hides the others). Demo: the example accounts' month. */
-  async loadExternalEvents(startISO: string, endISO: string): Promise<{ events: ExternalEvent[]; warnings: CalendarWarning[] }> {
+   *  (one failing never hides the others). Demo: the example accounts' month. Nothing could
+   *  be read at all: `missed` is called. */
+  async loadExternalEvents(startISO: string, endISO: string, missed?: () => void): Promise<{ events: ExternalEvent[]; warnings: CalendarWarning[] }> {
     if (!supabase) return { events: demoCalendarEvents(startISO, endISO, demoCalAccounts(), KANBO_TODAY, EVENTS), warnings: [] };
     try {
       const b = await callCalendarFn(`?action=events&start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`);
@@ -4114,9 +4115,10 @@ export const store = {
         // who's in it: plain strings only, at most 50
         if (Array.isArray(e.attendees)) e.attendees = cleanAttendees(e.attendees);
         else delete e.attendees;
+        if (typeof e.joinUrl !== "string" || !/^https:\/\//i.test(e.joinUrl)) delete e.joinUrl;
       }
       return { events, warnings: (Array.isArray(b.warnings) ? b.warnings : []) as CalendarWarning[] };
-    } catch { return { events: [], warnings: [] }; }
+    } catch { missed?.(); return { events: [], warnings: [] }; }
   },
 
   // merged upcoming events across all connected calendars in a window
