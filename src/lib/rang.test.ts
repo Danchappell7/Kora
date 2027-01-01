@@ -11,12 +11,12 @@ const wait = (s: number) => vi.setSystemTime(Date.now() + s * 1000);
 const away = (s: number, after = 3) => { wait(after); see("hidden"); wait(s); see("visible"); };
 const asked = (ws = "ws-1") => callToAsk(ws);
 
-let first = true;
+let first = true, elsewhere = 0;
 beforeEach(() => {
   sessionStorage.clear(); localStorage.clear(); state = "visible"; vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2027-01-04T10:00:00Z") });
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
   window.history.replaceState(null, "", "/"); backFromAway();
-  if (first) { keepWhileAway(); hearCalls(); first = false; }
+  if (first) { keepWhileAway(() => { elsewhere++; }); hearCalls(); first = false; }
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
