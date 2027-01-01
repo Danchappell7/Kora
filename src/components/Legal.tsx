@@ -10,7 +10,7 @@ import type { PublicPage } from "../lib/publicPages";
 import { googleSignInEnabled } from "../auth/googleSignIn";
 import { ALSO_MINE, useNamesGo } from "../lib/leaving";
 
-const UPDATED = "30 December 2026";
+const UPDATED = "1 January 2027";
 const CONTACT = "hello@kanbo.co.uk";
 
 // its own scroll container: body is overflow:hidden for the app shell
@@ -73,6 +73,8 @@ export function PrivacyPolicy() {
         <LI><strong>Email (only if you connect Gmail):</strong> Kanbo shows your mail inside the app, sends what you write, and makes the changes you ask for, such as archiving. Messages are read from Google when you open them. We don’t keep a copy of their text.</LI>
         <LI><strong>The CRM (only if your team uses it):</strong> the companies, people, deals, notes, files and calls you and your team add or import. You decide what to keep about other people, and need a good reason to keep it; we store it on your behalf. If you add your mailbox or calendar to the CRM, Kanbo also keeps who you were in touch with, when, and the subject or meeting title, so there’s a history for each contact. It never stores what an email you’ve received says. An email you write to go later, and any files attached to it, wait with us only until it’s sent. You choose whether teammates see only who and when, the subject too, or can open the email itself, and you can take a mailbox and its history out at any time.</LI>
         <LI><strong>Canva (only if you connect it):</strong> we request <strong>read-only</strong> access, so you can bring your own designs into a campaign. Kanbo reads the name on your Canva account, the list of your designs, and the design you choose. We keep which account it is, the permission Canva gives us, and what you bring in. We don’t keep the list, and we can’t change anything in your Canva. You can disconnect it at any time in the settings of Campaigns. We then delete the permission and the name of the account; what you’ve brought in stays in your campaigns.</LI>
+        {/* (as with the names: said once it's there. Reporting came with the same update) */}
+        {namesGo && <LI><strong>Reports and blocks:</strong> when you report something, we keep what it said at that moment, the reason you chose, anything you added, and your name. The owner and admins of your workspace can see the report, unless it’s about them or you send it to Kanbo only. We don’t tell the person it’s about. (If they look after Kanbo themselves and would see it, we say so before you send it.) The report is kept if the original is deleted or somebody leaves, so that it can still be dealt with. Only you can see who you’ve blocked.</LI>}
         <LI><strong>Basic usage &amp; diagnostics:</strong> limited technical data (e.g. error reports and session activity) to keep Kanbo reliable.</LI>
       </ul>
 
@@ -113,6 +115,7 @@ export function PrivacyPolicy() {
 }
 
 export function Terms() {
+  const canReport = useNamesGo();   // (reporting came with the same update)
   return (
     <Shell title="Terms of Service" dated>
       <P>These terms govern your use of Kanbo. By creating an account or using the service, you agree to them.</P>
@@ -129,6 +132,17 @@ export function Terms() {
         <LI>Don’t attempt to disrupt, reverse-engineer, or gain unauthorised access to the service or other users’ data.</LI>
         <LI>Don’t abuse the service (e.g. excessive automated requests) in a way that degrades it for others.</LI>
       </ul>
+
+      <H>What isn’t allowed</H>
+      <P>Don’t write, upload or share any of this in Kanbo:</P>
+      <ul style={{ paddingLeft: 20, margin: "0 0 12px" }}>
+        <LI>hatred, bullying, harassment or threats</LI>
+        <LI>sexual or violent material, and anything that harms or exploits children</LI>
+        <LI>spam, scams, or pretending to be somebody else</LI>
+        <LI>somebody’s private details without a good reason</LI>
+        <LI>anything unlawful, or that belongs to somebody else and you may not share</LI>
+      </ul>
+      <P>We don’t tolerate it. {canReport && "You can report something, or someone, from inside Kanbo. We look at every report. "}Whoever runs your workspace can remove what was written. We can remove it too, and suspend or close the account behind it.</P>
 
       <H>Your content</H>
       <P>You own the content you create in Kanbo. You grant us the limited permission needed to host and process it so we can provide the service to you.</P>
