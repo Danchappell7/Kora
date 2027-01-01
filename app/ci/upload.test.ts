@@ -2,7 +2,7 @@
 // (check-release.mjs, run by .github/workflows/app-check.yml). Reads the phone projects as they are; builds nothing.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { androidTrouble, iosTrouble, numbers, pagesOf, privacyTrouble, REASONS, renamed } from "./check-release.mjs";
+import { androidTrouble, iosTrouble, numbers, pagesOf, PLUGINS, privacyTrouble, REASONS, renamed } from "./check-release.mjs";
 
 const read = (p: string) => readFileSync(`app/${p}`, "utf8"), IOS = "ios/App/", project = read(`${IOS}App.xcodeproj/project.pbxproj`);
 /** A plist as plutil would give it. */
@@ -48,10 +48,12 @@ describe("Apple's privacy files", () => {
     ids.forEach((id, i) => expect(new RegExp(`/\\* ${PROGRAMS[i]} \\*/ = \\{\\s*isa = PBXGroup;\\s*children = \\(([\\s\\S]*?)\\);`).exec(project)![1]).toContain(id));
   });
   // (fails when new Swift asks the phone for one of these, and says which: then the reason belongs in that program's PrivacyInfo.xcprivacy)
-  it("say a reason for everything the code asks the phone for that needs one, and for nothing else", () => {
+  it("say a reason for everything the code asks the phone for that needs one, its plug-ins' too, and for nothing else", () => {
+    // (they're Swift source, built into the app: what they ask for, the app does)
+    const theirs = Object.entries(PLUGINS).filter(([c]) => `@capacitor/${c.replace("Plugin", "").toLowerCase()}` in JSON.parse(read("package.json")).dependencies).flatMap(([, kinds]) => kinds);
     for (const p of PROGRAMS) {
       const code = partsOf(p, "Sources").map((f) => { const n = f.split(" ")[1]; for (const d of [p, "Shared"]) try { return read(`${IOS}${d}/${n}`); } catch { /* the other folder */ } throw new Error(`where is ${n}?`); }).join("\n").replace(/\/\/.*$/gm, "");
-      const asked = Object.entries(REASONS).filter(([, r]) => r.swift.test(code)).map(([k]) => k), said = (privacy(p).NSPrivacyAccessedAPITypes ?? []).map((a: any) => a.NSPrivacyAccessedAPIType.replace("NSPrivacyAccessedAPICategory", ""));
+      const asked = Object.entries(REASONS).filter(([k, r]) => r.swift.test(code) || (p === "App" && theirs.includes(k))).map(([k]) => k), said = (privacy(p).NSPrivacyAccessedAPITypes ?? []).map((a: any) => a.NSPrivacyAccessedAPIType.replace("NSPrivacyAccessedAPICategory", ""));
       expect([p, said.sort()]).toEqual([p, asked.sort()]);
     }
   });
@@ -62,6 +64,11 @@ describe("Apple's privacy files", () => {
     const takes = plist(read(`${IOS}Share/Info.plist`)).NSExtension.NSExtensionAttributes.NSExtensionActivationRule.NSExtensionActivationSupportsImageWithMaxCount > 0;
     expect(privacy("Share").NSPrivacyCollectedDataTypes.some((d: any) => /PhotosorVideos$/.test(d.NSPrivacyCollectedDataType))).toBe(takes);
     for (const p of PROGRAMS) { expect(privacy(p).NSPrivacyTracking).toBe(false); for (const d of privacy(p).NSPrivacyCollectedDataTypes) expect([d.NSPrivacyCollectedDataTypeTracking, d.NSPrivacyCollectedDataTypeLinked]).toEqual([false, true]); }
+  });
+  it("Capacitor's own two have empty lists, and that's nothing to stop at; a wrong reason in a library's is", () => {
+    const capacitors = { NSPrivacyAccessedAPITypes: [], NSPrivacyCollectedDataTypes: [], NSPrivacyTrackingDomains: [], NSPrivacyTracking: false };
+    expect(privacyTrouble(capacitors, true)).toEqual([]); expect(privacyTrouble(capacitors).length).toBeGreaterThan(0);
+    for (const bad of [{ ...capacitors, NSPrivacyTracking: true }, { ...capacitors, NSPrivacyAccessedAPITypes: [{ NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults", NSPrivacyAccessedAPITypeReasons: [] }] }]) expect(privacyTrouble(bad, true)).toHaveLength(1);
   });
   it("what Apple refuses is found", () => {
     const api = (kind: string, ...codes: string[]) => ({ NSPrivacyAccessedAPITypes: [{ NSPrivacyAccessedAPIType: `NSPrivacyAccessedAPICategory${kind}`, NSPrivacyAccessedAPITypeReasons: codes }] });
@@ -77,7 +84,7 @@ describe("the finished iPhone app", () => {
   const good = (): any => ({
     app: [{ at: "", files: [], privacy: privacy("App"), info: { ...plist(read(`${IOS}App/Info.plist`)), ...info("uk.co.kanbo.app"), CFBundleExecutable: "App", CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon" } } } },
       { at: "PlugIns/Share.appex", files: [], privacy: privacy("Share"), info: info("uk.co.kanbo.app.share") }, { at: "PlugIns/Widgets.appex", files: [], privacy: privacy("Widgets"), info: info("uk.co.kanbo.app.widgets") }],
-    code: [{ at: "App", arch: "arm64\n", platform: "IOS" }], others: [], pretend: [],
+    code: [{ at: "App", arch: "arm64\n", platform: "IOS" }], others: [], pretend: [], plugins: ["FilesystemPlugin", "SharePlugin"], server: true,
   });
   it("as it should be, nothing is wrong", () => expect(iosTrouble(good(), want)).toEqual([]));
   it.each<[string, (a: any) => void, RegExp]>([
@@ -85,7 +92,8 @@ describe("the finished iPhone app", () => {
     ["another version in the widgets", (a) => { a.app[2].info.CFBundleVersion = "30"; }, /Widgets.*\(30\), not 1\.0 \(31\)/], ["no privacy file", (a) => { a.app[1].privacy = null; }, /Share.*PrivacyInfo/],
     ["no answer about encryption", (a) => { delete a.app[0].info.ITSAppUsesNonExemptEncryption; }, /encryption/], ["no icon", (a) => { a.icons = false; }, /icon/], ["a program missing", (a) => { a.app.pop(); }, /programs/],
     ["a value never filled in", (a) => { a.app[0].info.CFBundleName = "$(NAME)"; }, /never filled in/], ["pages made for the tests", (a) => { a.pretend = ["public/a.js"]; }, /test machine/], ["talking without https", (a) => { a.app[0].info.NSAppTransportSecurity = {}; }, /https/],
-    ["an iPad that only stands upright", (a) => { a.app[0].info.UIDeviceFamily = [1, 2]; }, /iPad/], ["an old Xcode", (a) => { a.app[0].info.DTXcode = "1640"; }, /Xcode/], ["a library's broken privacy file", (a) => { a.others = [{ at: "x", privacy: { NSPrivacyAccessedAPITypes: [] } }]; }, /x: /],
+    ["an iPad that only stands upright", (a) => { a.app[0].info.UIDeviceFamily = [1, 2]; }, /iPad/], ["an old Xcode", (a) => { a.app[0].info.DTXcode = "1640"; }, /Xcode/],
+    ["no reason for what a plug-in asks", (a) => { a.app[0].privacy.NSPrivacyAccessedAPITypes.pop(); }, /FilesystemPlugin asks for FileTimestamp/], ["the demo", (a) => { a.server = false; }, /nobody can sign in/], ["a library's broken privacy file", (a) => { a.others = [{ at: "x", privacy: { NSPrivacyTracking: true } }]; }, /^x: tracking/],
   ])("finds %s", (_, harm, said) => { const a = good(); harm(a); const no = iosTrouble(a, want); expect(no).toHaveLength(1); expect(no[0]).toMatch(said); });
 });
 
@@ -103,7 +111,7 @@ describe("the finished Android app", () => {
     ["the test phones' door", (a) => { a.tree += '="uk.co.kanbo.app.TryNotice"'; }, /door/], ["talking without https", (a) => { a.tree += "\nA: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=true"; }, /https/],
     ["a permission nobody decided on", (a) => { a.badging += "\nuses-permission: name='com.google.android.gms.permission.AD_ID'"; }, /AD_ID/], ["an old target", (a) => { a.badging = a.badging.replace("targetSdkVersion:'37'", "targetSdkVersion:'35'"); }, /35/],
     ["R8 that didn't run", (a) => { a.mapping = ""; }, /R8/], ["a plug-in that lost its name", (a) => { a.mapping += `${theirs} -> c0.d:\n`; }, /SharePlugin is called by name/],
-    ["a library for small pages only", (a) => { a.libs[0].page = 4096; }, /16 KB/], ["no pages", (a) => { a.files.shift(); }, /index\.html/], ["pages made for the tests", (a) => { a.pretend = ["assets/public/a.js"]; }, /test machine/],
+    ["a library for small pages only", (a) => { a.libs[0].page = 4096; }, /16 KB/], ["no pages", (a) => { a.files.shift(); }, /index\.html/], ["pages made for the tests", (a) => { a.pretend = ["assets/public/a.js"]; }, /test machine/], ["the demo", (a) => { a.server = false; }, /nobody can sign in/],
   ])("finds %s", (_, harm, said) => { const a = good(); harm(a); const no = androidTrouble(a, want); expect(no).toHaveLength(1); expect(no[0]).toMatch(said); });
   it("reads how a library's pieces lie in memory", () => {
     const elf = Buffer.alloc(64 + 3 * 56); elf.write("\x7fELF", "latin1"); elf[4] = 2; elf.writeBigUInt64LE(64n, 32); elf.writeUInt16LE(56, 54); elf.writeUInt16LE(3, 56);

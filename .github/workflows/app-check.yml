@@ -206,7 +206,7 @@ jobs:
         run: |
           app=build/Kanbo.xcarchive/Products/Applications/App.app
           set -o pipefail
-          node app/ci/check-release.mjs ios "$app" 2>&1 | tee out/ios-release.txt
+          KANBO_DEMO=1 node app/ci/check-release.mjs ios "$app" 2>&1 | tee out/ios-release.txt
       - name: How much somebody would download, and what's in it
         if: ${{ !cancelled() }}
         run: |
@@ -253,7 +253,7 @@ jobs:
       - name: Look at it as Google Play does
         run: |
           set -o pipefail
-          node app/ci/check-release.mjs android release.apk release.aab mapping.txt "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)" 2>&1 | tee out/android-release.txt
+          KANBO_DEMO=1 node app/ci/check-release.mjs android release.apk release.aab mapping.txt "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)" 2>&1 | tee out/android-release.txt
       - name: Let the emulator use the machine's own processor
         if: ${{ !cancelled() && hashFiles('release-in.apk') != '' }}
         run: |

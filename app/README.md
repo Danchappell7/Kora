@@ -11,7 +11,7 @@ run's number instead (`KANBO_BUILD`).
 ## What the stores would get
 
 Beside the test builds, each run makes the ones for the stores, unsigned: `app-results-ios-release` and `app-results-android-release`.
-`ci/check-release.mjs` looks at them as a store does on arrival. `android-release.txt` and `ios-release.txt` say what it found, and the sizes.
+`ci/check-release.mjs` looks at them as a store does on arrival. `android-release.txt` and `ios-release.txt` say what it found, and the sizes. It stops at pages that know no server (the demo); `KANBO_DEMO=1` lets those through, which the test builds want and an upload never does.
 Android's is made smaller by R8, which can break what's called by name, so it's opened and used in the emulator as well (`android-opened.txt`). If
 `android-missing-rules.txt` is there, its lines belong in `android/app/proguard-rules.pro`.
 

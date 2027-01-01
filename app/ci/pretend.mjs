@@ -52,6 +52,7 @@ Object.assign(CRM, {
     if (inIt()) return member();
     tables.workspaces.push({ id: RILL, name: "Rillbrook", logo_url: null, owner_id: leo.id, created_at: ada.created_at });
     for (const [who, name, role] of [[leo, leo.name, "owner"], [ada, "Ada Park", "member"]]) tables.workspace_members.push({ id: randomUUID(), workspace_id: RILL, user_id: who.id, name, email: who.email, role, status: "active", joined_at: ada.created_at });
+    tables.projects.push({ ...tables.projects[0], id: "0a0a0a0a-0000-4000-8000-0000000000b2", workspace_id: RILL, name: "Front of shop", emoji: "🪟", owner_id: leo.id });
     say("Ada has joined Rillbrook"); return { status: "joined", workspace_id: RILL, workspace: "Rillbrook" };
   },
 });

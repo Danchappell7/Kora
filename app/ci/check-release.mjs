@@ -1,7 +1,8 @@
 // Looks at the builds for the stores the way the stores do on arrival, so that an upload isn't the first to hear of it. Nothing leaves this machine.
 //   node app/ci/check-release.mjs ios <…/Products/Applications/App.app>
 //   node app/ci/check-release.mjs android <app.apk> <app.aab> <mapping.txt> <build-tools folder>
-// Says what each build is and how big, and ends with 1 if something is wrong. KANBO_BUILD: the number it was built with. Tests: upload.test.ts.
+// Says what each build is and how big, and ends with 1 if something is wrong. KANBO_BUILD: the number it was built with;
+// KANBO_DEMO: its pages are the demo on purpose. Tests: upload.test.ts.
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -14,6 +15,8 @@ export const numbers = (text, build = process.env.KANBO_BUILD) => {
 };
 /** The pages for the tests ask a pretend service on the test machine. A build for a store must know nothing of it. */
 const PRETEND = "localhost:9977";
+/** …and where Kanbo's server is. Without that it's the demo, which the tests build on purpose (KANBO_DEMO). */
+const SERVER = /https:\/\/[a-z0-9]{20}\.supabase\.co/, DEMO = "its pages know no server: this is the demo, where nobody can sign in";
 
 /* ---------------- Apple's privacy files ---------------- */
 
@@ -25,15 +28,20 @@ export const REASONS = {
   DiskSpace: { codes: ["85F4.1", "E174.1", "7D9E.1", "B728.1"], swift: /\b(volumeAvailableCapacity\w*|volumeTotalCapacity\w*|systemFreeSize|systemSize|f?statv?fs)\b/ },
   ActiveKeyboards: { codes: ["3EC4.1", "54BD.1"], swift: /\bactiveInputModes\b/ },
 };
+/** Plug-ins that ask for one of these and say no reason of their own: they're built into the app, so its own file has to. (The others were read: none does.) */
+export const PLUGINS = { FilesystemPlugin: ["FileTimestamp"] };
 const KINDS = new Set(("Name EmailAddress PhoneNumber PhysicalAddress OtherUserContactInfo Health Fitness PaymentInfo CreditInfo OtherFinancialInfo PreciseLocation CoarseLocation SensitiveInfo Contacts " +
   "EmailsOrTextMessages PhotosorVideos AudioData GameplayContent CustomerSupport OtherUserContent BrowsingHistory SearchHistory UserID DeviceID PurchaseHistory ProductInteraction AdvertisingData OtherUsageData " +
   "CrashData PerformanceData OtherDiagnosticData EnvironmentScanning Hands Head OtherDataTypes").split(" "));
 const PURPOSES = new Set("ThirdPartyAdvertising DeveloperAdvertising Analytics ProductPersonalization AppFunctionality Other".split(" "));
 const KEYS = { NSPrivacyTracking: "boolean", NSPrivacyTrackingDomains: "list", NSPrivacyAccessedAPITypes: "list", NSPrivacyCollectedDataTypes: "list" };
 
-/** What Apple would refuse in one of them (its technote TN3181). An empty list is one of those things: then it has to be left out. */
-export function privacyTrouble(file) {
+const reasonsIn = (file) => (file?.NSPrivacyAccessedAPITypes ?? []).map((a) => String(a.NSPrivacyAccessedAPIType).replace("NSPrivacyAccessedAPICategory", ""));
+/** What Apple would refuse in one of them (its technote TN3181). An empty list is one of those things: then it has to be left out. `theirs`: a library's,
+ *  which nobody here can put right, and Capacitor's two have had empty lists since 2024: those are passed over, so that something new stands out. */
+export function privacyTrouble(file, theirs = false) {
   const no = [];
+  if (theirs) file = Object.fromEntries(Object.entries(file).filter(([k, v]) => KEYS[k] !== "list" || !Array.isArray(v) || v.length));
   for (const [k, v] of Object.entries(file)) {
     if (!KEYS[k]) no.push(`${k} isn't a key Apple knows`);
     else if (KEYS[k] === "list" ? !Array.isArray(v) || !v.length : typeof v !== KEYS[k]) no.push(`${k} is empty, or not what Apple expects there`);
@@ -54,8 +62,8 @@ export function privacyTrouble(file) {
 
 const IPHONE = "uk.co.kanbo.app", PROGRAMS = { "": IPHONE, "PlugIns/Share.appex": `${IPHONE}.share`, "PlugIns/Widgets.appex": `${IPHONE}.widgets` };
 
-/** `app`: [{ at, info, privacy, files }] for the app ("") and what's in PlugIns; `code`: [{ at, arch, platform }] for every program and library in it; `pretend`: pages that know the test machine. */
-export function iosTrouble({ app, code, icons = true, others = [], pretend = [], pages = true }, want) {
+/** `app`: [{ at, info, privacy, files }] for the app ("") and what's in PlugIns; `code`: [{ at, arch, platform }] for every program and library in it; `pretend`: pages that know the test machine; `plugins`: the classes Capacitor starts; `server`: its pages know where Kanbo is. */
+export function iosTrouble({ app, code, icons = true, others = [], pretend = [], pages = true, plugins = [], server = true }, want) {
   const no = [], names = app.map((a) => a.at).sort();
   if (names.join() !== Object.keys(PROGRAMS).sort().join()) no.push(`the programs in it are ${names.map((n) => n || "the app").join(", ")}`);
   for (const { at, info, privacy, files } of app) {
@@ -78,8 +86,11 @@ export function iosTrouble({ app, code, icons = true, others = [], pretend = [],
   // (an iPad has to be able to turn all four ways, or say that it fills the screen)
   if (info.UIDeviceFamily?.includes(2) && !info.UIRequiresFullScreen && (info["UISupportedInterfaceOrientations~ipad"] ?? info.UISupportedInterfaceOrientations ?? []).length < 4) no.push("it's for the iPad too, and doesn't turn all four ways there");
   for (const c of code) if (c.arch.trim() !== "arm64" || !/^IOS$/i.test(c.platform)) no.push(`${c.at} is for ${c.arch.trim()}, ${c.platform || "nobody knows what"}: a simulator's part, or an old one`);
-  for (const o of others) privacyTrouble(o.privacy).forEach((t) => no.push(`${o.at}: ${t}`));
+  for (const o of others) privacyTrouble(o.privacy, true).forEach((t) => no.push(`${o.at}: ${t}`));
+  const said = reasonsIn(app.find((a) => !a.at)?.privacy);
+  for (const p of plugins) for (const kind of PLUGINS[p] ?? []) if (!said.includes(kind)) no.push(`the app: ${p} asks for ${kind}, and PrivacyInfo.xcprivacy gives no reason for it`);
   if (!pages) no.push("Kanbo's pages aren't in it");
+  if (pages && !server) no.push(DEMO);
   if (pretend.length) no.push(`its pages know the test machine: ${pretend.join(", ")}`);
   return no;
 }
@@ -96,8 +107,10 @@ function readIos(root) {
   const code = all.filter(isCode).map((at) => ({ at: cut(at), arch: run("lipo", "-archs", at).toString(), platform: /platform (\S+)/.exec(run("vtool", "-show-build", at).toString())?.[1] ?? "" }));
   const others = all.filter((f) => basename(f) === "PrivacyInfo.xcprivacy" && !own.has(cut(f))).map((f) => ({ at: cut(f), privacy: plist(f) }));
   const pages = all.filter((f) => cut(f).startsWith("public/"));
+  const config = join(root, "capacitor.config.json"), words = pages.filter((f) => /\.(html|js)$/.test(f)).map((f) => [cut(f), readFileSync(f, "utf8")]);
   const car = join(root, "Assets.car"), icons = existsSync(car) && /"Name" : "AppIcon"/.test(run("assetutil", "--info", car).toString());
-  return { app, code, others, icons, pages: existsSync(join(root, "public/index.html")), pretend: pages.filter((f) => /\.(html|js)$/.test(f) && readFileSync(f, "utf8").includes(PRETEND)).map(cut),
+  return { app, code, others, icons, pages: existsSync(join(root, "public/index.html")), pretend: words.filter(([, text]) => text.includes(PRETEND)).map(([at]) => at), server: words.some(([, text]) => SERVER.test(text)),
+    plugins: existsSync(config) ? JSON.parse(readFileSync(config, "utf8")).packageClassList ?? [] : [],
     bytes: all.reduce((n, f) => n + statSync(f).size, 0), web: pages.reduce((n, f) => n + statSync(f).size, 0) };
 }
 
@@ -115,8 +128,8 @@ export const renamed = (mapping, names) => names.filter((n) => { const m = mappi
 /** Nothing of ours asks for these, and each would have to be explained to Google. */
 const NEVER = /(AD_ID|LOCATION|CONTACTS|CALL_LOG|CALL_PHONE|PHONE_STATE|SMS|RECORD_AUDIO|CAMERA|READ_MEDIA_\w+|EXTERNAL_STORAGE|QUERY_ALL_PACKAGES|EXACT_ALARM|SYSTEM_ALERT_WINDOW|REQUEST_INSTALL_PACKAGES|BLUETOOTH\w*)$/;
 
-/** `badging` and `tree`: what aapt2 says of the app; `files` and `bundle`: what's in the two; `mapping`: R8's list; `plugins`: Capacitor's list of plug-ins; `libs`: [{ at, page }]. */
-export function androidTrouble({ badging, tree, files, bundle, mapping, plugins, libs = [], pretend = [] }, want) {
+/** `badging` and `tree`: what aapt2 says of the app; `files` and `bundle`: what's in the two; `mapping`: R8's list; `plugins`: Capacitor's list of plug-ins; `libs`: [{ at, page }]; `server`: as above. */
+export function androidTrouble({ badging, tree, files, bundle, mapping, plugins, libs = [], pretend = [], server = true }, want) {
   const no = [], one = (re) => re.exec(badging)?.[1];
   if (one(/package: name='([^']+)'/) !== IPHONE) no.push(`it's called ${one(/package: name='([^']+)'/)}`);
   if (one(/versionName='([^']*)'/) !== want.version || one(/versionCode='(\d+)'/) !== String(want.build)) no.push(`version ${one(/versionName='([^']*)'/)} (${one(/versionCode='(\d+)'/)}), not ${want.version} (${want.build})`);
@@ -133,30 +146,34 @@ export function androidTrouble({ badging, tree, files, bundle, mapping, plugins,
   for (const n of renamed(mapping, [...plugins, ...["KanboPlugin", "MainActivity", "Capture", "AddTile", "TodayWidget", "Messages", "Press", "Press$Send", "Press$Again"].map((c) => `${IPHONE}.${c}`)])) no.push(`${n} is called by name and has lost it`);
   for (const l of libs) if (l.page < 16384) no.push(`${l.at} isn't ready for phones with pages of 16 KB (it has ${l.page})`);
   if (pretend.length) no.push(`its pages know the test machine: ${pretend.join(", ")}`);
+  if (files.includes(needs[0]) && !server) no.push(DEMO);
   return no;
 }
 function readAndroid(apk, aab, map, tools) {
   const list = (z) => run("unzip", "-Z1", z).toString().trim().split("\n"), out = (f) => run("unzip", "-p", apk, f.replace(/[[\]*?]/g, "\\$&")), files = list(apk);
+  const words = files.filter((f) => /^assets\/public\/.*\.(js|html)$/.test(f)).map((f) => [f, out(f).toString()]);
   return { badging: run(join(tools, "aapt2"), "dump", "badging", apk).toString(), tree: run(join(tools, "aapt2"), "dump", "xmltree", "--file", "AndroidManifest.xml", apk).toString(),
     files, bundle: list(aab), mapping: readFileSync(map, "utf8"), plugins: JSON.parse(out("assets/capacitor.plugins.json").toString()).map((p) => p.classpath),
     libs: files.filter((f) => /^lib\/(arm64-v8a|x86_64)\/.*\.so$/.test(f)).map((at) => ({ at, page: pagesOf(out(at)) })),
-    pretend: files.filter((f) => /^assets\/public\/.*\.(js|html)$/.test(f) && out(f).includes(PRETEND)) };
+    pretend: words.filter(([, text]) => text.includes(PRETEND)).map(([at]) => at), server: words.some(([, text]) => SERVER.test(text)) };
 }
 
 /* ---------------- */
 
 const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
+/** The demo, and it's meant to be: said, and no more. */
+const meant = (it) => { if (!it.server && process.env.KANBO_DEMO) { it.server = true; console.log("its pages are the demo, as this test wants it: not one to upload"); } return it; };
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [kind, ...at] = process.argv.slice(2), want = numbers(readFileSync(new URL("../version.xcconfig", import.meta.url), "utf8"));
   let no;
   if (kind === "ios") {
-    const it = readIos(at[0].replace(/\/$/, "")); no = iosTrouble(it, want);
+    const it = meant(readIos(at[0].replace(/\/$/, ""))); no = iosTrouble(it, want);
     for (const a of it.app) console.log(`${a.at || "App"}: ${a.info.CFBundleIdentifier} ${a.info.CFBundleShortVersionString} (${a.info.CFBundleVersion}), iOS ${a.info.MinimumOSVersion} and later, for ${a.info.UIDeviceFamily}, made with Xcode ${a.info.DTXcode} and ${a.info.DTSDKName}`);
     console.log(`programs and libraries: ${it.code.map((c) => `${c.at} (${c.arch.trim()}, ${c.platform})`).join(", ")}`);
     console.log(`privacy files that others bring: ${it.others.map((o) => o.at).join(", ") || "none"}`);
     console.log(`size: ${mb(it.bytes)} as it lies on the phone, ${mb(it.web)} of it Kanbo's pages`);
   } else {
-    const it = readAndroid(...at); no = androidTrouble(it, want);
+    const it = meant(readAndroid(...at)); no = androidTrouble(it, want);
     console.log(it.badging.split("\n").filter((l) => /^(package|(minS|s)dkVersion|targetSdk|uses-permission|native-code)/.test(l)).join("\n"));
     console.log(`libraries: ${it.libs.map((l) => `${l.at} (${l.page})`).join(", ") || "none"}`);
     console.log(`size: the app ${mb(statSync(at[0]).size)}, the bundle for Google ${mb(statSync(at[1]).size)}`);

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- What Kanbo collects, its pages included, and why it uses what Apple wants a reason for: one setting of its own (CA92.1). The same answers as in App Store Connect. app/ci/upload.test.ts compares it with the code. -->
+<!-- What Kanbo collects, its pages included, and why it uses what Apple wants a reason for: one setting of its own (CA92.1), and the dates of its own files (C617.1: Capacitor's Filesystem, built into it, reads them and has no such file). The same answers as in App Store Connect. app/ci/upload.test.ts compares it with the code. -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -13,6 +13,14 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
 			</array>
 		</dict>
 	</array>
