@@ -21,6 +21,7 @@ import { useBackCloses } from "./lib/backCloses";
 import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
 import { isNative, keysForField, leaveFor } from "./lib/native";
 import { onIcon } from "./lib/phoneNotices";
+import { tellPlaces } from "./lib/places";
 import type { ImportRow } from "./components/ImportTasksModal";
 import { TAG_COLORS, resolveTagId } from "./lib/tags";
 import { TodayView } from "./components/views/TodayView";
@@ -1237,6 +1238,9 @@ export default function App() {
     if (skipWsPersistRef.current) { skipWsPersistRef.current = false; return; }
     try { localStorage.setItem(lastWorkspaceKey(currentUserId), workspace ?? "personal"); } catch { /* private mode */ }
   }, [workspace, currentUserId, tasks === null]);
+
+  // in the phone app: its own window for a new task offers these projects, this workspace's first
+  useEffect(() => { if (tasks !== null && bootedRef.current) tellPlaces(workspace, projects); }, [workspace, projects, tasks === null]);
 
   /** The task they asked for isn't on this device, and nothing answers: said once. (It opens when the answer comes.) */
   const sayTaskWaits = () => {

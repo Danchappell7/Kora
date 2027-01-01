@@ -7,7 +7,10 @@
 //
 //   GET    /today?timezone=&place=       today and tomorrow, and how much is unread
 //                                        (place: all · personal · a workspace's id)
+//   GET    /places?first=                where a new task can go: ids and names (devicePlaces.ts)
 //   POST   /task                         { text? · title?, note?, link?, date?, projectId?, timezone?, at? }
+//                                        a day or a project that was chosen wins over the words;
+//                                        `instead` says where it went when that project can't take it
 //   POST   /task/<id>/done               finished: 409 while it waits for another task
 //   POST   /task/<id>/reopen             { was? }   the tick was a slip
 //   POST   /task/<id>/move               { date }   its time of day stays
@@ -27,6 +30,7 @@
 import type { Route } from "./api/router.ts";
 import type { ApiPrincipal, Tx, UserDb } from "./api/types.ts";
 import { API_LIMITS, isUuid } from "./api/validate.ts";
+import { PLACE_ROUTE, PLACES_ROUTE, type Place } from "./devicePlaces.ts";
 import { MCP_ROUTES, toolEnv } from "./mcp/handler.ts";
 import { rateHit } from "./mcp/oauth.ts";
 import { label, pathId, readSentence, ToolFault, zoneOf, type ApiAnswer, type ToolEnv } from "./mcp/tools.ts";
@@ -61,7 +65,8 @@ const only = (...want: [string, string][]): Route[] => want.map(([method, path])
 });
 const OPEN = {
   today: only(["GET", "/my-day"], ["GET", "/tasks"], ["GET", "/projects"]),
-  add: only(["POST", "/tasks"], ["GET", "/projects"], ["GET", "/projects/:id"], ["GET", "/members"], ["GET", "/me/timezone"]),
+  places: [PLACES_ROUTE],
+  add: [PLACE_ROUTE, ...only(["POST", "/tasks"], ["GET", "/projects"], ["GET", "/projects/:id"], ["GET", "/members"], ["GET", "/me/timezone"])],
   done: only(["GET", "/tasks/:id/blockers"], ["POST", "/tasks/:id/complete"]),
   change: only(["PATCH", "/tasks/:id"]),
   again: only(["GET", "/tasks/:id"]),
@@ -124,36 +129,69 @@ async function today(env: ToolEnv, d: DeviceDeps, q: URLSearchParams): Promise<u
 
 interface Made { id: string; title: string; status: string; dueDate: string | null; dueTime: string | null; assigneeId: string | null; projectId: string | null; workspaceId: string | null; url: string | null }
 
+/** Why it isn't where they chose, and where it is. Said once, by the phone: in two lines, so a long name is cut. */
+const instead = (p: Place, now: string | null) => {
+  const called = (name: string) => { const all = [...name]; return `“${all.length > 40 ? `${all.slice(0, 39).join("").trim()}…` : name}”`; };
+  const why = !p.name ? "That project isn't there any more" : p.state === "archived" ? `${called(p.name)} is archived` : `You can't add tasks to ${called(p.name)}`;
+  return `${why}, so the task is in ${now ? called(now) : "Personal"}.`;
+};
+
 async function add(env: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, key: string): Promise<unknown> {
   const words = text(b.text, 2000), title = text(b.title, API_LIMITS.title);
   if (!words && !title) throw new No(422, "empty", "Write what needs doing first.");
+  // the project they chose, perhaps days ago and without a connection: a task is never lost because it has gone or is closed to them by now
+  const wanted = isUuid(String(b.projectId ?? "")) ? String(b.projectId).toLowerCase() : null;
+  const chosen = wanted ? { id: wanted, ...got<Place>(await env.api("GET", `/places/${wanted}`)) } : null;
   // "tomorrow", typed on Friday night and sent on Saturday, is Saturday
   const typed = Date.parse(String(b.at ?? "")), now = (d.now?.() ?? new Date()).getTime();
   const then: ToolEnv = typed <= now && typed > now - 7 * 86_400_000 ? { ...env, now: () => new Date(typed) } : env;
-  const read = words ? await readSentence(words, isTimeZone(b.timezone) ? b.timezone : await zoneOf(env), undefined, then) : { fields: {} as Record<string, unknown>, read: [] as string[], notes: [] as string[] };
-  const fields: Record<string, unknown> = { ...read.fields, ...(title ? { title } : {}) };
-  if (!fields.title) throw new No(422, "empty", "Kanbo read all of that as a date. Add what needs doing.");
-  const note = text(b.note, API_LIMITS.description), link = text(b.link, 2000);
-  const more = [note, /^https?:\/\//i.test(link) && !note.includes(link) && !words.includes(link) ? link : ""].filter(Boolean).join("\n\n").slice(0, API_LIMITS.description);
-  if (more) fields.description = more;
-  if (!fields.dueDate && day(b.date)) fields.dueDate = day(b.date);
-  if (!fields.projectId && isUuid(String(b.projectId ?? ""))) fields.projectId = b.projectId;
-  // whose it is when the words name nobody: the project's owner's, or their own, as in Kanbo
-  if (!fields.assigneeId) {
-    const p = fields.projectId && isUuid(String(fields.projectId)) ? await env.api("GET", `/projects/${pathId(fields.projectId)}`) : null;
-    fields.assigneeId = (p && p.status < 400 && (p.body as { ownerId?: string | null }).ownerId) || "me";
+  const zone = words ? isTimeZone(b.timezone) ? b.timezone : await zoneOf(env) : "";
+  /** What's to be written, in that project or without it. */
+  const plan = async (into: typeof chosen) => {
+    const read = words ? await readSentence(words, zone, into?.id, then) : { fields: {} as Record<string, unknown>, read: [] as string[], notes: [] as string[] };
+    const fields: Record<string, unknown> = { ...read.fields, ...(title ? { title } : {}) }; let said = read.read;
+    if (!fields.title) throw new No(422, "empty", "Kanbo read all of that as a date. Add what needs doing.");
+    const note = text(b.note, API_LIMITS.description), link = text(b.link, 2000);
+    const more = [note, /^https?:\/\//i.test(link) && !note.includes(link) && !words.includes(link) ? link : ""].filter(Boolean).join("\n\n").slice(0, API_LIMITS.description);
+    if (more) fields.description = more;
+    // what was chosen wins over what was typed ("fri 3pm" with Tomorrow chosen: tomorrow, at 3)
+    const date = day(b.date);
+    if (date) { fields.dueDate = date; if (String(fields.startDate ?? "") > date) delete fields.startDate; said = said.filter((w) => !/” read as due /.test(w)); }
+    if (into) { fields.projectId = into.id; said = said.filter((w) => !/” read as project /.test(w)); }
+    // whose it is when the words name nobody: the project's owner's, or their own, as in Kanbo
+    if (!fields.assigneeId) {
+      const p = !into && fields.projectId && isUuid(String(fields.projectId)) ? await env.api("GET", `/projects/${pathId(fields.projectId)}`) : null;
+      fields.assigneeId = into?.owner || (p && p.status < 400 && (p.body as { ownerId?: string | null }).ownerId) || "me";
+    }
+    return { fields, said, notes: read.notes };
+  };
+  const post = (fields: Record<string, unknown>, k: string) => env.api("POST", "/tasks", { body: fields, idempotencyKey: k });
+  const errorOf = (a: ApiAnswer) => (a.body as { error?: { code?: string; details?: { idempotency?: string; fields?: Record<string, unknown> } } } | null)?.error;
+  /** It was sent before, and by now the words mean something else (another owner, another day). */
+  const before = (a: ApiAnswer) => { const e = errorOf(a); return e?.code === "idempotency_mismatch" || e?.details?.idempotency === "applied"; };
+  // (a refusal keeps its key, so a second try has one of its own: both are looked at when it's sent again)
+  const other = `${key.slice(0, 198)}:p`;
+  const kept = () => d.service.query<{ body: unknown; status: number | null }>("select response -> 'body' as body, status from public.api_idempotency where key_id = $1::uuid and idem_key = any($2::text[])", [env.principal.keyId, [key, other]]);
+  let into = chosen?.state === "open" ? chosen : null, at = await plan(into), answer = await post(at.fields, key);
+  // the project closed between the look and the writing, now or the first time this was sent: without it, then
+  const shut = !!into && (answer.status === 403 || (answer.status === 422 && !!errorOf(answer)?.details?.fields?.projectId));
+  if (chosen && (shut || (before(answer) && (await kept()).every((r) => Number(r.status) >= 400)))) {
+    if (shut) { const now = got<Place>(await env.api("GET", `/places/${chosen.id}`)); Object.assign(chosen, now.state === "open" ? { state: "closed" } : now); }
+    into = null; at = await plan(null); answer = await post(at.fields, other);
   }
-  const answer = await env.api("POST", "/tasks", { body: fields, idempotencyKey: key });
-  // sent again because its answer was lost, and by now the words mean something else (another owner, another day): it's in all the same
-  const e = (answer.body as { error?: { code?: string; details?: { idempotency?: string } } } | null)?.error;
-  if (e?.code === "idempotency_mismatch" || e?.details?.idempotency === "applied") {
-    const [kept] = await d.service.query<{ body: unknown }>("select response -> 'body' as body from public.api_idempotency where key_id = $1::uuid and idem_key = $2 and status < 300", [env.principal.keyId, key]);
-    const was = (typeof kept?.body === "string" ? JSON.parse(kept.body) : kept?.body) as Made | null | undefined;
-    return { id: was?.id ?? null, title: was?.title ?? fields.title, date: was?.dueDate ?? null, time: was?.dueTime ?? null, path: was?.id ? `/?task=${was.id}` : "/today", said: [], notes: [] };
+  // sent again because its answer was lost: it's in all the same
+  if (before(answer)) {
+    const body = (await kept()).find((r) => r.status !== null && Number(r.status) < 300)?.body, was = (typeof body === "string" ? JSON.parse(body) : body) as Made | null | undefined;
+    return { id: was?.id ?? null, title: was?.title ?? at.fields.title, date: was?.dueDate ?? null, time: was?.dueTime ?? null, path: was?.id ? `/?task=${was.id}` : "/today", said: [], notes: [] };
   }
   const made = got<Made>(answer, true);
   if (made.assigneeId && made.assigneeId !== env.principal.userId) d.tell(env.principal.userId, "assigned", made.id);
-  return { id: made.id, title: made.title, date: made.dueDate, time: made.dueTime, path: `/?task=${made.id}`, said: read.read, notes: read.notes };
+  let elsewhere = "";
+  if (chosen && !into) {
+    const p = made.projectId && isUuid(made.projectId) ? got<Place>(await env.api("GET", `/places/${made.projectId}`)) : null;
+    elsewhere = instead(chosen, p?.name ?? null);
+  }
+  return { id: made.id, title: made.title, date: made.dueDate, time: made.dueTime, path: `/?task=${made.id}`, said: at.said, notes: at.notes, ...(elsewhere ? { instead: elsewhere } : {}) };
 }
 
 const short = (t: Made) => ({ id: t.id, title: label(t.title), date: t.dueDate, time: t.dueTime });
@@ -178,6 +216,7 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
 
     if (req.method === "GET") {
       if (path === "/today") return say(200, await today(env(OPEN.today), d, url.searchParams));
+      if (path === "/places") return say(200, { v: 1, ...got<{ projects: unknown[] }>(await env(OPEN.places).api("GET", "/places", { query: { first: (url.searchParams.get("first") ?? "").slice(0, 40) } })) });
       throw new No(404, "not_found", "There's nothing here.");
     }
     if (req.method !== "POST") return say(405, { error: "method", message: "Use GET, POST or DELETE." }, { Allow: "GET, POST, DELETE" });

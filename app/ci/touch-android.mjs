@@ -232,6 +232,17 @@ if (signin) {
   for (const [wanted, pages] of [[true, [`/?task=${some}`, `/?claim=${"I".repeat(43)}`, `/p/${some}`, "/inbox", "/crm", `/crm/o/people/${some}?ws=${some}`]],
     [false, ["/", "/?code=x", `/?token_hash=x&type=invite&claim=${"I".repeat(43)}`, "/?calendar=finish&calendar_code=x", "/crm/campaigns?canva=finish", "/privacy", "/delete-account", "/admin", "/f/x"]]])
     say(`links that ${wanted ? "open Kanbo" : "stay in the browser"}  ->  ${pages.map((p) => { const now = opens(p); return `${now === null ? "NOT TOLD" : now === wanted ? "yes" : "NO"} ${p.slice(0, 34)}`; }).join("  |  ")}`);
+  // the day and the project, chosen in the window over another app (Places.java): what the service hears; then without a connection, and the project is
+  // archived before the task gets through (pretend.mjs): it's added all the same, and Kanbo says so once
+  await open(); await heading(/Today|My tasks|Rillbrook/); await nap(4000); sh("input", "keyevent", "3"); await nap(1200);
+  const choose = async (what, is, wanted) => { if (await press(`${what}: ${is}`, named)) { photo(`in-28-${what.toLowerCase()}`); await press(wanted); } };
+  share("Shop lamps", "https://lamps.example/brass"); await nap(3500); say(`shared, to choose a day and a project  ->  ${window()}`); photo("in-28-window");
+  await choose("When", "No date", "Tomorrow"); say(`the keyboard stays: ${/mInputShown=true/.test(sh("dumpsys", "input_method"))}`); await choose("Where", "Personal", "Shop refit.*"); say(`chosen  ->  ${window()}`); photo("in-28-chosen");
+  await press("Add"); await nap(3500); say(`added  ->  asked: ${asked().split("  |  ").at(-1)}`);
+  sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); share("", "Ask about the lamps"); await nap(3500); await choose("When", "No date", "Next week"); await choose("Where", "Personal", "Shop refit.*"); await press("Add"); await nap(2500); photo("in-29-later");
+  sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked().split("  |  ").at(-1)}`);
+  const toast = async () => String(await ask(`[...document.querySelectorAll("[role=status],[role=alert]")].map((e) => e.innerText.replace(/\\s+/g, " ")).filter((t) => t.includes("archived")).join(" / ")`)) || "NOTHING SAID";
+  sh("am", "start", "-n", `${id}/.MainActivity`); await nap(3500); say(`Kanbo says  ->  ${await toast()}`); photo("in-29-said"); await open(); await heading(/Today|My tasks|Rillbrook/); await nap(2500); say(`opened once more  ->  ${await toast()}`);
   process.exit(0);
 }
 

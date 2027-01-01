@@ -179,6 +179,7 @@ public class Press extends BroadcastReceiver {
     static void forget(Context context) {
         WorkManager.getInstance(context).cancelAllWorkByTag(ALL);
         Brought.unhandAll(context);
+        Places.forget(context);
     }
 
     /** "In 1 Hour", when the phone does it itself. */
@@ -217,6 +218,7 @@ public class Press extends BroadcastReceiver {
             boolean reply = path.endsWith("/reply");
             if (status >= 200 && status < 300) {
                 if ("/task".equals(path)) Brought.answered(context, getInputData().getString("id"), added(answer.words)); // (its pictures wait for this)
+                if ("/task".equals(path)) Places.heard(context, me.optString("user"), getInputData().getString("title"), answer.words); // (it may not have gone where it was to)
                 if (reply) Notices.clear(context, tag);
                 TodayWidget.refresh(context);
                 return Result.success();

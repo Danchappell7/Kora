@@ -6,10 +6,15 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.Menu;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -18,6 +23,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -33,6 +39,7 @@ import java.util.TimeZone;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -53,6 +60,11 @@ public class Capture extends AppCompatActivity {
     /** Its pictures and files, once they've been copied; `bringing` until then. `kept`: they're to go on a task, and stay when this window goes. */
     private Taking taken;
     private boolean bringing, kept;
+    /** What was chosen under the notes: how many days from today, and a project's id ("": Personal, as always). */
+    private Button whenIs, whereIs;
+    private JSONArray places = new JSONArray();
+    private int when = Places.NEVER;
+    private String where = "";
 
     @Override
     protected void onCreate(Bundle before) {
@@ -73,13 +85,14 @@ public class Capture extends AppCompatActivity {
         add = findViewById(R.id.capture_add);
         all.setOnClickListener((press) -> {
             // (beside the window: closes it, unless something would be lost)
-            if (words.getText().toString().trim().equals(shared)) finish();
+            if (words.getText().toString().trim().equals(shared) && when == Places.NEVER && where.isEmpty()) finish();
         });
         findViewById(R.id.capture_cancel).setOnClickListener((press) -> finish());
         JSONObject me = Notices.me(this);
         if (me == null) {
             words.setVisibility(View.GONE);
             note.setVisibility(View.GONE);
+            findViewById(R.id.capture_choose).setVisibility(View.GONE);
             tell(getString(R.string.capture_sign_in));
             add.setText(R.string.capture_open);
             add.setOnClickListener((press) -> {
@@ -89,6 +102,7 @@ public class Capture extends AppCompatActivity {
             return;
         }
         if (Intent.ACTION_SEND.equals(getIntent().getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction())) take(getIntent());
+        choose(me.optString("user"));
         ripe();
         words.addTextChangedListener(new TextWatcher() {
             @Override
@@ -112,6 +126,54 @@ public class Capture extends AppCompatActivity {
         words.requestFocus();
         WindowCompat.getInsetsController(getWindow(), words).show(WindowInsetsCompat.Type.ime());
         add.setOnClickListener((press) -> add(me));
+    }
+
+    /** "When" and "Where", each a menu of the phone's own over the window: the keyboard stays where it is. Without a list from Kanbo it isn't asked where. */
+    private void choose(String user) {
+        whenIs = findViewById(R.id.capture_when);
+        whereIs = findViewById(R.id.capture_where);
+        places = Places.kept(this, user);
+        whereIs.setVisibility(places.length() == 0 ? View.GONE : View.VISIBLE);
+        chosen(whenIs, R.string.capture_when, getString(R.string.when_none));
+        chosen(whereIs, R.string.capture_where, getString(R.string.capture_personal));
+        whenIs.setOnClickListener((press) -> {
+            PopupMenu menu = new PopupMenu(this, whenIs);
+            for (int i = 0; i < Places.DAYS.length; i++) menu.getMenu().add(Menu.NONE, i, i, Places.CALLED[i]).setCheckable(true).setChecked(when == Places.DAYS[i]);
+            menu.getMenu().setGroupCheckable(Menu.NONE, true, true);
+            menu.setOnMenuItemClickListener((one) -> {
+                when = Places.DAYS[one.getItemId()];
+                chosen(whenIs, R.string.capture_when, one.getTitle());
+                return true;
+            });
+            menu.show();
+        });
+        whereIs.setOnClickListener((press) -> {
+            PopupMenu menu = new PopupMenu(this, whereIs);
+            menu.getMenu().add(Menu.NONE, 0, 0, R.string.capture_personal).setCheckable(true).setChecked(where.isEmpty());
+            for (int i = 0; i < places.length(); i++) {
+                JSONObject one = places.optJSONObject(i);
+                String team = one.optString("team");
+                menu.getMenu().add(Menu.NONE, i + 1, i + 1, team.isEmpty() ? one.optString("name") : getString(R.string.capture_place, one.optString("name"), team)).setCheckable(true).setChecked(where.equals(one.optString("id")));
+            }
+            menu.getMenu().setGroupCheckable(Menu.NONE, true, true);
+            menu.setOnMenuItemClickListener((item) -> {
+                JSONObject one = places.optJSONObject(item.getItemId() - 1);
+                where = one == null ? "" : one.optString("id");
+                chosen(whereIs, R.string.capture_where, one == null ? item.getTitle() : one.optString("name"));
+                return true;
+            });
+            menu.show();
+        });
+    }
+
+    /** Two lines: what it's about, small, and what was chosen. */
+    private void chosen(Button which, int about, CharSequence what) {
+        String called = getString(about);
+        SpannableString both = new SpannableString(called + "\n" + what);
+        both.setSpan(new RelativeSizeSpan(0.8f), 0, called.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        both.setSpan(new ForegroundColorSpan(getColor(R.color.sheet_quiet)), 0, called.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        which.setText(both);
+        which.setContentDescription(getString(R.string.capture_chosen, called, what));
     }
 
     /** There's something to add, and what came with it is here. */
@@ -223,12 +285,15 @@ public class Capture extends AppCompatActivity {
         if (said.isEmpty() || bringing) return;
         String body;
         try {
-            body = new JSONObject()
+            JSONObject all = new JSONObject()
                 .put(said.equals(shared) ? "title" : "text", said)
                 .put("note", note.getText().toString().trim())
                 .put("timezone", TimeZone.getDefault().getID())
-                .put("at", Instant.now().toString())
-                .toString();
+                .put("at", Instant.now().toString());
+            // (what wasn't chosen isn't said: then the words are read, and it's where it always was)
+            if (when != Places.NEVER) all.put("date", Places.day(when));
+            if (!where.isEmpty()) all.put("projectId", where);
+            body = all.toString();
         } catch (JSONException never) {
             return;
         }
@@ -261,7 +326,8 @@ public class Capture extends AppCompatActivity {
                     Toast.makeText(kanbo, R.string.capture_later, Toast.LENGTH_LONG).show();
                     finish();
                 } else if (answer.status >= 200 && answer.status < 300) {
-                    Toast.makeText(kanbo, getString(R.string.capture_added, added(answer.words, said)), Toast.LENGTH_LONG).show();
+                    // (when it isn't where it was to go, that's said instead: the phone gives these words two lines at most)
+                    Toast.makeText(kanbo, Notices.or(instead(answer.words), getString(R.string.capture_added, added(answer.words, said))), Toast.LENGTH_LONG).show();
                     TodayWidget.refresh(kanbo);
                     finish();
                 } else if (isFinishing() || isDestroyed()) {
@@ -291,6 +357,15 @@ public class Capture extends AppCompatActivity {
     private void tell(String no) {
         why.setText(no);
         why.setVisibility(View.VISIBLE);
+    }
+
+    /** "“Shop refit” is archived, so the task is in Personal." Nothing when it's where it was to go. */
+    private static String instead(String answer) {
+        try {
+            return new JSONObject(answer).optString("instead");
+        } catch (JSONException unread) {
+            return "";
+        }
     }
 
     /** "Call the printer, tomorrow at 10:00" */

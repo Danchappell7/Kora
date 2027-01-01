@@ -7,6 +7,7 @@
     <color name="offer">#F5F5F5</color>
     <!-- words in the "Add a task" window, which is always white -->
     <color name="sheet_ink">#232529</color>
+    <color name="sheet_quiet">#5C5E63</color>
     <!-- on the Home Screen it follows the phone, light or dark (values-night) -->
     <color name="widget_page">#FFFFFF</color>
     <color name="widget_ink">#232529</color>

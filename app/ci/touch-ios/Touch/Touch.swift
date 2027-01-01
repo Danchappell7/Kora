@@ -345,6 +345,45 @@ final class Touch: XCTestCase {
             photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
         } else { say("NO BUTTON FOR APPLE") }
         invitation()
+        whenAndWhere()
+    }
+    /// A page with words selected on it is shared, and its day and project are chosen in the window (Share.swift, Page.js). Then once more while nobody
+    /// answers, and the project is archived before it gets through (pretend.mjs): it's added all the same, and Kanbo says so once.
+    func whenAndWhere() {
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        func part(_ words: String) -> XCUIElement { safari.descendants(matching: .any).matching(NSPredicate(format: "label == %@", words)).firstMatch }
+        func share(again: Bool = false) -> Bool {
+            if again { safari.activate(); sleep(3) } else if let page = URL(string: "http://localhost:9977/lamps") { safari.open(page); sleep(6) }   // (while nobody answers, no page comes either: it's still open)
+            func button() -> XCUIElement? { [safari.buttons["ShareButton"].firstMatch, safari.buttons["Share"].firstMatch, part("Share")].first { $0.exists && $0.isHittable } }
+            if button() == nil { for more in ["MoreMenuButton", "More", "Page Menu"] { let it = safari.buttons[more].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(2); break } } }
+            guard let go = button() else { say("SAFARI HAS NO SHARE BUTTON  ->  \(labels(safari))"); return false }
+            go.tap(); sleep(4)
+            let ours = part("Kanbo")
+            for _ in 1...4 where !(ours.exists && ours.isHittable) { let row = safari.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "News", "AirDrop"])).firstMatch; if row.exists { row.swipeLeft() } else { safari.swipeLeft() }; sleep(1) }
+            guard ours.exists else { say("SHARING DOESN'T OFFER KANBO  ->  \(labels(safari))"); return false }
+            ours.tap(); return safari.buttons["Add"].firstMatch.waitForExistence(timeout: 15)
+        }
+        func choose(_ what: String, _ wanted: String, _ name: String) {
+            let row = safari.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", what)).firstMatch
+            for _ in 1...3 where !(row.exists && row.isHittable) { safari.swipeUp(); sleep(1) }
+            guard row.exists else { return say("THE WINDOW DOESN'T ASK: \(what)  ->  \(labels(safari))") }
+            row.tap(); sleep(2); photo(name)
+            let one = safari.buttons[wanted].firstMatch
+            if one.waitForExistence(timeout: 5) { one.tap(); sleep(1) } else { say("\(what.uppercased()) DOESN'T OFFER: \(wanted)  ->  \(labels(safari))") }
+        }
+        sleep(6); XCUIDevice.shared.press(.home); sleep(2)   // (Kanbo has just been opened: the phone knows her projects)
+        guard share() else { say("NO WINDOW TO CHOOSE IN"); return }
+        sleep(2); photo("in-28-window"); say("shared with words selected  ->  \(labels(safari))")
+        choose("When", "Tomorrow", "in-28-when"); say("the keyboard stays: \(safari.keyboards.firstMatch.exists)"); choose("Where", "Shop refit", "in-28-where"); photo("in-28-chosen")
+        safari.buttons["Add"].firstMatch.tap(); say("added  ->  \(heard("Shop lamps"))  |  asked: \(asked().components(separatedBy: "  |  ").last ?? "")"); sleep(4)
+        away(true)
+        if share(again: true) {
+            sleep(2); let words = safari.textFields.firstMatch.exists ? safari.textFields.firstMatch : safari.textViews.firstMatch
+            if words.exists { words.tap(); words.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Ask about the lamps") }
+            choose("Where", "Shop refit", "in-29-where"); safari.buttons["Add"].firstMatch.tap(); sleep(2); photo("in-29-later"); sleep(14)
+        }
+        away(false); sleep(2); app.activate(); say("an answer again  ->  \(heard("Ask about the lamps"))  |  Kanbo says it: \(app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'is archived, so'")).firstMatch.waitForExistence(timeout: 20))"); photo("in-29-said")
+        app.terminate(); open(); sleep(8); say("opened once more, and says it again: \(says("is archived, so"))")
     }
     /// An invitation that went to another address of hers, opened on this phone while nobody is signed in: she signs in with Google, is asked, and joins.
     func invitation() {
