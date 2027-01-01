@@ -1720,6 +1720,8 @@ export default function App() {
     if (takeFocusLink() || bootUrlRef.current?.focus) setFocusOpen(true);
   }, [tasks, early]);
 
+  /** Settings while it's open: how to leave it, with its question about what isn't saved. */
+  const leaveSettings = useRef<((then?: () => void) => void) | null>(null);
   // a push notification clicked while Kanbo is open routes here, in place: a task opens
   // like the ?task= deep link, anything else (Today) is a route
   const openPath = useCallback((path: string) => {
@@ -1731,14 +1733,18 @@ export default function App() {
     if (u.searchParams.get("new") === "1") { newTaskAsked.current = true; newTaskFromAddress(); return; } // over whatever is open
     // (these would cover what was asked for; words half written in the phone's New task are still there the next time)
     if (newTaskAsked.current) newTaskAsked.current = false;
-    setQuickAddOpen(false); setCmdOpen(false); closeSettings();
-    if (u.searchParams.get("focus") === "1") { setFocusOpen(true); return; } // (it covers the page, which stays where it was)
-    const tid = u.searchParams.get("task"), comment = u.searchParams.get("comment");
-    if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
-    const t = (tasksRef.current ?? []).find((x) => x.id === tid);
-    if (t) { setWorkspace(t.workspaceId ?? null); openTaskAt(tid, comment); }
-    else if (requestReloadRef.current || tasksRef.current === null) { askedTaskRef.current = { id: tid, comment, since: reloadSeqRef.current }; requestReloadRef.current?.(); } // (it may be new: ask first)
-    else toastInfoRef.current("That task doesn't exist any more, or you don't have access to it.");
+    setQuickAddOpen(false); setCmdOpen(false);
+    const on = () => {
+      if (u.searchParams.get("focus") === "1") { setFocusOpen(true); return; } // (it covers the page, which stays where it was)
+      const tid = u.searchParams.get("task"), comment = u.searchParams.get("comment");
+      if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
+      const t = (tasksRef.current ?? []).find((x) => x.id === tid);
+      if (t) { setWorkspace(t.workspaceId ?? null); openTaskAt(tid, comment); }
+      else if (requestReloadRef.current || tasksRef.current === null) { askedTaskRef.current = { id: tid, comment, since: reloadSeqRef.current }; requestReloadRef.current?.(); } // (it may be new: ask first)
+      else toastInfoRef.current("That task doesn't exist any more, or you don't have access to it.");
+    };
+    // (Settings asks first while something there isn't saved, and then it's on to what they pressed)
+    if (leaveSettings.current) leaveSettings.current(on); else on();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => listenForPushMessages(openPath), [openPath]);
@@ -4075,7 +4081,7 @@ export default function App() {
   /** Help › Take the tour (the TourHost mounts once a tour is wanted, and starts at step 1). */
   const startTourNow = useCallback(() => { setSidebarOpen(false); startTour({ from: "help" }); }, []);
   openNewTaskRef.current = () => openNewTask();
-  openCaptureRef.current = (byAddress) => { if (byAddress && isMobile) openQuickAdd(); else openCapture(); if (byAddress) keysForField(); };
+  openCaptureRef.current = (byAddress) => { if (byAddress && isMobile && isNative()) openQuickAdd(); else openCapture(); if (byAddress) keysForField(); };
   /** Import tasks: empty, or with text already in it (a paste too long for Quick capture). */
   const openImport = useCallback((text?: string) => {
     if (denyGuest([workspaceRef.current])) return;
@@ -5705,7 +5711,7 @@ export default function App() {
           <EmailConfirmCard token={emailConfirm} onDone={() => { forgetEmailConfirm(); setEmailConfirm(null); }} onOpenSettings={() => openSettings("email")} />
         </Suspense>
       )}
-      <Deferred when={settingsOpen}><SettingsModal open={settingsOpen} onClose={closeSettings}
+      <Deferred when={settingsOpen}><SettingsModal open={settingsOpen} onClose={closeSettings} leaveRef={leaveSettings}
         initial={{ firstName: profile?.firstName ?? "", lastName: profile?.lastName ?? "", pronouns: profile?.pronouns ?? "", avatarUrl: profile?.avatarUrl ?? null }}
         email={auth.user?.email ?? currentUser?.email ?? ""} color={currentUser?.color ?? SELF_COLOR}
         onUpload={uploadAvatar} onSave={saveProfile} onExport={exportData} onDeleteAccount={deleteAccount}
@@ -5714,7 +5720,7 @@ export default function App() {
         appearance={appearance} onChangeAppearance={setAppearance}
         theme={theme} onChangeTheme={pickTheme}
         section={settingsSection} onSection={setSettingsSection} isAdmin={canWorkspaceSettings} isGuest={activeReadOnly} noCrm={!crmPlaces}
-        renderReports={canWorkspaceSettings && safe.on && workspace ? () => <TeamReports workspaceId={workspace} workspaceName={activeWsName} onOpen={(path) => { closeSettings(); openPath(path); }} /> : undefined}
+        renderReports={canWorkspaceSettings && safe.on && workspace ? () => <TeamReports workspaceId={workspace} workspaceName={activeWsName} onOpen={openPath} /> : undefined}
         renderWorkspace={canWorkspaceSettings ? () => (
           <>
             {/* 0053: the day project updates are due here (before the workspace's own details, which end with Close workspace) */}

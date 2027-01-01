@@ -625,6 +625,44 @@ describe("App (demo mode)", () => {
     }
   });
 
+  it("a notification clicked while Settings has something unsaved asks first, and then goes on to its task; with nothing unsaved it goes at once", async () => {
+    const worker = new EventTarget();
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: worker });
+    try {
+      at("/tasks");
+      await boot();
+      const click = (url: string) => act(async () => { worker.dispatchEvent(new MessageEvent("message", { data: { type: "kanbo:navigate", url }, ports: [] })); });
+      const settings = async () => { key(",", { metaKey: true }); const box = await screen.findByRole("dialog", { name: /settings/i }); fireEvent.click(within(box).getByRole("tab", { name: /^Profile/ })); return box; };
+      const task = () => screen.queryByRole("dialog", { name: `Task: ${DECK}` });
+      let box = await settings();
+      fireEvent.change(within(box).getByLabelText(/Pronouns/), { target: { value: "she/her" } });
+      await click("/?task=t-1");
+      expect(within(box).getByRole("button", { name: "Keep editing" })).toBeInTheDocument(); expect(task()).toBeNull();
+      fireEvent.click(within(box).getByRole("button", { name: "Keep editing" }));
+      expect(within(box).getByLabelText(/Pronouns/)).toHaveValue("she/her");
+      await click("/?task=t-1");
+      fireEvent.click(within(box).getByRole("button", { name: "Discard" }));
+      await waitFor(() => expect(task()).toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: /settings/i })).toBeNull());
+      await click("/today");
+      await waitFor(() => expect(task()).toBeNull());
+      box = await settings();
+      await click("/?task=t-1");
+      await waitFor(() => expect(task()).toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: /settings/i })).toBeNull());
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+    }
+  });
+
+  it("in a browser as narrow as a phone, that shortcut is Quick capture too: a pasted list stays a list", async () => {
+    const page = screenOf(390); track({ mockRestore: page.back });
+    at("/today?new=1");
+    renderApp();
+    expect(await screen.findByRole("dialog", { name: "Quick capture" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /Quick add/ })).toBeNull();
+  });
+
   it("the installed app's New task shortcut (/today?new=1) opens quick capture and takes ?new off the address", async () => {
     at("/today?new=1");
     await boot();

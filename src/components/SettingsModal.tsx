@@ -177,11 +177,13 @@ const listNames = (names: readonly string[]): string => {
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
 
-export function SettingsModal({ open, onClose, initial, email, color, onUpload, onSave, onExport, onDeleteAccount, notifyPrefs = {}, onSaveNotifyPrefs, appearance, onChangeAppearance, theme, onChangeTheme,
+export function SettingsModal({ open, onClose, leaveRef, initial, email, color, onUpload, onSave, onExport, onDeleteAccount, notifyPrefs = {}, onSaveNotifyPrefs, appearance, onChangeAppearance, theme, onChangeTheme,
   section, onSection, renderWorkspace, renderReports, tagsPanel, calendar, slack, notion, developers, billing, onImport, isAdmin, isGuest, onGoPeople, onSignOut,
   onNotifyPrefsStored, momentum, ownedWithAccess, emailInKanbo, noCrm }: {
   open: boolean;
   onClose: () => void;
+  /** how the page leaves it for something they pressed elsewhere (a notification): with the question, when something isn't saved */
+  leaveRef?: React.MutableRefObject<((then?: () => void) => void) | null>;
   initial: ProfileDraft;
   email: string;
   color: string;
@@ -378,7 +380,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   // X, Escape, the scrim, Import tasks… and Members & roles all close through
   // here: unsaved profile edits are never thrown away without asking
   const requestClose = (then?: () => void) => {
-    if (askLeave) { askSaveRef.current?.focus(); return; }   // already asking
+    if (askLeave) { if (then) setAskLeave({ then }); askSaveRef.current?.focus(); return; }   // already asking: on to what was pressed last
     if (dirty && !saving) {
       const from = document.activeElement;
       askFrom.current = from instanceof HTMLElement && from !== document.body ? from : null;
@@ -397,6 +399,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   };
   // Escape backs out of the question (not while it's saving); otherwise it asks to close
   const trapRef = useFocusTrap<HTMLDivElement>(open, () => { if (!askLeave) requestClose(); else if (!saving) keepEditing(); });
+  useEffect(() => { if (!leaveRef) return; leaveRef.current = open ? requestClose : null; return () => { leaveRef.current = null; }; });
 
   useEffect(() => {
     if (open) {
