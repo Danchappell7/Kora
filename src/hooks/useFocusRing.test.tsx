@@ -1,7 +1,7 @@
 /* The end of a focus block in the phone app: said by the page or by the phone, never by both, and counted once. */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { __resetPhoneForTests, leavePhone, phonePush, RING } from "../lib/phoneNotices";
+import { __resetPhoneForTests, keepPhone, leavePhone, PHONE_KEPT, phonePush, RING } from "../lib/phoneNotices";
 import { __resetRingForTests, type RingStep } from "../lib/ring";
 import { useFocusRing } from "./useFocusRing";
 import { BREAK_MIN, focusKeys, useFocusTimer, WORK_DEFAULT } from "./useFocusTimer";
@@ -31,6 +31,8 @@ beforeEach(() => {
     calls.push([p, m, o]);
     if (p === "Ring") { if (old) throw new Error("not implemented"); steps = m === "set" ? o.steps as RingStep[] : null; return { on: true, said }; }
     if (m === "notices") { if (o.ask) allowed = "on"; return { state: allowed }; }
+    if (m === "keep") { kept[o.key as string] = o.value as string; return {}; }
+    if (m === "forget") { delete kept[o.key as string]; return {}; }
     if (m === "kept") return o.key as string in kept ? { value: kept[o.key as string] } : {};
     return {};
   } };
@@ -58,7 +60,29 @@ describe("the phone is told when a block ends", () => {
     person({ details: false }); h.rerender({ open: false, title: TASK }); await settle();
     expect(steps).toEqual([{ at: T0 + 25 * MIN, title: "Focus time is over", body: "", live: "Focus" }]);
   });
-  it("signing out takes it back", async () => { await started(); expect(steps).not.toBeNull(); await act(async () => { await leavePhone(); }); expect(steps).toBeNull(); });
+  it("names or notices switched in Settings: told again as soon as that's kept, with Settings still open, and also when they left in the same breath", async () => {
+    await started(); const keep = async (o: Record<string, unknown>) => { person(o); act(() => { window.dispatchEvent(new Event(PHONE_KEPT)); }); await settle(); }, bare = [{ at: T0 + 25 * MIN, title: "Focus time is over", body: "", live: "Focus" }];
+    await keep({ details: false }); look("hidden"); expect(steps).toEqual(bare); look("visible"); await settle();
+    await keep({ on: false }); expect(steps).toBeNull(); await keep({}); expect(steps?.[0].body).toBe(TASK);
+    look("hidden"); await keep({ details: false }); expect(steps).toEqual(bare);
+    // (but one whose time has come is the phone's to say, however late it is)
+    asleep(26 * MIN); const before = ring("set").length + ring("clear").length; await keep({}); expect(ring("set").length + ring("clear").length).toBe(before);
+  });
+  it("signing out takes it back, and it stays away while the page is still there; the next one to sign in has theirs", async () => {
+    person({ on: false }); localStorage.setItem(RING + ADA, "on"); const h = await started(); expect(steps).not.toBeNull(); const sets = ring("set").length;
+    await act(async () => { await leavePhone(); }); expect(steps).toBeNull();
+    look("hidden"); look("visible"); await settle(); localStorage.setItem(RING + ADA, "on"); look("hidden"); look("visible"); await settle(); act(() => h.result.current.focus.setTargetMin(50)); await settle();
+    expect(steps).toBeNull(); expect(ring("set")).toHaveLength(sets); localStorage.removeItem(RING + ADA); act(() => h.result.current.ring.switchOn()); await settle(); expect(ring("set")).toHaveLength(sets); expect(localStorage.getItem(RING + ADA)).toBeNull();
+    localStorage.setItem(RING + ADA, "on"); act(() => { keepPhone(ADA); }); look("hidden"); look("visible"); await settle(); expect(steps).toHaveLength(1);
+  });
+  it("signed out and in again: silent, not back with the task's name", async () => {
+    person({ on: true, details: false }); localStorage.setItem(RING + ADA, "on"); await started(); expect(steps?.[0].body).toBe("");
+    await act(async () => { await leavePhone(); }); person({ on: false }); act(() => { keepPhone(ADA); }); look("hidden"); look("visible"); await settle(); expect(steps).toBeNull();
+  });
+  it("switched off without a connection, it doesn't come back", async () => {
+    await started(); act(() => { keepPhone(ADA); }); await settle(); await act(async () => { await phonePush.disable(); }); await settle(); expect(steps).toBeNull();
+    look("hidden"); look("visible"); await settle(); expect(steps).toBeNull();
+  });
   it("the website has none of this", async () => {
     delete (window as { Capacitor?: unknown }).Capacitor; const { result: r } = await started(25, true);
     act(() => { vi.advanceTimersByTime(25 * MIN + 100); }); await settle();

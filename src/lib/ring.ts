@@ -13,7 +13,7 @@
    ============================================================ */
 import { BREAK_MIN } from "../hooks/useFocusTimer";
 import { phone } from "./native";
-import { phoneHere, phonePush, RING } from "./phoneNotices";
+import { chooseRing, isLeaving, phoneHere, phonePush, RING_SEEN, ringChosen } from "./phoneNotices";
 
 /** One end: when it is, what the phone says then, and (Android) what stands over the countdown until then. */
 export interface RingStep { at: number; title: string; body: string; live: string }
@@ -33,20 +33,19 @@ export function stepsOf(run: Run, names: boolean): RingStep[] {
   return run.pomodoro ? [end, over(run.endsAt + BREAK_MIN * 60_000)] : [end];
 }
 
-const wanted = (uid: string | undefined): boolean => { try { return localStorage.getItem(RING + (uid ?? "local")) === "on"; } catch { return false; } };
-
 let last = 0, line: Promise<unknown> = Promise.resolve();
 /** Tells the phone what runs now, or (null) that nothing does, and hears what it has said meanwhile. One after the other, and
- *  only the newest counts. Null: a newer one has taken its place. */
+ *  only the newest counts. Null: a newer one has taken its place, or they're signing out, and then nothing is set any more. */
 export function tellRing(run: Run | null, uid: string | undefined): Promise<Rung | null> {
   const mine = ++last;
   const next = line.then(async (): Promise<Rung | null> => {
     if (mine !== last) return null;
-    const here = await phoneHere(uid), want = here.allowed === "on" && (here.on || wanted(uid));
+    const here = await phoneHere(uid), want = here.allowed === "on" && (here.on || ringChosen(uid));
     if (mine !== last) return null;
+    const leaving = isLeaving();
     try {
-      const a = run && want ? await phone("Ring", "set", { steps: stepsOf(run, here.details) }) : await phone("Ring", "clear");
-      return { can: true, on: want && a.on === true, said: Number(a.said) || 0 };
+      const a = run && want && !leaving ? await phone("Ring", "set", { steps: stepsOf(run, here.details) }) : await phone("Ring", "clear");
+      return leaving ? null : { can: true, on: want && a.on === true, said: Number(a.said) || 0 };
     } catch { return { can: false, on: false, said: 0 }; }
   });
   line = next.catch(() => {});
@@ -56,17 +55,17 @@ export function tellRing(run: Run | null, uid: string | undefined): Promise<Rung
 /** Pressed on the focus page: this one notice, whatever they've chosen for the rest. The phone asks if it never has; after a no only its
  *  own settings can change that, so they open. */
 export async function switchRingOn(uid: string | undefined): Promise<void> {
-  const before = wanted(uid), { allowed } = await phoneHere(uid);
-  try { localStorage.setItem(RING + (uid ?? "local"), "on"); } catch { /* until Kanbo is closed there's nowhere to keep it */ }
+  const before = ringChosen(uid), { allowed } = await phoneHere(uid);
+  if (isLeaving()) return;
+  chooseRing(uid, true);
   if (allowed === "ask") await phone("Kanbo", "notices", { ask: true }).catch(() => {});
   else if (allowed === "off" || before) phonePush.openSettings();   // (allowed, chosen, and still silent: Android's own switch for this kind)
 }
 
-const SEEN = "kanbo-ring-seen:";
 /** The line about a silent phone is shown to each person once. True: not yet, and now it has been. */
 export function firstSilence(uid: string | undefined): boolean {
   try {
-    const key = SEEN + (uid ?? "local");
+    const key = RING_SEEN + (uid ?? "local");
     if (localStorage.getItem(key)) return false;
     localStorage.setItem(key, "1");
     return true;

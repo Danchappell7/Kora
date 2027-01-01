@@ -5,7 +5,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "../primitives";
 import { useToast } from "../Toast";
-import { platform } from "../../lib/native";
+import { inHand, platform } from "../../lib/native";
 import { phonePush } from "../../lib/phoneNotices";
 import { dayIsTheirs, mayOffer, offered, offersOf, putOnHomeScreen, ringsFor, SEEN_MS, SETTLE_MS, type HomeScreen, type OfferId } from "../../lib/phoneOffers";
 import { busyHere, inFrontSince, useVisits } from "../../lib/whileAway";
@@ -70,7 +70,7 @@ export function PhoneOffers({ me, tasks, home, widgetAnswered, widgetListed, onl
     setBusy(true); setError("");
     const r = await phonePush.enable();
     setBusy(false);
-    if (r.ok) { answer("notices", true); toast.success("Notifications are on for this phone."); }
+    if (r.ok) { answer("notices", true); toast.success(`Notifications are on for this ${inHand()}.`); }
     else if (r.reason === "failed") setError(r.message);      // (not their no: they can press it again)
     else answer("notices", false);
   };
@@ -92,7 +92,7 @@ export function PhoneOffers({ me, tasks, home, widgetAnswered, widgetListed, onl
     </Card>
   );
   return now.off ? (
-    <Card title="Know when something needs you" text="Notifications are off for Kanbo. Turn them on in your phone’s settings." error={error}>
+    <Card title="Know when something needs you" text={`Notifications are off for Kanbo. Turn them on in your ${inHand()}’s settings.`} error={error}>
       <Button variant="primary" size="lg" loading={busy} onClick={() => { away.current = true; void phonePush.openSettings(); }}>Open settings</Button>
       {notNow}
     </Card>

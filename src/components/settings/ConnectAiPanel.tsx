@@ -12,7 +12,7 @@ import { Button, Icon, Pill } from "../primitives";
 import { SetGroup, SetNote, SetRow } from "../integrations/settingsBits";
 import { copyText } from "../rituals/shared";
 import { apiBaseUrl } from "../../lib/apiKeys";
-import { isNative } from "../../lib/native";
+import { inHand, isNative } from "../../lib/native";
 import { isSupabaseConfigured } from "../../lib/supabase";
 import { cursorInstallLink, listConnectedApps, MCP_COPY, MCP_RESOURCE, McpNotReady, revokeConnectedApp, type ConnectedApp } from "../../lib/mcpOAuth";
 import { fmtKeyDate, fmtLastUsed } from "./DevelopersPanel";
@@ -68,7 +68,7 @@ function TabBody({ tab }: { tab: Tab }) {
             <li>Call it Kanbo and paste the address above. If it asks how to sign in, choose <strong>Sign in now</strong> and <strong>Use Claude's published identity</strong>.</li>
             <li>Choose <strong>Add</strong>, then <strong>Connect</strong>. Sign in to Kanbo and press <strong>Allow</strong>.</li>
           </Steps>
-          <p className="kcai-note">Works on every Claude plan. The Free plan allows one custom connector. On Team and Enterprise an Owner adds it first under <strong>Organization settings › Connectors</strong>, then each person chooses Connect. Once added it works in Claude on the web, on desktop and on your phone.</p>
+          <p className="kcai-note">Works on every Claude plan. The Free plan allows one custom connector. On Team and Enterprise an Owner adds it first under <strong>Organization settings › Connectors</strong>, then each person chooses Connect. Once added it works in Claude on the web, on desktop and on your {inHand()}.</p>
         </>
       );
     case "chatgpt":

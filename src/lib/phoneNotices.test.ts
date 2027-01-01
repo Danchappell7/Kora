@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn(), invoke = vi.fn();
 vi.mock("./supabase", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), functions: { invoke: (...a: unknown[]) => invoke(...a) } }, isSupabaseConfigured: true }));
 import { offered, offersOf } from "./phoneOffers";
-import { __resetPhoneForTests, beenInHere, keepPhone, leavePhone, leftElsewhere, onIcon, PHONE_KEPT, phonePush, phoneState, RING, setPhone } from "./phoneNotices";
+import { __resetPhoneForTests, beenInHere, chooseRing, isLeaving, keepPhone, leavePhone, leftElsewhere, onIcon, PHONE_KEPT, phoneHere, phonePush, phoneState, RING, RING_SEEN, ringChosen, setPhone } from "./phoneNotices";
 
 const ADA = "0a0a0a0a-0000-4000-8000-000000000001", ROW = "0a0a0a0a-0000-4000-8000-0000000000d1", ROW2 = "0a0a0a0a-0000-4000-8000-0000000000d2";
 type Call = [plugin: string, method: string, o: Record<string, unknown>];
@@ -22,7 +22,7 @@ beforeEach(() => {
   (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async (p: string, m: string, o: Record<string, unknown>) => { calls.push([p, m, o]); const f = says[`${p}.${m}`]; if (!f) throw new Error("not here"); return f(o); } };
   rpc.mockReset().mockImplementation(async (fn: string) => (fn === "save_app_device" ? { data: ROW, error: null } : fn === "app_device_key" ? { data: `kanbo_dk_${++keys}`, error: null } : { data: null, error: null }));
   invoke.mockReset().mockResolvedValue({ data: { ok: true, ios: true, iosSandbox: false, android: false }, error: null });
-  __resetPhoneForTests();
+  __resetPhoneForTests(); localStorage.clear();
 });
 afterEach(() => { delete (window as { Capacitor?: unknown }).Capacitor; vi.useRealTimers(); });
 
@@ -110,6 +110,21 @@ describe("this phone, at Kanbo's server", () => {
     document.dispatchEvent(new Event("visibilitychange")); vi.advanceTimersByTime(1500); expect(numbers()).toEqual([3, 3]);
     onIcon(0); vi.advanceTimersByTime(1500); expect(numbers()).toEqual([3, 3, 0]); stop();
   });
+  it("signing out takes the focus timer's own notice and the choice about names together, so neither comes back without the other", async () => {
+    keepPhone(ADA); await done(); says["Kanbo.notices"] = () => ({ state: "on" }); chooseRing(ADA, true); localStorage.setItem(RING_SEEN + ADA, "1");
+    await setPhone({ on: true }); await phonePush.setDetails(false); expect(await phoneHere(ADA)).toEqual({ allowed: "on", on: true, details: false });
+    await leavePhone(); keepPhone(ADA); await done();
+    expect(ringChosen(ADA)).toBe(false); expect(await phoneHere(ADA)).toEqual({ allowed: "on", on: false, details: true }); expect(Object.keys(localStorage).filter((k) => k.startsWith("kanbo-ring"))).toEqual([]);   // (and the page may say once more that the phone is silent)
+    // signed out on another device, on a phone Kanbo's server never had a row for; and suspended
+    kept = {}; chooseRing(ADA, true); keepPhone(null); await leftElsewhere(); expect(ringChosen(ADA)).toBe(false); expect(calls.filter(([, m]) => m === "leave")).toHaveLength(1);
+    keepPhone(ADA); await done(); chooseRing(ADA, true); rpc.mockResolvedValue({ data: null, error: null }); keepPhone(ADA); await done(); expect(mine()).toBeNull(); expect(ringChosen(ADA)).toBe(false);
+  });
+  it("while somebody is signing out nothing is set on the phone for them any more, and the next one starts afresh", async () => {
+    says["Kanbo.unread"] = () => ({}); keepPhone(ADA); await done(); expect(isLeaving()).toBe(false); vi.useFakeTimers();
+    let gone: (v: unknown) => void = () => {}; rpc.mockImplementationOnce(() => new Promise((r) => { gone = r; })); const out = leavePhone(); await done();
+    expect(isLeaving()).toBe(true); onIcon(7); vi.advanceTimersByTime(5000); expect(calls.some(([, m]) => m === "unread")).toBe(false); gone({ error: null }); await out;
+    keepPhone(null); expect(isLeaving()).toBe(true); keepPhone(ADA); expect(isLeaving()).toBe(false); onIcon(7); vi.advanceTimersByTime(1500); expect(calls.some(([, m]) => m === "unread")).toBe(true);
+  });
   it("the website has none of this", async () => {
     delete (window as { Capacitor?: unknown }).Capacitor; keepPhone(ADA); await done(); await leavePhone();
     expect(rpc).not.toHaveBeenCalled(); expect(await phoneState()).toBeNull();
@@ -141,5 +156,29 @@ describe("Settings › Notifications, in the app", () => {
     expect(await phonePush.enable()).toMatchObject({ ok: false, reason: "failed", message: expect.stringMatching(/couldn't be set up/) }); expect(mine()).toMatchObject({ on: false });
     rpc.mockResolvedValue({ data: null, error: { message: "Failed to fetch" } }); expect(await phonePush.enable()).toMatchObject({ ok: false, message: expect.stringMatching(/connection/) });
     invoke.mockResolvedValue({ data: null, error: { message: "x" } }); expect((await phonePush.test()).ok).toBe(false);
+  });
+  it("switched off without a connection: off on this phone at once, and the server hears of it when there's one", async () => {
+    keepPhone(ADA); await done(); says["Kanbo.notices"] = () => ({ state: "on" }); await phonePush.enable(); const there = rpc.getMockImplementation()!;
+    invoke.mockResolvedValue({ data: null, error: { message: "Failed to fetch" } }); rpc.mockResolvedValue({ data: null, error: { message: "Failed to fetch" } });
+    expect(await phonePush.isOnHere()).toBe(true); expect(phonePush.availability()).toBe("ready");      // (Kanbo opened without one: it can still be switched off)
+    const heard = vi.fn(); window.addEventListener(PHONE_KEPT, heard); await phonePush.disable(); window.removeEventListener(PHONE_KEPT, heard); expect(heard).toHaveBeenCalled();
+    expect(mine()).toMatchObject({ on: false, id: ROW }); expect(await phoneHere(ADA)).toMatchObject({ on: false }); expect(await phonePush.isOnHere()).toBe(false);
+    rpc.mockReset().mockImplementation(there); window.dispatchEvent(new Event("online")); await done(); expect(asked("save_app_device")[0]).toMatchObject({ p_handle: null, p_handle_kind: null }); expect(mine()).toMatchObject({ on: false });
+  });
+  it("names hidden without a connection: kept while only this phone is concerned, and not promised while the server sends notices", async () => {
+    keepPhone(ADA); await done(); says["Kanbo.notices"] = () => ({ state: "on" }); const there = rpc.getMockImplementation()!, offline = { data: null, error: { message: "Failed to fetch" } };
+    rpc.mockResolvedValue(offline); expect(await phonePush.setDetails(false)).toBe(true); expect(await phoneHere(ADA)).toMatchObject({ details: false });
+    rpc.mockReset().mockImplementation(there); window.dispatchEvent(new Event("online")); await done(); expect(asked("save_app_device")[0]).toMatchObject({ p_details: false });
+    await phonePush.setDetails(true); await phonePush.enable(); rpc.mockResolvedValue(offline); expect(await phonePush.setDetails(false)).toBe(false); expect(await phonePush.details()).toBe(true);
+  });
+  it("only the focus timer's notice is on: known as that, switched off by itself, and its names hidden, also before the server knows phones", async () => {
+    says["Kanbo.notices"] = () => ({ state: "on" }); rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } }); keepPhone(ADA); await done(); expect(mine()).toBeNull(); expect(await phonePush.ringAlone()).toBe(false);
+    chooseRing(ADA, true); expect(await phonePush.ringAlone()).toBe(true); const heard = vi.fn(); window.addEventListener(PHONE_KEPT, heard);
+    expect(await phonePush.setDetails(false)).toBe(true); expect(await phonePush.details()).toBe(false); expect(await phoneHere(ADA)).toMatchObject({ on: false, details: false }); expect(heard).toHaveBeenCalledTimes(1);
+    await phonePush.setRing(false); expect(await phonePush.ringAlone()).toBe(false); expect(last(calls.filter(([p]) => p === "Ring"))[1]).toBe("clear"); expect(heard).toHaveBeenCalledTimes(2); window.removeEventListener(PHONE_KEPT, heard);
+    await phonePush.setRing(true); expect(await phoneHere(ADA)).toMatchObject({ details: false });     // (on again: still without names)
+    rpc.mockImplementation(async (fn: string) => ({ data: fn === "save_app_device" ? ROW : "kanbo_dk_1", error: null })); keepPhone(ADA); await done(); expect(mine()).toMatchObject({ details: false, on: false }); expect(last(asked("save_app_device"))).toMatchObject({ p_details: false });
+    await phonePush.enable(); expect(await phonePush.ringAlone()).toBe(false);
+    says["Kanbo.notices"] = () => ({ state: "off" }); await phonePush.disable(); chooseRing(ADA, true); expect(await phonePush.ringAlone()).toBe(false);     // (the phone itself shows none)
   });
 });

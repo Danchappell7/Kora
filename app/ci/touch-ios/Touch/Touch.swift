@@ -502,9 +502,12 @@ final class Touch: XCTestCase {
         tap("My tasks"); add("Paint the door 5m"); tap("Paint the door"); let from = Date(); tap("Start 5m focus")
         say(says("stays silent") ? "a focus block: the page says the phone stays silent" : "NO LINE ABOUT A SILENT PHONE"); photo("in-31-focus")
         tap("Switch it on", wait: 3); say("switched on: \(says("stays silent") ? "STILL SILENT" : "the line has gone")"); photo("in-31-on")
+        // that one notice has a row of its own in Settings. The names are switched off there, and Kanbo is left with Settings still open
+        tap("Exit"); tap("Open menu"); tap("=Settings", wait: 3); tap("Notifications", wait: 3)
+        say("its row in Settings: \(opener("When your focus time is up").waitForExistence(timeout: 10) ? "there" : "NOT THERE")"); tap("=Show names and titles"); photo("in-31-settings")
         XCUIDevice.shared.press(.home); let words = "Focus time is over"
         guard shown(words).waitForExistence(timeout: 330) else { say("THE PHONE DIDN'T SAY THAT THE TIME IS UP"); photo("in-31-over"); return }
-        say("the phone says it \(Int(Date().timeIntervalSince(from))) s after the start: \(shown(words).label.prefix(120))"); photo("in-31-over")
+        say("the phone says it \(Int(Date().timeIntervalSince(from))) s after the start, \(shown(words).label.contains("Paint the door") ? "WITH THE TASK'S NAME" : "without the task's name"): \(shown(words).label.prefix(120))"); photo("in-31-over")
         if !shown(words).isHittable { home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))); sleep(2) }
         guard shown(words).exists else { say("(it had gone from the top, and isn't in the list)"); return }
         shown(words).tap(); let opened = app.wait(for: .runningForeground, timeout: 15); sleep(4)
@@ -656,6 +659,9 @@ final class Touch: XCTestCase {
         if app.frame.width < whole * 0.9 { stands("half the screen"); shot("ipad-8-half"); press("My tasks"); shot("ipad-8-half-tasks") } else { say("it couldn't be made half as wide (windows are off on this iPad)"); shot("ipad-8-not-half") }
 
         turn(.portrait); app.activate(); sleep(3); stands("upright again"); shot("ipad-9-upright")
+        // (what it's called, to somebody who holds it)
+        app.open(URL(string: "uk.co.kanbo.app://open?focus=1")!); sleep(4); press("Start focus timer")
+        say("a focus block: \(says("Your iPad stays silent") ? "the iPad stays silent" : says("stays silent") ? "IT'S CALLED SOMETHING ELSE" : "NO LINE ABOUT SILENCE")"); shot("ipad-9-focus"); press("Exit")
         press("Settings", wait: 4); shot("ipad-10-settings")
     }
 

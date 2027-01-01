@@ -8,6 +8,8 @@
    (iPhone: add to Home Screen first) and "denied" (how to allow it again)
    instead of hiding. Demo mode: a local stand-in (the test notification
    is shown right here; nothing leaves the browser).
+   In the phone app the focus timer's notice can be on by itself (lib/ring.ts):
+   then it has a row here, also where the rest has nothing to offer yet.
    Mount (integrator): in SettingsModal's notifications section, under the
    In-app / Email table, with the same notifyPrefs / onSaveNotifyPrefs.
    ============================================================ */
@@ -19,7 +21,7 @@ import {
   deniedMessage, disablePush, enablePush, isPushDemo, isPushOnHere, onPushChange, pushAvailability, pushPrefKey,
   PUSH_KINDS, sendTestPush, unsupportedMessage,
 } from "../../lib/push";
-import { isNative } from "../../lib/native";
+import { inHand, isNative } from "../../lib/native";
 import { phonePush } from "../../lib/phoneNotices";
 import { timedReminders } from "../../lib/deviceZone";
 import { dueLeadOf } from "../../../supabase/functions/_shared/notifyTiming.ts";
@@ -60,15 +62,22 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
   useEffect(() => { let here = true; if (offered) void timedReminders().then((y) => { if (here) setTimed(y); }); return () => { here = false; }; }, [offered]);
   // the app: do its notices show names and titles, or only that there's something?
   const [names, setNames] = useState(true);
+  // the app: the end of a focus block is the one thing it says. null: it isn't, or the rest is on; false: switched off just now, on this page
+  const [ring, setRing] = useState<boolean | null>(null);
   const setBusyBoth = (b: Busy) => { busyRef.current = b; setBusy(b); };
 
   /** re-read the browser's state (permission, subscription) */
   const refresh = useCallback(async () => {
-    const isOn = await way.isOnHere(), shown = app ? await phonePush.details() : true;
+    if (app) {
+      const alone = await phonePush.ringAlone(), shown = await phonePush.details();
+      if (!alive.current) return;
+      setRing((was) => alone || (was === null ? null : false));
+      setNames(shown);
+    }
+    const isOn = await way.isOnHere();
     if (!alive.current) return;
     setAvail(way.availability());
     setOn(isOn);
-    setNames(shown);
     if (busyRef.current === "check") setBusyBoth(null);
   }, [way, app]);
 
@@ -93,9 +102,30 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
     };
   }, [refresh, way]);
 
-  if (!demo && avail === "unconfigured") return null;
-
   const say = (m: Msg | null) => { setMsg(m); setLive(m?.text ?? ""); };
+
+  const said = msg && (
+    <p className="kpush-msg" data-tone={msg.tone}>
+      <Icon name={msg.tone === "signal" ? "alert" : msg.tone === "ok" ? "check" : "bell"} size={14} sw={2} />
+      <span>{msg.text}</span>
+    </p>
+  );
+  const ringRow = !on && ring !== null && (
+    <div className="kset-row">
+      <Toggle checked={ring} label="When your focus time is up" description={`Your ${inHand()} tells you, even when Kanbo is closed.`}
+        onChange={(yes) => { setRing(yes); void phonePush.setRing(yes); }} />
+    </div>
+  );
+  const namesRow = (on || ring) && (
+    <div className="kset-row">
+      <Toggle checked={names} label="Show names and titles" description={`Turn this off if other people see your ${inHand()}.`}
+        onChange={() => { const to = !names; setNames(to); void phonePush.setDetails(to).then((ok) => { if (alive.current && !ok) { setNames(!to); say({ tone: "signal", text: "That couldn't be saved. Check your connection and try again." }); } }); }} />
+    </div>
+  );
+
+  if (!demo && avail === "unconfigured") {
+    return app && ringRow ? <div className="kpush-panel"><SetGroup title="Push notifications">{ringRow}{said}{namesRow}</SetGroup><span className="sr-only" role="status" aria-live="polite">{live}</span></div> : null;
+  }
 
   const toggleDevice = async () => {
     if (busyRef.current) return;
@@ -106,6 +136,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
       await way.disable();
       if (!alive.current) return;
       setOn(false);
+      setRing((was) => (was === null ? null : false));   // (it went along with the rest)
       setBusyBoth(null);
       setLive("Notifications are off for this device.");
       return;
@@ -181,23 +212,14 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
             )}
           </div>
         </div>
-        {msg && (
-          <p className="kpush-msg" data-tone={msg.tone}>
-            <Icon name={msg.tone === "signal" ? "alert" : msg.tone === "ok" ? "check" : "bell"} size={14} sw={2} />
-            <span>{msg.text}</span>
-          </p>
-        )}
+        {said}
         {on && !blocked && (
           <SetRow label="Send a test notification" desc="Check one arrives, and see how it looks on this device.">
             <Button size="sm" icon="send" loading={busy === "test"} onClick={() => { void test(); }}>Send test</Button>
           </SetRow>
         )}
-        {app && on && !blocked && (
-          <div className="kset-row">
-            <Toggle checked={names} label="Show names and titles" description="Turn this off if other people see your phone."
-              onChange={() => { const to = !names; setNames(to); void phonePush.setDetails(to).then((ok) => { if (alive.current && !ok) { setNames(!to); say({ tone: "signal", text: "That couldn't be saved. Check your connection and try again." }); } }); }} />
-          </div>
-        )}
+        {app && !blocked && ringRow}
+        {app && !blocked && namesRow}
       </SetGroup>
       <SetGroup title="Push me about">
         {PUSH_KINDS.map((k) => (
