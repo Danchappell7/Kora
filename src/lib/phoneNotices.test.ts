@@ -73,7 +73,10 @@ describe("this phone, at Kanbo's server", () => {
     rpc.mockImplementation(async (fn: string) => (fn === "remove_app_device" ? { data: null, error: { message: "Failed to fetch" } } : { data: fn === "save_app_device" ? ROW2 : "kanbo_dk_9", error: null }));
     await leavePhone(); expect(JSON.parse(kept["kanbo-phone-left"])).toEqual([{ key, api: expect.stringMatching(/device$/) }]);
     says["CapacitorHttp.request"] = () => ({ status: 0 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeDefined();
-    says["CapacitorHttp.request"] = () => ({ status: 204 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeUndefined();
+    // (that part of Kanbo isn't in just now: where it runs says 404 by itself)
+    says["CapacitorHttp.request"] = () => ({ status: 404, data: { code: "NOT_FOUND", message: "Requested function was not found" } }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeDefined();
+    const before = kept["kanbo-phone-left"]; says["CapacitorHttp.request"] = () => ({ status: 401, data: { error: "signed_out", message: "x" } }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeUndefined();
+    kept["kanbo-phone-left"] = before; says["CapacitorHttp.request"] = () => ({ status: 204 }); keepPhone(ADA); await done(); expect(kept["kanbo-phone-left"]).toBeUndefined();
     expect(last(calls.filter(([p]) => p === "CapacitorHttp"))[2]).toMatchObject({ method: "DELETE", headers: { Authorization: `Bearer ${key}` } });
   });
   it("signed out on another device, or not allowed in any more: nothing of theirs stays to be seen; a phone nobody was in on isn't bothered", async () => {

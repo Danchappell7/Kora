@@ -79,9 +79,13 @@ enum Door {
 
     /// The answers that are a no for good: Kanbo has read it, and won't have it. After any other one it's asked again later, and nothing is told or
     /// thrown away: 409 on a task is "Still on it", when the first answer was lost on its way. (On a tick it's another task that comes first: that's
-    /// a no.) Android's are in Press.java.
+    /// a no.) Only Kanbo's own count, which say what's wrong under "error": where it runs, 404 is also the answer while this part of Kanbo isn't in, or
+    /// for a moment after it was renewed. Android's are in Press.java.
     static let noForGood: Set<Int> = [400, 403, 404, 405, 410, 413, 422]
-    static func isNo(_ status: Int, _ said: [String: Any]) -> Bool { noForGood.contains(status) || (status == 409 && said["error"] as? String == "blocked") }
+    static func isNo(_ status: Int, _ said: [String: Any]) -> Bool {
+        guard let error = said["error"] as? String, !error.isEmpty else { return false }
+        return noForGood.contains(status) || (status == 409 && error == "blocked")
+    }
 
     /// (Siri gives up after half a minute, so it's told well before that that nobody answers)
     static func ask(_ me: Me, _ path: String, _ method: String, _ body: [String: String]? = nil, _ id: String? = nil) async -> Answer {

@@ -185,8 +185,10 @@ async function tellOfLeaving(): Promise<void> {
   const still: Left[] = [];
   for (const l of all) {
     // (through the phone itself: that door isn't open to pages)
-    const a = await within(8000, phone("CapacitorHttp", "request", { url: `${l.api}/me`, method: "DELETE", headers: { Authorization: `Bearer ${l.key}` } })) as { status?: number } | null;
-    if (!a?.status || a.status >= 500 || a.status === 429) still.push(l);
+    const a = await within(8000, phone("CapacitorHttp", "request", { url: `${l.api}/me`, method: "DELETE", headers: { Authorization: `Bearer ${l.key}` } })) as { status?: number; data?: { error?: unknown } | string } | null;
+    // (a no counts when it's Kanbo's own, which says `error`: while that function isn't in, the answer is 404 as well)
+    const no = (a?.status ?? 0) >= 400, own = typeof a?.data === "object" && typeof a.data?.error === "string";
+    if (!a?.status || a.status >= 500 || a.status === 429 || (no && !own)) still.push(l);
   }
   if (still.length) await safe.setItem(LEFT, JSON.stringify(still)); else await safe.removeItem(LEFT);
 }

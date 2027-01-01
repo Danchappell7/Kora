@@ -36,7 +36,7 @@ function send(status: number, o: { path?: string; words?: string; tries?: number
     Notices: { me: () => json(me), or, clear: () => did.push("cleared"), say: (_c: any, _t: string, why: string) => did.push(`told: ${why}`) }, TodayWidget: { refresh: () => {} }, Result: { success: () => "over", retry: () => "again" },
     Brought: { read: () => json({ body: "{}", title: "Call the printer", files: o.files ?? 1, ...o.was }), count: (k: any) => k.files, hand: (_c: any, _i: string, on: boolean) => did.push(on ? "handed" : "waits for Kanbo"), answered: (_c: any, _i: string, task: string | null, why: string | null) => did.push(task === null ? `NO, as "${why}"` : `on ${task}`) },
     Places: { heard: (_c: any, user: string, title: string, answer: string) => { const words = into(answer, "instead"); if (words) did.push(`${user} is told of ${title}: ${words}`); } },
-    isNo, ask: () => { did.push("asked"); if (o.newer) me = o.newer; return { status, words: o.words ?? '{"id":"task-1","message":"words"}' }; },
+    isNo, ask: () => { did.push("asked"); if (o.newer) me = o.newer; return { status, words: o.words ?? (status >= 400 ? '{"error":"refused","message":"words"}' : '{"id":"task-1","message":"words"}') }; },
   } as Record<string, any>;
   phone.open = run(press, "static boolean open(", ["context", "user"], { Notices: phone.Notices, shut: shut.key });
   phone.shut = (c: any, was: any) => run(press.replace("shut = me.optString", "shut.key = me.optString"), "static boolean shut(", ["context", "me"], { Notices: phone.Notices, shut, Places: { only: (_c: any, user: string) => did.push(user ? `names but ${user}'s gone` : "names gone") } })(c, was);
@@ -53,11 +53,17 @@ describe("what Kanbo answers a phone", () => {
   it("Android: 'Still on it', a busy server and nobody there are asked again, and never make a task a no", () => {
     for (const s of [0, 302, 402, 408, 409, 425, 429, 500, 503]) { expect([s, send(s, { words: '{"error":"busy"}' })]).toEqual([s, "again, asked"]); expect([s, send(s, { words: "{}", tries: 20 })]).toEqual([s, "over, asked, waits for Kanbo"]); }
     for (const s of FOR_GOOD) expect([s, send(s)]).toEqual([s, 'over, asked, NO, as "words", told: kept: words']);
-    expect(send(422, { files: 0 })).toBe('over, asked, NO, as "words", told: kept: words'); expect(send(422, { words: "{}" })).toBe('over, asked, NO, as "", told: no');
+    expect(send(422, { files: 0 })).toBe('over, asked, NO, as "words", told: kept: words'); expect(send(422, { words: '{"error":"refused"}' })).toBe('over, asked, NO, as "", told: no');
     for (const was of [{ task: "task-1" }, { no: true }]) expect(send(200, { was })).toBe("over");   // (it was answered while this one waited its turn)
     expect(send(200)).toBe("over, asked, on task-1"); expect(send(200, { words: '{"id":null}' })).toBe("again, asked"); expect(send(200, { words: '{"id":null}', files: 0 })).toBe("over, asked, on ");
     // (it waited, and meanwhile its project was archived: Kanbo says where it went)
     expect(send(200, { words: '{"id":"task-1","instead":"It is in Personal."}' })).toBe("over, asked, on task-1, ada is told of Call the printer: It is in Personal.");
+  });
+  it("a no that isn't Kanbo's own is none: while this part of it isn't in, or is being renewed, 404 comes from where it runs", () => {
+    const gone = '{"code":"NOT_FOUND","message":"Requested function was not found"}';
+    for (const words of [gone, "<html>Not found</html>", "{}", '{"error":null}', '{"error":""}']) { expect([words, send(404, { words })]).toEqual([words, "again, asked"]); expect([words, send(404, { words, path: "/task/1/reply" })]).toEqual([words, "again, asked"]); }
+    expect(send(404, { words: gone, tries: 20 })).toBe("over, asked, waits for Kanbo");
+    expect(inside(swift("Shared/Device"), "static func isNo(")).toMatch(/^guard let error = said\["error"\] as\? String, !error\.isEmpty else \{ return false \}/);
   });
   it("Android: a key that Kanbo doesn't know leaves a task as it is, and isn't tried twice", () => {
     expect(send(401)).toBe("over, asked, names gone, waits for Kanbo"); expect(send(401, { files: 0 })).toBe("over, asked, names gone, waits for Kanbo");

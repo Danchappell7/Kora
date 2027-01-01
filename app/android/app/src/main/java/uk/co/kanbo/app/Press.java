@@ -43,7 +43,9 @@ public class Press extends BroadcastReceiver {
     private static final String ALL = "kanbo-press", REPLY = "kanbo-reply", OF = "kanbo-of-";
     /**
      * The answers that are a no for good: Kanbo has read it, and won't have it. After any other one it's asked again later, and nothing is told or
-     * thrown away: 409 on a task is "Still on it", when the first answer was lost on its way. The iPhone's are in Device.swift.
+     * thrown away: 409 on a task is "Still on it", when the first answer was lost on its way. Only Kanbo's own count, which say what's wrong under
+     * "error": where it runs, 404 is also the answer while this part of Kanbo isn't in, or for a moment after it was renewed. The iPhone's are in
+     * Device.swift.
      */
     private static final List<Integer> NO_FOR_GOOD = Arrays.asList(400, 403, 404, 405, 410, 413, 422);
     /** A key of this phone's that Kanbo doesn't know any more. What waits goes with the next one, when they've signed in again. */
@@ -94,8 +96,9 @@ public class Press extends BroadcastReceiver {
     }
 
     static boolean isNo(Answer answer) {
+        String error = in(answer.words, "error");
         // (on a tick, another task that comes first: that's a no as well)
-        return NO_FOR_GOOD.contains(answer.status) || (answer.status == 409 && "blocked".equals(in(answer.words, "error")));
+        return !error.isEmpty() && (NO_FOR_GOOD.contains(answer.status) || (answer.status == 409 && "blocked".equals(error)));
     }
 
     /** Kanbo doesn't know this key. True: nor is there another by now (the page may have been given one a moment ago). */
