@@ -8,11 +8,14 @@ import android.content.res.Configuration;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.WebSettings;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 import java.util.Arrays;
 
 public class MainActivity extends BridgeActivity {
+
+    private static final int MOST_ZOOM = 130;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -22,6 +25,9 @@ public class MainActivity extends BridgeActivity {
         if (savedInstanceState != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) setIntent(new Intent(this, MainActivity.class));
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // words follow the size set in the phone, up to here: twice as big, as some phones go, pushes half of a row out of sight
+        WebSettings words = getBridge().getWebView().getSettings();
+        if (words.getTextZoom() > MOST_ZOOM) words.setTextZoom(MOST_ZOOM);
         hold(getResources().getConfiguration());
         offer();
     }
