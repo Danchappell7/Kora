@@ -1574,6 +1574,13 @@ describe("while it's open", () => {
     expect(t.engine.rows(k).rows.length).toBeGreaterThan(0); off();                       // (what was there stays)
   });
 
+  it("asked for twice at once, both are told when the later one is in, and whoever asked first is told first", async () => {
+    const real = t.backend.boot.bind(t.backend), go: (() => void)[] = [], told: string[] = [];
+    vi.spyOn(t.backend, "boot").mockImplementation((id) => new Promise((done) => { go.push(() => done(real(id))); }));
+    const both = [t.engine.reloadModel().then(() => told.push("first")), t.engine.reloadModel().then(() => told.push("second"))];
+    await settle(); go[0](); await settle(); expect(told).toEqual([]);
+    go[1](); await Promise.all(both); expect(told).toEqual(["first", "second"]);
+  });
   it("…and only “yes” when all of it came: one part that went wrong, or that nobody answered, is said", async () => {
     const k = t.key("companies"); await t.load(k); t.engine.onSide("count", () => {}, side); await settle(); let went: (() => Promise<unknown>) | null = null;
     async function side(): Promise<unknown> { return went ? went() : 1; }

@@ -360,12 +360,13 @@ export class CrmEngine {
     const how = await this.readAll();
     return how !== false && copyUp() ? (copyShown() === null ? "late" : false) : how;    // (what the phone has is no answer)
   }
-  private reads = new Map<string, Promise<Read>>();
-  /** A read that's begun again before it was answered is as good as the one that came after it. */
+  private reads = new Map<string, { last: Promise<Read>; told: Promise<Read>; tell: ((how: Read) => void)[] }>();
+  /** A read that's begun again before it was answered is as good as the one that came after it. Whoever asked first is told first: what they do next may build on it. */
   private noteRead(key: string, p: Promise<Read>): Promise<Read> {
-    const mine: Promise<Read> = p.then((how) => { const now = this.reads.get(key); if (now !== mine) return now ?? how; this.reads.delete(key); return how; });
-    this.reads.set(key, mine);
-    return mine;
+    const tell = this.reads.get(key)?.tell ?? [], told = new Promise<Read>((done) => { tell.push(done); });
+    this.reads.set(key, { last: p, told, tell });
+    void p.then((how) => { if (this.reads.get(key)?.last !== p) return; this.reads.delete(key); for (const done of tell) done(how); });
+    return told;
   }
   private async readAll(): Promise<Read> {
     if (this._status.state !== "ready") return this.reloadModel();
@@ -374,11 +375,11 @@ export class CrmEngine {
     if (this.noAnswer.size) this.lookUpAgain();
     // (one that's still loading may have read its first pages before the gap: it goes again when it's done)
     for (const t of this.tables.values()) if (t.loading || t.state !== "loading") going.push(this.loadTable(t, true).then((how) => t.loading ?? how));
-    for (const h of [...this.histories.values()]) { this.loadHistory(h.attr); going.push(this.reads.get(`h:${h.attr.id}`) ?? Promise.resolve(true)); }
+    for (const h of [...this.histories.values()]) { this.loadHistory(h.attr); going.push(this.reads.get(`h:${h.attr.id}`)?.told ?? Promise.resolve<Read>(true)); }
     if (this.tasks) going.push(this.loadTasks());
     if (this.listsLoaded) going.push(this.loadLists());
     // the lists a record is in: those on screen now, the rest when they're next looked at
-    for (const id of [...this.entriesAsked.keys()]) { this.entriesAsked.delete(id); if (this.keys.has(`er:${id}`)) { this.wantEntriesOf(id); const p = this.reads.get(`er:${id}`); if (p) going.push(p); } }
+    for (const id of [...this.entriesAsked.keys()]) { this.entriesAsked.delete(id); if (this.keys.has(`er:${id}`)) { this.wantEntriesOf(id); const p = this.reads.get(`er:${id}`)?.told; if (p) going.push(p); } }
     going.push(this.lookAgain());
     for (const s of this.sides.values()) { s.at = 0; if (s.subs.size) going.push(this.runSide(s)); }
     const how = worst(await Promise.all(going));
