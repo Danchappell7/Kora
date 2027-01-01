@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(KanboPlugin.class);
         registerPlugin(BroughtPlugin.class);
+        registerPlugin(RingPlugin.class);
         // opened again from the phone's list of apps, after the phone had closed it: Android repeats what it was opened with the first time,
         // and a new task asked for this morning would open once more
         if (savedInstanceState != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) setIntent(new Intent(this, MainActivity.class));

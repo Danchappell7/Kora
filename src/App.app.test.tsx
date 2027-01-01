@@ -114,4 +114,24 @@ describe("Kanbo in the app", () => {
     await waitFor(() => expect(address()).toMatch(/^\/inbox/)); await beat(200);
     expect(screen.queryByRole("menu", { name: "Account" })).toBeNull(); expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
   }, 30_000);
+
+  it("the phone's notice that the focus time is over, pressed: the focus page, over whatever is open, with the block as done", async () => {
+    const focus = () => screen.queryByRole("dialog", { name: "Focus mode" }), settings = () => screen.queryByRole("dialog", { name: /^Settings/ });
+    localStorage.setItem("kanbo-focus-session:m-self", JSON.stringify({ v: 1, running: true, startedAt: Date.now() - 26 * 60_000, accMs: 0, targetMin: 25, phase: "work", pomodoro: false, taskId: "t-1" }));
+    act(() => arrive("https://www.kanbo.co.uk/?focus=1"));   // (Kanbo was closed)
+    await boot(); await waitFor(() => expect(focus()).toBeInTheDocument());
+    if (new Date(Date.now() - 26 * 60_000).getDate() === new Date().getDate()) expect(within(focus()!).getByText("Done · 25m banked")).toBeInTheDocument();
+    await beat(); await back(); await waitFor(() => expect(focus()).toBeNull()); expect(address()).toBe("/today");
+    fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Menu" })).getByRole("button", { name: /, account$/ }));
+    fireEvent.click(within(await screen.findByRole("menu", { name: "Account" })).getByRole("menuitem", { name: /^Settings/ }));
+    await waitFor(() => expect(settings()).toBeInTheDocument()); await beat();
+    act(() => arrive("https://www.kanbo.co.uk/?focus=1"));
+    await waitFor(() => expect(focus()).toBeInTheDocument()); await waitFor(() => expect(settings()).toBeNull());
+  }, 30_000);
+  it("…and from the CRM, which Kanbo's page comes after: read from the address, once", async () => {
+    window.history.replaceState({}, "", "/?focus=1"); await boot();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Focus mode" })).toBeInTheDocument());
+    await waitFor(() => expect(address()).not.toMatch(/focus/));
+  }, 30_000);
 });

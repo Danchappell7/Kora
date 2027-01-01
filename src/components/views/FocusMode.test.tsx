@@ -44,6 +44,15 @@ describe("FocusMode", () => {
     expect(screen.queryByRole("button", { name: /Notify me/ })).not.toBeInTheDocument();
   });
 
+  it("in the phone app: one quiet line when the phone stays silent, with the way to switch it on", () => {
+    const switchOn = vi.fn(), page = (silent?: boolean) => <FocusMode focus={timer()} ring={silent === undefined ? undefined : { silent, switchOn }} tasks={[]} onClose={vi.fn()} onOpenTask={vi.fn()} />;
+    const { rerender } = render(page(true));
+    expect(screen.getByText(/Your phone stays silent when the time is up\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Switch it on" })); expect(switchOn).toHaveBeenCalledTimes(1);
+    rerender(page(false)); expect(screen.queryByText(/stays silent/)).toBeNull();
+    rerender(page()); expect(screen.queryByText(/stays silent/)).toBeNull();
+  });
+
   it("doesn't start from an invisible frame (no opacity-0 entrance)", () => {
     render(<FocusMode focus={timer()} tasks={[]} onClose={vi.fn()} onOpenTask={vi.fn()} />);
     const dialog = screen.getByRole("dialog");

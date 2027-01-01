@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useAuth } from "../auth/AuthProvider";
+import { isNative } from "../lib/native";
 
 export type FocusEvent = "goal" | "break" | "breakOver";
 
@@ -22,7 +23,9 @@ export interface FocusTimer {
   cyclesToday: number;
   focusMinToday: number;
   /** the last interval that finished on its own (cleared when the timer is started, reset or ended) */
-  notice: { kind: FocusEvent; min: number; at: number } | null;
+  notice: { kind: FocusEvent; min: number; at: number; /** when it was over, if the clock did it: `at` is when that was noticed */ ended?: number } | null;
+  /** wall-clock ms when what runs now will be over; null while nothing runs */
+  endsAt?: number | null;
   /** browser notification permission — "unsupported" where the API doesn't exist */
   notifyPermission: NotificationPermission | "unsupported";
   /** ask for notification permission (call from a click handler) */
@@ -32,7 +35,7 @@ export interface FocusTimer {
 export const WORK_DEFAULT = 25;
 export const BREAK_MIN = 5;
 const FLOW_DEFAULT = 90;
-const STALE_ALERT_MS = 15 * 60_000;
+export const STALE_ALERT_MS = 15 * 60_000;
 
 /** Storage keys, one set per signed-in person — on a shared computer the next
  *  person never inherits someone else's running block or banked total. */
@@ -217,7 +220,7 @@ function chime() {
     });
   } catch { /* no audio */ }
 }
-function alertFor(kind: FocusEvent, min: number) {
+export function alertFor(kind: FocusEvent, min: number) {
   badgeTitle();
   // someone watching the tab has seen it — the badge only needs to outlast a glance
   if (typeof document !== "undefined" && document.visibilityState === "visible") window.setTimeout(restoreTitle, 8000);
@@ -303,11 +306,13 @@ export function useFocusTimer(userId?: string): FocusTimer {
     if (counts) bank(adv.bankedMin, adv.bankedCycles);
     // a boundary that passed long ago (the laptop was asleep, the tab was closed)
     // resets quietly — no stale "complete" alert hours later
-    if (adv.lastAt == null || t - adv.lastAt > STALE_ALERT_MS) { setNotice(null); return; }
+    // (in the phone app the focus page still shows it as done that same day: a notice from the phone may be what brought them here)
+    const today = adv.lastAt != null && todayKey(new Date(adv.lastAt)) === todayKey(new Date(t));
+    if (adv.lastAt == null || (t - adv.lastAt > STALE_ALERT_MS && !(isNative() && today))) { setNotice(null); return; }
     const kind = adv.events[adv.events.length - 1];
     const min = counts ? adv.bankedMin : 0;
-    setNotice({ kind, min, at: t });
-    alertFor(kind, min);
+    setNotice({ kind, min, at: t, ended: adv.lastAt });
+    if (!isNative()) alertFor(kind, min);   // (there the phone says it, or useFocusRing)
   }, [bank, commit]);
 
   // tick while running; also wake exactly at the boundary (a throttled background
@@ -407,11 +412,12 @@ export function useFocusTimer(userId?: string): FocusTimer {
     } catch { /* unsupported */ }
   }, []);
 
+  const endsAt = session.running && session.startedAt != null ? session.startedAt + Math.max(0, Math.max(1, session.targetMin) * 60_000 - session.accMs) : null;
   const seconds = Math.floor(elapsedMs(session, session.running ? now : 0) / 1000);
   return {
     running: session.running, setRunning, seconds, reset, targetMin: session.targetMin, setTargetMin,
     taskId: session.taskId, setTaskId, weekMin, endSession,
     pomodoro: session.pomodoro, setPomodoro, phase: session.phase, cyclesToday: stat.cycles, focusMinToday: stat.min,
-    notice, notifyPermission, requestNotify,
+    notice, endsAt, notifyPermission, requestNotify,
   };
 }

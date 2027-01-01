@@ -28,6 +28,11 @@
     <string name="notices_no_reply">Your reply wasn’t sent: “%1$s”</string>
     <string name="notices_hidden">Something new in your Inbox</string>
     <string name="notices_hidden_task">A task is due</string>
+    <!-- …and a focus block's, which the phone makes itself (Ring.java) -->
+    <string name="notices_focus">When your focus time is up</string>
+    <string name="notices_focus_running">Focus timer, while it runs</string>
+    <string name="focus_hidden">Focus timer</string>
+    <string name="focus_up">The time is up</string>
 
     <!-- "Add a task": the tile among the quick settings, and what other apps share (Capture.java) -->
     <string name="capture_task">Add a task</string>

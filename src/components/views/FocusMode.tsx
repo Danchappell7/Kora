@@ -7,6 +7,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Icon, IconButton, SectionLabel, StatusGlyph } from "../primitives";
 import type { Task } from "../../data/types";
+import type { FocusRing } from "../../hooks/useFocusRing";
 import type { FocusTimer } from "../../hooks/useFocusTimer";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -39,6 +40,7 @@ const FOCUS_CSS = `
 .kfocus-task:hover { background: var(--fill-1); }
 .kfocus-task span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 20px/28px var(--font-head); letter-spacing: -0.012em; }
 .kfocus-pick-hint { font: 400 15px/24px var(--kf-ui); color: var(--ink-3); }
+.kfocus-silent { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0 4px; margin: 0; font: 400 13px/20px var(--kf-ui); color: var(--ink-3); text-align: center; }
 .kfocus-controls { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .kfocus-lengths { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-sm, 6px); background: var(--fill-1); }
 .kfocus-lengths button { min-width: 44px; height: 36px; padding: 0 10px; border: 0; border-radius: calc(var(--r-sm, 6px) - 2px); background: transparent; cursor: pointer;
@@ -72,8 +74,10 @@ const FOCUS_CSS = `
 }
 `;
 
-export function FocusMode({ focus, tasks, onClose, onOpenTask }: {
+export function FocusMode({ focus, ring, tasks, onClose, onOpenTask }: {
   focus: FocusTimer;
+  /** in the phone app: will the phone say when the time is up */
+  ring?: FocusRing;
   tasks: Task[];
   onClose: () => void;
   onOpenTask: (id: string) => void;
@@ -184,6 +188,9 @@ export function FocusMode({ focus, tasks, onClose, onOpenTask }: {
         </div>
         {notifyPermission === "default" && (
           <Button variant="ghost" size="sm" icon="bell" onClick={requestNotify}>Notify me when time's up</Button>
+        )}
+        {ring?.silent && (
+          <p className="kfocus-silent">Your phone stays silent when the time is up. <Button variant="ghost" size="sm" onClick={ring.switchOn}>Switch it on</Button></p>
         )}
       </div>
 

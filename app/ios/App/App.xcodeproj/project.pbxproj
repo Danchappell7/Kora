@@ -33,6 +33,7 @@
 		9575F1A4302683BC004C1ED7 /* Brought.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F1A1302683BC004C1ED7 /* Brought.swift */; };
 		9575F1A5302683BC004C1ED7 /* Brought.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F1A1302683BC004C1ED7 /* Brought.swift */; };
 		9575F1A6302683BC004C1ED7 /* BroughtPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F1A2302683BC004C1ED7 /* BroughtPlugin.swift */; };
+		52494E470000000000000002 /* RingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52494E470000000000000001 /* RingPlugin.swift */; };
 		9575F1A7302683BC004C1ED7 /* Taking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F1A3302683BC004C1ED7 /* Taking.swift */; };
 		9575F05F302683BC004C1ED7 /* Share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9575F052302683BC004C1ED7 /* Share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9575F2B1302683BC004C1ED7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9575F2A1302683BC004C1ED7 /* PrivacyInfo.xcprivacy */; };
@@ -99,6 +100,7 @@
 		9575F05E302683BC004C1ED7 /* Wish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wish.swift; sourceTree = "<group>"; };
 		9575F1A1302683BC004C1ED7 /* Brought.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brought.swift; sourceTree = "<group>"; };
 		9575F1A2302683BC004C1ED7 /* BroughtPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroughtPlugin.swift; sourceTree = "<group>"; };
+		52494E470000000000000001 /* RingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RingPlugin.swift; sourceTree = "<group>"; };
 		9575F1A3302683BC004C1ED7 /* Taking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Taking.swift; sourceTree = "<group>"; };
 		9575F052302683BC004C1ED7 /* Share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Share.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9575F05C302683BC004C1ED7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 				9575E84A302683BC004C1ED7 /* Notices.swift */,
 				9575E84C302683BC004C1ED7 /* Siri.swift */,
 				9575F1A2302683BC004C1ED7 /* BroughtPlugin.swift */,
+				52494E470000000000000001 /* RingPlugin.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -370,6 +373,7 @@
 				9575F064302683BC004C1ED7 /* Wish.swift in Sources */,
 				9575F1A4302683BC004C1ED7 /* Brought.swift in Sources */,
 				9575F1A6302683BC004C1ED7 /* BroughtPlugin.swift in Sources */,
+				52494E470000000000000002 /* RingPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

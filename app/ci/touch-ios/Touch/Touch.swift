@@ -345,6 +345,21 @@ final class Touch: XCTestCase {
             photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
         } else { say("NO BUTTON FOR APPLE") }
         invitation()
+        focus()
+    }
+    /// A focus block of five minutes, the shortest there is, with Kanbo out of sight when it ends: the phone says so, and a press on that opens the
+    /// focus page. Since she signed in again Kanbo's notices are off, so the page says once that the phone stays silent.
+    func focus() {
+        tap("My tasks"); add("Paint the door 5m"); tap("Paint the door"); let from = Date(); tap("Start 5m focus")
+        say(says("stays silent") ? "a focus block: the page says the phone stays silent" : "NO LINE ABOUT A SILENT PHONE"); photo("in-28-focus")
+        tap("Switch it on", wait: 3); say("switched on: \(says("stays silent") ? "STILL SILENT" : "the line has gone")"); photo("in-28-on")
+        XCUIDevice.shared.press(.home); let words = "Focus time is over"
+        guard shown(words).waitForExistence(timeout: 330) else { say("THE PHONE DIDN'T SAY THAT THE TIME IS UP"); photo("in-28-over"); return }
+        say("the phone says it \(Int(Date().timeIntervalSince(from))) s after the start: \(shown(words).label.prefix(120))"); photo("in-28-over")
+        if !shown(words).isHittable { home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))); sleep(2) }
+        guard shown(words).exists else { say("(it had gone from the top, and isn't in the list)"); return }
+        shown(words).tap(); let opened = app.wait(for: .runningForeground, timeout: 15); sleep(4)
+        say("a press on it opens Kanbo: \(opened), \(says("banked") ? "the block is done" : "THE BLOCK ISN'T SHOWN AS DONE")  ->  \(see())"); photo("in-28-done")
     }
     /// An invitation that went to another address of hers, opened on this phone while nobody is signed in: she signs in with Google, is asked, and joins.
     func invitation() {
