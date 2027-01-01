@@ -91,9 +91,13 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     continue-on-error: true
+    outputs:
+      ran: ${{ steps.here.outputs.ran }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
+    steps: &iphone
+      - id: here
+        run: echo "ran=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -236,9 +240,20 @@ jobs:
           path: out
           retention-days: 7
 
+  # the iPhone once more, if no Mac was free for it the first time (GitHub drops a job that has waited a quarter of an hour for a machine)
+  ios-again:
+    needs: [web, turn, ios, ipad]
+    if: ${{ !cancelled() && needs.turn.outputs.go == 'yes' && needs.ios.outputs.ran != 'yes' }}
+    runs-on: xcode-27
+    timeout-minutes: 120
+    continue-on-error: true
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps: *iphone
+
   # the iPhone's, as it's put away for the App Store (an archive), only without a signature: nobody has an account for one yet
   ios-release:
-    needs: [turn, ipad]
+    needs: [turn, ipad, ios-again]
     if: ${{ !cancelled() && needs.turn.outputs.go == 'yes' }}
     runs-on: xcode-27
     timeout-minutes: 60
@@ -368,6 +383,18 @@ jobs:
           last=$(curl -s "https://api.github.com/repos/${{ github.repository }}/commits/app-results-$PHONE" -H "authorization: Bearer ${{ github.token }}" | jq -r '.commit.message // ""' | grep -oE '^Run [0-9]+$' | grep -oE '[0-9]+' || echo 0)
           [ "${last:-0}" -le "${{ github.run_number }}" ] || { echo "run $last is newer"; exit 0; }
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "app-results-$PHONE"
+
+  results-ios-again:
+    needs: ios-again
+    if: ${{ !cancelled() && needs.ios-again.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    env:
+      PHONE: ios
+    steps: *results
 
   results-ipad:
     needs: ipad
