@@ -156,7 +156,7 @@ struct ShareView: View {
         let wish = Wish(id: id, path: "/task", body: body, title: said, page: "/today", user: me.user)
         // (they're kept before it's asked: if the phone closes this window meanwhile, Kanbo asks again and has them)
         var with = Brought(wish: wish, files: taken?.all.map(\.file) ?? [])
-        if !with.files.isEmpty, !with.keep() { (why, busy) = ("This phone couldn't keep what you shared. Make some room on it, and try again.", false); return }
+        if !with.files.isEmpty, !with.keep() { (why, busy) = ("This \(inHand) couldn't keep what you shared. Make some room on it, and try again.", false); return }
         switch await Door.ask(me, wish.path, "POST", wish.body, wish.id) {
         case .done(let task):
             if !with.files.isEmpty { with.task = task["id"] as? String; with.no = with.task == nil; _ = with.keep() }
@@ -166,7 +166,7 @@ struct ShareView: View {
             if !with.files.isEmpty { with.unkeep() }
             (why, busy) = (no, false)
         case .nobody:
-            if Left.leave(wish) || !with.files.isEmpty { await end("You're offline. It's kept on this phone, and added when you next open Kanbo.") } else { (why, busy) = ("You're offline. Try again when you have a connection.", false) }
+            if Left.leave(wish) || !with.files.isEmpty { await end("You're offline. It's kept on this \(inHand), and added when you next open Kanbo.") } else { (why, busy) = ("You're offline. Try again when you have a connection.", false) }
         }
     }
 

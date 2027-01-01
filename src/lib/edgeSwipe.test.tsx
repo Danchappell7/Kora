@@ -56,6 +56,14 @@ describe("anything else", () => {
     swiped("back", window.innerWidth * 0.5, 300); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(closed).toBe(1); await waitFor(() => expect(arrow()).toBeNull());
   });
+  it("on an iPad a thumb's way is enough, not two fifths of the page", async () => {
+    const was = window.innerWidth; window.innerWidth = 1376;
+    try {
+      render(<Page on={false} />);
+      swiped("start", 12, 300); swiped("move", 190, 300); expect(arrow()).not.toHaveAttribute("data-on");
+      swiped("move", 210, 300); expect(arrow()).toHaveAttribute("data-on"); swiped("stay", 210, 300);
+    } finally { window.innerWidth = was; }
+  });
   it("and on a page with nothing open it's one page back, or none when it's let go early", async () => {
     render(<Page on={false} />); const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     swiped("start", 12, 200); swiped("move", 40, 200); swiped("stay", 40, 200); expect(back).not.toHaveBeenCalled();

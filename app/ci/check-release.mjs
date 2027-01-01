@@ -69,14 +69,19 @@ export function iosTrouble({ app, code, icons = true, others = [], pretend = [],
     if (info.NSAppTransportSecurity) say("it may talk without https (that's for the tests)");
     if (!privacy) say("PrivacyInfo.xcprivacy isn't in it"); else privacyTrouble(privacy).forEach(say);
     if (at && files.includes("Frameworks")) say("it has libraries of its own: they belong in the app");
+    if ([info.UIDeviceFamily ?? []].flat().map(Number).sort().join() !== "1,2") say(`it's for ${info.UIDeviceFamily ?? "nothing"}, not for the iPhone and the iPad (1,2)`);
   }
   const info = app.find((a) => !a.at)?.info ?? {};
   if (info.ITSAppUsesNonExemptEncryption !== false) no.push("ITSAppUsesNonExemptEncryption isn't there: every upload would wait for an answer about encryption");
   if (!info.CFBundleIcons?.CFBundlePrimaryIcon?.CFBundleIconName || !icons) no.push("its icon isn't there");
   if (!info.UILaunchStoryboardName) no.push("it has no start picture");
   for (const k of ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryAddUsageDescription"]) if (!(info[k]?.length > 20)) no.push(`${k} says nothing`);
-  // (an iPad has to be able to turn all four ways, or say that it fills the screen)
-  if (info.UIDeviceFamily?.includes(2) && !info.UIRequiresFullScreen && (info["UISupportedInterfaceOrientations~ipad"] ?? info.UISupportedInterfaceOrientations ?? []).length < 4) no.push("it's for the iPad too, and doesn't turn all four ways there");
+  // (an iPad has to be able to turn all four ways, and an app that wants the whole screen for itself is no longer listened to: Apple's technote TN3192)
+  const ways = (k) => (info[k] ?? []).map((w) => w.replace("UIInterfaceOrientation", "")).sort().join();
+  if (ways("UISupportedInterfaceOrientations~ipad") !== "LandscapeLeft,LandscapeRight,Portrait,PortraitUpsideDown") no.push("it doesn't turn all four ways on an iPad");
+  if (ways("UISupportedInterfaceOrientations") !== "Portrait") no.push("it doesn't stay upright on an iPhone");
+  if (Object.keys(info).some((k) => k.startsWith("UIRequiresFullScreen"))) no.push("it wants an iPad's whole screen for itself");
+  if (!info["CFBundleIcons~ipad"]?.CFBundlePrimaryIcon?.CFBundleIconName) no.push("its iPad icon isn't there");
   for (const c of code) if (c.arch.trim() !== "arm64" || !/^IOS$/i.test(c.platform)) no.push(`${c.at} is for ${c.arch.trim()}, ${c.platform || "nobody knows what"}: a simulator's part, or an old one`);
   for (const o of others) privacyTrouble(o.privacy).forEach((t) => no.push(`${o.at}: ${t}`));
   if (!pages) no.push("Kanbo's pages aren't in it");

@@ -34,7 +34,7 @@ struct AddTask: AppIntent {
         case .no(let why): return why
         case .nobody:
             Waiting.add(wish)
-            return "You're offline. It's kept on this phone, and added when you next open Kanbo."
+            return "You're offline. It's kept on this \(await inHand), and added when you next open Kanbo."
         }
     }
 }

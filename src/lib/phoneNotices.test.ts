@@ -33,6 +33,11 @@ describe("this phone, at Kanbo's server", () => {
     expect(mine()).toMatchObject({ key: "kanbo_dk_1", user: ADA, id: ROW, on: false }); expect(mine()!.api).toMatch(/\/functions\/v1\/device$/);
     expect(calls.filter(([, m]) => m === "notices" || m === "address")).toEqual([]);
   });
+  it("an iPad is called an iPad, in the list and in what's said about it", async () => {
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPad; CPU OS 27_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148");
+    try { keepPhone(ADA); await done(); expect(asked("save_app_device")).toEqual([expect.objectContaining({ p_name: "iPad" })]); expect(phonePush.denied()).toMatch(/in this iPad's settings/); } finally { ua.mockRestore(); }
+    expect(phonePush.denied()).toMatch(/in this phone's settings/);
+  });
   it("opened again: the same key; a new sign-in, or a key a month old: a new one", async () => {
     keepPhone(ADA)(); keepPhone(ADA); await done(); const first = mine();
     keepPhone(ADA); await done(); expect(mine()).toEqual(first); expect(asked("app_device_key")).toHaveLength(1);

@@ -11,6 +11,8 @@ import { open } from "./backCloses";
 export type Swiped = "start" | "move" | "back" | "stay";
 
 const MS = 200, FAR = 52;
+/** From here on, letting go means back. (On an iPad two fifths of the page would be an arm's length. CapacitorView.swift decides by the same.) */
+const farEnough = (): number => Math.min(window.innerWidth * 0.4, 200);
 let panel: HTMLElement | null = null, arrow: HTMLElement | null = null;
 const calm = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
 
@@ -65,7 +67,7 @@ function point(what: Swiped, x: number, y: number): void {
   if (!arrow) return;
   if (what === "start" || what === "move") {
     arrow.style.translate = `${Math.min(x / 2, FAR)}px -50%`;
-    arrow.toggleAttribute("data-on", x > window.innerWidth * 0.4);
+    arrow.toggleAttribute("data-on", x > farEnough());
     return;
   }
   const gone = arrow; arrow = null;

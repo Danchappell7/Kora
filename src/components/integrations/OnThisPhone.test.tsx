@@ -18,6 +18,12 @@ describe("Settings › Shortcuts on a phone", () => {
     for (const words of [/Add a task in Kanbo/, /Control Center, Lock Screen, Action button/, /Press Share in another app/, /Add Widget/, /New task, Search and Inbox/]) expect(screen.getByText(words)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull(); expect(screen.queryByText("Quick settings")).toBeNull(); expect(asked).not.toHaveBeenCalled();
   });
+  it("an iPad: no Action button, and it isn't called a phone", async () => {
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPad; CPU OS 27_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148");
+    on("ios"); const { container } = render(<OnThisPhone />); await settle(); ua.mockRestore();
+    expect(screen.getByText("Control Center, Lock Screen")).toBeInTheDocument(); expect(screen.getByText(/on a locked iPad too/)).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/phone|Action button/i);
+  });
   it("Android: the phone is asked for the widget and the tile, and says when the tile is there", async () => {
     const asked = on("android", { offers: { widget: true, tile: true }, widget: { asked: true }, tile: { added: true } });
     render(<OnThisPhone />); await settle();

@@ -15,7 +15,8 @@ enum Look {
     static func page(_ path: String) -> URL { URL(string: "https://www.kanbo.co.uk" + path) ?? URL(string: "https://www.kanbo.co.uk/today")! }
 }
 
-enum Size { case small, medium, large }
+/// (extra: an iPad's only, as wide as two large ones)
+enum Size { case small, medium, large, extra }
 
 /// On the Home Screen.
 struct TodayView: View {
@@ -57,32 +58,46 @@ struct TodayView: View {
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: Medium and large: a list to tick off
+    // MARK: The others: a list to tick off
 
+    /// As many as there's room for, never half of one: a medium one is 141 high on a small iPad and 170 on a large iPhone.
     private var list: some View {
-        let most = size == .medium ? 3 : 7, shown = Array(items.prefix(most)), more = left - shown.filter { !$0.done }.count
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Text("Today").font(.system(size: 15, weight: .semibold))
-                Text(now.note ?? (left == 0 ? "" : "\(left) left")).font(.system(size: now.note == nil ? 13 : 12)).monospacedDigit().foregroundStyle(Look.quiet(dark)).lineLimit(2).minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                Link(destination: Look.page("/?new=1")) {
-                    Image(systemName: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(Look.purple(dark)).widgetAccentable()
-                        .frame(width: 28, height: 28).background(Look.purple.opacity(dark ? 0.24 : 0.1), in: Circle())
+        GeometryReader { room in
+            let under: CGFloat = size == .medium ? 2 : 8, columns = size == .extra ? 2 : 1
+            let low: CGFloat = size == .medium ? 28.5 : 35, high: CGFloat = size == .medium ? 32 : 37
+            let free = { (spare: CGFloat) in room.size.height - 28 - under - spare }, fit = { (spare: CGFloat) in max(1, Int(free(spare) / low)) }
+            // (a medium one says at its top how many there are, and has no line for the rest)
+            let spare: CGFloat = size != .medium && left > items.prefix(fit(0) * columns).filter { !$0.done }.count ? 22 : 0
+            let rows = fit(spare), tall = min(high, free(spare) / CGFloat(rows)), shown = Array(items.prefix(rows * columns)), more = left - shown.filter { !$0.done }.count
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Text("Today").font(.system(size: 15, weight: .semibold))
+                    Text(now.note ?? (left == 0 ? "" : "\(left) left")).font(.system(size: now.note == nil ? 13 : 12)).monospacedDigit().foregroundStyle(Look.quiet(dark)).lineLimit(2).minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    Link(destination: Look.page("/?new=1")) {
+                        Image(systemName: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(Look.purple(dark)).widgetAccentable()
+                            .frame(width: 28, height: 28).background(Look.purple.opacity(dark ? 0.24 : 0.1), in: Circle())
+                    }
+                    .accessibilityLabel("Add a task")
                 }
-                .accessibilityLabel("Add a task")
+                .frame(height: 28)
+                .padding(.bottom, under)
+                if shown.isEmpty { Spacer(minLength: 0); Text(clear).font(.system(size: 15)).foregroundStyle(Look.quiet(dark)).frame(maxWidth: .infinity); Spacer(minLength: 0) }
+                // (down the first column, then down the second, as they're read)
+                HStack(alignment: .top, spacing: 24) {
+                    ForEach(0..<columns, id: \.self) { c in
+                        let part = Array(shown.dropFirst(c * rows).prefix(rows))
+                        if c == 0 || !part.isEmpty { VStack(spacing: 0) { ForEach(part) { row($0, tall) } }.frame(maxWidth: .infinity) }
+                    }
+                }
+                if spare > 0, more > 0 { Text("+\(more) more").font(.system(size: 13)).foregroundStyle(Look.quiet(dark)).padding(.leading, 32).padding(.top, 6) }
+                Spacer(minLength: 0)
             }
-            .frame(height: 28)
-            .padding(.bottom, size == .medium ? 4 : 8)
-            if shown.isEmpty { Spacer(minLength: 0); Text(clear).font(.system(size: 15)).foregroundStyle(Look.quiet(dark)).frame(maxWidth: .infinity); Spacer(minLength: 0) }
-            ForEach(shown) { row($0) }
-            if size == .large, more > 0 { Text("+\(more) more").font(.system(size: 13)).foregroundStyle(Look.quiet(dark)).padding(.leading, 32).padding(.top, 6) }
-            Spacer(minLength: 0)
+            .frame(width: room.size.width, height: room.size.height, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func row(_ item: Today.Item) -> some View {
+    private func row(_ item: Today.Item, _ tall: CGFloat) -> some View {
         HStack(spacing: 0) {
             // (the next one of a series is there already, so its tick isn't taken back here)
             if item.again == true { Ring.drawn(true, dark) } else {
@@ -92,7 +107,7 @@ struct TodayView: View {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.title).font(.system(size: 14)).strikethrough(item.done).lineLimit(1).foregroundStyle(item.done ? Look.quiet(dark) : Look.ink(dark)).privacySensitive()
-                        if size == .large, let place = item.place { Text(place).font(.system(size: 11)).lineLimit(1).foregroundStyle(Look.quiet(dark)).privacySensitive() }
+                        if size != .medium, let place = item.place { Text(place).font(.system(size: 11)).lineLimit(1).foregroundStyle(Look.quiet(dark)).privacySensitive() }
                     }
                     Spacer(minLength: 0)
                     if !item.done, let when = when(item) { Text(when).font(.system(size: 12)).monospacedDigit().foregroundStyle(item.overdue ? Look.late(dark) : Look.quiet(dark)) }
@@ -101,7 +116,7 @@ struct TodayView: View {
                 .contentShape(Rectangle())
             }
         }
-        .frame(height: size == .medium ? 32 : 37)
+        .frame(height: tall)
     }
 
     // MARK: Words

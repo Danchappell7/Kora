@@ -24,7 +24,7 @@ struct Taking {
         var taken = Taking(), pictures = 0, files = 0
         guard !items.isEmpty else { return taken }
         guard let folder = Brought.begin(id) else {
-            taken.no = ["This phone couldn't keep what you shared. Make some room on it, and share it again."]
+            taken.no = ["This \(await inHand) couldn't keep what you shared. Make some room on it, and share it again."]
             return taken
         }
         for item in items.prefix(Brought.most) {

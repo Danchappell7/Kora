@@ -23,6 +23,8 @@ Object.assign(tables, crm, { workspaces: [{ id: WS, name: "Northwind Studio", lo
   projects: [{ id: "0a0a0a0a-0000-4000-8000-0000000000b1", workspace_id: WS, name: "Shop refit", emoji: "🛠️", color: "oklch(0.74 0.14 230)", owner_id: ada.id, created_at: ada.created_at }],
   workspace_members: [{ id: randomUUID(), workspace_id: WS, user_id: ada.id, name: "Ada Park", email: ada.email, role: "owner", status: "active", joined_at: ada.created_at },
     { id: randomUUID(), workspace_id: WS, user_id: leo.id, name: leo.name, email: leo.email, role: "member", status: "active", joined_at: ada.created_at }] });
+// (STORE=1: a fuller week, for the store's pictures. The tests count on this empty one)
+const meets = process.env.STORE ? (await import("./pretend-store.mjs")).fill(tables, { ada, leo, WS }) : null;
 /** What the CRM asks by name. */
 const CRM = {
   crm_my_mailboxes: () => [], crm_tasks: () => [], crm_search: ({ p_q }) => tables.crm_records.filter((r) => r.name.toLowerCase().includes(String(p_q).toLowerCase())).slice(0, 20),
@@ -208,6 +210,7 @@ const server = createServer(async (q, r) => {
   if (at === "/auth/v1/logout") { say("signed out"); refresh.clear(); return answer(204); }
   if (at.startsWith("/rest/v1/")) { if (at.endsWith("/profiles") && q.method === "GET") say(`Ada's profile asked for, ${/nobody$/.test(q.headers.authorization ?? "") ? "signed in" : "NOT signed in"}`); return rest(q, url, body, answer); }
   if (at.startsWith("/storage/v1/object/")) return storage(q, url, whole, body, answer, (f) => { r.writeHead(200, { ...cors, "content-type": f.type ?? "application/octet-stream" }); r.end(f.data); });
+  if (meets && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, selectedCalendars: null }] });
   if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself
