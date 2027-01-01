@@ -424,6 +424,19 @@ describe("a sign-in that can't be renewed just now", () => {
     await waitFor(() => expect(text("user")).toBe("u1"), { timeout: 3000 });
   });
 
+  it("the phone app doesn't wait for it; if the server then says no, they're out", async () => {
+    keep(); signal(true);
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async () => ({}) };
+    let say = (_: unknown) => {};
+    h.auth.getSession.mockImplementation(() => new Promise((r) => { say = r as typeof say; }));
+    try {
+      await boot("/");
+      await waitFor(() => expect(text("user")).toBe("u1"), { timeout: 700 });
+      await act(async () => { say({ data: { session: null }, error: { name: "AuthApiError", status: 400, message: "Invalid Refresh Token" } }); });
+      expect(text("user")).toBe("none");
+    } finally { delete (window as { Capacitor?: unknown }).Capacitor; }
+  });
+
   it("stays signed in when the library gives up, and signs out when the server has", async () => {
     keep(); signal(true);
     h.auth.getSession.mockImplementation(async () => ({ data: { session: null }, error: dropped }) as never);

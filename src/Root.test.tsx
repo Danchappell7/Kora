@@ -179,6 +179,16 @@ describe("likelySignedIn (which code main.tsx asks for first)", () => {
     expect(likelySignedIn({ configured: true, storage: storage([]), href: "https://www.kanbo.co.uk/#access_token=x&type=bearer" })).toBe(true);
     expect(likelySignedIn({ configured: false, storage: null })).toBe(true);
   });
+  it("in the phone app, whose session is in the phone's safe, goes by what signing out takes away", () => {
+    const w = window as { Capacitor?: unknown };
+    w.Capacitor = { isNativePlatform: () => true };
+    try {
+      expect(likelySignedIn({ configured: true, storage: storage(["kanbo-local-owner", "kanbo-offline-snapshot"]) })).toBe(true);
+      expect(likelySignedIn({ configured: true, storage: storage(["kanbo-crm-access"]) })).toBe(true);
+      expect(likelySignedIn({ configured: true, storage: storage(["kanbo-local-owner", "kanbo-offline-queue:u1"]) })).toBe(false); // (signed out)
+    } finally { delete w.Capacitor; }
+    expect(likelySignedIn({ configured: true, storage: storage(["kanbo-offline-snapshot"]) })).toBe(false);
+  });
   it("is the sign-in site for anyone else (a code-verifier alone isn't a session)", () => {
     expect(likelySignedIn({ configured: true, storage: storage(["sb-x-auth-token-code-verifier"]), href: "https://www.kanbo.co.uk/" })).toBe(false);
     expect(likelySignedIn({ configured: true, storage: null, href: "https://www.kanbo.co.uk/today" })).toBe(false);

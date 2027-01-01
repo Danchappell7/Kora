@@ -73,13 +73,16 @@ export function switchArea(href: string): void {
   window.dispatchEvent(new Event(AREA_EVENT));
 }
 
+/** In the phone app the session is in the phone's safe, which answers too late for this. The copy of their tasks goes when they
+ *  sign out (data/store.ts), and the CRM's answer likewise (crm/access.ts). */
+const APP_IN = /^(kanbo-offline-snapshot|kanbo-crm-access)$/;
 /** A stored Supabase session (supabase-js keeps it as sb-<ref>-auth-token), or an
  *  OAuth return that's about to become one. Demo mode (no backend) is always "in". */
 export function likelySignedIn(opts: { configured: boolean; storage?: Pick<Storage, "length" | "key"> | null; href?: string }): boolean {
   if (!opts.configured) return true;
   try {
     const s = opts.storage;
-    if (s) for (let i = 0; i < s.length; i++) if (/^sb-.+-auth-token$/.test(s.key(i) ?? "")) return true;
+    if (s) for (let i = 0; i < s.length; i++) if ((isNative() ? APP_IN : /^sb-.+-auth-token$/).test(s.key(i) ?? "")) return true;
   } catch { /* storage blocked */ }
   const href = opts.href ?? "";
   return /[?&]code=|[#&]access_token=/.test(href);

@@ -232,6 +232,20 @@ if (signin) {
   for (const [wanted, pages] of [[true, [`/?task=${some}`, `/?claim=${"I".repeat(43)}`, `/p/${some}`, "/inbox", "/crm", `/crm/o/people/${some}?ws=${some}`]],
     [false, ["/", "/?code=x", `/?token_hash=x&type=invite&claim=${"I".repeat(43)}`, "/?calendar=finish&calendar_code=x", "/crm/campaigns?canva=finish", "/privacy", "/delete-account", "/admin", "/f/x"]]])
     say(`links that ${wanted ? "open Kanbo" : "stay in the browser"}  ->  ${pages.map((p) => { const now = opens(p); return `${now === null ? "NOT TOLD" : now === wanted ? "yes" : "NO"} ${p.slice(0, 34)}`; }).join("  |  ")}`);
+  // how long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and in flight mode
+  const LAST = "The last of 20000 shelves", shelf = () => ask(`new Promise((done) => { const q = indexedDB.open("kanbo-crm-copy"); q.onerror = () => done("no shelf"); q.onsuccess = () => { try { const g = q.result.transaction("rows").objectStore("rows").getAll(IDBKeyRange.bound("kanbo|", "kanbo|\\uffff"));
+    g.onsuccess = () => { q.result.close(); done(g.result.reduce((n, r) => n + (r.tasks?.length ?? 0), 0) + " tasks on the phone's shelf, and " + (localStorage.getItem("kanbo-offline-snapshot")?.length ?? 0) + " letters about them in the page's own storage"); }; } catch (e) { done(String(e)); } }; })`, 20_000);
+  const started = async (what, words, most = 60) => {
+    sh("input", "keyevent", "3"); await nap(2000); sh("am", "force-stop", id); const from = Date.now(); sh("am", "start", "-n", `${id}/.MainActivity`); await attach();
+    let now = ""; while (Date.now() - from < most * 1000 && !(now = String(await ask(`document.body.innerText.includes(${JSON.stringify(words)}) ? "there " + Math.round(performance.now()) + " ms after its page began" : ""`, 700))).startsWith("there")) await nap(100);
+    say(`${what}  ->  ${now.startsWith("there") ? `after ${((Date.now() - from) / 1000).toFixed(1)} s (${now})` : `NOT THERE WITHIN ${most} s`}  |  ${await see()}`);
+  };
+  await started("one more start: Today", "Today"); writeFileSync(`${out}/many`, "20000"); await nap(5000);
+  await started("20,000 tasks, read for the first time", LAST, 150); await nap(20_000); say(await shelf()); photo("in-28-many");
+  await nap(50_000); await started("opened again, with a sign-in that has run out", LAST); photo("in-28-again"); await nap(10_000);
+  sh("cmd", "connectivity", "airplane-mode", "enable"); writeFileSync(`${out}/away`, ""); await nap(3000);
+  await started("in flight mode", LAST); say(await shelf()); photo("in-28-flight"); await tap("Search"); await type("shelf 12346"); await nap(2500); say(`one of them looked for there: ${(await ask(`document.body.innerText.includes("Count shelf 12346")`)) === true ? "found" : "NOT FOUND"}`); photo("in-28-found");
+  sh("cmd", "connectivity", "airplane-mode", "disable"); rmSync(`${out}/away`, { force: true }); await nap(3000);
   process.exit(0);
 }
 

@@ -14,6 +14,8 @@ interface ImportMetaEnv {
   /** Google's `hd` hint (w9): a company domain to show first in Google's account chooser, or "off".
    *  Unset = the one auto-approved company domain, when there is exactly one (rpc sign_in_hints). */
   readonly VITE_GOOGLE_HD?: string;
+  /** "1" in the build that goes into the iPhone and Android app (vite.config.ts, app/). */
+  readonly VITE_NATIVE?: string;
 }
 
 /** The running build (vite.config.ts → src/lib/buildInfo.ts buildInfoFromEnv). Read it through BUILD_INFO. */

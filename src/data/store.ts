@@ -33,6 +33,7 @@ import { noteUpdateColumns } from "../lib/updateSchema";
 import type { Task, Member, Project, Workspace, WorkspaceMember, Subtask, TagDef, Comment, Activity, ActivityKind, Attachment, Subscription, Plan, SubStatus, Status, Priority, EnergyKind, Recurrence, Role, Profile, AccessRequest, CalProvider, CalendarConnection, ExternalEvent, EventPerson, ExtCalendar, CalendarWarning, CustomValue, CustomFieldDef, Section, SavedSearch, Goal, GoalStatus, GoalCheckin, GoalExtras, GoalLink, GoalLinkKind, GoalPatch, Portfolio, StatusUpdate, StatusKind, UpdateSections, AutomationRule, AutomationAction, FormDef, FormFieldKey, WorkspaceEvent, TaskUserState, TaskUserStatePatch, NotifyPrefs, BoardSettings, RolloutPlan, ProjectMember, ProjectRole, ProjectVisibility, ProjectAccessSettings, NotionBlocker } from "./types";
 import type { AiOutcome, AskAction, AskContext, AskResult, ExtractedTask } from "../lib/askTypes";
 import type { TemplateApplyDeps } from "../lib/templates";
+import type { Note } from "./taskCopy";
 import {
   loadPlanState, restorePlanState, resetPlanState, planTableMissing, onPlanWrite, planMode, planUser, planEntry,
   writePlan, withPlanDay, pendingPlans, settlePlan, discardPlan, prunePendingPlans, remapPlanTask, applyRemotePlan,
@@ -67,6 +68,8 @@ export interface Bootstrap {
   partial?: BootPartial;
   /** the server couldn't be asked: this device's last copy */
   copy?: true;
+  /** (the phone app) …or it hasn't been waited for: the copy is up before its answer, which is on its way like any other */
+  early?: true;
 }
 export interface BootPartial { profile?: true; projects?: true; tags?: true; workspaces?: true; members?: true }
 
@@ -780,24 +783,52 @@ const SNAP_KEY = "kanbo-offline-snapshot";
 let lastSnap: Snapshot | null = null;
 /** Too much for this device's storage: finished and archived tasks stay out, the least missed without a signal. */
 const lighter = (snap: Snapshot): Snapshot => ({ ...snap, boot: { ...snap.boot, tasks: snap.boot.tasks.filter((t) => t.status !== "done" && !t.archivedAt) } });
+/** In the phone app the copy lies on the phone's own shelf, which has room for it; here is only a note of whose it is (data/taskCopy.ts).
+ *  (The app's own build: the website's has none of it.) */
+const taskShelf = import.meta.env.VITE_NATIVE === "1" && isNative() ? import("./taskCopy").then((m) => m.taskCopy<Snapshot>(SNAP_KEY)) : null;
+taskShelf?.catch(() => { /* (then it lies here, as on the website) */ });
+let toShelve: Snapshot | null = null, shelving = false;
 function cacheSnapshot(snap: Snapshot) {
   lastSnap = snap;
+  if (!taskShelf) { keepInPage(snap); return; }
+  toShelve = snap;
+  if (!shelving) void shelve(taskShelf);
+}
+/** One at a time, and only the newest of those that are waiting. */
+async function shelve(shelf: NonNullable<typeof taskShelf>): Promise<void> {
+  shelving = true;
+  while (toShelve) {
+    const snap = toShelve, gen = sessionGen, still = () => gen === sessionGen && offlineQueue.currentUser() === snap.uid;
+    toShelve = null;
+    try { await (await shelf).write(snap, still); } catch { if (still()) keepInPage(snap); }
+  }
+  shelving = false;
+}
+function keepInPage(snap: Snapshot) {
   for (const copy of [snap, lighter(snap)]) {
     try { localStorage.setItem(SNAP_KEY, JSON.stringify(copy)); return; } catch { /* quota / private mode: the copy before it stays */ }
   }
 }
-function readSnapshot(uid: string | undefined): Snapshot | null {
+function readSnapshot(uid: string | undefined): Snapshot | Note | null {
   try {
     const raw = localStorage.getItem(SNAP_KEY);
     if (!raw) return null;
-    const snap = JSON.parse(raw) as Snapshot;
+    const snap = JSON.parse(raw) as Snapshot | Note;
     return !uid || snap.uid === uid ? snap : null;
   } catch { return null; }
+}
+/** This person's copy, wherever it lies. */
+async function readCopy(uid: string): Promise<Snapshot | null> {
+  const snap = readSnapshot(uid);
+  if (!snap || !("shelf" in snap)) return snap;
+  try { return (await (await taskShelf)?.read(snap)) ?? null; } catch { return null; }
 }
 const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 /** There's a connection, it says, but nothing comes back: a tunnel, a lift, a hotel's sign-in page. Until something does, a
  *  change is written down here before it's sent, as it is without a signal. */
 let outOfReach = false;
+/** How many lists of tasks have come: one that came while the copy was being read says Kanbo can be reached. */
+let heard = 0;
 const holdBack = () => isOffline() || outOfReach;
 /** How long the first load may take before this device's copy goes up meanwhile. */
 const COPY_AFTER_MS = 3000;
@@ -879,6 +910,8 @@ function clearLocalOnSignOut() {
   claimedFor = null;
   deadRetriedFor = null;
   lastSnap = null;
+  toShelve = null;
+  void taskShelf?.then((t) => t.forget(), () => undefined);
   landed = [];
   outOfReach = false;
   sessionGen++;
@@ -1818,19 +1851,24 @@ export const store = {
 
   /** Everything Kanbo opens with.
    *  `meanwhile`: for a page with nothing on it yet. With a weak signal the answer can take a minute, so after three seconds
-   *  this device's copy goes up, and the answer replaces it when it comes.
+   *  this device's copy goes up, and the answer replaces it when it comes. In the phone app it goes up at once (`early`), and
+   *  `noAnswer` is told after those three seconds.
    *  `again`: there's something on the screen, newer than any copy. Without an answer it stays as it is, and this throws. */
-  async bootstrap(user: AuthedUser | null, { again = false, meanwhile }: { again?: boolean; meanwhile?: (copy: Bootstrap) => void } = {}): Promise<Bootstrap> {
-    const me = supabase && user && user.id !== "m-self" ? user.id : null, gen = sessionGen;
-    let shown = again;
-    const show = !me || !meanwhile ? undefined : setTimeout(() => {
-      const snap = gen === sessionGen ? readSnapshot(me) : null;
-      if (!snap) return;
-      shown = outOfReach = true;
+  async bootstrap(user: AuthedUser | null, { again = false, meanwhile, noAnswer }: { again?: boolean; meanwhile?: (copy: Bootstrap) => void; noAnswer?: () => void } = {}): Promise<Bootstrap> {
+    const me = supabase && user && user.id !== "m-self" ? user.id : null, gen = sessionGen, before = heard;
+    let shown = again, over = false, waited = false;
+    const show = async () => {
+      const snap = me && gen === sessionGen && !shown ? await readCopy(me) : null;
+      if (!me || !snap || over || shown || gen !== sessionGen) return;
+      shown = true;
+      // (until the tasks have come, a change is written down here before it's sent: nobody knows yet whether it would arrive)
+      if (heard === before) outOfReach = true;
       scopeQueueTo(me);
-      meanwhile(restoreCopy(me, snap));
-    }, COPY_AFTER_MS);
-    try { return await store.freshBoot(user, () => shown); } finally { clearTimeout(show); }
+      meanwhile?.({ ...restoreCopy(me, snap), ...(waited ? {} : { early: true as const }) });
+    };
+    const late = !me || !meanwhile ? undefined : setTimeout(() => { waited = true; if (shown) noAnswer?.(); else void show(); }, COPY_AFTER_MS);
+    if (late !== undefined && isNative() && !isOffline()) void show();
+    try { return await store.freshBoot(user, () => shown); } finally { over = true; clearTimeout(late); }
   },
   /** (bootstrap's own: ask that) */
   async freshBoot(user: AuthedUser | null, onScreen: () => boolean): Promise<Bootstrap> {
@@ -1910,7 +1948,7 @@ export const store = {
     // minute once the sign-in is over an hour old: it's renewed first.)
     if (held && isOffline()) {
       if (onScreen()) throw new TypeError("Failed to fetch");
-      const snap = readSnapshot(held);
+      const snap = await readCopy(held);
       if (snap) { scopeQueueTo(held); return restoreCopy(held, snap); }
     }
     // resolve the REAL authenticated user from the live session — robust to a
@@ -1926,7 +1964,7 @@ export const store = {
     // here", and an empty list must not pass for theirs.
     if (!sUser && askErr) {
       outOfReach = true;
-      const snap = onScreen() ? null : readSnapshot(uid);
+      const snap = onScreen() ? null : await readCopy(uid);
       if (snap) return restoreCopy(uid, snap);
       throw new TypeError("Failed to fetch");
     }
@@ -1946,21 +1984,21 @@ export const store = {
     // flagged in `partial` and filled from the last good snapshot (if any), so
     // a passing error can't wipe someone's projects or workspaces off screen.
     const partial: BootPartial = {};
-    let priorSnap: Snapshot | null | undefined;
-    const prior = () => (priorSnap === undefined ? (priorSnap = readSnapshot(uid)) : priorSnap); // read only if needed
-    const failed = (part: keyof BootPartial, error: unknown) => {
+    let priorSnap: Promise<Snapshot | null> | undefined;
+    const prior = () => (priorSnap ??= readCopy(uid)); // read only if needed
+    const failed = async (part: keyof BootPartial, error: unknown) => {
       partial[part] = true;
       reportOnce("boot-partial-" + part, error, { op: "bootstrap", part });
-      return prior()?.boot;
+      return (await prior())?.boot;
     };
 
     // this user's profile. Drives the display name / avatar / pronouns.
     let myProfile: Profile | null = null;
     try {
       const { data: pData, error } = await supabase.from("profiles").select("*").eq("id", uid).maybeSingle();
-      if (error) myProfile = failed("profile", error)?.profile ?? null;
+      if (error) myProfile = (await failed("profile", error))?.profile ?? null;
       else if (pData) myProfile = rowToProfile(pData as ProfileRow);
-    } catch (e) { myProfile = failed("profile", e)?.profile ?? null; }
+    } catch (e) { myProfile = (await failed("profile", e))?.profile ?? null; }
 
     // clean, minimal reference set (one Personal workspace + project, no demo
     // projects / teammates / calendar events).
@@ -1986,20 +2024,20 @@ export const store = {
       // last good snapshot rather than wiping the screen.
       if (!isNetworkError(e)) throw e;
       outOfReach = !isOffline();
-      const snap = onScreen() ? null : prior();
+      const snap = onScreen() ? null : await prior();
       if (snap) return restoreCopy(uid, snap);
       throw e;
     }
-    outOfReach = false;
+    outOfReach = false; heard++;
 
     const { data: projData, error: projErr } = await supabase.from("projects").select("*");
-    let projects = (projErr && failed("projects", projErr)?.projects)
+    let projects = (projErr && (await failed("projects", projErr))?.projects)
       || [PERSONAL_PROJECT, ...((projData as ProjectRow[] | null) ?? []).map(rowToProject)];
 
     // real accounts start with NO built-in tags — every tag this user can see
     // (RLS decides: their own, plus their workspaces' once tags are shared).
     const { data: tagData, error: tagErr } = await supabase.from("tags").select("*");
-    const tags: Record<string, TagDef> = { ...(tagErr && failed("tags", tagErr)?.tags) };
+    const tags: Record<string, TagDef> = { ...(tagErr && (await failed("tags", tagErr))?.tags) };
     for (const t of (tagData as TagRow[] | null) ?? []) tags[t.id] = { label: t.label, color: t.color };
 
     // workspaces + members. Oldest first, so the switcher order (and the
@@ -2007,7 +2045,7 @@ export const store = {
     const { data: wsData, error: wsErr } = await supabase.from("workspaces").select("*");
     const wsRows = ((wsData as WorkspaceRow[] | null) ?? []).slice()
       .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
-    const workspaces: Workspace[] = (wsErr && failed("workspaces", wsErr)?.workspaces) || [
+    const workspaces: Workspace[] = (wsErr && (await failed("workspaces", wsErr))?.workspaces) || [
       { ...PERSONAL_WORKSPACE },
       ...wsRows.map(rowToWorkspace),
     ];
@@ -2023,7 +2061,7 @@ export const store = {
       noteAccessSchema(accessIn = has && !accessFnsGone());
     }
     const { data: memData, error: memErr } = await supabase.from("workspace_members").select("*");
-    let members = (memErr && failed("members", memErr)?.members)
+    let members = (memErr && (await failed("members", memErr))?.members)
       || ((memData as MemberRow[] | null) ?? []).map(rowToWsMember);
 
     // reference Member list for avatars/assignees: self + active teammates
