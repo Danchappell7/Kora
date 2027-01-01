@@ -16,6 +16,7 @@ import { poke, sayError, useAround, useDeleteWithUndo, useQuickSave, useWithoutG
 import { Fail } from "./bits";
 import { fileSize, plural } from "./dates";
 import { useReport } from "../../shell/useReport";
+import { useTakePhoto } from "../../../components/TakePhoto";
 
 export const MAX_FILE = 25 * 1024 * 1024;
 const isImage = (f: Pick<CrmFile, "mime" | "name">) => /^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(f.mime);
@@ -200,6 +201,7 @@ export function RecordFiles({ record, canWrite, openId }: { record: CrmRecord; c
   const [linking, setLinking] = useState(false);
   const addLink = (name: string, url: string): Promise<string | null> => crm.backend.addFileLink(record.id, { name, url }).then((f) => { side.set((l) => [f, ...(l ?? []).filter((x) => x.id !== f.id)]); return null; }, (e) => sayError(e));
   const up = useUploads(record.id, (f) => side.set((l) => [f, ...(l ?? []).filter((x) => x.id !== f.id)]));
+  const photo = useTakePhoto(up.add);
   const [over, setOver] = useState(false);
   const [open, setOpen] = useState<CrmFile | null>(null);
   const wanted = useRef(openId ?? null);
@@ -229,8 +231,10 @@ export function RecordFiles({ record, canWrite, openId }: { record: CrmRecord; c
         <div className="kcr-tab-head">
           <p className="kcr-quiet kcr-grow" role="status">{sending ? `Uploading, ${up.batch.done} of ${up.batch.of} done` : <><span className="kcr-drop-say">Drop files anywhere here. </span>Up to 25 MB each.</>}</p>
           <Button ref={linkBtn} size="sm" variant="ghost" icon="link" aria-haspopup="dialog" aria-expanded={linking} onClick={() => setLinking(true)}>Add link</Button>
+          {photo.take && <Button size="sm" variant="ghost" icon="camera" onClick={photo.take}>Take a photo</Button>}
           <Button size="sm" icon="paperclip" onClick={() => input.current?.click()}>Choose files</Button>
           <Pop anchorRef={linkBtn} open={linking} onClose={() => setLinking(false)} align="end" width={320} label="Add a link"><AddLink onAdd={addLink} onClose={() => setLinking(false)} /></Pop>
+          {photo.input}
           <input ref={input} type="file" multiple hidden aria-label="Choose files" onChange={(e) => { up.add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
         </div>
       )}

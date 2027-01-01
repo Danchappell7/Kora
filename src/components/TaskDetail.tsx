@@ -52,6 +52,7 @@ import { emailOn, useEmailGate } from "../lib/emailInKanbo";
 import { askReport, useSafety } from "../lib/safety";
 import { mayBeSaid, NOT_ALLOWED } from "../lib/wordFilter";
 import { Folded } from "./safety/Folded";
+import { useTakePhoto } from "./TakePhoto";
 
 // 0046: Notion pages on a task, loaded when a task first opens (it renders nothing until it knows there's something to show)
 // (if its code can't be fetched, the task simply shows no Notion section)
@@ -1580,6 +1581,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     setUploading(false);
     if (fileRef.current) fileRef.current.value = "";
   };
+  const photo = useTakePhoto((f) => { void onPickFiles(f); });
   const ownFile = (a: Attachment) => canDeleteAttachment(a, currentUserId, !store.configured);
   const canRemoveFile = (a: Attachment) => (canAttach && ownFile(a)) || (moderates && safe.on);
   const removeFile = async (a: Attachment) => {
@@ -1666,6 +1668,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     ...(!readOnly && moveTargets.length > 1 ? [{ id: "move", label: "Move to project…", icon: "arrowRight" as IconName, run: () => projectMenu.current?.open() }] : []),
     { id: "template", label: onSaveAsTemplate ? "Save as template…" : "Save as template", icon: "briefcase", run: onSaveAsTemplate ? () => onSaveAsTemplate(task.id) : saveAsTemplate },
     ...(canAttach ? [{ id: "attach", label: "Attach file", icon: "folder" as IconName, run: () => fileRef.current?.click() }] : []),
+    ...(canAttach && photo.take ? [{ id: "photo", label: "Take a photo", icon: "camera" as IconName, run: photo.take }] : []),
     ...(onToggleTaskReaction && !readOnly ? [{ id: "react", label: "Add reaction", icon: "message" as IconName, run: () => { setReactsOpen(true); requestAnimationFrame(() => reactsRef.current?.querySelector<HTMLElement>("button")?.focus()); } }] : []),
     ...(safe.on && teamId ? [{ id: "report", label: "Report task", icon: "flag" as IconName, run: () => reportThis("task", task.id, { text: task.title }) }] : []),
     ...(!readOnly && task.archivedAt && onUnarchive ? [{ id: "unarchive", label: "Unarchive", name: `Unarchive “${task.title}”`, icon: "refresh" as IconName, title: "Unarchive task", sepBefore: true, run: () => { onUnarchive(task.id); onClose(); } }] : []),
@@ -1880,6 +1883,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
         <IconButton icon="x" size="sm" label="Close task" className="ktd-tip-end" onClick={onClose} />
       </div>
       {canAttach && <input ref={fileRef} type="file" multiple onChange={(e) => onPickFiles(e.target.files)} hidden />}
+      {canAttach && photo.input}
 
       {/* ================= body ================= */}
       <div className="ktd-body" data-drop={dragOver || undefined}
@@ -2279,6 +2283,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
               <h3 className="ksection-title" id={`${uid}-files`}>Files{files.length > 0 && <span className="ksection-count">{files.length}</span>}</h3>
               {canAttach && (
                 <div className="ksection-action">
+                  {photo.take && <IconButton icon="camera" size="sm" label="Take a photo" disabled={uploading} onClick={photo.take} />}
                   <Button variant="ghost" size="sm" icon="plus" loading={uploading} onClick={() => fileRef.current?.click()} style={{ color: "var(--ink-2)" }}>{uploading ? "Uploading…" : "Attach"}</Button>
                 </div>
               )}

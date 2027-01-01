@@ -205,6 +205,11 @@ if (signin) {
   sh("am", "start", "-a", "android.intent.action.VIEW", "-d", `https://www.kanbo.co.uk/?claim=${"I".repeat(43)}`, "-n", `${id}/.MainActivity`); await nap(3000);
   say("an invitation opened  ->  " + await until(/over it: Join Rillbrook/)); await nap(800); photo("in-25-asks");
   await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
+  // "Take a photo" on a task opens the phone's camera by itself (an app's file picker only picks), and closing it leaves the task as it was
+  await tap("My tasks"); await add("Measure the window"); if (/over it/.test(await see())) await tap("=Close");
+  await tap("Measure the window"); await tap("More actions"); photo("in-26-menu"); await tap("Take a photo", 6000);
+  say(`the camera: ${/topResumedActivity=.*?(\S+\/\S+)/.exec(sh("dumpsys", "activity", "activities"))?.[1] ?? "nothing"}${front() ? "  <- NOT THE CAMERA" : ""}`); photo("in-26-camera");
+  sh("input", "keyevent", "4"); await nap(2500); say("closed  ->  " + await see()); photo("in-26-after");
   process.exit(0);
 }
 

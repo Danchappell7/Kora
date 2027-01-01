@@ -100,4 +100,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- asked for when somebody switches notifications on in Kanbo's settings, never before -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Take a photo" asks whether there's a camera app before it opens one; the camera itself needs no permission of ours -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 </manifest>

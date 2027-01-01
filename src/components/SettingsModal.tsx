@@ -18,6 +18,7 @@
    ============================================================ */
 import { useState, useEffect, useRef, useId, lazy, Suspense, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type CSSProperties } from "react";
 import { isNative } from "../lib/native";
+import { useTakePhoto } from "./TakePhoto";
 import { aiThere } from "../lib/aiThere";
 import { createPortal } from "react-dom";
 import { Icon, Collapse, avatarDisc, Button, IconButton, Pill, Toggle, EmptyState, Segmented, Kbd, type SegmentedOption } from "./primitives";
@@ -458,11 +459,11 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
   // (the app shows no switch for an AI that isn't there: asked each time Settings opens)
   const [ai, setAi] = useState(!isNative());
   useEffect(() => { if (open && isNative()) void aiThere().then(setAi); }, [open]);
+  const takeFile = useRef<(file: File | undefined) => void>(() => {}), photo = useTakePhoto((f) => takeFile.current(f[0]), true);
   if ((!open && !leaving) || typeof document === "undefined") return null;
   const closing = !open;
 
-  const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const pickFile = async (file: File | undefined) => {
     if (!file) return;
     const session = sessionRef.current;
     const replacing = avatarUrl;
@@ -487,6 +488,7 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
       if (fileRef.current) fileRef.current.value = "";
     }
   };
+  takeFile.current = (f) => { void pickFile(f); };
 
   // The photo the profile points at right now. Profiles aren't live-synced,
   // so another tab or device may have changed it since this sheet opened
@@ -701,11 +703,13 @@ export function SettingsModal({ open, onClose, initial, email, color, onUpload, 
       <div className="kset-photo">
         {avatar(64, avatarUrl, previewName)}
         <div className="kset-photo-text">
-          <input ref={fileRef} type="file" accept={AVATAR_ACCEPT} onChange={pickFile} style={{ display: "none" }} aria-label="Upload profile photo" />
+          <input ref={fileRef} type="file" accept={AVATAR_ACCEPT} onChange={(e) => { void pickFile(e.target.files?.[0]); }} style={{ display: "none" }} aria-label="Upload profile photo" />
+          {photo.input}
           <div className="kset-photo-acts">
             <Button size="sm" icon="user" onClick={() => fileRef.current?.click()} disabled={uploading} loading={uploading}>
               {uploading ? "Uploading…" : avatarUrl ? "Change photo" : "Upload photo"}
             </Button>
+            {photo.take && <Button size="sm" icon="camera" onClick={photo.take} disabled={uploading}>Take a photo</Button>}
             {avatarUrl && !uploading && (
               <Button size="sm" variant="ghost" onClick={() => { setAvatarError(null); setAvatarUrl(null); }} aria-label="Remove profile photo">Remove</Button>
             )}

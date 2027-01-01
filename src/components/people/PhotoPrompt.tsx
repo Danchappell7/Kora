@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Icon, Sheet } from "../primitives";
 import { leaveFor } from "../../lib/native";
 import { photoApi } from "../../lib/profilePhoto";
+import { useTakePhoto } from "../TakePhoto";
 
 export interface PhotoPromptProps {
   open: boolean;
@@ -51,6 +52,8 @@ export function PhotoPrompt({ open, required, firstName, onUpload, onSet, onLate
     void run("upload", () => onUpload(file));
   };
 
+  const photo = useTakePhoto((f) => pickFile(f[0]), true);
+
   return (
     // required: no title bar (its close button would do nothing); the heading sits in the body
     <Sheet open={open} onClose={required ? () => {} : onLater} label="Add your photo" title={required ? undefined : heading} width={440}
@@ -59,9 +62,11 @@ export function PhotoPrompt({ open, required, firstName, onUpload, onSet, onLate
         <style>{PHOTO_CSS}</style>
         {required && <h2 className="kphoto-title">{heading}</h2>}
         <p className="kphoto-lead">Your face goes on your tasks, your comments and, with your team, on the meetings you share, so everyone can see who's who at a glance.</p>
+        {photo.input}
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="kphoto-opts">
-          <Button variant="primary" icon="user" full loading={busy === "upload"} disabled={!!busy && busy !== "upload"} onClick={() => fileRef.current?.click()}>Upload a photo</Button>
+          {photo.take && <Button variant="primary" icon="camera" full disabled={!!busy} onClick={photo.take}>Take a photo</Button>}
+          <Button variant={photo.take ? "secondary" : "primary"} icon="user" full loading={busy === "upload"} disabled={!!busy && busy !== "upload"} onClick={() => fileRef.current?.click()}>Upload a photo</Button>
           {options?.google && (
             <Button variant="secondary" full loading={busy === "google"} disabled={!!busy && busy !== "google"}
               onClick={() => run("google", async () => { await onSet(await photoApi.useGoogle()); })}>Use my Google photo</Button>
