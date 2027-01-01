@@ -9,7 +9,8 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } 
 import { isNative } from "../lib/native";
 import { aiRefused, fromPhoneAi } from "../lib/agreements";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
-import { offlineQueue, LEGACY_QUEUE_KEY, type QueuedMutation } from "../lib/offlineQueue";
+import { needs, offlineQueue, LEGACY_QUEUE_KEY, type About, type ChecklistItem, type QueuedMutation } from "../lib/offlineQueue";
+import { movesOf, onto, type Moves } from "../lib/moves";
 import { reportError } from "../lib/monitoring";
 import { ContentKept, isContentKept } from "../lib/leaving";
 import { parseActivityMeta } from "../lib/activityMeta";
@@ -832,29 +833,47 @@ const isOffline = () => typeof navigator !== "undefined" && navigator.onLine ===
 let outOfReach = false;
 /** How many lists of tasks have come: one that came while the copy was being read says Kanbo can be reached. */
 let heard = 0;
+/** What's on the screen is this device's copy, and no answer has taken its place yet. */
+let copyUp = false;
 const holdBack = () => isOffline() || outOfReach;
 /** How long the first load may take before this device's copy goes up meanwhile. */
 const COPY_AFTER_MS = 3000;
-/* What was waiting and landed while a list was being read (coming back online does both at once). The list may have
-   been read a moment before, and the queue no longer has it when the list arrives: a task made without a signal
-   would vanish from the screen until the next reload. So it's laid over that list, like what's still waiting. */
-let landed: { at: number; op: QueuedMutation }[] = [];
-const noteLanded = (op: QueuedMutation) => { const at = Date.now(); landed = [...landed.filter((l) => at - l.at < 120_000), { at, op }]; };
+/* What landed while a list was being read: something that had waited (coming back online does both at once), or any other
+   change that was answered meanwhile. The list may have been read a moment before, and nothing else says so when it
+   arrives: a task made without a signal would vanish from the screen until the next reload, and a label come back. So it's
+   laid over that list, however long it took, like what's still waiting. */
+let clock = 0;
+/** when each reading under way began, by that clock */
+const readings = new Set<number>();
+let landed: { at: number; op: LaidOver }[] = [];
+type LaidOver = QueuedMutation extends infer M ? (M extends QueuedMutation ? Omit<M, "id" | "ts" | "userId"> : never) : never;
+const noteLanded = (op: LaidOver) => { if (readings.size) landed.push({ at: ++clock, op }); };
+const beginReading = (): number => { readings.add(++clock); return clock; };
+function endReading(began: number): void {
+  readings.delete(began);
+  const oldest = Math.min(...readings);
+  landed = landed.filter((l) => l.at > oldest);
+}
 /** Fold pending offline mutations onto a task list so a reload shows the
  *  user's un-synced edits (not a pre-offline snapshot) — which also stops
  *  them re-creating a task they can't see and producing a duplicate on sync. */
-function applyQueue(tasks: Task[], ops: QueuedMutation[] = offlineQueue.all()): Task[] {
-  let out = tasks.slice();
+function applyQueue(tasks: Task[], ops: LaidOver[] = offlineQueue.all()): Task[] {
+  const first: Task[] = [], rows = new Map(tasks.map((t) => [t.id, t]));
+  const change = (id: string, next: (t: Task) => Partial<Task>) => { const t = rows.get(id); if (t) rows.set(id, { ...t, ...next(t) }); };
   for (const m of ops) {
-    if (m.kind === "create") { if (!out.some((t) => t.id === m.task.id || (m.serverId && t.id === m.serverId))) out = [m.task, ...out]; }
-    else if (m.kind === "update") out = out.map((t) => t.id === m.taskId ? { ...t, ...m.patch } : t);
-    else if (m.kind === "delete") out = out.filter((t) => t.id !== m.taskId);
+    if (m.kind === "create") { if (!rows.has(m.task.id) && !(m.serverId && rows.has(m.serverId))) { first.unshift(m.task); rows.set(m.task.id, m.task); } }
+    else if (m.kind === "update") change(m.taskId, (t) => onto(t, m.patch, m.moves));
+    else if (m.kind === "delete") rows.delete(m.taskId);
+    else if (m.kind === "item") change(m.taskId, (t) => (t.subtasks.some((s) => s.id === m.item.id) ? {} : { subtasks: [...t.subtasks, { id: m.item.id, title: m.item.title, done: m.item.done }] }));
+    else if (m.kind === "tick") change(m.taskId, (t) => ({ subtasks: t.subtasks.map((s) => (s.id === m.itemId ? { ...s, done: m.done } : s)) }));
+    else if (m.kind === "link") change(m.taskId, (t) => ({ dependencies: [...t.dependencies.filter((d) => d !== m.dependsOn), ...(m.on ? [m.dependsOn] : [])] }));
   }
-  return out;
+  return [...first, ...tasks].flatMap((t) => { const now = rows.get(t.id); rows.delete(t.id); return now ?? []; });
 }
 /** This device's copy, as a first load would have it, with what's still waiting to be sent laid over it. */
 function restoreCopy(uid: string, snap: Snapshot): Bootstrap {
   lastSnap = snap;
+  copyUp = true;
   setReferenceData(snap.ref);
   // (0058: the last load had project access's table, so its locks and roles still apply offline, and an
   // edit queued now is read back when it's sent)
@@ -916,7 +935,7 @@ function clearLocalOnSignOut() {
   toShelve = null;
   void taskShelf?.then((t) => t.forget(), () => undefined);
   landed = [];
-  outOfReach = false;
+  outOfReach = copyUp = false;
   sessionGen++;
 }
 
@@ -1626,6 +1645,10 @@ export interface BatchCreateError extends Error { saved: Task[]; failed: { task:
 
 /* ---------- offline replay scheduling ---------- */
 type RemapFn = (clientId: string, serverId: string, saved: Task) => void;
+/** What a repeating task that was ticked off on a copy leads to, once the server's list is on the screen: its next one,
+ *  null when there's none to make (undone, or there is one), or "later" while that list isn't there. */
+type NextFn = (taskId: string) => { rows: Task[]; items: ChecklistItem[]; about?: About } | null | "later";
+let makeNext: NextFn | null = null;
 let lastRemap: RemapFn | undefined;   // App's id-swap callback, reused by retries the store schedules itself
 let flushInFlight: Promise<number> | null = null;
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1650,6 +1673,16 @@ const errText = (e: unknown) => String((e as Error)?.message ?? e);
 function isPermanentError(e: unknown): boolean {
   const code = String((e as { code?: unknown })?.code ?? "");
   return /^(22|23|42|P0)/.test(code) || /^PGRST[12]/.test(code);
+}
+/** A task that waits to be made is sent now. True: it's there; false: not within `ms`, or there's no connection. */
+async function madeSoon(taskId: string, ms = 20_000): Promise<boolean> {
+  const until = Date.now() + ms;
+  for (;;) {
+    if (!isOffline()) await Promise.race([store.flushQueue(), new Promise((r) => setTimeout(r, until - Date.now()))]);
+    if (!offlineQueue.isUnmade(taskId, true)) return true;
+    if (isOffline() || Date.now() >= until) return false;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
 }
 /** Try the queue again later, backing off up to once a minute. */
 function retryLater() {
@@ -1681,6 +1714,32 @@ async function commentArrived(client: SupabaseClient, m: Extract<QueuedMutation,
   if (data) await client.from("tasks").update({ comments: ((data as { comments?: number | null }).comments ?? 0) + 1 }).eq("id", m.taskId);
 }
 
+/** A checklist item under its own id, and what a task waits for: asked twice, they're there once. */
+async function insertItemRow(client: SupabaseClient, taskId: string, i: ChecklistItem): Promise<void> {
+  const { error } = await client.from("subtasks").insert({ id: i.id, task_id: taskId, title: i.title, done: i.done, position: i.position });
+  if (error && error.code !== "23505") throw error;
+}
+async function writeTick(client: SupabaseClient, itemId: string, done: boolean): Promise<void> {
+  const { error } = await client.from("subtasks").update({ done }).eq("id", itemId);
+  if (error) throw error;
+}
+async function writeLinkRow(client: SupabaseClient, taskId: string, dependsOn: string, on: boolean): Promise<void> {
+  const links = client.from("task_dependencies");
+  const { error } = on ? await links.insert({ task_id: taskId, depends_on: dependsOn }) : await links.delete().eq("task_id", taskId).eq("depends_on", dependsOn);
+  if (error && !(on && String(error.message).includes("duplicate"))) throw error;
+}
+/** An update that was made on an older list, or that ticks off a repeating task, goes by how the task is now. */
+async function asItIs(client: SupabaseClient, m: Extract<QueuedMutation, { kind: "update" }>): Promise<{ patch: Partial<Task>; open: boolean }> {
+  if (!m.moves && !m.next) return { patch: m.patch, open: false };
+  const { data, error } = await client.from("tasks").select(TASK_SELECT).eq("id", m.taskId).maybeSingle();
+  if (error) throw error;
+  const now = data ? rowToTask(data as TaskRow) : null, open = m.next === "open" || (!!m.next && !!now && now.status !== "done");
+  if (open) offlineQueue.sawOpen(m.id);
+  return { patch: now ? onto(now, m.patch, m.moves) : m.patch, open };
+}
+/** Told once the task is theirs, and not before. */
+const tellThem = (taskId: string, tell: { who: string[]; title: string } | null) => { if (tell) void store.notify({ kind: "assigned", taskId, taskTitle: tell.title, recipientIds: tell.who }); };
+
 async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<number> {
   // never replay without a session, and only ever the signed-in user's own ops
   let uid: string | undefined;
@@ -1695,7 +1754,7 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
   scopeQueueTo(uid);
   let synced = 0;
   const tried = new Set<string>();
-  const blocked = new Set<string>(); // tasks whose earlier op failed this pass — later ops on them must wait
+  const blocked = new Set<string>(); // tasks whose earlier op failed this pass — later ops on them, or that need them, must wait
   // re-read every step: edits queued mid-replay (this tab or another) are
   // picked up in order, and nothing is replayed twice in one pass
   for (;;) {
@@ -1704,7 +1763,12 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
     tried.add(m.id);
     if (m.userId !== uid) continue;
     const taskId = opTaskId(m);
-    if (blocked.has(taskId)) continue;
+    if (blocked.has(taskId) || needs(m).some((id) => blocked.has(id))) { if (m.kind === "create") blocked.add(taskId); continue; }
+    if (m.kind === "next") {
+      const made = makeNext?.(m.taskId) ?? "later";
+      if (made !== "later") offlineQueue.swapNext(m.id, made ?? { rows: [], items: [] });
+      continue;
+    }
     try {
       if (m.kind === "create") {
         // pin the row id before the first send, so a lost response is retried
@@ -1712,17 +1776,22 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
         const id = m.serverId ?? (isUuid(m.task.id) ? m.task.id : uuidv4());
         if (m.serverId !== id) offlineQueue.setServerId(m.id, id);
         const saved = stampCreator(await insertTaskRow(client, m.task, id, uid), uid);
+        const tell = offlineQueue.toTell(m.id), about = offlineQueue.all().find((x) => x.id === m.id);
         // deleted while the request was in flight: its delete is already queued
         if (!offlineQueue.ack(m.id)) continue;
         if (saved.id !== m.task.id) { offlineQueue.remapId(m.task.id, saved.id); remapPlanTask(m.task.id, saved.id); }
         noteLanded({ ...m, task: saved, serverId: saved.id });
         remap?.(m.task.id, saved.id, saved);
+        tellThem(saved.id, tell);
+        if (about?.kind === "create" && about.about) { const { ws, from } = about.about; import("../lib/crmInKanbo").then((c) => c.carryAbout(ws, from, Promise.resolve(saved.id)), () => undefined); }
       } else if (m.kind === "update") {
-        await updateTaskRow(client, m.taskId, m.patch);
+        const { patch, open } = await asItIs(client, m);
+        await updateTaskRow(client, m.taskId, patch);
         noteLanded({ ...m, patch: { ...m.patch } });
+        const tell = offlineQueue.toTell(m.id, m.patch);
         // landed: the caller's own plan in it follows them now (one parked
         // or discarded instead never gets this far)
-        if (offlineQueue.ack(m.id, m.patch)) mirrorLanded(m.taskId, m.patch, uid);
+        if (offlineQueue.ack(m.id, m.patch, open)) { mirrorLanded(m.taskId, m.patch, uid); tellThem(m.taskId, tell); }
       } else if (m.kind === "comment" && m.gone) {
         const { error } = await client.from("comments").delete().eq("id", m.comment.id);
         if (error) throw error;
@@ -1732,7 +1801,10 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
         await insertCommentRow(client, { ...m.comment, taskId: m.taskId }, uid);
         if (offlineQueue.ack(m.id)) await commentArrived(client, m).catch(() => { /* the comment itself is there */ });
       } else {
-        await deleteTaskRow(client, m.taskId);
+        if (m.kind === "item") await insertItemRow(client, m.taskId, m.item);
+        else if (m.kind === "tick") await writeTick(client, m.itemId, m.done);
+        else if (m.kind === "link") await writeLinkRow(client, m.taskId, m.dependsOn, m.on);
+        else await deleteTaskRow(client, m.taskId);
         noteLanded(m);
         offlineQueue.ack(m.id);
       }
@@ -1876,10 +1948,11 @@ export const store = {
     };
     const late = !me || !meanwhile ? undefined : setTimeout(() => { waited = true; if (shown) noAnswer?.(); else void show(); }, COPY_AFTER_MS);
     if (late !== undefined && isNative() && !isOffline()) void show();
-    try { return await store.freshBoot(user, () => shown); } finally { over = true; clearTimeout(late); }
+    const began = beginReading();
+    try { return await store.freshBoot(user, () => shown, began); } finally { over = true; clearTimeout(late); endReading(began); }
   },
   /** (bootstrap's own: ask that) */
-  async freshBoot(user: AuthedUser | null, onScreen: () => boolean): Promise<Bootstrap> {
+  async freshBoot(user: AuthedUser | null, onScreen: () => boolean, began: number): Promise<Bootstrap> {
     if (!supabase) {
       // demo mode — seeded in-memory data + rich reference set, fixed "self" user
       if (demoWorkspaces.length === 0) demoWorkspaces = WORKSPACES.map((w) => ({ ...w }));
@@ -1961,19 +2034,21 @@ export const store = {
     }
     // resolve the REAL authenticated user from the live session — robust to a
     // stale "m-self" placeholder lingering in app/auth state.
-    const { data: sessionData, error: askErr } = await supabase.auth.getSession();
+    const gen = sessionGen;
+    const { data: sessionData } = await supabase.auth.getSession();
     const sUser = sessionData.session?.user;
     const uid = sUser?.id ?? held;
     if (!uid) throw new Error("Not authenticated");
-    const gen = sessionGen, began = Date.now();
+    // (signed out while that was asked: nothing is theirs to read any more)
+    if (gen !== sessionGen) throw new TypeError("Failed to fetch");
     // only this user's queued offline edits are applied / replayed
     scopeQueueTo(uid);
-    // The sign-in couldn't be renewed, so nothing else can be asked either: without one the database answers "nothing
-    // here", and an empty list must not pass for theirs.
-    if (!sUser && askErr) {
+    // The sign-in couldn't be renewed (it may come back without saying why), so nothing else can be asked either: without
+    // one the database answers "nothing here", and an empty list must not pass for theirs.
+    if (!sUser) {
       outOfReach = true;
       const snap = onScreen() ? null : await readCopy(uid);
-      if (snap) return restoreCopy(uid, snap);
+      if (snap && gen === sessionGen) return restoreCopy(uid, snap);
       throw new TypeError("Failed to fetch");
     }
 
@@ -2160,6 +2235,14 @@ export const store = {
     // this person's own plans (0043): the table missing means plans stay on the
     // device; a read that failed this time keeps the device's last copy
     const planRows = await loadPlanRows(supabase, uid);
+    // (their sign-in ran out while this was read, and couldn't be renewed: from there on it was asked as nobody, and to
+    // nobody everything seems to be gone. So that's no answer either)
+    if (gen === sessionGen && !(await supabase.auth.getSession()).data.session) {
+      outOfReach = true;
+      const snap = onScreen() ? null : await prior();
+      if (snap) return restoreCopy(uid, snap);
+      throw new TypeError("Failed to fetch");
+    }
     const planLive = gen === sessionGen && offlineQueue.currentUser() === uid; // not signed out meanwhile
     if (planLive) {
       if (planRows) loadPlanState(uid, planRows); else restorePlanState(uid);
@@ -2198,7 +2281,8 @@ export const store = {
     // realtime reload still in flight: don't write their workspace back to
     // this device, and don't fold anyone's queue onto it
     if (gen !== sessionGen || offlineQueue.currentUser() !== uid) return boot;
-    const sent = landed.filter((l) => l.at >= began).map((l) => l.op);
+    copyUp = false;
+    const sent = landed.filter((l) => l.at > began).map((l) => l.op);
     if (sent.length) boot.tasks = applyQueue(boot.tasks, sent);
     // cache for offline reads (write-half handled by offlineQueue). A part
     // that failed already holds the last good copy, which is kept.
@@ -2236,6 +2320,10 @@ export const store = {
    *  store schedules itself (after a request died mid-flight) can also tell
    *  it when a queued create was saved under a new id. */
   setRemapHandler(onRemap: RemapFn | null): void { lastRemap = onRemap ?? undefined; },
+  /** …and the one that says what a repeating task's next one is (see NextFn). */
+  setNextHandler(next: NextFn | null): void { makeNext = next; },
+  /** What the next one of a repeating task is about in the CRM is carried over when it's there. False: it is already. */
+  aboutLater(taskId: string, about: About): boolean { return !!supabase && offlineQueue.aboutLater(taskId, about); },
 
   /** Replay the signed-in user's queued offline task mutations, in order,
    *  when back online. onRemap(clientId, serverId, saved) lets the caller swap
@@ -2422,7 +2510,7 @@ export const store = {
       return id === t.id && parentId === t.parentId ? t : { ...t, id, parentId };
     });
     // offline: queue before anything is awaited (see queueOwner)
-    if (holdBack()) {
+    if (holdBack() || withIds.some((t) => offlineQueue.isUnmade(t.parentId))) {
       const owner = queueOwner() ?? await authUid(userId);
       const mine = withIds.map((t) => stampCreator(t, owner));
       offlineQueue.enqueueCreates(mine, owner);
@@ -2446,6 +2534,7 @@ export const store = {
     chunks: for (const part of chunk(prepared, 200)) {
       try {
         await upsertTaskRows(client, part.map((t) => ({ ...taskToInsertRow(t, uid), id: t.id })));
+        part.forEach((task) => noteLanded({ kind: "create", task }));
         saved.push(...part);
         pos += part.length;
         continue;
@@ -2454,7 +2543,7 @@ export const store = {
       }
       // one bad row fails the whole statement — go row by row to save the rest
       for (const t of part) {
-        try { saved.push(await insertTaskRow(client, t, t.id, uid)); }
+        try { const task = await insertTaskRow(client, t, t.id, uid); noteLanded({ kind: "create", task }); saved.push(task); }
         catch (e) {
           if (isNetworkError(e)) { queueFrom(pos); break chunks; }
           failed.push({ task: t, message: errText(e) });
@@ -2480,8 +2569,9 @@ export const store = {
     if (!supabase) return stampCreator(t, userId); // demo mode keeps the optimistic copy
     // offline — or queued ops on this id still waiting (e.g. an undone
     // delete): queue behind them so they apply in order, and keep the client
-    // id. Queued before anything is awaited (see queueOwner).
-    if (holdBack() || offlineQueue.hasPending(t.id)) {
+    // id. Queued before anything is awaited (see queueOwner). A sub-task also
+    // waits behind a parent that isn't made yet.
+    if (holdBack() || offlineQueue.hasPending(t.id) || offlineQueue.isUnmade(t.parentId)) {
       const owner = queueOwner() ?? await authUid(userId);
       const mine = stampCreator(t, owner);
       offlineQueue.enqueueCreate(mine, owner);
@@ -2493,7 +2583,9 @@ export const store = {
     // the row id is fixed before sending, so a retry can never make a twin
     const id = isUuid(t.id) ? t.id : uuidv4();
     try {
-      return await insertTaskRow(supabase, mine, id, uid);
+      const saved = await insertTaskRow(supabase, mine, id, uid);
+      noteLanded({ kind: "create", task: saved });
+      return saved;
     } catch (e) {
       // dropped mid-flight — it may or may not have landed, so queue it under
       // the same id (the replay is a no-op if it did). That id is handed back
@@ -2509,27 +2601,32 @@ export const store = {
     }
   },
 
-  async updateTask(id: string, patch: Partial<Task>): Promise<void> {
+  /** `was`: the lists in the patch (labels, people, the project's fields) as they were: if it has to wait, what was added and
+   *  taken off is done to the server's. `next`: it ticks off a repeating task on this device's copy: it waits for the server's
+   *  word that it was still open, and then its next one is made (setNextHandler). */
+  async updateTask(id: string, patch: Partial<Task>, { was, next }: { was?: Partial<Task>; next?: true } = {}): Promise<void> {
     if (!supabase) return;
     if (Object.keys(patchToRow(patch)).length === 0) return; // nothing that persists
     // your plan on your own task follows you too (0043), once the row has it:
     // whose plans those are is read now, before anything is awaited
-    const planner = planUser();
+    const planner = planUser(), moves: Moves | undefined = movesOf(was, patch), how = { moves, next };
     // offline — or older queued edits to this task still waiting: queue behind
     // them, so a stale queued value can't be replayed over this newer one
     // Queued before anything is awaited (see queueOwner). Its plan is
-    // mirrored when the replay lands it.
-    if (holdBack() || offlineQueue.hasPending(id)) {
-      offlineQueue.enqueueUpdate(id, patch, queueOwner() ?? await authUid(""));
+    // mirrored when the replay lands it. (A list changed on a copy waits too:
+    // it's the server's that it's done to.)
+    if (holdBack() || next || (copyUp && moves) || offlineQueue.hasPending(id) || offlineQueue.isUnmade(patch.parentId)) {
+      offlineQueue.enqueueUpdate(id, patch, queueOwner() ?? await authUid(""), how);
       if (!isOffline()) scheduleFlush();
       return;
     }
     try {
       await updateTaskRow(supabase, id, patch);
-      offlineQueue.supersede(id, Object.keys(patch)); // a parked older value must never come back over this
+      noteLanded({ kind: "update", taskId: id, patch });
+      offlineQueue.supersede(id, Object.keys(patch), moves); // a parked older value must never come back over this
       mirrorOwnPlan(id, patch, planner);
     } catch (e) {
-      if (isNetworkError(e)) { offlineQueue.enqueueUpdate(id, patch, queueOwner() ?? await authUid("")); scheduleFlush(); return; } // dropped mid-flight — queue it
+      if (isNetworkError(e)) { offlineQueue.enqueueUpdate(id, patch, queueOwner() ?? await authUid(""), how); scheduleFlush(); return; } // dropped mid-flight — queue it
       throw e;
     }
   },
@@ -2543,6 +2640,7 @@ export const store = {
     }
     try {
       await deleteTaskRow(supabase, id);
+      noteLanded({ kind: "delete", taskId: id });
       offlineQueue.supersede(id, null);
     } catch (e) {
       if (isNetworkError(e)) { offlineQueue.enqueueDelete(id, queueOwner() ?? await authUid("")); scheduleFlush(); return; }
@@ -2828,6 +2926,7 @@ export const store = {
       if (code === "PGRST202" || code === "42883" || isNetworkError(error)) return null;
       throw error;
     }
+    if (Array.isArray(data)) noteLanded({ kind: "update", taskId, patch: { followers: data as string[] } });
     offlineQueue.supersede(taskId, ["followers"]); // a parked older list must never come back over this
     return Array.isArray(data) ? (data as string[]) : [];
   },
@@ -3308,6 +3407,10 @@ export const store = {
       (demoAttachments[taskId] ??= []).push(a);
       return a;
     }
+    // (a file is too big to wait on this device: its task is made first, or the person is told)
+    if (offlineQueue.isUnmade(taskId, true) && !(await madeSoon(taskId))) {
+      throw Object.assign(new Error(`“${file.name}” wasn't added, because this task hasn't been sent to Kanbo yet. Add the file again once it has.`), { plain: true });
+    }
     const uid = await authUid(userId);
     const safe = file.name.replace(/[^\w.\-]+/g, "_");
     const path = `${uid}/${taskId}/${newId()}_${safe}`;
@@ -3325,7 +3428,7 @@ export const store = {
    *  read only once it can go. "gone": there's no such task any more, or no way for them to change it. "no": Kanbo won't have this file.
    *  "later": not now. Otherwise it's on the task, and that's what the task is called. */
   async attachOnce(taskId: string, f: { id: string; name: string; mime: string; size: number }, userId: string, read: () => Promise<File>): Promise<{ title: string } | "gone" | "no" | "later"> {
-    if (!supabase) return "later";
+    if (!supabase || offlineQueue.isUnmade(taskId, true)) return "later";   // (its task waits itself: that isn't gone)
     const files = supabase.storage.from(ATTACH_BUCKET), { auth } = supabase;
     /* Their sign-in at this moment, or null. One that has run out and can't be renewed just now (an upload takes minutes) isn't an error to
        supabase-js: it asks as nobody, and to nobody every task seems to be gone. So a no counts only when their sign-in was the same before
@@ -3978,6 +4081,8 @@ export const store = {
   // Best-effort: a no-op if the function isn't deployed yet (in-app still works).
   async notify(payload: { kind: "assigned" | "mention" | "comment"; taskId: string; taskTitle: string; recipientIds?: string[] }): Promise<void> {
     if (!supabase) return;
+    // (the change that gave it to them waits: they're told when it has landed)
+    if (payload.kind === "assigned" && payload.recipientIds && offlineQueue.tellLater(payload.taskId, { who: payload.recipientIds, title: payload.taskTitle })) return;
     // in-app notifications are already handled by triggers; a failure here
     // means emails aren't going out, so make it visible (once per session)
     try {
@@ -4346,27 +4451,43 @@ export const store = {
   },
 
   /* ---------- dependencies (blocked-by) ---------- */
-  async addDependency(taskId: string, dependsOn: string): Promise<void> {
-    if (!supabase) return;
-    const { error } = await supabase.from("task_dependencies").insert({ task_id: taskId, depends_on: dependsOn });
-    if (error && !String(error.message).includes("duplicate")) throw error;
-  },
-  async removeDependency(taskId: string, dependsOn: string): Promise<void> {
-    if (!supabase) return;
-    const { error } = await supabase.from("task_dependencies").delete().eq("task_id", taskId).eq("depends_on", dependsOn);
-    if (error) throw error;
-  },
+  async addDependency(taskId: string, dependsOn: string): Promise<void> { await writeLink(taskId, dependsOn, true); },
+  async removeDependency(taskId: string, dependsOn: string): Promise<void> { await writeLink(taskId, dependsOn, false); },
 
   async addSubtask(taskId: string, title: string, position: number): Promise<Subtask> {
     if (!supabase) return { id: newId(), title, done: false };
-    const { data, error } = await supabase.from("subtasks").insert({ task_id: taskId, title, done: false, position }).select("*").single();
-    if (error) throw error;
-    return { id: data.id, title: data.title, done: data.done };
+    const item = { id: uuidv4(), title, done: false, position };
+    if (offlineQueue.isUnmade(taskId)) {
+      offlineQueue.enqueueItem(taskId, item, queueOwner() ?? await authUid(""));
+      if (!isOffline()) scheduleFlush();
+    } else {
+      await insertItemRow(supabase, taskId, item);
+      noteLanded({ kind: "item", taskId, item });
+    }
+    return { id: item.id, title, done: false };
   },
 
-  async setSubtaskDone(subtaskId: string, done: boolean): Promise<void> {
+  async setSubtaskDone(subtaskId: string, done: boolean, taskId = ""): Promise<void> {
     if (!supabase) return;
-    const { error } = await supabase.from("subtasks").update({ done }).eq("id", subtaskId);
-    if (error) throw error;
+    // (the item itself waits: behind it)
+    const its = offlineQueue.all().find((m) => (m.kind === "item" && m.item.id === subtaskId) || (m.kind === "tick" && m.itemId === subtaskId));
+    if (its && its.kind !== "create") {
+      offlineQueue.enqueueTick(its.taskId, subtaskId, done, queueOwner() ?? await authUid(""));
+      if (!isOffline()) scheduleFlush();
+      return;
+    }
+    await writeTick(supabase, subtaskId, done);
+    if (taskId) noteLanded({ kind: "tick", taskId, itemId: subtaskId, done });
   },
 };
+/** `taskId` waits for `dependsOn`, or no longer: behind either of them that isn't made yet, and behind what was last said of the two. */
+async function writeLink(taskId: string, dependsOn: string, on: boolean): Promise<void> {
+  if (!supabase) return;
+  if (offlineQueue.isUnmade(taskId) || offlineQueue.isUnmade(dependsOn) || offlineQueue.waits((m) => m.kind === "link" && m.taskId === taskId && m.dependsOn === dependsOn)) {
+    offlineQueue.enqueueLink(taskId, dependsOn, on, queueOwner() ?? await authUid(""));
+    if (!isOffline()) scheduleFlush();
+    return;
+  }
+  await writeLinkRow(supabase, taskId, dependsOn, on);
+  noteLanded({ kind: "link", taskId, dependsOn, on });
+}

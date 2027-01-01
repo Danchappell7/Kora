@@ -378,6 +378,13 @@ describe("the wrappers", () => {
     expect(readPlannedDays("u-1")).toEqual(["2026-10-09"]);
     expect(screen.getByRole("button", { name: "2-day streak, today counts" })).toBeInTheDocument();
   });
+  it("TodayStreak reads no plan into the tasks as this device last had them, before Kanbo has answered", () => {
+    const now = new Date("2026-10-09T10:00:00+01:00"), its = (planToday: boolean) => [task({ id: "c9", status: "todo", assigneeId: "u-9", planToday })];
+    const { rerender } = render(<TodayStreak currentUserId="u-9" tasks={its(false)} now={now} />);
+    rerender(<TodayStreak unsure currentUserId="u-9" tasks={its(true)} now={now} />); expect(readPlannedDays("u-9", now)).toEqual([]);
+    rerender(<TodayStreak currentUserId="u-9" tasks={its(true)} now={now} />); expect(readPlannedDays("u-9", now)).toEqual(["2026-10-09"]);
+  });
+
   it("TodayStreak in the demo: a believable run", () => {
     render(<TodayStreak currentUserId="m-self" tasks={[]} now={new Date("2026-10-09T10:00:00+01:00")} />);
     expect(screen.getByRole("button", { name: "6-day streak, today still open" })).toBeInTheDocument();

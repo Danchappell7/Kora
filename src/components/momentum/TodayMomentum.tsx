@@ -36,20 +36,20 @@ const sameDays = (a: readonly string[], b: readonly string[]) => a.length === b.
 /** The days you planned (this device). Whenever your tasks change, notePlans looks for a plan
  *  you made today (one of your open tasks put on Today or given a slot since its last look);
  *  then the days are read again (Plan my day, or the other card, may have recorded today). */
-function usePlannedDays(currentUserId: string, tasks: readonly Task[], at: Date, timezone?: string): string[] {
+function usePlannedDays(currentUserId: string, tasks: readonly Task[], at: Date, timezone?: string, unsure = false): string[] {
   const today = localMoment(at, timezone).date;
   const [days, setDays] = useState(() => readPlannedDays(currentUserId, at));
   useEffect(() => {
-    if (currentUserId) notePlans(currentUserId, tasks, at, timezone);
+    if (currentUserId && !unsure) notePlans(currentUserId, tasks, at, timezone);
     const next = readPlannedDays(currentUserId, at);
     setDays((prev) => (sameDays(prev, next) ? prev : next));
     // (a new person, a new day, or the tasks changed; not every minute)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUserId, today, timezone, tasks]);
+  }, [currentUserId, today, timezone, tasks, unsure]);
   return days;
 }
 
-export function TodayStreak({ currentUserId, tasks, prefs, onChangePrefs, timezone, now }: {
+export function TodayStreak({ currentUserId, tasks, prefs, onChangePrefs, timezone, now, unsure }: {
   currentUserId: string;
   /** your tasks as Today has them (all workspaces is best: a streak is yours, not a team's) */
   tasks: Task[];
@@ -57,10 +57,12 @@ export function TodayStreak({ currentUserId, tasks, prefs, onChangePrefs, timezo
   onChangePrefs?: (next: MomentumPrefs) => void;
   timezone?: string;
   now?: Date;
+  /** these are the tasks as this device last had them, and Kanbo hasn't answered yet: no plan is read into them */
+  unsure?: boolean;
 }) {
   const at = useMinuteClock(now);
   const day = localMoment(at, timezone).date;
-  const plannedDays = usePlannedDays(currentUserId, tasks, at, timezone);
+  const plannedDays = usePlannedDays(currentUserId, tasks, at, timezone, unsure);
   // keep the focus timer's daily total day by day (the wins recap reads it); every five minutes is plenty
   const fiveMinutes = Math.floor(at.getTime() / 300_000);
   useEffect(() => {
@@ -80,7 +82,7 @@ export function TodayStreak({ currentUserId, tasks, prefs, onChangePrefs, timezo
   return <StreakChip streak={streak} prefs={prefs} onChangePrefs={onChangePrefs} now={at} timezone={timezone} active={active} />;
 }
 
-export function TodayWins({ currentUserId, workspaceId, tasks, seen, projects, members, prefs, onOpenTask, onHide, timezone, now, preview, userName, fold }: {
+export function TodayWins({ currentUserId, workspaceId, tasks, seen, projects, members, prefs, onOpenTask, onHide, timezone, now, preview, userName, fold, unsure }: {
   currentUserId: string;
   /** the workspace on screen (Slack sharing, and whose kudos are read); null = Personal */
   workspaceId: string | null;
@@ -100,6 +102,8 @@ export function TodayWins({ currentUserId, workspaceId, tasks, seen, projects, m
   userName?: string;
   /** Today's fold (folded beside the rail: one row until it's opened) */
   fold?: { folded: boolean; onFold: (folded: boolean) => void } | null;
+  /** (see TodayStreak) */
+  unsure?: boolean;
 }) {
   const at = useMinuteClock(now);
   const showPreview = preview ?? !isSupabaseConfigured;
@@ -107,7 +111,7 @@ export function TodayWins({ currentUserId, workspaceId, tasks, seen, projects, m
   const live = !prefs?.recapHidden && (!!win || showPreview);
   const from = win?.from ?? addDaysISO(localMoment(at, timezone).date, -7);
   // (always: a plan you make today is noted even with the streak hidden)
-  const plannedDays = usePlannedDays(currentUserId, tasks, at, timezone);
+  const plannedDays = usePlannedDays(currentUserId, tasks, at, timezone, unsure);
   const focusLog = useMemo(() => (live && currentUserId ? readFocusLog(currentUserId, at) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [live, currentUserId, from]);

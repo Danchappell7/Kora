@@ -72,6 +72,8 @@ export type Keeper = ReturnType<typeof keeper>;
 /** What's kept under `who`: read once from the phone, changed here, and written down a moment later, a piece at a time. `still`: are they signed in as they were? */
 export function keeper(who: string, shelf: Shelf, still: () => boolean) {
   const at = (k: string) => `${who}|${k}`;
+  /** what was last heard of each row on its own, in the order it came */
+  let turn = 0; const lately = new Map<Id, { at: number; gone: boolean }>();
   const tables = new Map<string, Table>(), fresh = new Map<string, Kept | null>();
   let index: Index | null = null, indexMoved = false, saving: ReturnType<typeof setTimeout> | null = null, work: Promise<unknown> = Promise.resolve();
   /** One thing at a time, and nothing that goes wrong with the storage is anybody's business. */
@@ -123,8 +125,10 @@ export function keeper(who: string, shelf: Shelf, still: () => boolean) {
       const a = (await shelf.read([at(`a|${k}`)]))[0] as Kept<T> | undefined;
       return a && Date.now() - a.at < KEEP_MS ? a : null;
     }),
-    /** A whole table came. Only the parts that are different are written again. */
-    keepTable(key: string, rows: Line[]): void { later(async () => {
+    /** Where things are now: what's saved, deleted or heard of after this is newer than an answer asked for here. */
+    now: (): number => turn,
+    /** A whole table came. Only the parts that are different are written again. `asked`: what now() said when it was asked for */
+    keepTable(key: string, rows: Line[], asked = Infinity): void { const since = [...lately].filter(([, x]) => x.at > asked); later(async () => {
       if (rows.length > MOST_ROWS) { tables.delete(key); await shelf.clear(at(`t|${key}`)); return; }
       const had = await table(key), t: Table = { at: Date.now(), rows: new Map(rows.map((r) => [r.id, r])), dirty: new Set(had ? had.dirty : PARTS), moved: true };
       if (had) {
@@ -133,8 +137,10 @@ export function keeper(who: string, shelf: Shelf, still: () => boolean) {
           if (h && isOlder(r.updatedAt, h.updatedAt)) t.rows.set(r.id, h); // (it changed while the rest was on its way)
           else if (!h || !sameRow(h, r)) t.dirty.add(partOf(r.id));
         }
+        for (const [id, x] of since) { const h = had.rows.get(id); if (!x.gone && h && !t.rows.has(id)) t.rows.set(id, h); } // (made since)
         for (const id of had.rows.keys()) if (!t.rows.has(id)) t.dirty.add(partOf(id));
       }
+      for (const [id, x] of since) if (x.gone && t.rows.delete(id)) t.dirty.add(partOf(id));
       tables.set(key, t);
       const l = await loose(), i = await theIndex();
       for (const id of t.rows.keys()) if (l.rows.delete(id)) l.dirty.add(partOf(id));
@@ -142,7 +148,7 @@ export function keeper(who: string, shelf: Shelf, still: () => boolean) {
       soon();
     }); },
     /** Some rows: read on their own, saved, or heard of. `home`: the table each is in. */
-    keepRows<T extends Line>(rows: T[], home: (r: T) => string): void { if (rows.length) later(async () => {
+    keepRows<T extends Line>(rows: T[], home: (r: T) => string): void { for (const r of rows) lately.set(r.id, { at: ++turn, gone: false }); if (rows.length) later(async () => {
       const l = await loose(), i = await theIndex();
       for (const r of rows) {
         const own = tables.get(home(r)), t = own ?? l, had = t.rows.get(r.id);
@@ -154,7 +160,7 @@ export function keeper(who: string, shelf: Shelf, still: () => boolean) {
       for (const id of l.rows.keys()) { if (l.rows.size <= MOST_LOOSE) break; l.rows.delete(id); l.dirty.add(partOf(id)); }
       soon();
     }); },
-    dropRows(ids: Id[]): void { if (ids.length) later(async () => {
+    dropRows(ids: Id[]): void { for (const id of ids) lately.set(id, { at: ++turn, gone: true }); if (ids.length) later(async () => {
       const i = await theIndex(); await loose();
       for (const t of tables.values()) for (const id of ids) if (t.rows.delete(id)) t.dirty.add(partOf(id));
       i.gone = [...new Set([...i.gone, ...ids])].slice(-2000); indexMoved = true;

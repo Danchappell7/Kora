@@ -100,7 +100,7 @@ const unread = (e: unknown): Read => (toCrmError(e).code === "OFFLINE" ? false :
 const worst = (all: Read[]): Read => ([false, "late", "partly"] as const).find((r) => all.includes(r)) ?? true;
 interface Side { key: string; data: unknown; has: boolean; error: string | null; snap: SideSnapshot; subs: Map<() => void, SideWatch | undefined>; load: (b: CrmBackend) => Promise<unknown>; seq: number; busy: boolean; at: number; timer: ReturnType<typeof setTimeout> | null; used: number }
 type Move = Pick<Change, "at" | "old" | "new">;
-interface History { attr: Attribute; state: LoadState; seq?: number; /** read at least once, so what's missing is really missing */ known?: true; rows: Map<Id, Move[]> }
+interface History { attr: Attribute; state: LoadState; seq?: number; /** read at least once, so what's missing is really missing */ known?: true; rows: Map<Id, Move[]>; /** moves seen here while it's being read: the answer may be from before them */ since?: [Id, Move][] }
 interface WaitingDelete { kind: "record" | "entry"; listId: Id | null; ids: Id[] }
 type LeftDelete = WaitingDelete & { at: number };
 /** (lib/crmLocal.ts keeps this one through a sign-out: it's ids alone, under the person whose deletes they are) */
@@ -365,7 +365,8 @@ export class CrmEngine {
   private noteRead(key: string, p: Promise<Read>): Promise<Read> {
     const tell = this.reads.get(key)?.tell ?? [], told = new Promise<Read>((done) => { tell.push(done); });
     this.reads.set(key, { last: p, told, tell });
-    void p.then((how) => { if (this.reads.get(key)?.last !== p) return; this.reads.delete(key); for (const done of tell) done(how); });
+    // (an answer nobody could make sense of is told too: a pulled-down page would wait for ever)
+    void p.catch((e: unknown): Read => unread(e)).then((how) => { if (this.reads.get(key)?.last !== p) return; this.reads.delete(key); for (const done of tell) done(how); });
     return told;
   }
   private async readAll(): Promise<Read> {
@@ -393,14 +394,20 @@ export class CrmEngine {
   reloadModel(): Promise<Read> { return this.noteRead("model", this.readModel()); }
   private async readModel(): Promise<Read> {
     if (this.stopped) return false; // they've moved to another workspace: this one is over
-    const seq = ++this.modelSeq;
+    const seq = ++this.modelSeq, began = ++this.clock, had = new Set(this.boot?.workflows.map((w) => w.id));
     if (this._status.state === "error") { this._status = { state: "loading" }; this.emit("status"); }
     try {
       const boot = await this.raw.boot(this.workspaceId);
       if (seq !== this.modelSeq || this.stopped) return true;
       // (a workflow somebody saved while this was being read is here already)
       const flows = new Map(this.boot?.workflows.map((w) => [w.id, w]));
-      this.setBoot({ ...boot, workflows: boot.workflows.map((w) => { const h = flows.get(w.id); return h && h.updatedAt > w.updatedAt ? h : w; }) });
+      const made = [...flows.values()].filter((w) => !had.has(w.id) && !boot.workflows.some((x) => x.id === w.id));
+      // …and so is a star put on or taken off since it was asked for, and what was read of the notices
+      for (const [k, x] of this.stars) if (x.at < began) this.stars.delete(k);
+      const sure = this.unreadSure > began && !!this.boot;
+      this.setBoot({ ...boot, workflows: [...made, ...boot.workflows.map((w) => { const h = flows.get(w.id); return h && h.updatedAt > w.updatedAt ? h : w; })],
+        favorites: [...this.stars.values()].reduce((all, x) => starred(all, x), boot.favorites), unread: sure ? this.boot!.unread : boot.unread });
+      if (!sure && this.unreadMoved > began) this.scheduleModel(250); // (was it counted in this answer or not? the next one knows)
       return true;
     } catch (e) {
       const error = toCrmError(e);
@@ -412,6 +419,13 @@ export class CrmEngine {
       return unread(error);
     }
   }
+  private clock = 0;
+  /** What was last done with each star, and when: no end to it while it's being saved. */
+  private stars = new Map<string, Star>();
+  /** When the unread count last moved here, and when it was last said outright rather than counted up or down. */
+  private unreadMoved = 0;
+  private unreadSure = 0;
+  private setUnread(n: number, sure: boolean): void { this.unreadMoved = ++this.clock; if (sure) this.unreadSure = this.clock; this.patchBoot({ unread: n }); }
   /** Taken out of the workspace, or made a guest, while it was open: nothing of it stays. */
   private forgetAll(): void {
     this.boot = null; this._crm = null; this.ctx = null;
@@ -420,10 +434,10 @@ export class CrmEngine {
     for (const s of this.sides.values()) { s.seq++; if (s.timer) clearTimeout(s.timer); }
     for (const m of [this.tables, this.staleTimers, this.sides, this.entriesByRecord, this.recordRows, this.entryRows, this.recSnaps, this.entrySnaps, this.entriesAsked, this.histories, this.found, this.lookedUp]) m.clear();
     for (const s of [this.wanted, this.asked, this.absent, this.traced, this.linked, this.pendingDeletes, this.deletes, this.coming, this.noAnswer]) s.clear();
-    this.tasks = null; this.listsLoaded = this.listsRead = this.linksMoved = false; this.sought = []; this.due.clear();
+    this.stars.clear(); this.tasks = null; this.listsLoaded = this.listsRead = this.linksMoved = false; this.sought = []; this.due.clear();
   }
-  private recordLayer(): Layer<CrmRecord> { return new Layer<CrmRecord>((id, before, after) => this.recordShown(id, before, after), (before, after) => this.learnHistory(before, after, null)); }
-  private entryLayer(): Layer<CrmEntry> { return new Layer<CrmEntry>((id, before, after) => this.entryShown(id, before, after), (before, after) => this.learnHistory(before, after, after.listId)); }
+  private recordLayer(): Layer<CrmRecord> { return new Layer<CrmRecord>((id, before, after) => this.recordShown(id, before, after), (before, after) => this.learnHistory(before, after, null), () => ++this.clock); }
+  private entryLayer(): Layer<CrmEntry> { return new Layer<CrmEntry>((id, before, after) => this.entryShown(id, before, after), (before, after) => this.learnHistory(before, after, after.listId), () => ++this.clock); }
 
   private setBoot(came: Boot): void {
     // in the phone app: no Campaigns (that's work for a large screen), and the AI only after their yes
@@ -539,7 +553,7 @@ export class CrmEngine {
     }
     if (key === "markNoticesRead" && this.boot) {
       const ids = args[0];
-      this.patchBoot({ unread: ids === "all" ? 0 : Math.max(0, this.boot.unread - (ids as Id[]).length) });
+      this.setUnread(ids === "all" ? 0 : Math.max(0, this.boot.unread - (ids as Id[]).length), ids === "all");
       this.touchSides(null, "notices");
     } else if (key === "saveRecords") {
       const r = result as { saved: CrmRecord[]; related: CrmRecord[] };
@@ -613,7 +627,10 @@ export class CrmEngine {
       const seen = new Set<Id>();
       // rows made while the pages were on their way aren't "missing" from them
       const before = new Set([...t.ids].filter((id) => !isTemp(id)));
-      if (quiet) (t.kind === "object" ? this.records : this.entries).forgive();
+      // (not what went since another table began to be read: that one's pages may still have it)
+      const began = ++this.clock;
+      this.tableReads.add(began);
+      if (quiet) (t.kind === "object" ? this.records : this.entries).forgive(Math.min(...this.tableReads));
       // (nothing of it on the screen yet: at once)
       const land = (put: () => void) => this.later(() => this.land(() => { put(); if (!quiet) this.markFull(t); }), !quiet && !t.rows.length);
       t.again = false;
@@ -644,18 +661,25 @@ export class CrmEngine {
           t.state = "ready"; this.markFull(t);
         }, true);
       } catch (e) {
-        t.loading = null;
-        if (quiet && t.state === "ready") return unread(e);
+        this.tableReads.delete(began); t.loading = null;
+        if (quiet && t.state === "ready") {
+          // (what changed meanwhile asked for a reading of its own, and this one wasn't it)
+          if (t.again && !this.stopped && this.tables.get(t.key) === t) void this.loadTable(t, true);
+          return unread(e);
+        }
         t.state = "error"; t.snap = null; this.emit(t.key);
         console.warn("[crm] rows didn't load", toCrmError(e).code);
         return unread(e);
       }
+      this.tableReads.delete(began);
       t.loading = null;
       if (t.again && !this.stopped && this.tables.get(t.key) === t) void this.loadTable(t, true);
       return how;
     };
     return t.loading = run();
   }
+  /** When each reading of a table that's still under way began. */
+  private tableReads = new Set<number>();
   private markFull(t: Table): void { t.full = true; t.snap = null; this.emit(t.key); }
 
   private recordRow(id: Id): Row | undefined {
@@ -1094,11 +1118,11 @@ export class CrmEngine {
           if (e.what === "tasks" && this.tasks) this.loadTasks();
           break;
         case "notice":
-          if (this.boot && !e.notice.readAt) this.patchBoot({ unread: this.boot.unread + 1 });
+          if (this.boot && !e.notice.readAt) this.setUnread(this.boot.unread + 1, false);
           this.touchSides(null, "notices");
           break;
         case "unread":
-          this.patchBoot({ unread: e.unread });
+          this.setUnread(e.unread, true);
           this.touchSides(null, "notices");
           break;
         case "automation": this.touchSides(null, "automation"); break;
@@ -1205,7 +1229,7 @@ export class CrmEngine {
   /** Every change of one status, for "time in stage" and "was": read once, then kept up as changes arrive. */
   private loadHistory(attr: Attribute): History {
     const h: History = this.histories.get(attr.id) ?? { attr, state: "loading", rows: new Map() };
-    h.state = "loading";
+    h.state = "loading"; h.since = [];
     const seq = h.seq = (h.seq ?? 0) + 1;
     this.histories.set(attr.id, h);
     this.reading(attr.id, !h.known);
@@ -1224,6 +1248,11 @@ export class CrmEngine {
       if (seq !== h.seq) return true;
       h.rows = new Map();
       for (const c of all.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id - b.id))) if (c.attributeId === attr.id) moved(h.rows, attr.listId ? c.entryId ?? c.recordId : c.recordId, { at: c.at, old: c.old, new: c.new });
+      for (const id of new Set(h.since!.map(([x]) => x))) {
+        const past = h.rows.get(id), last = past?.[past.length - 1], mine = h.since!.filter(([x]) => x === id).map(([, m]) => m);
+        mine.slice(last ? mine.map((m) => same(m.new, last.new)).lastIndexOf(true) + 1 : 0).forEach((m) => moved(h.rows, id, m)); // (up to there they're in it)
+      }
+      h.since = undefined;
       const first = !h.known;
       h.state = "ready"; h.known = true;
       this.arrived(first, attr.id);
@@ -1250,7 +1279,7 @@ export class CrmEngine {
     for (const h of this.histories.values()) {
       if (listId ? h.attr.listId !== listId : h.attr.listId || h.attr.objectId !== (after as CrmRecord).objectId) continue;
       const from = before.values[h.attr.id] ?? null, to = after.values[h.attr.id] ?? null;
-      if (from !== to) { moved(h.rows, after.id, { at: after.updatedAt, old: from, new: to }); this.relink(); }
+      if (from !== to) { const m = { at: after.updatedAt, old: from, new: to }; h.since?.push([after.id, m]); moved(h.rows, after.id, m); this.relink(); }
     }
   }
   private tasksSeq = 0;
@@ -1265,7 +1294,7 @@ export class CrmEngine {
       this.tasks = { state: "ready", byRecord };
       this.arrived(first, "tasks");
       return true;
-    }, (e) => { if (seq === this.tasksSeq) { this.tasks = null; this.settle(["tasks"], true); } return unread(e); }));
+    }).catch((e: unknown) => { if (seq === this.tasksSeq) { this.tasks = null; this.settle(["tasks"], true); } return unread(e); }));
   }
   /** The open task due soonest on a record ("Next task" columns): undefined until tasks have loaded. */
   nextTaskOf(recordId: Id): CrmTask | undefined { if (!this.tasks) this.loadTasks(); return this.tasks?.byRecord.get(this.real(recordId))?.[0]; }
@@ -1839,19 +1868,14 @@ export class CrmEngine {
     const boot = this.boot!;
     const had = boot.favorites.find((f) => f.kind === kind && f.refId === refId);
     const key = `fav:${kind}:${refId}`;
-    if (had) {
-      this.patchBoot({ favorites: boot.favorites.filter((f) => f !== had) });
-      try { await this.enqueue([key], () => this.raw.deleteFavorite(this.settled(had.id))); }
-      catch (e) { const err = toCrmError(e); this.patchBoot({ favorites: [...this.boot!.favorites, had] }); this.notify.error(err.message); throw err; }
-      return;
-    }
-    const temp: Favorite = { id: this.newId(), workspaceId: this.workspaceId, userId: boot.me.id, kind, refId, folder: null, position: Math.max(0, ...boot.favorites.map((f) => f.position)) + 1 };
-    this.patchBoot({ favorites: [...boot.favorites, temp] });
+    const show = (fav: Favorite | null, at: number): Star => { const x = { kind, refId, fav, at }; this.stars.set(key, x); if (this.boot) this.patchBoot({ favorites: starred(this.boot.favorites, x) }); return x; };
+    const temp: Favorite | null = had ? null : { id: this.newId(), workspaceId: this.workspaceId, userId: boot.me.id, kind, refId, folder: null, position: Math.max(0, ...boot.favorites.map((f) => f.position)) + 1 };
+    const mine = show(temp, Infinity), latest = () => this.stars.get(key) === mine; // (they may have pressed it again since)
     try {
-      const saved = await this.enqueue([key], () => this.raw.saveFavorite({ kind, refId, folder: null, position: temp.position }));
-      this.alias.set(temp.id, saved.id);
-      this.patchBoot({ favorites: this.boot!.favorites.map((f) => (f.id === temp.id ? saved : f)) });
-    } catch (e) { const err = toCrmError(e); this.patchBoot({ favorites: this.boot!.favorites.filter((f) => f.id !== temp.id) }); this.notify.error(err.message); throw err; }
+      const saved = await this.enqueue([key], async () => (temp ? this.raw.saveFavorite({ kind, refId, folder: null, position: temp.position }) : (await this.raw.deleteFavorite(this.settled(had!.id)), null)));
+      if (temp && saved) this.alias.set(temp.id, saved.id);
+      if (latest()) show(saved, ++this.clock);
+    } catch (e) { const err = toCrmError(e); if (latest()) show(had ?? null, ++this.clock); this.notify.error(err.message); throw err; }
   }
 
   readonly act: CrmActions = {
@@ -1879,6 +1903,12 @@ export class CrmEngine {
   member(id: Id | null): Member | undefined { return this._crm?.member(id); }
 }
 
+interface Star { kind: Favorite["kind"]; refId: Id; fav: Favorite | null; at: number }
+/** The stars with this one as it is now, in its old place if it had one. */
+function starred(all: Favorite[], { kind, refId, fav }: Star): Favorite[] {
+  const at = all.findIndex((f) => f.kind === kind && f.refId === refId);
+  return at < 0 ? (fav ? [...all, fav] : all) : all.flatMap((f, i) => (i !== at ? [f] : fav ? [fav] : []));
+}
 /** A move in a row's history (one taken straight back leaves nothing: time.ts). */
 function moved(rows: Map<Id, Move[]>, id: Id, m: Move): void { const past = rows.get(id); if (past) addMove(past, m); else rows.set(id, [m]); }
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void { const xs = map.get(key); if (xs) xs.push(value); else map.set(key, [value]); }

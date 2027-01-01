@@ -92,7 +92,7 @@ function stashFor(s: Storage | null, owner: string, ops: QueuedMutation[]): void
     let prev: QueuedMutation[] = [];
     try { prev = JSON.parse(s.getItem(STASH_PREFIX + owner) || "[]") as QueuedMutation[]; } catch { /* corrupt — replace */ }
     const seen = new Set(prev.map((m) => m.id));
-    s.setItem(STASH_PREFIX + owner, JSON.stringify([...prev, ...ops.filter((m) => !seen.has(m.id))]));
+    s.setItem(STASH_PREFIX + owner, JSON.stringify([...prev, ...ops.filter((m) => !seen.has(m.id)).map(offlineQueue.packed)]));
   } catch (e) {
     // storage full or blocked: these edits can't be kept — but they have
     // already left the queue, so they can never replay as someone else
@@ -105,10 +105,7 @@ function replay(ops: QueuedMutation[], uid: string) {
   stash(storage(), uid, ops.filter((m) => m.userId && m.userId !== uid));
   for (const m of ops) {
     if (m.userId && m.userId !== uid) continue;
-    if (m.kind === "create") offlineQueue.enqueueCreate(m.task, uid, m.serverId);
-    else if (m.kind === "update") offlineQueue.enqueueUpdate(m.taskId, m.patch, uid);
-    else if (m.kind === "delete") offlineQueue.enqueueDelete(m.taskId, uid);
-    else if (m.kind === "comment") offlineQueue.enqueueComment({ ...m.comment, taskId: m.taskId }, m.title, uid, m);
+    offlineQueue.putBack(m, uid);
   }
 }
 

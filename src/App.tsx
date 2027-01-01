@@ -76,6 +76,7 @@ import { PHONE } from "./lib/breakpoints";
 import { store, isNetworkError, keepOnScreen, getStrippedColumns, stampCreator, type InviteGrant, type NewProject, type AppBanner, type Bootstrap, type RealtimeChange, type PortfolioPatch } from "./data/store";
 import { MemberProjects, type MemberProjectRow } from "./components/project/MemberProjects";
 import { offlineQueue, type DeadLetter } from "./lib/offlineQueue";
+import { listsBefore, mergeMoves, movesOf, onto, type Moves } from "./lib/moves";
 import { DAY_CHANGE_EVENT, subscribeMinute } from "./lib/liveClock";
 import { canArchiveProject } from "./lib/permissions";
 import { accessErrorText, notionContainmentText, accessOn, accessSchema, narrowed, canManagePeople as canManageAccess, cantBeGiven, copyPeople, copyRoles, detachSoloMove, editableProjects, mayMakePrivate as mayMakePrivateHere, memberRole as accessMemberRole, peopleFor as accessPeople, projectRank, rankCore, rankFor, roleChangeLoss, roleChangeQuestion, roleOf as accessRoleOf, taskRank, visibilityOf, type AccessCtx } from "./lib/projectAccess";
@@ -512,10 +513,12 @@ export default function App() {
   const createsRef = useRef(new Map<string, Promise<string>>());
   const unsavedRef = useRef(new Set<string>());
   const cancelledRef = useRef(new Set<string>()); // deleted before their insert ran — never insert them
-  const recentWritesRef = useRef<Map<string, { deleted: boolean; patch: Partial<Task>; until: number }>>(new Map());
+  const recentWritesRef = useRef<Map<string, { deleted: boolean; patch: Partial<Task>; moves?: Moves; until: number }>>(new Map());
   const savingRef = useRef(new Map<string, number>()); // `${taskId}:${field}` (`${taskId}:` for a delete) → saves under way
   const laidOverRef = useRef(new Set<string>()); // …and those a reload has come in under meanwhile
-  const ticksRef = useRef(new Map<string, { done: boolean; until: number }>()); // checklist items ticked or unticked here, likewise
+  /** checklist items ticked or unticked here, likewise. `hid`: a list has come since it was saved that says otherwise (somebody else's tick) */
+  const ticksRef = useRef(new Map<string, { done: boolean; until: number; hid?: true }>());
+  const nextWantedRef = useRef(new Set<string>()); // repeating tasks ticked off on this device's copy, until that's sent
   const spawnedRef = useRef(new Map<string, string>()); // completed recurring task → its next occurrence
   const pendingDeletesRef = useRef(new Map<number, () => void>()); // undo-able deletes waiting to be sent
   const delSeqRef = useRef(0);
@@ -541,12 +544,14 @@ export default function App() {
   const skipWsPersistRef = useRef(false); // the next workspace change isn't the user's choice — don't remember it
 
   const WRITE_TTL = 8000;
-  const noteWrite = useCallback((ids: string | string[], patch: Partial<Task>) => {
+  /** `moves`: what was done to the lists in the patch: it's done to the server's list, which may have more on it since. */
+  const noteWrite = useCallback((ids: string | string[], patch: Partial<Task>, moves?: Moves) => {
     const arr = Array.isArray(ids) ? ids : [ids];
     const until = Date.now() + WRITE_TTL;
     arr.forEach((id) => {
       const ex = recentWritesRef.current.get(id);
-      recentWritesRef.current.set(id, { deleted: false, patch: { ...(ex && !ex.deleted ? ex.patch : {}), ...patch }, until });
+      const was = ex && !ex.deleted ? ex : undefined;
+      recentWritesRef.current.set(id, { deleted: false, patch: { ...was?.patch, ...patch }, moves: mergeMoves(was?.patch ?? {}, was?.moves, patch, moves), until });
     });
   }, []);
   const noteDelete = useCallback((ids: string | string[], ttl = WRITE_TTL) => {
@@ -1004,9 +1009,17 @@ export default function App() {
     serverTasks.forEach((d) => { const w = m.get(d.id); if (w) Object.keys(w.patch).forEach((f) => { if (saving(d.id, f)) laidOverRef.current.add(`${d.id}:${f}`); }); });
     const merged = serverTasks
       .filter((d) => !m.get(d.id)?.deleted)
-      .map((d) => { const w = m.get(d.id); return w && !w.deleted ? { ...d, ...w.patch } : d; });
+      .map((d) => { const w = m.get(d.id); return w && !w.deleted ? { ...d, ...onto(d, w.patch, w.moves) } : d; });
     const ticks = ticksRef.current;
     for (const [id, t] of ticks) if (t.until < now) ticks.delete(id);
+    // A tick that's saved, and the list says otherwise: it may have been read before, or somebody else has ticked it since, which
+    // nothing would show any more. So it's asked for once more when the tick's time is up.
+    if (ticks.size) for (const d of serverTasks) for (const i of d.subtasks) {
+      const t = ticks.get(i.id);
+      if (!t || t.hid || t.until === Infinity || t.done === i.done) continue;
+      t.hid = true;
+      setTimeout(() => requestReloadRef.current?.(), t.until - now + 100);
+    }
     const ticked = !ticks.size ? merged : merged.map((d) => (d.subtasks.some((s) => ticks.has(s.id)) ? { ...d, subtasks: d.subtasks.map((s) => { const t = ticks.get(s.id); return t ? { ...s, done: t.done } : s; }) } : d));
     const serverIds = new Set(serverTasks.map((d) => d.id));
     const queued = new Set(offlineQueue.all().flatMap((q) => (q.kind === "create" ? [q.task.id] : [])));
@@ -1063,7 +1076,9 @@ export default function App() {
     // parts. (The first load's parts are already the device's last good copy.)
     const b = initial ? loaded : keepOnScreen(loaded, { projects: projectsRef.current, tags: tagsRef.current, workspaces: workspacesRef.current, members: wsMembersRef.current });
     noteSchemaBehind(!!b.profile?.isAdmin && b.profile.suspended !== true);
-    setTasks(mergeServerTasks(b.tasks));
+    const list = mergeServerTasks(b.tasks);
+    tasksRef.current = list; // (what's sent straight after this goes by it)
+    setTasks(list);
     const tmpTags = Object.fromEntries(Object.entries(tagsRef.current).filter(([k]) => k.startsWith("tmp-")));
     // Projects and workspaces this snapshot can't be trusted to leave out: ones created
     // here after the reload started, and — when a best-effort query came back short —
@@ -1101,7 +1116,7 @@ export default function App() {
       setTasks(null); setCantOpen(false); setStale(false); setEarly(false); earlyRef.current = null; bootedRef.current = false; onboardCheckedRef.current = false;
       askedTaskRef.current = null; planReadRef.current = false;
       pendingTasksRef.current = []; createsRef.current.clear(); unsavedRef.current.clear(); setUnsavedIds([]);
-      recentWritesRef.current.clear(); savingRef.current.clear(); laidOverRef.current.clear(); ticksRef.current.clear(); spawnedRef.current.clear(); readLocallyRef.current.clear(); archivedHereRef.current.clear();
+      recentWritesRef.current.clear(); savingRef.current.clear(); laidOverRef.current.clear(); ticksRef.current.clear(); nextWantedRef.current.clear(); spawnedRef.current.clear(); readLocallyRef.current.clear(); archivedHereRef.current.clear();
       // (0048: the Inbox's thread snoozes are kept per person; nothing of this one's stays for the next)
       void import("./components/inbox/useThreadSnoozes").then((m) => m.forgetSnoozeCache(), () => undefined);
       return;
@@ -1111,6 +1126,7 @@ export default function App() {
     // retries the store schedules by itself (a request that died mid-flight) can
     // swap optimistic ids too, even when the queue was empty at load
     store.setRemapHandler(onQueuedCreateSaved);
+    store.setNextHandler((id) => nextOfRef.current(id));
     // (no answer at all, not even a no, and no copy to show: say so rather than load for ever. It opens all the same when it comes)
     const silent = setTimeout(() => { if (!cancelled && !bootedRef.current) setCantOpen(true); }, 15_000);
     // (no answer yet, or none at all: from here on it's a copy like any other)
@@ -1135,7 +1151,7 @@ export default function App() {
         requestReloadRef.current?.(); // keep asking
       }
     })();
-    return () => { cancelled = true; clearTimeout(silent); store.setRemapHandler(null); };
+    return () => { cancelled = true; clearTimeout(silent); store.setRemapHandler(null); store.setNextHandler(null); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.configured, authUserId]);
 
@@ -1161,6 +1177,7 @@ export default function App() {
         misses = 0;
         if (!alive) return false;
         if (!applyBoot(b, seq, !bootedRef.current)) return true;
+        if (!b.copy) void flushOffline(true); // (what waited for the server's list)
         await readRest(seq, () => alive);
         return b.copy ? false : b.partial ? "partly" : true;
       } catch (e) {
@@ -1170,10 +1187,11 @@ export default function App() {
         sayTaskWaits();
         // no answer: what's on the screen stays, and it's asked again, less and less often. (Without a signal: when it's back.)
         if (navigator.onLine === false) return false;
-        if (bootedRef.current && !isNetworkError(e)) return "partly";
+        // (it did answer, and something went wrong there: what's on the screen stays as it was. Unless that's only this device's copy)
+        if (bootedRef.current && !copyShownRef.current && !isNetworkError(e)) return "partly";
         if (misses && bootedRef.current) setStale(true); // (once can be a laptop waking up)
         retry = setTimeout(() => { void again(); }, Math.min(60_000, 3000 * 2 ** misses++));
-        return false;
+        return isNetworkError(e) ? false : "partly";
       }
       finally {
         running = false;
@@ -1391,13 +1409,14 @@ export default function App() {
   useEffect(() => {
     if (tasks === null) return;
     if (route.view !== "portfolios" || !route.portfolioId) { pfSeenRef.current = undefined; return; }
-    const arrived = pfSeenRef.current !== route.portfolioId; pfSeenRef.current = route.portfolioId;
     const pf = portfolios.find((x) => x.id === route.portfolioId);
+    if (!pf && early) return;   // (it may be in the answer)
+    const arrived = pfSeenRef.current !== route.portfolioId; pfSeenRef.current = route.portfolioId;
     if (!pf || (pf.workspaceId ?? null) === workspace) return;   // (not found: the page says so)
     if (arrived) setWorkspace(pf.workspaceId ?? null);
     else setRoute({ view: "portfolios" }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, portfolios, workspace, tasks === null]);
+  }, [route, portfolios, workspace, tasks === null, early]);
   // The page has to make sense for who you are here, however you arrived (an address,
   // Back, a g-key, a workspace switch, a role change): Personal's /team is Insights, and
   // a guest opening Rules lands on Projects (or the project) instead. setRoute and Back
@@ -1895,16 +1914,17 @@ export default function App() {
 
   /** Save one task patch — after the task's own insert if it is still being created.
    *  Resolves to the id that was written (null when it will be saved with a retried insert). */
-  const writeTask = useCallback((id: string, patch: Partial<Task>): Promise<string | null> => {
+  const writeTask = useCallback((id: string, patch: Partial<Task>, prev?: Task): Promise<string | null> => {
     if (unsavedRef.current.has(id)) return Promise.resolve(null); // its insert failed: the row, edit included, is saved on Retry
     const creating = createsRef.current.get(id);
-    const send = (sid: string) => withRealSections(patch).then((p) => store.updateTask(sid, p)).then(() => sid);
+    const was = listsBefore(prev, patch), next = patch.status === "done" && nextWantedRef.current.delete(id) ? true as const : undefined;
+    const send = (sid: string) => withRealSections(patch).then((p) => (was || next ? store.updateTask(sid, p, { was, next }) : store.updateTask(sid, p))).then(() => sid);
     return whileSaving(id, Object.keys(patch), creating ? creating.then(send, () => null) : send(id));
   }, [withRealSections, whileSaving]);
 
-  const applyLocal = useCallback((patches: Map<string, Partial<Task>>) => {
+  const applyLocal = useCallback((patches: Map<string, Partial<Task>>, prevById?: Map<string, Task>) => {
     setTasks((ts) => ts && ts.map((t) => { const p = patches.get(t.id); return p ? { ...t, ...p } : t; }));
-    patches.forEach((p, id) => noteWrite(id, p));
+    patches.forEach((p, id) => noteWrite(id, p, movesOf(prevById?.get(id), p)));
   }, [noteWrite]);
 
   const commitRef = useRef<(patches: Map<string, Partial<Task>>, prevById: Map<string, Task>, opts?: CommitOpts) => Promise<boolean>>(() => Promise.resolve(true));
@@ -1912,23 +1932,21 @@ export default function App() {
     const seq = ++writeSeqRef.current;
     patches.forEach((p, id) => Object.keys(p).forEach((k) => fieldSeqRef.current.set(`${id}:${k}`, seq)));
     const entries = [...patches];
-    const written: (string | null)[] = [];
+    /** the assignment notice goes out once the new assignee is actually saved (one that waits: the store keeps the notice with it) */
+    const tell = (id: string, p: Partial<Task>, sid: string | null) => {
+      const prev = prevById.get(id);
+      if (opts.notify === false || !sid || !prev || !p.assigneeId || p.assigneeId === prev.assigneeId || p.assigneeId === userIdRef.current) return;
+      store.notify({ kind: "assigned", taskId: sid, taskTitle: p.title ?? prev.title, recipientIds: [p.assigneeId] });
+    };
     // (0058's containment rule: a Notion-linked task refused a Members only or Private project. Retrying
     // won't change that, so the toast says why instead)
     let notionRefusal: string | null = null;
-    return Promise.all(entries.map(([id, p], i) => writeTask(id, p).then((sid) => { written[i] = sid; return true; }, (e) => {
+    return Promise.all(entries.map(([id, p]) => writeTask(id, p, prevById.get(id)).then((sid) => { tell(id, p, sid); return true; }, (e) => {
       reportError(e, { op: opts.op ?? "updateTask" });
       if (!notionRefusal && /notion closed project/i.test(String((e as { message?: unknown })?.message ?? ""))) notionRefusal = notionContainmentText(e);
       return false;
     })))
       .then((oks) => {
-        const me = userIdRef.current;
-        // assignment emails go out once the new assignee is actually saved
-        if (opts.notify !== false) entries.forEach(([id, p], i) => {
-          const prev = prevById.get(id), sid = written[i];
-          if (!oks[i] || !sid || !prev || !p.assigneeId || p.assigneeId === prev.assigneeId || p.assigneeId === me) return;
-          store.notify({ kind: "assigned", taskId: sid, taskTitle: p.title ?? prev.title, recipientIds: [p.assigneeId] });
-        });
         const failed = entries.filter((_, i) => !oks[i]);
         if (!failed.length) return true;
         // roll back only the fields this write still owns — a newer edit to the same field wins
@@ -1952,7 +1970,7 @@ export default function App() {
           const prev2 = new Map(cur.filter((t) => again.has(t.id)).map((t) => [t.id, t]));
           const still = new Map([...again].filter(([id]) => prev2.has(id)));
           if (!still.size) return;
-          applyLocal(still);
+          applyLocal(still, prev2);
           commitRef.current(still, prev2, opts);
         }, UNDO_MS);
         return false;
@@ -1965,7 +1983,7 @@ export default function App() {
     if (!patches.size) return Promise.resolve(true);
     const cur = tasksRef.current ?? [];
     const prevById = new Map(cur.filter((t) => patches.has(t.id)).map((t) => [t.id, t]));
-    applyLocal(patches);
+    applyLocal(patches, prevById);
     return commit(patches, prevById, opts);
   }, [applyLocal, commit]);
 
@@ -2065,8 +2083,8 @@ export default function App() {
     toastInfo(`${who.length === 1 ? `${name(who[0])} can't` : `${who.length} people can't`} see ${pname}, so ${plural(refit.length, "task")} ${refit.length === 1 ? "is" : "are"} yours.`);
   }, [toastInfo, accessNow]);
 
-  /** Show a new task at once and save it. Resolves to its saved id (null if the save failed). */
-  const persistTask = useCallback((raw: Task, opts: CreateOpts = {}): Promise<string | null> => {
+  /** Show a new task at once. Answers it as it's to be saved. */
+  const showNew = useCallback((raw: Task): Task => {
     const me = userIdRef.current;
     // (0058: someone who can't see its project can't be given it: the server would refuse the whole task)
     const fit = fitNewAssignee(raw);
@@ -2089,8 +2107,10 @@ export default function App() {
     // follow-up in this same tick — e.g. taking back a just-spawned recurrence — finds it
     tasksRef.current = [t, ...(tasksRef.current ?? [])];
     pendingTasksRef.current = [{ id: t.id, task: t, until: null }, ...pendingTasksRef.current.filter((p) => p.id !== t.id)];
-    return startCreate(t, opts);
-  }, [startCreate, fitNewAssignee, sayRefitted]);
+    return t;
+  }, [fitNewAssignee, sayRefitted]);
+  /** …and save it. Resolves to its saved id (null if the save failed). */
+  const persistTask = useCallback((raw: Task, opts: CreateOpts = {}): Promise<string | null> => startCreate(showNew(raw), opts), [startCreate, showNew]);
 
   const retryUnsaved = useCallback(() => {
     const ids = unsavedRef.current; if (!ids.size) return;
@@ -2318,10 +2338,28 @@ export default function App() {
         copyChecklist(created, t.subtasks.map((s) => ({ ...s, done: false })));
         // (0062) and about the same people, companies and deals in the CRM
         const ws = t.workspaceId;
-        if (ws && crmKeysRef.current) import("./lib/crmInKanbo").then((m) => m.carryAbout(ws, t.id, created), () => { /* offline */ });
+        // (one that waits to be made is told what it's about when it is)
+        const made = created.then((id) => (id && ws && crmKeysRef.current && store.aboutLater(id, { ws, from: t.id }) ? null : id));
+        if (ws && crmKeysRef.current) import("./lib/crmInKanbo").then((m) => m.carryAbout(ws, t.id, made), () => { /* offline */ });
       }
     });
   }, [persistTask, copyChecklist]);
+  /** The same for one that was ticked off on this device's copy, once the server has said that it was still open and its list
+   *  is on the screen (store.setNextHandler): what's to be made, which the queue then sends. */
+  const nextOfRef = useRef<Parameters<typeof store.setNextHandler>[0] & object>(() => "later");
+  nextOfRef.current = (id) => {
+    const all = tasksRef.current;
+    if (!all || copyShownRef.current) return "later";
+    const t = all.find((x) => x.id === id);
+    const made = t && t.status === "done" && !spawnedRef.current.has(id) ? buildRecurrence(t, all) : null;
+    if (!t || !made) return null;
+    spawnedRef.current.set(id, made[0].id);
+    const items = t.subtasks.map((s, position) => ({ id: newTaskId(), title: s.title, done: false, position }));
+    const rows = made.map((r, i) => showNew({ ...r, subtasks: i === 0 ? items.map(({ position: _p, ...s }) => s) : [] }));
+    const mine = new Set(rows.map((r) => r.id)), until = Date.now() + 30000;
+    pendingTasksRef.current = pendingTasksRef.current.map((p) => (mine.has(p.id) ? { ...p, until } : p));
+    return { rows, items, ...(t.workspaceId && crmKeysRef.current ? { about: { ws: t.workspaceId, from: id } } : {}) };
+  };
   /** Take back the occurrence spawned when `id` was completed here. True when it was removed. */
   const unspawnRecurrence = useCallback((id: string): boolean => {
     const nextId = spawnedRef.current.get(id); if (!nextId) return false;
@@ -2353,7 +2391,9 @@ export default function App() {
     if ((auto.tags ?? []).join() !== (base.tags ?? []).join()) extra.tags = auto.tags;
     if (completing) {
       fx.logs.set(prev.id, () => log("completed", prev, "Marked complete"));
-      fx.completing.add(prev.id); spawnRecurrence(prev);
+      fx.completing.add(prev.id);
+      // (on this device's copy: it may have been ticked off long since. Its next one waits for the server's word: nextOfRef)
+      if (!copyShownRef.current) spawnRecurrence(prev); else if ((prev.recurrence ?? "none") !== "none") nextWantedRef.current.add(prev.id);
     } else if (reopening) {
       fx.logs.set(prev.id, () => log("reopened", prev, "Reopened"));
       if (unspawnRecurrence(prev.id)) fx.unspawned.set(prev.id, prev);
@@ -2828,7 +2868,7 @@ export default function App() {
     // (a reload leaves the tick as it is until its save is answered, and for a while after. The item's own: the rest of the list is the server's)
     const tick = { done, until: Infinity }, m = ticksRef.current;
     m.set(subId, tick);
-    store.setSubtaskDone(subId, done).then(() => { tick.until = Date.now() + WRITE_TTL; }, (e) => { if (m.get(subId) === tick) m.delete(subId); throw e; }).catch((e) => { reportError(e, { op: "setSubtaskDone" }); setDone(!done); toastError("Couldn't save — change undone"); });
+    store.setSubtaskDone(subId, done, taskId).then(() => { tick.until = Date.now() + WRITE_TTL; }, (e) => { if (m.get(subId) === tick) m.delete(subId); throw e; }).catch((e) => { reportError(e, { op: "setSubtaskDone" }); setDone(!done); toastError("Couldn't save — change undone"); });
   }, [denyEdit, toastError]);
 
   // a sub-task is a full task with parentId — it inherits the parent's project
@@ -5022,7 +5062,7 @@ export default function App() {
           // 0048: your streak, beside the title (hidden in Settings, or from its own popover); on a phone
           // All businesses leads that row, where it's seen without scrolling it sideways
           titleAddon: both(isMobile && route.view === "plan" ? allToggle : null, route.view === "plan" && !onboarding.momentum?.streakHidden ? (
-            <Suspense fallback={null}><TodayStreak currentUserId={currentUserId} tasks={myTasksEverywhere} prefs={onboarding.momentum} onChangePrefs={saveMomentum} /></Suspense>
+            <Suspense fallback={null}><TodayStreak unsure={early || stale} currentUserId={currentUserId} tasks={myTasksEverywhere} prefs={onboarding.momentum} onChangePrefs={saveMomentum} /></Suspense>
           ) : undefined),
           // (a task held over Day or Week while dragging opens it: lib/dnd spring-loading)
           switcher: { items: tabsFor("today", navCtx).map((t) => ({ id: t.id, label: t.label, spring: t.id === "plan" || t.id === "myweek" })), value: route.view, onChange: (id) => setRoute({ view: id as Route["view"] }), label: "Show your day or week",
@@ -5170,7 +5210,7 @@ export default function App() {
         ) : null}
         // (the kudos you gave are on teammates' tasks, and whom your work unblocked is in theirs: `seen` is every task you can see)
         winsSlot={onboarding.momentum?.recapHidden ? null : (fold) => (
-          <Suspense fallback={null}><TodayWins currentUserId={currentUserId} workspaceId={workspace} tasks={myTasksEverywhere} seen={tasksSeen ?? undefined} projects={projects} members={wsPeople}
+          <Suspense fallback={null}><TodayWins unsure={early || stale} currentUserId={currentUserId} workspaceId={workspace} tasks={myTasksEverywhere} seen={tasksSeen ?? undefined} projects={projects} members={wsPeople}
             prefs={onboarding.momentum} onOpenTask={setDetailId} onHide={() => saveMomentum({ ...(onboarding.momentum ?? {}), recapHidden: true })} userName={currentUser?.name} fold={fold} /></Suspense>
         )} />;
       case "myweek": return <MyWeekView tasks={myTasks} onOpen={setDetailId} onPatch={guardedPatch} currentUserId={currentUserId} readOnly={activeReadOnly} />;

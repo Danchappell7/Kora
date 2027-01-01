@@ -1,6 +1,6 @@
 /* What's on the screen when Kanbo can't be reached: this device's copy, a line that says so, and the answer when it comes. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "./App";
 import { loadAllChunks } from "./lib/lazyLoad";
 import { AuthProvider } from "./auth/AuthProvider";
@@ -231,4 +231,41 @@ describe("the phone app, whose copy is up before Kanbo has answered", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(screen.queryByRole("dialog", { name: "Welcome to Kanbo" })).toBeNull();
   });
+
+  it("an error from the server instead of the answer: it's asked again, and again, with what's on the screen left as it is", async () => {
+    let n = 0, up = false;
+    vi.spyOn(store, "bootstrap").mockImplementation((async (_u: unknown, h?: How) => { n++; if (up) return full; if (n === 1) h!.meanwhile!(early()); throw Object.assign(new Error("statement timeout"), { code: "57014" }); }) as never);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] }); open("/my-tasks");
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); }); expect(n).toBe(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); }); expect(n).toBe(4);   // (3 seconds, then 6, then 12)
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    up = true; await act(async () => { await vi.advanceTimersByTimeAsync(13_000); });
+    expect(n).toBe(5); expect(screen.queryByText(LINE)).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); }); expect(n).toBe(5);
+  }, 20_000);
+
+  it("a portfolio that's only in the answer opens from its address, in its own workspace", async () => {
+    const pf = { ...full.portfolios[0], id: "pf-far", name: "Gantry Works openings", workspaceId: full.defaultWorkspace };
+    localStorage.setItem("kanbo-last-ws:m-self", full.workspaces.find((w) => w.id && w.id !== full.defaultWorkspace)!.id!);
+    const { answer } = await opening("/projects/portfolios/pf-far");
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await answer({ ...full, portfolios: [...full.portfolios, pf] });
+    expect(await screen.findByDisplayValue(pf.name)).toBeInTheDocument(); expect(window.location.pathname).toContain("pf-far");
+  });
+
+  it("a repeating task ticked off: no next one before the server's word, then one, with its checklist; its labels go with what they were", async () => {
+    const rep: Task = { ...task, id: "11111111-1111-4111-8111-111111111111", title: "Water the plants", recurrence: "weekly", dueDate: "2026-01-09", tags: ["t-a"], dependencies: [], subtasks: [{ id: "s-1", title: "Sill", done: true }] };
+    const list = { ...full, tasks: [rep, ...full.tasks] }, next = vi.spyOn(store, "setNextHandler"), save = vi.spyOn(store, "updateTask"), create = vi.spyOn(store, "createTask");
+    try {
+      const { answer } = await opening(`/my-tasks?task=${rep.id}`, { ...early(), tasks: list.tasks }), made = () => next.mock.calls[0][0]!(rep.id), dialog = await screen.findByRole("dialog", { name: /Water the plants/ });
+      fireEvent.click(within(dialog).getByRole("checkbox", { name: "Done: Water the plants" }));
+      await waitFor(() => expect(save).toHaveBeenCalledWith(rep.id, expect.objectContaining({ status: "done" }), expect.objectContaining({ next: true })));
+      expect([create.mock.calls.length, made()]).toEqual([0, "later"]);
+      await answer(list);
+      let got: ReturnType<typeof made> = null; act(() => { got = made(); });
+      expect(got).toMatchObject({ rows: [{ title: rep.title, status: "todo", subtasks: [{ title: "Sill", done: false }] }], items: [{ title: "Sill", done: false, position: 0 }] });
+      expect((got as unknown as { rows: Task[]; items: { id: string }[] }).rows[0].subtasks[0].id).toBe((got as unknown as { items: { id: string }[] }).items[0].id);
+      act(() => { expect(made()).toBeNull(); }); expect(create).not.toHaveBeenCalled();
+    } finally { next.mockRestore(); save.mockRestore(); create.mockRestore(); }
+  }, 20_000);
 });

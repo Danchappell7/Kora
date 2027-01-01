@@ -7,7 +7,8 @@
 
    Only task changes and comments on tasks are queued — they're ~95% of
    real offline activity. Everything else still requires a connection and surfaces
-   an honest error rather than silently pretending to save.
+   an honest error rather than silently pretending to save. (What's put on a task
+   whose own making still waits, its checklist and what it waits for, waits behind it.)
 
    Safety rules (shared office PCs, several tabs, flaky Wi-Fi):
    - Every op is stamped with the user who made it, and each user's ops
@@ -25,19 +26,37 @@
      in `unset` on the stored op and put back when it's read.
    ============================================================ */
 import type { Comment, Task } from "../data/types";
+import { leftOf, mergeMoves, type Moves } from "./moves";
 
 /** failedSince: when the op first failed to replay (cleared once it syncs). */
 interface OpBase { id: string; ts: number; attempts?: number; failedSince?: number; userId: string }
+/** Whoever the task was given to, and isn't told before it's theirs. */
+export interface Tell { who: string[]; title: string }
+/** The CRM's people and companies a repeating task's next one is about: those of `from`. */
+export interface About { ws: string; from: string }
+export interface ChecklistItem { id: string; title: string; done: boolean; position: number }
 export type QueuedMutation =
   /** serverId: the row id this create is (or may already have been) written
    *  under. Set before the first send, so a lost response can be retried
    *  without creating a duplicate, and a later delete knows what to remove. */
-  | (OpBase & { kind: "create"; task: Task; serverId?: string })
-  | (OpBase & { kind: "update"; taskId: string; patch: Partial<Task> })
+  | (OpBase & { kind: "create"; task: Task; serverId?: string; tell?: Tell; about?: About })
+  /** moves: what was done to its lists, to be done to the server's (the patch has them whole, as they were on the screen).
+   *  next: it ticks off a repeating task, whose next one is made if the server still had it open ("open": it had, when this
+   *  was first sent. If that answer is lost, the task is done the next time it's looked at). */
+  | (OpBase & { kind: "update"; taskId: string; patch: Partial<Task>; moves?: Moves; tell?: Tell; next?: true | "open" })
   | (OpBase & { kind: "delete"; taskId: string })
   /** The comment's id is its row's, so sending it twice makes one. title: the task's, for the notice to the others.
    *  tried: a send was started, so it may be there whatever came back. gone: thrown away after that — its row has to go. */
-  | (OpBase & { kind: "comment"; taskId: string; comment: Comment; title: string; tried?: boolean; gone?: boolean });
+  | (OpBase & { kind: "comment"; taskId: string; comment: Comment; title: string; tried?: boolean; gone?: boolean })
+  /** A checklist item, under its row's own id, and a tick on one. */
+  | (OpBase & { kind: "item"; taskId: string; item: ChecklistItem })
+  | (OpBase & { kind: "tick"; taskId: string; itemId: string; done: boolean })
+  /** taskId waits for dependsOn (on: false: no longer). */
+  | (OpBase & { kind: "link"; taskId: string; dependsOn: string; on: boolean })
+  /** taskId was ticked off, and its next one is still to be made. */
+  | (OpBase & { kind: "next"; taskId: string });
+type UpdateOp = Extract<QueuedMutation, { kind: "update" }>;
+type CreateOp = Extract<QueuedMutation, { kind: "create" }>;
 type CommentOp = Extract<QueuedMutation, { kind: "comment" }>;
 
 /** retryable: it failed on something that may clear up (a gateway error or
@@ -73,7 +92,28 @@ const deadListeners = new Set<(items: DeadLetter[]) => void>();
 const opTaskId = (m: QueuedMutation) => (m.kind === "create" ? m.task.id : m.taskId);
 const isOp = (x: unknown): x is QueuedMutation =>
   !!x && typeof x === "object" && typeof (x as QueuedMutation).id === "string" &&
-  ["create", "update", "delete", "comment"].includes((x as QueuedMutation).kind);
+  ["create", "update", "delete", "comment", "item", "tick", "link", "next"].includes((x as QueuedMutation).kind);
+/** What has to be there before this op can go: the task it's about, the one it waits for, the parent. */
+export const needs = (m: QueuedMutation): string[] =>
+  [m.kind === "create" ? m.task.parentId : m.taskId, m.kind === "link" ? m.dependsOn : m.kind === "update" ? m.patch.parentId : undefined].filter((x): x is string => !!x);
+/** Whoever this op gives the task to; undefined: it doesn't say. */
+const givenTo = (m: QueuedMutation): string | null | undefined =>
+  m.kind === "create" ? m.task.assigneeId ?? null : m.kind === "update" && "assigneeId" in m.patch ? m.patch.assigneeId ?? null : undefined;
+/** An update with only these of its fields, and what hangs on them; null when none is left. */
+function only(m: UpdateOp, patch: Record<string, unknown>, moves = m.moves): UpdateOp | null {
+  if (!Object.keys(patch).length) return null;
+  const { moves: _m, tell, next, ...op } = m, its = Object.fromEntries(Object.entries(moves ?? {}).filter(([f]) => f in patch)) as Moves;
+  return { ...op, patch: patch as Partial<Task>, ...(Object.keys(its).length ? { moves: its } : {}), ...(tell && "assigneeId" in patch ? { tell } : {}), ...(next && patch.status === "done" ? { next } : {}) };
+}
+/** …without what a later change has set again. (Of a list, only what the later one did to it goes.) */
+function outdated(m: UpdateOp, fields: string[], later?: Moves): UpdateOp | null {
+  const patch: Record<string, unknown> = { ...m.patch }, moves = { ...m.moves } as Record<string, Moves[keyof Moves]>;
+  for (const f of fields) {
+    const left = leftOf(moves[f], (later as typeof moves | undefined)?.[f]);
+    if (left) moves[f] = left; else { delete patch[f]; delete moves[f]; }
+  }
+  return only(m, patch, moves as Moves);
+}
 
 function readList<T>(key: string): T[] {
   if (!storage) return [];
@@ -136,7 +176,7 @@ function persistDead() {
  *  drop them, so retrying a parked change (by hand or automatically) can
  *  never put back a value the user has changed since. fields null: the task
  *  was deleted, so nothing parked for it still applies. */
-function supersedeDead(taskId: string, fields: string[] | null) {
+function supersedeDead(taskId: string, fields: string[] | null, moves?: Moves) {
   if (user && storage) dead = readDead(user);
   if (!dead.length) return;
   let changed = false;
@@ -144,12 +184,11 @@ function supersedeDead(taskId: string, fields: string[] | null) {
     if (opTaskId(d.op) !== taskId) return [d];
     if (fields === null) { changed = true; return []; }
     if (d.op.kind !== "update") return [d];
-    const patch: Record<string, unknown> = { ...d.op.patch };
-    const hit = fields.filter((f) => f in patch);
-    if (!hit.length) return [d];
+    const { patch } = d.op;
+    if (!fields.some((f) => f in patch)) return [d];
     changed = true;
-    hit.forEach((f) => delete patch[f]);
-    return Object.keys(patch).length ? [{ ...d, op: { ...d.op, patch: patch as Partial<Task> } }] : [];
+    const op = outdated(d.op, fields, moves);
+    return op ? [{ ...d, op }] : [];
   });
   if (changed) persistDead();
 }
@@ -188,6 +227,15 @@ export const offlineQueue = {
   /** True if a queued op touches this task — live writes must queue behind it
    *  so a stale queued value can't be replayed over a newer edit. */
   hasPending(taskId: string): boolean { refresh(); return mem.some((m) => opTaskId(m) === taskId); },
+  /** True while the task's own making waits (parked: too, where asked): nothing that needs it can be sent before. */
+  isUnmade(taskId: string | null | undefined, parked = false): boolean {
+    if (!taskId) return false;
+    refresh();
+    const its = (m: QueuedMutation) => m.kind === "create" && m.task.id === taskId;
+    return mem.some(its) || (parked && dead.some((d) => its(d.op)));
+  },
+  /** True while one of these waits: what's done to it next waits behind it. */
+  waits(match: (m: QueuedMutation) => boolean): boolean { refresh(); return mem.some(match); },
 
   /** Subscribe to queue-length changes (for the sync indicator). Returns an unsubscribe. */
   subscribe(fn: (n: number) => void): () => void {
@@ -215,10 +263,15 @@ export const offlineQueue = {
     persist();
   },
 
-  enqueueUpdate(taskId: string, patch: Partial<Task>, userId?: string) {
+  enqueueUpdate(taskId: string, patch: Partial<Task>, userId?: string, { moves, next }: { moves?: Moves; next?: true } = {}) {
     scopeTo(userId);
     const who = userId || user || "";
-    supersedeDead(taskId, Object.keys(patch));
+    supersedeDead(taskId, Object.keys(patch), moves);
+    // not ticked off after all: no next one
+    if ("status" in patch && patch.status !== "done") {
+      mem = mem.filter((m) => m.kind !== "next" || m.taskId !== taskId);
+      mem.forEach((m) => { if (m.kind === "update" && m.taskId === taskId) delete m.next; });
+    }
     // collapse consecutive updates to the same task that haven't synced yet —
     // keeps the queue small and replays the latest intent. (A collapse into an
     // op that's mid-replay is safe: ack() only clears the fields it sent, and
@@ -227,11 +280,71 @@ export const offlineQueue = {
     // edit would be refused — and parked — along with it.
     const last = mem[mem.length - 1];
     if (last && last.kind === "update" && last.taskId === taskId && last.userId === who && !last.attempts) {
+      const both = mergeMoves(last.patch, last.moves, patch, moves);
       last.patch = { ...last.patch, ...patch };
+      if (both) last.moves = both; else delete last.moves;
+      if (last.tell && "assigneeId" in patch && !last.tell.who.includes(patch.assigneeId ?? "")) delete last.tell;
+      if (next) last.next ??= true;
       persist();
       return;
     }
-    mem.push({ id: newOpId(), ts: Date.now(), kind: "update", taskId, patch, userId: who });
+    mem.push({ id: newOpId(), ts: Date.now(), kind: "update", taskId, patch, userId: who, ...(moves ? { moves } : {}), ...(next ? { next } : {}) });
+    persist();
+  },
+
+  /** Something for a task that isn't made yet: behind it. */
+  enqueueItem(taskId: string, item: ChecklistItem, userId: string) { scopeTo(userId); mem.push({ id: newOpId(), ts: Date.now(), kind: "item", taskId, item, userId: userId || user || "" }); persist(); },
+  enqueueTick(taskId: string, itemId: string, done: boolean, userId: string) { scopeTo(userId); mem.push({ id: newOpId(), ts: Date.now(), kind: "tick", taskId, itemId, done, userId: userId || user || "" }); persist(); },
+  enqueueLink(taskId: string, dependsOn: string, on: boolean, userId: string) { scopeTo(userId); mem.push({ id: newOpId(), ts: Date.now(), kind: "link", taskId, dependsOn, on, userId: userId || user || "" }); persist(); },
+
+  /** The task was given to somebody, and that change waits: they're told once it has landed. True: seen to (also when it's been
+   *  undone since, or its task deleted: then nobody is told). False: nothing that says whose it is waits. */
+  tellLater(taskId: string, tell: Tell): boolean {
+    refresh();
+    for (const m of [...mem].reverse()) {
+      if (opTaskId(m) !== taskId) continue;
+      if (m.kind === "delete") return true;
+      const to = givenTo(m);
+      if (to === undefined || (m.kind !== "create" && m.kind !== "update")) continue;
+      if (tell.who.includes(to ?? "")) { m.tell = tell; persist(); }
+      return true;
+    }
+    return false;
+  },
+  /** An op has landed: whoever is to be told now, and by this alone (asked before its ack). Nobody, when it's somebody
+   *  else's again by what still waits, or to be deleted. */
+  toTell(id: string, sent?: Partial<Task>): Tell | null {
+    refresh();
+    const at = mem.findIndex((x) => x.id === id), m = mem[at];
+    if (!m || (m.kind !== "create" && m.kind !== "update") || !m.tell) return null;
+    if (m.kind === "update" && !(sent && "assigneeId" in sent && m.tell.who.includes(sent.assigneeId ?? ""))) return null;
+    const { tell } = m, after = mem.slice(at + 1).filter((x) => opTaskId(x) === opTaskId(m));
+    delete m.tell;
+    persist();
+    return after.some((x) => x.kind === "delete" || (givenTo(x) !== undefined && !tell.who.includes(givenTo(x) ?? ""))) ? null : tell;
+  },
+  sawOpen(id: string) {
+    refresh();
+    const m = mem.find((x) => x.id === id);
+    if (m && m.kind === "update" && m.next === true) { m.next = "open"; persist(); }
+  },
+  /** What a task that waits to be made is about in the CRM: carried over once it's there. False: it isn't waiting. */
+  aboutLater(taskId: string, about: About): boolean {
+    refresh();
+    const m = mem.find((x): x is CreateOp => x.kind === "create" && x.task.id === taskId);
+    if (m) { m.about = about; persist(); }
+    return !!m;
+  },
+  /** The next one of a repeating task is made: its tasks take the place of the note that it was to be, at one stroke, so
+   *  that it's neither made twice nor forgotten. */
+  swapNext(id: string, made: { rows: Task[]; items: ChecklistItem[]; about?: About }) {
+    refresh();
+    const at = mem.findIndex((x) => x.id === id), m = mem[at];
+    if (!m) return;
+    const base = () => ({ id: newOpId(), ts: Date.now(), userId: m.userId }), first = made.rows[0];
+    mem.splice(at, 1,
+      ...made.rows.map((task, i): QueuedMutation => ({ ...base(), kind: "create", task, ...(i === 0 && made.about ? { about: made.about } : {}) })),
+      ...(first ? made.items.map((item): QueuedMutation => ({ ...base(), kind: "item", taskId: first.id, item })) : []));
     persist();
   },
 
@@ -270,8 +383,11 @@ export const offlineQueue = {
     // a delete supersedes any queued create/update/comment for a task created offline.
     // If its create was never sent, just drop its ops. If it may already have
     // reached the server (a send was attempted), still delete that row.
-    const create = mem.find((m): m is Extract<QueuedMutation, { kind: "create" }> => m.kind === "create" && m.task.id === taskId);
-    mem = mem.filter((m) => m.kind === "delete" || opTaskId(m) !== taskId);
+    const create = mem.find((m): m is CreateOp => m.kind === "create" && m.task.id === taskId);
+    // (and with it its sub-tasks that were never made, and what hangs on those: the database takes the rest along)
+    const gone = new Set([taskId]);
+    for (const m of mem) if (m.kind === "create" && m.task.parentId && gone.has(m.task.parentId)) gone.add(m.task.id);
+    mem = mem.filter((m) => m.kind === "delete" || (!gone.has(opTaskId(m)) && !(m.kind === "link" && gone.has(m.dependsOn))));
     if (!create) mem.push({ id: newOpId(), ts: Date.now(), kind: "delete", taskId, userId: who });
     else if (create.serverId || create.attempts) mem.push({ id: newOpId(), ts: Date.now(), kind: "delete", taskId: create.serverId ?? taskId, userId: who });
     persist();
@@ -282,17 +398,23 @@ export const offlineQueue = {
   /** An op replayed successfully. For an update, only the fields that were
    *  sent are cleared, so an edit collapsed into it mid-flight still syncs.
    *  Returns false if the op had already gone (e.g. its task was deleted
-   *  while the request was in flight). */
-  ack(id: string, sentPatch?: Partial<Task>): boolean {
+   *  while the request was in flight). wasOpen: the server still had the task
+   *  open when this ticked it off, so its next one is to be made (op `next`). */
+  ack(id: string, sentPatch?: Partial<Task>, wasOpen = false): boolean {
     refresh();
     const m = mem.find((x) => x.id === id);
     if (!m) return false;
+    if (m.kind === "update" && m.next && sentPatch?.status === "done") {
+      delete m.next;
+      if (wasOpen) mem.splice(mem.indexOf(m) + 1, 0, { id: newOpId(), ts: Date.now(), kind: "next", taskId: m.taskId, userId: m.userId });
+    }
     if (m.kind === "update" && sentPatch) {
       const rest: Record<string, unknown> = { ...m.patch };
       for (const k of Object.keys(sentPatch)) {
         if (k in rest && sameValue(rest[k], (sentPatch as Record<string, unknown>)[k])) delete rest[k];
       }
-      if (Object.keys(rest).length) { m.patch = rest as Partial<Task>; m.attempts = 0; delete m.failedSince; persist(); return true; }
+      const left = only(m, rest);
+      if (left) { delete left.failedSince; mem[mem.indexOf(m)] = { ...left, attempts: 0 }; persist(); return true; }
     }
     mem = mem.filter((x) => x.id !== id);
     persist();
@@ -331,8 +453,8 @@ export const offlineQueue = {
     }
     if (!Object.keys(kept).length) return false;
     if (!Object.keys(extra).length) return true;
-    m.patch = kept as Partial<Task>;
-    mem.splice(idx + 1, 0, { id: newOpId(), ts: Date.now(), kind: "update", taskId: m.taskId, patch: extra as Partial<Task>, userId: m.userId });
+    const { attempts: _a, failedSince: _f, ...fresh } = only(m, extra)!;
+    mem.splice(idx, 1, only(m, kept)!, { ...fresh, id: newOpId(), ts: Date.now() });
     persist();
     return true;
   },
@@ -351,19 +473,28 @@ export const offlineQueue = {
     mem.forEach((m) => {
       if (m.kind !== "create") { if (m.taskId === clientId) m.taskId = serverId; }
       else if (m.task.id === clientId) m.task = { ...m.task, id: serverId };
+      if (m.kind === "create" && m.task.parentId === clientId) m.task = { ...m.task, parentId: serverId };
+      if (m.kind === "update" && m.patch.parentId === clientId) m.patch = { ...m.patch, parentId: serverId };
+      if (m.kind === "link" && m.dependsOn === clientId) m.dependsOn = serverId;
     });
     persist();
   },
 
-  /** Park an op that keeps failing (and, for a create, the later ops on the
-   *  same task, which can't apply without it) instead of dropping it. */
+  /** Park an op that keeps failing (and, for a create, the later ops that
+   *  need its task, which can't apply without it) instead of dropping it. */
   deadLetter(id: string, error: string, retryable = false) {
     refresh();
     const idx = mem.findIndex((x) => x.id === id);
     if (idx < 0) return;
     const m = mem[idx];
+    const unmade = new Set(m.kind === "create" ? [m.task.id] : []);
     const moving = m.kind === "create"
-      ? mem.filter((x, i) => i === idx || (i > idx && opTaskId(x) === m.task.id))
+      ? mem.filter((x, i) => {
+        if (i === idx) return true;
+        if (i < idx || !needs(x).some((t) => unmade.has(t))) return false;
+        if (x.kind === "create") unmade.add(x.task.id);
+        return true;
+      })
       : [m];
     const ids = new Set(moving.map((x) => x.id));
     // an update's fields that later queued edits to the same task set again
@@ -371,10 +502,9 @@ export const offlineQueue = {
     let park: QueuedMutation[] = moving;
     if (m.kind === "update") {
       const later = mem.slice(idx + 1).filter((x) => opTaskId(x) === m.taskId);
-      const patch: Record<string, unknown> = { ...m.patch };
-      if (later.some((x) => x.kind === "delete")) park = [];
-      else for (const x of later) if (x.kind === "update") Object.keys(x.patch).forEach((k) => delete patch[k]);
-      if (park.length) park = Object.keys(patch).length ? [{ ...m, patch: patch as Partial<Task> }] : [];
+      let left: UpdateOp | null = later.some((x) => x.kind === "delete") ? null : m;
+      for (const x of later) if (left && x.kind === "update") left = outdated(left, Object.keys(x.patch), x.moves);
+      park = left ? [left] : [];
     }
     mem = mem.filter((x) => !ids.has(x.id));
     persist();
@@ -387,7 +517,7 @@ export const offlineQueue = {
 
   /** The user changed these fields of a task (fields null: deleted it) —
    *  anything parked for them is out of date. */
-  supersede(taskId: string, fields: string[] | null) { supersedeDead(taskId, fields); },
+  supersede(taskId: string, fields: string[] | null, moves?: Moves) { supersedeDead(taskId, fields, moves); },
 
   /** Changes that couldn't be synced after several attempts. */
   deadLetters(): DeadLetter[] { return dead.slice(); },
@@ -417,6 +547,17 @@ export const offlineQueue = {
     persistDead();
     return before - dead.length;
   },
+
+  /** What was set aside when a sign-in ran out comes back as it was, in its order (auth/localData). */
+  putBack(stored: QueuedMutation, userId: string) {
+    if (!isOp(stored)) return;
+    scopeTo(userId);
+    const { attempts: _a, failedSince: _f, ...op } = unpack(stored);
+    mem.push({ ...op, id: newOpId(), ts: Date.now(), userId });
+    persist();
+  },
+  /** As it's written down (a field that was cleared would be lost in JSON). */
+  packed: (m: QueuedMutation): QueuedMutation => pack(m),
 
   /** One-off upgrade from the old shared queue. Creates keep the user they
    *  were stamped with; updates/deletes (never stamped) go to ownerHint —
