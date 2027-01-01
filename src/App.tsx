@@ -1127,7 +1127,7 @@ export default function App() {
     // retries the store schedules by itself (a request that died mid-flight) can
     // swap optimistic ids too, even when the queue was empty at load
     store.setRemapHandler(onQueuedCreateSaved);
-    store.setNextHandler((id) => nextOfRef.current(id));
+    store.setNextHandler((id, since) => nextOfRef.current(id, since));
     // (no answer at all, not even a no, and no copy to show: say so rather than load for ever. It opens all the same when it comes)
     const silent = setTimeout(() => { if (!cancelled && !bootedRef.current) setCantOpen(true); }, 15_000);
     // (no answer yet, or none at all: from here on it's a copy like any other)
@@ -2354,10 +2354,12 @@ export default function App() {
   /** The same for one that was ticked off on this device's copy, once the server has said that it was still open and its list
    *  is on the screen (store.setNextHandler): what's to be made, which the queue then sends. */
   const nextOfRef = useRef<Parameters<typeof store.setNextHandler>[0] & object>(() => "later");
-  nextOfRef.current = (id) => {
+  nextOfRef.current = (id, since) => {
     const all = tasksRef.current;
     if (!all || copyShownRef.current) return "later";
     const t = all.find((x) => x.id === id);
+    // (the tick was made in another window, and hasn't reached this one. Still open after a while: somebody has taken it back)
+    if (t && t.status !== "done" && Math.abs(Date.now() - since) < 10 * 60_000) return "later";
     const made = t && t.status === "done" && !spawnedRef.current.has(id) ? buildRecurrence(t, all) : null;
     if (!t || !made) return null;
     spawnedRef.current.set(id, made[0].id);

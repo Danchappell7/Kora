@@ -251,6 +251,21 @@ describe("a repeating task ticked off on the copy", () => {
     server.line = "deaf"; await store.flushQueue(); server.line = "fine"; await store.flushQueue();
     expect(server.tables.tasks).toHaveLength(4);
   });
+  it("there's none to make (it no longer repeats, or the next one is there): nothing waits any more, and nothing is made when that one is deleted", async () => {
+    const { store, queue, answer } = await opening(); let ask = 0; store.setNextHandler(() => { ask++; return null; });
+    await store.updateTask(uuidN(1), done, { next: true }); await answer(); await store.flushQueue(); await beat(120_000);
+    expect([ask, queue.size(), server.tables.tasks.length, inServer(1)!.status]).toEqual([1, 0, 2, "done"]);
+    store.setNextHandler(nextOne); await store.deleteTask(uuidN(2)); await store.flushQueue(); await beat(120_000);
+    expect([queue.size(), server.tables.tasks.length]).toEqual([0, 1]);
+  });
+  it("nobody there to say what's next (Kanbo is still opening): it waits, and is told when the tick was sent", async () => {
+    const { store, queue, answer } = await opening(); store.setNextHandler(null); const at = Date.now();
+    await store.updateTask(uuidN(1), done, { next: true }); await answer(); await store.flushQueue();
+    expect(queue.all().map((m) => m.kind)).toEqual(["next"]);
+    const next = vi.fn(() => null); store.setNextHandler(next); await store.flushQueue();
+    expect([next.mock.calls.length, (next.mock.calls as unknown[][])[0][0], queue.size()]).toEqual([1, uuidN(1), 0]);
+    expect((next.mock.calls as unknown[][])[0][1]).toBeGreaterThanOrEqual(at);
+  });
   it("ticked off elsewhere since, or unticked before it's sent or made: none", async () => {
     const { store, queue, answer } = await opening(); const next = vi.fn(nextOne); let ready = false; store.setNextHandler(() => (ready ? next() : "later"));
     Object.assign(inServer(1)!, { status: "done" });                                       // (on another phone)

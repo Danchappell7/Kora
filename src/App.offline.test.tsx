@@ -257,7 +257,7 @@ describe("the phone app, whose copy is up before Kanbo has answered", () => {
     const rep: Task = { ...task, id: "11111111-1111-4111-8111-111111111111", title: "Water the plants", recurrence: "weekly", dueDate: "2026-01-09", tags: ["t-a"], dependencies: [], subtasks: [{ id: "s-1", title: "Sill", done: true }] };
     const list = { ...full, tasks: [rep, ...full.tasks] }, next = vi.spyOn(store, "setNextHandler"), save = vi.spyOn(store, "updateTask"), create = vi.spyOn(store, "createTask");
     try {
-      const { answer } = await opening(`/my-tasks?task=${rep.id}`, { ...early(), tasks: list.tasks }), made = () => next.mock.calls[0][0]!(rep.id), dialog = await screen.findByRole("dialog", { name: /Water the plants/ });
+      const { answer } = await opening(`/my-tasks?task=${rep.id}`, { ...early(), tasks: list.tasks }), made = (since = Date.now()) => next.mock.calls[0][0]!(rep.id, since), dialog = await screen.findByRole("dialog", { name: /Water the plants/ });
       fireEvent.click(within(dialog).getByRole("checkbox", { name: "Done: Water the plants" }));
       await waitFor(() => expect(save).toHaveBeenCalledWith(rep.id, expect.objectContaining({ status: "done" }), expect.objectContaining({ next: true })));
       expect([create.mock.calls.length, made()]).toEqual([0, "later"]);
@@ -266,6 +266,9 @@ describe("the phone app, whose copy is up before Kanbo has answered", () => {
       expect(got).toMatchObject({ rows: [{ title: rep.title, status: "todo", subtasks: [{ title: "Sill", done: false }] }], items: [{ title: "Sill", done: false, position: 0 }] });
       expect((got as unknown as { rows: Task[]; items: { id: string }[] }).rows[0].subtasks[0].id).toBe((got as unknown as { items: { id: string }[] }).items[0].id);
       act(() => { expect(made()).toBeNull(); }); expect(create).not.toHaveBeenCalled();
+      // (the same one in a window that hasn't heard of the tick: later. Still open after ten minutes, it has been taken back: none)
+      const open = full.tasks.find((t) => t.status === "todo" && t.id !== rep.id)!, ofOpen = (since: number) => next.mock.calls[0][0]!(open.id, since);
+      expect([ofOpen(Date.now() - 60_000), ofOpen(Date.now() - 11 * 60_000), next.mock.calls[0][0]!("nobody-knows-it", Date.now())]).toEqual(["later", null, null]);
     } finally { next.mockRestore(); save.mockRestore(); create.mockRestore(); }
   }, 20_000);
 });

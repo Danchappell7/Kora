@@ -1646,8 +1646,8 @@ export interface BatchCreateError extends Error { saved: Task[]; failed: { task:
 /* ---------- offline replay scheduling ---------- */
 type RemapFn = (clientId: string, serverId: string, saved: Task) => void;
 /** What a repeating task that was ticked off on a copy leads to, once the server's list is on the screen: its next one,
- *  null when there's none to make (undone, or there is one), or "later" while that list isn't there. */
-type NextFn = (taskId: string) => { rows: Task[]; items: ChecklistItem[]; about?: About } | null | "later";
+ *  null when there's none to make (undone, or there is one), or "later" while that list isn't there. since: when the server took the tick. */
+type NextFn = (taskId: string, since: number) => { rows: Task[]; items: ChecklistItem[]; about?: About } | null | "later";
 let makeNext: NextFn | null = null;
 let lastRemap: RemapFn | undefined;   // App's id-swap callback, reused by retries the store schedules itself
 let flushInFlight: Promise<number> | null = null;
@@ -1765,7 +1765,7 @@ async function replayQueue(client: SupabaseClient, remap?: RemapFn): Promise<num
     const taskId = opTaskId(m);
     if (blocked.has(taskId) || needs(m).some((id) => blocked.has(id))) { if (m.kind === "create") blocked.add(taskId); continue; }
     if (m.kind === "next") {
-      const made = makeNext?.(m.taskId) ?? "later";
+      const made = makeNext ? makeNext(m.taskId, m.ts) : "later";   // (null is an answer: there's none to make, and this has done its work)
       if (made !== "later") offlineQueue.swapNext(m.id, made ?? { rows: [], items: [] });
       continue;
     }
