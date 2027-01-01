@@ -57,7 +57,7 @@ public class Capture extends AppCompatActivity {
     private TextView why;
     private Button add;
     /** What another app called it. Left as it is, "3 March" in a page's name isn't a date. */
-    private String shared = "";
+    private String shared = "", sharedNote = "";
     /** Its pictures and files, once they've been copied; `bringing` until then. `kept`: they're to go on a task, and stay when this window goes. */
     private Taking taken;
     private boolean bringing, kept;
@@ -74,6 +74,16 @@ public class Capture extends AppCompatActivity {
             id = before.getString("id", id);
             when = before.getInt("when", when);
             where = before.getString("where", where);
+            kept = before.getBoolean("kept", kept);
+        }
+        if (kept) {
+            // (the phone made this window anew just after Add, for larger letters, say. It's kept, so there's nothing more to do here: it's asked for
+            // once more, should the window before this one have gone with its answer)
+            JSONObject it = Brought.read(this, id);
+            if (it != null) Press.sendTask(getApplicationContext(), id, it.optString("user"));
+            Toast.makeText(getApplicationContext(), R.string.capture_adding, Toast.LENGTH_SHORT).show();
+            finish();
+            return;
         }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.capture);
@@ -91,7 +101,7 @@ public class Capture extends AppCompatActivity {
         add = findViewById(R.id.capture_add);
         all.setOnClickListener((press) -> {
             // (beside the window: closes it, unless something would be lost)
-            if (words.getText().toString().trim().equals(shared) && when == Places.NEVER && where.isEmpty()) finish();
+            if (words.getText().toString().trim().equals(shared) && note.getText().toString().trim().equals(sharedNote) && when == Places.NEVER && where.isEmpty()) finish();
         });
         findViewById(R.id.capture_cancel).setOnClickListener((press) -> finish());
         JSONObject me = Notices.me(this);
@@ -141,6 +151,7 @@ public class Capture extends AppCompatActivity {
         now.putString("id", id);
         now.putInt("when", when);
         now.putString("where", where);
+        now.putBoolean("kept", kept);
     }
 
     /** "When" and "Where", each a menu of the phone's own over the window: the keyboard stays where it is. Without a list from Kanbo it isn't asked where. */
@@ -200,10 +211,16 @@ public class Capture extends AppCompatActivity {
         add.setEnabled(!bringing && !words.getText().toString().trim().isEmpty());
     }
 
+    /** What another app sent under this name. (Words with bold or links in them aren't a String, and asked for as one they'd be missing) */
+    private static String sent(Intent from, String name) {
+        CharSequence all = from.getCharSequenceExtra(name);
+        return all == null ? "" : all.toString().trim();
+    }
+
     /** A page, or some words, from another app: what it's called above, the rest and the address in the notes. */
     private void take(Intent from) {
         ((TextView) findViewById(R.id.capture_head)).setText(R.string.capture_share);
-        String text = String.valueOf(Notices.or(from.getStringExtra(Intent.EXTRA_TEXT), "")).trim(), name = Notices.or(from.getStringExtra(Intent.EXTRA_SUBJECT), "").trim();
+        String text = sent(from, Intent.EXTRA_TEXT), name = sent(from, Intent.EXTRA_SUBJECT);
         List<Uri> files = Taking.in(from);
         if (!files.isEmpty()) name = ""; // (what an app calls a picture says nothing: what's to be done with it is asked)
         Matcher found = LINK.matcher(text);
@@ -218,7 +235,8 @@ public class Capture extends AppCompatActivity {
         shared = name.length() > 200 ? name.substring(0, 199).trim() + "…" : name;
         words.setText(shared);
         words.setSelection(shared.length());
-        note.setText((rest.equals(shared) ? "" : rest + (rest.isEmpty() || link.isEmpty() ? "" : "\n\n")) + link);
+        sharedNote = ((rest.equals(shared) ? "" : rest + (rest.isEmpty() || link.isEmpty() ? "" : "\n\n")) + link).trim();
+        note.setText(sharedNote);
         if (!files.isEmpty()) bring(files);
     }
 
@@ -232,7 +250,8 @@ public class Capture extends AppCompatActivity {
             Taking now = Taking.take(kanbo, files, said, id);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
-                    Brought.drop(kanbo, id);
+                    // (not when the phone is only making it anew: the next window fills the same folder)
+                    if (isFinishing()) Brought.drop(kanbo, id);
                     return;
                 }
                 bringing = false;
@@ -341,7 +360,7 @@ public class Capture extends AppCompatActivity {
             boolean in = answer.status >= 200 && answer.status < 300, no = Press.isNo(answer), out = answer.status == 401 && Press.shut(kanbo, me), stays = kept;
             String task = Press.in(answer.words, "id"), why = Press.in(answer.words, "message");
             // (without the task's id it's left open, and asked again when Kanbo opens)
-            if (in && (!task.isEmpty() || files.length() == 0)) Brought.answered(kanbo, id, task);
+            if (in && (!task.isEmpty() || files.length() == 0)) Brought.answered(kanbo, id, task, null);
             runOnUiThread(() -> {
                 if (!in && !no && (stays || (!out && Press.send(kanbo, "/task", body, id, said, "/today", me.optString("user"), "add:" + id)))) {
                     // (signed out elsewhere: it's asked for once they're signed in here again)
@@ -354,9 +373,9 @@ public class Capture extends AppCompatActivity {
                     TodayWidget.refresh(kanbo);
                     finish();
                 } else if (isFinishing() || isDestroyed()) {
-                    // (put away meanwhile: Kanbo says it when it's next opened, and has the pictures. What was only words is told at once)
-                    if (files.length() == 0) Notices.say(kanbo, said, Notices.or(why, getString(R.string.capture_no)), "/today", "add:" + id, false);
-                    Brought.answered(kanbo, id, null);
+                    // (put away meanwhile: Kanbo says it when it's next opened, and has all of it. What was only words is told at once as well)
+                    if (files.length() == 0) Notices.say(kanbo, said, why.isEmpty() ? kanbo.getString(R.string.capture_no) : stays ? kanbo.getString(R.string.notices_no_task, why) : why, "/today", "add:" + id, false);
+                    Brought.answered(kanbo, id, null, why);
                 } else {
                     Brought.unkeep(kanbo, id);
                     kept = false;

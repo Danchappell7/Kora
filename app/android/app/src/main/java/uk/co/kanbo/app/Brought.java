@@ -16,11 +16,11 @@ import org.json.JSONObject;
 /**
  * The pictures and files of a task that was shared into Kanbo from another app (Capture). They wait here, each in the folder of its task's own
  * number, until Kanbo is open and its page puts them on the task (src/lib/brought.ts). A task of nothing but words is here as well, until Kanbo
- * has it. Signing out leaves them: they're that person's, and go on once they're signed in here again. The iPhone's is Brought.swift.
+ * has it; and one that Kanbo wouldn't have, until the person has seen that and deletes it. Signing out leaves them: they're that person's, and go on once they're signed in here again. The iPhone's is Brought.swift.
  *
  * What's written beside them (about.json): id, user, title and body as Kanbo was asked; made, when; files: [{ id, name, mime, size }]; sent, how
- * many are on the task by now. And once Kanbo has answered: task, the task's own id, or no, when it won't have it. handed: the phone is still
- * to ask, as soon as there's a connection (Press.Send).
+ * many are on the task by now. And once Kanbo has answered: task, the task's own id, or no, when it won't have it, and why. handed: since when
+ * the phone itself is to ask, as soon as there's a connection (Press.Send); 0, it isn't.
  */
 final class Brought {
 
@@ -110,22 +110,22 @@ final class Brought {
         return here;
     }
 
-    /** Kanbo has the task, under this id of its own; or (none) it won't have it. Never for an answer that leaves that open: Press.isNo. */
-    static void answered(Context context, String id, String task) {
+    /** Kanbo has the task, under this id of its own; or (none) it won't have it, and says why. Never for an answer that leaves that open: Press.isNo. */
+    static void answered(Context context, String id, String task, String why) {
         synchronized (Brought.class) {
             JSONObject it = read(context, id);
             if (it == null || it.has("task")) return;
-            if (count(it) == 0) {
-                drop(context, id);
-                return;
+            // (it's in, and there's nothing to put on it: that was all. What Kanbo won't have stays, with its words)
+            if (task != null && count(it) == 0) drop(context, id);
+            else {
+                try {
+                    if (task == null) it.put("no", true).put("why", why);
+                    else it.put("task", task);
+                } catch (JSONException never) {
+                    return;
+                }
+                keep(context, it);
             }
-            try {
-                if (task == null) it.put("no", true);
-                else it.put("task", task);
-            } catch (JSONException never) {
-                return;
-            }
-            keep(context, it);
         }
         BroughtPlugin open = page.get();
         if (open != null) open.ready();
@@ -135,9 +135,9 @@ final class Brought {
     static synchronized void hand(Context context, String id, boolean handed) {
         JSONObject it = read(context, id); // (as it is now: the answer may have come in the meantime)
         try {
-            if (it != null) keep(context, it.put("handed", handed));
+            if (it != null) keep(context, it.put("handed", handed ? System.currentTimeMillis() : 0L));
         } catch (JSONException never) {
-            // a name and a yes: that's always JSON
+            // a name and a number: that's always JSON
         }
     }
 
@@ -146,16 +146,18 @@ final class Brought {
         if (folders == null) return;
         for (File one : folders) {
             JSONObject it = read(context, one.getName());
-            if (it != null && it.optBoolean("handed")) hand(context, one.getName(), false);
+            if (it != null && it.optLong("handed") > 0) hand(context, one.getName(), false);
         }
     }
 
     /**
      * A task whose answer never came: Kanbo was closed meanwhile, its wish went with a sign-out, or this phone's key was no good any more. Asked
-     * again under the same number it's added once. (A minute later: the window may still be waiting for its answer)
+     * again under the same number it's added once. (A minute later: the window may still be waiting for its answer. And a day after it was handed
+     * over: the phone may have closed Kanbo before that was written down, and then nobody is asking)
      */
     static synchronized void adopt(Context context, JSONObject it) {
-        if (it.has("task") || it.optBoolean("no") || it.optBoolean("handed") || it.optLong("made") > System.currentTimeMillis() - 60_000) return;
+        long now = System.currentTimeMillis();
+        if (it.has("task") || it.optBoolean("no") || Math.abs(now - it.optLong("handed")) < 86_400_000L || it.optLong("made") > now - 60_000) return;
         if (Press.open(context, it.optString("user"))) Press.sendTask(context, it.optString("id"), it.optString("user"));
     }
 
@@ -181,6 +183,29 @@ final class Brought {
             return;
         }
         if (keep(context, it)) remove(gone);
+    }
+
+    /** Somebody signs out and lets the pictures go. What they wrote isn't in Kanbo yet, and stays theirs: it goes on once they're signed in here again. */
+    static synchronized void letGo(Context context, String id) {
+        JSONObject it = read(context, id);
+        if (it == null) return;
+        if (it.has("task")) {
+            drop(context, id);
+            return;
+        }
+        JSONArray files = it.optJSONArray("files");
+        try {
+            it.put("files", new JSONArray());
+        } catch (JSONException never) {
+            return;
+        }
+        boolean kept = keep(context, it);
+        for (int i = 0; files != null && i < files.length(); i++) {
+            JSONObject one = files.optJSONObject(i);
+            File gone = one == null ? null : file(context, id, one.optString("id"));
+            if (gone != null) remove(gone);
+        }
+        if (!kept) keep(context, it); // (there's room now)
     }
 
     static synchronized void drop(Context context, String id) {

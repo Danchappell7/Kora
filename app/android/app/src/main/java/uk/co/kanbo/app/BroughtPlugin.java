@@ -36,23 +36,35 @@ public class BroughtPlugin extends Plugin {
         notifyListeners("ready", new JSObject());
     }
 
-    /** All of this person's. What Kanbo was never asked for (the phone closed it meanwhile) is sent on its way first. */
+    /**
+     * All of this person's: what goes on a task, and what Kanbo wouldn't have, with the words. What Kanbo was never asked for (the phone closed it
+     * meanwhile) is sent on its way first. tasks: how many aren't in Kanbo yet and still can be, with pictures or without.
+     */
     @PluginMethod
     public void list(PluginCall call) {
         JSArray items = new JSArray();
+        int tasks = 0;
         for (JSONObject it : Brought.waiting(getContext(), call.getString("user", ""))) {
             Brought.adopt(getContext(), it);
-            if (Brought.count(it) == 0) continue; // (only words: there's nothing for the page to put anywhere)
+            boolean no = it.optBoolean("no");
+            if (!no && !it.has("task")) tasks++;
+            if (!no && Brought.count(it) == 0) continue; // (only words: there's nothing for the page to put anywhere)
             JSObject said = new JSObject();
             said.put("id", it.optString("id"));
             said.put("title", it.optString("title"));
-            said.put("no", it.optBoolean("no"));
+            said.put("no", no);
             said.put("sent", it.optInt("sent"));
             said.put("files", it.optJSONArray("files"));
             if (it.has("task")) said.put("task", it.optString("task"));
+            if (no) {
+                String body = it.optString("body");
+                said.put("words", Notices.or(Press.in(body, "text"), Press.in(body, "title")));
+                said.put("note", Press.in(body, "note"));
+                said.put("why", it.optString("why"));
+            }
             items.put(said);
         }
-        call.resolve(new JSObject().put("items", items));
+        call.resolve(new JSObject().put("items", items).put("tasks", tasks));
     }
 
     /** A piece of one, as text: a large one in one go would be in memory several times over. */
@@ -117,17 +129,26 @@ public class BroughtPlugin extends Plugin {
         }
     }
 
-    /** The person has them somewhere else now, or doesn't want them. */
+    /** The person has it somewhere else now, or doesn't want it. */
     @PluginMethod
     public void drop(PluginCall call) {
         Brought.drop(getContext(), call.getString("item"));
         call.resolve();
     }
 
-    /** Somebody signs out, and has said that what waits may go: these, which they were told of. */
+    /**
+     * Somebody signs out, and has said that the pictures and files that wait may go: what they wrote stays for them. all: their account is gone,
+     * and everything of theirs goes, a reply that waits as well.
+     */
     @PluginMethod
     public void forget(PluginCall call) {
-        for (JSONObject it : Brought.waiting(getContext(), call.getString("user", ""))) if (Brought.count(it) > 0) Brought.drop(getContext(), it.optString("id"));
+        String user = call.getString("user", "");
+        boolean all = Boolean.TRUE.equals(call.getBoolean("all", false));
+        if (all) Press.forgetAll(getContext(), user);
+        for (JSONObject it : Brought.waiting(getContext(), user)) {
+            if (all) Brought.drop(getContext(), it.optString("id"));
+            else if (Brought.count(it) > 0) Brought.letGo(getContext(), it.optString("id"));
+        }
         Brought.remove(shown(getContext()));
         call.resolve();
     }

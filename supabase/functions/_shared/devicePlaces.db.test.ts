@@ -113,8 +113,10 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     const shop = await project("ada", "Shop refit"); await sql("update public.projects set archived_at = now() where id = $1", shop);
     const body = { text: "Order the sign", date: day(1), projectId: shop, timezone: "UTC" }, a = await call("max", "POST", "/task", body, "a-late-wish"), b = await call("max", "POST", "/task", body, "a-late-wish");
     expect(a).toMatchObject({ status: 201, body: { date: day(1), instead: "“Shop refit” is archived, so the task is in Personal." } }); expect([b.status, b.body.id]).toEqual([201, a.body.id]);
+    // (the first answer may have been lost: the second says it as well)
+    expect(b.body.instead).toBe(a.body.instead);
     // the words name another: there, then
-    await project("ada", "Fair"); const c = await call("max", "POST", "/task", { ...body, text: "Order the lamp #fair" }); expect(c.body.instead).toBe("“Shop refit” is archived, so the task is in “Fair”.");
+    await project("ada", "Fair"); const fair = { ...body, text: "Order the lamp #fair" }; for (let i = 0; i < 2; i++) expect((await call("max", "POST", "/task", fair, "to-the-fair")).body.instead).toBe("“Shop refit” is archived, so the task is in “Fair”.");
     expect(await count()).toBe(2);
     // it went in while the project was open, its answer was lost, and the project closed: in once, and nothing untrue about it
     await sql("update public.projects set archived_at = null where id = $1", shop); const d1 = await call("max", "POST", "/task", body, "a-lost-answer");

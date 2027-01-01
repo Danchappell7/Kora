@@ -85,6 +85,8 @@ function device(q, at, body, answer) {
       return had ? answer(201, told(had)) : answer(404, { error: "gone", message: "That task isn't there any more." });
     }
     const said = String(body?.text ?? body?.title ?? ""), timed = said.endsWith(" tomorrow at 10");
+    // (words that Kanbo won't have, whatever they are: the phone keeps them, and shows them with this)
+    if (said.startsWith("Ask about everything")) { say("  refused"); return answer(413, { error: "too_long", message: "That's too long for one task." }); }
     const t = { ...tables.tasks?.at(-1), id: randomUUID(), title: said.replace(/ tomorrow at 10$/, ""), description: body?.note ?? body?.link ?? null, status: "todo", completed_at: null, due_date: body?.date ?? (timed ? day(1) : null), due_time: timed ? "10:00" : null, created_at: new Date().toISOString() };
     // (chosen in the phone's own window. This one's project was "archived" while the phone had no connection)
     const into = tables.projects.find((p) => p.id === body?.projectId), late = into && said === "Ask about the lamps";

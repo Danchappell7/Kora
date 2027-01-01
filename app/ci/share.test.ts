@@ -41,7 +41,15 @@ describe("the window for a new task, as it's written down", () => {
   it("Android: what was chosen, and the number it's asked under, come back with the window", () => {
     const saved = /void onSaveInstanceState\([\s\S]*?\n    \}/.exec(capture)![0], begins = capture.slice(capture.indexOf("void onCreate("), capture.indexOf("setContentView("));
     for (const what of ["id", "when", "where"]) { expect(saved).toMatch(new RegExp(`put(String|Int)\\("${what}", ${what}\\)`)); expect(begins).toMatch(new RegExp(`${what} = before\\.get(String|Int)\\("${what}", ${what}\\)`)); }
+    // (and that it's kept already: this window may not ask again, or take it back)
+    expect(saved).toContain(`putBoolean("kept", kept)`); expect(begins).toMatch(/kept = before\.getBoolean\("kept", kept\);[\s\S]*if \(kept\) \{[\s\S]*Press\.sendTask\([\s\S]*finish\(\);\s*return;/);
+    expect(/private void bring\([\s\S]*?\n    \}/.exec(capture)![0]).toMatch(/if \(isFinishing\(\) \|\| isDestroyed\(\)\) \{[^}]*if \(isFinishing\(\)\) Brought\.drop\(kanbo, id\);\s*return;/);
     expect(capture).not.toMatch(/chosen\(when?Is, [^\n]*R\.string\.when_none/);
+  });
+  it("Android: a tap beside the window closes it only when nothing was written, in the notes either; and words with bold or links in them arrive", () => {
+    const beside = /all\.setOnClickListener\([\s\S]*?\n        \}\);/.exec(capture)![0]; for (const same of ["words.getText().toString().trim().equals(shared)", "note.getText().toString().trim().equals(sharedNote)", "when == Places.NEVER", "where.isEmpty()"]) expect(beside).toContain(same);
+    expect(capture).toMatch(/sharedNote = [^;]+\.trim\(\);\s*note\.setText\(sharedNote\);/); expect(capture).not.toMatch(/getStringExtra\(/); for (const what of ["EXTRA_TEXT", "EXTRA_SUBJECT"]) expect(capture).toContain(`sent(from, Intent.${what})`);
+    expect(/static String sent\([\s\S]*?\n    \}/.exec(capture)![0]).toContain("getCharSequenceExtra(name)");
   });
   it("an address that only begins like the page's own stays whole, on both", () => {
     // (the iPhone's rule, read from Share.swift and run here)

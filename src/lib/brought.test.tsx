@@ -38,10 +38,10 @@ vi.mock("./supabase", () => {
 });
 import { Brought } from "../components/Brought";
 import { ToastProvider } from "../components/Toast";
-import { __resetBroughtForTests, called, forgetBrought, lookForBrought, sendBrought, sendBroughtNow, waitingFiles } from "./brought";
+import { __resetBroughtForTests, aboutKept, called, forgetBrought, keptTasks, lookForBrought, onBrought, sendBrought, sendBroughtNow, waitingFiles, waitsHere } from "./brought";
 import { __resetNativeForTests, onArrive } from "./native";
 
-interface Kept { id: string; user: string; title: string; task?: string; no?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[] }
+interface Kept { id: string; user: string; title: string; task?: string; no?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[]; words?: string; note?: string; why?: string }
 /** The phone, as Brought.swift and Brought.java keep them. */
 let phone: Kept[], bytes: Record<string, string>, asked: string[], heard: Map<string, () => void>, share: () => unknown;
 const w = window as { Capacitor?: unknown };
@@ -51,12 +51,12 @@ const inApp = () => { w.Capacitor = {
     asked.push(`${plugin}.${method}`); const it = phone.find((i) => i.id === o.item);
     if (plugin === "Share") return share();
     if (plugin !== "Brought") return {};
-    if (method === "list") return { items: JSON.parse(JSON.stringify(phone.filter((i) => i.user === o.user).map(({ user: _, ...i }) => i))) };
+    if (method === "list") { const mine = phone.filter((i) => i.user === o.user); return { tasks: mine.filter((i) => !i.task && !i.no).length, items: JSON.parse(JSON.stringify(mine.filter((i) => i.no || i.files.length).map(({ user: _, ...i }) => i))) }; }
     if (method === "piece") return { data: btoa(bytes[String(o.file)].slice(Number(o.at), Number(o.at) + Number(o.size))) };
     if (method === "done") { h.steps.push(`off the phone: ${it!.files.find((f) => f.id === o.file)?.name}`); it!.files = it!.files.filter((f) => f.id !== o.file); it!.sent++; if (!it!.files.length) phone = phone.filter((i) => i !== it); return {}; }
     if (method === "out") return { files: it!.files.map((f, i) => `file:///cache/brought/${i + 1}/${f.name}`) };
     if (method === "drop") { phone = phone.filter((i) => i !== it); return {}; }
-    if (method === "forget") { phone = phone.filter((i) => i.user !== o.user); return {}; }
+    if (method === "forget") { phone = phone.map((i) => (i.user === o.user && !o.all ? { ...i, files: [] } : i)).filter((i) => i.user !== o.user || (!o.all && !i.task)); return {}; }
     throw new Error("not here");
   } }; };
 let n = 0;
@@ -217,6 +217,28 @@ describe("when they can't go on their task", () => {
     put(["Price list.pdf"], { task: undefined, no: true }); await open();
     expect(screen.getByRole("dialog", { name: "“call the printer tomorrow” isn’t in Kanbo" })).toHaveTextContent("Kanbo couldn’t add the task you shared, or it has been deleted since. Its file is still on this phone.");
     fireEvent.click(screen.getByRole("button", { name: "Close" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); await comes(); expect(screen.queryByRole("dialog")).toBeNull();   // (said once)
+  });
+  it("…nor a task of only words: what they wrote is there, with the reason; it can be copied, and only Delete deletes it", async () => {
+    const text = vi.fn(async () => {}), real = Object.getOwnPropertyDescriptor(navigator, "clipboard"); Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: text } });
+    try {
+      put([], { task: undefined, no: true, title: "x".repeat(900), words: "x".repeat(900), note: "Door code 4411", why: "That's too long for one task." }); await open();
+      const ask = screen.getByRole("dialog"); expect(ask.getAttribute("aria-label")).toBe(`“${"x".repeat(59)}…” isn’t in Kanbo`); expect(ask).toHaveTextContent("That's too long for one task. What you wrote is still on this phone."); expect(screen.getByRole("group", { name: "What you wrote" }).textContent).toBe(`${"x".repeat(900)}\n\nDoor code 4411`);
+      expect(screen.queryByRole("button", { name: /somewhere else/ })).toBeNull(); fireEvent.click(screen.getByRole("button", { name: "Copy" })); await settle(); expect(text).toHaveBeenCalledWith(`${"x".repeat(900)}\n\nDoor code 4411`); expect(ask).toHaveTextContent("Copied. Once it’s where you want it, you can delete it here."); expect(phone).toHaveLength(1);
+      text.mockRejectedValueOnce(new Error("no")); fireEvent.click(screen.getByRole("button", { name: "Copy" })); await settle(); expect(screen.getByRole("alert")).toHaveTextContent("Press and hold the words");
+      fireEvent.keyDown(ask, { key: "Escape" }); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); expect(phone).toHaveLength(1); cleanup(); __resetBroughtForTests(); await open();   // (asked again as Kanbo starts)
+      fireEvent.click(screen.getByRole("button", { name: "Delete it" })); await waitFor(() => expect(phone).toEqual([])); expect(keptTasks()).toEqual({ wait: 0, refused: 0 });
+    } finally { if (real) Object.defineProperty(navigator, "clipboard", real); else delete (navigator as { clipboard?: unknown }).clipboard; }
+  });
+  it("with a picture and words: both are there, and Delete says that it's all of it", async () => {
+    put(["Picture 1.jpg"], { task: undefined, no: true, words: "call the printer tomorrow", note: "Door code 4411" }); await open();
+    expect(screen.getByRole("group", { name: "What you wrote" })).toHaveTextContent("call the printer tomorrow Door code 4411"); for (const name of ["Copy the words", "Keep it somewhere else", "Delete all of it"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  });
+  it("tasks that wait are counted, with pictures or without, also as they get there; nothing about them is asked while Kanbo is open", async () => {
+    const told = vi.fn(), off = onBrought(told); const one = put([], { task: undefined }); await lookForBrought("ada"); expect(told).toHaveBeenCalledTimes(1); expect(keptTasks()).toEqual({ wait: 1, refused: 0 }); off();
+    const two = put(["Picture 1.jpg"], { task: undefined }); await open(); expect(keptTasks()).toEqual({ wait: 2, refused: 0 }); expect(screen.queryByRole("dialog")).toBeNull(); expect(await waitsHere("ada")).toBe(true); expect(await waitsHere("leo")).toBe(false);
+    expect(aboutKept({ wait: 2, refused: 0 })).toBe("2 tasks you added here haven’t reached Kanbo yet. If you sign out, they stay on this phone, and they’re added when you sign in here again.");
+    // (signing out now: each that gets there is waited for a moment)
+    await comes(); const over = sendBroughtNow(); await settle(); phone = phone.filter((i) => i !== one); heard.get("Brought.ready")!(); await settle(); expect(keptTasks().wait).toBe(1); two.task = "t1"; heard.get("Brought.ready")!(); await act(async () => { await over; }); expect(keptTasks().wait).toBe(0); expect(h.rows).toHaveLength(1); expect(phone).toEqual([]);
   });
   it("one of them is a file Kanbo won't have: the others go, and it's asked about that one", async () => {
     const it = put(["Price list.pdf", "Picture 1.jpg"]); h.wrong.upload = { status: 400, statusCode: "413", message: "too large" };
