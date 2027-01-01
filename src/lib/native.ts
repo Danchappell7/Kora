@@ -31,6 +31,11 @@ const shell = (): Shell | undefined => (globalThis as { Capacitor?: Shell }).Cap
 export const isNative = (): boolean => shell()?.isNativePlatform?.() === true;
 export const platform = (): "ios" | "android" | "web" => (isNative() ? (shell()!.getPlatform?.() === "ios" ? "ios" : "android") : "web");
 
+/** The iPad has the iPhone's app. (Should its page ever be given a computer's name, as Safari's are there, that's an iPad as well.) */
+export const isIPad = (): boolean => platform() === "ios" && /iPad|Macintosh/.test(navigator.userAgent);
+/** What to call what somebody holds: "still on this phone". */
+export const inHand = (): "iPad" | "phone" => (isIPad() ? "iPad" : "phone");
+
 /** One of the phone's own functions. Rejects on the website, and in an app too old to have it. */
 export async function phone(plugin: string, method: string, options: Data = {}): Promise<Data> {
   const s = shell();

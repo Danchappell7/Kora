@@ -17,7 +17,7 @@
    (No Supabase client in here: lib/supabase.ts loads this first.)
    ============================================================ */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { appleSheet, platform, signInWindow } from "../lib/native";
+import { appleSheet, isIPad, platform, signInWindow } from "../lib/native";
 import { friendlyAuthError } from "./authLinks";
 
 /** What Apple calls Kanbo's website (its Services ID). Public anyway: it's in the address of Apple's page. */
@@ -82,7 +82,7 @@ async function askOnThePhone(why: AppleWhy, user?: string): Promise<AppleAnswer>
     forgetApple();
     return readAppleReturn(back.hash, raw, Date.now())?.answer ?? { error: DIDNT_COMPLETE };
   } catch (e) {
-    return { error: /apple_unknown/.test(String((e as Error | null)?.message)) ? "Apple couldn’t sign you in. Check that this iPhone is signed in to your Apple Account in its Settings, then try again." : DIDNT_COMPLETE };
+    return { error: /apple_unknown/.test(String((e as Error | null)?.message)) ? `Apple couldn’t sign you in. Check that this ${isIPad() ? "iPad" : "iPhone"} is signed in to your Apple Account in its Settings, then try again.` : DIDNT_COMPLETE };
   }
 }
 /** The iPhone's code goes to our function once they're in: with it, deleting the account can end the sign-in at Apple too. Nobody waits for it. */

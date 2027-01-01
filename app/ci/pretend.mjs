@@ -26,6 +26,8 @@ Object.assign(tables, crm, { workspaces: [{ id: WS, name: "Northwind Studio", lo
     { id: randomUUID(), workspace_id: WS, user_id: leo.id, name: leo.name, email: leo.email, role: "member", status: "active", joined_at: ada.created_at }] });
 /** As its database does: by what its object calls a name. */
 const named = (r) => { const a = tables.crm_attributes.find((x) => x.object_id === r.object_id && x.slug === "name"), v = a && r.values[a.id]; return (v && typeof v === "object" ? v.full : v) || r.name; };
+// (STORE=1: a fuller week, for the store's pictures. The tests count on this empty one)
+const meets = process.env.STORE ? (await import("./pretend-store.mjs")).fill(tables, { ada, leo, WS }) : null;
 /** What the CRM asks by name. */
 const CRM = {
   crm_my_mailboxes: () => [], crm_tasks: () => [], crm_forgotten_among: () => [], crm_search: ({ p_q, p_objects }) => tables.crm_records.filter((r) => (!p_objects || p_objects.includes(r.object_id)) && `${r.name} ${JSON.stringify(r.values)}`.toLowerCase().includes(String(p_q).toLowerCase())).slice(0, 20),
@@ -254,6 +256,7 @@ const server = createServer(async (q, r) => {
   if (at === "/functions/v1/crm" && url.searchParams.get("action") === "ping" && asks()) return answer(200, { ok: true, ai: true });
   // the website's file with the lowest version that still works
   if (at === "/app-version.json") { const low = away && existsSync(beside("lowest")) ? readFileSync(beside("lowest"), "utf8").trim() : null; if (low) say(`asked for the lowest version: ${low}`); return low ? answer(200, { ios: low, android: low }) : answer(404, { message: "no such file" }); }
+  if (meets && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, selectedCalendars: null }] });
   if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself

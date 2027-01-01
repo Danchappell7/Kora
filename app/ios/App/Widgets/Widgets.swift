@@ -15,7 +15,7 @@ struct TodayWidget: Widget {
         StaticConfiguration(kind: "today", provider: Moments()) { Fitted(now: $0) }
             .configurationDisplayName("Today")
             .description("See what's due today and tick it off.")
-            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -63,7 +63,7 @@ struct Fitted: View {
         case .accessoryInline:
             Text(!now.signedIn ? "Sign in to Kanbo" : left > 0 ? "\(left) left today" : "Nothing due today").widgetURL(Look.page("/today")).containerBackground(.clear, for: .widget)
         default:
-            TodayView(now: now, size: family == .systemSmall ? .small : family == .systemMedium ? .medium : .large).containerBackground(Look.paper(scheme == .dark), for: .widget)
+            TodayView(now: now, size: family == .systemSmall ? .small : family == .systemMedium ? .medium : family == .systemExtraLarge ? .extra : .large).containerBackground(Look.paper(scheme == .dark), for: .widget)
         }
     }
 }

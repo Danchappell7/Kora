@@ -2,6 +2,7 @@ import AppIntents
 import Foundation
 import os
 import Security
+import UIKit
 import WidgetKit
 #if !WIDGETS && !SHARE
 import Capacitor
@@ -13,6 +14,11 @@ func mark(_ what: String) {
     Logger(subsystem: "uk.co.kanbo.app", category: "marks").notice("Kanbo: \(what, privacy: .public)")
     #endif
 }
+
+#if !WIDGETS
+/// What to call what somebody holds: "kept on this phone". (The same words as inHand, in src/lib/native.ts.)
+@MainActor var inHand: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "phone" }
+#endif
 
 /// What Kanbo, its widgets and its window for sharing have in common: who's signed in here, and one question to Kanbo.
 

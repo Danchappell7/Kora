@@ -3,6 +3,10 @@
 The website's own code (`../src`, built with `VITE_NATIVE=1`), packed in a small shell (Capacitor 9). Every push to the branch `app-shell` builds it on
 GitHub's machines (`.github/workflows/app-check.yml`) and leaves pictures and reports on the `app-results-…` branches.
 
+The iPhone's app is the iPad's as well: one build, `TARGETED_DEVICE_FAMILY = "1,2"` in all three programs. An iPhone stays upright, an iPad turns and
+takes any size of window (`CapacitorView.swift`). `app-results-ipad` has its pictures, and in `pictures/store` the ones for the store: 13 inches, as Apple
+asks for, of the made-up team in `ci/pretend-store.mjs`.
+
 ## The version
 
 `version.xcconfig` is the one place, for both phones. For a release raise both numbers by hand; the second only ever goes up. A test build has its

@@ -80,9 +80,10 @@ describe("Apple's privacy files", () => {
 
 describe("the finished iPhone app", () => {
   const want = { version: "1.0", build: "31" };
-  const info = (id: string) => ({ CFBundleIdentifier: id, CFBundleShortVersionString: "1.0", CFBundleVersion: "31", DTPlatformName: "iphoneos", CFBundleSupportedPlatforms: ["iPhoneOS"], DTXcode: "2720", MinimumOSVersion: "18.0", UIDeviceFamily: [1] });
+  const info = (id: string) => ({ CFBundleIdentifier: id, CFBundleShortVersionString: "1.0", CFBundleVersion: "31", DTPlatformName: "iphoneos", CFBundleSupportedPlatforms: ["iPhoneOS"], DTXcode: "2720", MinimumOSVersion: "18.0", UIDeviceFamily: [1, 2] });
+  const icon = { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon" } };
   const good = (): any => ({
-    app: [{ at: "", files: [], privacy: privacy("App"), info: { ...plist(read(`${IOS}App/Info.plist`)), ...info("uk.co.kanbo.app"), CFBundleExecutable: "App", CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon" } } } },
+    app: [{ at: "", files: [], privacy: privacy("App"), info: { ...plist(read(`${IOS}App/Info.plist`)), ...info("uk.co.kanbo.app"), CFBundleExecutable: "App", CFBundleIcons: icon, "CFBundleIcons~ipad": icon } },
       { at: "PlugIns/Share.appex", files: [], privacy: privacy("Share"), info: info("uk.co.kanbo.app.share") }, { at: "PlugIns/Widgets.appex", files: [], privacy: privacy("Widgets"), info: info("uk.co.kanbo.app.widgets") }],
     code: [{ at: "App", arch: "arm64\n", platform: "IOS" }], others: [], pretend: [], plugins: ["FilesystemPlugin", "SharePlugin"], server: true,
   });
@@ -92,9 +93,43 @@ describe("the finished iPhone app", () => {
     ["another version in the widgets", (a) => { a.app[2].info.CFBundleVersion = "30"; }, /Widgets.*\(30\), not 1\.0 \(31\)/], ["no privacy file", (a) => { a.app[1].privacy = null; }, /Share.*PrivacyInfo/],
     ["no answer about encryption", (a) => { delete a.app[0].info.ITSAppUsesNonExemptEncryption; }, /encryption/], ["no icon", (a) => { a.icons = false; }, /icon/], ["a program missing", (a) => { a.app.pop(); }, /programs/],
     ["a value never filled in", (a) => { a.app[0].info.CFBundleName = "$(NAME)"; }, /never filled in/], ["pages made for the tests", (a) => { a.pretend = ["public/a.js"]; }, /test machine/], ["talking without https", (a) => { a.app[0].info.NSAppTransportSecurity = {}; }, /https/],
-    ["an iPad that only stands upright", (a) => { a.app[0].info.UIDeviceFamily = [1, 2]; }, /iPad/], ["an old Xcode", (a) => { a.app[0].info.DTXcode = "1640"; }, /Xcode/],
-    ["no reason for what a plug-in asks", (a) => { a.app[0].privacy.NSPrivacyAccessedAPITypes.pop(); }, /FilesystemPlugin asks for FileTimestamp/], ["the demo", (a) => { a.server = false; }, /nobody can sign in/], ["a library's broken privacy file", (a) => { a.others = [{ at: "x", privacy: { NSPrivacyTracking: true } }]; }, /^x: tracking/],
+    ["no reason for what a plug-in asks", (a) => { a.app[0].privacy.NSPrivacyAccessedAPITypes.pop(); }, /FilesystemPlugin asks for FileTimestamp/], ["the demo", (a) => { a.server = false; }, /nobody can sign in/],
+    ["an iPad that only stands upright", (a) => { a.app[0].info["UISupportedInterfaceOrientations~ipad"] = ["UIInterfaceOrientationPortrait"]; }, /four ways/], ["an iPhone that turns", (a) => { a.app[0].info.UISupportedInterfaceOrientations.push("UIInterfaceOrientationLandscapeLeft"); }, /upright/],
+    ["an app for the iPhone only", (a) => { a.app[0].info.UIDeviceFamily = [1]; }, /the app: .*iPad/], ["widgets an iPad hasn't got", (a) => { a.app[2].info.UIDeviceFamily = [1]; }, /Widgets.*iPad/], ["one that wants the whole screen", (a) => { a.app[0].info.UIRequiresFullScreen = false; }, /whole screen/], ["no icon for the iPad", (a) => { delete a.app[0].info["CFBundleIcons~ipad"]; }, /iPad icon/], ["an old Xcode", (a) => { a.app[0].info.DTXcode = "1640"; }, /Xcode/], ["a library's broken privacy file", (a) => { a.others = [{ at: "x", privacy: { NSPrivacyTracking: true } }]; }, /^x: tracking/],
   ])("finds %s", (_, harm, said) => { const a = good(); harm(a); const no = iosTrouble(a, want); expect(no).toHaveLength(1); expect(no[0]).toMatch(said); });
+});
+
+describe("the iPad", () => {
+  it("has all three programs, and the widget for its wide size", () => {
+    expect(project.match(/TARGETED_DEVICE_FAMILY = .*/g)).toEqual(Array(6).fill('TARGETED_DEVICE_FAMILY = "1,2";'));
+    expect(read(`${IOS}Widgets/Widgets.swift`)).toMatch(/supportedFamilies\(.*\.systemExtraLarge/);
+  });
+  // (Capacitor asks for the iPhone's list on both, so the code has to say it too)
+  it("turns, where an iPhone stays upright", () => expect(read(`${IOS}App/CapacitorView.swift`)).toMatch(/supportedInterfaceOrientations: UIInterfaceOrientationMask \{ pad \? \.all : super\.supportedInterfaceOrientations \}/));
+  it("gets the page for a touch screen, not a computer's", () => expect(JSON.parse(read("capacitor.config.json")).ios.preferredContentMode).toBe("mobile"));
+  it("keeps the panels at its side clear of the clock", () => {
+    const rule = /\n(html\[data-native\] :is\(\.ktd.*) \{ (.*) \}/.exec(readFileSync("src/styles/native.css", "utf8"))!;
+    for (const panel of [".ktd", ".kgx", ".kcg-ask-panel[data-loose]"]) expect(rule[1]).toContain(panel);
+    expect(rule[2]).toMatch(/padding-top: env\(safe-area-inset-top/);
+  });
+  // (its pictures come from a test by name, and a week of work from a switch: a name changed in one place only would leave them out)
+  it("has its tests and the store's pictures run by name", () => {
+    const run = read("ci/pictures-ipad.sh"), touch = read("ci/touch-ios/Touch/Touch.swift");
+    const names = [...run.matchAll(/^use (\w+)/gm)].map((m) => m[1]); expect(names).toEqual(["testIPad", "testIPadStore"]);
+    for (const n of names) expect(touch).toContain(`func ${n}()`);
+    expect(run).toMatch(/^use testIPadStore .* STORE=1$/m); expect(read("ci/pretend.mjs")).toContain("process.env.STORE");
+  });
+  it("lets a swipe go back from the same point as the page's arrow says", () => {
+    const at = (text: string) => /\b(0\.4), (\d+)\)/.exec(text)!.slice(1);
+    expect(at(read(`${IOS}App/CapacitorView.swift`))).toEqual(at(readFileSync("src/lib/edgeSwipe.ts", "utf8")));
+  });
+});
+
+it("every branch the phones' tests write to is one the website isn't built from", () => {
+  const flow = readFileSync(".github/workflows/app-check.yml", "utf8"), off = JSON.parse(readFileSync("vercel.json", "utf8")).git.deploymentEnabled;
+  const phones = [...flow.matchAll(/^ {6}PHONE: ([\w-]+)$/gm)].map((m) => m[1]).concat(/^ {8}phone: \[(.*)\]$/m.exec(flow)![1].split(", "));
+  expect(phones.sort()).toEqual(["android", "android-new", "android-release", "ios", "ios-release", "ipad"]);
+  for (const p of phones) expect([p, off[`app-results-${p}`]]).toEqual([p, false]);
 });
 
 describe("the finished Android app", () => {

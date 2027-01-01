@@ -14,7 +14,7 @@
    off this phone. Without a connection the key is remembered just long
    enough to tell the server later.
    ============================================================ */
-import { isNative, phone, platform, safe } from "./native";
+import { inHand, isIPad, isNative, phone, platform, safe } from "./native";
 import { offersAfterSignOut } from "./phoneOffers";
 import { supabase } from "./supabase";
 import type { PushAvailability } from "../data/types";
@@ -54,7 +54,7 @@ async function install(): Promise<string> {
 /** what people call it in "your phones" */
 function named(): string {
   const ua = navigator.userAgent;
-  if (platform() === "ios") return /iPad|Macintosh/.test(ua) ? "iPad" : "iPhone";
+  if (platform() === "ios") return isIPad() ? "iPad" : "iPhone";
   const model = /Android [^;)]*; ([^;)]+?)(?: Build\/|[;)])/.exec(ua)?.[1]?.trim();
   return model && model !== "K" ? model.slice(0, 60) : "Android phone";
 }
@@ -179,7 +179,7 @@ export const phonePush = {
     if (s?.allowed === "off") return { ok: false, reason: "denied", message: phonePush.denied() };
     if (s?.allowed === "ask") return { ok: false, reason: "dismissed", message: "Notifications weren't allowed. Switch this on again when you're ready." };
     // allowed, and yet nobody at Apple or Google gave this phone an address
-    if (s?.on && !(await mine(owner ?? ""))?.at) { await setPhone({ on: false }); return { ok: false, reason: "failed", message: "This phone couldn't be set up for notifications. Try again in a moment." }; }
+    if (s?.on && !(await mine(owner ?? ""))?.at) { await setPhone({ on: false }); return { ok: false, reason: "failed", message: `This ${inHand()} couldn't be set up for notifications. Try again in a moment.` }; }
     return s?.on ? { ok: true } : { ok: false, reason: "failed", message: NOT_NOW };
   },
   disable: async (): Promise<void> => { await setPhone({ on: false }); icon = null; await ask("Kanbo", "unread", { count: 0 }); },
@@ -188,8 +188,8 @@ export const phonePush = {
     const a = m && supabase ? await within(15_000, supabase.functions.invoke("notify", { body: { kind: "test", device: m.id } })) : null;
     return a && !a.error ? { ok: true, message: "Test notification sent." } : { ok: false, message: a?.error ? "The test couldn't be sent. Switch notifications off and on again, then try once more." : NOT_NOW };
   },
-  denied: () => "Notifications are off for Kanbo in this phone's settings. Allow them there, then come back.",
-  unsupported: () => "This phone can't show notifications from Kanbo.",
+  denied: () => `Notifications are off for Kanbo in this ${inHand()}'s settings. Allow them there, then come back.`,
+  unsupported: () => `This ${inHand()} can't show notifications from Kanbo.`,
   /** the phone's own page about Kanbo's notifications */
   openSettings: () => ask("Kanbo", "noticeSettings"),
   details: async (): Promise<boolean> => (owner ? (await mine(owner))?.details ?? true : true),

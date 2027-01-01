@@ -3,7 +3,7 @@
    waiting room (Supabase mode only)
    ============================================================ */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { isNative } from "../lib/native";
+import { inHand, isNative } from "../lib/native";
 import { Button, Icon, KanboLogo, AppBg } from "../components/primitives";
 import { Landing } from "../components/Landing";
 import { Agreement, PrivacyLink } from "../components/LegalLinks";
@@ -567,7 +567,7 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
       {!suspended && !hidden && (
         // the usual reason someone invited is stuck here: they came in with another address
         <p style={{ fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5, margin: "16px 0 0" }}>
-          Invited with a different email? {byLink ? `Open the link in your invitation ${isNative() ? "on this phone" : "in this browser"}, or sign` : "Sign"} out, then{" "}
+          Invited with a different email? {byLink ? `Open the link in your invitation ${isNative() ? `on this ${inHand()}` : "in this browser"}, or sign` : "Sign"} out, then{" "}
           {viaGoogle ? "continue with Google and choose that account" : "sign in with that address"}{byLink ? "." : " — each email is its own Kanbo account."}
         </p>
       )}

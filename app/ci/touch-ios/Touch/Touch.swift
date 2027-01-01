@@ -549,4 +549,94 @@ final class Touch: XCTestCase {
         fromIcon("Search", "23-icon"); sleep(3); say("the search from the icon  ->  \(see())"); photo("23-icon-search")
         fromIcon("Scan a card", "24-icon"); say("a card, from the icon: \(scanned("24-icon-card") ? "the form is filled in" : "NO")")
     }
+
+    // MARK: The iPad (pictures-ipad.sh). There's room for the sidebar, it turns, and another app can stand beside it.
+
+    /// A picture of the iPad, as big as its screen. The store takes them as they are, so the size is said as well.
+    func shot(_ name: String) {
+        let picture = XCUIScreen.main.screenshot(), dots = picture.image.size, by = picture.image.scale
+        do { try picture.pngRepresentation.write(to: URL(fileURLWithPath: out + "/" + name + ".png")) } catch { say("no picture \(name): \(error)") }
+        say("picture \(name), \(Int(dots.width * by)) x \(Int(dots.height * by))")
+    }
+    /// Pressed where it is, without bringing it up first: the sidebar's foot is close to the edge, and in reach.
+    func press(_ name: String, wait: UInt32 = 3) {
+        let it = thing("=" + name), other = opener(name)
+        guard it.waitForExistence(timeout: 10) || other.exists else { say("NOT THERE: \(name)  |  \(see())"); return }
+        (it.exists ? it : other).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(wait); say("press \(name)  ->  \(see())")
+    }
+    /// Signed in through the same window as on the iPhone, and past what a new person is asked.
+    func comeIn() {
+        open(); _ = thing("Continue with Google").waitForExistence(timeout: 60); sleep(1); say("opened  ->  \(see())")
+        press("Continue with Google", wait: 1)
+        let go = home.buttons["Continue"]; if go.waitForExistence(timeout: 15) { go.tap() } else { say("the iPad didn't ask") }
+        let pages = [app, XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")].map { $0.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Ada Park'")).firstMatch }
+        for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
+        sleep(1)
+        let welcome = thing("Skip for now")
+        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) { break } }
+        XCTAssertTrue(welcome.exists, "nobody is signed in")
+        for _ in 1...6 { guard let no = ["Skip for now", "Not now", "Later"].first(where: { thing("=" + $0).waitForExistence(timeout: 3) }) else { break }; press(no) }
+        say("signed in  ->  \(see())")
+    }
+    /// How Kanbo's window stands on the screen, and whether what's at the top of the page is clear of the clock and of the window's own buttons.
+    func stands(_ how: String) {
+        let w = app.frame, first = starter("Switch workspace"), menu = opener("Open menu"), top = first.exists ? first.frame : menu.exists ? menu.frame : .zero
+        say("\(how): the window is \(Int(w.width)) x \(Int(w.height)) at \(Int(w.minX)),\(Int(w.minY)), \(first.exists ? "with the sidebar" : menu.exists ? "with the menu's button" : "WITH NEITHER SIDEBAR NOR MENU"), the page begins \(Int(top.minY - w.minY)) below its top")
+    }
+    func turn(_ to: UIDeviceOrientation) { XCUIDevice.shared.orientation = to; sleep(3) }
+
+    func testIPad() {
+        continueAfterFailure = true
+        log = "/ipad.txt"; turn(.portrait); comeIn()
+        stands("upright"); shot("ipad-1-today")
+        XCTAssertTrue(starter("Switch workspace").exists, "no sidebar on an iPad that stands upright")
+        press("My tasks"); press("New task")
+        let words = thing("=Task title")
+        if words.waitForExistence(timeout: 8) { words.tap(); sleep(1); words.typeText("Order the new sign"); sleep(1); shot("ipad-2-typed"); app.typeText("\n"); sleep(3) } else { say("NO WINDOW FOR A NEW TASK  ->  \(see())") }
+        say("added: \(says("Order the new sign"))"); shot("ipad-3-added")
+        XCTAssertTrue(says("Order the new sign"), "the task isn't there")
+        press("Order the new sign"); shot("ipad-4-task")
+
+        // half a comment, and it's turned: the task is still open, with the words in it
+        let comment = opener("Add a comment")
+        if comment.waitForExistence(timeout: 5) { comment.tap(); sleep(1); comment.typeText("The large one") }
+        turn(.landscapeLeft); stands("lying down"); shot("ipad-5-turned")
+        say("turned, the comment says \"\(comment.exists ? comment.value as? String ?? "" : "NO COMMENT FIELD")\"")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height, "it doesn't turn")
+
+        // the iPad's own window for sharing hangs in the middle of the page. Without a place to hang from, it would close the app
+        press("Share link", wait: 4); let sheet = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy' OR identifier == 'ActivityListView'")).firstMatch
+        let came = sheet.waitForExistence(timeout: 10); say(came ? "the window for sharing is open" : "NO WINDOW FOR SHARING  ->  \(labels(app, 300))"); shot("ipad-6-share")
+        XCTAssertEqual(app.state, .runningForeground, "sharing closed the app")
+        let outside = app.otherElements["PopoverDismissRegion"].firstMatch, close = app.buttons["Close"].firstMatch
+        if outside.exists { outside.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap() } else if close.exists, close.isHittable { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap() }
+        sleep(2); say("the window for sharing is \(sheet.exists ? "STILL THERE" : "closed")  ->  \(see())")
+        press("Close task"); stands("the task closed"); shot("ipad-7-lying")
+
+        // another app beside it: Kanbo takes the left half with the keys for that (Globe, Control and the left arrow), if this iPad has windows
+        let whole = app.frame.width
+        app.typeKey(.leftArrow, modifierFlags: [.function, .control]); sleep(4)
+        if app.frame.width < whole * 0.9 { stands("half the screen"); shot("ipad-8-half"); press("My tasks"); shot("ipad-8-half-tasks") } else { say("it couldn't be made half as wide (windows are off on this iPad)"); shot("ipad-8-not-half") }
+
+        turn(.portrait); app.activate(); sleep(3); stands("upright again"); shot("ipad-9-upright")
+        press("Settings", wait: 4); shot("ipad-10-settings")
+    }
+
+    /// The pictures for the App Store, upright and as they come: pretend.mjs with STORE=1 has a team and a week in it.
+    func testIPadStore() {
+        continueAfterFailure = true
+        log = "/ipad-store.txt"; turn(.portrait); comeIn()
+        press("Dismiss “Get set up”"); press("Today", wait: 4); shot("store-1-today")
+        press("New task"); let words = thing("=Task title")
+        if words.waitForExistence(timeout: 8) { words.tap(); sleep(1); words.typeText("Call Sam about the venue Friday 3pm"); sleep(2) }
+        shot("store-2-add"); press("Cancel")
+        // (beside each project in the sidebar stand its star and its bin, with its name in theirs)
+        let project = app.webViews.firstMatch.buttons.matching(NSPredicate(format: "label CONTAINS 'Spring launch' AND NOT (label MATCHES '(Pin|Unpin|Archive|Delete) .*')")).firstMatch
+        if project.waitForExistence(timeout: 8) { project.tap(); sleep(3) } else { say("NO PROJECT IN THE SIDEBAR") }
+        tap("Board", wait: 3); shot("store-3-board")
+        press("Calendar", wait: 4); shot("store-4-calendar")
+        tap("Team"); tap("Workload", wait: 3); shot("store-5-workload")
+        press("CRM", wait: 6); press("Deals", wait: 5); shot("store-6-deals")
+        press("Back to Kanbo", wait: 4); press("Switch to dark theme"); press("Today", wait: 4); shot("store-7-dark")
+    }
 }

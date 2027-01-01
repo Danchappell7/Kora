@@ -3,7 +3,7 @@
    says where it is. An iPhone lets no app offer any of it. */
 import { useEffect, useState } from "react";
 import { Button, Icon, Pill, Toggle } from "../primitives";
-import { phone, platform, setVibrates, vibrates } from "../../lib/native";
+import { inHand, isIPad, phone, platform, setVibrates, vibrates } from "../../lib/native";
 import { SetGroup, SetIntro, SetRow } from "./settingsBits";
 
 export function OnThisPhone() {
@@ -28,8 +28,8 @@ export function OnThisPhone() {
       <SetGroup title="Add a task from anywhere">
         {iphone ? (
           <>
-            <SetRow icon={icon("message")} label="Siri" desc="Say “Add a task in Kanbo”, on a locked phone too. Or ask “What’s on today in Kanbo?”" />
-            <SetRow icon={icon("sliders")} label="Control Center, Lock Screen, Action button" desc="Where you choose their controls, look for Kanbo and pick “Add a Task”." />
+            <SetRow icon={icon("message")} label="Siri" desc={`Say “Add a task in Kanbo”, on a locked ${inHand()} too. Or ask “What’s on today in Kanbo?”`} />
+            <SetRow icon={icon("sliders")} label={`Control Center, Lock Screen${isIPad() ? "" : ", Action button"}`} desc="Where you choose their controls, look for Kanbo and pick “Add a Task”." />
           </>
         ) : (
           <>

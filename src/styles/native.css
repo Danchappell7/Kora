@@ -8,6 +8,10 @@
 html[data-native] body { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); }
 html[data-native] .kcs { height: 100%; }
 
+/* an iPad's page has room for a panel at its side, as high as the screen: it starts below the clock too, and ends above the bar */
+html[data-native] :is(.ktd, .kgx):not([data-mobile="true"]), html[data-native] .kcg-ask-panel[data-loose]:not([data-phone]) { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+html[data-native] .ktd:not([data-mobile="true"]).kp[data-project]::before { top: env(safe-area-inset-top, 0px); }
+
 /* a panel as big as the phone needs no line round it to say that it's the one you're in */
 html[data-native] [role="dialog"]:focus { outline: none; }
 
