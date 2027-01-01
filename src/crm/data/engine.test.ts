@@ -1595,6 +1595,45 @@ describe("while it's open", () => {
     expect(await t.engine.refresh()).toBe(true); expect(t.engine.rows(k).rows.length).toBeGreaterThan(0);
   });
 
+  /** the next answer to this is as things are when it's asked, and comes when it's let go */
+  const held = <K extends "boot" | "records" | "changes">(what: K) => {
+    const real = t.backend[what].bind(t.backend) as (...a: unknown[]) => Promise<unknown>, go: (() => void)[] = [];
+    const spy = vi.spyOn(t.backend, what).mockImplementation((async (...a: unknown[]) => { const v = structuredClone(await real(...(what === "records" ? [a[0]] : a))); await new Promise<void>((r) => { go.push(r); }); return v; }) as never);
+    return { go: async (from = 0) => { go.splice(from).forEach((f) => f()); await settle(); }, over: () => spy.mockRestore() };
+  };
+  it("a star put on or taken off, and notices read, while the model is being read: as they are here, not as it was before", async () => {
+    const [a, b] = t.boot.lists.map((l) => l.id), on = (id: string) => t.engine.crm().favorites.some((f) => f.kind === "list" && f.refId === id);
+    if (!on(a!)) await t.act.toggleFavorite("list", a!); if (on(b!)) await t.act.toggleFavorite("list", b!);
+    const model = held("boot"), going = t.engine.reloadModel(); await settle();
+    const saving = t.backend.hold("saveFavorite"), star = t.act.toggleFavorite("list", b!); await t.act.toggleFavorite("list", a!); await t.engine.crm().backend.markNoticesRead("all");
+    await model.go(); await going; expect([on(a), on(b), t.engine.crm().unread]).toEqual([false, true, 0]);
+    saving.release(); await star; expect([on(a), on(b)]).toEqual([false, true]);
+    model.over(); await t.engine.reloadModel(); expect([on(a), on(b), t.engine.crm().favorites.filter((f) => f.refId === b).length]).toEqual([false, true, 1]);
+    // (and what the next one says counts: it was asked for after)
+    await t.backend.deleteFavorite(t.engine.crm().favorites.find((f) => f.refId === b)!.id); await t.engine.reloadModel(); expect(on(b)).toBe(false);
+  });
+  it("a stage that was changed while its history is being read has that move in it", async () => {
+    const d = t.attr("deals", "stage"); await t.load(t.key("deals")); const r = t.engine.rows(t.key("deals")).rows.find((x) => x.record.values[d.id])!, to = d.config.options!.find((o) => o.id !== r.record.values[d.id])!.id;
+    const past = held("changes"); t.engine.evalCtx().stageSince!(r, d.id); await settle();
+    await t.act.setValue(r, d.id, to); await past.go(); await past.go();
+    const now = t.engine.rows(t.key("deals")).rows.find((x) => x.record.id === r.record.id)!, since = t.engine.evalCtx().stageSince!(now, d.id);
+    expect(since).toBeTruthy(); await new Promise((x) => setTimeout(x, 15)); expect(t.engine.evalCtx().stageSince!(now, d.id)).toBe(since);
+  });
+  it("a record deleted while its table is being read stays away, also when another table begins to be read meanwhile", async () => {
+    const k = t.key("companies"); await t.load(k); await t.load(t.key("people")); const c = t.rec("Castleford Homes"), rows = held("records"); (t.engine as never as { unsubscribe(): void }).unsubscribe(); // (word of it from the live connection is late)
+    const off = t.engine.onRows(k, () => {}); t.engine.resync(); await settle();
+    await t.engine.crm().backend.deleteRecords([c.id]); expect(t.row(k, c.id)).toBeUndefined();
+    t.engine.resync(); await rows.go(1); await settle(); await rows.go(1);            // (the people are read, and read again from after it went)
+    await rows.go(); expect(t.row(k, c.id)).toBeUndefined();
+    await rows.go(); expect(t.row(k, c.id)).toBeUndefined(); off();
+  });
+  it("an answer that can't be made sense of ends the reading too: whoever pulled the page down isn't left waiting", async () => {
+    t.engine.nextTaskOf(t.rec("Castleford Homes").id); await settle();
+    vi.spyOn(t.backend, "tasks").mockResolvedValue(null as never); expect(await t.engine.refresh()).toBe("partly"); vi.mocked(t.backend.tasks).mockRestore();
+    const c = t.rec("Castleford Homes").id, off = t.engine.onEntriesOf(c, () => {}); t.engine.wantEntriesOf(c); await settle();
+    vi.spyOn(t.backend, "entriesOfRecord").mockResolvedValue(null as never); expect(await t.engine.refresh()).toBe("partly"); off();
+  });
+
   it("an older answer about tasks doesn't cover a newer one", async () => {
     await t.load(t.key("companies"));
     const c = t.rec("Castleford Homes"), real = t.backend.tasks, waits: (() => void)[] = [];

@@ -94,6 +94,16 @@ describe("local data belongs to one account at a time", () => {
     expect(t.claimLocalData("user-b")).toBe(false);
   });
 
+  it("what waits comes back whole after a session that ran out, a cleared field, who's to be told and a checklist with it; and only for them", async () => {
+    let t = await freshTab(); t.claimLocalData("user-a"); const q = t.offlineQueue; q.setUser("user-a");
+    q.enqueueUpdate("t1", { assigneeId: "user-c", dueDate: undefined }, "user-a", { moves: { tags: { put: { Press: true }, off: [] } } }); q.tellLater("t1", { who: ["user-c"], title: "Row 1" });
+    q.enqueueItem("t2", { id: "i1", title: "Ring the printer", done: false, position: 0 }, "user-a");
+    const but = (ops: readonly object[]) => ops.map((m) => ({ ...m, id: 0, ts: 0 })), was = but(q.all()); t.parkLocalData("user-a");
+    t = await freshTab(); t.claimLocalData("user-b"); t.offlineQueue.setUser("user-b"); expect(t.offlineQueue.all()).toEqual([]);
+    t = await freshTab(); t.claimLocalData("user-a"); t.offlineQueue.setUser("user-a"); const now = but(t.offlineQueue.all());
+    expect(now).toEqual(was); expect("dueDate" in (now[0] as unknown as { patch: object }).patch).toBe(true);
+  });
+
   it("the phone app, out of sight as the session ends: a sign-out takes all of its copy, a session that ran out only the invitation", async () => {
     const t = await freshTab(), copy = JSON.stringify({ at: Date.now(), path: "/inbox", kept: { "kanbo-claim": "{}", "kanbo-draft:user-a:t1": "They open in" } });
     t.claimLocalData("user-a");

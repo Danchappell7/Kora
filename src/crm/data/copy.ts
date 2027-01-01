@@ -212,7 +212,7 @@ export function withCopy(raw: CrmBackend, who: string, shelf: Shelf, still: () =
 
   const rowsOf = <T extends Line>(key: string, home: (r: T) => string, read: (onPage: (rows: T[]) => void) => Promise<T[]>, onPage?: (rows: T[]) => void): Promise<T[]> => {
     const k = TABLE + key, came = new Map<Id, T>();
-    return answered<T[]>(k, (q) => ask(k, async (sign) => { const rows = await read((page) => { sign(); for (const r of page) came.set(r.id, r); onPage?.(page); }); copy.keepTable(key, rows); return rows; }, q),
+    return answered<T[]>(k, (q) => ask(k, async (sign) => { const asked = copy.now(), rows = await read((page) => { sign(); for (const r of page) came.set(r.id, r); onPage?.(page); }); copy.keepTable(key, rows, asked); return rows; }, q),
       // (some of its pages may have come before the rest got lost: those are newer)
       async () => { const c = await copy.table<T>(key, home); return c && { at: c.at, v: came.size ? [...new Map([...c.v, ...came.values()].map((r) => [r.id, r])).values()] : c.v }; });
   };

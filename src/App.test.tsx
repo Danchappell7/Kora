@@ -513,7 +513,7 @@ describe("App (demo mode)", () => {
     expect(parent.sectionId).toBe(sec.id); // the insert waited for the section's real id
     expect(tag).toHaveBeenCalledWith("Fresh tag", expect.any(String), expect.anything(), "ws-foundrise");
     const made = await tag.mock.results[0].value;
-    await waitFor(() => expect(update).toHaveBeenCalledWith(child.id, { tags: [made.id] }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(child.id, { tags: [made.id] }, expect.objectContaining({ was: { tags: [] } })));
   });
 
   it("a completion date read from the imported file is kept", async () => {
@@ -532,7 +532,7 @@ describe("App (demo mode)", () => {
     const panel = await openTask(DECK);
     fireEvent.click(within(panel).getByRole("button", { name: /^Follow/ }));
     await waitFor(() => expect(follow).toHaveBeenCalledWith("t-1", true));
-    await waitFor(() => expect(update).toHaveBeenCalledWith("t-1", { followers: expect.arrayContaining(["m-self"]) }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith("t-1", { followers: expect.arrayContaining(["m-self"]) }, expect.objectContaining({ was: expect.anything() })));
   });
 
   it("Settings can follow the device's theme", async () => {

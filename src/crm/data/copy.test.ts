@@ -275,6 +275,15 @@ describe("what isn't true any more goes", () => {
     const next = start().crm; await next.boot(WS);
     expect(names(await next.records(one.objectId))).toContain("Castleford Group");
   });
+  it("deleted, or made, while the table it's in is being read: the copy has it as it is now, not as the answer began", async () => {
+    const { boot, one } = await visit(), { crm, stop } = start(), id = companies(boot), real = kanbo.demo.records.bind(kanbo.demo); let go = () => {}; await crm.boot(WS);
+    vi.spyOn(kanbo.demo, "records").mockImplementation(async (o) => { const rows = structuredClone(await real(o)); await new Promise<void>((r) => { go = r; }); return rows; });
+    const reading = crm.records(id); reading.catch(() => {}); await later(50);
+    await crm.deleteRecords([one.id]); const { saved: [made] } = await crm.saveRecords(id, [{ values: { [boot.attributes.find((a) => a.objectId === id && a.slug === "name")!.id]: "Gantry Works" } }]);
+    await later(50); go(); await later(SAVE_MS + 2000); stop(); vi.mocked(kanbo.demo.records).mockRestore();
+    line(false); const kept = (await (async () => { const b = start(); await b.crm.boot(WS); return b.crm.records(id); })()).map((r) => r.id);
+    expect([kept.includes(one.id), kept.includes(made!.id)]).toEqual([false, true]);
+  });
   it("no longer theirs to open: nothing of it stays, and an open page hears it", async () => {
     await visit();
     kanbo.line = "silent";

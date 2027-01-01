@@ -1608,7 +1608,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
         const a = await store.uploadAttachment(forTask, f, currentUserId);
         // the panel may have moved on to another task while this uploaded
         if (alive.current && a.taskId === forTask) setFiles((xs) => xs.some((x) => x.id === a.id) ? xs : [...xs, a]);
-      } catch (e) { reportError(e, { op: "uploadAttachment" }); window.alert("Couldn't upload " + f.name); }
+      } catch (e) { reportError(e, { op: "uploadAttachment" }); window.alert((e as { plain?: true }).plain ? (e as Error).message : "Couldn't upload " + f.name); }
     }
     if (!alive.current) return;
     setUploading(false);

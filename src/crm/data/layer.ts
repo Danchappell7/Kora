@@ -43,13 +43,15 @@ export class Layer<T extends LayerRow> {
   private patches = new Map<Id, Patch<T>[]>();
   private hidden = new Map<Id, Set<number>>();
   /** deleted for good: a page or an update already on its way mustn't bring it back */
-  private gone = new Set<Id>();
+  private gone = new Map<Id, number>();
 
   constructor(
     /** what's shown for an id changed (either side undefined: it came or went) */
     private onShown: (id: Id, before: T | undefined, after: T | undefined) => void,
     /** a newer version arrived from the server */
     private onBase: (before: T | undefined, after: T) => void = () => {},
+    /** what says which came first, a delete or a reading */
+    private tick: () => number = () => 0,
   ) {}
 
   get(id: Id): T | undefined { return this.shown.get(id); }
@@ -70,13 +72,14 @@ export class Layer<T extends LayerRow> {
 
   /** It's gone from the server. */
   drop(id: Id, forGood = true): void {
-    if (forGood) this.gone.add(id);
+    if (forGood) this.gone.set(id, this.tick());
     this.base.delete(id); this.hidden.delete(id);
     this.refresh(id);
   }
 
-  /** Forget tombstones: after time away, what the server lists is the truth again. */
-  forgive(): void { this.gone.clear(); }
+  /** Forget tombstones: after time away, what the server lists is the truth again. Those put up before `until`: what went later may still be in an
+   *  answer that was asked for before it went. */
+  forgive(until = Infinity): void { for (const [id, at] of this.gone) if (at < until) this.gone.delete(id); }
 
   patch(id: Id, op: number, fn: (row: T) => T): void {
     const list = this.patches.get(id);

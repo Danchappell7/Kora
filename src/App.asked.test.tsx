@@ -106,6 +106,21 @@ describe("a change whose save hasn't been answered", () => {
       await save.no(); expect(ticked(mine.title)).toBe("false"); await readAgain(100); expect([ticked(mine.title), ticked(theirs.title)]).toEqual(["false", "false"]);
     } finally { save.over(); }
   }, 20_000);
+  it("somebody else's tick that a saved one of yours hides: the list is asked for once more when its time is up", async () => {
+    const mine = was.subtasks.find((x) => !x.done)!; await start();
+    vi.useRealTimers(); vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: Date.now() }); const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    fireEvent.click(box(mine.title)); await wait(1_000); await act(async () => { changed(); }); await wait(100);    // (the list says it isn't ticked)
+    const n = asked(); expect(ticked(mine.title)).toBe("true"); await wait(6_000); expect(asked()).toBe(n);
+    await wait(2_500); expect([asked(), ticked(mine.title)]).toEqual([n + 1, "false"]); await wait(60_000); expect(asked()).toBe(n + 1);
+  }, 20_000);
+  it("labels: what others have added in the list that comes stays beside what was added here", async () => {
+    await start(); const save = late("updateTask"), gone = full.tags[was.tags[0]].label, on = (label: string) => screen.getByRole("button", { name: label, pressed: true });
+    try {
+      how = async () => ({ ...full, tags: { ...full.tags, "t-new": { label: "From Ben", color: "red" } }, tasks: full.tasks.map((t) => (t.id === was.id ? { ...t, tags: [...t.tags, "t-new"] } : t)) });
+      fireEvent.click(within(screen.getByRole("dialog", { name: new RegExp(was.title) })).getByRole("button", { name: /^Tags/ })); fireEvent.click(await screen.findByRole("button", { name: gone, pressed: true }));
+      await readAgain(1_000); expect(on("From Ben")).toBeInTheDocument(); expect(screen.getByRole("button", { name: gone, pressed: false })).toBeInTheDocument();
+    } finally { save.over(); }
+  }, 20_000);
 });
 
 it("pulled down while the list is being read, and something has changed since: it waits for it, and doesn't say that Kanbo can't be reached", async () => {
