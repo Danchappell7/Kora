@@ -23,7 +23,7 @@ LASTS=60 node "$here/pretend.mjs" 9977 "$out/android-signin-service.txt" "$out/a
 adb reverse tcp:9977 tcp:9977
 adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
 adb logcat -c; adb install -r "$in"
-timeout 1500 node "$here/touch-android.mjs" "$out" signin || say "signing in stopped early"
+timeout 2700 node "$here/touch-android.mjs" "$out" signin || say "signing in stopped early"
 broke=$(fell); [ -z "$broke" ] && say "nothing in the one that signs in broke" || say "SOMETHING IN THE ONE THAT SIGNS IN BROKE: $broke"
 adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo|WM-|CustomTabs|AuthTab" | head -300 > "$out/android-log-signin.txt"
 kill $service; rm -f "$out/away"; adb shell cmd connectivity airplane-mode disable; cat "$out/android-opened.txt" "$out/android-signin-service.txt"

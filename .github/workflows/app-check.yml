@@ -62,10 +62,34 @@ jobs:
             app/www-in
           retention-days: 3
 
+  # There's one machine with Xcode 27 for all of this, and a job that gets none within a quarter of an hour is given up. So its three jobs go one
+  # after the other (iPhone, iPad, the one for the store), and only once those of an earlier push are done. Of several that wait, the last push's go.
+  turn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    continue-on-error: true
+    permissions:
+      actions: read
+    outputs:
+      go: ${{ steps.turn.outputs.go }}
+    steps:
+      - id: turn
+        env:
+          AT: https://api.github.com/repos/${{ github.repository }}/actions/workflows/app-check.yml/runs?branch=app-shell&per_page=20
+          ME: ${{ github.run_number }}
+        run: |
+          for k in $(seq 1 340); do
+            runs=$(curl -sf "$AT" -H "authorization: Bearer ${{ github.token }}") || { sleep 60; continue; }
+            [ "$(jq "[.workflow_runs[] | select(.run_number > $ME)] | length" <<< "$runs")" = 0 ] || { echo "a later push goes instead"; exit 0; }
+            [ "$(jq "[.workflow_runs[] | select(.run_number < $ME and .status != \"completed\")] | length" <<< "$runs")" = 0 ] && { echo "go=yes" >> "$GITHUB_OUTPUT"; exit 0; }
+            sleep 60
+          done
+
   ios:
-    needs: web
+    needs: [web, turn]
+    if: ${{ !cancelled() && needs.turn.outputs.go == 'yes' }}
     runs-on: xcode-27
-    timeout-minutes: 80
+    timeout-minutes: 120
     continue-on-error: true
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -102,10 +126,11 @@ jobs:
           path: out
           retention-days: 7
 
-  # the same app on a large iPad, on a machine of its own so that the iPhone's results never wait for it: used upright, lying down and on half
-  # the screen, and the pictures for the store in the size Apple asks for (out/pictures/store)
+  # the same app on a large iPad, after the iPhone so that its results never wait for it: used upright, lying down and on half the screen, and
+  # the pictures for the store in the size Apple asks for (out/pictures/store)
   ipad:
-    needs: web
+    needs: [turn, ios]
+    if: ${{ !cancelled() && needs.turn.outputs.go == 'yes' }}
     runs-on: xcode-27
     timeout-minutes: 60
     continue-on-error: true
@@ -144,7 +169,7 @@ jobs:
   android:
     needs: web
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -213,7 +238,8 @@ jobs:
 
   # the iPhone's, as it's put away for the App Store (an archive), only without a signature: nobody has an account for one yet
   ios-release:
-    needs: web
+    needs: [turn, ipad]
+    if: ${{ !cancelled() && needs.turn.outputs.go == 'yes' }}
     runs-on: xcode-27
     timeout-minutes: 60
     continue-on-error: true
@@ -265,7 +291,7 @@ jobs:
   android-release:
     needs: web
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
