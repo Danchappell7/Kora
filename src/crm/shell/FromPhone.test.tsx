@@ -102,6 +102,11 @@ describe("scanning a card", () => {
     for (let i = 1; i <= 3; i++) { expect(await dialog("Kanbo couldn't read that card")).toHaveTextContent("Try again in better light, or type the details."); expect(ofCards()).toHaveLength(i); if (i < 3) { fireEvent.click(button("Try again")); await waitFor(() => expect(ofCards()).toHaveLength(i + 1)); } }
     fireEvent.click(button("Type them")); expect(await dialog("New person")).not.toHaveTextContent("Read from the card");
   });
+  it("a phone that hasn't been given its reader yet: that, and not the light; once more, or by hand", async () => {
+    scans = [no("not_ready"), no("not_ready")]; show(); act(askToScan);
+    for (let i = 1; i <= 2; i++) { const asks = await dialog("Your phone can't read cards yet"); expect(asks).toHaveTextContent("Check your connection and try again in a few minutes, or type the details."); expect(asks).not.toHaveTextContent("light"); expect(ofCards()).toHaveLength(i); if (i < 2) { fireEvent.click(button("Try again")); await waitFor(() => expect(ofCards()).toHaveLength(2)); } }
+    fireEvent.click(button("Type them")); expect(await dialog("New person")).not.toHaveTextContent("Read from the card");
+  });
   it("while the phone reads it, it says so, and they can go back; what comes of it then opens nothing", async () => {
     let read!: (v: unknown) => void; scans = [() => new Promise((done) => { read = done; })]; show(); act(askToScan);
     await waitFor(() => expect(ofCards()).toEqual(["scan"])); await new Promise((r) => setTimeout(r, 500)); expect(screen.queryByRole("dialog")).toBeNull();   // (the scanner is open)

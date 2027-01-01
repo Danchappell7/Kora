@@ -37,5 +37,5 @@ adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run'
 adb logcat -c
 adb install -r "$in"
 timeout 3060 node "$here/touch-android.mjs" "$out" signin || echo "signing in stopped early"
-adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo|CustomTabs|AuthTab" | head -300 > "$out/android-log-signin.txt"
+adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo|CustomTabs|AuthTab" | head -4000 > "$out/android-log-signin.txt"
 kill $service; rm -f "$out/away"; adb shell cmd connectivity airplane-mode disable; cat "$out/android-signin-service.txt"

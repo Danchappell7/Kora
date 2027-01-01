@@ -18,7 +18,8 @@ describe("the scanner", () => {
     inApp("ios", () => ({ lines: [line], width: 10, height: 10 })); expect(await scanCard()).toEqual([line]);
     inApp("ios", () => ({})); expect(await scanCard()).toBeNull();
     inApp("android", () => ({ lines: [] })); expect(await scanCard()).toBe("not_readable");
-    for (const [said, is] of [["no_camera", "no_camera"], ["not_readable", "not_readable"], ["\"KanboCards\" plugin is not implemented on ios", "not_readable"]]) { inApp("ios", () => { throw new Error(said); }); expect(await scanCard()).toBe(is); }
+    inApp("android", () => ({ lines: [], why: "not_ready" })); expect(await scanCard()).toBe("not_ready");
+    for (const [said, is] of [["no_camera", "no_camera"], ["not_readable", "not_readable"], ["not_ready", "not_ready"], ["\"KanboCards\" plugin is not implemented on ios", "not_readable"]]) { inApp("ios", () => { throw new Error(said); }); expect(await scanCard()).toBe(is); }
   });
 });
 describe("a card that was scanned while the phone had shut Kanbo", () => {

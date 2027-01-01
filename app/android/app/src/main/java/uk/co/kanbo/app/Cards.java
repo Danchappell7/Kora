@@ -42,6 +42,9 @@ import java.util.function.Consumer;
 @CapacitorPlugin(name = "KanboCards")
 public class Cards extends Plugin {
 
+    /** Why there are no words. The page's side has the same two (src/lib/cards.ts). */
+    private static final String NOT_READABLE = "not_readable", NOT_READY = "not_ready";
+
     /** On a test phone, in place of the scanner (src/debug, TryCard.java). */
     static Consumer<Cards> instead;
 
@@ -81,7 +84,8 @@ public class Cards extends Plugin {
 
     /**
      * Answers { lines: [{ text, x, y, w, h }], width, height }, from the top left, or {} when the person closed it. "not_readable": there was
-     * nothing to read, or nothing on this phone that could. (Google's scanner asks for the camera itself, so Kanbo needs no permission for it.)
+     * nothing to read. "not_ready": Google hasn't brought this phone its reader yet, which it does by itself once Kanbo is installed.
+     * (Google's scanner asks for the camera itself, so Kanbo needs no permission for it.)
      */
     @PluginMethod
     public void scan(PluginCall call) {
@@ -162,7 +166,7 @@ public class Cards extends Plugin {
             InputImage image = InputImage.fromFilePath(getContext(), picture);
             read(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS), image, 20, one);
         } catch (IOException | RuntimeException unreadable) {
-            done(one, null);
+            done(one, null, NOT_READABLE);
         } finally {
             // (the scanner leaves its picture among Kanbo's own files; one from their photos is theirs)
             if ("file".equals(picture.getScheme()) && picture.getPath() != null) new File(picture.getPath()).delete();
@@ -180,8 +184,8 @@ public class Cards extends Plugin {
                     if (at != null) lines.put(new JSObject().put("text", line.getText()).put("x", at.left).put("y", at.top).put("w", at.width()).put("h", at.height()));
                 }
                 boolean turned = image.getRotationDegrees() % 180 != 0;
-                if (lines.length() == 0) done(one, null);
-                else done(one, new JSObject().put("lines", lines).put("width", turned ? image.getHeight() : image.getWidth()).put("height", turned ? image.getWidth() : image.getHeight()));
+                if (lines.length() == 0) done(one, null, NOT_READABLE);
+                else done(one, new JSObject().put("lines", lines).put("width", turned ? image.getHeight() : image.getWidth()).put("height", turned ? image.getWidth() : image.getHeight()), null);
             })
             .addOnFailureListener((why) -> {
                 // the first card on a phone that has never read one: Google is still bringing the reader, which takes some seconds
@@ -189,22 +193,22 @@ public class Cards extends Plugin {
                 if (coming && tries > 0) new Handler(Looper.getMainLooper()).postDelayed(() -> read(reader, image, tries - 1, one), 1500);
                 else {
                     reader.close();
-                    done(one, null);
+                    done(one, null, coming ? NOT_READY : NOT_READABLE);
                 }
             });
     }
 
-    /** What's in it. Null: nothing that could be read. */
-    private void done(Reading one, JSObject found) {
+    /** What's in it. Null: nothing that could be read, and `why`. */
+    private void done(Reading one, JSObject found, String why) {
         PluginCall call = one.call;
         if (call == null) {
-            // (no lines means "couldn't be read", which the page has to hear when it comes)
-            one.found = found != null ? found : new JSObject().put("lines", new JSArray());
+            // (no lines means "couldn't be read", which the page has to hear when it comes, and why)
+            one.found = found != null ? found : new JSObject().put("lines", new JSArray()).put("why", why);
             return;
         }
         if (latest == one) latest = null;
         if (found != null) call.resolve(found);
-        else call.reject("not_readable");
+        else call.reject(why);
     }
 
     void answer(JSObject found) {
@@ -216,7 +220,7 @@ public class Cards extends Plugin {
     private void fail() {
         PluginCall call = waiting;
         waiting = null;
-        if (call != null) call.reject("not_readable");
+        if (call != null) call.reject(NOT_READABLE);
     }
 
     /** The phone's settings, at Kanbo's page. */
