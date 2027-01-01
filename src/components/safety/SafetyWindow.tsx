@@ -117,7 +117,7 @@ function Block({ open, n, id, name }: { open: boolean; n: number; id: string; na
   return (
     <Sheet open={open} onClose={endAsk} label={`Block ${name}`} title={`Block ${name}?`} width={440}
       footer={<><Button variant="ghost" onClick={endAsk}>Cancel</Button><Button variant="danger" loading={busy} onClick={go}>Block {first}</Button></>}>
-      <p className="ksafe-p">From now on their comments, mentions and kudos don't reach you: not in your Inbox, by email or on your {inHand()}. Where you work on the same thing, their comments are folded away.</p>
+      <p className="ksafe-p">{`From now on their comments, mentions and kudos don't reach you: not in your Inbox, by email or on your ${inHand()}. Where you work on the same thing, their comments are folded away.`}</p>
       <p className="ksafe-p">Tasks they assign to you and approvals they ask you for still arrive, as that's work you share.</p>
       <p className="ksafe-p">{first === "them" ? "They aren't" : `${first} isn't`} told. You can undo this in Settings, under Account.</p>
       {error && <p className="ksafe-err" role="alert">{error}</p>}
