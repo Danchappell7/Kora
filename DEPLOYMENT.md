@@ -2086,7 +2086,7 @@ already? Then this does no harm: what's there already stays as it is.
    cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh
    ```
 
-   It counts them, one line each, and ends with **All 13 are in.** If it stops before
+   It counts them, one line each, and ends with **All 14 are in.** If it stops before
    that, it says why: run the same line again.
 4. **Look at it.** Reload <https://www.kanbo.co.uk>. Under somebody else's comment it
    now says **Report**, and **Settings › Account › Delete account** has a tick box.

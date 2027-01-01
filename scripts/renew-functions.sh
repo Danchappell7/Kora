@@ -8,7 +8,7 @@
 # and is gone when this ends. Running it twice does no harm: what's in already is put in again.
 cd "$(dirname "$0")/.." || exit 1
 REF=htnchiljplrnjkwimgla
-WAITING="notify daily-reminders delete-account device calendar mail profile-photo invite-member api mcp slack-app notion crm"
+WAITING="notify daily-reminders delete-account device calendar mail profile-photo invite-member api mcp slack-app notion crm ai-assist"
 names=${*:-$WAITING}; total=$(echo $names | wc -w | tr -d ' ')
 
 command -v supabase > /dev/null || { echo "The Supabase program isn't on this computer. Nothing has changed."; exit 1; }
