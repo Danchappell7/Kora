@@ -84,12 +84,12 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
     if (wrote && !busy && !(await confirm({ title: edit ? "Discard your changes?" : kind === "call" ? "Discard this call?" : "Discard this?", body: edit ? "It stays as it was." : kind === "call" && (body.trim() || transcript?.trim()) ? "Your notes and transcript will be lost." : "What you've written will be lost.", action: "Discard", danger: true, cancel: "Keep editing" }))) return;
     onClose();
   };
-  // once the activity itself is in, a second press only finishes what's left
-  const logged = useRef<Id | null>(null);
+  // once the activity itself is in (as what, and on which records), a second press only finishes what's left
+  const logged = useRef<{ id: Id; as: string; on: Id[] } | null>(null);
   /** what went, when no answer came back: it may have got there */
-  const sent = useRef<{ kind: "call" | "meeting" | "other"; kindId: Id | null; at: string; title: string; on: Id } | null>(null);
-  /** …and its page was asked for, without an answer */
-  const paged = useRef(false);
+  const sent = useRef<{ kind: "call" | "meeting" | "other"; kindId: Id | null; at: string; title: string; on: Id[] } | null>(null);
+  /** …and its page was asked for, on this record, without an answer; then which one it is */
+  const paged = useRef<{ on: Id; id?: Id } | null>(null);
   const linked = useRef(edit?.recordIds ?? []);
   const save = async () => {
     if (busy) return;
@@ -124,38 +124,37 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
         return;
       }
       if (!logged.current && sent.current) {
-        // (to the minute is not exact: another one they logged for then has other words)
-        const was = sent.current, before = await loggedAlready(crm, was.on, was.kind, was.at, (i) => i.title === was.title && (i.kindId ?? null) === was.kindId);
-        if (before) {
-          await crm.backend.updateActivity(before.id, { title: name, at: start, endsAt, body: body.trim() || null, ...(kind === "call" ? { outcome } : { place: place.trim() || null }), ...(own ? { kindValues } : {}), ...(kind === "meeting" ? { participantIds: team } : {}) });
-          sent.current = { ...was, at: start, title: name };
-          const add = about.filter((x) => !before.recordIds.includes(x));
-          if (add.length) await crm.backend.linkInteraction(before.id, { add });
-          logged.current = before.id;
-        }
+        // (to the minute is not exact: another one they logged for then has other words. Found once, it's known by its id: what follows may give it new ones)
+        const was = sent.current, before = await loggedAlready(crm, was.on[0]!, was.kind, was.at, (i) => i.title === was.title && (i.kindId ?? null) === was.kindId);
+        if (before) logged.current = { id: before.id, as: "", on: before.recordIds.filter((x) => was.on.includes(x)) };
         sent.current = null;
       }
+      const is = { title: name, at: start, endsAt, body: body.trim() || null, ...(kind === "call" ? { outcome } : { place: place.trim() || null }), ...(own ? { kindValues } : {}), ...(kind === "meeting" ? { participantIds: team } : {}) }, as = JSON.stringify(is);
       if (!logged.current) {
-        sent.current = { kind, kindId: own?.id ?? null, at: start, title: name, on: about[0]! };
+        sent.current = { kind, kindId: own?.id ?? null, at: start, title: name, on: about };
         try {
-          logged.current = (await crm.backend.logActivity({
+          const { id } = await crm.backend.logActivity({
             kind, at: start, endsAt, title: name, body: body.trim(), outcome: kind === "call" ? outcome : null, recordIds: about,
             ...(kind !== "call" && place.trim() ? { place: place.trim() } : {}), ...(kind === "meeting" && team.length ? { participantIds: team } : {}), ...(own ? { kindId: own.id, kindValues } : {}),
-          })).id;
+          });
+          logged.current = { id, as, on: about };
           sent.current = null;
         } catch (e) { if (e instanceof CrmError && e.code !== "OFFLINE" && e.code !== "UNKNOWN") sent.current = null; throw e; }   // (that was a no)
       }
+      const { id, on } = logged.current;
+      if (logged.current.as !== as) { await crm.backend.updateActivity(id, is); logged.current.as = as; }
+      const add = about.filter((x) => !on.includes(x)), remove = on.filter((x) => !about.includes(x));
+      if (add.length || remove.length) { await crm.backend.linkInteraction(id, { add, remove }); logged.current.on = about; }
       poke("interactions", about);
       if (kind !== "call") {
-        const id = logged.current;
         toast.action(own ? `${own.name} logged` : words.done, "Open", () => overlays.openMeeting(id));
         onClose();
         return;
       }
       const text = transcript?.trim() ? parseTranscript("pasted.txt", transcript).text.slice(0, MAX_TRANSCRIPT) : "";
-      const page = paged.current ? await pageOfCall(crm, about[0]!, logged.current) : undefined;
-      paged.current = true;
-      const call: CrmCall = await crm.backend.saveCall({ ...(page ? { id: page } : {}), title: name, at: start, durationMin: length ? Math.round(mins) : null, recordIds: about, interactionId: logged.current, transcript: text });
+      const asked = paged.current, page = asked ? asked.id ?? (await pageOfCall(crm, asked.on, id)) : undefined;
+      paged.current = { on: page ? asked!.on : about[0]!, id: page };
+      const call: CrmCall = await crm.backend.saveCall({ ...(page ? { id: page } : {}), title: name, at: start, durationMin: length ? Math.round(mins) : null, recordIds: about, interactionId: id, transcript: text });
       poke("calls", about); poke("interactions", about);
       const open = () => go({ page: "calls", id: call.id });
       if (text && summarise && crm.ai) {
@@ -179,7 +178,7 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
           <div className="kcr-kinds" role="radiogroup" aria-label="What kind"
             onKeyDown={(e) => {
               const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-              if (!step) return;
+              if (!step || logged.current || sent.current) return;
               e.preventDefault();
               const i = chips.findIndex((c) => c.id === choice), next = (i + step + chips.length) % chips.length;
               setChoice(chips[next].id); setError(null);

@@ -17,13 +17,14 @@ export interface Card {
   name: string; job: string; company: string; email: string;
   /** every number of theirs but a fax, as "+447700900123": mobiles first */ phones: string[];
   website: string; address: string; /** where the address is ("GB"), when the card tells */ country: string | null;
+  /** where a number that was left over may be, the likeliest first */ likely: string[];
   /** what couldn't be placed, or is somebody else's ("Ben Ross: 07700 900222"), as it's printed */ rest: string[];
 }
 
 /* ---------------- words that tell ---------------- */
 const words = (s: string): Set<string> => new Set(s.trim().split(/\s+/));
-const FAX = words("f fx telecopie telecopieur telec belgegecer faksimile"), MOBILE = words("m mob mobile mobil mobiltelefon cell cellphone cellular handy c port portable movil mov gsm cep kom komorka tel.kom cellulare cell. natel");
-const LAND = words("t tel telefon telephone telefono phone ph p office direct direkt d dd ddi buro zentrale switchboard main work o bureau fixe fijo oficina is durchwahl telef tlf fon");
+const FAX = words("f fx telecopie telecopieur telec belgegecer faksimile"), MOBILE = words("m mob mobile mobil mobiltelefon cell cellphone cellular handy c port portable movil mov gsm cep kom komorka tel.kom cellulare cell. natel cel celular gsm-nr hp моб κιν");
+const LAND = words("t tel telefon telephone telefono phone ph p office direct direkt d dd ddi buro zentrale switchboard main work o bureau fixe fijo oficina is durchwahl telef tlf fon puh puhelin telf tfno fono тел τηλ dt");
 const OTHER_LABEL = words("e email mail e-mail courriel correo eposta e-posta w web website www internet site url http https a add address adresse adres direccion skype linkedin");
 /** ("Facsimile", "Telefax", "Faxnummer": they all begin with it) */
 const isFax = (w: string): boolean => FAX.has(w) || /^(?:tele)?(?:fax|faks|facs)/.test(w);
@@ -146,7 +147,7 @@ interface Bit { text: string; line: Line; used?: boolean }
 
 const EMAIL = /[^\s@,;:|<>()[\]"“”]+@[^\s@,;:|<>()[\]"“”]+\.\p{L}{2,}/gu;
 const SITE = /(?:https?:\/\/)?(?:www\s?\.\s?)?(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,24}(?:\/[^\s,;|]*)?/giu;
-const DATE = /\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)?\d\d\b(?![ .\d])|\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d\d\b/;
+const DATE = /(?<!\d[./-])\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)?\d\d\b(?![ .\d])|(?<!\d[./-])\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d\d\b/;
 const NUMBER = /(?:\+|\(\+?)?\s?\d(?:[\d\s().\-–/]*\d)+/g;
 /** 0 and 1, read as the letters that look like them. (As long as it was: what stands where stays there.) */
 const digits = (s: string): string => s.replace(/(^|\s)[OoQ](?=\d)/g, "$10").replace(/(\d ?)([OoQ]+)(?=[\d\s()]|$)/g, (_, a: string, o: string) => a + "0".repeat(o.length)).replace(/(\d ?)[lI](?=\d)|(\d)[lI](?=\s|$)/g, (_, a: string | undefined, b: string) => `${a ?? b}1`);
@@ -168,7 +169,7 @@ export interface Contact { kind: "phone" | "email"; text: string }
 /** What can be rung or written to in a line that was left over, as it's printed. (Never a fax, a street, or the firm's papers.) */
 export function contactsIn(line: string): Contact[] {
   const out: Contact[] = [], rest = line.replace(EMAIL, (m) => { const e = parseEmail(m); if (e) out.push({ kind: "email", text: e.email }); return "\n"; });
-  if (isFax(bare(rest.trim().split(/[\s:]/)[0] ?? "")) || PAPERS.test(rest) || DATE.test(rest) || (!/\+|\bt(?:el)?\b/i.test(rest) && (STREET.test(rest) || POST.some(([re]) => re.test(rest))))) return out;
+  if (isFax(bare(rest.trim().split(/[\s:]/)[0] ?? "")) || PAPERS.test(rest) || DATE.test(rest) || (!/\+|\bt(?:el)?\b/i.test(rest) && (STREET.test(rest) || POST.some((re) => re.test(rest))))) return out;
   for (const m of digits(rest).matchAll(NUMBER)) { const text = m[0].trim(), n = text.replace(/\D/g, "").length; if (n > 6 && n < 16 && (/^\s/.test(m[0]) || !/\p{L}$/u.test(rest.slice(0, m.index)))) out.push({ kind: "phone", text }); }
   return out;
 }
@@ -182,6 +183,9 @@ function site(raw: string, mails: string[]): string | null {
 }
 /** "Assistant: Ben Ross", "PA – Ben Ross". (Not "Assistant to the Board", nor "Assistant Manager".) */
 const HELPER = /^(?:(?:my|personal|executive)\s+)?(?:assistante?s?|assistent(?:in|e)?|asistente|asystent(?:ka)?|asistan[ıi]?|p\.? ?a\.?|e\.? ?a\.?|secretary|secr[ée]taire|sekret[äa]r(?:in|iat)?|secretari[ao]|secretar[íi]a|segretari[ao]|sekretarka)(?:\s*[:–—]\s*|\s+-\s+|\s+|$)/iu;
+/** …and what else may stand by a number without saying that it's somebody's. */
+const BESIDE = words("no nr num numero number nummer n line lines and und et y e or call us me text ring on at whatsapp wa viber telegram signal sms free toll freephone tollfree landline home private privat prive work business geschaftlich head main general reception enquiries inquiries customer service cellphone mobilephone directo directa directe ligne diretto ext extension the our please a to for de la le");
+const wordsOf = (s: string): string[] => fold(s).split(/[^\p{L}\p{N}']+/u).map((w) => w.replace(/'s$/, "")).filter((w) => /\p{L}/u.test(w));
 interface Found { n: string; kind: Kind; line: Line; /** as it's on the card */ printed: string }
 const MOBILE_SHAPE = /^\+(?:447[1-57-9]|491[567]|33[67]|34[67]|393|90 ?5|316|3538|417|436|324|48(?:45|5[0137]|6[069]|7[2389]|88))/;
 type Kind = "fax" | "mobile" | "land" | null;
@@ -191,8 +195,9 @@ const kindOf = (label: string | undefined): Kind => {
   return ws.some((w) => MOBILE.has(w)) ? "mobile" : land ? "land" : fax ? "fax" : null;
 };
 
-export function readCard(given: readonly CardLine[]): Card {
-  const out: Card = { name: "", job: "", company: "", email: "", phones: [], website: "", address: "", country: null, rest: [] };
+/** `setTo`: the country the phone is set to ("GB"), when it says so. */
+export function readCard(given: readonly CardLine[], setTo: string | null = null): Card {
+  const out: Card = { name: "", job: "", company: "", email: "", phones: [], website: "", address: "", country: null, likely: [], rest: [] };
   const seen = new Set<string>(), lines: Line[] = [];
   for (const l of given) {
     const text = strokes(latin(l.text)).replace(/[\s\u00a0\u200b]+/g, " ").replace(/[\u2018\u2019\u02bc`´]/g, "'").trim();
@@ -239,8 +244,8 @@ export function readCard(given: readonly CardLine[]): Card {
   for (const l of body) told.set(l, told.get(l)!.replace(SITE, (m) => { const host = site(m, mails.map((x) => x.email)); if (!host) return m; sites.push({ host, line: l }); return "\n"; }));
 
   // (a number without its country's code says nothing by itself)
-  const where = whereabouts(body, [...sites.map((s) => s.host), ...mails.map((m) => m.email.split("@")[1]).filter((d) => !isPublicDomain(d))], personal);
-  const numbers: Found[] = [];
+  const where = whereabouts(body, [...sites.map((s) => s.host), ...mails.map((m) => m.email.split("@")[1]).filter((d) => !isPublicDomain(d))], mails.map((m) => m.email.split("@")[1]).filter(isPublicDomain), personal, setTo);
+  const numbers: Found[] = [], nowhere = new Set<Line>();
   for (const l of body) {
     const t = told.get(l)!;
     if (PAPERS.test(t) || DATE.test(t) || STREET.test(t) && !/\+|\btel|\bt[.:]/i.test(t)) continue;
@@ -261,7 +266,7 @@ export function readCard(given: readonly CardLine[]): Card {
       // ("DE123456789", "HRB12345": a number that hangs on letters is some other one)
       if (!/^\s/.test(m) && /\p{L}$/u.test(before) && !isLabel(fold(/\p{L}+$/u.exec(before)![0]))) continue;
       const two = /^((?:\D*\d){8,})\s(?:[/]\s)?(0\d{2,4}[\s/-].*)$/.exec(m.replace(/\D/g, "").length > 13 ? m : "");
-      const dialled = (x: string) => (two && x === m ? [two[1], two[2]] : x.split(/\s+\/\s+/)).map((n) => where.dial(n, l));
+      const dialled = (x: string) => (two && x === m ? [two[1], two[2]] : x.split(/\s+\/\s+/)).map((n) => where.dial(n));
       let ns = dialled(m);
       // "020 7946 0111-204": in the office it's 204. (In Germany the last figures are part of the number, and then the whole of it is one)
       const short = ns.some((n) => !n) ? /^(.*\d)\s?[-–]\s?\d{2,4}$/.exec(m) : null;
@@ -278,7 +283,7 @@ export function readCard(given: readonly CardLine[]): Card {
         continue;
       }
       // nobody can say where it is: it stays as it's printed. (A fax says so, whatever stands round it)
-      if (ns.some((n) => !n) && kind !== "fax") continue;
+      if (ns.some((n) => !n) && kind !== "fax") { nowhere.add(l); continue; }
       const more = short ? null : /^\s*,?\s*(?:\(\s*)?(?:x|ext(?:ension|n)?\.?|#|durchwahl|dw|poste|wew\.?)\s?:?\s?\d{1,6}\b\)?/i.exec(fixed.slice(at + m.length));
       if (more) { m += more[0]; if (kind !== "fax") out.rest.push(m.trim()); }
       kept += `${t.slice(from, at)}\n`; from = at + m.length;
@@ -311,7 +316,7 @@ export function readCard(given: readonly CardLine[]): Card {
   const bits: Bit[] = [];
   for (const l of body) {
     if (helpers.has(l)) continue;
-    for (const part of told.get(l)!.split(POST.some(([re]) => re.test(l.text)) ? /\n|\s*[|•·▪◆»]\s*/ : /\n|\s*[|•·▪◆»]\s*|(?<!\d)\s[–—-]\s(?!\d)|\s\/\s/)) {
+    for (const part of told.get(l)!.split(POST.some((re) => re.test(l.text)) ? /\n|\s*[|•·▪◆»]\s*/ : /\n|\s*[|•·▪◆»]\s*|(?<!\d)\s[–—-]\s(?!\d)|\s\/\s/)) {
       let p = part.replace(/^[\s,;:.()/\-–—&]+|[\s,;:(/\-–—]+$/g, "");
       if (l.text !== told.get(l) && !/\d{2}/.test(p)) p = p.split(" ").filter((w, i, all) => !(isLabel(bare(w).replace(/:$/, "")) && (i === 0 || i === all.length - 1))).join(" ").trim();
       if (!/\p{L}{2}|\d{4}|(?:\d\D*){7}/u.test(p) || p.split(/[\s/]+/).every((w) => isLabel(bare(w).replace(/:$/, "")))) continue;
@@ -320,10 +325,10 @@ export function readCard(given: readonly CardLine[]): Card {
   }
   const left = () => bits.filter((b) => !b.used);
 
-  const isJob = (text: string): boolean => !/\d{2}|@/.test(text) && text.length < 80 && !legal(text) && text.split(" ").length <= 9 && !asName(text, tr)?.titled && fold(text).split(/[^\p{L}-]+/u).some((w) => JOBS.has(w) || (w.includes("-") && w.split("-").some((x) => JOBS.has(x))) || /(?:leiter|leiterin|berater|beraterin|ingenieur|ingenieurin|referentin|entwickler|entwicklerin|meister|assistentin|manager|managerin)$/.test(w));
+  const isJob = (text: string): boolean => !/\d{2}|@|:\s*\p{L}/u.test(text) && text.length < 80 && !legal(text) && text.split(" ").length <= 9 && !asName(text, tr)?.titled && fold(text).split(/[^\p{L}-]+/u).some((w) => JOBS.has(w) || (w.includes("-") && w.split("-").some((x) => JOBS.has(x))) || /(?:leiter|leiterin|berater|beraterin|ingenieur|ingenieurin|referentin|entwickler|entwicklerin|meister|assistentin|manager|managerin)$/.test(w));
 
   /* ---- where it is ---- */
-  const isPost = (b: Bit) => !PAPERS.test(b.text) && POST.some(([re]) => re.test(b.text));
+  const isPost = (b: Bit) => !PAPERS.test(b.text) && POST.some((re) => re.test(b.text));
   const isPlace = (b: Bit) => !PAPERS.test(b.text) && (isPost(b) || (STREET.test(b.text) && /\d/.test(b.text)) || PART_OF_ONE.test(b.text) || where.isCountry(b.text, b.line));
   const posts = bits.filter(isPost), streets = bits.filter((b) => STREET.test(b.text) && /\d/.test(b.text) && isPlace(b));
   if (posts.length === 1 || (!posts.length && streets.length === 1)) {
@@ -346,7 +351,7 @@ export function readCard(given: readonly CardLine[]): Card {
     if (posts.length || placed.length > 1 || placed[0].text.split(",").length > 1) { out.address = placed.map((b) => b.text).join(", ").replace(/^\p{L}\s(?=\d)/u, "").replace(/,(?=\p{L})/gu, ", "); for (const b of here) b.used = true; }
   }
 
-  out.country = where.of(out.address ? bits.filter((b) => b.used).map((b) => b.line) : undefined);
+  out.country = where.country; out.likely = where.likely;
 
   /* ---- who it is ---- */
   out.website = sites[0]?.host ?? "";
@@ -426,7 +431,9 @@ export function readCard(given: readonly CardLine[]): Card {
   }
 
   /* ---- what they do ---- */
-  const jobs = free().filter((b) => isJob(b.text));
+  // ("Sales 020 7946 0111" is a number to ring, not what they do)
+  const called = (l: Line) => !numbers.some((n) => n.line === l) || /[|·•,]/.test(l.text) || bits.some((b) => b.used && b.line === l);
+  const jobs = free().filter((b) => isJob(b.text) && called(b.line));
   if (jobs.length) {
     const from = best && clear ? best.of[best.of.length - 1].line : null, far = (b: Bit) => (from ? (b.line === from ? 0 : near(from, b.line) ? 1 : 2) : 1);
     jobs.sort((a, b) => far(a) - far(b) || a.line.y - b.line.y);
@@ -442,6 +449,12 @@ export function readCard(given: readonly CardLine[]): Card {
   }
 
   /* ---- whose numbers, and whose addresses ---- */
+  // what stands by a number says whose it is ("Bookings: Ben", "Ben Ross (assistant)"): unless that's the cardholder, what they do, their firm, or a word for a telephone, the line stays whole
+  const theirWords = new Set(wordsOf([out.name, out.job, out.company].join(" ")));
+  const isTheirs = (w: string) => theirWords.has(w) || isLabel(w) || BESIDE.has(w);
+  const strangers = new Set([...numbers.map((n) => n.line), ...nowhere].filter((l) => bits.some((b) => b.line === l && !b.used && wordsOf(b.text).some((w) => !isTheirs(w)))));
+  // (and what only says that it's theirs is no news: "Call Ada on")
+  for (const b of bits) if (!b.used && !strangers.has(b.line) && !nowhere.has(b.line) && numbers.some((n) => n.line === b.line) && !helpers.has(b.line)) take(b);
   const main = best && clear ? best : null, blocks = blocksOf(body), isMobile = (x: Found) => MOBILE_SHAPE.test(x.n) || x.kind === "mobile";
   const mobiles = numbers.filter((x) => isMobile(x) && !helpers.has(x.line) && !helped.has(x.line));
   /** a mobile right by this name, and not by the cardholder's */
@@ -488,14 +501,15 @@ export function readCard(given: readonly CardLine[]): Card {
   // (a second address that isn't by any name, and two mobiles: one of them may well be that other person's)
   const stray = !!main && mobiles.length > 1 && personal.some((e) => fits(main.name.words, e) >= 4) && personal.some((e) => fits(main.name.words, e) < 4 && !named(e));
   const rank = (x: Found) => (MOBILE_SHAPE.test(x.n) ? 0 : x.kind === "mobile" ? 1 : 2), theirs: Found[] = [], leftMails: typeof mails = [];
-  for (const x of numbers) { if (helped.has(x.line)) { out.rest.push(`${helped.get(x.line)}: ${x.printed}`); continue; } const whose = helpers.has(x.line) || (stray && isMobile(x)) ? null : ownerOf(x.line, isMobile(x)); if (whose === "theirs") theirs.push(x); else aside(x.line, x.printed, whose); }
+  for (const l of strangers) { out.rest = out.rest.filter((x) => !l.text.includes(x.replace(/^Fax /, ""))); out.rest.push(l.text); bits.filter((b) => b.line === l).forEach(take); }
+  for (const x of numbers) { if (strangers.has(x.line)) continue; if (helped.has(x.line)) { out.rest.push(`${helped.get(x.line)}: ${x.printed}`); continue; } const whose = helpers.has(x.line) || (stray && isMobile(x)) ? null : ownerOf(x.line, isMobile(x)); if (whose === "theirs") theirs.push(x); else aside(x.line, x.printed, whose); }
   out.phones = [...new Set(theirs.sort((a, b) => rank(a) - rank(b)).map((x) => x.n))].slice(0, 4);
   // the address that says the name. One is theirs unless it's plainly somebody else's; of several, the only one that fits
-  const unclaimed = personal.filter((e) => mails.some((m) => m.email === e && !helpers.has(m.line) && (!helped.has(m.line) || (main && fits(main.name.words, e) >= 4))) && !also.includes(named(e)!)), fitting = main ? unclaimed.filter((e) => fits(main.name.words, e) >= 4) : [];
-  const role = mails.find((m) => isRoleAddress(m.email) && !helpers.has(m.line))?.email ?? "";
+  const unclaimed = personal.filter((e) => mails.some((m) => m.email === e && !helpers.has(m.line) && (!strangers.has(m.line) || (main && fits(main.name.words, e) >= 4)) && (!helped.has(m.line) || (main && fits(main.name.words, e) >= 4))) && !also.includes(named(e)!)), fitting = main ? unclaimed.filter((e) => fits(main.name.words, e) >= 4) : [];
+  const role = mails.find((m) => isRoleAddress(m.email) && !helpers.has(m.line) && !strangers.has(m.line))?.email ?? "";
   out.email = personal.length > 1 ? (fitting.length === 1 ? fitting[0] : "") : unclaimed[0] ?? role;
   for (const m of mails) if (m.email !== out.email && !leftMails.some((x) => x.email === m.email)) leftMails.push(m);
-  for (const m of leftMails) { if (helped.has(m.line) && named(m.email) !== main) { out.rest.push(`${helped.get(m.line)}: ${m.email}`); continue; } const whose = helpers.has(m.line) || isRoleAddress(m.email) ? null : also.length ? ownerOf(m.line, false) : null; aside(m.line, m.email, whose === "theirs" ? null : named(m.email) === main ? whose : named(m.email) ?? whose); }
+  for (const m of leftMails) { if (strangers.has(m.line)) continue; if (helped.has(m.line) && named(m.email) !== main) { out.rest.push(`${helped.get(m.line)}: ${m.email}`); continue; } const whose = helpers.has(m.line) || isRoleAddress(m.email) ? null : also.length ? ownerOf(m.line, false) : null; aside(m.line, m.email, whose === "theirs" ? null : named(m.email) === main ? whose : named(m.email) ?? whose); }
   for (const l of helpers.keys()) out.rest.push(l.text);
   for (const p of listed) p.of.forEach(take);
 

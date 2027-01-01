@@ -8,13 +8,15 @@
    the phone has shut Kanbo meanwhile, and signing out forgets it, as
    everything of the CRM's (lib/crmLocal.ts). Once, and for three hours.
    ============================================================ */
-export interface Rang { ws: string; id: string; /** as the question calls them: "Ana" */ name: string; at: number; /** out of sight since */ left?: number; /** …and here again */ back?: number; /** …and once more out of sight, the question still unanswered */ off?: number }
+export interface Rang { ws: string; id: string; /** as the question calls them: "Ana" */ name: string; at: number; /** out of sight since */ left?: number; /** …and here again */ back?: number; /** …and once more out of sight, the question still unanswered */ off?: number; /** they've begun to answer: nothing moves any more */ held?: boolean }
 
 const KEY = "kanbo-crm-rang";
 /** The phone asks first ("Call +44…?"). Still in sight after this, they said no: whatever they leave for later is something else. */
 const ASKED_MS = 10_000;
 /** Less than this wasn't a call; more, and nobody remembers. */
 const SHORT_MS = 10_000, LONG_MS = 3 * 3_600_000;
+/** A call goes on behind a look at Kanbo only if they'd hardly rung, and went straight back to it. Any other time out of sight is something else: they're at their desk. */
+const BARELY_MS = 60_000, STRAIGHT_MS = 30_000;
 
 const read = (): Rang | null => { try { const r = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Rang | null; return r && typeof r.id === "string" && typeof r.at === "number" ? r : null; } catch { return null; } };
 const write = (r: Rang | null): void => { try { if (r) sessionStorage.setItem(KEY, JSON.stringify(r)); else sessionStorage.removeItem(KEY); } catch { /* storage blocked: nothing is asked */ } };
@@ -34,6 +36,9 @@ export function forgetCall(at: number): void {
     if (mine && (JSON.parse(mine) as Rang | null)?.at === at) { delete aside!.kept![KEY]; localStorage.setItem(ASIDE, JSON.stringify(aside)); }
   } catch { /* nothing there that can be read */ }
 }
+
+/** They've touched the question about it. */
+export function holdCall(at: number): void { const r = read(); if (r?.at === at && !r.held) write({ ...r, held: true }); }
 
 /** They went to ring somebody, and it's not too long ago. */
 export const callWaits = (): boolean => { const r = read(), now = Date.now(); return !!r?.left && now >= r.at && now - r.at < LONG_MS; };
@@ -57,10 +62,10 @@ export function backFromCall(): void {
   const r = read();
   if (!r?.left) return;
   const now = Date.now(), away = now - (r.off ?? r.left);
-  // (a look at their notes in the middle of the call: it went on until now. A glance at something else adds nothing)
+  // (a look at their notes as it rang: it went on until now)
   if (r.back) {
     if (!r.off) return;
-    const on = away >= SHORT_MS && now - r.left <= LONG_MS;
+    const on = !r.held && r.back - r.left < BARELY_MS && r.off - r.back <= STRAIGHT_MS && away >= SHORT_MS && now - r.left <= LONG_MS;
     write({ ...r, off: undefined, back: on ? now : r.back });
     if (on) heard.forEach((f) => f());
     return;

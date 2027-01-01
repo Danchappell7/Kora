@@ -141,6 +141,17 @@ describe("logging what happened", () => {
       unmount();
     }
   });
+  it("two answers lost, and other words in between: still the one call, on the records it has now", async () => {
+    crm = makeTestCrm(); const r = crm.record("Stratum Software"), b = crm.backend, close = vi.fn(), calls = async () => (await b.interactions({ recordIds: [r.id], kinds: ["call"], limit: 500 })).filter((i) => /^Terms/.test(i.title ?? ""));
+    const press = () => fireEvent.click(screen.getByRole("button", { name: /^Log call/ })), words = async (t: string) => type(await screen.findByRole("textbox", { name: "What was it about?" }), t);
+    const lose = (method: "logActivity" | "updateActivity" | "saveCall") => { const real = (b[method] as (...a: unknown[]) => Promise<unknown>).bind(b); vi.spyOn(b, method).mockImplementationOnce((async (...a: unknown[]) => { await real(...a); throw new CrmError("OFFLINE", "Kanbo couldn't be reached."); }) as never); };
+    const log = vi.spyOn(b, "logActivity"), pages = (await b.calls({ recordId: r.id })).length; put(<LogCall recordIds={[r.id]} onClose={close} />);
+    await words("Terms one"); lose("logActivity"); press(); await screen.findByRole("alert");
+    await words("Terms two"); lose("updateActivity"); press(); await waitFor(async () => expect((await calls()).map((i) => i.title)).toEqual(["Terms two"])); await screen.findByRole("alert");
+    await words("Terms three"); lose("saveCall"); press(); await waitFor(async () => expect(await b.calls({ recordId: r.id })).toHaveLength(pages + 1)); await screen.findByRole("alert");
+    await words("Terms four"); press(); await waitFor(() => expect(close).toHaveBeenCalled());
+    expect((await calls()).map((i) => i.title)).toEqual(["Terms four"]); expect(await b.calls({ recordId: r.id })).toHaveLength(pages + 1); expect(log).toHaveBeenCalledTimes(1);
+  });
   it("another one at the same minute isn't taken for it", async () => {
     crm = makeTestCrm();
     const r = crm.record("Stratum Software"), b = crm.backend, close = vi.fn(); const at = new Date(); at.setSeconds(0, 0);
