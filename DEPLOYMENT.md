@@ -100,7 +100,7 @@ there. If so, just check the value.
 | `RESEND_API_KEY` | `re_…` from <https://resend.com/api-keys> | Probably already set |
 | `REMINDER_FROM` | `Kanbo <no-reply@kanbo.co.uk>` | Must use the verified domain from 3a |
 | `APP_URL` | `https://www.kanbo.co.uk` | No slash at the end |
-| `ANTHROPIC_API_KEY` | `sk-ant-…` from <https://console.anthropic.com/settings/keys> | Powers the AI features |
+| `ANTHROPIC_API_KEY` | `sk-ant-…` from <https://console.anthropic.com/settings/keys> | Powers the AI features. First see "The Terms, the AI and old versions of the phone app" below |
 | `CRON_SECRET` | the string from 3b | **New.** Guards the daily reminder email |
 | `ADMIN_NOTIFY_EMAIL` | e.g. `danchappell7@gmail.com` | Optional. Who gets "new access request" emails. Every platform admin gets them anyway; separate several addresses with commas |
 | `AI_DAILY_LIMIT` | `200` | Optional. AI requests per person per day (UK time). Default 200 |
@@ -2123,6 +2123,27 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 | `device` | no | the phone app's widget, share sheet and the buttons on its notifications, with a key of that phone's own (`kanbo_dk_…`, checked against its SHA-256); it can add, tick, move and answer, as that person, under RLS (needs 0065) |
 | `apple` | no | Apple's page sends people back here with a form and without a JWT, and they go on to the website or the app. The iPhone app's own request is checked by the person's token (needs 0066) |
 | `email-inbound` | no | Resend (the "Kanbo replies" team's webhook), checked by its Svix signature (`RESEND_WEBHOOK_SECRET`); acts only for the person an address belongs to, as them, under RLS (needs 0060) |
+
+### The Terms, the AI and old versions of the phone app
+
+**The Terms, once for everybody.** Kanbo can ask everybody to agree to the Terms the
+next time they sign in or open it. Nobody is asked yet. When the text is settled and
+on the website, put its date in `src/lib/termsVersion.ts` (`ASKED_SINCE`), and release
+the website; the phone app has it from its next version. It needs Step 26.
+A later date asks everybody again.
+
+**When an old phone app has to be updated.** The app reads the lowest version that
+still works from `public/app-version.json`, one number for each phone. Raise a number
+only once the new version is in that phone's store for everybody: every older app is
+shut out from then on, until it's updated. Putting the number back lets them in again.
+
+**Before you ever add an AI key,** run Step 26, then renew two functions. From then
+on they refuse the phone app for anybody who hasn't said yes to the AI there.
+Nothing changes on the website.
+
+```bash
+cd ~/Downloads/kora-app && git pull -q && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy ai-assist --project-ref $R --use-api && supabase functions deploy crm --no-verify-jwt --project-ref $R --use-api && echo "Both are in"; unset SUPABASE_ACCESS_TOKEN
+```
 
 ### Vercel (the app)
 

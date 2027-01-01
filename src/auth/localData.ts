@@ -14,9 +14,11 @@
      signing out (signed out in another tab, or it expired).
    - clearLocalUserData() runs on an explicit sign-out.
    ============================================================ */
+import { leaveFresh } from "../lib/backSteps";
 import { clearCrmData } from "../lib/crmLocal";
 import { offlineQueue, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
+import { isNative } from "../lib/native";
 import { NEEDS_PASSWORD_KEY } from "./authLinks";
 import { forgetApple } from "./apple";
 import { forgetClaim } from "./inviteClaim";
@@ -42,11 +44,14 @@ export const PER_ACCOUNT_KEYS = ["kanbo-blocked", "kanbo-filters", "kanbo-inbox-
  *  "kanbo-filters:<my | project id>" (lib/taskOps filtersKey) */
 export const PER_ACCOUNT_PREFIXES = ["kanbo-filters:"];
 
+/** In the phone app a yes to Kanbo's AI is a person's own (lib/agreements). In a browser the switch is the browser's. */
+const THEIR_YES = ["kanbo-ai", "kanbo-ai-said"];
+
 /** Drop another account's snapshot and view state (exact keys, then every key under a per-account prefix). */
 function dropTheirs(s: Storage | null): void {
   if (!s) return;
   try {
-    [SNAPSHOT_KEY, ...PER_ACCOUNT_KEYS].forEach((k) => s.removeItem(k));
+    [SNAPSHOT_KEY, ...PER_ACCOUNT_KEYS, ...(isNative() ? THEIR_YES : [])].forEach((k) => s.removeItem(k));
     const doomed: string[] = [];
     for (let i = 0; i < s.length; i++) {
       const k = s.key(i);
@@ -192,7 +197,7 @@ export function clearLocalUserData(discard?: string | null): void {
   offlineQueue.setUser(null);
   const s = storage();
   if (s) {
-    try { [SNAPSHOT_KEY, QUEUE_KEY].forEach((k) => s.removeItem(k)); } catch { /* ignore */ }
+    try { [SNAPSHOT_KEY, QUEUE_KEY, "kanbo-agreed"].forEach((k) => s.removeItem(k)); } catch { /* ignore */ }
   }
   try { sessionStorage.removeItem(NEEDS_PASSWORD_KEY); } catch { /* ignore */ }
   forgetClaim();
@@ -225,7 +230,7 @@ export function forgetStoredSession(storageKey?: string | null): void {
 /** Page navigation, behind an object so tests can stub it (jsdom can't navigate). */
 export const pageNav = {
   /** a fresh page load: drops every in-memory cache of the previous account */
-  reload(): void { try { window.location.reload(); } catch { /* non-browser */ } },
+  reload(): void { try { leaveFresh(() => window.location.reload()); } catch { /* non-browser */ } },
   /** reload at the bare path (no stale query/hash) */
-  restart(): void { try { window.location.replace(window.location.pathname); } catch { /* non-browser */ } },
+  restart(): void { try { leaveFresh(() => window.location.replace(window.location.pathname)); } catch { /* non-browser */ } },
 };

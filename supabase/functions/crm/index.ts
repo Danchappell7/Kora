@@ -9,6 +9,7 @@
 //        sendEmail, sendMass, cancelEmail, retryEmail, enroll, updateEnrollment, attachment, sendAsAddresses, olderEmail,
 //        runWorkflow, cancelRun, cancelRuns, retryRun, answerRun, draftWorkflow, webhookUrl,
 //        summarizeRecord, fillAttribute, enrich, research, draftEmail, summarizeCall, followUp, ask, forgetPerson,
+//        (from the phone app, `from: "phone"`, what asks the AI needs that person's yes: ../_shared/aiYes.ts)
 //        and pump: runs what's due in this workspace (the open app asks every 2 minutes)
 //   POST /crm { action: "clock" }                 (JWT, Kanbo's own admin) -> would the every-minute job below be let in?
 //   POST /crm?action=tick&part=<part>             (x-cron-secret, every minute) -> 202, does what's due everywhere: email,

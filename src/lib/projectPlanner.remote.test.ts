@@ -50,6 +50,17 @@ describe("planWithAi", () => {
     expect(d.tasks[1].dependsOn).toEqual([d.tasks[0].key]);
   });
 
+  it("from the phone app it says so, and without that person's yes to the AI the plan is made on the phone", async () => {
+    const w = window as { Capacitor?: unknown };
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    try {
+      invoke.mockResolvedValue({ data: null, error: httpError(403, { error: "ai_consent", detail: "Kanbo’s AI needs your yes" }) });
+      const e = await fail(planWithAi({ goal: "x" }, ctx));
+      expect([e.reason, e.message]).toEqual(["ai_unavailable", PLANNER_COPY.off]);
+      expect((invoke.mock.calls[0][1] as { body: object }).body).toMatchObject({ mode: "plan", from: "phone" });
+    } finally { delete w.Capacitor; }
+  });
+
   it("checks the reply again: owners outside the roster are dropped, a malformed plan is bad_output", async () => {
     invoke.mockResolvedValue({ data: { plan: { ...PLAN, tasks: [{ ...PLAN.tasks[0], assigneeHint: "intruder-id" }] } }, error: null });
     expect((await planWithAi({ goal: "x" }, ctx)).tasks[0].assigneeId).toBeNull();

@@ -13,5 +13,5 @@ writeFileSync(at("www/fonts/inter.css"), css.replaceAll("'Inter Variable'", "'In
 cpSync(at(inter + "LICENSE"), at("www/fonts/LICENSE.txt"));
 
 cpSync(at("old-phone.html"), at("www/old-phone.html"));
-for (const f of ["sw.js", "manifest.webmanifest", "og.jpg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "shortcut-inbox.png", "shortcut-new.png", "shortcut-today.png", "oauth-metadata", "404.html"]) rmSync(at("www/" + f), { recursive: true, force: true });
+for (const f of ["sw.js", "manifest.webmanifest", "og.jpg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "shortcut-inbox.png", "shortcut-new.png", "shortcut-today.png", "oauth-metadata", "app-version.json", "404.html"]) rmSync(at("www/" + f), { recursive: true, force: true });
 console.log(`packed: ${files.length} pieces of the typeface`);

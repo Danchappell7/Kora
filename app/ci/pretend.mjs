@@ -1,6 +1,7 @@
 // A pretend Supabase for the test phones, so they can really sign in with nobody's data: it answers what Kanbo asks when somebody
 // signs in with Google, keeps what it's given in memory, and writes each step down. The app itself never holds any of this.
 //   node app/ci/pretend.mjs <port> <log file> [a file: while it's there, nobody answers, as with no signal]
+// Beside that last one, a file "asks" makes it a Kanbo that asks about the Terms and the AI, and "lowest" (with a number in it) one that wants newer apps.
 // With LASTS=60 a sign-in lasts a minute instead of an hour, so every time the app is opened it has run out.
 import { createHash, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -47,6 +48,11 @@ Object.assign(CRM, {
     say("Ada has joined Rillbrook"); return { status: "joined", workspace_id: RILL, workspace: "Rillbrook" };
   },
 });
+/** What Ada agreed to (0064): the Terms long ago, until a test makes a file "asks" (they're to be asked for once; app-check.yml builds the app with their date). */
+const beside = (name) => away && new URL(name, `file://${away}`), asks = () => !!away && existsSync(beside("asks"));
+let agreed = [{ user_id: ada.id, what: "terms", version: "9999-12-31" }], asksNow = false;
+const hers = () => { if (asks() && !asksNow) { asksNow = true; agreed = []; } return agreed; };
+Object.assign(CRM, { agree_to: ({ p_what, p_version }) => { agreed = hers().filter((a) => a.what !== p_what); if (p_version) agreed.push({ user_id: ada.id, what: p_what, version: p_version }); say(`Ada ${p_version ? `agreed to the ${p_what}, ${p_version}` : `took back her yes to the ${p_what}`}`); return new Date().toISOString(); } });
 /** What its widget and the buttons on its notices ask for (supabase/functions/device). */
 function device(q, at, body, answer) {
   if (q.headers.authorization !== `Bearer ${KEY}`) { say(`the phone asks ${at} WITHOUT ITS KEY`); return answer(401, { error: "signed_out", message: "Open Kanbo to sign in again." }); }
@@ -145,6 +151,7 @@ function rest(q, url, body, answer) {
   }
   if (name === "rpc/report_reaches") return answer(200, false);          // (Leo doesn't look after Kanbo)
   if (name.startsWith("rpc/")) return answer(200, CRM[name.slice(4)]?.(body ?? {}) ?? null);
+  if (name === "user_agreements") return answer(200, hers());
   const all = (tables[name] ??= []), about = /record_id\.eq\.([\w-]+)/.exec(url.searchParams.get("or") ?? "")?.[1];
   const wanted = [...url.searchParams].flatMap(([k, v]) => (v.startsWith("eq.") ? [[k, [v.slice(3)]]] : v.startsWith("in.(") ? [[k, v.slice(4, -1).split(",").map((x) => x.replaceAll('"', ""))]] : []));
   let rows = all.filter((r) => wanted.every(([k, v]) => r[k] === undefined || v.includes(String(r[k]))) && (!about || r.record_id === about));
@@ -221,6 +228,10 @@ const server = createServer(async (q, r) => {
   if (at === "/auth/v1/logout") { say("signed out"); refresh.clear(); return answer(204); }
   if (at.startsWith("/rest/v1/")) { if (at.endsWith("/profiles") && q.method === "GET") say(`Ada's profile asked for, ${/nobody$/.test(q.headers.authorization ?? "") ? "signed in" : "NOT signed in"}`); return rest(q, url, body, answer); }
   if (at.startsWith("/storage/v1/object/")) return storage(q, url, whole, body, answer, (f) => { r.writeHead(200, { ...cors, "content-type": f.type ?? "application/octet-stream" }); r.end(f.data); });
+  // (an AI that's there, once the test is that far; before, this door doesn't exist, as when the function isn't put in yet)
+  if (at === "/functions/v1/crm" && url.searchParams.get("action") === "ping" && asks()) return answer(200, { ok: true, ai: true });
+  // the website's file with the lowest version that still works
+  if (at === "/app-version.json") { const low = away && existsSync(beside("lowest")) ? readFileSync(beside("lowest"), "utf8").trim() : null; if (low) say(`asked for the lowest version: ${low}`); return low ? answer(200, { ios: low, android: low }) : answer(404, { message: "no such file" }); }
   if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself
