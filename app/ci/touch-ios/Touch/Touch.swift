@@ -305,8 +305,10 @@ final class Touch: XCTestCase {
                 usleep(400_000)
             }
         }
-        photos.launch(); sleep(6)
-        for word in ["Continue", "Not Now", "Don’t Allow", "Close"] { let it = photos.buttons[word].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(2) } }
+        photos.launch()
+        // (its own news lies over the pictures the first time, and comes when it likes: after six seconds it wasn't there yet, and then it was)
+        _ = photos.buttons["Continue"].firstMatch.waitForExistence(timeout: long ? 4 : 30); sleep(2)
+        for word in ["Continue", "Not Now", "Don’t Allow", "Close"] { let it = photos.buttons[word].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(3) } }
         photo("\(name)-photos")
         let all = photos.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo' OR label BEGINSWITH 'Screenshot'")), there = all.firstMatch.waitForExistence(timeout: 10), one = long && there ? all.element(boundBy: all.count - 1) : all.firstMatch
         guard one.waitForExistence(timeout: 10) else { say("NO PICTURES IN PHOTOS  ->  \(labels(photos))"); app.activate(); sleep(3); return }
