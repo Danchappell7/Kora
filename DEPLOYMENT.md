@@ -100,7 +100,7 @@ there. If so, just check the value.
 | `RESEND_API_KEY` | `re_…` from <https://resend.com/api-keys> | Probably already set |
 | `REMINDER_FROM` | `Kanbo <no-reply@kanbo.co.uk>` | Must use the verified domain from 3a |
 | `APP_URL` | `https://www.kanbo.co.uk` | No slash at the end |
-| `ANTHROPIC_API_KEY` | `sk-ant-…` from <https://console.anthropic.com/settings/keys> | Powers the AI features. First see "The Terms, the AI and old versions of the phone app" below |
+| `ANTHROPIC_API_KEY` | `sk-ant-…` from <https://console.anthropic.com/settings/keys> | Powers the AI features. Do Step 30 before you add it: see "The Terms, the AI and old versions of the phone app" below |
 | `CRON_SECRET` | the string from 3b | **New.** Guards the daily reminder email |
 | `ADMIN_NOTIFY_EMAIL` | e.g. `danchappell7@gmail.com` | Optional. Who gets "new access request" emails. Every platform admin gets them anyway; separate several addresses with commas |
 | `AI_DAILY_LIMIT` | `200` | Optional. AI requests per person per day (UK time). Default 200 |
@@ -2137,13 +2137,9 @@ still works from `public/app-version.json`, one number for each phone. Raise a n
 only once the new version is in that phone's store for everybody: every older app is
 shut out from then on, until it's updated. Putting the number back lets them in again.
 
-**Before you ever add an AI key,** run Step 26, then renew two functions. From then
-on they refuse the phone app for anybody who hasn't said yes to the AI there.
-Nothing changes on the website.
-
-```bash
-cd ~/Downloads/kora-app && git pull -q && read -s "SUPABASE_ACCESS_TOKEN?Paste your Supabase token, then press Enter: " && echo && export SUPABASE_ACCESS_TOKEN && R=htnchiljplrnjkwimgla && supabase functions deploy ai-assist --project-ref $R --use-api && supabase functions deploy crm --no-verify-jwt --project-ref $R --use-api && echo "Both are in"; unset SUPABASE_ACCESS_TOKEN
-```
+**Before you ever add an AI key,** do Step 30. From then on the server refuses the
+phone app for anybody who hasn't said yes to the AI there. Nothing changes on the
+website.
 
 ### Vercel (the app)
 
