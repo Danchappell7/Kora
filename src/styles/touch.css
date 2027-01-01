@@ -34,6 +34,9 @@
   html .ktv-due .kdate[data-empty="true"] { opacity: 1; }
   /* holding a row starts choosing: until then its box would only be pressed by accident */
   html .ktv-list:not([data-selecting="true"]) .ktv-sel { display: none; }
+  /* a board's cards can't be held for that (holding one picks it up), nor what a search found, so theirs are always there. Brought out by
+     hovering, they would cost an iPad the first tap: Safari shows the box, and opens nothing */
+  html :is(.ktv-board, .ktv-search-results) .ktv-sel { opacity: 1; }
   html :is(.ktv-cal-task, .ktv-cal-event, .ktv-cal-more) { min-height: 28px; }
   html .ktv-quad-item { min-height: 40px; }
 

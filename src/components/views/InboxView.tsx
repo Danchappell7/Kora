@@ -1490,10 +1490,12 @@ const INBOX_CSS = `
 .kinbox-mark[data-tone="ok"] { color: var(--ok, var(--st-done)); }
 .kinbox-mark[data-tone="quiet"] { color: var(--ink-3); }
 .kinbox-due { position: relative; z-index: 1; display: inline-flex; flex-shrink: 0; margin: -2px 0 -2px -6px; }
-/* no date yet: the chip ("Schedule") shows on the active row, or while its picker is open */
+/* no date yet: the chip ("Schedule") shows on the active row, or while its picker is open. Not by hovering where nothing
+   can hover: an iPhone and an iPad spend the first tap on a row on showing it, and open nothing (on those it's under ⋯) */
 .kinbox-due[data-empty="true"] { opacity: 0; pointer-events: none; transition: opacity var(--d-1, 90ms) var(--ease); }
-.kinbox-row:is(:hover, :focus-within, [data-cursor="true"]) .kinbox-due[data-empty="true"],
+.kinbox-row:is(:focus-within, [data-cursor="true"]) .kinbox-due[data-empty="true"],
 .kinbox-due[data-empty="true"]:has([aria-expanded="true"]) { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .kinbox-row:hover .kinbox-due[data-empty="true"] { opacity: 1; pointer-events: auto; } }
 .kinbox-sub .kinbox-when { margin-left: auto; }
 
 .kinbox-side { position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 28px; pointer-events: none; }
