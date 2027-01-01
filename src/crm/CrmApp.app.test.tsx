@@ -51,6 +51,11 @@ it("opened by “Scan a card” on its icon: the phone's scanner, once the CRM i
   await open(true, "/crm?scan=1"); await waitFor(() => expect(asked).toContain("KanboCards.scan"), { timeout: 8000 });
   expect(window.location.pathname + window.location.search).toBe("/crm");
 }, 20_000);
+it("opened again after the phone had shut it: as far down the page as they were", async () => {
+  app(true); window.history.replaceState({ kScroll: 300 }, "");
+  const at = history.replaceState.bind(history); vi.spyOn(history, "replaceState").mockImplementationOnce((_s, t, u) => at({ kScroll: 300 }, t, u));
+  await open(true); vi.mocked(history.replaceState).mockRestore(); await company(); await waitFor(() => expect(document.getElementById("main")!.scrollTop).toBe(300));
+}, 20_000);
 it("keeps nothing on the website", async () => {
   app(false); await open(true); await company(); await new Promise((r) => setTimeout(r, 200));
   expect([h.asked, h.rows.size]).toEqual([0, 0]);

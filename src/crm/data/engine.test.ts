@@ -1574,6 +1574,20 @@ describe("while it's open", () => {
     expect(t.engine.rows(k).rows.length).toBeGreaterThan(0); off();                       // (what was there stays)
   });
 
+  it("…and only “yes” when all of it came: one part that went wrong, or that nobody answered, is said", async () => {
+    const k = t.key("companies"); await t.load(k); t.engine.onSide("count", () => {}, side); await settle(); let went: (() => Promise<unknown>) | null = null;
+    async function side(): Promise<unknown> { return went ? went() : 1; }
+    const wrong = async () => { throw new CrmError("UNKNOWN", "no"); }, none = async () => { throw new CrmError("OFFLINE", "no"); };
+    expect(await t.engine.refresh()).toBe(true);
+    went = wrong; expect(await t.engine.refresh()).toBe("partly"); went = none; expect(await t.engine.refresh()).toBe(false); went = null;
+    for (const what of ["boot", "records", "tasks"] as const) {
+      const read = async () => { if (what === "tasks") { t.engine.nextTaskOf(t.rec("Castleford Homes").id); await settle(); } return t.backend[what]; }, real = (await read()).bind(t.backend) as never;
+      const spy = vi.spyOn(t.backend, what).mockImplementation(wrong as never); expect([what, await t.engine.refresh()]).toEqual([what, "partly"]);
+      spy.mockImplementation(real); await read(); spy.mockImplementation(none as never); expect([what, await t.engine.refresh()]).toEqual([what, false]); spy.mockImplementation(real);
+    }
+    expect(await t.engine.refresh()).toBe(true); expect(t.engine.rows(k).rows.length).toBeGreaterThan(0);
+  });
+
   it("an older answer about tasks doesn't cover a newer one", async () => {
     await t.load(t.key("companies"));
     const c = t.rec("Castleford Homes"), real = t.backend.tasks, waits: (() => void)[] = [];

@@ -98,6 +98,17 @@ describe("closed by the phone", () => {
     document.body.innerHTML = "<textarea>They open in</textarea>"; sessionStorage.setItem("kanbo-draft:u1:t-1", "They open in"); see("hidden"); document.body.innerHTML = "";
     vi.setSystemTime(Date.now() + DAY); again(); expect(here()).toBe("/tasks?task=t-1");
   });
+  it("with a window open, or something that isn't saved: back on that page too, however long it was", () => {
+    const one = { close: () => {} }; window.history.replaceState(null, "", "/crm/o/companies/r1/notes"); open.push(one); see("hidden"); open.splice(open.indexOf(one), 1);
+    vi.setSystemTime(Date.now() + DAY); again(); expect(here()).toBe("/crm/o/companies/r1/notes");
+    const unsaved = (e: Event) => e.preventDefault(); window.addEventListener("beforeunload", unsaved); see("hidden"); window.removeEventListener("beforeunload", unsaved);
+    vi.setSystemTime(Date.now() + DAY); again(); expect(here()).toBe("/crm/o/companies/r1/notes");
+    see("hidden"); vi.setSystemTime(Date.now() + DAY); again(); expect(here()).toBe("/");
+  });
+  it("…and where it's the part below the bars that scrolls, as far down that", () => {
+    document.body.innerHTML = '<div id="app"><main id="main"></main></div>'; document.getElementById("main")!.scrollTop = 480; see("hidden"); again();
+    expect((window.history.state as { kScroll?: number }).kScroll).toBe(480);
+  });
   it("as far down the page as they were, once there's enough of it; a touch leaves it to them", async () => {
     document.body.innerHTML = '<div id="app"><main id="main"></main></div>'; const page = document.getElementById("app")!; page.scrollTop = 640; see("hidden"); again();
     expect((window.history.state as { kScroll?: number }).kScroll).toBe(640);

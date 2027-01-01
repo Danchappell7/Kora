@@ -262,6 +262,11 @@ if (signin) {
     return !x ? "THE COMMENT ISN'T THERE" : (r.top >= b.top && r.bottom <= b.bottom ? "in view" : "NOT IN VIEW") + (x.dataset.marked === undefined ? ", not marked" : ", marked") + ", of " + document.querySelectorAll(".ktd-c").length; })()`);
   sh("input", "keyevent", "3"); await nap(1500); await clean(); await comes("comment"); await shade("in-26-list", "Leo Grant commented");
   if (await press("Leo Grant commented")) { let now = ""; for (let i = 0; i < 30 && !/view/.test(now); i++) { now = String(await one()); await nap(300); } say(`a notice about a comment  ->  ${now}  ->  ${front() ? await see() : "KANBO DIDN'T OPEN"}`); photo("in-26-comment"); await nap(5000); say(`a moment later  ->  ${await one()}`); await back(); }
+  // the same once the phone has shut Kanbo with another task open: what's pressed comes before where they were (App.tsx, openPath)
+  await tap("My tasks", 2500); await tap("Ring Leo", 2500); say(`another task  ->  ${await see()}`); sh("input", "keyevent", "3"); await nap(8000); sh("am", "kill", id); await nap(1000);
+  try { sh("pidof", id); say("THE PHONE DIDN'T CLOSE IT"); } catch { say("the phone closed it"); }
+  await clean(); await comes("comment"); await shade("in-26-shut-list", "Leo Grant commented");
+  if (await press("Leo Grant commented")) { await attach(); let now = ""; for (let i = 0; i < 60 && !/view/.test(now); i++) { now = String(await one()); await nap(400); } say(`its notice, with Kanbo shut  ->  ${now}  ->  ${await see()}`); photo("in-26-shut"); await back(); }
   // a page pulled down from its top is read again (lib/pullToRefresh.ts): the service tells nobody of this task by itself
   const electrician = () => ask(`(document.body.innerText.includes("Ring the electrician") ? "there" : "not there") + (document.querySelector(".kpull") ? ", the arrow is out" : "")`);
   await tap("My tasks", 2500); await fetch("http://localhost:9977/given?title=Ring%20the%20electrician"); await nap(2500); say(`a task from a colleague, before the page is pulled down  ->  ${await electrician()}`);

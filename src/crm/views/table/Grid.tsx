@@ -14,7 +14,9 @@
    ============================================================ */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SetStateAction } from "react";
 import type { Id, Row, Sort, Value } from "../../../../supabase/functions/_shared/crm/types";
+import { isNative } from "../../../lib/native";
 import { undoLast } from "../../../lib/undoStack";
+import { downTo } from "../../../lib/whileAway";
 import { Icon } from "../../../components/primitives/Icon";
 import type { MenuItem } from "../../contracts";
 import { Menu } from "../../kit";
@@ -78,6 +80,14 @@ export interface GridProps {
 }
 
 const memory = new Map<string, { top: number; left: number; sel: CellSel | null; /** which line and column that was */ cell: Cell }>();
+
+/** In the app, as Kanbo goes out of sight: where the table that's open was, for when the phone has shut Kanbo meanwhile. It goes with what's
+ *  kept for the "tab" (lib/whileAway.ts), and with the CRM's own when somebody signs out (lib/crmLocal.ts). */
+const PLACE = "kanbo-crm-table:";
+const takePlace = (key: string): [top: number, left: number] | null => {
+  if (!isNative()) return null;
+  try { const was = JSON.parse(sessionStorage.getItem(PLACE + key) ?? "null") as [number, number] | null; sessionStorage.removeItem(PLACE + key); return was; } catch { return null; }
+};
 
 /** Row height and gutter: 36px with a mouse (30 when compact), 44 for a finger. */
 function useMetrics(): { rowH: number; gutter: number; touch: boolean } {
@@ -166,10 +176,17 @@ export const Grid = forwardRef<GridHandle, GridProps>(function Grid(p, handle) {
     const was = memory.get(p.memoryKey);
     if (was) { el.scrollTop = was.top; el.scrollLeft = was.left; }
     if (was?.sel && leftHere(p.memoryKey)) back.current = was;
+    // (the rows come in a few at a time: it goes on down until it's there, or they touch it)
+    const kept = was ? null : takePlace(p.memoryKey);
+    let to = kept?.[0] ?? 0;
+    if (kept) el.scrollLeft = kept[1];
+    const there = to > 0 ? downTo(el, to, () => true, () => { to = 0; }) : undefined;
+    const keep = () => { if (document.visibilityState === "hidden") try { sessionStorage.setItem(PLACE + latest.current.p.memoryKey, JSON.stringify([to || el.scrollTop, el.scrollLeft])); } catch { /* full, or blocked */ } };
+    if (isNative()) document.addEventListener("visibilitychange", keep);
     readScroll();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
     ro?.observe(el);
-    return () => ro?.disconnect();
+    return () => { ro?.disconnect(); there?.(); document.removeEventListener("visibilitychange", keep); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { const el = scroller.current; memory.set(p.memoryKey, { top: el?.scrollTop ?? 0, left: el?.scrollLeft ?? 0, sel, cell: lastCell.current }); }, [sel, p.memoryKey]);

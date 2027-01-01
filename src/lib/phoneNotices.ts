@@ -15,7 +15,7 @@
    enough to tell the server later.
    ============================================================ */
 import { inHand, isIPad, isNative, phone, platform, safe } from "./native";
-import { offersAfterSignOut } from "./phoneOffers";
+import { offered, offersAfterSignOut } from "./phoneOffers";
 import { supabase } from "./supabase";
 import type { PushAvailability } from "../data/types";
 
@@ -194,6 +194,8 @@ export const phonePush = {
     return s?.on ? { ok: true } : { ok: false, reason: "failed", message: NOT_NOW };
   },
   disable: async (): Promise<void> => { await setPhone({ on: false }); icon = null; try { localStorage.removeItem(RING + owner); } catch { /* it wasn't kept either */ } await quietRing(); await ask("Kanbo", "unread", { count: 0 }); },
+  /** What they chose with the switch in Settings is their answer: a no there is for good as well, and Today doesn't ask (lib/phoneOffers.ts). */
+  chose: (on: boolean): void => { if (owner) offered(owner, "notices", { visit: 0, answer: on ? "yes" : "no" }); },
   test: async (): Promise<{ ok: boolean; message: string }> => {
     const m = owner ? await mine(owner) : null;
     const a = m && supabase ? await within(15_000, supabase.functions.invoke("notify", { body: { kind: "test", device: m.id } })) : null;

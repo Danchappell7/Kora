@@ -39,6 +39,30 @@ const away = () => screen.findByText("Elsewhere: record");
 beforeEach(() => { resetDrafts(); localStorage.clear(); });
 afterEach(() => { go({ page: "home" }, { replace: true }); });
 
+describe("in the app, when the phone has shut Kanbo meanwhile", () => {
+  const w = window as { Capacitor?: unknown }; let state: DocumentVisibilityState = "visible";
+  beforeEach(() => { state = "visible"; Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state }); });
+  afterEach(() => { delete w.Capacitor; delete (document as { visibilityState?: unknown }).visibilityState; sessionStorage.clear(); });
+  const hide = () => act(() => { state = "hidden"; document.dispatchEvent(new Event("visibilitychange", { bubbles: true })); state = "visible"; });
+  const places = () => Object.entries(sessionStorage).filter(([k]) => k.startsWith("kanbo-crm-table:"));
+  /** The table of an app that has just been started: another name, so nothing of it is in memory, with what was kept under that name. */
+  it("a table is as far down and across as it was, once its rows are there", async () => {
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    const t = makeTestCrm(); await show(t, "people", { config: {} }); await waitFor(() => expect(names().length).toBeGreaterThan(8));
+    const g = screen.getByRole("grid"); act(() => { g.scrollTop = 132; g.scrollLeft = 40; fireEvent.scroll(g); }); hide();
+    expect(places().map(([, v]) => v)).toEqual(["[132,40]"]); cleanup();
+    const t2 = makeTestCrm(); go({ page: "object", slug: "people" }, { replace: true });
+    const v = await t2.backend.saveView({ objectId: t2.object("people").id, listId: null, name: "Later", kind: "table", personal: false, position: 0.4, config: { columns: [name], filter: null, sorts: [], groupBy: null } as ViewConfig });
+    sessionStorage.clear(); sessionStorage.setItem(`kanbo-crm-table:o:${t2.object("people").id}:${v.id}`, "[132,40]");
+    render(<t2.Wrapper><OverlaysProvider idle={false}><Page /></OverlaysProvider></t2.Wrapper>); await act(async () => { await t2.engine().reloadModel(); }); act(() => go({ page: "object", slug: "people", view: v.id }, { replace: true }));
+    await waitFor(() => expect(names().length).toBeGreaterThan(8)); await waitFor(() => expect(screen.getByRole("grid").scrollTop).toBe(132)); expect(screen.getByRole("grid").scrollLeft).toBe(40);
+    expect(places()).toEqual([]);                       // (used once)
+  });
+  it("the website writes nothing down", async () => {
+    const t = makeTestCrm(); await show(t, "people", { config: {} }); await waitFor(() => expect(names().length).toBeGreaterThan(8)); const g = screen.getByRole("grid"); act(() => { g.scrollTop = 132; fireEvent.scroll(g); }); hide(); expect(places()).toEqual([]);
+  });
+});
+
 describe("Back, from a record", () => {
   it("gives a table back the words in Find and the cell you were on", async () => {
     const t = makeTestCrm();

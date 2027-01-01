@@ -1,5 +1,5 @@
 /* What the phone app offers by itself: which, when, and never again. */
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../data/types";
 import { dayIsTheirs, mayOffer, offered, offersAfterSignOut, offersOf, ringsFor } from "./phoneOffers";
 
@@ -23,6 +23,12 @@ describe("the phone's offers", () => {
     offered("me", "notices", { visit: 4, answer: "yes" }); expect(mayOffer("notices", offersOf("leo"), 5)).toBe(true);
     offersAfterSignOut("me"); expect(mayOffer("notices", offersOf("me"), 5)).toBe(true);
     offered("me", "notices", { visit: 5, answer: "no" }); offersAfterSignOut("me"); expect(mayOffer("notices", offersOf("me"), 6)).toBe(false);
+  });
+  it("an answer holds while Kanbo is open, also when the phone has no room to write it down", () => {
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    try { offered("ada", "notices", { visit: 4, answer: "no" }); } finally { full.mockRestore(); }
+    expect(mayOffer("notices", offersOf("ada"), 9)).toBe(false); expect(mayOffer("notices", offersOf("me"), 9)).toBe(true);
+    offered("ada", "widget", { visit: 9 }); expect(JSON.parse(localStorage.getItem("kanbo-offers:ada")!).notices.answer).toBe("no");   // (written down with the next one)
   });
   it("notices: once a task has a time, or somebody gave them one", () => {
     expect(ringsFor([task({}), task({ dueDate: "2027-01-06" })], "me")).toBe(false);

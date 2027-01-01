@@ -7,6 +7,7 @@ vi.mock("../auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "nia", em
 vi.mock("../lib/supabase", () => ({ supabase: null, isSupabaseConfigured: false }));
 vi.mock("../data/store", () => ({ store: { getProfile: async () => null, getSubscription: async () => null, bootstrap: async () => { await h.wait; return { workspaces: h.workspaces, members: [] }; } } }));
 import { useCrmAccess, __forgetAccess } from "./access";
+import { lastWorkspaceKey } from "../lib/taskOps";
 
 const mine = (id: string) => ({ id, name: id, ownerId: "nia" });
 beforeEach(() => { __forgetAccess(); h.workspaces = []; h.wait = null; window.history.replaceState({}, "", "/crm"); });
@@ -23,6 +24,13 @@ describe("useCrmAccess, back from Kanbo", () => {
     expect(result.current.state).toBe("loading");
     await waitFor(() => expect(result.current.state).toBe("ready"));
     expect(result.current.workspace?.id).toBe("ws-new");
+  });
+  it("a workspace that's asked for before it's known which are theirs is the one, here and from now on; somebody else's isn't", async () => {
+    h.workspaces = [mine("ws-1"), mine("ws-2")]; localStorage.clear(); let go = () => {}; h.wait = new Promise((r) => { go = r; });
+    const { result, unmount } = back(); act(() => result.current.choose("ws-2")); expect(result.current.state).toBe("loading"); expect(localStorage.getItem(lastWorkspaceKey("nia"))).toBeNull();
+    go(); await waitFor(() => expect(result.current.workspace?.id).toBe("ws-2")); expect(localStorage.getItem(lastWorkspaceKey("nia"))).toBe("ws-2"); unmount();
+    __forgetAccess(); h.wait = new Promise((r) => { go = r; }); const other = back(); act(() => other.result.current.choose("ws-9")); go();
+    await waitFor(() => expect(other.result.current.state).toBe("ready")); expect(other.result.current.workspace?.id).toBe("ws-2"); expect(localStorage.getItem(lastWorkspaceKey("nia"))).toBe("ws-2");
   });
   it("opens at once on the workspace that was there before, and checks behind it", async () => {
     h.workspaces = [mine("ws-1")];

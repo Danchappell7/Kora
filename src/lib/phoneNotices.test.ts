@@ -82,6 +82,9 @@ describe("this phone, at Kanbo's server", () => {
     expect(beenInHere()).toBe(true); expect(offersOf(ADA).notices).toBeUndefined(); expect(offersOf(ADA).widget).toEqual({ visit: 2, answer: "yes" });
     keepPhone(ADA); await done(); offered(ADA, "notices", { visit: 3, answer: "no" }); await leavePhone(); expect(offersOf(ADA).notices?.answer).toBe("no"); localStorage.clear();
   });
+  it("what's chosen with the switch in Settings is their answer to the offer on Today", async () => {
+    localStorage.clear(); keepPhone(ADA); await done(); phonePush.chose(false); expect(offersOf(ADA).notices?.answer).toBe("no"); phonePush.chose(true); expect(offersOf(ADA).notices?.answer).toBe("yes"); localStorage.clear();
+  });
   it("somebody else signs in while the first is still being told about: nothing of the first is kept", async () => {
     let answer: (v: unknown) => void = () => {};
     rpc.mockImplementationOnce(() => new Promise((r) => { answer = r; }));

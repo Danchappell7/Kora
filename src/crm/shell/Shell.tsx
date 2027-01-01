@@ -17,6 +17,7 @@ import { inboxSeen, leaveCrmAt, toTop } from "../../lib/appBar";
 import { chunk, lazyComponent, prefetchWhenIdle } from "../../lib/lazyLoad";
 import { isNative } from "../../lib/native";
 import { usePullToRefresh } from "../../lib/pullToRefresh";
+import { backDown } from "../../lib/whileAway";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
 import type { Access } from "../access";
 import type { Crm, CrmRoute } from "../contracts";
@@ -121,6 +122,8 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
   // (in the app: where its button in the bottom bar comes back to)
   const inApp = isNative();
   useEffect(() => { if (inApp) leaveCrmAt(crmPath(route)); }, [inApp, route]);
+  // (…and as far down it as they were, when the phone had shut Kanbo meanwhile. A table sees to its own: Grid.tsx)
+  useEffect(() => (inApp ? backDown(main.current) : undefined), [inApp]);
 
   // (in the app: these pages, pulled down from their top, are read again)
   const refresh = useRefresh();

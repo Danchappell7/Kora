@@ -26,8 +26,12 @@ export const SETTLE_MS = 10_000;
 export const SEEN_MS = 8_000;
 
 const key = (me: string) => `kanbo-offers:${me}`;
-const save = (me: string, o: Offers): void => { try { localStorage.setItem(key(me), JSON.stringify(o)); } catch { /* full: it's offered again another day */ } };
+/** What a phone without any room left couldn't write down: it holds at least until Kanbo is shut. */
+const unwritten = new Map<string, Offers>();
+const save = (me: string, o: Offers): void => { try { localStorage.setItem(key(me), JSON.stringify(o)); unwritten.delete(me); } catch { unwritten.set(me, o); } };
 export function offersOf(me: string): Offers {
+  const had = unwritten.get(me);
+  if (had) return had;
   try { const o = JSON.parse(localStorage.getItem(key(me)) ?? "null") as Offers | null; if (typeof o?.from === "number") return o; } catch { /* unreadable: it starts again */ }
   const first: Offers = { from: visits() };
   save(me, first);

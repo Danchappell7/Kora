@@ -195,7 +195,8 @@ export function useCrmAccess(): Access {
     return () => window.removeEventListener("online", again);
   }, [failed, open, retry]);
 
-  const choose = useCallback((id: string) => { writeLast(uid, id); setPicked(id); }, [uid]);
+  // (asked for before anyone knows which are theirs, by a notice that opened the app: remembered once that's known, as for a link)
+  const choose = useCallback((id: string) => { if (loaded) writeLast(uid, id); else named = id; setPicked(id); }, [uid, loaded]);
 
   return useMemo<Access>(() => {
     const base = { uid, email: user?.email ?? null, retry, choose };

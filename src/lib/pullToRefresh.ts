@@ -26,6 +26,12 @@ export const UPDATED = "Updated just now";
 export const OFFLINE = "You’re offline. New things show up here once you’re back.";
 export const NO_ANSWER = "Can’t reach Kanbo just now. Try again in a moment.";
 
+export const NOT_ALL = "Something went wrong, so not all of this is up to date. Try again in a moment.";
+export const SLOW = "Kanbo is slow to answer just now. What’s new shows up here when it does.";
+
+/** How reading a page again went. "partly": Kanbo answered, but something of it went wrong there. "late": there's no answer yet, and it's still being waited for. */
+export type Read = boolean | "partly" | "late";
+
 const wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 const offline = (): boolean => navigator.onLine === false;
 const choosing = (): boolean => { const s = window.getSelection?.(); return !!s && !s.isCollapsed; };
@@ -60,26 +66,29 @@ function arrow() {
   };
 }
 
-/** `refresh` reads the page again, and says whether Kanbo answered; null on a page that has nothing to read. `tell` shows a line of words. */
-export function usePullToRefresh(page: RefObject<HTMLElement | null>, refresh: (() => Promise<boolean>) | null, tell: (words: string) => void): void {
+/** `refresh` reads the page again, and says how that went; null on a page that has nothing to read. `tell` shows a line of words. */
+export function usePullToRefresh(page: RefObject<HTMLElement | null>, refresh: (() => Promise<Read>) | null, tell: (words: string) => void): void {
   const now = useRef({ refresh, tell }); now.current = { refresh, tell };
   const on = !!refresh && isNative();
   useEffect(() => {
     const el = page.current;
     if (!on || !el) return;
-    let pull: { id: number; x: number; y: number; at: number; drawn: ReturnType<typeof arrow> | null; caught: boolean; felt: boolean } | null = null;
+    let pull: { id: number; x: number; y: number; at: number; drawn: ReturnType<typeof arrow> | null; caught: boolean; felt: boolean; over: AbortController } | null = null;
     let reading: ReturnType<typeof arrow> | null = null;
     const away = new AbortController();
     // (there before it's needed: a screen reader doesn't read a line that arrives together with its words)
     const said = document.createElement("div");
     said.className = "sr-only"; said.setAttribute("role", "status"); document.body.append(said);
 
-    const drop = () => { pull?.drawn?.go(); pull = null; };
+    const drop = () => { pull?.drawn?.go(); pull?.over.abort(); pull = null; };
     const start = (e: TouchEvent) => {
       drop();
       if (reading || !free(e, el)) return;
       const t = e.touches[0];
-      pull = { id: t.identifier, x: t.clientX, y: t.clientY, at: Date.now(), drawn: null, caught: false, felt: false };
+      const on = e.target as Element, over = new AbortController();
+      pull = { id: t.identifier, x: t.clientX, y: t.clientY, at: Date.now(), drawn: null, caught: false, felt: false, over };
+      // (a row that's taken off the page under the finger still hears of it, and the page doesn't any more)
+      for (const type of ["touchmove", "touchend", "touchcancel"]) on.addEventListener(type, () => { if (!el.contains(on)) drop(); }, { passive: true, signal: over.signal });
     };
     const move = (e: TouchEvent) => {
       if (!pull) return;
@@ -99,18 +108,18 @@ export function usePullToRefresh(page: RefObject<HTMLElement | null>, refresh: (
     };
     const end = (e: TouchEvent) => {
       if (!pull || Array.from(e.touches).some((t) => t.identifier === pull!.id)) return;
-      if (e.type === "touchend" && pull.drawn && pull.caught) { const { drawn } = pull; pull = null; void read(drawn); } else drop();
+      if (e.type === "touchend" && pull.drawn && pull.caught) { const { drawn, over } = pull; over.abort(); pull = null; void read(drawn); } else drop();
     };
     const read = async (drawn: ReturnType<typeof arrow>) => {
       const { refresh: again } = now.current;
       if (!again) { drawn.go(); return; }
       if (offline()) { drawn.go(); now.current.tell(OFFLINE); return; }
       reading = drawn; said.textContent = ""; drawn.turn();
-      const least = wait(LEAST_MS), ok = await Promise.race([again().catch(() => false), wait(MOST_MS).then(() => false)]);
+      const least = wait(LEAST_MS), ok = await Promise.race([again().catch(() => false), wait(MOST_MS).then((): Read => "late")]);
       await least;
       if (away.signal.aborted) return;
       reading = null; drawn.go();
-      if (ok) said.textContent = UPDATED; else now.current.tell(offline() ? OFFLINE : NO_ANSWER);
+      if (ok === true) said.textContent = UPDATED; else now.current.tell(offline() ? OFFLINE : ok === "partly" ? NOT_ALL : ok === "late" ? SLOW : NO_ANSWER);
     };
     el.addEventListener("touchstart", start, { passive: true });
     el.addEventListener("touchmove", move, { passive: false });

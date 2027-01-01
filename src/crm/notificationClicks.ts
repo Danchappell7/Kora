@@ -13,7 +13,7 @@ export function openNotice(path: string, places: Places): void {
   if (isScanAddress(url)) { askToScan(); return; }   // (over whatever is open)
   if (!isCrmAddress(url.pathname)) { leaveForKanbo(path); return; }
   const ws = url.searchParams.get("ws");
-  if (ws && ws !== places.here && places.mine.includes(ws)) {
+  if (ws && ws !== places.here && (places.mine.includes(ws) || places.here === null)) {   // (null: nobody knows yet which are theirs)
     if (!mayLeave()) return;   // something unsaved: it has asked them, and they stay
     places.choose(ws);
   }
