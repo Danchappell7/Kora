@@ -53,15 +53,21 @@ describe("Kanbo's AI in the phone app", () => {
     h.may = false; server(true);
     try { render(<AiAsk open onAnswer={() => {}} />); await settle(); expect(screen.queryByRole("dialog")).toBeNull(); } finally { h.may = true; }
   });
-  it("not in the middle of things: an answer that took its time waits for the next opening", async () => {
+  it.each([["they've touched something meanwhile", 3_000, true], ["it took very long", 11_000, false]] as const)("not in the middle of things: an answer that took its time waits for the next opening (%s)", async (_, took, touched) => {
     let say = (_r: Response) => {}; vi.stubGlobal("fetch", () => new Promise<Response>((done) => { say = done; }));
     const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
     try {
-      const shown = render(<AiAsk open onAnswer={() => {}} />); now.mockReturnValue(4_000);
+      const shown = render(<AiAsk open onAnswer={() => {}} />); now.mockReturnValue(1_000 + took);
+      if (touched) fireEvent.pointerDown(document.body);
       say(new Response(`{"ok":true,"ai":true}`)); await settle();
       shown.rerender(<AiAsk open={false} onAnswer={() => {}} />); shown.rerender(<AiAsk open onAnswer={() => {}} />);
       await settle(); expect(screen.queryByRole("dialog")).toBeNull();
     } finally { now.mockRestore(); }
+  });
+  it("a slow phone that nobody has touched since is asked all the same", async () => {
+    let say = (_r: Response) => {}; vi.stubGlobal("fetch", () => new Promise<Response>((done) => { say = done; }));
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    try { render(<AiAsk open onAnswer={() => {}} />); now.mockReturnValue(8_000); say(new Response(`{"ok":true,"ai":true}`)); await settle(); expect(screen.getByRole("dialog")).toBeInTheDocument(); } finally { now.mockRestore(); }
   });
   it("the web is asked about companies there, not about people", () => {
     const site = [{ type: "domain" }], on = { ai: true };
