@@ -155,7 +155,7 @@ export const SETUP_COPY: Readonly<Record<SetupItemId, { label: string; hint: str
   connect_calendar: { label: "Connect a calendar", hint: "Your meetings shape the plan Kanbo draws for your day.", action: "Connect" },
   add_domain: { label: "Add your company domain", hint: "Colleagues signing up with your company's email address get in without waiting.", action: "Add" },
   connect_slack: { label: "Connect Slack", hint: "Turn messages into tasks and post updates to your channels.", action: "Connect" },
-  plan_day: { label: "Plan your day", hint: "Press P on Today: Kanbo lays out your work around your meetings.", action: "Plan" },
+  plan_day: { label: "Plan your day", hint: "Kanbo lays out your work around your meetings.", action: "Plan" },
   complete_task: { label: "Complete a task", hint: "Tick the circle beside any task to finish it.", action: "Open" },
   install_app: { label: "Install the app", hint: "Kanbo on your dock or home screen, with notifications.", action: "Install" },
   set_notifications: { label: "Set your notifications", hint: "Choose what reaches you, and when.", action: "Choose" },
