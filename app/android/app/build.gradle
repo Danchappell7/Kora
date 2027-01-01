@@ -4,14 +4,19 @@ def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 
+// the version stands in one place for both phones: app/version.xcconfig (Xcode's own kind of file, which reads like any list of names and values).
+// A test build gets its run's number: KANBO_BUILD
+def numbers = new Properties()
+rootProject.file('../version.xcconfig').withInputStream { numbers.load(it) }
+
 android {
     namespace = "uk.co.kanbo.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "uk.co.kanbo.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode = (System.getenv('KANBO_BUILD') ?: numbers.getProperty('CURRENT_PROJECT_VERSION')).trim().toInteger()
+        versionName = numbers.getProperty('MARKETING_VERSION').trim()
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

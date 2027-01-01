@@ -1,0 +1,112 @@
+// What an upload to the App Store and Google Play needs: one version, Apple's privacy files, and the checker that looks at the finished builds
+// (check-release.mjs, run by .github/workflows/app-check.yml). Reads the phone projects as they are; builds nothing.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { androidTrouble, iosTrouble, numbers, pagesOf, privacyTrouble, REASONS, renamed } from "./check-release.mjs";
+
+const read = (p: string) => readFileSync(`app/${p}`, "utf8"), IOS = "ios/App/", project = read(`${IOS}App.xcodeproj/project.pbxproj`);
+/** A plist as plutil would give it. */
+function plist(text: string): any {
+  const of = (e: Element): any => {
+    const inside = [...e.children];
+    if (e.tagName === "dict") return Object.fromEntries(inside.filter((c) => c.tagName === "key").map((k) => [k.textContent!, of(k.nextElementSibling!)]));
+    return e.tagName === "array" ? inside.map(of) : e.tagName === "string" ? e.textContent : e.tagName === "integer" ? Number(e.textContent) : e.tagName === "true" ? true : e.tagName === "false" ? false : expect.fail(e.tagName);
+  };
+  return of(new DOMParser().parseFromString(text, "text/xml").documentElement.firstElementChild!);
+}
+/** What one of the three programs is made from, by Xcode's own list. */
+function partsOf(target: string, phase: "Sources" | "Resources"): string[] {
+  const list = new RegExp(`/\\* ${target} \\*/ = \\{\\s*isa = PBXNativeTarget;[\\s\\S]*?buildPhases = \\(([\\s\\S]*?)\\);`).exec(project)![1], id = new RegExp(`(\\w+) /\\* ${phase} \\*/`).exec(list)?.[1];
+  return id ? [...new RegExp(`${id} /\\* ${phase} \\*/ = \\{[\\s\\S]*?files = \\(([\\s\\S]*?)\\);`).exec(project)![1].matchAll(/(\w+) \/\* (.+?) in /g)].map((m) => `${m[1]} ${m[2]}`) : [];
+}
+const PROGRAMS = ["App", "Widgets", "Share"], privacy = (p: string) => plist(read(`${IOS}${p}/PrivacyInfo.xcprivacy`));
+
+describe("the version", () => {
+  it("stands in one place, for all three iPhone programs and for Android", () => {
+    const all = numbers(read("version.xcconfig"), undefined);
+    expect(all.version).toMatch(/^\d+\.\d+(\.\d+)?$/); expect(all.build).toMatch(/^[1-9]\d*$/);
+    expect(numbers(read("version.xcconfig"), "31").build).toBe("31");
+    expect(project).not.toMatch(/(MARKETING_VERSION|CURRENT_PROJECT_VERSION) =/);
+    const ref = /(\w+) \/\* version\.xcconfig \*\/ = \{isa = PBXFileReference;[^}]*path = \.\.\/\.\.\/version\.xcconfig; sourceTree = SOURCE_ROOT;/.exec(project)![1];
+    const both = /buildConfigurationList = (\w+) \/\* Build configuration list for PBXProject/.exec(project)![1], configs = [...new RegExp(`${both} .*? = \\{[\\s\\S]*?buildConfigurations = \\(([\\s\\S]*?)\\);`).exec(project)![1].matchAll(/(\w+) \/\*/g)].map((m) => m[1]);
+    expect(configs).toHaveLength(2);
+    for (const c of configs) expect(project).toMatch(new RegExp(`${c} /\\* \\w+ \\*/ = \\{\\s*isa = XCBuildConfiguration;\\s*baseConfigurationReference = ${ref} `));
+    const gradle = read("android/app/build.gradle");
+    for (const n of ["CURRENT_PROJECT_VERSION", "MARKETING_VERSION"]) expect(gradle).toContain(`numbers.getProperty('${n}')`);
+    expect(gradle).not.toMatch(/version(Code|Name)\s*=?\s*["'\d]/);
+  });
+});
+
+describe("Apple's privacy files", () => {
+  it("each program has one, copied into it, in words Apple takes", () => {
+    const ids = PROGRAMS.map((p) => {
+      expect([p, privacyTrouble(privacy(p))]).toEqual([p, []]);
+      const mine = partsOf(p, "Resources").filter((f) => f.endsWith(" PrivacyInfo.xcprivacy")); expect([p, mine.length]).toEqual([p, 1]);
+      return new RegExp(`${mine[0].split(" ")[0]} /\\*.*?fileRef = (\\w+)`).exec(project)![1];
+    });
+    expect(new Set(ids).size).toBe(3);
+    ids.forEach((id, i) => expect(new RegExp(`/\\* ${PROGRAMS[i]} \\*/ = \\{\\s*isa = PBXGroup;\\s*children = \\(([\\s\\S]*?)\\);`).exec(project)![1]).toContain(id));
+  });
+  // (fails when new Swift asks the phone for one of these, and says which: then the reason belongs in that program's PrivacyInfo.xcprivacy)
+  it("say a reason for everything the code asks the phone for that needs one, and for nothing else", () => {
+    for (const p of PROGRAMS) {
+      const code = partsOf(p, "Sources").map((f) => { const n = f.split(" ")[1]; for (const d of [p, "Shared"]) try { return read(`${IOS}${d}/${n}`); } catch { /* the other folder */ } throw new Error(`where is ${n}?`); }).join("\n").replace(/\/\/.*$/gm, "");
+      const asked = Object.entries(REASONS).filter(([, r]) => r.swift.test(code)).map(([k]) => k), said = (privacy(p).NSPrivacyAccessedAPITypes ?? []).map((a: any) => a.NSPrivacyAccessedAPIType.replace("NSPrivacyAccessedAPICategory", ""));
+      expect([p, said.sort()]).toEqual([p, asked.sort()]);
+    }
+  });
+  it("say what Kanbo collects, as the store's form does: nothing to follow people with", () => {
+    const all = privacy("App").NSPrivacyCollectedDataTypes;
+    expect(all.map((d: any) => d.NSPrivacyCollectedDataType.replace("NSPrivacyCollectedDataType", ""))).toEqual(["Name", "EmailAddress", "OtherDataTypes", "Contacts", "EmailsOrTextMessages", "PhotosorVideos", "OtherUserContent", "UserID", "DeviceID", "ProductInteraction", "CrashData", "PerformanceData"]);
+    for (const p of PROGRAMS) { expect(privacy(p).NSPrivacyTracking).toBe(false); for (const d of privacy(p).NSPrivacyCollectedDataTypes) expect([d.NSPrivacyCollectedDataTypeTracking, d.NSPrivacyCollectedDataTypeLinked]).toEqual([false, true]); }
+  });
+  it("what Apple refuses is found", () => {
+    const api = (kind: string, ...codes: string[]) => ({ NSPrivacyAccessedAPITypes: [{ NSPrivacyAccessedAPIType: `NSPrivacyAccessedAPICategory${kind}`, NSPrivacyAccessedAPITypeReasons: codes }] });
+    expect(privacyTrouble({ NSPrivacyTracking: false, ...api("FileTimestamp", "C617.1") })).toEqual([]);
+    for (const bad of [{ NSPrivacyAccessedAPITypes: [] }, { NSPrivacyTracking: "no" }, { NSPrivacyTracking: true }, { NSPrivacyTracking: false, NSPrivacyTrackingDomains: ["ads.example"] }, { Something: true },
+      api("UserDefaults"), api("UserDefaults", "C617.1"), api("Clipboard", "CA92.1"), { NSPrivacyCollectedDataTypes: [{ NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypePhotos" }] }]) expect([bad, privacyTrouble(bad).length > 0]).toEqual([bad, true]);
+  });
+});
+
+describe("the finished iPhone app", () => {
+  const want = { version: "1.0", build: "31" };
+  const info = (id: string) => ({ CFBundleIdentifier: id, CFBundleShortVersionString: "1.0", CFBundleVersion: "31", DTPlatformName: "iphoneos", CFBundleSupportedPlatforms: ["iPhoneOS"], DTXcode: "2720", MinimumOSVersion: "18.0", UIDeviceFamily: [1] });
+  const good = (): any => ({
+    app: [{ at: "", files: [], privacy: privacy("App"), info: { ...plist(read(`${IOS}App/Info.plist`)), ...info("uk.co.kanbo.app"), CFBundleExecutable: "App", CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon" } } } },
+      { at: "PlugIns/Share.appex", files: [], privacy: privacy("Share"), info: info("uk.co.kanbo.app.share") }, { at: "PlugIns/Widgets.appex", files: [], privacy: privacy("Widgets"), info: info("uk.co.kanbo.app.widgets") }],
+    code: [{ at: "App", arch: "arm64\n", platform: "IOS" }], others: [], pretend: [],
+  });
+  it("as it should be, nothing is wrong", () => expect(iosTrouble(good(), want)).toEqual([]));
+  it.each<[string, (a: any) => void, RegExp]>([
+    ["a simulator's part", (a) => { a.code[0].platform = "IOSSIMULATOR"; }, /simulator/], ["two kinds of processor", (a) => { a.code[0].arch = "x86_64 arm64"; }, /x86_64/],
+    ["another version in the widgets", (a) => { a.app[2].info.CFBundleVersion = "30"; }, /Widgets.*\(30\), not 1\.0 \(31\)/], ["no privacy file", (a) => { a.app[1].privacy = null; }, /Share.*PrivacyInfo/],
+    ["no answer about encryption", (a) => { delete a.app[0].info.ITSAppUsesNonExemptEncryption; }, /encryption/], ["no icon", (a) => { a.icons = false; }, /icon/], ["a program missing", (a) => { a.app.pop(); }, /programs/],
+    ["a value never filled in", (a) => { a.app[0].info.CFBundleName = "$(NAME)"; }, /never filled in/], ["pages made for the tests", (a) => { a.pretend = ["public/a.js"]; }, /test machine/], ["talking without https", (a) => { a.app[0].info.NSAppTransportSecurity = {}; }, /https/],
+    ["an iPad that only stands upright", (a) => { a.app[0].info.UIDeviceFamily = [1, 2]; }, /iPad/], ["an old Xcode", (a) => { a.app[0].info.DTXcode = "1640"; }, /Xcode/], ["a library's broken privacy file", (a) => { a.others = [{ at: "x", privacy: { NSPrivacyAccessedAPITypes: [] } }]; }, /x: /],
+  ])("finds %s", (_, harm, said) => { const a = good(); harm(a); const no = iosTrouble(a, want); expect(no).toHaveLength(1); expect(no[0]).toMatch(said); });
+});
+
+describe("the finished Android app", () => {
+  const want = { version: "1.0", build: "31" }, ours = "uk.co.kanbo.app.KanboPlugin", theirs = "com.capacitorjs.plugins.share.SharePlugin";
+  const good = (): any => ({
+    badging: `package: name='uk.co.kanbo.app' versionCode='31' versionName='1.0' compileSdkVersion='37'\nminSdkVersion:'26'\ntargetSdkVersion:'37'\nuses-permission: name='android.permission.INTERNET'\nuses-permission: name='android.permission.POST_NOTIFICATIONS'`,
+    tree: `E: receiver (line=9)\n  A: http://schemas.android.com/apk/res/android:name(0x01010003)="uk.co.kanbo.app.Press"`,
+    files: ["assets/public/index.html", "assets/capacitor.config.json", "assets/capacitor.plugins.json", "classes.dex"], bundle: ["BundleConfig.pb", "base/manifest/AndroidManifest.xml", "base/dex/classes.dex", "base/assets/public/index.html"],
+    mapping: `# compiler: R8\nandroidx.work.Something -> b2.c:\n${ours} -> ${ours}:\n    1:1:void load():40:40 -> load\n`, plugins: [theirs], libs: [{ at: "lib/arm64-v8a/a.so", page: 16384 }], pretend: [],
+  });
+  it("as it should be, nothing is wrong", () => expect(androidTrouble(good(), want)).toEqual([]));
+  it.each<[string, (a: any) => void, RegExp]>([
+    ["another version", (a) => { a.badging = a.badging.replace("'31'", "'1'"); }, /\(1\), not 1\.0 \(31\)/], ["an app anybody can look into", (a) => { a.badging += "\napplication-debuggable"; }, /debuggable/],
+    ["the test phones' door", (a) => { a.tree += '="uk.co.kanbo.app.TryNotice"'; }, /door/], ["talking without https", (a) => { a.tree += "\nA: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=true"; }, /https/],
+    ["a permission nobody decided on", (a) => { a.badging += "\nuses-permission: name='com.google.android.gms.permission.AD_ID'"; }, /AD_ID/], ["an old target", (a) => { a.badging = a.badging.replace("targetSdkVersion:'37'", "targetSdkVersion:'35'"); }, /35/],
+    ["R8 that didn't run", (a) => { a.mapping = ""; }, /R8/], ["a plug-in that lost its name", (a) => { a.mapping += `${theirs} -> c0.d:\n`; }, /SharePlugin is called by name/],
+    ["a library for small pages only", (a) => { a.libs[0].page = 4096; }, /16 KB/], ["no pages", (a) => { a.files.shift(); }, /index\.html/], ["pages made for the tests", (a) => { a.pretend = ["assets/public/a.js"]; }, /test machine/],
+  ])("finds %s", (_, harm, said) => { const a = good(); harm(a); const no = androidTrouble(a, want); expect(no).toHaveLength(1); expect(no[0]).toMatch(said); });
+  it("reads how a library's pieces lie in memory", () => {
+    const elf = Buffer.alloc(64 + 3 * 56); elf.write("\x7fELF", "latin1"); elf[4] = 2; elf.writeBigUInt64LE(64n, 32); elf.writeUInt16LE(56, 54); elf.writeUInt16LE(3, 56);
+    [[1, 16384n], [1, 4096n], [2, 8n]].forEach(([kind, align], i) => { elf.writeUInt32LE(Number(kind), 64 + i * 56); elf.writeBigUInt64LE(BigInt(align), 64 + i * 56 + 48); });
+    expect(pagesOf(elf)).toBe(4096); expect(pagesOf(Buffer.from("nothing of the kind"))).toBe(0);
+  });
+  it("a class R8 didn't mention still has its name", () => expect(renamed("a.B -> c.d:\n", ["a.B", "a.Bb", "x.Y"])).toEqual(["a.B"]));
+  it("what's called by name is ours to keep: no rule, and the page's calls go nowhere", () => { const rules = read("android/app/proguard-rules.pro"); expect(rules).toMatch(/^-keep class uk\.co\.kanbo\.app\.\*\* \{ \*; \}$/m); expect(read("android/app/build.gradle")).toMatch(/release \{\s*minifyEnabled true\s*proguardFiles .*'proguard-rules\.pro'/); });
+});

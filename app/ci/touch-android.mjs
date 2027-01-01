@@ -205,6 +205,14 @@ if (signin) {
   sh("am", "start", "-a", "android.intent.action.VIEW", "-d", `https://www.kanbo.co.uk/?claim=${"I".repeat(43)}`, "-n", `${id}/.MainActivity`); await nap(3000);
   say("an invitation opened  ->  " + await until(/over it: Join Rillbrook/)); await nap(800); photo("in-25-asks");
   await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
+  // links to the website (src/lib/appLinks.ts): allowed by hand, as somebody can in the phone's settings, since no website names this app yet. The phone is
+  // only asked who would open each. None is opened: that would be the real website
+  try { sh("pm", "set-app-links-allowed", "--user", "0", "--package", id, "true"); sh("pm", "set-app-links-user-selection", "--user", "0", "--package", id, "true", "www.kanbo.co.uk"); } catch (e) { say(`links couldn't be allowed: ${String(e.message).slice(0, 120)}`); }
+  const opens = (page) => { try { return sh("cmd", "package", "resolve-activity", "--brief", "--user", "0", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE", "-d", `'https://www.kanbo.co.uk${page}'`).includes(`${id}/`); } catch { return null; } };
+  const some = "0a0a0a0a-0000-4000-8000-000000000001";
+  for (const [wanted, pages] of [[true, [`/?task=${some}`, `/?claim=${"I".repeat(43)}`, `/p/${some}`, "/inbox", "/crm", `/crm/o/people/${some}?ws=${some}`]],
+    [false, ["/", "/?code=x", `/?token_hash=x&type=invite&claim=${"I".repeat(43)}`, "/?calendar=finish&calendar_code=x", "/crm/campaigns?canva=finish", "/privacy", "/delete-account", "/admin", "/f/x"]]])
+    say(`links that ${wanted ? "open Kanbo" : "stay in the browser"}  ->  ${pages.map((p) => { const now = opens(p); return `${now === null ? "NOT TOLD" : now === wanted ? "yes" : "NO"} ${p.slice(0, 34)}`; }).join("  |  ")}`);
   process.exit(0);
 }
 

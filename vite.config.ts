@@ -2,8 +2,10 @@
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { linkFiles } from "./src/lib/appLinks";
 import { buildInfoFromEnv } from "./src/lib/buildInfo";
 import { vendorChunk } from "./src/lib/vendorChunks";
+import { APP_IDS } from "./supabase/functions/_shared/appIds";
 
 /** The page inside the iPhone and Android app (VITE_NATIVE=1, app/): drawn from edge to edge, with the typeface that's packed in
  *  (app/ci/pack.mjs), and with the website's own rules about what it may load written on it, since there's no server here to send them. */
@@ -26,9 +28,15 @@ function nativePage(): Plugin {
   }, page) } };
 }
 
+/** What tells iPhones and Android phones which of our links open the app (src/lib/appLinks.ts). Written into the website only, each once its
+ *  phone's company knows us: until then there's no such file, and every link opens in the browser. */
+function phoneLinks(): Plugin {
+  return { name: "kanbo-phone-links", apply: "build", generateBundle() { for (const [fileName, what] of Object.entries(linkFiles(APP_IDS))) this.emitFile({ type: "asset", fileName, source: JSON.stringify(what, null, 1) }); } };
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
-  plugins: [react(), ...(process.env.VITE_NATIVE === "1" ? [nativePage()] : [])],
+  plugins: [react(), process.env.VITE_NATIVE === "1" ? nativePage() : phoneLinks()],
   // the running build (commit, build time, Vercel environment): Sentry's release
   // tag and /admin › System status. Read through src/lib/buildInfo.ts BUILD_INFO.
   define: {

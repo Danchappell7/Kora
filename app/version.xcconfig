@@ -1,0 +1,5 @@
+// The one place for Kanbo's version on both phones. Xcode reads this file as it is (all three iPhone programs), and so does app/android/app/build.gradle.
+// For a release raise both by hand: the first is what people see, the second only ever goes up, by one or more for every upload to a store.
+// A test build gets its run's number instead of the second (.github/workflows/app-check.yml).
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
