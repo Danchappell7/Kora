@@ -7,10 +7,12 @@ mkdir -p "$out"
 photo() { adb exec-out screencap -p > "$out/android-$1.png"; }
 go() { adb shell am start -W -a android.intent.action.VIEW -d "'$id://open/$1'" "$id" > /dev/null; }
 adb shell dumpsys package com.google.android.webview | grep -m1 versionName | tee "$out/webview.txt"
+# (what's in it that isn't Java: a library built for the old page size wouldn't start on a phone with the new one)
+unzip -l "$apk" | grep -E "\.so$" | tee "$out/libraries.txt"; [ -s "$out/libraries.txt" ] || echo "no libraries of its own" | tee "$out/libraries.txt"
 adb install -r "$apk"
 # first as a finger uses it, from nothing, as on the very first day
 adb logcat -c
-timeout 480 node "$here/touch-android.mjs" "$out" || echo "the touches stopped early"
+timeout 540 node "$here/touch-android.mjs" "$out" || echo "the touches stopped early"
 adb logcat -d | grep -aE "Capacitor|chromium|AndroidRuntime|kanbo" | head -400 > "$out/android-log-touch.txt"
 # then by its links
 adb logcat -c

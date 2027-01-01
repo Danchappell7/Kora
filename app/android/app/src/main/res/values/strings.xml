@@ -8,6 +8,8 @@
     <!-- a long press on the icon: in short, and where there's room -->
     <string name="offer_new">New task</string>
     <string name="offer_new_long">Add a new task</string>
+    <string name="offer_scan">Scan a card</string>
+    <string name="offer_scan_long">Scan a business card</string>
     <string name="offer_search">Search</string>
     <string name="offer_search_long">Search Kanbo</string>
     <string name="offer_inbox">Inbox</string>

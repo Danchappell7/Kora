@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(KanboPlugin.class);
         registerPlugin(BroughtPlugin.class);
+        registerPlugin(Cards.class);
         // opened again from the phone's list of apps, after the phone had closed it: Android repeats what it was opened with the first time,
         // and a new task asked for this morning would open once more
         if (savedInstanceState != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) setIntent(new Intent(this, MainActivity.class));
@@ -57,8 +58,9 @@ public class MainActivity extends BridgeActivity {
             getSystemService(ShortcutManager.class).setDynamicShortcuts(
                 Arrays.asList(
                     page(0, "new", "/?new=1", R.string.offer_new, R.string.offer_new_long, R.mipmap.offer_new),
-                    page(1, "search", "/search", R.string.offer_search, R.string.offer_search_long, R.mipmap.offer_search),
-                    page(2, "inbox", "/inbox", R.string.offer_inbox, R.string.offer_inbox_long, R.mipmap.offer_inbox)
+                    page(1, "scan", "/crm?scan=1", R.string.offer_scan, R.string.offer_scan_long, R.mipmap.offer_scan),
+                    page(2, "inbox", "/inbox", R.string.offer_inbox, R.string.offer_inbox_long, R.mipmap.offer_inbox),
+                    page(3, "search", "/search", R.string.offer_search, R.string.offer_search_long, R.mipmap.offer_search)
                 )
             );
         } catch (RuntimeException notHere) {

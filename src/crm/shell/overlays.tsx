@@ -10,6 +10,7 @@ import { createContext, Suspense, useCallback, useContext, useEffect, useLayoutE
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { useBackCloses } from "../../lib/backCloses";
 import { chunk, lazyComponent, prefetchWhenIdle, type Chunk } from "../../lib/lazyLoad";
+import { isNative } from "../../lib/native";
 import type { AskContext, CrmRecord, Id } from "../../../supabase/functions/_shared/crm/types";
 import type { CrmRoute, Overlays, Src } from "../contracts";
 import { useCrm } from "../data/store";
@@ -24,6 +25,8 @@ const merge = chunk(() => import("../views/record/MergeRecords"));
 const task = chunk(() => import("../views/record/NewTask"));
 const note = chunk(() => import("../views/record/NewNote"));
 const call = chunk(() => import("../views/record/LogCall"));
+const afterCall = chunk(() => import("../views/record/AfterCall"));
+const scan = chunk(() => import("../views/record/ScanCard"));
 const toList = chunk(() => import("../views/lists/AddToList"));
 const composer = chunk(() => import("../views/email/Composer"));
 const enrollDialog = chunk(() => import("../views/sequences/EnrollDialog"));
@@ -48,6 +51,8 @@ const DIALOGS = {
   task: lazyComponent(task, (m) => m.NewTask, "NewTask"),
   note: lazyComponent(note, (m) => m.NewNote, "NewNote"),
   call: lazyComponent(call, (m) => m.LogCall, "LogCall"),
+  after: lazyComponent(afterCall, (m) => m.AfterCall, "AfterCall"),
+  scan: lazyComponent(scan, (m) => m.ScanCard, "ScanCard"),
   toList: lazyComponent(toList, (m) => m.AddToList, "AddToList"),
   compose: lazyComponent(composer, (m) => m.Composer, "Composer"),
   enroll: lazyComponent(enrollDialog, (m) => m.EnrollDialog, "EnrollDialog"),
@@ -65,7 +70,7 @@ type PropsOf<K extends Kind> = Omit<ComponentProps<typeof DIALOGS[K]>, "onClose"
 interface Layer { key: number; kind: Kind; props: Record<string, unknown> }
 
 /** Fetched while the browser is idle, likeliest first, so the first press opens at once. */
-export const OVERLAY_CHUNKS: Chunk[] = [palette, peek, create, task, note, toList, composer, call, runFlow, enrollDialog, merge, listDialog, shortcuts, meeting, askPanel, details, twins] as Chunk[];
+export const OVERLAY_CHUNKS: Chunk[] = [...(isNative() ? [scan, afterCall] : []), palette, peek, create, task, note, toList, composer, call, runFlow, enrollDialog, merge, listDialog, shortcuts, meeting, askPanel, details, twins] as Chunk[];
 
 /* ---------------- the current record or selection ---------------- */
 
@@ -188,6 +193,8 @@ export function OverlaysProvider({ children, idle = true }: { children: ReactNod
     newTask: (q = {}) => push("task", { recordIds: q.recordIds ?? [], ...(q.title ? { title: q.title } : {}) }),
     newNote: (q = {}) => push("note", q),
     logCall: (q = {}) => push("call", { recordIds: q.recordIds ?? [] }),
+    askAboutCall: (q) => push("after", q),
+    scanCard: () => push("scan", {}),
     logActivity: (q = {}) => { const props = { ...q, recordIds: q.recordIds ?? q.edit?.recordIds ?? [] }; push("call", props); },
     openMeeting: (id) => push("meeting", { id }),
     openDuplicates: (objectId) => push("twins", { objectId }),

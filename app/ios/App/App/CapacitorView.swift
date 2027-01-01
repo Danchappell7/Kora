@@ -17,6 +17,7 @@ final class KanboViewController: CAPBridgeViewController {
         if let webView { edge = EdgeSwipe(webView) }
         bridge?.registerPluginInstance(KanboPlugin())
         bridge?.registerPluginInstance(BroughtPlugin())
+        bridge?.registerPluginInstance(CardPlugin())
         Notices.shared.page = { [weak self] in self?.webView?.url }
     }
 }

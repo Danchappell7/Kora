@@ -24,14 +24,21 @@ Object.assign(tables, crm, { workspaces: [{ id: WS, name: "Northwind Studio", lo
   projects: [{ id: "0a0a0a0a-0000-4000-8000-0000000000b1", workspace_id: WS, name: "Shop refit", emoji: "🛠️", color: "oklch(0.74 0.14 230)", owner_id: ada.id, created_at: ada.created_at }],
   workspace_members: [{ id: randomUUID(), workspace_id: WS, user_id: ada.id, name: "Ada Park", email: ada.email, role: "owner", status: "active", joined_at: ada.created_at },
     { id: randomUUID(), workspace_id: WS, user_id: leo.id, name: leo.name, email: leo.email, role: "member", status: "active", joined_at: ada.created_at }] });
+/** As its database does: by what its object calls a name. */
+const named = (r) => { const a = tables.crm_attributes.find((x) => x.object_id === r.object_id && x.slug === "name"), v = a && r.values[a.id]; return (v && typeof v === "object" ? v.full : v) || r.name; };
 /** What the CRM asks by name. */
 const CRM = {
-  crm_my_mailboxes: () => [], crm_tasks: () => [], crm_search: ({ p_q }) => tables.crm_records.filter((r) => r.name.toLowerCase().includes(String(p_q).toLowerCase())).slice(0, 20),
+  crm_my_mailboxes: () => [], crm_tasks: () => [], crm_forgotten_among: () => [], crm_search: ({ p_q, p_objects }) => tables.crm_records.filter((r) => (!p_objects || p_objects.includes(r.object_id)) && `${r.name} ${JSON.stringify(r.values)}`.toLowerCase().includes(String(p_q).toLowerCase())).slice(0, 20),
   crm_interactions: ({ p_records, p_kinds, p_before, p_limit = 50 }) => meetings.filter((i) => (!p_records || i.recordIds.some((id) => p_records.includes(id))) && (!p_kinds || p_kinds.includes(i.kind)) && (!p_before || i.at < p_before)).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, p_limit),
   crm_save_records: ({ p_object, p_rows }) => ({ related: [], saved: p_rows.map(({ id, values }) => {
     let r = tables.crm_records.find((x) => x.id === id); if (!r) tables.crm_records.push(r = { ...tables.crm_records[0], id, object_id: p_object, comms: null, logo_url: null, created_at: new Date().toISOString(), values: {} });
-    r.values = { ...r.values, ...values }; r.updated_at = new Date().toISOString(); say(`the CRM kept a change to ${r.name}`); return r;
+    r.values = { ...r.values, ...values }; r.name = named(r); r.updated_at = new Date().toISOString(); say(`the CRM kept a change to ${r.name}`); return r;
   }) }),
+  // a call that was logged: what happened, and (crm_calls, as any table) how long it took
+  crm_log_activity: ({ p_activity: a }) => {
+    const i = { ...meetings[0], title: a.title, body: a.body, outcome: a.outcome, kind: a.kind, at: a.at, endsAt: a.endsAt ?? null, recordIds: a.recordIds, participants: [], direction: null, threadId: null, mailboxId: null, userId: ada.id, id: randomUUID(), createdAt: new Date().toISOString() };
+    meetings.push(i); say(`logged: ${i.kind}, "${i.title}", ${i.outcome}, ${i.endsAt ? Math.round((Date.parse(i.endsAt) - Date.parse(i.at)) / 60_000) : "?"} min, with ${tables.crm_records.filter((r) => i.recordIds.includes(r.id)).map((r) => r.name).join(", ") || "NOBODY"}`); return i;
+  },
 };
 /** This phone, as Kanbo's server knows it (0065): its row, and the key it uses while Kanbo is closed. */
 const PHONE = "0a0a0a0a-0000-4000-8000-0000000000d1", KEY = `kanbo_dk_${"p".repeat(43)}`;

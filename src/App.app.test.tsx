@@ -124,6 +124,10 @@ describe("Kanbo in the app", () => {
     await go("/tasks"); act(() => arrive("https://www.kanbo.co.uk/?task=t-1")); await screen.findByRole("dialog", { name: /Finalise Q3 launch/ }); await beat(); expect(pull()).toBe(false);
   }, 30_000);
 
+  it("“Scan a card” on the icon is the CRM's: it goes over there", async () => {
+    await boot(); act(() => arrive("https://www.kanbo.co.uk/crm?scan=1")); await waitFor(() => expect(address()).toBe("/crm?scan=1"));
+  }, 30_000);
+
   // (it's in Settings that somebody switches notifications on, and sends themselves one to try)
   it("a notice that's pressed is seen: Settings and an open menu make way for it", async () => {
     await boot();

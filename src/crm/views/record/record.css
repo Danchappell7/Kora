@@ -548,6 +548,14 @@ button.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 
 .kcr-ownlist { margin: 4px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); display: grid; gap: 12px; min-width: 0; }
 .kcr-ownlist > legend { float: left; width: 100%; padding: 0; }
 .kcr-ownlist > legend + * { clear: both; }
+/* from a business card (the phone app): what's left of it, to copy; and the few words a scan can end in */
+.kcr-oncard { padding-top: var(--s-3); border-top: 1px solid var(--line); }
+.kcr-oncard > ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.kcr-oncard > ul > li { display: flex; align-items: center; gap: var(--s-2); min-height: 32px; color: var(--ink-2); }
+.kcr-oncard > ul > li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.kcr-say { margin: 0; color: var(--ink-2); font: 400 var(--t-ui)/var(--lh-ui) var(--font-ui); }
+/* back from a call: "About 6 minutes" */
+.kcr-about-l { margin-left: 0; align-self: flex-start; color: var(--ink-2); }
 
 @media (max-width: 859px) {
   .kcr-research-go { flex-direction: column; align-items: stretch; }

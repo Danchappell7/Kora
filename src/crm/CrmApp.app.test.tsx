@@ -23,11 +23,11 @@ vi.mock("../lib/lazyLoad", async (real) => ({ ...(await real<object>()), prefetc
 const app = (yes: boolean) => { (window as { Capacitor?: unknown }).Capacitor = yes ? { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async () => ({}), addListener: () => ({ remove() {} }) } : undefined; };
 let kanbo: ReturnType<typeof import("./data/testkit").makeTestCrm> | null = null;
 /** Opened as after the app was closed: nothing left in memory. */
-async function open(answers: boolean) {
+async function open(answers: boolean, at?: string) {
   vi.resetModules();
   const [{ makeTestCrm }, { CrmError }, { ToastProvider }, { default: CrmApp }] = await Promise.all([import("./data/testkit"), import("./data/backend"), import("../components/Toast"), import("./CrmApp")]);
   const { backend, record } = kanbo ??= makeTestCrm();
-  window.history.replaceState({}, "", `/crm/o/companies/${record("Harbour & Vale")!.id}`);
+  window.history.replaceState({}, "", at ?? `/crm/o/companies/${record("Harbour & Vale")!.id}`);
   h.make = () => {
     const no = async () => { throw new CrmError("OFFLINE", "Kanbo couldn't be reached."); };
     return answers ? backend : new Proxy(backend as CrmBackend, { get: (b, k: keyof CrmBackend) => (typeof b[k] === "function" && k !== "subscribe" ? no : b[k]) });
@@ -46,6 +46,11 @@ it("opens with what was last read when nobody answers, and says from when that i
   await open(false); await company();
   expect(await screen.findByText(/^Can't reach Kanbo just now\. This is how it was at \d\d:\d\d\. Changes need a connection\.$/)).toBeInTheDocument();
 }, 40_000);
+it("opened by “Scan a card” on its icon: the phone's scanner, once the CRM is there, and the address forgets it", async () => {
+  app(true); const asked: string[] = []; (window as { Capacitor?: { nativePromise?: unknown } }).Capacitor!.nativePromise = async (...c: string[]) => { asked.push(`${c[0]}.${c[1]}`); return {}; };
+  await open(true, "/crm?scan=1"); await waitFor(() => expect(asked).toContain("KanboCards.scan"), { timeout: 8000 });
+  expect(window.location.pathname + window.location.search).toBe("/crm");
+}, 20_000);
 it("keeps nothing on the website", async () => {
   app(false); await open(true); await company(); await new Promise((r) => setTimeout(r, 200));
   expect([h.asked, h.rows.size]).toEqual([0, 0]);

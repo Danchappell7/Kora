@@ -13,6 +13,7 @@ xcrun simctl status_bar "$u" override --time 9:41 --batteryState charged --batte
 photo() { xcrun simctl io "$u" screenshot "$out/iphone-$1.png" 2> /dev/null && sips -Z 1500 "$out/iphone-$1.png" > /dev/null; }
 
 xcrun simctl install "$u" "$app"
+xcrun simctl addmedia "$u" "$(dirname "$0")/card.png"   # (a card for "Scan a card": a simulator has no camera, and takes it from the photos)
 photo 0-home
 xcrun simctl launch "$u" "$id"
 sleep 1; photo 1-start

@@ -6,9 +6,10 @@
    out clears what it clears, and nothing brings it back.
 
    On another day, or after more than four hours, Kanbo opens on Today instead, whether the phone had closed it or not. Never in the middle
-   of something: words half written, a window that's open, or whatever else says so (`holdPlace`). */
+   of something: words half written, a window that's open, somebody they've just rung, or whatever else says so (`holdPlace`). */
 import { useSyncExternalStore } from "react";
 import { open } from "./backCloses";
+import { callWaits } from "./rang";
 
 const KEY = "kanbo-app-away", ALIVE = "kanbo-app-alive", SINCE = "kanbo-app-since", VISITS = "kanbo-app-visits";
 const WORDS = 7 * 86_400_000, LONG = 4 * 3_600_000, VISIT = 30 * 60_000;
@@ -36,7 +37,7 @@ const holding = new Set<() => boolean>();
 export function holdPlace(busy: () => boolean): () => void { holding.add(busy); return () => { holding.delete(busy); }; }
 /** A window is open (a menu isn't one), or something would be lost or interrupted by going elsewhere. */
 export function busyHere(): boolean {
-  if (open.some((o) => !o.menu) || halfWritten() || [...holding].some((busy) => busy())) return true;
+  if (open.some((o) => !o.menu) || halfWritten() || callWaits() || [...holding].some((busy) => busy())) return true;
   const leaving = new Event("beforeunload", { cancelable: true });    // (what isn't saved yet says so here, as it does before a page is closed)
   window.dispatchEvent(leaving);
   return leaving.defaultPrevented;
@@ -90,13 +91,14 @@ export function backFromAway(): void {
     // (started by a button on a notice, or loaded afresh behind somebody's back: nobody is back yet, so it stays put aside until they are)
     if (!unseen) { forget(); came(was?.at ?? null); }
     if (!was) return;
-    const { at, path, kept, down, busy } = was, gone = Date.now() - at, today = longAway(at) && !busy;
+    const { at, path, kept, down, busy } = was, gone = Date.now() - at;
+    const today = () => longAway(at) && !busy && !callWaits();          // (somebody they rang from there is asked about there, however long the call was)
     const go = (to: string) => window.history.replaceState({ ...(window.history.state as object | null), kScroll: to === "/" ? 0 : down ?? 0 }, "", to);
-    if (reloaded) { if (!unseen && today && here() === path) go("/"); return; }   // the page loaded afresh, in an app that's been open all along
+    if (reloaded) { if (!unseen && today() && here() === path) go("/"); return; }   // the page loaded afresh, in an app that's been open all along
     if (!(gone >= 0 && gone < WORDS)) return;
     for (const [k, v] of Object.entries(kept)) if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, v);
     since = number(sessionStorage, SINCE) || null;
-    if (!today && here() === "/" && /^\/(?!\/)/.test(path)) go(path);
+    if (!today() && here() === "/" && /^\/(?!\/)/.test(path)) go(path);
   } catch { /* unreadable, or blocked: it starts as new */ }
 }
 

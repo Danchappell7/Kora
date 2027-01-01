@@ -40,6 +40,9 @@ dependencies {
     // notices: what Google brings, and what a button under one asks for, sent when there's a connection
     implementation "androidx.work:work-runtime:$androidxWorkVersion"
     implementation "com.google.firebase:firebase-messaging:$firebaseMessagingVersion"
+    // scanning a card, and reading it on the phone: Google Play's services bring both (Cards.java)
+    implementation "com.google.android.gms:play-services-mlkit-document-scanner:$documentScannerVersion"
+    implementation "com.google.android.gms:play-services-mlkit-text-recognition:$textRecognitionVersion"
     implementation project(':capacitor-android')
 }
 

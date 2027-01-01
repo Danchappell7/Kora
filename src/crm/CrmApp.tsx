@@ -18,6 +18,7 @@ import type { Plan } from "../data/types";
 import { PendingApproval } from "../entryChunks";
 import { applyAppearance, loadAppearance } from "../lib/appearance";
 import { isSupabaseConfigured } from "../lib/backend";
+import { scanFromAddress } from "../lib/cards";
 import { crmHeard, noteCrm, signedOutAt, useForgetOnSignOut } from "../lib/crmLocal";
 import { crmReady } from "../lib/crmReady";
 import { CRM_LEFT } from "../lib/crmSetup";
@@ -65,6 +66,7 @@ export default function CrmApp({ backend }: CrmAppProps) {
 }
 
 function Area({ dataFor }: { dataFor(workspaceId: string, uid: string): CrmBackend }) {
+  useState(scanFromAddress);   // (before anything else writes the address)
   const access = useCrmAccess();
   const theme = useCrmTheme();
   const { workspace } = access;

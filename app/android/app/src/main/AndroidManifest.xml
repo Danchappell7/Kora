@@ -138,6 +138,9 @@
         <receiver android:name=".Press" android:exported="false" />
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
 
+        <!-- a business card's words are read on the phone (Cards.java): Google Play brings the reader as Kanbo is installed -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

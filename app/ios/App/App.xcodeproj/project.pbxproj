@@ -19,6 +19,7 @@
 		9575E849302683C1004C1ED7 /* KanboPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683BC004C1ED7 /* KanboPlugin.swift */; };
 		9575E84B302683C1004C1ED7 /* Notices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E84A302683BC004C1ED7 /* Notices.swift */; };
 		9575E84D302683C1004C1ED7 /* Siri.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E84C302683BC004C1ED7 /* Siri.swift */; };
+		9575E8C1302683C1004C1ED7 /* Cards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E8C0302683BC004C1ED7 /* Cards.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		9575F030302683BC004C1ED7 /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F020302683BC004C1ED7 /* Device.swift */; };
 		9575F031302683BC004C1ED7 /* Today.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F021302683BC004C1ED7 /* Today.swift */; };
@@ -86,6 +87,7 @@
 		9575E848302683BC004C1ED7 /* KanboPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanboPlugin.swift; sourceTree = "<group>"; };
 		9575E84A302683BC004C1ED7 /* Notices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notices.swift; sourceTree = "<group>"; };
 		9575E84C302683BC004C1ED7 /* Siri.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Siri.swift; sourceTree = "<group>"; };
+		9575E8C0302683BC004C1ED7 /* Cards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cards.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		9575F020302683BC004C1ED7 /* Device.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Device.swift; sourceTree = "<group>"; };
 		9575F021302683BC004C1ED7 /* Today.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Today.swift; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 				9575E84A302683BC004C1ED7 /* Notices.swift */,
 				9575E84C302683BC004C1ED7 /* Siri.swift */,
 				9575F1A2302683BC004C1ED7 /* BroughtPlugin.swift */,
+				9575E8C0302683BC004C1ED7 /* Cards.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -365,6 +368,7 @@
 				9575E849302683C1004C1ED7 /* KanboPlugin.swift in Sources */,
 				9575E84B302683C1004C1ED7 /* Notices.swift in Sources */,
 				9575E84D302683C1004C1ED7 /* Siri.swift in Sources */,
+				9575E8C1302683C1004C1ED7 /* Cards.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				9575F040302683BC004C1ED7 /* Device.swift in Sources */,
 				9575F064302683BC004C1ED7 /* Wish.swift in Sources */,

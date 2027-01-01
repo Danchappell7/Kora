@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Icon, IconButton, Kbd } from "../../components/primitives";
 import type { IconName } from "../../data/types";
 import type { CrmList, Favorite, Id } from "../../../supabase/functions/_shared/crm/types";
+import { isNative } from "../../lib/native";
 import type { CrmRoute, MenuItem } from "../contracts";
 import { aiShown } from "../data/backend";
 import { useCrm, useRecord, useRecordNames, useSide } from "../data/store";
@@ -41,8 +42,10 @@ export function useCreateMenu(): MenuItem[] {
   const byKey = can.find((o) => o.slug === slug) ?? can[0];       // the one R makes on this page
   // about the record that's open, as the keys beside them are (keys.ts)
   const about = () => { const recordIds = ov.target()?.recordIds; return recordIds?.length ? { recordIds } : {}; };
+  // (the phone app's: its own scanner reads it)
+  const scan: MenuItem[] = isNative() && can.some((o) => o.slug === "people") ? [{ id: "scan", label: "Scan a card", icon: "card", onSelect: () => ov.scanCard() }] : [];
   return [
-    ...can.map((o): MenuItem => ({ id: `o-${o.id}`, label: o.singular, icon: o.icon, hint: o === byKey ? "R" : undefined, onSelect: () => ov.createRecord({ objectId: o.id, ...linkedTo(crm, o.id, ov.target()) }) })),
+    ...scan, ...can.map((o, i): MenuItem => ({ id: `o-${o.id}`, label: o.singular, icon: o.icon, hint: o === byKey ? "R" : undefined, divider: i === 0 && scan.length > 0, onSelect: () => ov.createRecord({ objectId: o.id, ...linkedTo(crm, o.id, ov.target()) }) })),
     { id: "task", label: "Task", icon: "tasks", hint: "T", divider: true, onSelect: () => ov.newTask(about()) },
     { id: "note", label: "Note", icon: "notes", hint: "N", onSelect: () => { const ids = about().recordIds; ov.newNote(ids?.length === 1 ? { recordId: ids[0] } : {}); } },
     { id: "email", label: "Email", icon: "mail", hint: "C", onSelect: () => ov.compose(about()) },

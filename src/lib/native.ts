@@ -15,6 +15,7 @@ import { closeMenus } from "./backCloses";
 import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
 import { hearEdgeSwipes } from "./edgeSwipe";
 import { publicPageOf } from "./publicPages";
+import { hearCalls } from "./rang";
 import { keepUnsent } from "./unsentKept";
 import { askedFor, backFromAway, keepWhileAway } from "./whileAway";
 
@@ -254,6 +255,7 @@ export function startNative(): void {
   backFromAway();
   // (on Today already: at its top, where the day begins)
   keepWhileAway(() => { if (/^\/(today)?$/.test(window.location.pathname)) toTop(); arrive("/today"); });
+  hearCalls();
   void keepUnsent(safe);
   rememberBlobs();
   guardWindows();
