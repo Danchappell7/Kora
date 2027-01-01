@@ -9,7 +9,9 @@
    instead of hiding. Demo mode: a local stand-in (the test notification
    is shown right here; nothing leaves the browser).
    In the phone app the focus timer's notice can be on by itself (lib/ring.ts):
-   then it has a row here, also where the rest has nothing to offer yet.
+   then it has a row here, also where the rest has nothing to offer yet. So
+   has the phone's word before a meeting (lib/beforeMeeting.ts), for who has
+   a calendar in Kanbo.
    Mount (integrator): in SettingsModal's notifications section, under the
    In-app / Email table, with the same notifyPrefs / onSaveNotifyPrefs.
    ============================================================ */
@@ -21,7 +23,8 @@ import {
   deniedMessage, disablePush, enablePush, isPushDemo, isPushOnHere, onPushChange, pushAvailability, pushPrefKey,
   PUSH_KINDS, sendTestPush, unsupportedMessage,
 } from "../../lib/push";
-import { inHand, isNative } from "../../lib/native";
+import { leadOf, LEADS, meetRow, setMeet, type MeetRow } from "../../lib/beforeMeeting";
+import { inHand, isNative, platform } from "../../lib/native";
 import { phonePush } from "../../lib/phoneNotices";
 import { timedReminders } from "../../lib/deviceZone";
 import { dueLeadOf } from "../../../supabase/functions/_shared/notifyTiming.ts";
@@ -64,6 +67,9 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
   const [names, setNames] = useState(true);
   // the app: the end of a focus block is the one thing it says. null: it isn't, or the rest is on; false: switched off just now, on this page
   const [ring, setRing] = useState<boolean | null>(null);
+  // the app: how long before a meeting it says so. null: there's no calendar in Kanbo
+  const [meet, setMeetRow] = useState<MeetRow | null>(null);
+  const readMeet = useCallback(async () => { const row = await meetRow(); if (alive.current) setMeetRow(row); }, []);
   const setBusyBoth = (b: Busy) => { busyRef.current = b; setBusy(b); };
 
   /** re-read the browser's state (permission, subscription) */
@@ -73,13 +79,14 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
       if (!alive.current) return;
       setRing((was) => alone || (was === null ? null : false));
       setNames(shown);
+      await readMeet();
     }
     const isOn = await way.isOnHere();
     if (!alive.current) return;
     setAvail(way.availability());
     setOn(isOn);
     if (busyRef.current === "check") setBusyBoth(null);
-  }, [way, app]);
+  }, [way, app, readMeet]);
 
   useEffect(() => {
     alive.current = true;
@@ -116,7 +123,26 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
         onChange={(yes) => { setRing(yes); void phonePush.setRing(yes); }} />
     </div>
   );
-  const namesRow = (on || ring) && (
+  const lead = meet?.allowed === "on" ? leadOf(meet.choice, on) : 0;
+  const meetingRow = meet && (
+    <div className="kset-row">
+      <div className="kset-row-text">
+        <label htmlFor={`${descId}-meet`} className="kset-row-label">Before a meeting</label>
+        <span id={`${descId}-meet-d`} className="kset-row-desc">
+          {meet.allowed === "off" ? phonePush.denied() : `Also when Kanbo is closed${platform() === "android" ? ", sometimes a few minutes late" : ""}. A meeting made since you last opened Kanbo isn't known yet.`}
+        </span>
+      </div>
+      <div className="kset-row-ctl">
+        {meet.allowed === "off" ? <Button size="sm" onClick={() => { void phonePush.openSettings(); }}>Open settings</Button> : (
+          <select id={`${descId}-meet`} className="kset-input kpush-at" aria-describedby={`${descId}-meet-d`} value={String(lead)}
+            onChange={(e) => { say(null); void setMeet(Number(e.target.value), on).then((a) => { if (alive.current && a === "ask") say({ tone: "neutral", text: "Notifications weren't allowed. Choose this again when you're ready." }); return readMeet(); }); }}>
+            {LEADS.map((min) => <option key={min} value={min}>{min ? `${min} minutes` : "None"}</option>)}
+          </select>
+        )}
+      </div>
+    </div>
+  );
+  const namesRow = (on || ring || lead > 0) && (
     <div className="kset-row">
       <Toggle checked={names} label="Show names and titles" description={`Turn this off if other people see your ${inHand()}.`}
         onChange={() => { const to = !names; setNames(to); void phonePush.setDetails(to).then((ok) => { if (alive.current && !ok) { setNames(!to); say({ tone: "signal", text: "That couldn't be saved. Check your connection and try again." }); } }); }} />
@@ -124,7 +150,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
   );
 
   if (!demo && avail === "unconfigured") {
-    return app && ringRow ? <div className="kpush-panel"><SetGroup title="Push notifications">{ringRow}{said}{namesRow}</SetGroup><span className="sr-only" role="status" aria-live="polite">{live}</span></div> : null;
+    return app && (ringRow || meetingRow) ? <div className="kpush-panel"><SetGroup title="Push notifications">{ringRow}{meetingRow}{said}{namesRow}</SetGroup><span className="sr-only" role="status" aria-live="polite">{live}</span></div> : null;
   }
 
   const toggleDevice = async () => {
@@ -137,6 +163,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
       if (!alive.current) return;
       setOn(false);
       setRing((was) => (was === null ? null : false));   // (it went along with the rest)
+      void readMeet();
       setBusyBoth(null);
       setLive("Notifications are off for this device.");
       return;
@@ -148,6 +175,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
     setBusyBoth(null);
     const a = way.availability();
     setAvail(a);
+    if (app) void readMeet();
     if (r.ok) {
       setOn(true);
       setLive("Notifications are on for this device.");
@@ -219,6 +247,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
           </SetRow>
         )}
         {app && !blocked && ringRow}
+        {app && !blocked && meetingRow}
         {app && !blocked && namesRow}
       </SetGroup>
       <SetGroup title="Push me about">

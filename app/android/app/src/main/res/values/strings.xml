@@ -37,6 +37,15 @@
     <string name="notices_focus_running">Focus timer, while it runs</string>
     <string name="focus_hidden">Focus timer</string>
     <string name="focus_up">The time is up</string>
+    <!-- …and before a meeting (Meeting.java) -->
+    <string name="notices_meeting">Before a meeting</string>
+    <string name="meeting_one">A meeting</string>
+    <string name="meeting_in">In %1$d minutes, at %2$s</string>
+    <string name="meeting_in_one">In 1 minute, at %1$s</string>
+    <string name="meeting_now">Starting now, at %1$s</string>
+    <string name="meeting_begun">It began at %1$s</string>
+    <string name="meeting_join">Join</string>
+    <string name="meeting_hidden">A meeting is coming up</string>
 
     <!-- "Add a task": the tile among the quick settings, and what other apps share (Capture.java) -->
     <string name="capture_task">Add a task</string>

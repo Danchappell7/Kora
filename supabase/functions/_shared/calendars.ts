@@ -272,6 +272,22 @@ export function dedupeEvents<T extends { uid?: string | null; start: string }>(e
   });
 }
 
+/** What a copy of a meeting says about it: what they answered (`own`: in one of the person's own calendars, not a colleague's that's shown
+ *  beside it), whether it's a meeting at all (focus time and out of office aren't), and the link to join. */
+export interface Said { uid?: string | null; start: string; answer?: "yes" | "no"; own?: boolean; meeting?: boolean; joinUrl?: string | null }
+/** Before dedupeEvents keeps the first copy: what the others know of the same meeting. `remind: false` is one to leave alone: they've declined
+ *  it, or it's no meeting. Somebody invited at two addresses who said no at one and yes at the other is going. */
+export function shareAnswers<T extends Said>(events: T[]): (T & { remind?: false })[] {
+  const copies = new Map<string, T[]>();
+  const keyOf = (e: T) => (e.uid ? `${e.uid}|${new Date(e.start).getTime() || e.start}` : null);
+  for (const e of events) { const k = keyOf(e); if (k) copies.set(k, [...(copies.get(k) ?? []), e]); }
+  return events.map((e) => {
+    const all = copies.get(keyOf(e) ?? "") ?? [e], answered = all.filter((c) => c.answer), own = answered.filter((c) => c.own);
+    const no = answered.length > 0 && (own.length ? own : answered).every((c) => c.answer === "no");
+    return { ...e, joinUrl: all.find((c) => c.joinUrl)?.joinUrl ?? null, ...(no || e.meeting === false ? { remind: false as const } : {}) };
+  });
+}
+
 export class TimeoutError extends Error {
   constructor(ms: number) { super(`timed out after ${ms}ms`); this.name = "TimeoutError"; }
 }

@@ -598,6 +598,9 @@ export interface ExternalEvent {
   color?: string;
   /** who's in it (organiser first; rooms left out). Absent from a calendar function before faces. */
   attendees?: EventPerson[];
+  /** to join it by video (https), and false: declined, or no meeting at all. For the phone app's reminder (lib/beforeMeeting.ts); absent from a calendar function before that */
+  joinUrl?: string;
+  remind?: false;
 }
 
 /** One account or calendar the last sync couldn't read (the rest still came through). */

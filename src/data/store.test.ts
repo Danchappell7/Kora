@@ -1689,14 +1689,17 @@ describe("store (supabase) — integration wiring", () => {
     // events with warnings; a bad colour is dropped; a failure is an empty month, not a crash
     respond = () => ({ body: { events: [
       { id: "g-1", title: "Standup", start: "2026-10-05T08:00:00Z", end: "2026-10-05T08:30:00Z", allDay: false, provider: "google", connectionId: "c1", calendarId: "w", calendarName: "Work", color: "#3f7fe0" },
-      { id: "g-2", title: "Odd", start: "2026-10-05T09:00:00Z", end: "2026-10-05T09:30:00Z", allDay: false, provider: "google", color: "red;background:url(x)" },
+      { id: "g-2", title: "Odd", start: "2026-10-05T09:00:00Z", end: "2026-10-05T09:30:00Z", allDay: false, provider: "google", color: "red;background:url(x)", joinUrl: "javascript:alert(1)" },
     ], warnings: [{ connectionId: "c2", provider: "google", accountEmail: "old@g", reason: "reconnect" }] } });
     const { events, warnings } = await s.loadExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z");
     expect(events.map((e) => e.color)).toEqual(["#3f7fe0", undefined]);
+    expect(events[1]).not.toHaveProperty("joinUrl");
     expect(warnings).toEqual([{ connectionId: "c2", provider: "google", accountEmail: "old@g", reason: "reconnect" }]);
     expect((await s.listExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")).map((e) => e.title)).toEqual(["Standup", "Odd"]);
     respond = () => ({ status: 500, body: { error: "boom" } });
     expect(await s.loadExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")).toEqual({ events: [], warnings: [] });
+    // (…and whoever asks is told that it's one: the phone's reminders stay as they were)
+    const missed = vi.fn(); expect(await s.listCalendarConnections(missed)).toEqual([]); await s.loadExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z", missed); expect(missed).toHaveBeenCalledTimes(2);
     // every call carried the session token as a bearer, never in the address
     expect(calls.every((c) => !c.url.includes("tok") && String((c.init?.headers as Record<string, string>)?.Authorization) === "Bearer tok")).toBe(true);
   });

@@ -19,7 +19,7 @@ describe("the focus timer's own notice, in the phones' code", () => {
     expect(swift).not.toMatch(/requestAuthorization|\.ask\b/); expect(java + plugin).not.toMatch(/requestPermission/);
   });
   it("Android: no permission for exact alarms, and no way that needs one", () => {
-    expect(code(`${AND}AndroidManifest.xml`)).not.toMatch(/EXACT_ALARM|BOOT_COMPLETED/); expect(java).not.toMatch(/setExact|setAlarmClock/);
+    expect(code(`${AND}AndroidManifest.xml`)).not.toMatch(/EXACT_ALARM/); expect(java).not.toMatch(/setExact|setAlarmClock/);
     expect(code(`${AND}AndroidManifest.xml`)).toMatch(/<receiver android:name="\.Ring" android:exported="false" \/>/);
   });
   it("Android: the countdown makes no sound, goes at its time, and isn't swept away with what was about the Inbox", () => {
