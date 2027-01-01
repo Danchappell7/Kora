@@ -194,6 +194,9 @@ function rest(q, url, body, answer) {
     for (const r of rows) { const had = all.findIndex((x) => x.id === r.id); if (had < 0) all.push(r); else all[had] = { ...all[had], ...r }; }
   } else if (q.method === "PATCH") rows.forEach((r) => Object.assign(r, body));
   else if (q.method === "DELETE") tables[name] = all.filter((r) => !rows.includes(r));
+  // (a list that's too long for one answer is asked for a page at a time, by id)
+  const most = +(url.searchParams.get("limit") ?? 0), after = /^gt\.(.+)/.exec(url.searchParams.get("id") ?? "")?.[1];
+  if (q.method === "GET" && most && (after || rows.length > most) && /^id\b/.test(url.searchParams.get("order") ?? "")) rows = rows.filter((r) => !after || r.id > after).sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, most);
   if (one && !rows.length) return answer(406, { code: "PGRST116", message: "no rows" });
   answer(q.method === "POST" ? 201 : 200, one ? rows[0] : rows);
 }
@@ -288,6 +291,17 @@ if (away) setInterval(() => {
   if (existsSync(away) === gone) return;
   gone = !gone; say(gone ? `nobody answers from here on (sign-ins renewed so far: ${renewed})` : "it answers again");
   if (gone) { server.close(); server.closeAllConnections(); } else server.listen(+port);
+}, 200);
+// a great many tasks, asked for with a file as well ("20000"): a team's, in the workspace that came last. The last of them is Ada's, and due today
+const many = away ? new URL("many", `file://${away}`) : null;
+if (many) setInterval(() => {
+  if (!existsSync(many)) return;
+  const n = +readFileSync(many, "utf8"); if (!n) return; rmSync(many, { force: true });
+  const ws = tables.workspaces.at(-1).id, project = randomUUID(), at = new Date().toISOString();
+  tables.projects.push({ id: project, workspace_id: ws, name: "Stock take", emoji: "📦", color: "oklch(0.74 0.14 230)", owner_id: ada.id, created_at: at });
+  const task = (i, own) => ({ id: randomUUID(), workspace_id: ws, project_id: project, user_id: ada.id, created_by: ada.id, assignee_id: leo.id, title: `Count shelf ${i}`, description: "What's on it, what's missing, and what it cost. ".repeat(4), status: i % 2 ? "done" : "todo", priority: "medium", due_date: null, due_time: null, tags: [], created_at: at, updated_at: at, ...own });
+  (tables.tasks ??= []).push(...Array.from({ length: n - 1 }, (_, i) => task(i + 1)), task(n, { title: `The last of ${n} shelves`, assignee_id: ada.id, status: "todo", due_date: at.slice(0, 10) }));
+  say(`${n} tasks are there`);
 }, 200);
 // the iPhone's test asks for a notice with a file, "due|Order the new sign", and Apple's own tool brings it to that phone ("new|…": a task from Leo, without a notice)
 const wanted = away && process.env.IPHONE ? new URL("notice", `file://${away}`) : null;

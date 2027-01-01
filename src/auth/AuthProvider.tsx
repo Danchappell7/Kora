@@ -133,7 +133,8 @@ async function keptUser(): Promise<User | null> {
     return kept?.refresh_token && kept.user?.id ? kept.user : null;
   } catch { return null; }
 }
-/** How long the library may take before Kanbo opens with who's kept here. */
+/** How long the library may take before Kanbo opens with who's kept here. (The phone app doesn't wait: what it opens with is on
+ *  the phone too, and it would be held up every time the sign-in is over an hour old.) */
 const ASK_MS = 1500;
 
 /** Has the server stopped recognising this session? Then nothing can be synced now, so there's nothing to ask about. "deleted": the
@@ -209,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let alive = true, told = false;
     const auth = supabase.auth, late = lateCode();
     const open = (u: User | null) => { told = true; if (!alive) return; adopt(u); if (!reloading.current) setLoading(false); };
-    const soon = ARRIVING || late ? undefined : setTimeout(() => { void keptUser().then((u) => { if (u && !told) open(u); }); }, navigator.onLine === false ? 0 : ASK_MS);
+    const soon = ARRIVING || late ? undefined : setTimeout(() => { void keptUser().then((u) => { if (u && !told) open(u); }); }, navigator.onLine === false || isNative() ? 0 : ASK_MS);
     (FROM_APPLE ? arriveWithApple(auth).then(({ error, closed }) => { if (alive && (error || closed)) setLinkError({ kind: "failed", message: error ?? "Sign-in was cancelled. You can try again below." }); })
       : late ? auth.exchangeCodeForSession(late).then(({ error }) => { if (error && alive) setLinkError({ kind: "failed", message: friendlyAuthError(error.message) }); }) : Promise.resolve())
       .then(() => auth.getSession())

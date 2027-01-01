@@ -7,8 +7,9 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { ToastProvider } from "./components/Toast";
 import { store, type Bootstrap } from "./data/store";
 import type { Task } from "./data/types";
+import { offlineQueue } from "./lib/offlineQueue";
 
-type How = { again?: boolean; meanwhile?: (copy: Bootstrap) => void };
+type How = { again?: boolean; meanwhile?: (copy: Bootstrap) => void; noAnswer?: () => void };
 const real = store.bootstrap.bind(store), wasConfigured = store.configured;
 const noAnswer = () => Promise.reject(new TypeError("Failed to fetch"));
 const LINE = /Can't reach Kanbo just now/;
@@ -144,5 +145,90 @@ describe("Kanbo can't be reached", () => {
     up = true;
     await act(async () => { await vi.advanceTimersByTimeAsync(6_100); });
     expect(screen.queryByText(LINE)).toBeNull();
+  });
+});
+
+describe("the phone app, whose copy is up before Kanbo has answered", () => {
+  const early = (without?: string): Bootstrap => ({ ...copy(without), early: true });
+  /** open, with the copy up and the answer on its way */
+  const opening = async (path: string, first = early()) => {
+    let how: How = {}, answer = (_: Bootstrap) => {}, fail = (_: unknown) => {};
+    const asked = answers((h) => { how = h!; h!.meanwhile!(first); return new Promise((r, no) => { answer = r; fail = no; }); }, () => new Promise(() => {}));
+    const page = open(path);
+    await main();
+    return { asked, page, noAnswer: () => act(async () => { how.noAnswer!(); }), answer: (b: Bootstrap) => act(async () => { answer(b); }), fail: () => act(async () => { fail(new TypeError("Failed to fetch")); }) };
+  };
+
+  it("nothing is said about it, unless there's no answer after a while", async () => {
+    const { noAnswer, answer } = await opening("/my-tasks");
+    expect(screen.queryByText(LINE)).toBeNull();
+    await noAnswer();
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    await answer(full);
+    await waitFor(() => expect(screen.queryByText(LINE)).toBeNull());
+  });
+
+  it("…or it can't be reached at all: said at once, and asked again", async () => {
+    const { asked, fail } = await opening("/my-tasks");
+    await fail();
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    await waitFor(() => expect(asked).toHaveBeenLastCalledWith(expect.anything(), { again: true }));
+  });
+
+  it("a task, a project that isn't in the copy waits for the answer without a word", async () => {
+    const { answer } = await opening(`/my-tasks?task=${task.id}`, early(task.id));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText(/isn't on this device yet|doesn't exist any more/)).toBeNull();
+    await answer(full);
+    await waitFor(() => expect(window.location.search).toContain(task.id));
+    expect(await screen.findByRole("dialog", { name: new RegExp(task.title.slice(0, 12)) })).toBeInTheDocument();
+  });
+
+  it("a project that's only in the answer opens from its address, in its own workspace", async () => {
+    const p = full.projects.find((x) => x.workspaceId && x.workspaceId !== full.defaultWorkspace && !x.archivedAt && full.tasks.some((t) => t.projectId === x.id))!;
+    const { asked, answer } = await opening(`/p/${p.id}`, { ...early(), projects: full.projects.filter((x) => x.id !== p.id) });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(asked).toHaveBeenCalledTimes(1); // (the answer's on its way: nothing is asked twice)
+    await answer(full);
+    await waitFor(() => expect(screen.getAllByText(p.name).length).toBeGreaterThan(0));
+    expect(window.location.pathname).toContain(p.id);
+    expect(screen.queryByText(/was deleted|is now in/)).toBeNull();
+  });
+
+  it("what was changed while it opened goes out without a word; what waited from before is told, as ever", async () => {
+    const TOLD = /while you were offline (is|are) saved/, flush = vi.spyOn(store, "flushQueue").mockResolvedValue(1);
+    for (const before of [false, true]) {
+      offlineQueue.setUser("m-self");
+      if (before) offlineQueue.enqueueUpdate(task.id, { title: "From the train" });
+      flush.mockClear();
+      const { answer, page } = await opening("/my-tasks");
+      if (!before) act(() => { offlineQueue.enqueueUpdate(task.id, { title: "As it opened" }); });
+      expect(screen.queryByText(/waiting to be sent/)).toBeNull();
+      await answer(full);
+      await waitFor(() => expect(flush).toHaveBeenCalledTimes(1));
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      if (before) expect(screen.getByText(TOLD)).toBeInTheDocument(); else expect(screen.queryByText(TOLD)).toBeNull();
+      page.unmount(); act(() => { offlineQueue.setUser(null); }); localStorage.removeItem("kanbo-offline-queue:m-self");
+    }
+    flush.mockRestore();
+  });
+
+  it("an Inbox that hasn't been read yet isn't called empty", async () => {
+    const feed = vi.spyOn(store, "listActivity").mockResolvedValue([]), { answer } = await opening("/inbox");
+    expect(document.querySelector("[aria-busy=true] .kinbox-rows")).not.toBeNull();
+    await answer(full);
+    await waitFor(() => expect(document.querySelector("[aria-busy=true] .kinbox-rows")).toBeNull());
+    feed.mockRestore();
+  });
+
+  it("nobody is greeted as new because the copy has nothing in it yet", async () => {
+    localStorage.removeItem("kanbo-onboarded"); localStorage.removeItem("kanbo-onboarded:m-self");
+    const me = { currentUserId: "m-1" }; // (the demo's own person is never greeted)
+    const { answer } = await opening("/my-tasks", { ...early(), ...me, tasks: [], projects: full.projects.filter((p) => p.id === "p-personal") });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await answer({ ...full, ...me });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByRole("dialog", { name: "Welcome to Kanbo" })).toBeNull();
   });
 });

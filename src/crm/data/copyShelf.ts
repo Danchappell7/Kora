@@ -18,6 +18,8 @@ export const KEEP_MS = 30 * DAY;
 /** The phone's own storage may not hold anything up. */
 const STORAGE_MS = 2000;
 export const MOST_ROWS = 50_000;
+/** Kanbo's own rows here: the copy of the tasks (data/taskCopy.ts). */
+export const KANBO_ROWS = "kanbo";
 const MOST_ANSWERS = 2000, MOST_LOOSE = 3000, PARTS = "0123456789abcdef";
 
 /** Keys, and what's under them. */
@@ -190,10 +192,11 @@ export function keeper(who: string, shelf: Shelf, still: () => boolean) {
   };
 }
 
-/** Workspaces they aren't in any more, other people's, and what nobody has opened for a month: gone from this phone. */
+/** Workspaces they aren't in any more, other people's, and what nobody has opened for a month: gone from this phone. (Kanbo's own look after themselves.) */
 export async function tidyCopies(shelf: Shelf, uid: string, workspaces: Id[]): Promise<void> {
   const mine = new Set(workspaces.map((w) => `${uid}|${w}`)), there = new Set((await shelf.keys()).map((k) => k.split("|").slice(0, 2).join("|")));
   for (const who of there) {
+    if (who.startsWith(`${KANBO_ROWS}|`)) continue;
     const [i] = mine.has(who) ? await shelf.read([`${who}|i`]) as [Index | undefined] : [undefined];
     if (!mine.has(who) || (i && Object.values(i.answers).every((t) => Date.now() - t > KEEP_MS))) await shelf.clear(`${who}|`);
   }

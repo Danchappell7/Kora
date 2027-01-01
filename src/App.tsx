@@ -367,6 +367,10 @@ export default function App() {
   const [cantOpen, setCantOpen] = useState(false);
   /** what's on the screen is this device's copy, with or without a signal: something that isn't in it may still exist */
   const copyShownRef = useRef(false);
+  /** the phone app shows its copy before Kanbo has answered (the answer's on its way, as on any opening): nothing is concluded
+   *  from what isn't in it, and nobody is greeted or told anything yet */
+  const [early, setEarly] = useState(false);
+  const earlyRef = useRef<{ /** changes that were waiting before it opened */ waiting: number } | null>(null);
   /** a task asked for by a link or a notification: `since` says after which load it was asked for */
   const askedTaskRef = useRef<{ id: string; comment: string | null; since: number; told?: true } | null>(null);
   const planReadRef = useRef(false); // their subscription has been read
@@ -650,12 +654,12 @@ export default function App() {
     remapTaskId(clientId, serverId);
   }, [remapTaskId]);
   // replay queued task writes; swap any optimistic ids the server reassigned
-  const flushOffline = useCallback(async () => {
+  const flushOffline = useCallback(async (quiet = false) => {
     if (offlineQueue.size() === 0 || typeof navigator !== "undefined" && navigator.onLine === false) return;
     setSyncing(true);
     try {
       const n = await store.flushQueue(onQueuedCreateSaved);
-      if (n > 0) toastSuccess(`${plural(n, "change")} from while you were offline ${n === 1 ? "is" : "are"} saved`);
+      if (n > 0 && !quiet) toastSuccess(`${plural(n, "change")} from while you were offline ${n === 1 ? "is" : "are"} saved`);
     } catch (e) { reportError(e, { op: "flushOffline" }); }
     finally { setSyncing(false); }
   }, [toastSuccess, onQueuedCreateSaved]);
@@ -698,7 +702,7 @@ export default function App() {
   useEffect(() => { const t = setTimeout(() => keepCopyRef.current(), KEEP_COPY_MS); return () => clearTimeout(t); }, [tasks, projects, tags, workspaces, wsMembers, sections]);
   // first-run onboarding: once per person (not per browser), for accounts with no real projects yet
   useEffect(() => {
-    if (tasks === null || onboardCheckedRef.current) return;
+    if (tasks === null || early || onboardCheckedRef.current) return;
     onboardCheckedRef.current = true;
     let done = false;
     try {
@@ -715,7 +719,7 @@ export default function App() {
     if (!done && projectsRef.current.filter((p) => p.id !== "p-personal").length === 0) { setOnboardOpen(true); setFirstRunHere(true); }
     // the demo (its seed has projects) shows the first run on /?first-run, so it can be seen and reviewed
     else if (!store.configured && new URLSearchParams(window.location.search).has("first-run")) setOnboardOpen(true);
-  }, [tasks]);
+  }, [tasks, early]);
   // (the sheet hands over to the guided tour, which shows the real places — "What moved" has nothing to add)
   const finishOnboarding = useCallback(() => { try { localStorage.setItem(`kanbo-onboarded:${userIdRef.current}`, "1"); } catch { /* ignore */ } markWhatMovedSeen(); setOnboardOpen(false); }, []);
 
@@ -1021,7 +1025,9 @@ export default function App() {
       return false;
     }
     appliedSeqRef.current = seq;
-    copyShownRef.current = !!loaded.copy; setStale(!!loaded.copy && navigator.onLine !== false); setCantOpen(false);
+    copyShownRef.current = !!loaded.copy; setStale(!!loaded.copy && !loaded.early && navigator.onLine !== false); setCantOpen(false);
+    const wasEarly = !!earlyRef.current;
+    earlyRef.current = loaded.early ? { waiting: offlineQueue.size() } : null; setEarly(!!loaded.early);
     // a reload where some best-effort parts failed keeps what's on screen for those
     // parts. (The first load's parts are already the device's last good copy.)
     const b = initial ? loaded : keepOnScreen(loaded, { projects: projectsRef.current, tags: tagsRef.current, workspaces: workspacesRef.current, members: wsMembersRef.current });
@@ -1044,7 +1050,7 @@ export default function App() {
     setProjectMembers((cur) => (b.projectMembers === undefined ? cur : b.projectMembers));
     // a reload (someone's access may have changed: being taken off a project, or it made private,
     // writes no approval rows): "Approvals for you" and the chips are read again (the first load asks itself)
-    if (!initial) { refreshApprovalSummaries(); refreshMyApprovals(); }
+    if (!initial && !wasEarly) { refreshApprovalSummaries(); refreshMyApprovals(); }
     return true;
   }, [mergeServerTasks, applyProjects, applyTags, noteSchemaBehind, refreshApprovalSummaries, refreshMyApprovals]);
 
@@ -1061,7 +1067,7 @@ export default function App() {
   useEffect(() => {
     if (auth.configured && !authUserId) {
       // signed out: nothing from the last session may leak into the next one
-      setTasks(null); setCantOpen(false); setStale(false); bootedRef.current = false; onboardCheckedRef.current = false;
+      setTasks(null); setCantOpen(false); setStale(false); setEarly(false); earlyRef.current = null; bootedRef.current = false; onboardCheckedRef.current = false;
       askedTaskRef.current = null; planReadRef.current = false;
       pendingTasksRef.current = []; createsRef.current.clear(); unsavedRef.current.clear(); setUnsavedIds([]);
       recentWritesRef.current.clear(); spawnedRef.current.clear(); readLocallyRef.current.clear(); archivedHereRef.current.clear();
@@ -1076,21 +1082,25 @@ export default function App() {
     store.setRemapHandler(onQueuedCreateSaved);
     // (no answer at all, not even a no, and no copy to show: say so rather than load for ever. It opens all the same when it comes)
     const silent = setTimeout(() => { if (!cancelled && !bootedRef.current) setCantOpen(true); }, 15_000);
+    // (no answer yet, or none at all: from here on it's a copy like any other)
+    const noAnswer = () => { if (cancelled || !earlyRef.current) return; earlyRef.current = null; setEarly(false); setStale(navigator.onLine !== false); };
     (async () => {
       let loaded = false;
       try {
-        // (a weak signal: this device's copy goes up meanwhile, and then this is a reload like any other)
-        const b = await store.bootstrap(auth.user, { meanwhile: (copy) => { if (!cancelled && !bootedRef.current) applyBoot(copy, seq, true); } });
+        // (a weak signal: this device's copy goes up meanwhile, and then this is a reload like any other. In the phone app it's always up first)
+        const b = await store.bootstrap(auth.user, { meanwhile: (copy) => { if (!cancelled && !bootedRef.current) applyBoot(copy, seq, true); }, noAnswer });
         if (cancelled) return;
         loaded = true;
+        const quiet = earlyRef.current?.waiting === 0; // (what's waiting now was done while it opened: nobody was offline)
         applyBoot(b, seq, !bootedRef.current);
         if (b.copy && navigator.onLine !== false) requestReloadRef.current?.(); // nothing answered: keep asking
-        flushOffline(); // app reopened online after offline edits — drain the queue
+        flushOffline(quiet); // app reopened online after offline edits — drain the queue
         await readRest(seq, () => !cancelled);
       } catch (e) {
         if (!isNetworkError(e)) reportError(e, { op: "bootstrap" });
         if (cancelled || loaded) return;
         if (!bootedRef.current) setCantOpen(true);
+        noAnswer();
         requestReloadRef.current?.(); // keep asking
       }
     })();
@@ -1321,8 +1331,9 @@ export default function App() {
     if (tasks === null) return;
     if (route.view !== "project" || !route.projectId || route.projectId.startsWith("tmp-")) { projMissRef.current = null; projSeenRef.current = route.projectId; return; }
     const pid = route.projectId;
-    const arrived = projSeenRef.current !== pid; projSeenRef.current = pid;
     const p = projects.find((x) => x.id === pid);
+    if (!p && early) return; // (it may be in the answer)
+    const arrived = projSeenRef.current !== pid; projSeenRef.current = pid;
     if (!p) {
       const miss = projMissRef.current;
       if (requestReloadRef.current && (!miss || miss.id !== pid)) { projMissRef.current = { id: pid, seq: appliedSeqRef.current }; requestReloadRef.current(); return; }
@@ -1341,7 +1352,7 @@ export default function App() {
       if (!switched) toastInfo(`“${p.name}” is now in ${workspaces.find((w) => w.id === (p.workspaceId ?? null))?.name || "Personal"} — switch workspace to open it.`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, projects, workspace, tasks === null]);
+  }, [route, projects, workspace, tasks === null, early]);
   // 0054: a portfolio's page in another workspace opens there (an address, the Inbox); switching
   // workspace while on one goes back to that workspace's portfolios
   const pfSeenRef = useRef<string | undefined>(undefined);
@@ -1614,13 +1625,13 @@ export default function App() {
   // assignment notifications show a person, not an email).
   const welcomeKey = `kanbo-welcomed-${currentUserId}`;
   useEffect(() => {
-    if (!store.configured || tasks === null || currentUserId === "m-self") return;
+    if (!store.configured || tasks === null || early || currentUserId === "m-self") return;
     const self = getMember(currentUserId);
     const named = !!(self?.name && !self.name.includes("@"));
     if (tasks.length === 0 || !named) {
       try { if (!localStorage.getItem(welcomeKey)) setWelcomeOpen(true); } catch { /* private mode */ }
     }
-  }, [tasks, welcomeKey, currentUserId]);
+  }, [tasks, early, welcomeKey, currentUserId]);
   const dismissWelcome = useCallback(() => {
     try { localStorage.setItem(welcomeKey, "1"); } catch { /* private mode */ }
     setWelcomeOpen(false);
@@ -1640,12 +1651,13 @@ export default function App() {
     const asked = askedTaskRef.current;
     if (!asked) return;
     const t = tasks.find((x) => x.id === asked.id);
+    if (!t && early) return;
     if (!t && copyShownRef.current) { sayTaskWaits(); return; }
     if (!t && appliedSeqRef.current <= asked.since) return;
     askedTaskRef.current = null;
     if (t) { setWorkspace(t.workspaceId ?? null); openTaskAt(t.id, asked.comment); }
     else toastInfo("That task doesn't exist any more, or you don't have access to it.");
-  }, [tasks, toastInfo, openTaskAt]);
+  }, [tasks, early, toastInfo, openTaskAt]);
 
   // the installed app's "New task" shortcut (/today?new=1), and the phone apps' (a long press on the icon: /?new=1, which can also come
   // while Kanbo is open): once tasks are loaded, what the + opens (it keeps guests out, as the keyboard shortcut does)
@@ -1666,14 +1678,14 @@ export default function App() {
   // a new workspace (/today?workspace=new, from the CRM, which needs one)
   const settingsLinkDone = useRef(false);
   useEffect(() => {
-    if (settingsLinkDone.current || tasks === null) return;
+    if (settingsLinkDone.current || tasks === null || early) return;
     settingsLinkDone.current = true;
     const link = takeSettingsLink(), about = link?.workspace;
     if (about && workspacesRef.current.some((w) => w.id === about)) setWorkspace(about);
     if (link) openSettingsRef.current(link.section);
     if (takeNewWorkspaceLink()) setNewWorkspaceOpen("crm");
     if (takeFocusLink() || bootUrlRef.current?.focus) setFocusOpen(true);
-  }, [tasks]);
+  }, [tasks, early]);
 
   // a push notification clicked while Kanbo is open routes here, in place: a task opens
   // like the ?task= deep link, anything else (Today) is a route
@@ -4748,7 +4760,7 @@ export default function App() {
   const photoRequired = !isNative() && photoNewAccount(auth.user?.createdAt);
   // (here from the CRM to make a workspace: nothing that greets a new account gets in the way of that)
   const forCrm = newWorkspaceOpen === "crm";
-  const clear = store.configured && !!authUserId && !!profile && !gated && !forCrm
+  const clear = store.configured && !!authUserId && !!profile && !gated && !forCrm && !early
     && !welcomeOpen && !onboardOpen && !settingsOpen && !pairPrompt && !slackLinkToken && !emailConfirm && !detailId
     && !tourWanted && !(shouldAutoStartTour(onboarding, { isNewAccount }) && !onboarding.tour?.done && !onboarding.tour?.skipped);
   const photoOpen = clear && !profile?.avatarUrl && (photoRequired || (!photoLater && !photoSnoozed(currentUserId)));
@@ -5108,7 +5120,7 @@ export default function App() {
         // (the app: what came since they were last here, and its own two offers)
         since={cameSince ? { line: cameSince, onOpen: () => setRoute({ view: "inbox" }) } : undefined}
         phoneSlot={isNative() && store.configured && profile ? (
-          <Suspense fallback={null}><PhoneOffers me={currentUserId} tasks={myTasksEverywhere} home={home} online={online && !stale}
+          <Suspense fallback={null}><PhoneOffers me={currentUserId} tasks={myTasksEverywhere} home={home} online={online && !stale && !early}
             widgetAnswered={!!onboarding.phone?.widget || !!onboarding.checklist?.done?.add_widget} widgetListed={showSetup && setupItemsFor(tourRole, setupOpts).includes("add_widget")}
             onSteps={() => setWidgetSteps(true)} onAnswered={phoneAnswered} /></Suspense>
         ) : undefined}
@@ -5171,7 +5183,7 @@ export default function App() {
         // 0054: one portfolio's own page (/projects/portfolios/:id)
         if (route.portfolioId) {
           const pf = portfolios.find((p) => p.id === route.portfolioId && (p.workspaceId ?? null) === workspace);
-          if (!pf) return tasks === null ? null : (
+          if (!pf) return tasks === null || early ? null : (
             <div className="kpj-page"><div className="kpj-wrap"><EmptyState art="briefcase" title="This portfolio isn't here"
               body="It may have been deleted, or it's in another workspace you're not in."
               action={<Button variant="secondary" onClick={() => setRoute({ view: "portfolios" })}>All portfolios</Button>} /></div></div>
@@ -5204,6 +5216,7 @@ export default function App() {
         onMakeTask={activeReadOnly ? undefined : (title, description) => { quickAddTask({ title, description }); toastSuccess("Task made from the email"); }}
         onAddToCrm={crmOn && crmForMail ? (who) => { void import("./lib/crmHandover").then((m) => { m.handOver(who); switchArea(`/crm/o/people?ws=${crmForMail}`); }); } : undefined} />;
       case "inbox": return <InboxView key={biz.all ? "all" : "one"} activity={biz.all ? biz.inbox : scopedActivity} tasks={biz.all ? biz.liveSeen : allSeen} onOpen={setDetailId} onOpenComment={openTaskAt} onArchive={archiveActivity} onClearAll={clearInbox} onNewCount={setInboxLiveNew}
+        loading={early} // (it's read after the lists)
         currentUserId={currentUserId} members={biz.all ? biz.people : assignees} readOnly={biz.all ? false : activeReadOnly}
         archived={biz.all ? [...archivedHereRef.current.values()].map((p) => p.item).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : inboxArchived} onUnarchive={unarchiveInbox}
         // a reply to someone mentions them, so they hear about it
@@ -5291,6 +5304,7 @@ export default function App() {
         memberProjects={wsGated && isAdmin ? memberProjectsFor : undefined} />;
       case "tasks":
       case "project": {
+        if (early && route.view === "project" && !openProject) return null; // (it may be in the answer)
         const inProject = !!openProject;
         // (keyed by the saved view too, and by whether it has loaded: arriving on one starts the page from it)
         const viewKey = `${route.savedViewId ?? ""}:${appliedView ? 1 : 0}`;
@@ -5427,9 +5441,9 @@ export default function App() {
             {online ? "Can't reach Kanbo just now." : "You're offline."} {pendingSync > 0 ? `${plural(pendingSync, "change")} ${pendingSync === 1 ? "is" : "are"} saved here and sent when you're back.` : "Changes to tasks and your comments are saved here and sent when you're back."}
           </Notice>
         )}
-        {online && !stale && (syncing || pendingSync > 0) && (
+        {online && !stale && !early && (syncing || pendingSync > 0) && (
           <Notice tone="accent" icon="refresh" spin={syncing}
-            actions={!syncing && <Button variant="ghost" size="sm" onClick={flushOffline}>Retry now</Button>}>
+            actions={!syncing && <Button variant="ghost" size="sm" onClick={() => { void flushOffline(); }}>Retry now</Button>}>
             {syncing ? `Sending ${pendingSync ? plural(pendingSync, "change") : "your changes"}…` : `${plural(pendingSync, "change")} waiting to be sent`}
           </Notice>
         )}
@@ -5791,7 +5805,7 @@ export default function App() {
       <DragLayer getTaskTitle={(id) => (seenRef.current ?? []).find((t) => t.id === id)?.title} />
       {/* 0048 the guided tour: mounted while one can run (a new account, part-way through, or asked for from Help or the
           first-run sheet); its coach marks sit above the task panel and below dialogs, ⌘K and toasts */}
-      {(tourWanted || shouldAutoStartTour(onboarding, { isNewAccount })) && !forCrm && profile?.suspended !== true && (
+      {(tourWanted || shouldAutoStartTour(onboarding, { isNewAccount })) && !early && !forCrm && profile?.suspended !== true && (
         <ErrorBoundary inline floating name="tour">
           <Suspense fallback={null}>
             <TourHost role={tourRole} onboarding={onboarding} onChange={changeOnboarding} isNewAccount={isNewAccount} hold={welcomeOpen || onboardOpen}

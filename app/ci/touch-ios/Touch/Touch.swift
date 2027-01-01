@@ -402,6 +402,7 @@ final class Touch: XCTestCase {
         whenAndWhere()
         terms()
         focus()
+        many()
     }
     /// A notice about one comment among many: pressed, its task opens there (src/lib/atComment.ts).
     func comment() {
@@ -529,6 +530,22 @@ final class Touch: XCTestCase {
         say("its card: \(says("Know when something needs you") ? "it's there" : "NOT THERE"), and \(thing("Not now").exists ? "A WAY ROUND IT" : "one button")")
         guard there else { return }
         yes.tap(); sleep(5); say("…and pressed: \(says("Know when something needs you") ? "THE CARD IS STILL THERE" : "it has gone")  ->  \(see())"); photo("in-26-on")
+    }
+    /// How long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and with nobody answering.
+    func many() {
+        let last = "The last of 20000 shelves"
+        func started(_ what: String, _ words: String, _ most: Double = 60) {
+            XCUIDevice.shared.press(.home); sleep(3); app.terminate(); let from = Date(); open()
+            var there = false; while !there, Date().timeIntervalSince(from) < most { there = says(words); if !there { usleep(200_000) } }
+            say("\(what)  ->  " + (there ? String(format: "there after %.1f s", Date().timeIntervalSince(from)) : "NOT THERE WITHIN \(Int(most)) s") + "  |  \(see())")
+        }
+        started("one more start: Today", "Today")
+        try? "20000".write(toFile: out + "/many", atomically: true, encoding: .utf8); sleep(5)
+        started("20,000 tasks, read for the first time", last, 150); sleep(20); photo("in-28-many")
+        sleep(50); started("opened again, with a sign-in that has run out", last); photo("in-28-again"); sleep(10)
+        away(true); started("nobody answers", last); photo("in-28-no-answer")
+        tap("Search"); if app.keyboards.count > 0 { type("shelf 12346") }; sleep(3); say("one of them looked for there: \(says("Count shelf 12346") ? "found" : "NOT FOUND")"); photo("in-28-found")
+        away(false)
     }
 
     func testKanbo() {

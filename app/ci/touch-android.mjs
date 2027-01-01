@@ -334,6 +334,20 @@ if (signin) {
   // (what woke it, and how late: in the phone's own log)
   say(`its end  ->  ${told ? `said about ${((told - over) / 1000).toFixed(0)} s after` : "NOT SAID WITHIN TWO MINUTES"}  |  ${sh("logcat", "-d", "-s", "kanbo-ring").split("\n").filter((l) => l.includes("woken")).map((l) => l.slice(l.indexOf("woken"))).join(", ").trim() || "nothing woke it"}  |  the countdown: ${listed("focus-countdown") ? "STILL THERE" : "gone"}`);
   await shade("in-31-over", "Focus time is over"); if (await press("Focus time is over", spot)) { await nap(4000); say(`a press on it  ->  ${front() ? `${await see()}  |  ${await focusing()}` : "KANBO DIDN'T OPEN"}  |  the notice: ${listed("focus-end") ? "STILL THERE" : "gone"}`); await drawn(); photo("in-31-done"); }
+  // how long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and in flight mode
+  const LAST = "The last of 20000 shelves", shelf = () => ask(`new Promise((done) => { const q = indexedDB.open("kanbo-crm-copy"); q.onerror = () => done("no shelf"); q.onsuccess = () => { try { const g = q.result.transaction("rows").objectStore("rows").getAll(IDBKeyRange.bound("kanbo|", "kanbo|\\uffff"));
+    g.onsuccess = () => { q.result.close(); done(g.result.reduce((n, r) => n + (r.tasks?.length ?? 0), 0) + " tasks on the phone's shelf, and " + (localStorage.getItem("kanbo-offline-snapshot")?.length ?? 0) + " letters about them in the page's own storage"); }; } catch (e) { done(String(e)); } }; })`, 20_000);
+  const started = async (what, words, most = 60) => {
+    sh("input", "keyevent", "3"); await nap(2000); sh("am", "force-stop", id); const from = Date.now(); sh("am", "start", "-n", `${id}/.MainActivity`); await attach();
+    let now = ""; while (Date.now() - from < most * 1000 && !(now = String(await ask(`document.body.innerText.includes(${JSON.stringify(words)}) ? "there " + Math.round(performance.now()) + " ms after its page began" : ""`, 700))).startsWith("there")) await nap(100);
+    say(`${what}  ->  ${now.startsWith("there") ? `after ${((Date.now() - from) / 1000).toFixed(1)} s (${now})` : `NOT THERE WITHIN ${most} s`}  |  ${await see()}`);
+  };
+  await started("one more start: Today", "Today"); writeFileSync(`${out}/many`, "20000"); await nap(5000);
+  await started("20,000 tasks, read for the first time", LAST, 150); await nap(20_000); say(await shelf()); photo("in-32-many");
+  await nap(50_000); await started("opened again, with a sign-in that has run out", LAST); photo("in-32-again"); await nap(10_000);
+  sh("cmd", "connectivity", "airplane-mode", "enable"); writeFileSync(`${out}/away`, ""); await nap(3000);
+  await started("in flight mode", LAST); say(await shelf()); photo("in-32-flight"); await tap("Search"); await type("shelf 12346"); await nap(2500); say(`one of them looked for there: ${(await ask(`document.body.innerText.includes("Count shelf 12346")`)) === true ? "found" : "NOT FOUND"}`); photo("in-32-found");
+  sh("cmd", "connectivity", "airplane-mode", "disable"); rmSync(`${out}/away`, { force: true }); await nap(3000);
   process.exit(0);
 }
 
