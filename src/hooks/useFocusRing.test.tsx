@@ -90,6 +90,37 @@ describe("the phone is told when a block ends", () => {
   });
 });
 
+describe("what an iPhone shows on its Lock Screen while it lasts", () => {
+  /** the last thing the phone was told */
+  const card = () => calls.filter(([p]) => p === "Ring").pop()?.[2].card, kept = async (o: Record<string, unknown>) => { person(o); act(() => { window.dispatchEvent(new Event(PHONE_KEPT)); }); await settle(); };
+  it("the task, how long it is and when it's over; paused, what's left of it; and nothing once it's stopped or done", async () => {
+    const { result: r } = await started(25); expect(card()).toEqual({ title: TASK, onBreak: false, length: 25 * MIN, until: T0 + 25 * MIN });
+    const told = calls.length; act(() => { vi.advanceTimersByTime(5 * MIN); }); await settle(); expect(calls).toHaveLength(told);
+    act(() => r.current.focus.setRunning(false)); await settle(); expect(ring("clear").pop()?.[2].card).toEqual(card()); expect(card()).toEqual({ title: TASK, onBreak: false, length: 25 * MIN, left: 20 * MIN });
+    act(() => r.current.focus.setTargetMin(50)); await settle(); expect(card()).toEqual({ title: TASK, onBreak: false, length: 50 * MIN, left: 45 * MIN });
+    act(() => r.current.focus.setRunning(true)); await settle(); expect(card()).toEqual({ title: TASK, onBreak: false, length: 50 * MIN, until: T0 + 50 * MIN });
+    act(() => { vi.advanceTimersByTime(45 * MIN + 100); }); await settle(); expect(r.current.focus.running).toBe(false); expect(card()).toBeUndefined();
+    act(() => r.current.focus.setRunning(true)); await settle(); expect(card()).toBeDefined(); act(() => r.current.focus.reset()); await settle(); expect(card()).toBeUndefined();
+  });
+  it("a Pomodoro has its break with it, as nobody wakes the page for that; in the break it's only the break", async () => {
+    const h = here(true); act(() => h.result.current.focus.setPomodoro(true)); act(() => h.result.current.focus.setRunning(true)); await settle(); const end = T0 + WORK_DEFAULT * MIN, then = end + BREAK_MIN * MIN;
+    expect(card()).toEqual({ title: TASK, onBreak: false, length: WORK_DEFAULT * MIN, until: end, then });
+    act(() => { vi.advanceTimersByTime(WORK_DEFAULT * MIN + 100); }); await settle(); expect(card()).toEqual({ title: TASK, onBreak: true, length: BREAK_MIN * MIN, until: then });
+  });
+  it("no name when names are off, running or paused, also when that's chosen in the breath before they left", async () => {
+    const { result: r } = await started(25); await kept({ details: false }); expect(card()).toMatchObject({ title: "", until: T0 + 25 * MIN });
+    await kept({}); asleep(5 * MIN); act(() => r.current.focus.setRunning(false)); await settle(); expect(card()).toMatchObject({ title: TASK, left: 20 * MIN });
+    look("hidden"); await kept({ details: false }); expect(card()).toMatchObject({ title: "", left: 20 * MIN });
+  });
+  it("nothing without a yes to notices, nor for somebody who signs out, running or paused", async () => {
+    person({ on: false }); const { result: r } = await started(25); expect(card()).toBeUndefined(); asleep(MIN); act(() => r.current.focus.setRunning(false)); await settle(); expect(card()).toBeUndefined();
+    localStorage.setItem(RING + ADA, "on"); look("hidden"); look("visible"); await settle(); expect(card()).toMatchObject({ left: 24 * MIN });
+    look("hidden"); await kept({ on: false }); expect(card()).toMatchObject({ left: 24 * MIN }); localStorage.removeItem(RING + ADA); await kept({ on: false }); expect(card()).toBeUndefined(); look("visible");
+    localStorage.setItem(RING + ADA, "on"); await kept({ on: false }); expect(card()).toBeDefined(); await act(async () => { await leavePhone(); }); expect(card()).toBeUndefined();
+    localStorage.setItem(RING + ADA, "on"); look("hidden"); look("visible"); await settle(); expect(card()).toBeUndefined();
+  });
+});
+
 describe("its end is said once, and counted once", () => {
   it("in front: by the page, at once, and not again", async () => {
     const { result: r } = await started();

@@ -29,6 +29,8 @@ import org.json.JSONObject;
  * - an alarm that may go off while the phone lies still: within an hour by Android's own word, later when it saves its battery;
  * - the countdown, a quiet notice that stands there while a block runs. Android takes it away when it gets to nothing, and then, as far as
  *   phones have shown, tells Kanbo so. Nothing promises that it does, or how soon.
+ * From Android 16 the countdown is a Live Update: on the lock screen, and as the time left at the top of the screen. It counts by itself, as it did.
+ * There's no bar in it (Android's ProgressStyle): one only moves when Kanbo says so, and Kanbo sleeps while it stands there.
  * So the countdown is what people can go by, and the sound after it may come late. A restart of the phone takes all three away, and nothing is
  * said after it: Kanbo shows the block as finished when it's opened.
  */
@@ -142,7 +144,7 @@ public class Ring extends BroadcastReceiver {
     }
 
     private static NotificationCompat.Builder countdown(Context context, String words, long at) {
-        return new NotificationCompat.Builder(context, RUNNING)
+        NotificationCompat.Builder notice = new NotificationCompat.Builder(context, RUNNING)
             .setSmallIcon(R.drawable.notice)
             .setColor(0xFF7655F8)
             .setContentTitle(words)
@@ -155,6 +157,9 @@ public class Ring extends BroadcastReceiver {
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
             .setTimeoutAfter(Math.max(1, at - System.currentTimeMillis()));
+        // (only asked for: the phone decides, and whoever has switched Live Updates off for Kanbo has the countdown as it was)
+        if (Build.VERSION.SDK_INT >= 36) notice.setRequestPromotedOngoing(true);
+        return notice;
     }
 
     private static PendingIntent wake(Context context, String by) {

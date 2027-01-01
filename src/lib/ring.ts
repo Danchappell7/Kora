@@ -17,8 +17,12 @@ import { chooseRing, isLeaving, phoneHere, phonePush, RING_SEEN, ringChosen } fr
 
 /** One end: when it is, what the phone says then, and (Android) what stands over the countdown until then. */
 export interface RingStep { at: number; title: string; body: string; live: string }
-/** What runs: when this part ends, and whether a break follows by itself. */
-export interface Run { endsAt: number; phase: "work" | "break"; pomodoro: boolean; title: string }
+/** What runs: when this part ends, how long all of it is (ms), and whether a break follows by itself. */
+export interface Run { endsAt: number; length: number; phase: "work" | "break"; pomodoro: boolean; title: string }
+/** …or what's paused, and how much of it is left. */
+export interface Held { left: number; length: number; phase: "work" | "break"; title: string }
+/** The same as an iPhone shows it while it lasts: on its Lock Screen and in its Dynamic Island (FocusCard.swift). Android's countdown is made from the steps. */
+export interface Card { title: string; onBreak: boolean; length: number; until?: number; then?: number; left?: number }
 /** `can`: this app has it. `on`: the phone will say it. `said`: the end it told of last, or 0. */
 export interface Rung { can: boolean; on: boolean; said: number }
 
@@ -33,10 +37,16 @@ export function stepsOf(run: Run, names: boolean): RingStep[] {
   return run.pomodoro ? [end, over(run.endsAt + BREAK_MIN * 60_000)] : [end];
 }
 
+export function cardOf(it: Run | Held, names: boolean): Card {
+  const card = { title: names ? it.title.trim() : "", onBreak: it.phase === "break", length: it.length };
+  if ("left" in it) return { ...card, left: it.left };
+  return { ...card, until: it.endsAt, ...(it.pomodoro && it.phase === "work" ? { then: it.endsAt + BREAK_MIN * 60_000 } : {}) };
+}
+
 let last = 0, line: Promise<unknown> = Promise.resolve();
-/** Tells the phone what runs now, or (null) that nothing does, and hears what it has said meanwhile. One after the other, and
+/** Tells the phone what runs now, or (null) that nothing does (`held`: it's only paused), and hears what it has said meanwhile. One after the other, and
  *  only the newest counts. Null: a newer one has taken its place, or they're signing out, and then nothing is set any more. */
-export function tellRing(run: Run | null, uid: string | undefined): Promise<Rung | null> {
+export function tellRing(run: Run | null, uid: string | undefined, held: Held | null = null): Promise<Rung | null> {
   const mine = ++last;
   const next = line.then(async (): Promise<Rung | null> => {
     if (mine !== last) return null;
@@ -44,7 +54,8 @@ export function tellRing(run: Run | null, uid: string | undefined): Promise<Rung
     if (mine !== last) return null;
     const leaving = isLeaving();
     try {
-      const a = run && want && !leaving ? await phone("Ring", "set", { steps: stepsOf(run, here.details) }) : await phone("Ring", "clear");
+      const may = want && !leaving, a = run && may ? await phone("Ring", "set", { steps: stepsOf(run, here.details), card: cardOf(run, here.details) })
+        : await phone("Ring", "clear", held && may ? { card: cardOf(held, here.details) } : {});
       return leaving ? null : { can: true, on: want && a.on === true, said: Number(a.said) || 0 };
     } catch { return { can: false, on: false, said: 0 }; }
   });

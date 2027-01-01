@@ -17,7 +17,8 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         let move = UNNotificationAction(identifier: "move", title: "Move to Tomorrow", options: .authenticationRequired)
         let reply = UNTextInputNotificationAction(identifier: "reply", title: "Reply", options: .authenticationRequired, textInputButtonTitle: "Send", textInputPlaceholder: "Write a reply")
         func kind(_ name: String, _ buttons: [UNNotificationAction], hidden: String = "Something new in your Inbox") -> UNNotificationCategory {
-            UNNotificationCategory(identifier: name, actions: buttons, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden)
+            // (when somebody clears the end of a focus block, Kanbo is woken and takes the block off the Lock Screen as well)
+            UNNotificationCategory(identifier: name, actions: buttons, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden, options: name == Ring.group ? .customDismissAction : [])
         }
         center.delegate = self
         center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour]), kind(Ring.group, [], hidden: "The time is up")])
@@ -93,6 +94,11 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive press: UNNotificationResponse, withCompletionHandler ended: @escaping () -> Void) {
         let notice = press.notification.request, said = notice.content.userInfo
         mark("a notice was pressed")
+        let tidied = FocusCard.tidy()
+        if press.actionIdentifier == UNNotificationDismissActionIdentifier {
+            Task { @MainActor in await tidied.value; ended() }
+            return
+        }
         if press.actionIdentifier == UNNotificationDefaultActionIdentifier {
             open(said["url"] as? String ?? "/inbox")
             return ended()
@@ -170,6 +176,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
                     if let now = Me.kept, now.user == me.user, now.key != me.key { return self.send(wish, now, ended) }
                     self.shut = me.key
                     Places.forget()
+                    FocusCard.show(nil)
                     return ended(.out)
                 }
                 let said = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:], task = said["id"] as? String
@@ -233,6 +240,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         Waiting.keep(Waiting.all.filter { $0.path == "/task" || $0.body["body"] != nil })
         Places.forget()
         Told.forget()
+        FocusCard.show(nil)
         center.removeAllDeliveredNotifications()
         center.removeAllPendingNotificationRequests()
         center.setBadgeCount(0)

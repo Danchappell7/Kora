@@ -405,6 +405,7 @@ final class Touch: XCTestCase {
         whenAndWhere()
         terms()
         focus()
+        lock()
         many()
     }
     /// A notice about one comment among many: pressed, its task opens there (src/lib/atComment.ts).
@@ -524,6 +525,29 @@ final class Touch: XCTestCase {
         guard shown(words).exists else { say("(it had gone from the top, and isn't in the list)"); return }
         shown(words).tap(); let opened = app.wait(for: .runningForeground, timeout: 15); sleep(4)
         say("a press on it opens Kanbo: \(opened), \(says("banked") ? "the block is done" : "THE BLOCK ISN'T SHOWN AS DONE")  ->  \(see())"); photo("in-31-done")
+    }
+    /// A focus block as the phone shows it while it lasts (FocusCard.swift): beside the camera, and in the list that comes down from the top, which is the
+    /// Lock Screen's. Running, paused, over while Kanbo is out of sight, and stopped.
+    func lock() {
+        func list(_ name: String) {
+            XCUIDevice.shared.press(.home); sleep(3); if name == "in-41-lock" { photo("in-41-lock-island") }
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))); sleep(3); photo(name)
+        }
+        func back() { app.activate(); _ = app.wait(for: .runningForeground, timeout: 15); sleep(2) }
+        let over = "No focus block is running"
+        // (the names were switched off for the last one)
+        if thing("=Exit").exists { tap("=Exit") }
+        tap("Open menu"); tap("=Settings", wait: 3); tap("Notifications", wait: 3); tap("=Show names and titles"); tap("Close settings")
+        tap("My tasks"); add("Mend the gate 5m 2026-01-02"); tap("Mend the gate"); tap("Start 5m focus", wait: 3)
+        list("in-41-lock"); say("on the Lock Screen: \(shown("Mend the gate").exists ? "the task is there" : "NO TASK")  ->  \(labels(home, 260))")
+        back(); tap("Pause focus timer"); list("in-41-lock-paused"); say("paused: \(shown("Paused").exists ? "it says so" : "IT DOESN'T SAY SO")  ->  \(labels(home, 260))")
+        back(); tap("Resume focus timer"); let from = Date(); list("in-41-lock-again"); say("going on: \(shown("Paused").exists ? "IT STILL SAYS PAUSED" : "no longer paused")")
+        // (the phone takes it away when it wakes Kanbo, which nobody can promise: until then it says by itself that nothing runs)
+        XCUIDevice.shared.press(.home); sleep(UInt32(max(1, 330 - Date().timeIntervalSince(from)))); list("in-41-lock-over")
+        say("its time is over, Kanbo out of sight: \(shown(over).exists ? "it says that nothing runs" : "it has gone, or still counts: see the picture")  ->  \(labels(home, 260))")
+        back(); list("in-41-lock-gone"); say("…and after Kanbo was open: \(shown(over).exists ? "IT'S STILL THERE" : "gone")")
+        back(); tap("Start focus timer"); list("in-41-lock-second"); say("a second one: \(labels(home, 200))")
+        back(); tap("Reset timer"); list("in-41-lock-stopped"); say("stopped  ->  \(labels(home, 200))"); back(); tap("=Exit")
     }
     /// An invitation that went to another address of hers, opened on this phone while nobody is signed in: she signs in with Google, is asked, and joins.
     func invitation() {
