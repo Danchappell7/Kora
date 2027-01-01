@@ -23,6 +23,9 @@ Android's is made smaller by R8, which can break what's called by name, so it's 
 reason for, `ci/upload.test.ts` fails and says which. When something new is collected, the app's file, the form in App Store Connect and the one in
 Play Console change together.
 
+**Before the app is in any store, or on a tester's phone: DEPLOYMENT.md Step 30** (updates 0064 to 0067 and the functions, in one go). Without it there's
+no reporting and no deleting of names, which both stores ask for, and the widget, sharing and Siri aren't offered, since the phone can't get its key.
+
 ## When the company accounts exist
 
 None of this is switched on. Nothing here is a secret except where it says so.
