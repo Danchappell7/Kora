@@ -7,6 +7,7 @@ name: App
 # (app-results-ipad, with its pictures for the store), and the builds a store would
 # get: looked at as a store looks at them (check-release.mjs), Android's opened as
 # well, with the results on app-results-ios-release and app-results-android-release.
+# A push to app-next leaves its own beside them: next-results-ios and so on.
 # Nothing is signed for anybody and nothing goes to a store from here.
 
 on:
@@ -379,11 +380,13 @@ jobs:
       - run: |
           cd out && find . -type f -size +20M -delete
           echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
-          git init -q -b "app-results-$PHONE" && git add -A -f && git -c user.name="Kanbo app" -c user.email="actions@users.noreply.github.com" commit -q -m "Run ${{ github.run_number }}"
+          # version 1.1 (app-next) keeps its own: a round of it that ends early would otherwise stand in the way of the other branch's
+          ON="${{ github.ref_name == 'app-next' && 'next-results' || 'app-results' }}-$PHONE"
+          git init -q -b "$ON" && git add -A -f && git -c user.name="Kanbo app" -c user.email="actions@users.noreply.github.com" commit -q -m "Run ${{ github.run_number }}"
           # an older run that finishes late leaves a newer one's results alone
-          last=$(curl -s "https://api.github.com/repos/${{ github.repository }}/commits/app-results-$PHONE" -H "authorization: Bearer ${{ github.token }}" | jq -r '.commit.message // ""' | grep -oE '^Run [0-9]+$' | grep -oE '[0-9]+' || echo 0)
+          last=$(curl -s "https://api.github.com/repos/${{ github.repository }}/commits/$ON" -H "authorization: Bearer ${{ github.token }}" | jq -r '.commit.message // ""' | grep -oE '^Run [0-9]+$' | grep -oE '[0-9]+' || echo 0)
           [ "${last:-0}" -le "${{ github.run_number }}" ] || { echo "run $last is newer"; exit 0; }
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "app-results-$PHONE"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$ON"
 
   results-ios-again:
     needs: ios-again

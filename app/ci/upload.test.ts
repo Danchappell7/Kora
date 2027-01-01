@@ -129,7 +129,7 @@ it("every branch the phones' tests write to is one the website isn't built from"
   const flow = readFileSync(".github/workflows/app-check.yml", "utf8"), off = JSON.parse(readFileSync("vercel.json", "utf8")).git.deploymentEnabled;
   const phones = [...new Set([...flow.matchAll(/^ {6}PHONE: ([\w-]+)$/gm)].map((m) => m[1]).concat(/^ {8}phone: \[(.*)\]$/m.exec(flow)![1].split(", ")))];
   expect(phones.sort()).toEqual(["android", "android-new", "android-release", "ios", "ios-release", "ipad"]);
-  for (const p of phones) expect([p, off[`app-results-${p}`]]).toEqual([p, false]);
+  for (const p of phones) expect([p, off[`app-results-${p}`], off[`next-results-${p}`]]).toEqual([p, false, false]);
   const from = /^ {4}branches: \[(.*?)\]/m.exec(flow)![1].split(", "); expect(from).toEqual(["app-shell", "app-next"]);
   for (const b of from) expect([b, off[b]]).toEqual([b, false]);   // (nor from the ones the phones' tests are started by)
 });
