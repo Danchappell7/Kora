@@ -5,7 +5,7 @@
    ============================================================ */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addToContacts } from "../../../lib/cards";
-import { isNative, shareLink, siteOrigin } from "../../../lib/native";
+import { inHand, isNative, shareLink, siteOrigin } from "../../../lib/native";
 import { noteCall } from "../../../lib/rang";
 import type { Attribute, CrmFile, CrmObject, CrmRecord, Id, NameValue, RecordPageConfig, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { filterRows, forView, sortRows } from "../../../../supabase/functions/_shared/crm/filter";
@@ -153,13 +153,13 @@ export function RecordActions({ record, setup, room, onCustomise, onDeleted, ext
     const named = attrs.find((a) => a.type === "name"), n = named && (record.values[named.id] as NameValue | null | undefined), firm = all("company")[0];
     const at = firm ? crm.peek(firm) ?? (await crm.backend.recordsById([firm]).catch(() => []))[0] : undefined;
     await addToContacts({ name: record.name, first: n?.first ?? "", last: n?.last ?? "", company: at?.name ?? "", job: all("job_title")[0] ?? "", phones: numbersOf(record, attrs), emails: all("email_addresses") })
-      .catch(() => toast.error("That didn't reach your phone's contacts. Try again."));
+      .catch(() => toast.error(`That didn't reach your ${inHand()}'s contacts. Try again.`));
   };
   const report = useReport();
   const items: MenuItem[] = [
     ...under.map((a) => ({ id: a, label: ACTION_INFO[a].label, icon: ACTION_INFO[a].icon, onSelect: run[a] })),
     { id: "copy", label: isNative() ? "Share link" : "Copy link", icon: isNative() ? "share" : "link", divider: under.length > 0, onSelect: () => void copy() },
-    ...(isNative() && object.slug === "people" ? [{ id: "contact", label: "Add to phone contacts", icon: "user", onSelect: () => void keep() }] : []),
+    ...(isNative() && object.slug === "people" ? [{ id: "contact", label: `Add to ${inHand()} contacts`, icon: "user", onSelect: () => void keep() }] : []),
     ...(report ? [{ id: "report", label: `Report ${object.singular.toLowerCase()}`, icon: "flag", onSelect: () => report("crm_record", record.id, { by: record.createdBy, text: record.name }) }] : []),
     ...(enrichable ? [{ id: "enrich", label: "Look up missing details", icon: "refresh", divider: true, onSelect: () => void enrich([record.id]) }] : []),
     ...(searchable ? [{ id: "research", label: "Research on the web", icon: "search", divider: !enrichable, onSelect: () => setSheet("research") }] : []),

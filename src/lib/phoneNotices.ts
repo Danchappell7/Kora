@@ -38,7 +38,7 @@ const ask = async <T>(plugin: string, method: string, options: Record<string, un
 const BEEN = "kanbo-been-in";
 export const beenInHere = (): boolean => { try { return localStorage.getItem(BEEN) !== null; } catch { return false; } };
 
-let owner: string | null = null, told = 0, line: Promise<unknown> = Promise.resolve();
+let owner: string | null = null, leaving = false, told = 0, line: Promise<unknown> = Promise.resolve();
 /** one after the other: two at once would each ask for a key, and only the later one works */
 const inLine = <T>(go: () => Promise<T>): Promise<T> => { const next = line.then(go, go); line = next.catch(() => {}); return next; };
 
@@ -62,7 +62,7 @@ function named(): string {
 /** Tells the server about this phone. null: it couldn't be told, or it doesn't know phones yet (before 0065). */
 async function register(uid: string, change: Partial<Pick<Mine, "on" | "details">> = {}): Promise<Mine | null> {
   if (!supabase || owner !== uid) return null;
-  const was = await mine(uid), on = change.on ?? was?.on ?? false, details = change.details ?? was?.details ?? true;
+  const was = await mine(uid), on = change.on ?? was?.on ?? false, details = change.details ?? was?.details ?? namesKept(uid);
   let at: Address | null = null;
   // the last one it had is better than none: Apple and Google aren't always there
   if (on && (await allowed()) === "on") at = (await within(15_000, phone("Kanbo", "address") as Promise<unknown> as Promise<Address>)) ?? was?.at ?? null;
@@ -83,12 +83,13 @@ async function register(uid: string, change: Partial<Pick<Mine, "on" | "details"
   return now;
 }
 
-/** This phone has its key, or a new one: what it asks for by itself can be asked for now (lib/places). */
+/** What this phone knows about them has just been kept. Its key, perhaps a new one: what it asks for by itself can be asked for now (lib/places).
+ *  Or what they chose about notices: a focus block that runs is told of again (hooks/useFocusRing.ts). */
 export const PHONE_KEPT = "kanbo:phone";
 
 /** While somebody is signed in: said now, and when they come back to Kanbo half a day later. Returns the end of it. */
 export function keepPhone(uid: string | null): () => void {
-  owner = uid; told = 0;
+  owner = uid; told = 0; if (uid) leaving = false;
   if (!uid || !supabase || !isNative()) return () => { if (owner === uid) owner = null; };
   try { localStorage.setItem(BEEN, "1"); } catch { /* full, or blocked */ }
   const go = () => { if (document.visibilityState === "hidden") return; if (icon !== null) { const n = icon; icon = null; onIcon(n); } if (Date.now() - told > AGAIN_MS) void inLine(async () => { await tellOfLeaving(); await register(uid); }).catch(() => {}); };
@@ -103,7 +104,7 @@ let icon: number | null = null, soon: ReturnType<typeof setTimeout> | undefined;
     And again whenever Kanbo comes to the front: a notice has counted since.) */
 export function onIcon(count: number): void {
   clearTimeout(soon);
-  if (isNative() && count !== icon) soon = setTimeout(() => { icon = count; void ask("Kanbo", "unread", { count }); }, 1500);
+  if (isNative() && !leaving && count !== icon) soon = setTimeout(() => { icon = count; void ask("Kanbo", "unread", { count }); }, 1500);
 }
 
 const shown = async (m: Mine | null): Promise<PhoneState | null> => (m ? { allowed: await allowed(), on: m.on, details: m.details, id: m.id } : null);
@@ -121,15 +122,36 @@ export async function setPhone(change: { on?: boolean; details?: boolean }): Pro
     const a = await ask<{ state?: string }>("Kanbo", "notices", { ask: true });
     if (a?.state !== "on") return shown(await mine(uid));
   }
-  return shown(await inLine(() => register(uid, change)));
+  return shown(await inLine(async () => {
+    // with Kanbo's notices off, or going off, it's this phone's business alone: it holds here at once, and a server that can't be reached hears of it later
+    const was = await mine(uid), alone = !!was && owner === uid && !(change.on ?? was.on);
+    if (alone) {
+      await safe.setItem(MINE, JSON.stringify({ ...was, ...change }));
+      told = 0;
+      window.dispatchEvent(new Event(PHONE_KEPT));
+    }
+    return (await register(uid, change)) ?? (alone ? mine(uid) : null);
+  }));
 }
 
-/** In this browser storage, by person: the focus timer's own notice, switched on by itself (lib/ring.ts). */
-export const RING = "kanbo-ring:";
+/** In this browser storage, by person: the focus timer's own notice, switched on by itself (lib/ring.ts), and that the page has said the phone is silent. */
+export const RING = "kanbo-ring:", RING_SEEN = "kanbo-ring-seen:";
+/** …and "Show names and titles" when it's off, for a phone the server has no row for (yet): that notice needs none. */
+const NAMELESS = "kanbo-ring-names:";
+const namesKept = (uid: string): boolean => { try { return localStorage.getItem(NAMELESS + uid) !== "off"; } catch { return true; } };
+function keepNames(uid: string, yes: boolean): void { try { if (yes) localStorage.removeItem(NAMELESS + uid); else localStorage.setItem(NAMELESS + uid, "off"); } catch { /* the row has it, if there is one */ } }
+export const ringChosen = (uid: string | undefined): boolean => { try { return localStorage.getItem(RING + (uid ?? "local")) === "on"; } catch { return false; } };
+export function chooseRing(uid: string | undefined, yes: boolean): void { try { if (yes) localStorage.setItem(RING + (uid ?? "local"), "on"); else localStorage.removeItem(RING + (uid ?? "local")); } catch { /* until Kanbo is closed there's nowhere to keep it */ } }
+/** Both go together, whoever's they are: that notice on its own would come back with the names in it. (Somebody who had wanted it is told again that the phone is silent.) */
+function forgetRing(): void {
+  try { for (const k of Object.keys(localStorage)) { if (k.startsWith(RING)) localStorage.removeItem(RING_SEEN + k.slice(RING.length)); if (k.startsWith(RING) || k.startsWith(NAMELESS)) localStorage.removeItem(k); } } catch { /* nothing was kept either */ }
+}
+/** They're signing out. Their page stands there for some seconds yet, and nothing is set on the phone for them any more. */
+export const isLeaving = (): boolean => leaving;
 /** As it stands on this phone, with nobody asked and nobody told: for that notice. */
 export async function phoneHere(uid: string | undefined): Promise<Pick<PhoneState, "allowed" | "on" | "details">> {
   const m = uid ? await mine(uid) : null;
-  return { allowed: await allowed(), on: !!m?.on, details: m?.details ?? true };
+  return { allowed: await allowed(), on: !!m?.on, details: m?.details ?? (!uid || namesKept(uid)) };
 }
 /** …and nothing of it is waiting any more. */
 export const quietRing = async (): Promise<void> => { if (isNative()) await ask("Ring", "clear"); };
@@ -138,17 +160,18 @@ export const quietRing = async (): Promise<void> => { if (isNative()) await ask(
 async function clear(): Promise<Mine | null> {
   const was = await read<Mine>(MINE);
   await safe.removeItem(MINE);
+  forgetRing();
   await ask("Kanbo", "leave");
   await quietRing();
   return was;
 }
 /** Signed out without the button: on another device ("Sign out of all devices", when this phone is lost), or their sign-in ran out. */
-export async function leftElsewhere(): Promise<void> { if (isNative() && (await read<Mine>(MINE))) await leavePhone(); }
+export async function leftElsewhere(): Promise<void> { if (!isNative()) return; if (await read<Mine>(MINE)) await leavePhone(); else forgetRing(); }
 
 /** Signing out. While the session can still say it, and never holding anybody up: without a connection the key says it later. */
 export async function leavePhone(): Promise<void> {
   if (!isNative()) return;
-  owner = null; icon = null; clearTimeout(soon);
+  owner = null; leaving = true; icon = null; clearTimeout(soon);
   const was = await clear();
   if (was) offersAfterSignOut(was.user);
   if (!was?.id || !supabase) return;
@@ -184,7 +207,8 @@ async function reached(uid: string): Promise<boolean> {
 }
 async function look(): Promise<PhoneState | null> {
   const uid = owner, s = uid && supabase ? await phoneState() : null;
-  if (!uid || !s || !(await reached(uid))) { now("unconfigured"); return null; }
+  // (on already: then there was a way, and it can be switched off without a connection too)
+  if (!uid || !s || !((await reached(uid)) || s.on)) { now("unconfigured"); return null; }
   now(s.allowed === "off" ? "denied" : "ready");
   return s;
 }
@@ -202,7 +226,7 @@ export const phonePush = {
     if (s?.on && !(await mine(owner ?? ""))?.at) { await setPhone({ on: false }); return { ok: false, reason: "failed", message: `This ${inHand()} couldn't be set up for notifications. Try again in a moment.` }; }
     return s?.on ? { ok: true } : { ok: false, reason: "failed", message: NOT_NOW };
   },
-  disable: async (): Promise<void> => { await setPhone({ on: false }); icon = null; try { localStorage.removeItem(RING + owner); } catch { /* it wasn't kept either */ } await quietRing(); await ask("Kanbo", "unread", { count: 0 }); },
+  disable: async (): Promise<void> => { chooseRing(owner ?? undefined, false); await setPhone({ on: false }); icon = null; await quietRing(); await ask("Kanbo", "unread", { count: 0 }); },
   test: async (): Promise<{ ok: boolean; message: string }> => {
     const m = owner ? await mine(owner) : null;
     const a = m && supabase ? await within(15_000, supabase.functions.invoke("notify", { body: { kind: "test", device: m.id } })) : null;
@@ -212,8 +236,18 @@ export const phonePush = {
   unsupported: () => `This ${inHand()} can't show notifications from Kanbo.`,
   /** the phone's own page about Kanbo's notifications */
   openSettings: () => ask("Kanbo", "noticeSettings"),
-  details: async (): Promise<boolean> => (owner ? (await mine(owner))?.details ?? true : true),
-  setDetails: async (yes: boolean): Promise<boolean> => (await setPhone({ details: yes }))?.details === yes,
+  details: async (): Promise<boolean> => (owner ? (await mine(owner))?.details ?? namesKept(owner) : true),
+  setDetails: async (yes: boolean): Promise<boolean> => {
+    const uid = owner, s = await setPhone({ details: yes });
+    // (no row at all: then it's about the focus timer's notice only, and that's the phone's own)
+    if (!uid || (s ? s.details !== yes : !!(await mine(uid))) || owner !== uid) return false;
+    keepNames(uid, yes);
+    if (!s) window.dispatchEvent(new Event(PHONE_KEPT));
+    return true;
+  },
+  /** The end of a focus block is all that's said here: switched on on the focus page, and the rest is off. */
+  ringAlone: async (): Promise<boolean> => { const uid = owner; if (!uid || !ringChosen(uid)) return false; const h = await phoneHere(uid); return h.allowed === "on" && !h.on; },
+  setRing: async (yes: boolean): Promise<void> => { if (!owner) return; chooseRing(owner, yes); if (!yes) await quietRing(); window.dispatchEvent(new Event(PHONE_KEPT)); },
 };
 
-export function __resetPhoneForTests(): void { owner = null; told = 0; line = Promise.resolve(); offer = "unconfigured"; ways = null; icon = null; clearTimeout(soon); listening.clear(); }
+export function __resetPhoneForTests(): void { owner = null; leaving = false; told = 0; line = Promise.resolve(); offer = "unconfigured"; ways = null; icon = null; clearTimeout(soon); listening.clear(); }

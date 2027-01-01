@@ -51,6 +51,8 @@ describe("FocusMode", () => {
     fireEvent.click(screen.getByRole("button", { name: "Switch it on" })); expect(switchOn).toHaveBeenCalledTimes(1);
     rerender(page(false)); expect(screen.queryByText(/stays silent/)).toBeNull();
     rerender(page()); expect(screen.queryByText(/stays silent/)).toBeNull();
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"), w = window as { Capacitor?: unknown }; w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    try { rerender(page(true)); expect(screen.getByText(/Your iPad stays silent when the time is up\./)).toBeInTheDocument(); } finally { ua.mockRestore(); delete w.Capacitor; }
   });
 
   it("doesn't start from an invisible frame (no opacity-0 entrance)", () => {

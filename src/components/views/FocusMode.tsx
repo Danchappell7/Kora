@@ -11,6 +11,7 @@ import type { FocusRing } from "../../hooks/useFocusRing";
 import type { FocusTimer } from "../../hooks/useFocusTimer";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { inHand } from "../../lib/native";
 import { durOf, fmtDuration } from "./planCanvas";
 
 const fmtBanked = (m: number) => fmtDuration(m);
@@ -190,7 +191,7 @@ export function FocusMode({ focus, ring, tasks, onClose, onOpenTask }: {
           <Button variant="ghost" size="sm" icon="bell" onClick={requestNotify}>Notify me when time's up</Button>
         )}
         {ring?.silent && (
-          <p className="kfocus-silent">Your phone stays silent when the time is up. <Button variant="ghost" size="sm" onClick={ring.switchOn}>Switch it on</Button></p>
+          <p className="kfocus-silent">Your {inHand()} stays silent when the time is up. <Button variant="ghost" size="sm" onClick={ring.switchOn}>Switch it on</Button></p>
         )}
       </div>
 

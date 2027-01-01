@@ -329,6 +329,14 @@ if (signin) {
   await tap("Start 30m focus", 3500); say(`a focus block  ->  ${await focusing()}  |  the countdown: ${listed("focus-countdown") ? "THERE, AND NOBODY ALLOWED IT" : "none"}`); await drawn(); photo("in-31-focus");
   await tap("Switch it on", 2500); say(`switched on  ->  ${await focusing()}  |  the countdown: ${listed("focus-countdown") ? "there" : "NOT THERE"}`);
   await tap("Pause focus timer"); await nap(1000); say(`paused  ->  the countdown: ${listed("focus-countdown") ? "STILL THERE" : "gone"}`); await tap("Resume focus timer");
+  // that one notice by itself, in Settings. The names are switched off and Kanbo is left with Settings still open: they're gone from the phone's list. Switched off, it goes, and it comes back
+  const doing = String(await ask(`document.querySelector(".kfocus-task span")?.innerText ?? "NO TASK"`));
+  const turn = async (label) => { const now = await ask(`(() => { const l = [...document.querySelectorAll(".ktoggle-label")].find((x) => x.textContent === ${JSON.stringify(label)}), b = l && document.getElementById(l.htmlFor); if (!b) return "NO SUCH SWITCH"; b.scrollIntoView({ block: "center" }); b.click(); return new Promise((r) => setTimeout(r, 1500, b.isConnected ? b.getAttribute("aria-checked") === "true" ? "on" : "off" : "gone")); })()`); return `${label}: ${now}`; };
+  const atHome = async () => { sh("input", "keyevent", "3"); await nap(1000); sh("cmd", "statusbar", "expand-notifications"); await nap(2500); spot("Focus"); const now = words(); sh("cmd", "statusbar", "collapse"); return now; };
+  await tap("Exit"); await menu(); await tap("=Settings", 2500); await tap("Notifications", 3000); photo("in-31-settings");
+  const less = await turn("Show names and titles"), list = await atHome(); say(`${less}, and Kanbo left from there  ->  ${list.includes(doing) ? "THE TASK'S NAME IS STILL THERE" : "no name"}, ${listed("focus-countdown") ? "the countdown is there" : "NO COUNTDOWN"}  |  ${list.slice(0, 200)}`);
+  sh("am", "start", "-n", `${id}/.MainActivity`); await nap(2000); say(`${await turn("When your focus time is up")}  ->  the countdown: ${listed("focus-countdown") ? "STILL THERE" : "gone"}`);
+  say(`${await turn("When your focus time is up")}, ${await turn("Show names and titles")}  ->  the countdown: ${listed("focus-countdown") ? "there" : "NOT THERE"}`); await tap("Close settings");
   const over = Number(await nearly(60_000)); await nap(1500); sh("input", "keyevent", "3"); await nap(1500); sh("cmd", "statusbar", "expand-notifications"); await nap(2500); spot("Focus"); say(`the phone's list, while it runs: ${words().slice(0, 260)}`); photo("in-31-countdown"); sh("cmd", "statusbar", "collapse");
   let told = 0; if (!over) say("NO BLOCK RAN"); else for (; !told && Date.now() < over + 120_000; await nap(1000)) if (listed("focus-end")) told = Date.now();
   // (what woke it, and how late: in the phone's own log)

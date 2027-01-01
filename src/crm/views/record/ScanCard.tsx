@@ -9,6 +9,7 @@ import type { CrmRecord, Values } from "../../../../supabase/functions/_shared/c
 import { Button, Sheet } from "../../../components/primitives";
 import { openPhoneSettings, scanCard } from "../../../lib/cards";
 import { readCard } from "../../../lib/cardText";
+import { inHand } from "../../../lib/native";
 import { useCrm } from "../../data/store";
 import { RecordChip } from "../../kit";
 import { go } from "../../router";
@@ -36,7 +37,7 @@ export function ScanCard({ onClose }: { onClose(): void }): JSX.Element {
   if (!may) return <Say title="You can't add people to this CRM" onClose={onClose} foot={<Button variant="primary" onClick={onClose}>OK</Button>}>To scan cards into it, ask a workspace admin to let you add people.</Say>;
   // (behind the phone's scanner, and for the moment it takes to read what it saw)
   if (now === "scanning") return <div className="kcs-arriving" role="status"><span className="kspin" aria-hidden="true" /><span className="sr-only">Reading the card…</span></div>;
-  if (now === "no_camera") return <Say title="Kanbo can't use the camera" onClose={onClose} foot={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { openPhoneSettings(); onClose(); }}>Open settings</Button></>}>Allow it in your phone's settings.</Say>;
+  if (now === "no_camera") return <Say title="Kanbo can't use the camera" onClose={onClose} foot={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { openPhoneSettings(); onClose(); }}>Open settings</Button></>}>Allow it in your {inHand()}'s settings.</Say>;
   if (now === "not_readable") return <Say title="Kanbo couldn't read that card" onClose={onClose} foot={<><Button variant="ghost" onClick={() => setNow({ form: { values: {} } })}>Type them</Button><Button variant="primary" onClick={() => void scan()}>Try again</Button></>}>Try again in better light, or type the details.</Say>;
   if ("same" in now) {
     const { same, form } = now;
