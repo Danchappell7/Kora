@@ -9,6 +9,7 @@
    composer pinned underneath. Empty sections stay out of the way.
    ============================================================ */
 import { useState, useEffect, useRef, useMemo, useId, forwardRef, useImperativeHandle, lazy, Suspense } from "react";
+import { FILES_EVENT } from "../lib/brought";
 import { isNative, shareLink, siteOrigin } from "../lib/native";
 import type { ReactNode, RefObject, MutableRefObject, Dispatch, SetStateAction, KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
@@ -1128,7 +1129,9 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
     const iv = window.setInterval(load, FILES_REFRESH_MS);
     const onVis = () => { if (document.visibilityState === "visible" && Date.now() - filesLoadedAt.current > 10 * 60 * 1000) load(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => { cancelled = true; window.clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
+    const onCame = (e: Event) => { if ((e as CustomEvent<string>).detail === taskId) load(); };   // (shared into it from the phone)
+    window.addEventListener(FILES_EVENT, onCame);
+    return () => { cancelled = true; window.clearInterval(iv); document.removeEventListener("visibilitychange", onVis); window.removeEventListener(FILES_EVENT, onCame); };
   }, [taskId, asked]);
 
   // an approval asked, decided or cancelled (here or by someone else): its history entry joins the timeline

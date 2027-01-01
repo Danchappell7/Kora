@@ -30,6 +30,10 @@
 		9575F062302683BC004C1ED7 /* Wish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F05E302683BC004C1ED7 /* Wish.swift */; };
 		9575F063302683BC004C1ED7 /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F020302683BC004C1ED7 /* Device.swift */; };
 		9575F064302683BC004C1ED7 /* Wish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F05E302683BC004C1ED7 /* Wish.swift */; };
+		9575F1A4302683BC004C1ED7 /* Brought.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F1A1302683BC004C1ED7 /* Brought.swift */; };
+		9575F1A5302683BC004C1ED7 /* Brought.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F1A1302683BC004C1ED7 /* Brought.swift */; };
+		9575F1A6302683BC004C1ED7 /* BroughtPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F1A2302683BC004C1ED7 /* BroughtPlugin.swift */; };
+		9575F1A7302683BC004C1ED7 /* Taking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575F1A3302683BC004C1ED7 /* Taking.swift */; };
 		9575F05F302683BC004C1ED7 /* Share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9575F052302683BC004C1ED7 /* Share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -90,6 +94,9 @@
 		9575F044302683BC004C1ED7 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		9575F05B302683BC004C1ED7 /* Share.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Share.swift; sourceTree = "<group>"; };
 		9575F05E302683BC004C1ED7 /* Wish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wish.swift; sourceTree = "<group>"; };
+		9575F1A1302683BC004C1ED7 /* Brought.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brought.swift; sourceTree = "<group>"; };
+		9575F1A2302683BC004C1ED7 /* BroughtPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroughtPlugin.swift; sourceTree = "<group>"; };
+		9575F1A3302683BC004C1ED7 /* Taking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Taking.swift; sourceTree = "<group>"; };
 		9575F052302683BC004C1ED7 /* Share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Share.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9575F05C302683BC004C1ED7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9575F05D302683BC004C1ED7 /* Share.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Share.entitlements; sourceTree = "<group>"; };
@@ -149,6 +156,7 @@
 				9575E848302683BC004C1ED7 /* KanboPlugin.swift */,
 				9575E84A302683BC004C1ED7 /* Notices.swift */,
 				9575E84C302683BC004C1ED7 /* Siri.swift */,
+				9575F1A2302683BC004C1ED7 /* BroughtPlugin.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -168,6 +176,7 @@
 			children = (
 				9575F020302683BC004C1ED7 /* Device.swift */,
 				9575F05E302683BC004C1ED7 /* Wish.swift */,
+				9575F1A1302683BC004C1ED7 /* Brought.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -188,6 +197,7 @@
 			isa = PBXGroup;
 			children = (
 				9575F05B302683BC004C1ED7 /* Share.swift */,
+				9575F1A3302683BC004C1ED7 /* Taking.swift */,
 				9575F05C302683BC004C1ED7 /* Info.plist */,
 				9575F05D302683BC004C1ED7 /* Share.entitlements */,
 			);
@@ -328,6 +338,8 @@
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				9575F040302683BC004C1ED7 /* Device.swift in Sources */,
 				9575F064302683BC004C1ED7 /* Wish.swift in Sources */,
+				9575F1A4302683BC004C1ED7 /* Brought.swift in Sources */,
+				9575F1A6302683BC004C1ED7 /* BroughtPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -349,6 +361,8 @@
 				9575F061302683BC004C1ED7 /* Share.swift in Sources */,
 				9575F063302683BC004C1ED7 /* Device.swift in Sources */,
 				9575F062302683BC004C1ED7 /* Wish.swift in Sources */,
+				9575F1A5302683BC004C1ED7 /* Brought.swift in Sources */,
+				9575F1A7302683BC004C1ED7 /* Taking.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

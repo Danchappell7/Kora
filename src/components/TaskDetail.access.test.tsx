@@ -67,6 +67,14 @@ describe("TaskDetail · project access", () => {
     }
     expect(up).not.toHaveBeenCalled();
   });
+  it("a picture that was shared into Kanbo on the phone is there as soon as it has arrived, without opening the task again", async () => {
+    const files: Awaited<ReturnType<typeof store.listAttachments>> = [], list = spy(vi.spyOn(store, "listAttachments").mockImplementation(async () => files));
+    render(<TaskDetail {...base} people={["m-3", "m-self"]} />);
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+    files.push({ id: "f1", taskId: "t-x", name: "Whiteboard.jpg", size: 9, mime: "image/jpeg", path: "p", url: "blob:x", createdAt: new Date().toISOString(), userId: "m-self" });
+    window.dispatchEvent(new CustomEvent("kanbo:files", { detail: "another" })); window.dispatchEvent(new CustomEvent("kanbo:files", { detail: "t-x" }));
+    expect(await screen.findByAltText("Whiteboard.jpg")).toBeInTheDocument(); expect(list).toHaveBeenCalledTimes(2);
+  });
   it("0058: someone who can only view or comment deletes their own comment without a task-row write (no false 'can't change it')", async () => {
     spy(vi.spyOn(store, "listComments")).mockResolvedValue([{ id: "c-old", taskId: "t-x", authorId: "m-self", authorName: "Daniel Okai",
       body: "Old note from when I could edit", createdAt: new Date().toISOString(), mentions: [], reactions: {} }] as never);

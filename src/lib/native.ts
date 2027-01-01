@@ -39,6 +39,8 @@ export async function phone(plugin: string, method: string, options: Data = {}):
 /** The same, for things that may quietly not happen (a vibration, the colour of the clock). */
 const ask = (plugin: string, method: string, options?: Data): void => { phone(plugin, method, options).catch(() => { /* this phone, or this version of the app, can't */ }); };
 const hear = (plugin: string, event: string, heard: (data: Data) => void): void => { try { shell()?.addListener?.(plugin, event, heard); } catch { /* not in this version of the app */ } };
+/** …the same for the rest of Kanbo, which can stop listening. */
+export function onPhone(plugin: string, event: string, heard: (data: Data) => void): () => void { let on = true; if (isNative()) hear(plugin, event, (d) => { if (on) heard(d); }); return () => { on = false; }; }
 
 /* ---------------- addresses ---------------- */
 

@@ -24,14 +24,15 @@ const h = vi.hoisted(() => {
     linkIdentity: vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: {}, error: null })),
   };
   const flush = vi.fn(async (): Promise<number> => 0);
+  const attach = vi.fn(async (..._: unknown[]): Promise<unknown> => ({ title: "Call the printer" }));
   const invoke = vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: {}, error: null }));
   const stopPush = vi.fn();
   const watchPush = vi.fn(() => stopPush);
   const disablePush = vi.fn(async () => {});
-  return { auth, listeners, state, flush, invoke, stopPush, watchPush, disablePush };
+  return { auth, listeners, state, flush, attach, invoke, stopPush, watchPush, disablePush };
 });
 vi.mock("../lib/supabase", () => ({ isSupabaseConfigured: true, supabase: { auth: h.auth, functions: { invoke: h.invoke } } }));
-vi.mock("../data/store", () => ({ store: { flushQueue: h.flush } }));
+vi.mock("../data/store", () => ({ store: { flushQueue: h.flush, attachOnce: h.attach } }));
 vi.mock("../lib/push", () => ({ watchPushSession: h.watchPush, disablePush: h.disablePush }));
 
 type Mod = typeof import("./AuthProvider");
@@ -224,6 +225,45 @@ describe("sign-out on a shared device", () => {
     h.flush.mockImplementation(async () => { offlineQueue.clear(); return 1; });
     fireEvent.click(retry);
     await waitFor(() => expect(h.auth.signOut).toHaveBeenCalled());
+  });
+
+  describe("in the phone app, with pictures that aren't on their task yet", () => {
+    type Item = { id: string; user: string; title: string; task?: string; sent: number; files: { id: string; name: string; mime: string; size: number }[] };
+    let kept: Item[], asked: string[]; const w = window as { Capacitor?: unknown };
+    const pictures = (many: number): Item => ({ id: "w1", user: "u1", title: "Call the printer", task: "t1", sent: 0, files: Array.from({ length: many }, (_, i) => ({ id: `f${i}`, name: `Picture ${i + 1}.jpg`, mime: "image/jpeg", size: 1 })) });
+    beforeEach(() => { asked = []; w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", addListener: () => {}, nativePromise: async (p: string, m: string, o: { user?: string; file?: string }) => {
+      asked.push(`${p}.${m}`); if (p !== "Brought") return {};
+      if (m === "done") { kept = kept.map((i) => ({ ...i, files: i.files.filter((f) => f.id !== o.file) })).filter((i) => i.files.length); return {}; }
+      if (m === "forget") { kept = kept.filter((i) => i.user !== o.user); return {}; }
+      return m === "list" ? { items: kept.filter((i) => i.user === o.user) } : { data: "eA==" };
+    } }; });
+    afterEach(() => { delete w.Capacitor; });
+    const inKanbo = async () => { const b = await boot("/"); await waitFor(() => expect(text("user")).toBe("u1")); const { keepBrought } = await import("../lib/brought"); return { ...b, keepBrought }; };
+
+    it("they're added first, and then it carries on signing out", async () => {
+      signedIn(); kept = []; const { keepBrought, nav } = await inKanbo(); const stop = keepBrought("u1", () => {}); kept = [pictures(2)];
+      fireEvent.click(screen.getByText("sign out")); await waitFor(() => expect(nav.restart).toHaveBeenCalled(), { timeout: 3000 });
+      expect(h.attach).toHaveBeenCalledTimes(2); expect(kept).toEqual([]); expect(asked).not.toContain("Brought.forget"); stop();
+    });
+    it("they can't be: it says so, in their own words; staying keeps them, and signing out takes them along, for nobody else to have", async () => {
+      signedIn(); kept = [pictures(2), { ...pictures(1), id: "w2", user: "u2" }]; h.attach.mockResolvedValue("later");
+      const { keepBrought, nav, offlineQueue } = await inKanbo(); const stop = keepBrought("u1", () => {});
+      fireEvent.click(screen.getByText("sign out")); await screen.findByRole("button", { name: /Try again/ }, { timeout: 3000 });
+      expect(screen.getByRole("alertdialog", { name: "Your pictures aren’t in Kanbo yet" })).toHaveTextContent("Kanbo couldn’t add 2 pictures just now. Try again, or stay signed in and Kanbo adds them later. Signing out now discards them.");
+      fireEvent.click(screen.getByRole("button", { name: "Stay signed in" })); await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(kept).toHaveLength(2); expect(h.auth.signOut).not.toHaveBeenCalled();
+      offlineQueue.enqueueUpdate("t1", { title: "offline edit" }); h.flush.mockRejectedValue(new Error("500"));
+      fireEvent.click(screen.getByText("sign out")); await screen.findByRole("button", { name: /Try again/ }, { timeout: 3000 });
+      expect(screen.getByRole("alertdialog")).toHaveTextContent("couldn’t save 1 change and 2 pictures");
+      fireEvent.click(screen.getByRole("button", { name: "Sign out and discard" })); await waitFor(() => expect(nav.restart).toHaveBeenCalled());
+      expect(kept.map((i) => i.user)).toEqual(["u2"]); h.attach.mockResolvedValue({ title: "Call the printer" }); stop();
+    });
+    it("a session that has ended elsewhere: nothing's asked, and they're there for their next sign-in here", async () => {
+      signedIn(); kept = [pictures(1)]; const { nav } = await inKanbo();
+      h.auth.getUser.mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthApiError", status: 403, code: "session_not_found", message: "Session does not exist" } });
+      fireEvent.click(screen.getByText("sign out")); await waitFor(() => expect(nav.restart).toHaveBeenCalled());
+      expect(screen.queryByRole("alertdialog")).toBeNull(); expect(kept).toHaveLength(1);
+    });
   });
 
   it("signs straight out when nothing is waiting to sync", async () => {

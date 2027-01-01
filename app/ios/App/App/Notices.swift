@@ -160,9 +160,11 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
             DispatchQueue.main.async {
                 let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
                 mark("answered: \(status)")
-                if (200..<300).contains(status) { return ended(true) }
                 if status == 0 || status == 429 || status >= 500 { return ended(false) }
-                let why = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["message"] as? String
+                let said = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any], went = (200..<300).contains(status)
+                if wish.path == "/task" { Brought.answered(wish.id, went ? said?["id"] as? String : nil) }   // (its pictures wait for this)
+                if went { return ended(true) }
+                let why = said?["message"] as? String
                 self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? why ?? "That didn't work. Open Kanbo to try again.") { ended(true) }
             }
         }.resume()
@@ -181,6 +183,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     func sendWaiting() {
         Left.hand(to: Waiting.add)   // (and what was shared into it meanwhile)
         guard !sending, let me = Me.kept else { return }
+        Waiting.adopt(me.user)
         sending = true
         func next() {
             guard let wish = Waiting.all.first(where: { $0.user == me.user }) else { return sending = false }
@@ -216,6 +219,12 @@ enum Waiting {
     static var all: [Wish] { file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Wish].self, from: $0) } ?? [] }
 
     static func add(_ wish: Wish) { keep(all + [wish]) }
+    /// A task with pictures whose answer never came: the window that asked was put away, or its wish went with a sign-out. Asked again under
+    /// the same id it's added once. (A minute later: that window may still be waiting for its answer)
+    static func adopt(_ user: String) {
+        let here = Set(all.map(\.id))
+        for it in Brought.waiting(user) where it.task == nil && !it.no && it.made < Date(timeIntervalSinceNow: -60) && !here.contains(it.wish.id) { add(it.wish) }
+    }
     static func remove(_ wish: Wish) { keep(all.filter { $0.id != wish.id }) }
     static func keep(_ wishes: [Wish]) {
         guard var file else { return }

@@ -28,9 +28,11 @@ import { emailConfirmTokenFromUrl, rememberEmailConfirm } from "./lib/emailInKan
 import { rememberSettingsLink } from "./lib/settingsLink";
 import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
 import { keepZone } from "./lib/deviceZone";
+import { isNative } from "./lib/native";
 import { keepPhone } from "./lib/phoneNotices";
 import { endAsk, keepSafety, useSafety, useSafetyAsk } from "./lib/safety";
 import { prefetchWhenIdle } from "./lib/lazyLoad";
+import { Brought } from "./components/Brought";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 export default function Root({ admin = false }: { admin?: boolean }) {
@@ -66,7 +68,7 @@ function Zone() {
   const { user } = useAuth(), uid = user?.id ?? null;
   useEffect(() => keepZone(uid), [uid]);
   useEffect(() => keepPhone(uid), [uid]);
-  return null;
+  return isNative() ? <Brought key={uid ?? "nobody"} uid={uid} /> : null;
 }
 
 /** Kanbo or its CRM, by the address: Back and Forward cross between them too. */

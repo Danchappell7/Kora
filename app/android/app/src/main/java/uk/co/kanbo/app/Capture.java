@@ -2,13 +2,19 @@ package uk.co.kanbo.app;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
@@ -21,6 +27,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.UUID;
@@ -43,6 +50,9 @@ public class Capture extends AppCompatActivity {
     private Button add;
     /** What another app called it. Left as it is, "3 March" in a page's name isn't a date. */
     private String shared = "";
+    /** Its pictures and files, once they've been copied; `bringing` until then. `kept`: they're to go on a task, and stay when this window goes. */
+    private Taking taken;
+    private boolean bringing, kept;
 
     @Override
     protected void onCreate(Bundle before) {
@@ -78,8 +88,8 @@ public class Capture extends AppCompatActivity {
             });
             return;
         }
-        if (Intent.ACTION_SEND.equals(getIntent().getAction())) take(getIntent());
-        add.setEnabled(!shared.isEmpty());
+        if (Intent.ACTION_SEND.equals(getIntent().getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction())) take(getIntent());
+        ripe();
         words.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -89,7 +99,7 @@ public class Capture extends AppCompatActivity {
 
             @Override
             public void afterTextChanged(Editable now) {
-                add.setEnabled(!now.toString().trim().isEmpty());
+                ripe();
             }
         });
         // (one task, in one line that wraps: Return adds it, as in Kanbo)
@@ -104,27 +114,113 @@ public class Capture extends AppCompatActivity {
         add.setOnClickListener((press) -> add(me));
     }
 
+    /** There's something to add, and what came with it is here. */
+    private void ripe() {
+        add.setEnabled(!bringing && !words.getText().toString().trim().isEmpty());
+    }
+
     /** A page, or some words, from another app: what it's called above, the rest and the address in the notes. */
     private void take(Intent from) {
         ((TextView) findViewById(R.id.capture_head)).setText(R.string.capture_share);
         String text = String.valueOf(Notices.or(from.getStringExtra(Intent.EXTRA_TEXT), "")).trim(), name = Notices.or(from.getStringExtra(Intent.EXTRA_SUBJECT), "").trim();
+        List<Uri> files = Taking.in(from);
+        if (!files.isEmpty()) name = ""; // (what an app calls a picture says nothing: what's to be done with it is asked)
         Matcher found = LINK.matcher(text);
         String link = found.find() ? found.group() : "", rest = text.replace(link, "").trim();
         if (name.isEmpty()) {
             name = rest.split("\n", 2)[0].trim();
             if (name.length() <= 200) rest = rest.substring(Math.min(rest.length(), name.length())).trim();
         }
-        if (name.isEmpty() && !link.isEmpty()) name = Notices.or(Uri.parse(link).getHost(), link).replaceFirst("^www\\.", "");
+        if (name.isEmpty() && !link.isEmpty() && files.isEmpty()) name = Notices.or(Uri.parse(link).getHost(), link).replaceFirst("^www\\.", "");
         name = inOneLine(name);
         shared = name.length() > 200 ? name.substring(0, 199).trim() + "…" : name;
         words.setText(shared);
         words.setSelection(shared.length());
         note.setText((rest.equals(shared) ? "" : rest + (rest.isEmpty() || link.isEmpty() ? "" : "\n\n")) + link);
+        if (!files.isEmpty()) bring(files);
+    }
+
+    /** Pictures and files are copied at once: Kanbo may read them only while this window is open. */
+    private void bring(List<Uri> files) {
+        Context kanbo = getApplicationContext();
+        bringing = true;
+        findViewById(R.id.capture_bringing).setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            Taking now = Taking.take(kanbo, files, id);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    Brought.drop(kanbo, id);
+                    return;
+                }
+                bringing = false;
+                taken = now;
+                findViewById(R.id.capture_bringing).setVisibility(View.GONE);
+                show(now);
+                if (shared.isEmpty() && !now.name.isEmpty()) {
+                    shared = now.name;
+                    // (what was typed meanwhile stays)
+                    if (words.getText().toString().trim().isEmpty()) {
+                        words.setText(shared);
+                        words.setSelection(words.length());
+                    }
+                }
+                ripe();
+            });
+        }).start();
+    }
+
+    /** What came along, to be seen before it's added, and when it will be there. */
+    private void show(Taking now) {
+        LinearLayout row = findViewById(R.id.capture_files);
+        float dp = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < now.files.length(); i++) {
+            Bitmap look = now.looks.get(i);
+            JSONObject file = now.files.optJSONObject(i);
+            String name = file == null ? "" : file.optString("name");
+            View one;
+            if (look != null) {
+                ImageView picture = new ImageView(this);
+                picture.setImageBitmap(look);
+                picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                picture.setContentDescription(getString(R.string.capture_picture_is, name));
+                one = picture;
+            } else {
+                TextView called = new TextView(this);
+                called.setText(name);
+                called.setContentDescription(getString(R.string.capture_file_is, name));
+                called.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                called.setTextColor(getColor(R.color.sheet_ink));
+                called.setMaxLines(2);
+                called.setEllipsize(TextUtils.TruncateAt.END);
+                called.setMaxWidth(Math.round(200 * dp));
+                called.setGravity(Gravity.CENTER_VERTICAL);
+                called.setPadding(Math.round(12 * dp), 0, Math.round(12 * dp), 0);
+                one = called;
+            }
+            one.setBackgroundResource(R.drawable.sheet_piece);
+            one.setClipToOutline(true);
+            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(look == null ? LinearLayout.LayoutParams.WRAP_CONTENT : Math.round(64 * dp), Math.round(64 * dp));
+            place.setMarginEnd(Math.round(8 * dp));
+            row.addView(one, place);
+        }
+        if (now.files.length() > 0) findViewById(R.id.capture_files_row).setVisibility(View.VISIBLE);
+        StringBuilder says = new StringBuilder();
+        for (String no : now.no) says.append(no).append('\n');
+        TextView later = findViewById(R.id.capture_later);
+        later.setText(says.append(now.later(this)).toString().trim());
+        later.setVisibility(later.length() > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    /** Put away without a task to put them on: what was copied goes too. */
+    @Override
+    protected void onDestroy() {
+        if (isFinishing() && !kept) Brought.drop(this, id);
+        super.onDestroy();
     }
 
     private void add(JSONObject me) {
         String said = inOneLine(words.getText().toString());
-        if (said.isEmpty()) return;
+        if (said.isEmpty() || bringing) return;
         String body;
         try {
             body = new JSONObject()
@@ -136,22 +232,44 @@ public class Capture extends AppCompatActivity {
         } catch (JSONException never) {
             return;
         }
+        if (taken != null && taken.files.length() > 0) {
+            // (before it's asked: should the phone close Kanbo meanwhile, it's asked again when Kanbo opens, and has them)
+            try {
+                kept = Brought.keep(
+                    this,
+                    new JSONObject().put("id", id).put("user", me.optString("user")).put("title", said).put("body", body).put("made", System.currentTimeMillis()).put("sent", 0).put("files", taken.files)
+                );
+            } catch (JSONException never) {
+                return;
+            }
+            if (!kept) {
+                tell(getString(R.string.capture_no_room));
+                return;
+            }
+        }
         why.setVisibility(View.GONE);
         add.setEnabled(false);
         add.setText(R.string.capture_adding);
         Context kanbo = getApplicationContext();
         new Thread(() -> {
             Press.Answer answer = Press.ask(me, "/task", body, id, 8_000);
+            boolean later = answer.status == 0 || answer.status == 429 || answer.status >= 500;
+            if (answer.status >= 200 && answer.status < 300) Brought.answered(kanbo, id, Press.added(answer.words));
             runOnUiThread(() -> {
-                boolean later = answer.status == 0 || answer.status == 429 || answer.status >= 500;
                 if (later && Press.send(kanbo, "/task", body, id, said, "/today", me.optString("user"), "add:" + id)) {
+                    Brought.hand(kanbo, id, true);
                     Toast.makeText(kanbo, R.string.capture_later, Toast.LENGTH_LONG).show();
                     finish();
                 } else if (answer.status >= 200 && answer.status < 300) {
                     Toast.makeText(kanbo, getString(R.string.capture_added, added(answer.words, said)), Toast.LENGTH_LONG).show();
                     TodayWidget.refresh(kanbo);
                     finish();
+                } else if (isFinishing() || isDestroyed()) {
+                    // (put away meanwhile: Kanbo says it when it's next opened, and has the pictures)
+                    Brought.answered(kanbo, id, null);
                 } else {
+                    Brought.unkeep(kanbo, id);
+                    kept = false;
                     add.setText(R.string.capture_add);
                     add.setEnabled(true);
                     String no = "";

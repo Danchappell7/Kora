@@ -143,6 +143,15 @@ public class Press extends BroadcastReceiver {
         return answer;
     }
 
+    /** The id of a task that was added, from Kanbo's answer. */
+    static String added(String words) {
+        try {
+            return new JSONObject(words).optString("id");
+        } catch (JSONException unread) {
+            return "";
+        }
+    }
+
     private static String read(InputStream from) throws IOException {
         if (from == null) return "";
         ByteArrayOutputStream all = new ByteArrayOutputStream();
@@ -169,6 +178,7 @@ public class Press extends BroadcastReceiver {
     /** Signed out: nothing here is for the next person. */
     static void forget(Context context) {
         WorkManager.getInstance(context).cancelAllWorkByTag(ALL);
+        Brought.unhandAll(context);
     }
 
     /** "In 1 Hour", when the phone does it itself. */
@@ -206,11 +216,13 @@ public class Press extends BroadcastReceiver {
             int status = answer.status;
             boolean reply = path.endsWith("/reply");
             if (status >= 200 && status < 300) {
+                if ("/task".equals(path)) Brought.answered(context, getInputData().getString("id"), added(answer.words)); // (its pictures wait for this)
                 if (reply) Notices.clear(context, tag);
                 TodayWidget.refresh(context);
                 return Result.success();
             }
             if ((status == 0 || status == 429 || status >= 500) && getRunAttemptCount() < 20) return Result.retry();
+            if ("/task".equals(path)) Brought.answered(context, getInputData().getString("id"), null);
             String why = "";
             try {
                 why = reply ? context.getString(R.string.notices_no_reply, new JSONObject(body).optString("body")) : new JSONObject(answer.words).optString("message");
