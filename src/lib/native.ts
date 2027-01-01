@@ -73,6 +73,7 @@ export function onArrive(go: (path: string) => void): () => void {
 export function arrive(raw: string): void {
   let u: URL;
   try { u = new URL(asOurs(raw), SITE); } catch { return; }
+  if (u.origin === SITE.replace("https", "http")) u.protocol = "https:";   // (written without the "s": the website opens it with one too)
   if (!isOurs(u)) return;
   if (away && raw !== asOurs(raw)) { away(u); return; }   // (what they went to sign in for)
   if (/^#apple=/.test(u.hash)) {                            // (Apple's answer. The phone had shut Kanbo meanwhile: auth/apple.ts takes it as the page loads, if it's the one that was asked for)

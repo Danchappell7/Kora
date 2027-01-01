@@ -3,7 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
-  "git": { "deploymentEnabled": { "app-shell": false, "app-results": false, "app-results-ios": false, "app-results-android": false, "app-results-android-new": false } },
+  "git": { "deploymentEnabled": { "app-shell": false, "app-results": false, "app-results-ios": false, "app-results-android": false, "app-results-android-new": false, "app-results-ios-release": false, "app-results-android-release": false } },
   "redirects": [
     {
       "source": "/((?!e/|\\.well-known/).*)",
@@ -33,6 +33,10 @@
         { "key": "Cache-Control", "value": "public, max-age=300" },
         { "key": "Access-Control-Allow-Origin", "value": "*" }
       ]
+    },
+    {
+      "source": "/.well-known/apple-app-site-association",
+      "headers": [{ "key": "Content-Type", "value": "application/json" }]
     },
     {
       "source": "/mcp",

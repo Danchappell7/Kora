@@ -32,6 +32,49 @@
                 <data android:scheme="@string/custom_url_scheme" android:host="open" />
             </intent-filter>
 
+            <!-- links to the website that open Kanbo: the list is src/lib/appLinks.ts, which says why. In the browser until the website names this
+                 app (/.well-known/assetlinks.json). What's in the groups below is for Android 15 and later. An older phone skips them, so a task's
+                 or an invitation's link stays in its browser: it can't tell "/?task=" from a sign-in on its way back to the website -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="www.kanbo.co.uk" />
+                <data android:path="/crm" />
+                <data android:pathPrefix="/today" />
+                <data android:pathPrefix="/inbox" />
+                <data android:pathPrefix="/tasks" />
+                <data android:pathPrefix="/projects" />
+                <data android:pathPrefix="/p/" />
+                <data android:pathPrefix="/team" />
+                <data android:pathPrefix="/crm/o/" />
+                <data android:pathPrefix="/crm/l/" />
+                <data android:pathPrefix="/crm/notifications" />
+                <data android:pathPrefix="/crm/tasks" />
+                <data android:pathPrefix="/crm/emails" />
+                <data android:pathPrefix="/crm/notes" />
+                <data android:pathPrefix="/crm/calls" />
+                <data android:pathPrefix="/crm/ask" />
+                <data android:pathPrefix="/crm/reports" />
+                <data android:pathPrefix="/crm/sequences" />
+                <data android:pathPrefix="/crm/workflows" />
+                <data android:pathPrefix="/crm/campaigns/" />
+                <data android:pathPrefix="/crm/settings" />
+                <uri-relative-filter-group android:allow="false">
+                    <data android:queryPrefix="token_hash=" />
+                </uri-relative-filter-group>
+                <uri-relative-filter-group android:allow="true">
+                    <data android:path="/" />
+                    <data android:queryPrefix="task=" />
+                </uri-relative-filter-group>
+                <uri-relative-filter-group android:allow="true">
+                    <data android:path="/" />
+                    <data android:queryPrefix="claim=" />
+                </uri-relative-filter-group>
+            </intent-filter>
+
         </activity>
 
         <!-- "Add a task" over whatever is on the screen: what another app shares, and the tile among the quick settings -->

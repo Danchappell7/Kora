@@ -221,9 +221,17 @@ if (signin) {
   await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
   // "Take a photo" on a task opens the phone's camera by itself (an app's file picker only picks), and closing it leaves the task as it was
   await tap("My tasks"); await add("Measure the window"); if (/over it/.test(await see())) await tap("=Close");
-  await tap("Measure the window"); await tap("More actions"); photo("in-26-menu"); await tap("Take a photo", 6000);
-  say(`the camera: ${/topResumedActivity=.*?(\S+\/\S+)/.exec(sh("dumpsys", "activity", "activities"))?.[1] ?? "nothing"}${front() ? "  <- NOT THE CAMERA" : ""}`); photo("in-26-camera");
-  sh("input", "keyevent", "4"); await nap(2500); say("closed  ->  " + await see()); photo("in-26-after");
+  await tap("Measure the window"); await tap("More actions"); photo("in-27-menu"); await tap("Take a photo", 6000);
+  say(`the camera: ${/topResumedActivity=.*?(\S+\/\S+)/.exec(sh("dumpsys", "activity", "activities"))?.[1] ?? "nothing"}${front() ? "  <- NOT THE CAMERA" : ""}`); photo("in-27-camera");
+  sh("input", "keyevent", "4"); await nap(2500); say("closed  ->  " + await see()); photo("in-27-after");
+  // links to the website (src/lib/appLinks.ts): allowed by hand, as somebody can in the phone's settings, since no website names this app yet. The phone is
+  // only asked who would open each. None is opened: that would be the real website
+  try { sh("pm", "set-app-links-allowed", "--user", "0", "--package", id, "true"); sh("pm", "set-app-links-user-selection", "--user", "0", "--package", id, "true", "www.kanbo.co.uk"); } catch (e) { say(`links couldn't be allowed: ${String(e.message).slice(0, 120)}`); }
+  const opens = (page) => { try { return sh("cmd", "package", "resolve-activity", "--brief", "--user", "0", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE", "-d", `'https://www.kanbo.co.uk${page}'`).includes(`${id}/`); } catch { return null; } };
+  const some = "0a0a0a0a-0000-4000-8000-000000000001";
+  for (const [wanted, pages] of [[true, [`/?task=${some}`, `/?claim=${"I".repeat(43)}`, `/p/${some}`, "/inbox", "/crm", `/crm/o/people/${some}?ws=${some}`]],
+    [false, ["/", "/?code=x", `/?token_hash=x&type=invite&claim=${"I".repeat(43)}`, "/?calendar=finish&calendar_code=x", "/crm/campaigns?canva=finish", "/privacy", "/delete-account", "/admin", "/f/x"]]])
+    say(`links that ${wanted ? "open Kanbo" : "stay in the browser"}  ->  ${pages.map((p) => { const now = opens(p); return `${now === null ? "NOT TOLD" : now === wanted ? "yes" : "NO"} ${p.slice(0, 34)}`; }).join("  |  ")}`);
   process.exit(0);
 }
 

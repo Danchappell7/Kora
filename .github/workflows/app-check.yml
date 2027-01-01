@@ -3,7 +3,10 @@ name: App
 # Builds the iPhone and Android apps on GitHub's machines, opens them with made-up
 # data, and leaves pictures and logs on the branches app-results-ios,
 # app-results-android and app-results-android-new (one commit each, always the
-# last run's). Nothing is signed and nothing goes to a store from here.
+# last run's). Beside them, and without making them wait, the builds a store would
+# get: looked at as a store looks at them (check-release.mjs), Android's opened as
+# well, with the results on app-results-ios-release and app-results-android-release.
+# Nothing is signed for anybody and nothing goes to a store from here.
 
 on:
   push:
@@ -17,6 +20,8 @@ concurrency:
 
 env:
   FORCE_COLOR: "0"
+  # a test build has its run's number; a release the one in app/version.xcconfig
+  KANBO_BUILD: ${{ github.run_number }}
 
 jobs:
   # Kanbo itself, with no server to talk to: that's the demo, so no picture ever shows anybody's real work
@@ -82,7 +87,7 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGN_IDENTITY=- build 2>&1 | tee build.txt | tail -5
+          xcodebuild -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGN_IDENTITY=- CURRENT_PROJECT_VERSION="$KANBO_BUILD" build 2>&1 | tee build.txt | tail -5
       - if: always()
         run: tail -120 build.txt > out/ios-build.txt || true
       - name: Pictures
@@ -162,6 +167,111 @@ jobs:
           path: out
           retention-days: 7
 
+  # the iPhone's, as it's put away for the App Store (an archive), only without a signature: nobody has an account for one yet
+  ios-release:
+    needs: web
+    runs-on: xcode-27
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: app/.nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: www
+          path: app
+      - name: Make the project
+        run: |
+          mkdir -p out && cd app
+          { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && npx cap sync ios; } > ../out/ios-setup.txt 2>&1 || { cat ../out/ios-setup.txt; exit 1; }
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project app/ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build -archivePath build/Kanbo.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$KANBO_BUILD" archive 2>&1 | tee build.txt | tail -5
+      - if: always()
+        run: |
+          tail -120 build.txt > out/ios-build.txt || true
+          grep -E 'warning:|error:' build.txt | sort | uniq -c | sort -rn | head -60 > out/ios-warnings.txt || true
+      - name: Look at it as the App Store does
+        run: |
+          app=build/Kanbo.xcarchive/Products/Applications/App.app
+          set -o pipefail
+          node app/ci/check-release.mjs ios "$app" 2>&1 | tee out/ios-release.txt
+      - name: How much somebody would download, and what's in it
+        if: ${{ !cancelled() }}
+        run: |
+          app=build/Kanbo.xcarchive/Products/Applications/App.app
+          ditto -c -k --keepParent "$app" app.zip && echo "packed: $(stat -f %z app.zip) bytes" >> out/ios-release.txt
+          find "$app" -maxdepth 3 -not -path '*/public/*' | sort > out/ios-files.txt; ls build/Kanbo.xcarchive/dSYMs >> out/ios-files.txt
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: result-ios-release
+          path: out
+          retention-days: 7
+
+  # Android's, made smaller by R8 as for Google Play. It can break an app that looks fine without it, so it's opened here, twice:
+  # as it is, and once more with the pages that sign in and the test phones' door for notices, so that everything is used
+  android-release:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: app/.nvmrc
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: www
+          path: app
+      - name: Make the project
+        run: |
+          mkdir -p out && cd app
+          { { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; } && node ci/pack.mjs && node ci/pack.mjs www-in && npx cap sync android; } > ../out/android-setup.txt 2>&1 || { cat ../out/android-setup.txt; exit 1; }
+      - name: Build
+        run: bash app/ci/release-android.sh out
+      - name: Look at it as Google Play does
+        run: |
+          set -o pipefail
+          node app/ci/check-release.mjs android release.apk release.aab mapping.txt "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)" 2>&1 | tee out/android-release.txt
+      - name: Let the emulator use the machine's own processor
+        if: ${{ !cancelled() && hashFiles('release-in.apk') != '' }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Open it
+        if: ${{ !cancelled() && hashFiles('release-in.apk') != '' }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: bash app/ci/pictures-release.sh release.apk out/pictures release-in.apk
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: result-android-release
+          path: out
+          retention-days: 7
+
   # The only jobs that may write, and they run nothing of ours: each only puts one phone's results on their branch
   results-ios:
     needs: ios
@@ -201,4 +311,28 @@ jobs:
         phone: [android, android-new]
     env:
       PHONE: ${{ matrix.phone }}
+    steps: *results
+
+  results-ios-release:
+    needs: ios-release
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    env:
+      PHONE: ios-release
+    steps: *results
+
+  results-android-release:
+    needs: android-release
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    env:
+      PHONE: android-release
     steps: *results
