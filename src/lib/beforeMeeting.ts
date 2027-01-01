@@ -12,14 +12,16 @@
    notices and has a calendar in it; or by itself, chosen in Settings.
    Nobody is asked for anything until they choose it there.
    ============================================================ */
-import { isNative, phone } from "./native";
-import { chooseMeet, isLeaving, meetChosen, MEETINGS, PHONE_KEPT, phoneHere, type MeetChoice, type PhoneState } from "./phoneNotices";
+import { isNative, phone, platform } from "./native";
+import { chooseMeet, isLeaving, meetChosen, MEETINGS, PHONE_KEPT, phoneHere, phonePush, type MeetChoice, type PhoneState } from "./phoneNotices";
 import type { CalendarWarning, ExternalEvent } from "../data/types";
 
 /** Minutes before; 0 is never. */
 export const LEADS = [0, 5, 10, 15];
 /** An iPhone keeps 64 notices that are to come, and the focus timer and "In 1 Hour" need theirs. */
 export const MOST = 40;
+/** …and it's told of no more than a week: one that's lost, or that Kanbo isn't opened on any more, shouldn't go on saying what their meetings are called. */
+const WEEK = 7 * 86_400_000;
 const USUAL = 10, MIN = 60_000, DAYS = 31 * 86_400_000, STALE = 5 * MIN, SETTLE = 5000;
 
 export interface Meeting { id: string; starts: number; ends: number; title: string; join?: string; /** the account and the calendar it's in */ from: string }
@@ -52,7 +54,7 @@ function once(all: Meeting[]): Meeting[] {
 /** What the phone is told. Those whose moment has gone are among them while they last: what it has said of them
  *  may stay in its list, and one it was late with isn't lost. */
 export const stepsFor = (all: Meeting[], min: number, names: boolean, now: number): MeetStep[] => {
-  const steps = all.filter((m) => m.ends > now).map(({ from: _, title, ...m }) => ({ ...m, at: m.starts - min * MIN, title: names ? title : "" })), coming = steps.filter((s) => s.at > now).slice(0, MOST);
+  const steps = all.filter((m) => m.ends > now).map(({ from: _, title, ...m }) => ({ ...m, at: m.starts - min * MIN, title: names ? title : "" })), coming = steps.filter((s) => s.at > now && s.at <= now + WEEK).slice(0, MOST);
   return [...steps.filter((s) => s.at <= now), ...coming];
 };
 /** How long before, as they've chosen it, or as it is for somebody who has Kanbo's notices on. */
@@ -127,14 +129,17 @@ export function keepMeetings(uid: string | null): () => void {
 
 /* ---------------- its row in Settings › Notifications ---------------- */
 
-export interface MeetRow { choice: MeetChoice | null; allowed: PhoneState["allowed"] }
+/** `on`: the phone's own switch for this kind is (Android has one for each). `exact`: it may come on time, which Android leaves to the person. */
+export interface MeetRow { choice: MeetChoice | null; allowed: PhoneState["allowed"]; on: boolean; exact: boolean }
 /** null: no calendar in Kanbo, as far as this phone knows, or it's not the app. */
 export async function meetRow(): Promise<MeetRow | null> {
   const uid = owner;
   if (!uid || !isNative() || !keptOf(uid)) return null;
-  const { allowed } = await phoneHere(uid);
-  return { choice: meetChosen(uid), allowed };
+  const { allowed } = await phoneHere(uid), may = platform() === "android" ? await phone("Meeting", "may").catch(() => null) : null;
+  return { choice: meetChosen(uid), allowed, on: may?.on !== false, exact: may?.exact !== false };
 }
+/** Android's own page where they say that Kanbo may be on time. (A phone without one: what it has about Kanbo's notices.) */
+export const onTime = (): void => { phone("Meeting", "exact").catch(() => phonePush.openSettings()); };
 /** Chosen there. The phone asks them, if it never has; after a no nothing is kept. Answers what the phone said. `on`: the rest of Kanbo's notices are. */
 export async function setMeet(min: number, on: boolean): Promise<PhoneState["allowed"]> {
   const uid = owner;

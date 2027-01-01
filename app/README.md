@@ -32,6 +32,23 @@ Kanbo's server sends a button only to an app that knows it. The app says so behi
 `webpush.ts` reads that, and an app that doesn't say it gets the buttons there always were. A later button needs a word of its own there
 (`1.2+press+snooze`): an app that's out already never learns a new one.
 
+## On time before a meeting, on Android
+
+Android wakes an app on the minute only with a permission for exact alarms. Kanbo declares `SCHEDULE_EXACT_ALARM`, which does nothing until the person
+allows it on the phone's own page, "Alarms & reminders". "Before a meeting", in Settings › Notifications, says that the reminder may come late and has a
+button to that page; once it's allowed, the sentence goes. Nobody is asked anywhere else. Without it the reminder comes by the two inexact alarms it
+always had (`Meeting.java`), and the focus timer has only those.
+
+By Google's documentation as it stood on 1 January 2027:
+- Android 8 to 11 (we start at 8): no permission for this, every app may. `canScheduleExactAlarms()` and the page exist from Android 12.
+- Android 12 and 13: allowed when Kanbo is installed, and people can take it back.
+- From Android 14: not allowed for a new installation, nor after moving to a new phone. A phone that's updated to 14 with Kanbo on it keeps what it had.
+- When it's given, Android tells the app, and `Meeting` plans again. When it's taken back, Android stops the app, throws its exact alarms away and tells
+  nobody: that's why the inexact ones are always set as well.
+- The pages on what changes in Android 15, 16 and 17 name nothing more about it.
+- Google Play wants a declaration for the other one, `USE_EXACT_ALARM`, and keeps it for apps whose core is a clock or a calendar. For everything else its
+  policy points to `SCHEDULE_EXACT_ALARM`, and names no form for it. Don't swap them.
+
 ## When the company accounts exist
 
 None of this is switched on. Nothing here is a secret except where it says so.

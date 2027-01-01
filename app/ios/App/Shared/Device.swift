@@ -3,6 +3,7 @@ import Foundation
 import os
 import Security
 import UIKit
+import UserNotifications
 import WidgetKit
 #if !WIDGETS && !SHARE
 import Capacitor
@@ -71,6 +72,20 @@ struct OpenKanbo: OpenIntent {
 
 #endif
 
+#if WIDGETS || SHARE
+/// What Kanbo has planned for the phone to say (MeetingPlugin.swift, RingPlugin.swift). When it's the widget or the window for sharing that hears
+/// that the key has ended, Kanbo itself isn't running: they're programs of its own family, and take that away for it.
+enum Ahead {
+    private static let fronts = ["meeting-", "focus-"]
+    private static func ours(_ all: [UNNotificationRequest]) -> [String] { all.map(\.identifier).filter { name in fronts.contains { name.hasPrefix($0) } } }
+    static func forget() {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { center.removePendingNotificationRequests(withIdentifiers: ours($0)) }
+        center.getDeliveredNotifications { center.removeDeliveredNotifications(withIdentifiers: ours($0.map(\.request))) }
+    }
+}
+#endif
+
 /// One question to Kanbo, and its answer.
 enum Door {
     /// `out`: Kanbo doesn't know this phone's key (any more). `nobody`: nobody there, or not now.
@@ -100,9 +115,15 @@ enum Door {
         if (200..<300).contains(status) { return .done(said) }
         if status == 401 {
             // (the page may have been given a new key a moment ago)
-            if let now = Me.kept, now.user == me.user, now.key != me.key { return await Door.ask(now, path, method, body, id) }
-            #if !WIDGETS
-            Places.forget()   // (signed out on another device: the names of their projects aren't shown here any more)
+            if let now = Me.kept, now.key != me.key { return now.user == me.user ? await Door.ask(now, path, method, body, id) : .out }
+            // (signed out on another device: what names their projects and their meetings isn't shown here any more)
+            #if !WIDGETS && !SHARE
+            Notices.shared.signedOut()
+            #else
+            Ahead.forget()
+            #endif
+            #if SHARE
+            Places.forget()
             #endif
             return .out
         }

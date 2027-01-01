@@ -7,9 +7,9 @@ import WidgetKit
 struct FocusLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusBlock.self) { card in
-            FocusOnLock(now: card.isStale ? nil : card.state).widgetURL(FocusLook.page)
+            FocusOnLock(now: card.isStale ? card.state.at(.distantFuture) : card.state).widgetURL(FocusLook.page)
         } dynamicIsland: { card in
-            let now = card.isStale ? nil : card.state
+            let now = card.isStale ? card.state.at(.distantFuture) : card.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { FocusKind(now: now, dark: true).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) { if let now { FocusTime(now: now, size: 22).foregroundStyle(.white).padding(.trailing, 4) } }

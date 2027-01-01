@@ -104,7 +104,7 @@ public class TodayWidget extends AppWidgetProvider {
             Press.Answer answer = Press.ask(me, "/today?place=all&timezone=" + Uri.encode(TimeZone.getDefault().getID()), null, null, 4_500);
             try {
                 if (answer.status == 200) fresh(context, me, since, new JSONObject(answer.words).put("got", System.currentTimeMillis()));
-                else if (answer.status == 401) fresh(context, me, since, new JSONObject().put("out", true));
+                else if (answer.status == 401 && Press.shut(context, me)) fresh(context, me, since, new JSONObject().put("out", true));
             } catch (JSONException unread) {
                 // the one before stays
             }
@@ -129,6 +129,8 @@ public class TodayWidget extends AppWidgetProvider {
             Press.Answer answer = Press.ask(me, "/task/" + task + (done ? "/reopen" : "/done"), body, UUID.randomUUID().toString(), 4_500);
             JSONObject said = new JSONObject();
             try {
+                // (signed out on another device: none of it stands there any more, this tick neither)
+                if (answer.status == 401 && Press.shut(context, me)) fresh(context, me, Long.MAX_VALUE, new JSONObject().put("out", true));
                 said = new JSONObject(answer.words);
             } catch (JSONException none) {
                 // then without words

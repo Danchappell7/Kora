@@ -77,6 +77,8 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     /// Seen, not heard; and not at all when that task is on the screen.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notice: UNNotification, withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void) {
         if let how = Ring.shown(notice, over: page?()) { return show(how) }
+        // (one that's in the list already and has only lost its name: Meeting.nameless)
+        if notice.request.content.interruptionLevel == .passive { return show(.list) }
         let task = notice.request.content.userInfo["task"] as? String ?? ""
         show(!task.isEmpty && (page?()?.absoluteString.contains("task=\(task)") ?? false) ? [] : [.banner, .list, .badge])
     }
@@ -198,10 +200,12 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
                 if status == 0 { return ended(.nobody) }
                 if status == 401 {
                     // (the page may have been given a new key a moment ago)
-                    if let now = Me.kept, now.user == me.user, now.key != me.key { return self.send(wish, now, ended) }
+                    if let now = Me.kept, now.key != me.key {
+                        // (somebody else is signed in by now: nothing of theirs goes)
+                        return now.user == me.user ? self.send(wish, now, ended) : ended(.out)
+                    }
                     self.shut = me.key
-                    Places.forget()
-                    FocusCard.show(nil)
+                    self.signedOut()
                     return ended(.out)
                 }
                 let said = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:], task = said["id"] as? String
@@ -211,13 +215,13 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
                     return ended(.over)
                 }
                 guard Door.isNo(status, said) else { return ended(.later) }
-                // (a task is kept until Kanbo's page has shown it. Without room for that, or when they've just signed out, it stays as it is and is asked again)
-                if wish.path == "/task" {
+                // (a task or a reply is kept until Kanbo's page has shown it: a notice shows only the beginning of a long one. Without room for that, or when they've just signed out, it stays as it is and is asked again)
+                if wish.path == "/task" || wish.path.hasSuffix("/reply") {
                     let why = said["message"] as? String ?? "That didn't work."
                     guard Me.kept?.user == wish.user, Brought.refused(wish, why) else { return ended(.later) }
                     return self.say("no", wish, why + " Open Kanbo to copy what you wrote.") { ended(.over) }
                 }
-                self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? said["message"] as? String ?? "That didn't work. Open Kanbo to try again.") { ended(.over) }
+                self.say("no", wish, said["message"] as? String ?? "That didn't work. Open Kanbo to try again.") { ended(.over) }
             }
         }.resume()
     }
@@ -259,6 +263,15 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     private var shut: String?
     /// Tasks that are in Kanbo, which didn't say under what id: their pictures ask again the next time it starts.
     private var unsure: Set<String> = []
+
+    /// Kanbo doesn't know this phone's key any more: they've signed out on another device, because this one is lost perhaps. What would go on saying
+    /// what they work on and whom they meet goes at once; the rest goes with Kanbo's page, when it's next open (leave).
+    func signedOut() {
+        Places.forget()
+        Meeting.set([])
+        _ = Ring.set([])
+        FocusCard.show(nil)
+    }
 
     /// Signed out: nothing here is for the next person. (A task or a reply they've written stays theirs, as pictures do: it goes once they're signed in here again)
     func leave() {

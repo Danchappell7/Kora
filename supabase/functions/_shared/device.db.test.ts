@@ -243,6 +243,14 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     expect((await sql("select parent_id from public.comments where id = $1", gone.body.id))[0].parent_id).toBeNull();
     expect((await call("ada", "POST", `/task/${id}/reply`, { body: " " })).status).toBe(422);
   });
+  it("a reply that's longer than a comment can be is refused in words, never cut: the phone keeps it", async () => {
+    const id = await task("ada", "Order the sign", { team: true }), most = "x".repeat(10_000), all = async () => (await sql("select length(body) as n from public.comments where task_id = $1", id)).map((c) => Number(c.n));
+    const no = { status: 413, body: { error: "too_long", message: "That's too long for a comment: Kanbo takes 10,000 characters." } };
+    expect(await call("ada", "POST", `/task/${id}/reply`, { body: `${most}y` })).toMatchObject(no); expect(await all()).toEqual([]);
+    // (more than Kanbo reads at all: about a reply as well, not about a task)
+    expect(await call("ada", "POST", `/task/${id}/reply`, { body: "x".repeat(70_000) })).toMatchObject(no); expect(tell).not.toHaveBeenCalled();
+    expect((await call("ada", "POST", `/task/${id}/reply`, { body: `  ${most}\n` })).status).toBe(201); expect(await all()).toEqual([10_000]);
+  });
   it("what lands with other people has its limit", async () => {
     const id = await task("ada", "Order the sign", { team: true }); let last = 0;
     for (let i = 0; i < 21; i++) last = (await call("ada", "POST", `/task/${id}/reply`, { body: `No ${i}` })).status;

@@ -23,8 +23,8 @@ import {
   deniedMessage, disablePush, enablePush, isPushDemo, isPushOnHere, onPushChange, pushAvailability, pushPrefKey,
   PUSH_KINDS, sendTestPush, unsupportedMessage,
 } from "../../lib/push";
-import { leadOf, LEADS, meetRow, setMeet, type MeetRow } from "../../lib/beforeMeeting";
-import { inHand, isNative, platform } from "../../lib/native";
+import { leadOf, LEADS, meetRow, onTime, setMeet, type MeetRow } from "../../lib/beforeMeeting";
+import { inHand, isNative } from "../../lib/native";
 import { phonePush } from "../../lib/phoneNotices";
 import { timedReminders } from "../../lib/deviceZone";
 import { dueLeadOf } from "../../../supabase/functions/_shared/notifyTiming.ts";
@@ -124,12 +124,15 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
     </div>
   );
   const lead = meet?.allowed === "on" ? leadOf(meet.choice, on) : 0;
-  const meetingRow = meet && (
+  // what's wrong with it on this phone, and where that's put right
+  const meetWrong = !lead || !meet ? null : !meet.on ? { text: "It's switched off in this phone's settings, so nothing is said.", press: "Open settings", go: () => phonePush.openSettings() }
+    : !meet.exact ? { text: "Android may bring it late, or not at all when the phone has been lying still.", press: "Alarms & reminders", go: onTime } : null;
+  const meetingRow = meet && (<>
     <div className="kset-row">
       <div className="kset-row-text">
         <label htmlFor={`${descId}-meet`} className="kset-row-label">Before a meeting</label>
         <span id={`${descId}-meet-d`} className="kset-row-desc">
-          {meet.allowed === "off" ? phonePush.denied() : `Also when Kanbo is closed${platform() === "android" ? ", sometimes a few minutes late" : ""}. A meeting made since you last opened Kanbo isn't known yet.`}
+          {meet.allowed === "off" ? phonePush.denied() : "Also when Kanbo is closed, for a week after you last opened it. A meeting made, moved or cancelled since then isn't known yet."}
         </span>
       </div>
       <div className="kset-row-ctl">
@@ -141,7 +144,13 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
         )}
       </div>
     </div>
-  );
+    {meetWrong && (
+      <div className="kset-row kpush-sub">
+        <div className="kset-row-text"><span className="kset-row-desc">{meetWrong.text}</span></div>
+        <div className="kset-row-ctl"><Button size="sm" onClick={() => { void meetWrong.go(); }}>{meetWrong.press}</Button></div>
+      </div>
+    )}
+  </>);
   const namesRow = (on || ring || lead > 0) && (
     <div className="kset-row">
       <Toggle checked={names} label="Show names and titles" description={`Turn this off if other people see your ${inHand()}.`}

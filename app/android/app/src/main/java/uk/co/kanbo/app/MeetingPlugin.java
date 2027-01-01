@@ -1,5 +1,10 @@
 package uk.co.kanbo.app;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -23,5 +28,26 @@ public class MeetingPlugin extends Plugin {
     public void clear(PluginCall call) {
         Meeting.set(getContext(), null);
         call.resolve();
+    }
+
+    /** What the phone does with them, for the row in Kanbo's settings. on: they're shown (it has a switch for each kind). exact: Kanbo may be on time. Nobody is asked. */
+    @PluginMethod
+    public void may(PluginCall call) {
+        call.resolve(new JSObject().put("on", Meeting.allowed(getContext())).put("exact", Meeting.exact(getContext())));
+    }
+
+    /** Pressed there: the phone's own page where they allow Kanbo to be on time ("Alarms & reminders"). Meeting is told when they do. */
+    @PluginMethod
+    public void exact(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 31) {
+            call.reject("There's no such page before Android 12");
+            return;
+        }
+        try {
+            getActivity().startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", getContext().getPackageName(), null)));
+            call.resolve();
+        } catch (ActivityNotFoundException none) {
+            call.reject("This phone has no such page");
+        }
     }
 }

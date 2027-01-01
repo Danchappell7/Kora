@@ -375,7 +375,14 @@ if (signin) {
   await open(); await heading(/Today|My tasks|Rillbrook/); await nap(7000); await menu(); await tap("=Settings", 2500); await tap("Notifications", 3000);
   const before = (min) => ask(`(() => { const l = [...document.querySelectorAll("label")].find((x) => x.textContent === "Before a meeting"), s = l && document.getElementById(l.htmlFor); if (!s) return "NO SUCH ROW"; const was = s.value; s.scrollIntoView({ block: "center" }); s.value = "${min}"; s.dispatchEvent(new Event("change", { bubbles: true })); return new Promise((r) => setTimeout(() => r(was + " -> " + s.value), 2500)); })()`);
   const names = `document.getElementById([...document.querySelectorAll(".ktoggle-label")].find((x) => x.textContent === "Show names and titles")?.htmlFor)?.getAttribute("aria-checked")`;
-  say(`"Before a meeting", minutes  ->  ${await before(5)}`); if (await ask(names) !== "true") await turn("Show names and titles"); photo("in-40-meeting-settings"); await tap("Close settings");
+  say(`"Before a meeting", minutes  ->  ${await before(5)}`); if (await ask(names) !== "true") await turn("Show names and titles"); photo("in-40-meeting-settings");
+  // (to be on time it needs the phone's own "Alarms & reminders": the row says so and opens that page. Allowed there, and back in Kanbo, the sentence has gone)
+  const late = () => ask(`document.body.innerText.includes("Android may bring it late")`), allowed = () => sh("cmd", "appops", "get", id, "SCHEDULE_EXACT_ALARM").trim().replace(/\s+/g, " ").slice(0, 120);
+  if (await late()) {
+    say(`it may come late, and the row says so  |  ${allowed()}`); await tap("Alarms & reminders", 3000); say(`its button  ->  ${front() ? "STILL KANBO" : words().slice(0, 160)}`); photo("in-40-meeting-allow");
+    sh("cmd", "appops", "set", id, "SCHEDULE_EXACT_ALARM", "allow"); await nap(1500); sh("am", "start", "-n", `${id}/.MainActivity`); await nap(3000); say(`allowed, and back in Kanbo  ->  ${(await late()) ? "IT STILL SAYS SO" : "the sentence has gone"}  |  ${allowed()}`);
+  } else say(`nothing is said about it coming late  |  ${allowed()}`);
+  await tap("Close settings");
   say(`the phone is to wake Kanbo for it: ${/uk\.co\.kanbo[\w.]*\/(uk\.co\.kanbo\.app)?\.Meeting/.test(sh("dumpsys", "alarm")) ? "yes" : "NOT FOUND AMONG ITS ALARMS"}`); sh("input", "keyevent", "3"); await nap(1500);
   const met = () => /NotificationRecord\([^)]*tag=m0@/.test(sh("dumpsys", "notification")), due = starts - 300_000; let heard = 0; for (; !heard && Date.now() < starts + 60_000; await nap(1000)) if (met()) heard = Date.now();
   say(`before a meeting  ->  ${heard ? `said ${((heard - due) / 1000).toFixed(0)} s after it was due` : "NOT SAID"}  |  ${sh("logcat", "-d", "-s", "kanbo-meeting").split("\n").filter((l) => l.includes("woken")).map((l) => l.slice(l.indexOf("woken"))).join(", ").trim() || "nothing woke it"}`); photo("in-40-meeting");

@@ -32,6 +32,8 @@
     <string name="notices_no">That didn’t work. Open Kanbo to try again.</string>
     <string name="notices_no_task">%1$s Open Kanbo to copy what you wrote.</string>
     <string name="notices_no_reply">Your reply wasn’t sent: “%1$s”</string>
+    <string name="notices_long">That’s too long to send from a notice.</string>
+    <string name="notices_away">Kanbo couldn’t be reached.</string>
     <string name="notices_reply_out">Open Kanbo and sign in again. Your reply is sent after that.</string>
     <string name="notices_hidden">Something new in your Inbox</string>
     <string name="notices_hidden_task">A task is due</string>

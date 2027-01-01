@@ -28,7 +28,7 @@ describe("normaliseGoogleCalendars", () => {
       { summary: "no id" },
     ]);
     expect(list.map((c) => c.name)).toEqual(["Work", "Holidays in the United Kingdom", "Launch team"]);
-    expect(list[0]).toEqual({ id: "ada@work.example", name: "Work", color: "#9fe1e7", primary: true, accessRole: "owner" });
+    expect(list[0]).toEqual({ id: "ada@work.example", name: "Work", color: "#9fe1e7", primary: true, accessRole: "owner", own: true });
     expect(list[1].color).toBe("");          // an unsafe colour is dropped (a palette one is given later)
     expect(list[2].accessRole).toBe("writer");
   });
@@ -97,8 +97,8 @@ describe("paintCalendars / selectionFrom", () => {
     expect(new Set(Object.values(by)).size).toBe(3);
     // (in the account's own order: primary first, then by name)
     expect(selectionFrom(["team@g", "hol@g"], painted)).toEqual([
-      { id: "hol@g", name: "Holidays", color: by["hol@g"], primary: false },
-      { id: "team@g", name: "Launch team", color: "#2e9d6a", primary: false },
+      { id: "hol@g", name: "Holidays", color: by["hol@g"], primary: false, own: false },
+      { id: "team@g", name: "Launch team", color: "#2e9d6a", primary: false, own: false },
     ]);
   });
   it("with nothing chosen yet, two calendars with the same provider colour still differ", () => {
@@ -119,7 +119,7 @@ describe("validateSelection", () => {
     expect(validateSelection([""], ACCOUNT).ok).toBe(false);
     expect(validateSelection(["x".repeat(1025)], ACCOUNT).ok).toBe(false);
     expect(validateSelection("team@g", ACCOUNT).ok).toBe(false);
-    const many = Array.from({ length: 26 }, (_, i) => ({ id: `c${i}`, name: `C${i}`, color: "", primary: false, accessRole: "reader" }));
+    const many = Array.from({ length: 26 }, (_, i) => ({ id: `c${i}`, name: `C${i}`, color: "", primary: false, accessRole: "reader", own: false }));
     expect(validateSelection(many.map((c) => c.id), many)).toMatchObject({ ok: false, error: "Choose up to 25 calendars per account." });
     expect(validateSelection(many.slice(0, 25).map((c) => c.id), many).ok).toBe(true);
   });

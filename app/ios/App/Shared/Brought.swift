@@ -3,7 +3,7 @@ import Foundation
 /// The pictures and files of a task that was shared into Kanbo from another app. The window that takes them (Share/) is a program of its own
 /// and can't stay until they're all sent, so they wait here, each in the folder of its task's wish, until Kanbo is open and its page puts them
 /// on the task (src/lib/brought.ts). A task that Kanbo wouldn't have waits here too, with pictures or only words, until the person has dealt with
-/// it. Android's is Brought.java.
+/// it; so does a reply to a notice. Android's is Brought.java.
 struct Brought: Codable {
     struct One: Codable { let id: String, name: String, mime: String, size: Int }
 
@@ -73,7 +73,7 @@ struct Brought: Codable {
         NotificationCenter.default.post(name: ready, object: nil)
     }
 
-    /// Kanbo won't have the task (never for an answer that leaves it open: Door.isNo). What they wrote stays until they've seen that, and deleted it
+    /// Kanbo won't have the task, or the reply (never for an answer that leaves it open: Door.isNo). What they wrote stays until they've seen that, and deleted it
     /// themselves. False: there was no room to keep it.
     static func refused(_ wish: Wish, _ why: String) -> Bool {
         var it = read(wish.id) ?? Brought(wish: wish, files: [])

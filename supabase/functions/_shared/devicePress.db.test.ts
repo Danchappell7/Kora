@@ -259,6 +259,11 @@ describe.skipIf(!existsSync(pglitePath())).each([
       expect(await press("tom", `/crm/${c}/reply`, { body: "  " })).toMatchObject({ status: 422, body: { error: "empty" } });
       await sql("delete from public.crm_comments where id = $1", c); expect(await press("tom", `/crm/${c}/reply`, { body: "Hello" })).toEqual(no); expect(await all()).toEqual([]);
     });
+    it("as long as a comment in the CRM can be; longer, and it's refused in words, never cut", async () => {
+      const c = await says("ada", "Tom?", { mentions: ["tom"] }), most = "x".repeat(20_000), no = { status: 413, body: { error: "too_long", message: "That's too long for a comment: Kanbo takes 20,000 characters." } };
+      for (const body of [`${most}y`, "x".repeat(70_000)]) expect(await press("tom", `/crm/${c}/reply`, { body })).toEqual(no);
+      expect(await all()).toHaveLength(1); expect((await press("tom", `/crm/${c}/reply`, { body: most })).status).toBe(201); expect((await all())[1].body).toBe(most);
+    });
     it("somebody who has blocked them isn't told of the answer, and that isn't said", async (t) => {
       if (!(await sql("select to_regclass('public.user_blocks') as t"))[0].t) return t.skip();
       const c = await says("ada", "Tom?", { mentions: ["tom"] }); await sql("insert into public.user_blocks (blocker_id, blocked_id) values ($1, $2)", who.ada, who.tom);

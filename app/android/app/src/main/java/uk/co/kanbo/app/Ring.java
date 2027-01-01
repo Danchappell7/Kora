@@ -24,7 +24,8 @@ import org.json.JSONObject;
  * The end of a focus block, said by the phone when Kanbo isn't in front (src/lib/ring.ts, through RingPlugin). The iPhone's is RingPlugin.swift.
  *
  * To be woken on the second, Android wants a permission that people give in its settings, or one that Google keeps for clocks and calendars.
- * Kanbo has neither, so three things wake this, and the first one counts:
+ * The first is asked for only where it's about a meeting (Meeting.java), as there's nothing else to go by there. This does without both, so three
+ * things wake it, and the first one counts:
  * - an alarm with a window: by Android's own word up to ten minutes late while the phone is in use, and later when it lies still;
  * - an alarm that may go off while the phone lies still: within an hour by Android's own word, later when it saves its battery;
  * - the countdown, a quiet notice that stands there while a block runs. Android takes it away when it gets to nothing, and then, as far as

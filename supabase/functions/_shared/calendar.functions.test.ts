@@ -115,6 +115,10 @@ const GOOGLE_LISTS: Record<string, Row[]> = {
   ],
 };
 const ev = (id: string, title: string, start: string, end: string, extra: Row = {}) => ({ id, summary: title, start: { dateTime: start }, end: { dateTime: end }, ...extra });
+const OUTLOOK_LISTED: Row[] = [
+  { id: "AAMk-default=", name: "Calendar", hexColor: "#3f7fe0", isDefaultCalendar: true, owner: { address: "ana@outlook.example" } },
+  { id: "AAMk-family=", name: "Family", color: "lightPink", isDefaultCalendar: false, owner: { address: "ana@outlook.example" } },
+];
 /** what Outlook's one event has besides */
 let OUTLOOK: Row = {};
 const GOOGLE_EVENTS: Record<string, Row[]> = {
@@ -138,6 +142,9 @@ let meStatus = 200;        // Microsoft's /me (403: the token has no User.Read)
 const listDown = new Set<string>(); // tokens whose calendar list answers 503
 let slowHang = false;
 const fetchLog: string[] = [];
+/** the pages that were asked for (by where each begins), the token each went with, and how a long calendar misbehaves */
+const pages: number[] = [], tokensSent: string[] = [];
+let pageDown = false, outlookMany = 0, nextLink: string | null = null;
 function fakeFetch(input: string | URL, init: RequestInit = {}) {
   const u = new URL(String(input));
   fetchLog.push(`${u.host}${u.pathname}`);
@@ -170,15 +177,21 @@ function fakeFetch(input: string | URL, init: RequestInit = {}) {
       if (!slowHang) return ok({ items: [] });
       return new Promise<Response>((_, reject) => { init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))); });
     }
-    return ok({ items: GOOGLE_EVENTS[cal] ?? [] });
+    const from = Number(u.searchParams.get("pageToken") ?? 0), size = Number(u.searchParams.get("maxResults")), all = GOOGLE_EVENTS[cal] ?? [];
+    pages.push(from);
+    if (from && pageDown) return no(503);
+    return ok({ items: all.slice(from, from + size), ...(from + size < all.length ? { nextPageToken: String(from + size) } : {}) });
   }
   if (u.host === "graph.microsoft.com" && u.pathname === "/v1.0/me/calendars") {
-    return ok({ value: [
-      { id: "AAMk-default=", name: "Calendar", hexColor: "#3f7fe0", isDefaultCalendar: true, owner: { address: "ana@outlook.example" } },
-      { id: "AAMk-family=", name: "Family", color: "lightPink", isDefaultCalendar: false, owner: { address: "ana@outlook.example" } },
-    ] });
+    return ok({ value: OUTLOOK_LISTED });
   }
   if (u.host === "graph.microsoft.com" && (u.pathname === "/v1.0/me/calendarview" || /\/calendarView$/.test(u.pathname))) {
+    if (outlookMany) {
+      const from = Number(u.searchParams.get("$skip") ?? 0); pages.push(from); tokensSent.push(auth);
+      const one = (i: number) => ({ id: `o${i}`, subject: `Call ${i}`, start: { dateTime: new Date(Date.UTC(2026, 9, 1) + i * 3_600_000).toISOString().replace("Z", "0000") }, end: { dateTime: new Date(Date.UTC(2026, 9, 1) + (i + 1) * 3_600_000).toISOString().replace("Z", "0000") } });
+      const next = from + 250 < outlookMany ? { "@odata.nextLink": nextLink ?? `https://graph.microsoft.com/v1.0/me/calendarview?$top=250&$skip=${from + 250}` } : {};
+      return ok({ value: Array.from({ length: Math.min(250, outlookMany - from) }, (_, i) => one(from + i)), ...next });
+    }
     return ok({ value: [{ id: "o1", subject: "Dentist", iCalUId: "dentist@outlook", start: { dateTime: "2026-10-05T14:00:00.0000000" }, end: { dateTime: "2026-10-05T14:30:00.0000000" }, ...OUTLOOK }] });
   }
   return no(404);
@@ -198,7 +211,7 @@ beforeEach(() => {
   seq = 0; PRE_0045 = false; CALLER = ANA; slowHang = false; userinfoDown = false; meStatus = 200; fetchLog.length = 0; logged.length = 0;
   for (const k of Object.keys(ID_TOKENS)) delete ID_TOKENS[k];
   for (const k of Object.keys(REFRESH_ID_TOKENS)) delete REFRESH_ID_TOKENS[k];
-  listDown.clear();
+  listDown.clear(); pages.length = 0; tokensSent.length = 0; pageDown = false; outlookMany = 0; nextLink = null;
   DB = {
     oauth_states: [],
     calendar_connections: [
@@ -445,7 +458,7 @@ describe("choosing calendars", () => {
     expect(r.status).toBe(200);
     expect(r.body.selectedCalendars.map((c: Row) => c.name)).toEqual(["Work", "Launch team"]);
     const saved = DB.calendar_connections.find((c) => c.id === WORK)!.selected_calendars;
-    expect(saved).toEqual(r.body.selectedCalendars);
+    expect(saved.map(({ own: _own, ...c }: Row) => c)).toEqual(r.body.selectedCalendars);   // (whose each is stays here)
     expect(saved.map((c: Row) => c.color)).not.toContain("#2e9d6a");   // the other account's green
     // choosing nothing is allowed (the account stays connected, shows nothing)
     expect((await read(await post({ action: "select", connection: WORK, calendarIds: [] }))).body.selectedCalendars).toEqual([]);
@@ -501,7 +514,7 @@ describe("events", () => {
       const r = await read(await get("action=events&start=2026-10-06T00:00:00Z&end=2026-10-07T00:00:00Z")), by = Object.fromEntries(r.body.events.map((e: Row) => [e.title, e]));
       expect(Object.keys(by)).toHaveLength(9);                                                // (they're all still there for the page)
       expect(Object.values<Row>(by).filter((e) => e.joinUrl).map((e) => [e.title, e.joinUrl])).toEqual([["meet", "https://meet.google.com/abc-defg-hij"], ["copy", "https://meet.google.com/zzz-zzzz-zzz"]]);
-      expect(Object.values<Row>(by).filter((e) => e.remind === false).map((e) => e.title).sort()).toEqual(["Leo's no", "focus", "no", "no here", "odd"]);
+      expect(Object.values<Row>(by).filter((e) => e.remind === false).map((e) => e.title).sort()).toEqual(["Leo's no", "focus", "no", "no here", "odd"]);   // (and "not answered" is hers to go to)
       for (const k of ["answer", "own", "meeting", "uid"]) expect(r.text).not.toContain(`"${k}":`);
     } finally { GOOGLE_EVENTS["ana@work.example"] = was.own; GOOGLE_EVENTS[team] = was.team; }
   });
@@ -514,6 +527,75 @@ describe("events", () => {
       expect(yes.joinUrl).toBe("https://teams.microsoft.com/l/meetup-join/x"); expect(yes).not.toHaveProperty("remind");
       expect(await dentist({ responseStatus: { response: "declined" } })).toMatchObject({ remind: false }); expect(await dentist({ responseStatus: { response: "organizer" } })).not.toHaveProperty("remind");
     } finally { OUTLOOK = {}; }
+  });
+
+  const day = (id: string, h: number, o: Row = {}) => ev(id, id, `2026-10-06T${String(h).padStart(2, "0")}:00:00Z`, `2026-10-06T${String(h).padStart(2, "0")}:30:00Z`, { iCalUID: `${id}@x`, ...o });
+  const shown = async () => { const r = await read(await get("action=events&start=2026-10-06T00:00:00Z&end=2026-10-07T00:00:00Z")); return { text: r.text, quiet: r.body.events.filter((e: Row) => e.remind === false).map((e: Row) => e.title), all: r.body.events.map((e: Row) => e.title) }; };
+  const withEvents = async (put: Record<string, Row[]>, run: () => Promise<void>) => { const was = { ...GOOGLE_EVENTS }; Object.assign(GOOGLE_EVENTS, put); try { await run(); } finally { for (const k of Object.keys(GOOGLE_EVENTS)) delete GOOGLE_EVENTS[k]; Object.assign(GOOGLE_EVENTS, was); } };
+
+  it("the phone reminds of the person's own meetings: a colleague's that are shown beside them are for looking at", async () => {
+    // (her own second calendar; one she only reads; one she runs with others, which is somebody else's; and a colleague's own that she was given every right to)
+    GOOGLE_LISTS["at-work"].push({ id: "side@group.calendar.google.com", summary: "Side work", accessRole: "owner", dataOwner: "Ana@work.example" }, { id: "studio@group.calendar.google.com", summary: "Studio", accessRole: "owner", dataOwner: "leo@work.example" }, { id: "leo@work.example", summary: "Leo", accessRole: "owner" });
+    const ids = ["ana@work.example", "side@group.calendar.google.com", "studio@group.calendar.google.com", "leo@work.example", "team@group.calendar.google.com"];
+    try {
+      const chosen = await read(await post({ action: "select", connection: WORK, calendarIds: ids })); expect(chosen.status).toBe(200);
+      const own = Object.fromEntries(DB.calendar_connections[0].selected_calendars.map((c: Row) => [c.id, c.own])); expect(own).toEqual({ [ids[0]]: undefined, [ids[1]]: true, [ids[2]]: false, [ids[3]]: false, [ids[4]]: false });
+      // (what an app is told is what it was told before)
+      for (const r of [chosen, await read(await get("action=list")), await read(await get(`action=calendars&connection=${WORK}`))]) expect(r.text).not.toContain('"own"');
+      await withEvents({ [ids[0]]: [day("hers", 8), day("both", 9), day("focus", 10, { eventType: "focusTime" })], [ids[1]]: [day("side", 11)], [ids[2]]: [day("studio", 12)], [ids[3]]: [day("leo's", 13), day("both", 9)], [ids[4]]: [day("team's", 14), day("focus", 10)] }, async () => {
+        const s = await shown(); expect(s.all).toHaveLength(7); expect(s.quiet).toEqual(["focus", "studio", "leo's", "team's"]); expect(s.text).not.toContain('"own"');
+      });
+    } finally { GOOGLE_LISTS["at-work"].splice(4); }
+  });
+
+  it("calendars chosen before this was kept: the main one reminds at once, and the others once the accounts have been listed", async () => {
+    const PERSONAL = "33333333-0000-4000-8000-000000000003", family = "family@group.calendar.google.com", main = { id: "ana@gmail.example", name: "Mine", color: "#3f7fe0", primary: true };
+    DB.calendar_connections = [{ id: PERSONAL, user_id: ANA, provider: "google", account_email: "ana@gmail.example", access_token: "at-personal", expires_at: SOON(), created_at: "2026-02-01T00:00:00Z", updated_at: "2026-02-01T00:00:00Z",
+      selected_calendars: [main, { id: family, name: "Family", color: "#d14d72", primary: false }, { id: "gone@group.calendar.google.com", name: "Gone", color: "#e0663a", primary: false }] }];
+    const row = DB.calendar_connections[0];
+    await withEvents({ "ana@gmail.example": [day("gym", 7)], [family]: [day("school", 8)], "gone@group.calendar.google.com": [day("club", 9)] }, async () => {
+      expect((await shown()).quiet).toEqual(["school", "club"]);
+      // (its provider can't be reached: everything as it was, and it's asked again next time)
+      listDown.add("at-personal"); expect((await read(await get("action=list"))).status).toBe(200); expect(row.selected_calendars[1]).not.toHaveProperty("own"); listDown.clear();
+      const list = await read(await get("action=list")); expect(list.text).not.toContain('"own"'); expect(list.body.connections[0].selectedCalendars).toHaveLength(3);
+      expect(row.selected_calendars.map((c: Row) => c.own)).toEqual([undefined, true, false]); expect(row.selected_calendars[1]).toMatchObject({ name: "Family", color: "#d14d72", primary: false });
+      expect((await shown()).quiet).toEqual(["club"]);
+      // (asked once)
+      fetchLog.length = 0; await get("action=list"); expect(fetchLog).toEqual([]);
+    });
+  });
+
+  it("a choice that's made while an older one is being read again stands", async () => {
+    const row = DB.calendar_connections[0]; row.updated_at = "2026-02-01T00:00:00Z"; row.selected_calendars = [{ id: "team@group.calendar.google.com", name: "Launch team", color: "#2e9d6a", primary: false }];
+    const real = globalThis.fetch; vi.stubGlobal("fetch", vi.fn(async (...a: Parameters<typeof fetch>) => { if (String(a[0]).includes("calendarList")) { row.selected_calendars = []; row.updated_at = "2026-02-02T00:00:00Z"; } return real(...a); }));
+    const list = await read(await get("action=list")); expect(row.selected_calendars).toEqual([]); expect(list.body.connections[0].selectedCalendars).toEqual([]);
+  });
+
+  it("Outlook: a colleague's calendar that was shared is theirs; the person's other ones are their own, whatever address the account goes by", async () => {
+    const OUT = "44444444-0000-4000-8000-000000000004"; DB.calendar_connections.push({ id: OUT, user_id: ANA, provider: "microsoft", account_email: "ana.sign.in@outlook.example", access_token: "at-ms", expires_at: SOON(), created_at: "2026-03-01T00:00:00Z", selected_calendars: null });
+    OUTLOOK_LISTED.push({ id: "AAMk-sam=", name: "Sam", isDefaultCalendar: false, canEdit: true, owner: { address: "sam@outlook.example" } });
+    try { await post({ action: "select", connection: OUT, calendarIds: ["AAMk-default=", "AAMk-family=", "AAMk-sam="] }); } finally { OUTLOOK_LISTED.pop(); }
+    expect(DB.calendar_connections.at(-1)!.selected_calendars.map((c: Row) => [c.name, c.own])).toEqual([["Calendar", undefined], ["Family", true], ["Sam", false]]);
+  });
+
+  const many = (n: number) => Array.from({ length: n }, (_, i) => ev(`m${i}`, `Call ${i}`, new Date(Date.UTC(2026, 9, 1) + i * 3_600_000).toISOString(), new Date(Date.UTC(2026, 9, 1) + i * 3_600_000 + 1_800_000).toISOString()));
+  it("a busy calendar is read past its first page, four of them at most, in both services", async () => {
+    await withEvents({ primary: many(600) }, async () => { const r = await read(await get("action=events")); expect(r.body.events).toHaveLength(600); expect(r.body.warnings).toEqual([]); expect(pages).toEqual([0, 250, 500]); });
+    pages.length = 0; await withEvents({ primary: many(1400) }, async () => { expect((await read(await get("action=events"))).body.events).toHaveLength(1000); expect(pages).toEqual([0, 250, 500, 750]); });
+    DB.calendar_connections[0].provider = "microsoft"; pages.length = 0; outlookMany = 600; expect((await read(await get("action=events"))).body.events).toHaveLength(600); expect(pages).toEqual([0, 250, 500]); expect(new Set(tokensSent)).toEqual(new Set(["at-work"]));
+  });
+  it("…a next page that can't be had leaves what was read, and the account's key goes to no address but the service's own", async () => {
+    pageDown = true; await withEvents({ primary: many(600) }, async () => { const r = await read(await get("action=events")); expect(r.body.events).toHaveLength(250); expect(r.body.warnings).toEqual([]); });
+    DB.calendar_connections[0].provider = "microsoft"; outlookMany = 600; nextLink = "https://evil.example/v1.0/me/calendarview?$skip=250"; expect((await read(await get("action=events"))).body.events).toHaveLength(250); expect(fetchLog.some((x) => x.includes("evil"))).toBe(false);
+  });
+  it("…and however many long calendars there are, one reading has an end", async () => {
+    const ids = Array.from({ length: 8 }, (_, i) => `long${i}@group.calendar.google.com`); DB.calendar_connections[0].selected_calendars = ids.map((id) => ({ id, name: id, color: "#3f7fe0", primary: false, own: true }));
+    await withEvents(Object.fromEntries(ids.map((id) => [id, many(1400)])), async () => { const r = await read(await get("action=events")); expect(pages.filter((p) => p === 0)).toHaveLength(8); expect(pages.filter((p) => p > 0)).toHaveLength(12); expect(r.body.events).toHaveLength(20 * 250); });
+    // (slow pages: no further one is begun once the reading has taken this long)
+    pages.length = 0; const real = globalThis.fetch, from = Date.now(); let later = 0; const clock = vi.spyOn(Date, "now").mockImplementation(() => from + later);
+    vi.stubGlobal("fetch", vi.fn(async (...a: Parameters<typeof fetch>) => { const r = await real(...a); later += 7000; return r; }));
+    DB.calendar_connections[0].selected_calendars = [{ id: ids[0], name: "x", color: "#3f7fe0", primary: false, own: true }];
+    await withEvents({ [ids[0]]: many(1400) }, async () => { expect((await read(await get("action=events"))).body.events).toHaveLength(250); }); clock.mockRestore();
   });
 
   it("one broken calendar and one revoked account are reported; everything else still arrives", async () => {

@@ -1,5 +1,5 @@
 /* What was shared into Kanbo from another app on the phone reaches its task while Kanbo is open (lib/brought), over whichever area that is:
-   one line when it has. And the question about what can't: nothing that was shared goes without a word. */
+   one line when it has. And the question about what can't, a reply to a notice as well: nothing of it goes without a word. */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { aboutStuck, keepBrought, keepElsewhere, letGo, noSheet, notNow, onBrought, stuckNow, wrote, type Stuck } from "../lib/brought";
 import { arrive } from "../lib/native";

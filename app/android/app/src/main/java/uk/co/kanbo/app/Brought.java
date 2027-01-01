@@ -16,11 +16,11 @@ import org.json.JSONObject;
 /**
  * The pictures and files of a task that was shared into Kanbo from another app (Capture). They wait here, each in the folder of its task's own
  * number, until Kanbo is open and its page puts them on the task (src/lib/brought.ts). A task of nothing but words is here as well, until Kanbo
- * has it; and one that Kanbo wouldn't have, until the person has seen that and deletes it. Signing out leaves them: they're that person's, and go on once they're signed in here again. The iPhone's is Brought.swift.
+ * has it; and one that Kanbo wouldn't have, until the person has seen that and deletes it; so is a reply to a notice. Signing out leaves them: they're that person's, and go on once they're signed in here again. The iPhone's is Brought.swift.
  *
  * What's written beside them (about.json): id, user, title and body as Kanbo was asked; made, when; files: [{ id, name, mime, size }]; sent, how
  * many are on the task by now. And once Kanbo has answered: task, the task's own id, or no, when it won't have it, and why. handed: since when
- * the phone itself is to ask, as soon as there's a connection (Press.Send); 0, it isn't.
+ * the phone itself is to ask, as soon as there's a connection (Press.Send); 0, it isn't. reply: it was one, to the notice called title.
  */
 final class Brought {
 
@@ -129,6 +129,27 @@ final class Brought {
         }
         BroughtPlugin open = page.get();
         if (open != null) open.ready();
+    }
+
+    /** A reply to a notice that wasn't sent, and won't be: its words stay until the person has seen that. False: there was no room to keep it. */
+    static boolean refused(Context context, String id, String user, String title, String words, String why) {
+        synchronized (Brought.class) {
+            try {
+                JSONObject it = new JSONObject();
+                it.put("id", id).put("user", user).put("title", title).put("body", new JSONObject().put("body", words).toString());
+                it.put("made", System.currentTimeMillis()).put("files", new JSONArray()).put("sent", 0).put("no", true).put("why", why).put("reply", true);
+                if (!begin(context, id)) return false;
+                if (!keep(context, it)) {
+                    drop(context, id);
+                    return false;
+                }
+            } catch (JSONException never) {
+                return false;
+            }
+        }
+        BroughtPlugin open = page.get();
+        if (open != null) open.ready();
+        return true;
     }
 
     /** The phone asks Kanbo for the task by itself from now on, or (somebody signed out) no longer. */

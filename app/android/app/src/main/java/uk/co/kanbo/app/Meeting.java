@@ -2,6 +2,7 @@ package uk.co.kanbo.app;
 
 import android.Manifest;
 import android.app.AlarmManager;
+import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -19,7 +20,9 @@ import androidx.core.app.NotificationChannelCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -29,15 +32,17 @@ import org.json.JSONObject;
  * Before a meeting the phone says so, with a button to join it. Kanbo's page plans them (src/lib/beforeMeeting.ts, through MeetingPlugin); they're kept here,
  * and the phone is only ever asked to wake this for the next one. The iPhone's is MeetingPlugin.swift.
  *
- * Woken as Ring is, without the permission for exact alarms, so it can be late: by Android's own word up to ten minutes while the phone is in use, and
- * up to an hour or more when it lies still or saves its battery. What it says is therefore worked out when it says it. A restart of the phone
- * takes alarms away, and a new version of Kanbo may: this is told of both, and asks for them again.
+ * Woken as Ring is, it can be late: by Android's own word up to ten minutes while the phone is in use, and up to an hour or more when it lies still
+ * or saves its battery. To be on time Kanbo has to be allowed "Alarms & reminders", which is for the person to give (Settings › Notifications says
+ * so, and opens Android's page for it: app/README.md). Where it's allowed there's a third alarm, which is exact. What's said is worked out when it's
+ * said, either way. A restart of the phone takes alarms away, and a new version of Kanbo may: this is told of both, and of that permission being
+ * given, and asks for them again.
  */
 public class Meeting extends BroadcastReceiver {
 
     /** The kind, as the phone's own settings list it. */
     static final String KIND = "meeting";
-    private static final String WINDOW = "window", STILL = "still";
+    private static final String WINDOW = "window", STILL = "still", EXACT = "exact";
     /** An iPhone has room for no more; here it's only so that the two do the same. */
     private static final int MOST = 40;
     private static final long MINUTE = 60_000;
@@ -49,10 +54,11 @@ public class Meeting extends BroadcastReceiver {
         woke(context, Notices.or(woken.getAction(), ""));
     }
 
-    /** What to tell of from now on, instead of what was set before. What's shown already stays while its meeting lasts. */
+    /** What to tell of from now on, instead of what was set before. What's shown already stays while its meeting lasts, without its name once names aren't to be shown. */
     static synchronized void set(Context context, JSONArray steps) {
         long now = System.currentTimeMillis();
         Set<String> waited = new HashSet<>(), all = new HashSet<>();
+        Map<String, JSONObject> bare = new HashMap<>();
         JSONArray before = steps(context), coming = new JSONArray();
         for (int i = 0; i < before.length(); i++) waited.add(before.optJSONObject(i).optString("id"));
         for (int i = 0; steps != null && i < steps.length(); i++) {
@@ -60,12 +66,19 @@ public class Meeting extends BroadcastReceiver {
             if (one == null) continue;
             String id = one.optString("id");
             all.add(id);
+            if (one.optString("title").isEmpty()) bare.put(id, one);
             // (one whose time has come, and that the phone is still late with, isn't lost)
             if ((one.optLong("at") > now || waited.contains(id)) && coming.length() < MOST) coming.put(one);
         }
         NotificationManager phone = context.getSystemService(NotificationManager.class);
         for (StatusBarNotification shown : phone.getActiveNotifications()) {
-            if (KIND.equals(shown.getNotification().getChannelId()) && !all.contains(Notices.or(shown.getTag(), ""))) phone.cancel(shown.getTag(), shown.getId());
+            if (!KIND.equals(shown.getNotification().getChannelId())) continue;
+            String tag = Notices.or(shown.getTag(), "");
+            if (!all.contains(tag)) phone.cancel(shown.getTag(), shown.getId());
+            else if (bare.containsKey(tag)) {
+                CharSequence was = shown.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
+                if (was == null || !was.toString().equals(context.getString(R.string.meeting_one))) say(context, bare.get(tag), now, true);
+            }
         }
         keep(context, coming);
         arm(context);
@@ -79,6 +92,11 @@ public class Meeting extends BroadcastReceiver {
         return phone.areNotificationsEnabled() && kind != null && kind.getImportance() != NotificationManagerCompat.IMPORTANCE_NONE;
     }
 
+    /** May Kanbo be on time? Before Android 12 every app may; from then on somebody has to have allowed it. Nobody is asked. */
+    static boolean exact(Context context) {
+        return Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager.class).canScheduleExactAlarms();
+    }
+
     private static synchronized void woke(Context context, String by) {
         long now = System.currentTimeMillis();
         JSONArray steps = steps(context), coming = new JSONArray();
@@ -90,7 +108,7 @@ public class Meeting extends BroadcastReceiver {
             }
             // (read by app/ci/touch-android.mjs: what woke it, and how late)
             Log.i("kanbo-meeting", "woken by " + by + ", " + (now - one.optLong("at")) + " ms after");
-            if (now < one.optLong("starts") + BEGUN && now < one.optLong("ends")) say(context, one, now);
+            if (now < one.optLong("starts") + BEGUN && now < one.optLong("ends")) say(context, one, now, false);
         }
         keep(context, coming);
         arm(context);
@@ -126,10 +144,19 @@ public class Meeting extends BroadcastReceiver {
         if (steps.length() == 0) {
             clock.cancel(wake(context, WINDOW));
             clock.cancel(wake(context, STILL));
+            clock.cancel(wake(context, EXACT));
             return;
         }
         clock.setWindow(AlarmManager.RTC_WAKEUP, at, MINUTE, wake(context, WINDOW));
         clock.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake(context, STILL));
+        // (beside those two, not instead of them: when somebody takes the permission back, Android throws the exact one away and tells nobody)
+        if (exact(context)) {
+            try {
+                clock.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake(context, EXACT));
+            } catch (SecurityException takenBack) {
+                // a moment ago: then the other two
+            }
+        }
     }
 
     private static PendingIntent wake(Context context, String by) {
@@ -140,7 +167,8 @@ public class Meeting extends BroadcastReceiver {
 
     // ---- and then ----
 
-    private static void say(Context context, JSONObject one, long now) {
+    /** `again`: it's on the screen already, and is only written anew. */
+    private static void say(Context context, JSONObject one, long now, boolean again) {
         NotificationManagerCompat phone = NotificationManagerCompat.from(context);
         channel(context, phone);
         if (Build.VERSION.SDK_INT >= 33 && ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
@@ -152,6 +180,7 @@ public class Meeting extends BroadcastReceiver {
             .setPublicVersion(hidden.build())
             .setContentIntent(open(context, "https://www.kanbo.co.uk/today", MainActivity.class))
             .setAutoCancel(true)
+            .setOnlyAlertOnce(again)
             // (gone by itself once the meeting is over)
             .setTimeoutAfter(Math.max(MINUTE, one.optLong("ends") - now));
         Uri link = address(one.optString("join"));

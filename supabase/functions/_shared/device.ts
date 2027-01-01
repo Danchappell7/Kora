@@ -127,9 +127,18 @@ function said<T = Record<string, unknown>>(a: ApiAnswer): T {
   return got<T>(a);
 }
 
-const text = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 /** All of it, however long. (The database can't hold a NUL) */
 const whole = (v: unknown): string => (typeof v === "string" ? v.replaceAll("\u0000", "").trim() : "");
+/** What can be said in a comment: on a task, and in the CRM (addComment, api/crmMore.ts). */
+const SAID = { task: API_LIMITS.comment, crm: 20_000 };
+const tooLong = (most: number) => new No(413, "too_long", `That's too long for a comment: Kanbo takes ${most.toLocaleString("en-GB")} characters.`);
+/** A reply, all of it or a no: never cut in silence. The phone keeps it, and shows it. */
+const reply = (v: unknown, most: number): string => {
+  const all = whole(v);
+  if (!all) throw new No(422, "empty", "Write something first.");
+  if (all.length > most) throw tooLong(most);
+  return all;
+};
 /** As much of it as a title holds: up to a word, where there is one. */
 const headline = (all: string): string => {
   if (all.length <= API_LIMITS.title) return all;
@@ -296,7 +305,7 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
     }
     if (req.method !== "POST") return say(405, { error: "method", message: "Use GET, POST or DELETE." }, { Allow: "GET, POST, DELETE" });
     const raw = await req.text();
-    if (raw.length > MAX_BODY) throw new No(413, "too_long", "That's too long for one task.");
+    if (raw.length > MAX_BODY) throw path.endsWith("/reply") ? tooLong(path.startsWith("/crm/") ? SAID.crm : SAID.task) : new No(413, "too_long", "That's too long for one task.");
     let body: Record<string, unknown>;
     try { const v = raw ? JSON.parse(raw) : {}; if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("shape"); body = v; } catch { throw new No(400, "bad_request", "Kanbo couldn't read that."); }
     const once = () => { const k = req.headers.get("idempotency-key") ?? ""; if (!/^[\x21-\x7e]{8,200}$/.test(k)) throw new No(400, "bad_request", "An Idempotency-Key is needed here."); return k; };
@@ -320,8 +329,7 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
         d.decided(principal.userId, id);
         return say(200, { id });
       }
-      const words = text(body.body, API_LIMITS.comment), a = env(OPEN.crm);
-      if (!words) throw new No(422, "empty", "Write something first.");
+      const words = reply(body.body, SAID.crm), a = env(OPEN.crm);
       await reach();
       const about = said<Answerable>(await a.api("GET", `/crm/comments/${id}`));
       const named = readMentions(words, about.people).people.map((p) => p.id).slice(0, 50);
@@ -357,8 +365,7 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
         return say(200, { ...short(t), done: t.status === "done" });
       }
       default: {
-        const words = text(body.body, API_LIMITS.comment), k = once(), a = env(OPEN.reply);
-        if (!words) throw new No(422, "empty", "Write something first.");
+        const words = reply(body.body, SAID.task), k = once(), a = env(OPEN.reply);
         await reach();
         const post = (to: unknown, kk: string) => a.api("POST", `/tasks/${id}/comments/tool`, { body: { body: words, ...(isUuid(String(to ?? "")) ? { parentId: to } : {}) }, idempotencyKey: kk });
         let r = await post(body.to, k);

@@ -31,21 +31,24 @@ describe("a focus block on an iPhone's Lock Screen", () => {
   });
   it("goes: at once when it's taken away, when they sign out, and whenever Kanbo runs after its end", () => {
     const ends = card.match(/\.end\(.*?\)/g)!; expect(ends).toEqual([".end(nil, dismissalPolicy: .immediate)"]);
-    expect(inside(notices, "func leave(")).toContain("FocusCard.show(nil)"); expect(inside(notices, "if status == 401")).toContain("FocusCard.show(nil)");
+    expect(inside(notices, "func leave(")).toContain("FocusCard.show(nil)"); expect(inside(notices, "if status == 401")).toContain("signedOut()"); expect(inside(notices, "func signedOut(")).toContain("FocusCard.show(nil)");
     for (const [what, where] of [["it starts", inside(card, "static func start(")], ["the phone wakes it", inside(card, "BGTaskScheduler.shared.register")], ["it's in front", inside(code(`${IOS}App/SceneDelegate.swift`), "func sceneDidBecomeActive")], ["a notice is pressed or cleared", inside(notices, "didReceive press")], ["the end comes while it's open", inside(ring, "static func shown(")]]) expect([what, /\btidy\(\)/.test(where)]).toEqual([what, true]);
     expect(code(`${IOS}App/AppDelegate.swift`)).toContain("FocusCard.start()"); expect(notices).toContain("options: name == Ring.group ? .customDismissAction : []"); expect(notices).toMatch(/UNNotificationDismissActionIdentifier \{\s*Task \{ @MainActor in await tidied\.value; ended\(\) \}/);
   });
   it("when Kanbo can't run, the phone itself puts away what was there at its end: the time, and the name", () => {
     expect(card).toContain("ActivityContent(state: now, staleDate: now.gone)"); expect(card.match(/ActivityContent\(/g)).toHaveLength(1);
-    expect(view.match(/card\.state/g)).toHaveLength(2); expect(view.match(/card\.isStale \? nil : card\.state/g)).toHaveLength(2);
+    expect(view.match(/card\.state/g)).toHaveLength(4); expect(view.match(/card\.isStale \? card\.state\.at\(\.distantFuture\) : card\.state/g)).toHaveLength(2);
     // (what stands there then is true at any hour, and isn't what the notice says)
     const over = /static let over = "(.*?)"/.exec(view)![1]; expect(over).toBe("No focus block is running"); expect(ring + read(`../src/lib/ring.ts`)).not.toContain(over);
   });
-  it("by the clock: the focus time, then the break, then nothing. A paused one goes after half an hour", () => {
-    const js = inside(block, "func at(_ now: Date)").replace(/if now < until \{ return self \}/, "if (now < until) return self;").replace(/guard let then, now < then else \{ return nil \}/, "if (!then || !(now < then)) return null;")
+  it("by the clock: the focus time, then the break, then nothing. A paused one stays paused, and after half an hour without its name", () => {
+    const js = inside(block, "func at(_ now: Date)").replace(/if now < until \{ return self \}/, "if (now < until) return self;").replace(/if left != nil \{ return FocusNow\((.*)\) \}/, "if (left != null) return { $1 };").replace(/guard let then, now < then else \{ return nil \}/, "if (!then || !(now < then)) return null;")
       .replace(/return FocusNow\((.*)\)/, "return { $1 };").replace("then.timeIntervalSince(until)", "then - until");
-    const at = (it: any, now: number) => new Function("self", "title", "until", "then", "now", js)(it, it.title, it.until, it.then, now), work = { title: "Call the printer", onBreak: false, length: 25, until: 100, then: 105 };
+    const at = (it: any, now: number) => new Function("self", "title", "until", "then", "now", "left", "length", "onBreak", js)(it, it.title, it.until, it.then, now, it.left, it.length, it.onBreak), work = { title: "Call the printer", onBreak: false, length: 25, until: 100, then: 105 };
     expect(at(work, 99)).toBe(work); const rest = at(work, 100); expect(rest).toEqual({ title: "Call the printer", onBreak: true, length: 5, until: 105 }); expect(at(rest, 104)).toBe(rest); expect(at(work, 105)).toBeNull(); expect(at(rest, 105)).toBeNull(); expect(at({ ...work, then: undefined }, 100)).toBeNull();
+    const held = { ...work, then: undefined, left: 12 }; expect(at(held, 99)).toBe(held); for (const late of [100, 1e9]) expect(at(held, late)).toEqual({ title: "", onBreak: false, length: 25, until: 100, left: 12 });
+    // (the phone isn't asked to wake Kanbo for what has been: it would be again and again, for as long as the pause lasts)
+    expect(inside(card, "static func ask(at:")).toMatch(/^\s*guard at > Date\(\) else \{ return \}/); expect(card.match(/BGTaskScheduler\.shared\.submit/g)).toHaveLength(1);
     expect(block).toContain("var gone: Date { then ?? until }"); expect(card).toContain("pause: TimeInterval = 30 * 60"); expect(card).toContain('left == nil ? time("until") : now.addingTimeInterval(pause)');
   });
   it("a press opens the focus page, and there's no button that the page wouldn't know of", () => {

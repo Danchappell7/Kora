@@ -136,13 +136,14 @@
             </intent-filter>
         </service>
         <receiver android:name=".Press" android:exported="false" />
-        <!-- the end of a focus block. Without SCHEDULE_EXACT_ALARM or USE_EXACT_ALARM: Ring.java says what that means -->
+        <!-- the end of a focus block. Without an exact alarm: Ring.java says what that means -->
         <receiver android:name=".Ring" android:exported="false" />
-        <!-- before a meeting, in the same way. These are planned for days ahead, so it asks again after a restart, and after a new version of Kanbo -->
+        <!-- before a meeting. These are planned for days ahead, so it asks again after a restart, after a new version of Kanbo, and once it may be on time -->
         <receiver android:name=".Meeting" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
@@ -170,6 +171,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- told of a restart, for the meetings that are to come (Meeting.java). Nobody is asked for it -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- to be on time before a meeting (Meeting.java). It gives nothing by itself: people allow it on the phone's own page, which a button in Kanbo's
+         settings opens. (Not USE_EXACT_ALARM, which Google Play keeps for apps that are a clock or a calendar: app/README.md) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- a running focus block as a Live Update, from Android 16 (Ring.java). Nobody is asked; the phone's settings have a switch for it -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- "Take a photo" asks whether there's a camera app before it opens one; the camera itself needs no permission of ours -->

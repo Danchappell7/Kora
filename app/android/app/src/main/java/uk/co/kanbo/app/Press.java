@@ -136,9 +136,10 @@ public class Press extends BroadcastReceiver {
             return;
         }
         if (!send(context, about + way, body.toString(), UUID.randomUUID().toString(), said.getString("title"), said.getString("url"), said.getString("user"), tag)) {
-            // (only words that are very long are too much for it: then they're told back)
-            String why = "reply".equals(what) ? context.getString(R.string.notices_no_reply, body.optString("body")) : context.getString(R.string.notices_no);
-            Notices.say(context, Notices.or(said.getString("title"), "Kanbo"), why, Notices.or(said.getString("url"), "/inbox"), tag, false);
+            // (only words that are very long are too much for it: then Kanbo's page shows them, and without room for that they're told back)
+            String title = Notices.or(said.getString("title"), "Kanbo"), why = "reply".equals(what) ? context.getString(R.string.notices_no_reply, body.optString("body")) : context.getString(R.string.notices_no);
+            if ("reply".equals(what) && Brought.refused(context, UUID.randomUUID().toString(), said.getString("user"), title, body.optString("body"), context.getString(R.string.notices_long))) why = context.getString(R.string.notices_no_task, context.getString(R.string.notices_long));
+            Notices.say(context, title, why, Notices.or(said.getString("url"), "/inbox"), tag, false);
             return;
         }
         if (!"reply".equals(what)) Notices.clear(context, tag);
@@ -155,7 +156,10 @@ public class Press extends BroadcastReceiver {
         JSONObject now = Notices.me(context);
         if (now != null && !now.optString("key").equals(me.optString("key"))) return false;
         shut = me.optString("key");
-        Places.only(context, ""); // (signed out on another device: the names of their projects aren't shown here any more)
+        // (signed out on another device: the names of their projects, their meetings and what they're working on aren't shown here any more)
+        Places.only(context, "");
+        Meeting.set(context, null);
+        Ring.set(context, null);
         return true;
     }
 
@@ -349,8 +353,13 @@ public class Press extends BroadcastReceiver {
                 if (getRunAttemptCount() < 20) return Result.retry();
                 if (kept != null) return later(kept, id, false);
             }
-            String why = reply ? context.getString(R.string.notices_no_reply, in(body, "body")) : in(answer.words, "message");
-            if (kept != null) {
+            String why = in(answer.words, "message");
+            if (reply) {
+                // (a notice shows only the beginning of a long one: Kanbo's page shows all of it. Without room for that it's told back here)
+                why = Notices.or(why, context.getString(R.string.notices_away));
+                boolean here = Brought.refused(context, id, getInputData().getString("user"), Notices.or(title, "Kanbo"), in(body, "body"), why);
+                why = here ? context.getString(R.string.notices_no_task, why) : context.getString(R.string.notices_no_reply, in(body, "body"));
+            } else if (kept != null) {
                 Brought.answered(context, id, null, why);
                 if (!why.isEmpty()) why = context.getString(R.string.notices_no_task, why);
             }

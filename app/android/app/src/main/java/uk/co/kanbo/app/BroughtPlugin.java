@@ -61,6 +61,7 @@ public class BroughtPlugin extends Plugin {
                 said.put("words", Notices.or(Press.in(body, "text"), Press.in(body, "title")));
                 said.put("note", Press.in(body, "note"));
                 said.put("why", it.optString("why"));
+                if (it.optBoolean("reply")) said.put("reply", true).put("words", Press.in(body, "body"));
             }
             items.put(said);
         }

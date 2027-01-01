@@ -61,7 +61,7 @@ describe("the window for a new task, as it's written down", () => {
   });
   it("a key that Kanbo doesn't know any more: the projects it was good for aren't named here again", () => {
     expect(/static boolean shut\([\s\S]*?\n    \}/.exec(read(`${JAVA}Press.java`))![0]).toMatch(/return false;[\s\S]*Places\.only\(context, ""\);[\s\S]*return true;/);
-    expect(/if status == 401 \{[\s\S]*?return \.out/.exec(read(`${IOS}Shared/Device.swift`))![0]).toMatch(/return await Door\.ask[\s\S]*Places\.forget\(\)/); expect(/if status == 401 \{[\s\S]*?ended\(\.out\)/.exec(read(`${IOS}App/Notices.swift`))![0]).toContain("Places.forget()");
+    expect(/if status == 401 \{[\s\S]*?return \.out/.exec(read(`${IOS}Shared/Device.swift`))![0]).toMatch(/await Door\.ask[\s\S]*Places\.forget\(\)/); expect(/if status == 401 \{[\s\S]*?return ended\(\.out\)/.exec(read(`${IOS}App/Notices.swift`))![0]).toContain("self.signedOut()"); expect(/func signedOut\(\) \{[\s\S]*?\n    \}/.exec(read(`${IOS}App/Notices.swift`))![0]).toContain("Places.forget()");
   });
 });
 

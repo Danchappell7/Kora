@@ -63,8 +63,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   clampWindow, cleanIdentity, dedupeEvents, eventId, fetchTargets, idTokenIdentity, isUuid, mapLimit, missingSelectionColumn,
-  normaliseGoogleCalendars, normaliseMicrosoftCalendars, paintCalendars, PALETTE, parseSelected, primarySelection, sameEmail,
-  selectionFrom, shareAnswers, TimeoutError, unsavedPrimaryColours, validateSelection, withTimeout,
+  normaliseGoogleCalendars, normaliseMicrosoftCalendars, ownersMissing, paintCalendars, PALETTE, parseSelected, primarySelection, sameEmail,
+  selectionFrom, shareAnswers, TimeoutError, toldSelected, unsavedPrimaryColours, validateSelection, withOwners, withTimeout,
   type FetchTarget, type ProviderCalendar, type ProviderKey, type Said, type SelectedCalendar,
 } from "../_shared/calendars.ts";
 import { googleAttendees, microsoftAttendees, type Attendee } from "../_shared/attendees.ts";
@@ -94,7 +94,11 @@ const CALL_MS = 8_000;
 const PARALLEL = 6;
 /** calendars read per events request, across all accounts */
 const MAX_TARGETS = 60;
-/** reading one not-yet-saved account's calendars while listing accounts (adoptPrimaries) */
+/** events in one page from either service, and how many pages of one calendar are read */
+const PAGE = 250, PAGES = 4;
+/** …but in one request no more than this many pages after the first ones, and none that would begin this late: somebody's waiting for the page */
+const MORE_PAGES = 12, MORE_MS = 6_000;
+/** reading one account's calendars while listing accounts (adoptPrimaries, learnOwners) */
 const ADOPT_MS = 5_000;
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY);
@@ -218,7 +222,7 @@ async function listProviderCalendars(conn: Conn, token: string): Promise<Provide
     const u = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList");
     u.searchParams.set("maxResults", "250");
     const data = await providerGet(u, token);
-    return normaliseGoogleCalendars(data.items);
+    return normaliseGoogleCalendars(data.items, String(conn.account_email ?? ""));
   }
   const u = new URL("https://graph.microsoft.com/v1.0/me/calendars");
   u.searchParams.set("$top", "100");
@@ -247,17 +251,38 @@ function forReminder(e: Record<string, any>, read: typeof googleEvent, answer: u
   return { joinUrl: m?.joinUrl ?? null, meeting: !!m, own, ...(answer === "declined" ? { answer: "no" as const } : answer && answer !== "none" ? { answer: "yes" as const } : {}) };
 }
 
+/** One reading of every chosen calendar: when it began, and the pages it may still read after each calendar's first. */
+interface Reading { from: number; left: number }
+/** A calendar's events, in their order: its first page, and the next ones while the reading has room. Without the first there's nothing to show;
+ *  a later one that can't be had leaves what was read. `next`: the address of the page after this one. */
+async function readPages(first: URL, token: string, reading: Reading, next: (data: Record<string, unknown>) => URL | null, headers?: Record<string, string>): Promise<Record<string, unknown>[]> {
+  const pages = [await providerGet(first, token, headers)];
+  while (pages.length < PAGES) {
+    const more = next(pages[pages.length - 1]);
+    if (!more || reading.left < 1 || Date.now() - reading.from > MORE_MS) break;
+    reading.left--;
+    try { pages.push(await providerGet(more, token, headers)); }
+    catch (e) { console.warn("calendar: a calendar's next page couldn't be read", whyFailed(e)); break; }
+  }
+  return pages;
+}
+/** The next page of Microsoft's, which comes as a whole address. The account's key goes with it, so it has to be Microsoft's own. */
+function graphNext(data: Record<string, unknown>): URL | null {
+  const link = data["@odata.nextLink"];
+  try { const u = typeof link === "string" ? new URL(link) : null; return u?.origin === "https://graph.microsoft.com" ? u : null; } catch { return null; }
+}
+
 /** One calendar's events in [startISO, endISO), tagged with where they came from. */
-async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, startISO: string, endISO: string): Promise<ExtEvent[]> {
+async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, startISO: string, endISO: string, reading: Reading): Promise<ExtEvent[]> {
   const tag = { connectionId: conn.id, calendarId: cal.id, calendarName: cal.name, color: cal.color };
-  const own = cal.primary || sameEmail(cal.id, conn.account_email);
+  const own = cal.primary || cal.own === true || sameEmail(cal.id, conn.account_email);
   if (conn.provider === "google") {
     const u = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events`);
     u.searchParams.set("timeMin", startISO); u.searchParams.set("timeMax", endISO);
     u.searchParams.set("singleEvents", "true"); u.searchParams.set("orderBy", "startTime");
-    u.searchParams.set("maxResults", "250");
-    const data = await providerGet(u, token);
-    return ((data.items ?? []) as Record<string, any>[]).filter((e) => e.status !== "cancelled").map((e) => ({
+    u.searchParams.set("maxResults", String(PAGE));
+    const pages = await readPages(u, token, reading, ({ nextPageToken: page }) => { if (typeof page !== "string" || !page) return null; const n = new URL(u); n.searchParams.set("pageToken", page); return n; });
+    return pages.flatMap((data) => (data.items ?? []) as Record<string, any>[]).filter((e) => e.status !== "cancelled").map((e) => ({
       id: eventId("google", conn.id, cal.id, String(e.id)), title: e.summary || "(no title)",
       start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
       allDay: !e.start?.dateTime, provider: "google", uid: e.iCalUID ?? null, ...tag,
@@ -269,9 +294,9 @@ async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, 
     ? "https://graph.microsoft.com/v1.0/me/calendarview"
     : `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(cal.id)}/calendarView`);
   u.searchParams.set("startDateTime", startISO); u.searchParams.set("endDateTime", endISO);
-  u.searchParams.set("$top", "250"); u.searchParams.set("$orderby", "start/dateTime");
-  const data = await providerGet(u, token, { Prefer: 'outlook.timezone="UTC"' });
-  return ((data.value ?? []) as Record<string, any>[]).filter((e) => !e.isCancelled).map((e) => ({
+  u.searchParams.set("$top", String(PAGE)); u.searchParams.set("$orderby", "start/dateTime");
+  const pages = await readPages(u, token, reading, graphNext, { Prefer: 'outlook.timezone="UTC"' });
+  return pages.flatMap((data) => (data.value ?? []) as Record<string, any>[]).filter((e) => !e.isCancelled).map((e) => ({
     id: eventId("microsoft", conn.id, cal.id, String(e.id)), title: e.subject || "(no title)",
     start: e.start?.dateTime ? `${e.start.dateTime}Z`.replace("ZZ", "Z") : "",
     end: e.end?.dateTime ? `${e.end.dateTime}Z`.replace("ZZ", "Z") : "",
@@ -484,6 +509,25 @@ async function adoptPrimaries(userId: string, rows: Conn[], opts: { only?: strin
   return rows;
 }
 
+/** A choice saved before whose calendar each one is was kept (`own`) learns it, once: the account's calendars are read again. Bounded and best
+ *  effort, like adoptPrimaries; until it has worked, only the primary counts as the person's own. */
+async function learnOwners(userId: string, rows: Conn[]): Promise<void> {
+  const unknown = rows.filter((r) => PROVIDERS[r.provider] && ownersMissing(parseSelected(r.selected_calendars)));
+  await mapLimit(unknown, PARALLEL, async (conn) => {
+    try {
+      const list = await withTimeout(async () => listProviderCalendars(conn, await freshToken(conn)), ADOPT_MS);
+      // (read again just before: a choice that was made meanwhile, in another tab, stands)
+      const mine = () => admin.from("calendar_connections").select("selected_calendars, updated_at").eq("id", conn.id).eq("user_id", userId).maybeSingle();
+      const now = (await mine()).data as { selected_calendars?: unknown; updated_at?: string } | null, saved = parseSelected(now?.selected_calendars);
+      if (!now || !saved) return;
+      const known = withOwners(saved, list);
+      const { data } = await admin.from("calendar_connections").update({ selected_calendars: known })
+        .eq("id", conn.id).eq("user_id", userId).eq("updated_at", now.updated_at).select("id");
+      conn.selected_calendars = Array.isArray(data) && data.length ? known : now.selected_calendars;
+    } catch (e) { console.warn("calendar: couldn't read whose an account's calendars are yet", conn.id, whyFailed(e)); }
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const url = new URL(req.url);
@@ -585,12 +629,12 @@ Deno.serve(async (req) => {
     if (action === "list") {
       // (tokens are read only to save a not-yet-saved account's primary; they're never sent)
       const { rows, multi } = await loadConnections(user.id, "id, provider, account_email, created_at, access_token, refresh_token, expires_at");
-      if (multi) await adoptPrimaries(user.id, rows);
+      if (multi) await Promise.all([adoptPrimaries(user.id, rows), learnOwners(user.id, rows)]);   // (an account is in one of the two at most)
       return json({
         multi,
         connections: rows.map((r) => ({
           id: r.id, provider: r.provider, accountEmail: r.account_email ?? "",
-          selectedCalendars: multi ? parseSelected(r.selected_calendars) : null,
+          selectedCalendars: multi ? toldSelected(parseSelected(r.selected_calendars)) : null,
           createdAt: r.created_at,
           // (the names apps from before 0045 read)
           account_email: r.account_email ?? "", created_at: r.created_at,
@@ -614,8 +658,8 @@ Deno.serve(async (req) => {
       const chosen = new Set((selected ?? []).map((s) => s.id));
       return json({
         multi,
-        selectedCalendars: selected,
-        calendars: painted.map((c) => ({ ...c, selected: selected === null ? c.primary : chosen.has(c.id) })),
+        selectedCalendars: toldSelected(selected),
+        calendars: painted.map(({ own: _own, ...c }) => ({ ...c, selected: selected === null ? c.primary : chosen.has(c.id) })),
       });
     }
 
@@ -640,7 +684,7 @@ Deno.serve(async (req) => {
         if (missingSelectionColumn(error)) return json({ error: "Choosing calendars needs Kanbo's calendar update (database 0045).", reason: "needs_migration" }, 409);
         throw new Error(error.message);
       }
-      return json({ ok: true, selectedCalendars: selection });
+      return json({ ok: true, selectedCalendars: toldSelected(selection) });
     }
 
     if (action === "disconnect") {
@@ -678,7 +722,8 @@ Deno.serve(async (req) => {
       // one token refresh per account, shared by its calendars
       const tokens = new Map<string, Promise<string>>();
       const tokenFor = (c: Conn) => { let t = tokens.get(c.id); if (!t) { t = freshToken(c); tokens.set(c.id, t); } return t; };
-      const results = await mapLimit(jobs, PARALLEL, async ({ conn, cal }) => fetchCalendarEvents(conn, await tokenFor(conn), cal, startISO, endISO));
+      const reading: Reading = { from: Date.now(), left: MORE_PAGES };
+      const results = await mapLimit(jobs, PARALLEL, async ({ conn, cal }) => fetchCalendarEvents(conn, await tokenFor(conn), cal, startISO, endISO, reading));
       const all: ExtEvent[] = [];
       const failedAccounts = new Set<string>();
       results.forEach((r, i) => {

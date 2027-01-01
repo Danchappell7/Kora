@@ -187,7 +187,7 @@ async function clear(): Promise<Mine | null> {
   return was;
 }
 /** Signed out without the button: on another device ("Sign out of all devices", when this phone is lost), or their sign-in ran out. */
-export async function leftElsewhere(): Promise<void> { if (!isNative()) return; if (await read<Mine>(MINE)) await leavePhone(); else { forgetRing(); forgetMeetings(); await quietMeetings(); } }
+export async function leftElsewhere(): Promise<void> { if (!isNative()) return; if (await read<Mine>(MINE)) await leavePhone(); else { forgetRing(); forgetMeetings(); await quietRing(); await quietMeetings(); } }
 
 /** Signing out. While the session can still say it, and never holding anybody up: without a connection the key says it later. */
 export async function leavePhone(): Promise<void> {

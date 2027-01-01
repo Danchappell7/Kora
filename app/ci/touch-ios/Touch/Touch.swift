@@ -597,7 +597,7 @@ final class Touch: XCTestCase {
         tap("Before a meeting"); let five = app.buttons["5 minutes"].firstMatch.waitForExistence(timeout: 5) ? app.buttons["5 minutes"].firstMatch : app.descendants(matching: .any).matching(NSPredicate(format: "label == '5 minutes'")).firstMatch
         if five.exists { five.tap(); sleep(3) } else { say("NO LIST OF MINUTES  ->  \(see())") }
         let names = opener("Show names and titles"); if names.exists, "\(names.value ?? "")" == "0" { tap("=Show names and titles") }   // (switched off before, for the focus block)
-        photo("in-40-meeting-settings"); say("its row in Settings: \(says("made since you last opened Kanbo") ? "there" : "NOT THERE")")
+        photo("in-40-meeting-settings"); say("its row in Settings: \(says("moved or cancelled since then isn't known yet") ? "there" : "NOT THERE")")
         XCUIDevice.shared.press(.home)
         guard shown(words).waitForExistence(timeout: max(10, due.timeIntervalSinceNow + 45)) else { say("THE PHONE DIDN'T SAY THAT THERE'S A MEETING"); photo("in-40-meeting"); return tell("meeting", nil) }
         say("before a meeting  ->  said \(Int(Date().timeIntervalSince(due))) s after it was due: \(shown(words).label.prefix(120))\(shown("she declined").exists ? "  |  THE ONE SHE DECLINED IS THERE TOO" : "")"); photo("in-40-meeting")

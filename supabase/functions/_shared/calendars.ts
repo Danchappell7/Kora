@@ -19,6 +19,8 @@ export interface ProviderCalendar {
   primary: boolean;
   /** owner · writer · reader · freeBusyReader */
   accessRole: string;
+  /** the person's own, not a colleague's that's shown beside it (never sent to the app) */
+  own: boolean;
 }
 
 /** What `calendar_connections.selected_calendars` stores, per entry. */
@@ -27,6 +29,10 @@ export interface SelectedCalendar {
   name: string;
   color: string;
   primary: boolean;
+  /** whether it's the person's own, for any but the primary (that always is).
+   *  Missing in a choice saved before this was kept: nobody knows yet, and the
+   *  next action=list asks. Never sent to the app (toldSelected). */
+  own?: boolean;
 }
 
 /** One calendar to read events from ("primary" = the account's main one). */
@@ -100,10 +106,14 @@ export const isUuid = (s: unknown): s is string =>
   typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
 /** Google calendarList.items → calendars (primary first, then by name). */
-export function normaliseGoogleCalendars(items: unknown): ProviderCalendar[] {
-  const out: ProviderCalendar[] = [];
-  for (const raw of Array.isArray(items) ? items : []) {
-    const c = raw as Record<string, unknown>;
+export function normaliseGoogleCalendars(items: unknown, accountEmail = ""): ProviderCalendar[] {
+  const out: ProviderCalendar[] = [], all = (Array.isArray(items) ? items : []) as Record<string, unknown>[];
+  const main = all.find((c) => c?.primary === true)?.id;   // (the main calendar's id is the account's address)
+  // The "owner" role is every right on a calendar, and several people can have it. Whose it is, Google says in dataOwner, for any calendar but
+  // somebody's main one (whose id is their address). Where it doesn't say, the role has to do, for a calendar somebody made.
+  const mine = (c: Record<string, unknown>, id: string) => c.primary === true || (c.accessRole === "owner"
+    && (c.dataOwner ? sameEmail(c.dataOwner, main) || sameEmail(c.dataOwner, accountEmail) : /@group\.calendar\.google\.com$/i.test(id)));
+  for (const c of all) {
     const id = str(c?.id, MAX_ID);
     if (!id || c.deleted === true) continue;
     out.push({
@@ -112,6 +122,7 @@ export function normaliseGoogleCalendars(items: unknown): ProviderCalendar[] {
       color: safeColour(c.backgroundColor) ?? "",
       primary: c.primary === true,
       accessRole: str(c.accessRole, 40) || "reader",
+      own: mine(c, id),
     });
   }
   return order(out);
@@ -119,12 +130,13 @@ export function normaliseGoogleCalendars(items: unknown): ProviderCalendar[] {
 
 /** Microsoft Graph /me/calendars value → calendars (the default first). */
 export function normaliseMicrosoftCalendars(items: unknown, accountEmail = ""): ProviderCalendar[] {
-  const out: ProviderCalendar[] = [];
-  for (const raw of Array.isArray(items) ? items : []) {
-    const c = raw as Record<string, unknown>;
+  const out: ProviderCalendar[] = [], all = (Array.isArray(items) ? items : []) as Record<string, unknown>[];
+  const whose = (c?: Record<string, unknown>) => (c?.owner as Record<string, unknown> | undefined)?.address;
+  const main = whose(all.find((c) => c?.isDefaultCalendar === true));   // (an account can have signed in by another of its addresses)
+  for (const c of all) {
     const id = str(c?.id, MAX_ID);
     if (!id) continue;
-    const owner = (c.owner as Record<string, unknown> | undefined)?.address;
+    const owner = whose(c);
     const mine = c.isDefaultCalendar === true || !owner || sameEmail(owner, accountEmail);
     out.push({
       id,
@@ -132,6 +144,7 @@ export function normaliseMicrosoftCalendars(items: unknown, accountEmail = ""): 
       color: safeColour(c.hexColor) ?? MS_COLOURS[String(c.color ?? "")] ?? "",
       primary: c.isDefaultCalendar === true,
       accessRole: mine ? "owner" : c.canEdit === true ? "writer" : "reader",
+      own: mine || sameEmail(owner, main),
     });
   }
   return order(out);
@@ -169,7 +182,7 @@ export function parseSelected(raw: unknown): SelectedCalendar[] | null {
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const o = e as Record<string, unknown>;
-    out.push({ id, name: str(o.name, MAX_NAME) || id.slice(0, MAX_NAME), color: safeColour(o.color) ?? "", primary: o.primary === true });
+    out.push({ id, name: str(o.name, MAX_NAME) || id.slice(0, MAX_NAME), color: safeColour(o.color) ?? "", primary: o.primary === true, ...(typeof o.own === "boolean" ? { own: o.own } : {}) });
     if (out.length >= MAX_SELECTED) break;
   }
   return out;
@@ -237,7 +250,19 @@ export function validateSelection(ids: unknown, available: ProviderCalendar[]):
 /** The selection to store, in the account's own order, with Kanbo's colours. */
 export function selectionFrom(ids: string[], painted: ProviderCalendar[]): SelectedCalendar[] {
   const want = new Set(ids);
-  return painted.filter((c) => want.has(c.id)).map(({ id, name, color, primary }) => ({ id, name, color, primary }));
+  return painted.filter((c) => want.has(c.id)).map(({ id, name, color, primary, own }) => ({ id, name, color, primary, ...(primary ? {} : { own }) }));
+}
+
+/** What an app is told of a selection: all but whose each calendar is. */
+export const toldSelected = (selected: SelectedCalendar[] | null): SelectedCalendar[] | null =>
+  selected && selected.map(({ own: _own, ...s }) => s);
+
+/** A choice saved before `own` was kept, where that matters: some calendar in it isn't the primary. */
+export const ownersMissing = (selected: SelectedCalendar[] | null): boolean => (selected ?? []).some((s) => !s.primary && s.own === undefined);
+/** The same choice with whose each calendar is. One that the account doesn't list any more isn't the person's. */
+export function withOwners(selected: SelectedCalendar[], list: ProviderCalendar[]): SelectedCalendar[] {
+  const by = new Map(list.map((c) => [c.id, c.own]));
+  return selected.map((s) => (s.primary || s.own !== undefined ? s : { ...s, own: by.get(s.id) ?? false }));
 }
 
 /** What to read for one connection: its chosen calendars, or (NULL) just the primary. */
@@ -275,16 +300,16 @@ export function dedupeEvents<T extends { uid?: string | null; start: string }>(e
 /** What a copy of a meeting says about it: what they answered (`own`: in one of the person's own calendars, not a colleague's that's shown
  *  beside it), whether it's a meeting at all (focus time and out of office aren't), and the link to join. */
 export interface Said { uid?: string | null; start: string; answer?: "yes" | "no"; own?: boolean; meeting?: boolean; joinUrl?: string | null }
-/** Before dedupeEvents keeps the first copy: what the others know of the same meeting. `remind: false` is one to leave alone: they've declined
- *  it, or it's no meeting. Somebody invited at two addresses who said no at one and yes at the other is going. */
+/** Before dedupeEvents keeps the first copy: what the others know of the same meeting. `remind: false` is one to leave alone: it's in none of the
+ *  person's own calendars, or every copy there is one they've declined or no meeting at all. Somebody invited at two addresses who said no at
+ *  one is going by the other, whether they've answered there or not. */
 export function shareAnswers<T extends Said>(events: T[]): (T & { remind?: false })[] {
   const copies = new Map<string, T[]>();
   const keyOf = (e: T) => (e.uid ? `${e.uid}|${new Date(e.start).getTime() || e.start}` : null);
   for (const e of events) { const k = keyOf(e); if (k) copies.set(k, [...(copies.get(k) ?? []), e]); }
   return events.map((e) => {
-    const all = copies.get(keyOf(e) ?? "") ?? [e], answered = all.filter((c) => c.answer), own = answered.filter((c) => c.own);
-    const no = answered.length > 0 && (own.length ? own : answered).every((c) => c.answer === "no");
-    return { ...e, joinUrl: all.find((c) => c.joinUrl)?.joinUrl ?? null, ...(no || e.meeting === false ? { remind: false as const } : {}) };
+    const all = copies.get(keyOf(e) ?? "") ?? [e], no = all.filter((c) => c.own).every((c) => c.answer === "no" || c.meeting === false);
+    return { ...e, joinUrl: all.find((c) => c.joinUrl)?.joinUrl ?? null, ...(no ? { remind: false as const } : {}) };
   });
 }
 

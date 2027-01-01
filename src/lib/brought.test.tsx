@@ -41,7 +41,7 @@ import { ToastProvider } from "../components/Toast";
 import { __resetBroughtForTests, aboutKept, called, forgetBrought, keptTasks, lookForBrought, onBrought, sendBrought, sendBroughtNow, waitingFiles, waitsHere } from "./brought";
 import { __resetNativeForTests, onArrive } from "./native";
 
-interface Kept { id: string; user: string; title: string; task?: string; no?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[]; words?: string; note?: string; why?: string }
+interface Kept { id: string; user: string; title: string; task?: string; no?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[]; words?: string; note?: string; why?: string; reply?: boolean }
 /** The phone, as Brought.swift and Brought.java keep them. */
 let phone: Kept[], bytes: Record<string, string>, asked: string[], heard: Map<string, () => void>, share: () => unknown;
 const w = window as { Capacitor?: unknown };
@@ -226,17 +226,25 @@ describe("when they can't go on their task", () => {
       expect(screen.queryByRole("button", { name: /somewhere else/ })).toBeNull(); fireEvent.click(screen.getByRole("button", { name: "Copy" })); await settle(); expect(text).toHaveBeenCalledWith(`${"x".repeat(900)}\n\nDoor code 4411`); expect(ask).toHaveTextContent("Copied. Once it’s where you want it, you can delete it here."); expect(phone).toHaveLength(1);
       text.mockRejectedValueOnce(new Error("no")); fireEvent.click(screen.getByRole("button", { name: "Copy" })); await settle(); expect(screen.getByRole("alert")).toHaveTextContent("Press and hold the words");
       fireEvent.keyDown(ask, { key: "Escape" }); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); expect(phone).toHaveLength(1); cleanup(); __resetBroughtForTests(); await open();   // (asked again as Kanbo starts)
-      fireEvent.click(screen.getByRole("button", { name: "Delete it" })); await waitFor(() => expect(phone).toEqual([])); expect(keptTasks()).toEqual({ wait: 0, refused: 0 });
+      fireEvent.click(screen.getByRole("button", { name: "Delete it" })); await waitFor(() => expect(phone).toEqual([])); expect(keptTasks()).toEqual({ wait: 0, refused: 0, replies: 0 });
     } finally { if (real) Object.defineProperty(navigator, "clipboard", real); else delete (navigator as { clipboard?: unknown }).clipboard; }
+  });
+  it("…nor a reply to a notice: called a reply, with what it answered, the reason and the words", async () => {
+    put([], { task: undefined, no: true, reply: true, title: "Tom commented", words: "The large one", why: "That's too long for a comment: Kanbo takes 10,000 characters." }); await open();
+    expect(screen.getByRole("dialog", { name: "Your reply wasn’t sent" })).toHaveTextContent("It was your answer to “Tom commented”. That's too long for a comment: Kanbo takes 10,000 characters. What you wrote is still on this phone."); expect(screen.getByRole("group", { name: "What you wrote" })).toHaveTextContent("The large one");
+    expect(keptTasks()).toEqual({ wait: 0, refused: 0, replies: 1 }); expect(await waitsHere("ada")).toBe(true);
+    expect(aboutKept({ wait: 0, refused: 0, replies: 1 })).toBe("A reply you wrote couldn’t be sent. It stays on this phone, and you’re asked about it when you sign in here again.");
+    expect(aboutKept({ wait: 0, refused: 1, replies: 2 })).toMatch(/^Kanbo couldn’t add 1 task you wrote\. .* 2 replies you wrote couldn’t be sent\. They stay on this phone/);
+    fireEvent.click(screen.getByRole("button", { name: "Delete it" })); await waitFor(() => expect(phone).toEqual([]));
   });
   it("with a picture and words: both are there, and Delete says that it's all of it", async () => {
     put(["Picture 1.jpg"], { task: undefined, no: true, words: "call the printer tomorrow", note: "Door code 4411" }); await open();
     expect(screen.getByRole("group", { name: "What you wrote" })).toHaveTextContent("call the printer tomorrow Door code 4411"); for (const name of ["Copy the words", "Keep it somewhere else", "Delete all of it"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
   it("tasks that wait are counted, with pictures or without, also as they get there; nothing about them is asked while Kanbo is open", async () => {
-    const told = vi.fn(), off = onBrought(told); const one = put([], { task: undefined }); await lookForBrought("ada"); expect(told).toHaveBeenCalledTimes(1); expect(keptTasks()).toEqual({ wait: 1, refused: 0 }); off();
-    const two = put(["Picture 1.jpg"], { task: undefined }); await open(); expect(keptTasks()).toEqual({ wait: 2, refused: 0 }); expect(screen.queryByRole("dialog")).toBeNull(); expect(await waitsHere("ada")).toBe(true); expect(await waitsHere("leo")).toBe(false);
-    expect(aboutKept({ wait: 2, refused: 0 })).toBe("2 tasks you added here haven’t reached Kanbo yet. If you sign out, they stay on this phone, and they’re added when you sign in here again.");
+    const told = vi.fn(), off = onBrought(told); const one = put([], { task: undefined }); await lookForBrought("ada"); expect(told).toHaveBeenCalledTimes(1); expect(keptTasks()).toEqual({ wait: 1, refused: 0, replies: 0 }); off();
+    const two = put(["Picture 1.jpg"], { task: undefined }); await open(); expect(keptTasks()).toEqual({ wait: 2, refused: 0, replies: 0 }); expect(screen.queryByRole("dialog")).toBeNull(); expect(await waitsHere("ada")).toBe(true); expect(await waitsHere("leo")).toBe(false);
+    expect(aboutKept({ wait: 2, refused: 0, replies: 0 })).toBe("2 tasks you added here haven’t reached Kanbo yet. If you sign out, they stay on this phone, and they’re added when you sign in here again.");
     // (signing out now: each that gets there is waited for a moment)
     await comes(); const over = sendBroughtNow(); await settle(); phone = phone.filter((i) => i !== one); heard.get("Brought.ready")!(); await settle(); expect(keptTasks().wait).toBe(1); two.task = "t1"; heard.get("Brought.ready")!(); await act(async () => { await over; }); expect(keptTasks().wait).toBe(0); expect(h.rows).toHaveLength(1); expect(phone).toEqual([]);
   });

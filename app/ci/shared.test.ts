@@ -26,20 +26,20 @@ const into = (words: string, name: string) => { try { return String(JSON.parse(w
 const isNo = run(press, "static boolean isNo(", ["answer"], { NO_FOR_GOOD: { contains: (n: number) => FOR_GOOD.includes(n) }, into });
 
 /** One turn of Press.Send: what the phone does next, and what has become of the task that's kept here. */
-function send(status: number, o: { path?: string; words?: string; tries?: number; files?: number; me?: any; newer?: any; shut?: string; was?: any } = {}) {
+function send(status: number, o: { path?: string; words?: string; tries?: number; files?: number; me?: any; newer?: any; shut?: string; was?: any; full?: boolean } = {}) {
   const path = o.path ?? "/task", did: string[] = [], data: Record<string, string> = { path, body: '{"body":"The large one"}', tag: "t", id: "w1", title: "Call the printer", user: "ada" };
   let me = o.me === undefined ? ada : o.me; const shut = { key: o.shut ?? "" };
   const body = inside(press.slice(press.indexOf("class Send ")), "public Result doWork()");
   const later = inside(press.slice(press.indexOf("class Send ")), "private Result later(");
   const phone = {
-    getApplicationContext: () => ({ getString: (a: string, b = "") => a + b }), getInputData: () => ({ getString: (k: string) => data[k] ?? null }), getRunAttemptCount: () => o.tries ?? 0, into, R: { string: { notices_no_reply: "not sent: ", notices_no: "no", notices_no_task: "kept: ", notices_reply_out: "sign in" } },
+    getApplicationContext: () => ({ getString: (a: string, b = "") => a + b }), getInputData: () => ({ getString: (k: string) => data[k] ?? null }), getRunAttemptCount: () => o.tries ?? 0, into, R: { string: { notices_no_reply: "not sent: ", notices_no: "no", notices_no_task: "kept: ", notices_reply_out: "sign in", notices_away: "nobody there" } },
     Notices: { me: () => json(me), or, clear: () => did.push("cleared"), say: (_c: any, _t: string, why: string) => did.push(`told: ${why}`) }, TodayWidget: { refresh: () => {} }, Result: { success: () => "over", retry: () => "again" },
-    Brought: { read: () => json({ body: "{}", title: "Call the printer", files: o.files ?? 1, ...o.was }), count: (k: any) => k.files, hand: (_c: any, _i: string, on: boolean) => did.push(on ? "handed" : "waits for Kanbo"), answered: (_c: any, _i: string, task: string | null, why: string | null) => did.push(task === null ? `NO, as "${why}"` : `on ${task}`) },
+    Brought: { read: () => json({ body: "{}", title: "Call the printer", files: o.files ?? 1, ...o.was }), count: (k: any) => k.files, hand: (_c: any, _i: string, on: boolean) => did.push(on ? "handed" : "waits for Kanbo"), refused: (_c: any, id: string, user: string, title: string, words: string, why: string) => { did.push(o.full ? "no room" : `${id} of ${user}'s kept, to ${title}: ${words}: ${why}`); return !o.full; }, answered: (_c: any, _i: string, task: string | null, why: string | null) => did.push(task === null ? `NO, as "${why}"` : `on ${task}`) },
     Places: { heard: (_c: any, user: string, title: string, answer: string) => { const words = into(answer, "instead"); if (words) did.push(`${user} is told of ${title}: ${words}`); } },
     isNo, ask: () => { did.push("asked"); if (o.newer) me = o.newer; return { status, words: o.words ?? (status >= 400 ? '{"error":"refused","message":"words"}' : '{"id":"task-1","message":"words"}') }; },
   } as Record<string, any>;
   phone.open = run(press, "static boolean open(", ["context", "user"], { Notices: phone.Notices, shut: shut.key });
-  phone.shut = (c: any, was: any) => run(press.replace("shut = me.optString", "shut.key = me.optString"), "static boolean shut(", ["context", "me"], { Notices: phone.Notices, shut, Places: { only: (_c: any, user: string) => did.push(user ? `names but ${user}'s gone` : "names gone") } })(c, was);
+  phone.shut = (c: any, was: any) => run(press.replace("shut = me.optString", "shut.key = me.optString"), "static boolean shut(", ["context", "me"], { Notices: phone.Notices, shut, Places: { only: (_c: any, user: string) => did.push(user ? `names but ${user}'s gone` : "names gone") }, Meeting: { set: (_c: any, steps: unknown) => steps === null && did.push("meetings gone") }, Ring: { set: (_c: any, steps: unknown) => steps === null && did.push("focus gone") } })(c, was);
   phone.later = run(`x {${later}}`, "x ", ["kept", "id", "reply"], phone);
   return [run(`x {${body}}`, "x ", [], phone)(), ...did].join(", ");
 }
@@ -66,7 +66,7 @@ describe("what Kanbo answers a phone", () => {
     expect(inside(swift("Shared/Device"), "static func isNo(")).toMatch(/^guard let error = said\["error"\] as\? String, !error\.isEmpty else \{ return false \}/);
   });
   it("Android: a key that Kanbo doesn't know leaves a task as it is, and isn't tried twice", () => {
-    expect(send(401)).toBe("over, asked, names gone, waits for Kanbo"); expect(send(401, { files: 0 })).toBe("over, asked, names gone, waits for Kanbo");
+    expect(send(401)).toBe("over, asked, names gone, meetings gone, focus gone, waits for Kanbo"); expect(send(401, { files: 0 })).toBe("over, asked, names gone, meetings gone, focus gone, waits for Kanbo");
     expect(send(401, { newer: { ...ada, key: "two" } })).toBe("again, asked");
     expect(send(200, { shut: "one" })).toBe("over, waits for Kanbo"); expect(send(200, { me: null })).toBe("over, waits for Kanbo"); expect(send(200, { me: { ...ada, user: "leo" } })).toBe("over, waits for Kanbo");
     const asks = (shut: string, it: any, me: any = ada) => { let n = 0; run(java("Brought"), "static synchronized void adopt(", ["context", "it"], { System: { currentTimeMillis: Date.now }, Press: { open: run(press, "static boolean open(", ["context", "user"], { Notices: { me: () => json(me) }, shut }), sendTask: () => n++ } })(null, json({ user: "ada", made: 1, ...it })); return n; };
@@ -78,8 +78,20 @@ describe("what Kanbo answers a phone", () => {
   });
   it("Android: a reply waits for whoever wrote it, and is told back word for word when it can't be sent", () => {
     const path = "/task/1/reply";
-    expect(send(401, { path })).toBe("again, asked, names gone, told: sign in"); expect(send(200, { path, me: null })).toBe("again"); expect(send(404, { path })).toBe("over, asked, told: not sent: The large one"); expect(send(200, { path })).toBe("over, asked, cleared");
+    expect(send(401, { path })).toBe("again, asked, names gone, meetings gone, focus gone, told: sign in"); expect(send(200, { path, me: null })).toBe("again");
+    // (Kanbo won't have it: too long, or there's nothing to answer any more. The phone keeps the words, a notice would show only the beginning)
+    for (const s of FOR_GOOD) expect(send(s, { path })).toBe("over, asked, w1 of ada's kept, to Call the printer: The large one: words, told: kept: words"); expect(send(0, { path, words: "", tries: 20 })).toBe("over, asked, w1 of ada's kept, to Call the printer: The large one: nobody there, told: kept: nobody there");
+    expect(send(413, { path, full: true })).toBe("over, asked, no room, told: not sent: The large one");
+    expect(send(200, { path })).toBe("over, asked, cleared");
     expect(press).toMatch(/addTag\(path\.endsWith\("\/reply"\) \? REPLY : ALL\)/); expect(inside(press, "static void forget(")).not.toContain("REPLY");
+  });
+  it("Android: a reply that's longer than the phone can hand over is kept as well, with the reason; the page is told that it's a reply", () => {
+    const take = inside(press, "private static void take("); expect(take).toMatch(/if \("reply"\.equals\(what\) && Brought\.refused\(context, UUID\.randomUUID\(\)\.toString\(\), said\.getString\("user"\), title, body\.optString\("body"\), context\.getString\(R\.string\.notices_long\)\)\) why = context\.getString\(R\.string\.notices_no_task, context\.getString\(R\.string\.notices_long\)\);/);
+    const kept: any[] = [], jo = () => { const o: any = {}, it = { raw: o, put: (k: string, v: any) => { o[k] = v; return it; }, toString: () => JSON.stringify(o) }; return it; }; let there = true, room = true, told = 0;
+    const refused = run(java("Brought").replace(/BroughtPlugin open/g, "let open").replace(/synchronized \(Brought\.class\) \{/g, "{"), "static boolean refused(", ["context", "id", "user", "title", "words", "why"], { JSONObject: function () { return jo(); }, JSONArray: function () { return []; }, System: { currentTimeMillis: () => 5000 }, begin: () => there, keep: (_c: any, it: any) => { if (room) kept.push(it.raw); return room; }, drop: () => kept.push("dropped"), page: { get: () => ({ ready: () => told++ }) } });
+    expect(refused(null, "w1", "ada", "Tom commented", "The large one", "Too long.")).toBe(true); expect([...kept, told]).toEqual([{ id: "w1", user: "ada", title: "Tom commented", body: '{"body":"The large one"}', made: 5000, files: [], sent: 0, no: true, why: "Too long.", reply: true }, 1]);
+    room = false; expect(refused(null, "w1", "ada", "T", "w", "y")).toBe(false); expect(kept.slice(1)).toEqual(["dropped"]); there = false; expect(refused(null, "w1", "ada", "T", "w", "y")).toBe(false); expect(told).toBe(1);
+    expect(inside(java("BroughtPlugin"), "public void list(")).toMatch(/if \(it\.optBoolean\("reply"\)\) said\.put\("reply", true\)\.put\("words", Press\.in\(body, "body"\)\);/);
   });
   it("Android: the window keeps the words before it asks, and only a no takes them out again", () => {
     const add = inside(java("Capture"), "private void add(JSONObject me)");
@@ -119,6 +131,10 @@ describe("what Kanbo answers a phone", () => {
   it("once Add has been pressed, the window that's closed takes nothing back, on both", () => {
     const share = swift("Share/Share"), no = share.slice(share.indexOf("case .no(let no):")); expect(share).toContain("{ gone.yes = busy; leave(busy) }"); expect(no.indexOf("if gone.yes { return }")).toBeGreaterThan(0); expect(no.indexOf("if gone.yes { return }")).toBeLessThan(no.indexOf("Left.drop("));
     expect(inside(java("Capture"), "protected void onDestroy()")).toContain("if (isFinishing() && !kept) Brought.drop(this, id);");
+  });
+  it("iPhone: a reply that Kanbo won't have is kept as well, and the page is told that it's a reply", () => {
+    expect(inside(swift("App/Notices"), "private func send(_ wish")).toMatch(/if wish\.path == "\/task" \|\| wish\.path\.hasSuffix\("\/reply"\) \{\s*let why = [^\n]*\s*guard Me\.kept/);
+    const list = inside(swift("App/BroughtPlugin"), "@objc func list("); expect(list).toContain('said["reply"] = it.wish.path.hasSuffix("/reply")'); expect(list).toContain('it.wish.body["text"] ?? it.wish.body["title"] ?? it.wish.body["body"]');
   });
   it("iPhone: the same", () => {
     const notices = swift("App/Notices"), sent = inside(notices, "private func send(_ wish"), order = ["status == 0 { return ended(.nobody)", "return ended(.out)", "Brought.answered(wish.id, task)", "guard Door.isNo(status, said) else { return ended(.later) }", "Brought.refused(wish, why)"].map((s) => sent.indexOf(s));
