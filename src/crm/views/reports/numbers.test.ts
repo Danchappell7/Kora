@@ -1,6 +1,8 @@
 /* The figures on real-looking data, against counts made here the long way: plain loops over the records and their
    history, sharing nothing with the report engine. */
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+// (late enough in a year for the year and its quarter to have something in them)
+vi.hoisted(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T10:00:00Z") }); });
 import type { Change, CrmEntry, CrmRecord, FilterGroup, Id, Row } from "../../../../supabase/functions/_shared/crm/types";
 import type { EvalCtx } from "../../../../supabase/functions/_shared/crm/evalTypes";
 import { activityAsks } from "../../../../supabase/functions/_shared/crm/report";
