@@ -85,7 +85,7 @@ afterEach(() => { cleanup(); clock.mockRestore(); delete w.Capacitor; window.his
 
 describe("pictures shared into Kanbo", () => {
   it("as Kanbo opens: one after the other onto their task, each off the phone only when the server has it, and one line that opens the task", async () => {
-    put(["Picture 1.jpg", "Picture 2.jpg"]); await open();
+    put(["Picture 1.jpg", "Picture 2.jpg"]); await open(); await waitFor(() => expect(h.steps).toHaveLength(4), { timeout: 4000 }); await settle();
     expect(h.steps).toEqual(["on t1: Picture 1.jpg", "off the phone: Picture 1.jpg", "on t1: Picture 2.jpg", "off the phone: Picture 2.jpg"]);
     expect(h.rows[0]).toEqual({ id: "f1", task_id: "t1", user_id: "ada", name: "Picture 1.jpg", size: 23, mime: "image/jpeg", path: "ada/t1/f1_Picture_1.jpg" });
     expect(h.stored.get("ada/t1/f1_Picture_1.jpg")).toBe("what's in Picture 1.jpg");
