@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { OnThisPhone } from "./OnThisPhone";
 import { vibrates } from "../../lib/native";
+import * as notices from "../../lib/phoneNotices";
 
 const w = window as { Capacitor?: unknown };
 /** A phone, and what its own part of the app answers. */
@@ -20,6 +21,17 @@ describe("Settings › Shortcuts on a phone", () => {
     expect(toggle()).toBeChecked(); fireEvent.click(toggle()); expect([vibrates(), felt.mock.calls.length]).toEqual([false, 0]);
     first.unmount(); render(<OnThisPhone />); await settle(); expect(toggle()).not.toBeChecked();
     fireEvent.click(toggle()); expect([vibrates(), felt.mock.calls.length]).toEqual([true, 1]); delete (navigator as { vibrate?: unknown }).vibrate;
+  });
+  it("before Kanbo's server knows this phone, only what works: the others would say 'sign in'. They come by themselves", async () => {
+    const known = vi.spyOn(notices, "isKnown").mockResolvedValue(false);
+    for (const kind of ["ios", "android"] as const) {
+      known.mockResolvedValue(false); on(kind, { offers: { widget: true, tile: true } }); const page = render(<OnThisPhone />); await settle();
+      expect(screen.getByText(/New task, Search and Inbox/)).toBeInTheDocument(); expect(screen.getByRole("switch", { name: /Vibrate/ })).toBeInTheDocument();
+      expect(page.container).not.toHaveTextContent(/Siri|Control Center|Quick settings|Press Share|Your day at a glance|Home Screen/); expect(screen.queryByRole("button")).toBeNull();
+      known.mockResolvedValue(true); act(() => { window.dispatchEvent(new Event(notices.PHONE_KEPT)); }); await settle();
+      expect(screen.getByText(/Press Share in another app/)).toBeInTheDocument(); expect(screen.getByText("Your day at a glance")).toBeInTheDocument(); page.unmount();
+    }
+    known.mockRestore();
   });
   it("an iPhone: says where everything is, and offers no buttons (no app may)", async () => {
     const asked = on("ios"); render(<OnThisPhone />); await settle();

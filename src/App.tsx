@@ -21,6 +21,7 @@ import { useBackCloses } from "./lib/backCloses";
 import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
 import { isNative, keysForField, leaveFor } from "./lib/native";
 import { putOnHomeScreen, useHomeScreen, type OfferId } from "./lib/phoneOffers";
+import { useKnown } from "./hooks/useKnown";
 import { sinceLine, useSnoozed } from "./lib/sinceAway";
 import { backDown, useLastHere } from "./lib/whileAway";
 import { onIcon } from "./lib/phoneNotices";
@@ -4338,7 +4339,7 @@ export default function App() {
   }, [sampleBusy, sampleHost, adoptOnboarding, toastSuccess, toastError]);
 
   /* ---- the phone app: what it offers by itself on Today (components/phone), and what came while they were away ---- */
-  const home = useHomeScreen(), homeRef = useRef(home); homeRef.current = home;
+  const known = useKnown(), homeScreen = useHomeScreen(), home = known ? homeScreen : null, homeRef = useRef(home); homeRef.current = home;
   const [widgetSteps, setWidgetSteps] = useState(false);
   const phoneAnswered = useCallback((id: OfferId) => changeOnboarding({ ...onboardingRef.current, phone: { ...onboardingRef.current.phone, [id]: new Date().toISOString() } }), [changeOnboarding]);
   const lastHere = useLastHere(), snoozed = useSnoozed(currentUserId, tasks !== null && route.view === "plan" ? lastHere : null);

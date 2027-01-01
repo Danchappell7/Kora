@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn(), invoke = vi.fn();
 vi.mock("./supabase", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), functions: { invoke: (...a: unknown[]) => invoke(...a) } }, isSupabaseConfigured: true }));
 import { offered, offersOf } from "./phoneOffers";
-import { __resetPhoneForTests, beenInHere, chooseRing, isLeaving, keepPhone, leavePhone, leftElsewhere, onIcon, PHONE_KEPT, phoneHere, phonePush, phoneState, RING, RING_SEEN, ringChosen, setPhone } from "./phoneNotices";
+import { __resetPhoneForTests, beenInHere, chooseRing, isKnown, isLeaving, keepPhone, leavePhone, leftElsewhere, onIcon, PHONE_KEPT, phoneHere, phonePush, phoneState, RING, RING_SEEN, ringChosen, setPhone } from "./phoneNotices";
 
 const ADA = "0a0a0a0a-0000-4000-8000-000000000001", ROW = "0a0a0a0a-0000-4000-8000-0000000000d1", ROW2 = "0a0a0a0a-0000-4000-8000-0000000000d2";
 type Call = [plugin: string, method: string, o: Record<string, unknown>];
@@ -89,6 +89,11 @@ describe("this phone, at Kanbo's server", () => {
     kept = {}; rpc.mockReset().mockImplementation(async (fn: string) => ({ data: fn === "save_app_device" ? ROW : "kanbo_dk_5", error: null })); keepPhone(ADA); await done(); expect(mine()).not.toBeNull();
     rpc.mockResolvedValue({ data: null, error: { message: "Failed to fetch" } }); keepPhone(ADA); await done(); expect(mine()).not.toBeNull(); expect(left()).toBe(1);
     rpc.mockReset().mockResolvedValue({ data: null, error: null }); keepPhone(ADA); await done(); expect(mine()).toBeNull(); expect(left()).toBe(2);
+  });
+  it("the widget, Share and Siri are offered once this phone has its key, and not while Kanbo's server doesn't know phones (before 0065)", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } }); keepPhone(ADA); await done(); expect(await isKnown()).toBe(false);
+    rpc.mockReset().mockImplementation(async (fn: string) => ({ data: fn === "save_app_device" ? ROW : "kanbo_dk_5", error: null })); let told = false; window.addEventListener(PHONE_KEPT, () => { told = true; }, { once: true });
+    keepPhone(ADA); await done(); expect([told, await isKnown()]).toEqual([true, true]); await leavePhone(); expect(await isKnown()).toBe(false);
   });
   it("somebody has been in on this phone: known from then on, signed out or not. Their yes to notices is asked for again, a no isn't", async () => {
     localStorage.clear(); keepPhone(null); expect(beenInHere()).toBe(false); keepPhone(ADA); await done(); expect(beenInHere()).toBe(true);

@@ -43,6 +43,9 @@ let owner: string | null = null, leaving = false, told = 0, line: Promise<unknow
 const inLine = <T>(go: () => Promise<T>): Promise<T> => { const next = line.then(go, go); line = next.catch(() => {}); return next; };
 
 async function mine(uid: string): Promise<Mine | null> { const m = await read<Mine>(MINE); return m?.user === uid && m.key && m.id ? m : null; }
+/** This phone has its key: its widget, Share and Siri can ask Kanbo for whoever is in. Before that (no connection at the first sign-in, or a Kanbo whose
+ *  server doesn't know phones yet) each of them could only say "sign in". In the demo there's nobody to ask, and everything to see. */
+export async function isKnown(): Promise<boolean> { const m = supabase ? await read<Mine>(MINE) : null; return !supabase || !!(m?.key && m.id); }
 async function allowed(): Promise<PhoneState["allowed"]> { const a = await ask<{ state?: string }>("Kanbo", "notices"); return a?.state === "on" || a?.state === "ask" ? a.state : "off"; }
 async function install(): Promise<string> {
   const had = await safe.getItem(INSTALL);

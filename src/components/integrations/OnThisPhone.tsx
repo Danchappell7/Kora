@@ -4,10 +4,11 @@
 import { useEffect, useState } from "react";
 import { Button, Icon, Pill, Toggle } from "../primitives";
 import { inHand, isIPad, phone, platform, setVibrates, vibrates } from "../../lib/native";
+import { useKnown } from "../../hooks/useKnown";
 import { SetGroup, SetIntro, SetRow } from "./settingsBits";
 
 export function OnThisPhone() {
-  const iphone = platform() === "ios";
+  const iphone = platform() === "ios", known = useKnown();
   const [can, setCan] = useState<{ widget?: unknown; tile?: unknown }>({});
   const [tile, setTile] = useState(false);
   const [feel, setFeel] = useState(vibrates);
@@ -26,7 +27,8 @@ export function OnThisPhone() {
     <>
       <SetIntro>Quicker ways to Kanbo, without opening it first.</SetIntro>
       <SetGroup title="Add a task from anywhere">
-        {iphone ? (
+        {/* (Kanbo's icon only opens it. The others ask the server, with this phone's key) */}
+        {!known ? null : iphone ? (
           <>
             <SetRow icon={icon("message")} label="Siri" desc={`Say “Add a task in Kanbo”, on a locked ${inHand()} too. Or ask “What’s on today in Kanbo?”`} />
             <SetRow icon={icon("sliders")} label={`Control Center, Lock Screen${isIPad() ? "" : ", Action button"}`} desc="Where you choose their controls, look for Kanbo and pick “Add a Task”." />
@@ -38,17 +40,17 @@ export function OnThisPhone() {
             </SetRow>
           </>
         )}
-        {share}
+        {known && share}
         {held}
       </SetGroup>
-      <SetGroup title="Your day at a glance">
+      {known && <SetGroup title="Your day at a glance">
         <SetRow icon={icon("sun")} label="Today on your Home Screen"
           desc={iphone ? "Touch and hold the Home Screen, press Edit, then Add Widget, and look for Kanbo. You tick tasks off right there."
             : can.widget ? "What’s due today. You tick tasks off right there." : "Touch and hold the Home Screen, press Widgets and look for Kanbo. You tick tasks off right there."}>
           {!iphone && can.widget ? add("Today to your Home Screen", () => { phone("Kanbo", "widget").catch(() => {}); }) : null}
         </SetRow>
         {iphone && <SetRow icon={icon("phone")} label="Today on your Lock Screen" desc="Touch and hold the Lock Screen, press Customise, then the space above or below the time, and look for Kanbo." />}
-      </SetGroup>
+      </SetGroup>}
       <SetGroup title="Under your finger">
         <Toggle checked={feel} label="Vibrate" description="A light tap when you tick something off or pick something up." onChange={(on) => { setVibrates(on); setFeel(on); if (on) navigator.vibrate?.(8); }} />
       </SetGroup>
