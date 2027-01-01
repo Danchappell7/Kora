@@ -18,6 +18,7 @@ import { useState, useEffect, useRef, useMemo, useId, useCallback } from "react"
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { Icon, Collapse, Button, DateChip, PriorityGlyph, ProjectDot, Sheet, Kbd } from "./primitives";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { PHONE } from "../lib/breakpoints";
 import { TagPicker } from "./TagPicker";
 import { TokenField, TokenChips, PersonMark, CAPTURE_CSS } from "./QuickCapture";
 import { PRIORITY_META, energyOf, nextDueDate, seriesAnchorDay, todayISO, KANBO_TODAY } from "../data/data";
@@ -156,7 +157,7 @@ export function NewTaskModal({ open, onClose, onCreate, onCreateTag, onDeleteTag
   // a restored draft whose project isn't in this workspace: its name, so we can
   // ask for a project rather than silently re-filing it (null = nothing to ask)
   const [missingProject, setMissingProject] = useState<string | null>(null);
-  const isMobile = useMediaQuery("(max-width: 859px)");
+  const isMobile = useMediaQuery(PHONE);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const idOf = (k: string) => `knt${uid}-${k}`;
 
@@ -713,7 +714,7 @@ const NEW_TASK_CSS = `
 
 .knt-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; min-width: 0; }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .knt-tplbtn { height: 40px; }
   .knt-props { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
   .knt-prop { grid-template-columns: 96px minmax(0, 1fr); }

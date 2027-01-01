@@ -137,7 +137,7 @@
 .ktem-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 
 /* ---- phones ---- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ktem-card, .ktem-compose { padding: 12px; }
   .ktem-chip-input { font-size: 16px; height: 32px; }
   .ktem-subject { height: 44px; font-size: 16px; }

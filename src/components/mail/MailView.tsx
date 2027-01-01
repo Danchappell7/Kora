@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Button, Icon } from "../primitives";
 import { useToast } from "../Toast";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { ONE_PANE, PHONE } from "../../lib/breakpoints";
 import { gmailLink, mailApi, MailError, type MailAccount, type MailAttachment, type MailDraft, type MailMessage, type MailOp, type MailPage, type MailThreadRow } from "../../lib/mail/mailApi";
 import {
   dayGroup, emailSrcDoc, foldsQuotes, formatSize, fullName, hasRemoteContent, initial, listTime, loadSplits, otherPerson, replyTargets, saveSplits, shortName, type MailSplit,
@@ -95,7 +96,9 @@ const typing = (t: EventTarget | null) => {
 
 export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMakeTask, onAddToCrm, dark = false }: MailViewProps) {
   const toast = useToast();
-  const narrow = useMediaQuery("(max-width: 859px)");
+  const narrow = useMediaQuery(PHONE);
+  /** no room beside the sidebar for three panes: your views and the list, then the email over both, as on a phone */
+  const one = useMediaQuery(ONE_PANE) || narrow;
   const [accounts, setAccounts] = useState<MailAccount[] | null>(null);
   const [accountsError, setAccountsError] = useState<MailError | null>(null);
   const [accountId, setAccountId] = useState<string>(() => { try { return localStorage.getItem(ACCOUNT_KEY) || ""; } catch { return ""; } });
@@ -234,7 +237,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
     if (!stays && openId === id) {
       // on to the next thread, like a mail app
       const next = threads[idx + 1] ?? threads[idx - 1];
-      if (next && !narrow) open(next.id); else { setOpenId(null); setMessages(null); }
+      if (next && !one) open(next.id); else { setOpenId(null); setMessages(null); }
     }
     if (op === "unread" && openId === id) { setOpenId(null); setMessages(null); }
     mailApi.modify(account.id, [id], op).then(() => {
@@ -245,7 +248,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
       if (t && req === listReq.current) setRow(id, t); // back in its place as it was, and under the keys unless they've moved on
       toast.error(e instanceof Error ? e.message : "Couldn't change that email.");
     });
-  }, [account?.id, threads, openId, cursor, view, narrow, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [account?.id, threads, openId, cursor, view, one, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- writing ---------- */
   const startReply = useCallback((all: boolean) => {
@@ -351,14 +354,14 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
   }
 
   const openRow = threads?.find((t) => t.id === openId) ?? null;
-  const showList = !narrow || !openId;
-  const showPane = !narrow || !!openId;
+  const showList = !one || !openId;
+  const showPane = !one || !!openId;
   const hasCalendar = calendarEmails.some((e) => e.toLowerCase() === me.toLowerCase());
 
   return (
-    <div className="kmail">
+    <div className="kmail" data-reading={(one && !!openId) || undefined}>
       {/* ---------- views ---------- */}
-      {(!narrow || (!openId)) && (
+      {showList && (
         <nav className="kmail-rail" aria-label="Mail views">
           <label className="kmail-acct" data-multi={accounts.length > 1 || undefined} title={me}>
             <span className="kmail-acct-av" aria-hidden="true" style={avatarStyle(me)}>{me[0]?.toUpperCase()}</span>
@@ -385,7 +388,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
               </div>
             ))}
           </div>
-          {!narrow && (newSplit ? (
+          {newSplit ? (
             <form className="kmail-split-form" onSubmit={addSplit}>
               <input autoFocus aria-label="View name" placeholder="Name, e.g. Investor updates" value={newSplit.name} onChange={(e) => setNewSplit({ ...newSplit, name: e.target.value })} />
               <input aria-label="Gmail search for this view" placeholder='Search, e.g. from:@fund.vc OR subject:"investor update"' value={newSplit.query} onChange={(e) => setNewSplit({ ...newSplit, query: e.target.value })} />
@@ -394,9 +397,9 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
                 <Button size="sm" variant="primary" type="submit" disabled={!newSplit.name.trim() || !newSplit.query.trim()}>Add view</Button>
               </div>
             </form>
-          ) : (
+          ) : !narrow && (
             <button type="button" className="kmail-addview" onClick={() => setNewSplit({ name: "", query: "" })}><Icon name="plus" size={14} />New view</button>
-          ))}
+          )}
           {!narrow && (
             <div className="kmail-rail-foot">
               {!hasCalendar && onAddCalendar && (
@@ -473,7 +476,7 @@ export function MailView({ onConnect, calendarEmails = [], onAddCalendar, onMake
           ) : (
             <>
               <header className="kmail-head">
-                {narrow && <Button size="sm" variant="ghost" icon="arrowLeft" onClick={() => { setOpenId(null); setMessages(null); }}>Back</Button>}
+                {one && <Button size="sm" variant="ghost" icon="arrowLeft" onClick={() => { setOpenId(null); setMessages(null); }}>Back</Button>}
                 <h2 className="kmail-title">{messages?.[0]?.subject || openRow?.subject || "(no subject)"}</h2>
                 <div className="kmail-acts">
                   {view === "bin" ? <Button size="sm" variant="ghost" icon="undo" onClick={() => act("untrash")}>Restore</Button>

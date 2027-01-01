@@ -601,5 +601,7 @@ const PULSE_CSS = `
   .kpulse-bar-end .kbtn { flex: 1; }
   .kpulse-bar-end > .kslk-post { flex: 1 1 auto; }
 }
-@media (max-width: 859px) { .kpulse-grid { padding: 0 16px 32px; } .kpulse[data-personal] { padding: 0 16px; } }
+/* beside the sidebar on a tablet there's room for the bar's buttons at their own width, at the end of their line */
+@media (min-width: 600px) and (max-width: 1023px) { .kpulse-bar-end.kpulse-bar-end { justify-content: flex-end; } .kpulse-bar-end.kpulse-bar-end .kbtn { flex: 0 1 auto; } }
+@media (max-width: 799px) { .kpulse-grid { padding: 0 var(--gutter, 16px) 32px; } .kpulse[data-personal] { padding: 0 var(--gutter, 16px); } }
 `;

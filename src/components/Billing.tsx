@@ -241,7 +241,7 @@ const BILLING_CSS = `
 .kbill-card-act { flex-shrink: 0; margin-left: auto; }
 .kbill-note { margin: 12px 2px 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kbill-trial { padding-left: 16px; }
   .kbill-wall { padding: 32px 16px; }
   .kbill-wall-title { font-size: 22px; line-height: 30px; }

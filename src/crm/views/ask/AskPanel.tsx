@@ -12,6 +12,7 @@ import { IconButton } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { PHONE } from "../../../lib/breakpoints";
 import { useCrm } from "../../data/store";
 import { currentRoute, go, useCrmRoute } from "../../router";
 import { useOverlays } from "../../shell/overlays";
@@ -48,7 +49,7 @@ function Panel({ context: given = null, question, chatId, onClose }: AskPanelPro
   const store = useAskStore();
   const { current: chat } = useAskList(store);
   const { id, turns, title } = useChat(chat);
-  const phone = useMediaQuery("(max-width: 860px)");
+  const phone = useMediaQuery(PHONE);
   const [list, setList] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null), root = useRef<HTMLElement | null>(null);
   const trap: MutableRefObject<HTMLElement | null> = useFocusTrap<HTMLElement>(phone, onClose, { fieldEscape: "dialog" });

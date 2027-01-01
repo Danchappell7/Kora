@@ -19,6 +19,7 @@ import { closeName, bareName } from "./duplicates";
 import { mentionAt } from "./quickAdd";
 import { useWithoutBulkGone } from "./taskBulk";
 import { readRepeatingTask, repeats, REPEATS, repeatWords } from "./taskRepeat";
+import { ONE_PANE } from "../../../lib/breakpoints";
 
 /** What a task's row can change. */
 export type TaskPatch = Partial<Pick<CrmTask, "title" | "done" | "dueDate" | "assigneeId" | "recordIds" | "recurrence">>;
@@ -79,7 +80,7 @@ export function useKeepPlace(ref: RefObject<HTMLElement>) {
 
 /* ---------------- a row ---------------- */
 // a phone has room for one record beside a task, and "+1" for the rest
-const narrow = () => (typeof window !== "undefined" ? window.matchMedia?.("(max-width: 859px)") : undefined);
+const narrow = () => (typeof window !== "undefined" ? window.matchMedia?.(ONE_PANE) : undefined);
 const isNarrow = () => narrow()?.matches ?? false;
 const onNarrow = (cb: () => void) => { const m = narrow(); m?.addEventListener?.("change", cb); return () => m?.removeEventListener?.("change", cb); };
 export function TaskRow({ task: t, onPatch, onDelete, hideRecord, compact, found, pick }: { task: CrmTask; onPatch(p: TaskPatch): void; onDelete(): void; /** the record whose page this is */ hideRecord?: Id; compact?: boolean; /** the one that was asked for */ found?: boolean; /** several can be ticked and changed together */ pick?: { on: boolean; set(on: boolean, range: boolean): void } }) {

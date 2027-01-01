@@ -12,7 +12,7 @@ import { imports } from "./importJob";
 import { useSetup } from "./useSetup";
 
 /** A desktop or a phone. (A plain function: the setup's own stand-in is a mock, and vi.restoreAllMocks() empties it.) */
-export const screenIs = (what: "wide" | "phone"): void => { window.matchMedia = ((q: string) => ({ matches: what === "phone" && /max-width: 859px|pointer: coarse/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia; };
+export const screenIs = (what: "wide" | "phone"): void => { window.matchMedia = ((q: string) => ({ matches: what === "phone" && /max-width: 799px|pointer: coarse/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia; };
 
 function Here() {
   const r = useCrmRoute(), s = useSetup();

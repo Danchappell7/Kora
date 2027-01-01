@@ -95,19 +95,33 @@ export function AssigneeButton({ id, onChange, readOnly, nameless, label = "Assi
   );
 }
 
-/** Is there room for the wide layout? Measures the element itself, so it's right beside a sidebar or a panel. */
-export function useRoom(ref: RefObject<HTMLElement>, min: number): boolean {
+/** Is there room for the wide layout? Measures the element itself, so it's right beside a sidebar or a panel.
+ *  `hold`: where the two layouts put a field in two different places, the change waits until nobody's in one (turning a tablet
+ *  round would take the half-written value with it). */
+export function useRoom(ref: RefObject<HTMLElement>, min: number, hold = false): boolean {
   const [wide, setWide] = useState(true);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const read = () => { if (el.clientWidth) setWide(el.clientWidth >= min); };
+    let first = true, later = 0;
+    const read = () => {
+      if (!el.clientWidth || (hold && !first && inField(el))) return;
+      first = false; setWide(el.clientWidth >= min);
+    };
+    // (after the field has saved, and after the next one has the cursor)
+    const left = () => { clearTimeout(later); later = window.setTimeout(read, 60); };
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref, min]);
+    if (hold) document.addEventListener("focusout", left);
+    return () => { ro.disconnect(); clearTimeout(later); document.removeEventListener("focusout", left); };
+  }, [ref, min, hold]);
   return wide;
+}
+/** the cursor is in a field of this part of the page, or in a menu or picker opened from it */
+function inField(el: HTMLElement): boolean {
+  const at = document.activeElement;
+  return !!at && (el.contains(at) ? at.matches("input, textarea, select, [contenteditable=true]") : !!at.closest("[data-kpop]"));
 }
 
 /** Calls back when it scrolls near: endless lists. A real button too, for keyboards and screen readers. */

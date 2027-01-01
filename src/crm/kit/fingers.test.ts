@@ -103,7 +103,7 @@ describe("an email without a design, in dark", () => {
 describe("where a page came from, in a narrow window", () => {
   it("is an arrow that's still named, and the buttons take a second line, so the page's own name isn't cut", () => {
     const all = rules("src/crm/kit/kit.css"), body = (when: RegExp, s: string) => all.filter((r) => when.test(r.media) && r.selectors.includes(s)).map((r) => r.body).join(";");
-    expect(body(/^@media \(max-width: 859px\)$/, ".kck-page-head")).toMatch(/flex-wrap:\s*wrap/);
+    expect(body(/^@media \(max-width: 799px\)$/, ".kck-page-head")).toMatch(/flex-wrap:\s*wrap/);
     const narrow = /^@media \(max-width: 1023px\)$/, name = body(narrow, ".kck-crumbs > a > span");
     expect(body(narrow, ".kck-crumbs > a > svg")).toMatch(/display:\s*block/);
     expect(name).toMatch(/clip-path/); expect(name).not.toMatch(/display:\s*none|visibility/);

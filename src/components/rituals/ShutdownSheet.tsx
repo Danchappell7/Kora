@@ -508,7 +508,7 @@ const SHUT_CSS = `
 
 .kshut-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; }
 .kshut-foot-start { display: inline-flex; align-items: center; margin-right: auto; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kshut-chips, .kshut-owner-only { padding-left: 0; }
   .kshut-num { font-size: 32px; line-height: 40px; }
 }

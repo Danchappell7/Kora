@@ -82,7 +82,7 @@ describe("tasks", () => {
   });
 
   it("shows one record and how many more on a phone", async () => {
-    vi.stubGlobal("matchMedia", (q: string) => ({ matches: /max-width: 859px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: /max-width: (799|1024)px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
     localStorage.setItem("kanbo-crm-tasks-page", JSON.stringify({ who: "all", by: "due" }));
     await crm.backend.saveTask({ title: "About both", recordIds: [crm.record("Castleford Homes").id, crm.record("New homes launch campaign").id] });
     put(<TasksPage route={{ page: "tasks" }} />);

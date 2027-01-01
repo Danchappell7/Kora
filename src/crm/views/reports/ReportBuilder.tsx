@@ -20,6 +20,7 @@ import {
 import { RecordsPanel } from "./RecordsPanel";
 import { parseAmount } from "./ReportCard";
 import { ReportView } from "./ReportView";
+import { PHONE_BELOW } from "../../../lib/breakpoints";
 
 type Show = "count" | "sum" | "avg" | "min" | "max" | "share" | "weighted" | "reach";
 const SHOWS: { id: Show; label: string }[] = [
@@ -107,7 +108,7 @@ export function ReportBuilder({ draft, dashboard, onSave, onClose }: { draft: Dr
 
   // the chart takes the room there is
   const [roomy, setRoomy] = useState(380);
-  useEffect(() => { const f = () => setRoomy(window.innerWidth < 860 ? 280 : Math.max(300, Math.min(600, window.innerHeight - 340))); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  useEffect(() => { const f = () => setRoomy(window.innerWidth < PHONE_BELOW ? 280 : Math.max(300, Math.min(600, window.innerHeight - 340))); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
 
   const save = async () => {
     setSaving(true); setError(null);

@@ -188,7 +188,7 @@
 .kdev-in { animation: kdevIn var(--d-2, 160ms) var(--ease, ease); }
 
 /* ---- phones ---- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kdev-key-main { flex-wrap: wrap; padding: 12px; }
   .kdev-key .kbtn.kdev-revoke { margin-left: 28px; }
   .kdev-form { padding: 12px; }

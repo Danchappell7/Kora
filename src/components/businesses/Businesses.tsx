@@ -30,7 +30,7 @@ export const BUSINESS_CSS = `
 /* in a list row's cluster it holds a column of its own, so every row's project still lines up */
 .kwschip-col { display: inline-flex; flex-shrink: 0; width: 120px; min-width: 0; }
 .kwschip-col > .kwschip { max-width: 100%; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kwschip-col { width: auto; }
   .kwschip-col > .kwschip { padding-right: 2px; }
   .kwschip-col > .kwschip > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -46,7 +46,7 @@ export const BUSINESS_CSS = `
 .kallbiz-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--on-accent); box-shadow: 0 1px 1px oklch(0.2 0.006 265 / 0.25); transition: transform var(--d-2, 160ms) var(--ease); }
 .kallbiz[aria-pressed="true"] .kallbiz-sw { background: var(--accent-fill, var(--accent)); }
 .kallbiz[aria-pressed="true"] .kallbiz-sw::after { transform: translateX(10px); }
-@media (max-width: 859px) { .kallbiz { height: 32px; } }
+@media (max-width: 799px) { .kallbiz { height: 32px; } }
 @media (prefers-reduced-motion: reduce) { .kallbiz-sw::after { transition: none; } }
 /* high contrast takes every colour away: draw the button and its switch with lines */
 @media (forced-colors: active) {
@@ -72,7 +72,7 @@ export const BUSINESS_CSS = `
 .kbizlead-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0; font: 500 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kbizlead-one { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .kbizlead-one b { font-weight: 500; color: var(--ink-2); }
-@media (max-width: 859px) { .kbizlead { margin-top: 12px; } .kbizlead-what { display: none; } }
+@media (max-width: 799px) { .kbizlead { margin-top: 12px; } .kbizlead-what { display: none; } }
 /* a workspace's mark, wearing a dot while another workspace needs you (a phone's header) */
 .kwsmark-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
 .kwsmark-ping { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--bg); }

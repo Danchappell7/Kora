@@ -13,6 +13,7 @@ import { CrmPage, MemberPicker, RecordPicker, Skeleton } from "../../kit";
 import { crmPath, go } from "../../router";
 import { useOverlays } from "../../shell/overlays";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { ONE_PANE } from "../../../lib/breakpoints";
 import { dayGroup } from "../../../lib/mail/mailFrame";
 import { ConversationRow, useConversations } from "./ConversationList";
 import { useDrafts, usePutAway } from "./drafts";
@@ -82,7 +83,7 @@ function useFound(q: string, on: boolean) {
 function Conversations({ asked }: { asked?: Id }) {
   const crm = useCrm();
   const overlays = useOverlays();
-  const phone = useMediaQuery("(max-width: 859px)");
+  const phone = useMediaQuery(ONE_PANE); // (a tablet held upright too: beside the sidebar there's room for the list, or for an email)
   const [whose, setWhose] = useState<Whose>("all");
   const [narrow, setNarrow] = useState<Narrow>({});
   const [q, setQ] = useState("");

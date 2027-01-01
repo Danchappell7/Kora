@@ -42,7 +42,7 @@
   .knl-chip .knl-del { opacity: 1; }
   .knl-link { min-height: 44px; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .knl-input { font-size: 16px; height: var(--h-lg, 40px); }   /* 16px stops iOS zooming in */
   .knl-title { max-width: 200px; }
 }

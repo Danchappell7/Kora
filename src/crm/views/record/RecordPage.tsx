@@ -54,7 +54,7 @@ function Loaded({ record, route }: { record: CrmRecord; route: RecordPageProps["
   const setup = useRecordSetup(record)!;
   const { object, tabs } = setup;
   const root = useRef<HTMLDivElement>(null);
-  const wide = useRoom(root, 900);
+  const wide = useRoom(root, 900, true);
   const [side, setSide] = useState<"details" | "comments">("details");
   const [focusComment, setFocusComment] = useState<Id | null>(null);
   const [customise, setCustomise] = useState(false);

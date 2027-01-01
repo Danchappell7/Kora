@@ -18,6 +18,7 @@ import { Canvas, type CanvasHandle } from "./Canvas";
 import { cardFor, loopFoot } from "./catalog";
 import { byActivity, useKindNames, useProjectNames } from "./MoreFields";
 import { makeReader } from "./dryRun";
+import { ONE_PANE } from "../../../lib/breakpoints";
 import { useNarrow } from "./hooks";
 import { StepList, runMarks, when } from "./RunSteps";
 import { SidePanel } from "./SidePanel";
@@ -46,7 +47,7 @@ export const runSubject = (r: WorkflowRun): string => {
 };
 
 export function RunsView({ wf, runId, onTestWith, onSetUp }: { /** from a step in a run to its settings in the editor */ onSetUp?(id: string | null): void; wf: Workflow; runId?: Id; onTestWith?(trigger: Record<string, unknown>): void }) {
-  const crm = useCrm(), toast = useToast(), confirm = useConfirm(), narrow = useNarrow(), act = useWorkflowActions(), canEdit = levelOf(wf, crm) > 1;
+  const crm = useCrm(), toast = useToast(), confirm = useConfirm(), narrow = useNarrow(ONE_PANE), act = useWorkflowActions(), canEdit = levelOf(wf, crm) > 1;
   const [limit, setLimit] = useState(PAGE);
   const limitRef = useRef(limit); limitRef.current = limit;
   const side = useSide<WorkflowRun[]>(`workflow-runs:${wf.id}`, (b) => b.runs(wf.id, limitRef.current), { what: "automation" });

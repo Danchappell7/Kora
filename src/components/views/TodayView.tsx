@@ -209,7 +209,7 @@ const TODAY_CSS = `
 @container (max-width: 919px) {
   .ktoday-skeleton-rail { display: none; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ktoday-lede { padding-top: 12px; }
   .ktoday-actions { margin-top: 12px; }
   .ktoday-hero-label > span { text-align: center; }
@@ -218,6 +218,7 @@ const TODAY_CSS = `
   .ktoday-skeleton .ktoday-actions > .skel { flex: 1 1 100%; height: var(--h-touch, 44px) !important; }
   .ktoday-skeleton { --kp-gutter: var(--gutter, 16px); }
 }
+@media (min-width: 600px) and (max-width: 799px) { .ktoday-skeleton .ktoday-actions > .skel { flex: 0 1 auto; } }
 `;
 
 /** "2 of 4 set up": the getting-started steps, tucked into a chip until they're done or hidden. */

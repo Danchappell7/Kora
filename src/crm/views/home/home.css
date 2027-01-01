@@ -34,7 +34,7 @@ button.kcs-row-title { display: block; max-width: 100%; padding: 0; border: 0; b
 .kcs-tasks > li:last-child { border-bottom: 1px solid var(--hairline); }
 .kcs-tasks > li .kcr-links { flex-wrap: nowrap; }      /* one line each, however long the names */
 .kcs-tasks > li .kcr-more { flex: none; }
-@media (min-width: 861px) { .kcs-tasks > li > .kcr-task-t { max-width: 58%; } }
+@media (min-width: 800px) { .kcs-tasks > li > .kcr-task-t { max-width: 58%; } }
 /* linking is quiet until the row is under the pointer or has the keyboard; on touch, All tasks has it, and unlinking */
 @media (hover: hover) and (pointer: fine) {
   .kcs-tasks > li .kcr-add { opacity: 0; }
@@ -132,7 +132,7 @@ button.kcs-row-title { display: block; max-width: 100%; padding: 0; border: 0; b
   .kcs-deal > .kbtn { grid-area: 2 / 2 / auto / -1; justify-self: end; margin-right: -10px; }
 }
 @media (pointer: coarse) { .kcs-part > header > .kseg, .kcs-show > .kseg { height: 48px; } .kcs-tips { display: none; } .kcs-part:has(> .kcs-tips) { display: none; } }
-@media (max-width: 860px) {
+@media (max-width: 799px) {
   .kcs-home { padding-top: 0; }
   .kcs-row { min-height: 48px; }
   .kcs-more, .kcs-textbtn { padding: 13px 0; margin: -9px 0; }

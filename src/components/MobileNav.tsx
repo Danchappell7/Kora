@@ -16,7 +16,7 @@ import { prefetchCapture, prefetchProps } from "../lazyViews";
 const MOBILE_CSS = `
 .kmnav {
   position: relative; z-index: 6; flex-shrink: 0; display: flex; align-items: stretch;
-  padding: 0 4px env(safe-area-inset-bottom, 0px); background: var(--bg-deep); box-shadow: inset 0 1px 0 var(--hairline);
+  padding: 0 max(4px, calc((100% - 680px) / 2)) env(safe-area-inset-bottom, 0px); background: var(--bg-deep); box-shadow: inset 0 1px 0 var(--hairline);
 }
 .kmnav-slot {
   position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;

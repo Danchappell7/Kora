@@ -391,7 +391,7 @@ describe("a test", () => {
 
 describe("on a phone", () => {
   const real = window.matchMedia;
-  beforeEach(() => { window.matchMedia = ((q: string) => ({ matches: q.includes("max-width: 859px"), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia; });
+  beforeEach(() => { window.matchMedia = ((q: string) => ({ matches: q.includes("max-width: 799px"), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia; });
   afterEach(() => { window.matchMedia = real; });
   it("the list comes first, and the email is a page of its own with a way back", async () => {
     openPage("/campaigns/8");

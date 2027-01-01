@@ -64,6 +64,7 @@ import { shortNames } from "../presence/core";
 import { PresenceAvatars } from "../presence/PresenceAvatars";
 import { FLASH_MS, RemoteCarets, type RemoteEdit } from "../presence/RemoteCarets";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { useGrow } from "../../hooks/useGrow";
 import { copyText } from "../rituals/shared";
 import { caretOnEdgeLine, caretRect, getSelectionOffsets, readSpans, renderSpans, setSelectionOffsets } from "./docDom";
@@ -333,7 +334,7 @@ export const DocEditor = forwardRef<DocEditorHandle, DocEditorProps>(function Do
   }, [saver]);
 
   /* ---- live: the others in this doc (lib/presence useDocCollab) ---- */
-  const narrow = useMediaQuery("(max-width: 859px)");
+  const narrow = useMediaQuery(PHONE);
   const meOnWire = useMemo<PresenceMe | null>(() => {
     if (me !== undefined) return me;
     const m = members.find((x) => x.id === currentUserId) ?? getMember(currentUserId);

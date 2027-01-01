@@ -134,7 +134,7 @@ button.ktv-wip.kbd-count[data-wip="over"]:hover { color: var(--warn); background
 .kbd-cellwrap > .ktv-lane:not(:has(> [data-card-id])) { min-height: 56px; }
 .kbd-railcell { flex-shrink: 0; width: 44px; }
 .kbd-nolanes { margin-top: 12px; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kbd-grid { padding-bottom: 96px; }
   .kbd-swim-head > button { height: 36px; }
 }

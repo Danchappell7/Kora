@@ -282,7 +282,7 @@
 .ktpl-save-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; }
 
 /* ---------------- phones ---------------- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ktpl-bar .ktpl-search { flex-basis: 100%; max-width: none; }
   .ktpl-bar .kseg { flex: 1 1 auto; }
   .ktpl-bar .kseg-btn { flex: 1 1 auto; justify-content: center; padding: 0 8px; }

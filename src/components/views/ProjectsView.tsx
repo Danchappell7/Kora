@@ -15,6 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { AiMark, Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, Meter, Pill, ProgressRing, ProjectCover, ProjectLock, ProjectTile, Segmented, projectIdentity } from "../primitives";
 import { Popover } from "../primitives/Popover";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { getMember, KANBO_TODAY, todayISO, WORKSPACES } from "../../data/data";
 import type { Task, Project, StatusUpdate, StatusKind } from "../../data/types";
 import type { AiOutcome } from "../../lib/askTypes";
@@ -121,7 +122,7 @@ export function ProjectsView({ projects, tasks, statusUpdates, members, currentU
   const real = useMemo(() => projects.filter((p) => p.id !== "p-personal"), [projects]);
   // who an Ask in an update can be for: this workspace's people, never you
   const askPeople = useMemo(() => members.filter((m) => m.id !== currentUserId), [members, currentUserId]);
-  const phone = useMediaQuery("(max-width: 859px)");
+  const phone = useMediaQuery(PHONE);
   // no hover (a tablet): a table row's Draft and Post update could never be revealed, so cards
   const touch = useMediaQuery("(hover: none)");
   const [query, setQuery] = useState("");

@@ -24,7 +24,7 @@
   display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0;
 }
 [data-density="compact"] .ktv, .ktv[data-density="compact"] { --tv-row: var(--row-h, 30px); }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ktv { --tv-gutter: var(--gutter, 16px); --tv-sticky: var(--sticky-top, 44px); }
 }
 
@@ -416,7 +416,7 @@
   .ktv-float-count { padding: 0 4px 0 8px; }
 }
 .ktv-hint .kkbd { min-width: 18px; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ktv-float { bottom: calc(env(safe-area-inset-bottom, 0px) + 72px); }
   .ktv-hint { display: none; }
 }
@@ -424,7 +424,7 @@
 /* narrow lists (the task panel docked beside them, tablets): the title keeps its room;
    tags and the project's name step back first */
 .ktv-list, .ktv-search-results { container: ktvlist / inline-size; }
-@media (min-width: 860px) {
+@media (min-width: 800px) {
   @container ktvlist (max-width: 760px) {
     .ktv-row .ktv-meta > :not(.ktv-with):not(.ktv-subbtn):not(.ktv-m-signal) { display: none; }
     .ktv-row .ktv-proj { width: 112px; }
@@ -438,7 +438,7 @@
 }
 
 /* ---------------- phones: two-line rows, the page scrolls ---------------- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   /* no inner scroll box: the page scrolls, so group headers stick under the page header
      (clip, unlike hidden, doesn't make the list a scroll container of its own) */
   .ktv-scroll { overflow-x: clip; overflow-y: visible; }
@@ -532,7 +532,7 @@
 .ktv-acts > .ktv-act { margin: 0 -8px; width: calc(100% + 16px); }
 
 @media (hover: none), (pointer: coarse) {
-  .ktv-add, .ktv-gtools, .ktv-col-head .ktv-col-tools { opacity: 1; }
+  .ktv-add, .ktv-gtools { opacity: 1; }
   .ktv-row .ktv-action { position: static; translate: none; padding: 0; background: none; -webkit-mask-image: none; mask-image: none; opacity: 1; pointer-events: auto; }
   .ktv-trig[data-hidden="true"] { opacity: 1; }
 }
@@ -549,6 +549,11 @@
   background: linear-gradient(90deg, transparent, var(--bg) 12px); opacity: 0; transition: opacity var(--d-1, 90ms) var(--ease);
 }
 .ktv-col:hover .ktv-col-tools, .ktv-col-head:focus-within .ktv-col-tools { opacity: 1; }
+/* a finger has no hover: they're always there, beside the count instead of over it (folding the column away is under ⋯ too) */
+@media (hover: none), (pointer: coarse) {
+  .ktv-col-head .ktv-col-tools { position: static; translate: none; margin-left: auto; padding-left: 0; background: none; opacity: 1; }
+  .ktv-col-head .ktv-col-tools > [aria-expanded="true"]:last-child { display: none; }
+}
 .ktv-wip {
   height: 20px; padding: 0 6px; border: 0; border-radius: var(--r-xs, 4px); background: transparent; cursor: pointer;
   font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4);
@@ -609,14 +614,14 @@ button.ktv-wip:hover { background: var(--tv-hover); color: var(--ink-2); }
 .ktv-viewbar .ktv-note { font: 500 12px/16px var(--tv-ui); color: var(--ink-3); display: inline-flex; align-items: center; gap: 6px; }
 .ktv-viewbar .ktv-note[data-warn="true"] { color: var(--tv-signal); }
 .ktv-legend { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/16px var(--tv-ui); color: var(--tv-signal); }
-@media (max-width: 859px) {
-  .ktv-board { padding-bottom: 96px; }
+@media (max-width: 799px) {
+  .ktv-board { --tv-gutter: 16px; padding-bottom: 96px; }          /* (columns want the width, whatever the page is held to) */
   .ktv-col { flex: 0 0 272px; max-width: none; }
 }
 
 /* ---------------- timeline ---------------- */
 .ktv-tl { --tl-lane: 160px; flex: 1; min-height: 0; overflow: auto; }
-@media (max-width: 859px) { .ktv-tl { --tl-lane: 104px; } }
+@media (max-width: 799px) { .ktv-tl { --tl-lane: 104px; --tv-gutter: 16px; } }
 .ktv-tl-axis { position: sticky; top: 0; z-index: 4; display: flex; background: var(--bg); box-shadow: inset 0 -1px 0 var(--hairline); }
 .ktv-tl-corner { position: sticky; left: 0; z-index: 1; width: var(--tl-lane); flex-shrink: 0; background: var(--bg); box-shadow: inset -1px 0 0 var(--hairline); }
 .ktv-tl-day { position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 44px; }
@@ -641,7 +646,7 @@ button.ktv-wip:hover { background: var(--tv-hover); color: var(--ink-2); }
 }
 .ktv-tl-lane-in > span { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ktv-tl-lane-in small { margin-left: auto; font: 500 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-4); }
-@media (max-width: 859px) { .ktv-tl-lane-in { padding-left: 12px; } }
+@media (max-width: 799px) { .ktv-tl-lane-in { padding-left: 12px; } }
 .ktv-tl-rows { position: relative; flex-shrink: 0; }
 .ktv-tl-row { position: relative; height: 36px; display: flex; align-items: center; }
 .ktv-tl-bar {
@@ -737,6 +742,8 @@ button.ktv-wip:hover { background: var(--tv-hover); color: var(--ink-2); }
   font: 500 12px/16px var(--tv-ui); color: var(--ink-3);
 }
 .ktv-cal-more:hover { background: var(--tv-hover); color: var(--ink); }
+/* beside the sidebar on a tablet held upright: all seven days in the page's own width, without the faces */
+@media (max-width: 1023px) { .ktv-cal-wd, .ktv-cal-grid { min-width: 0; } .ktv-cal-event > .kfaces { display: none; } }
 .ktv-agenda-day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 16px; }
 .ktv-agenda-day > h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font: 500 13px/20px var(--tv-ui); color: var(--ink-2); }
 .ktv-agenda-day > h3 .ktv-mono { color: var(--ink-3); }
@@ -779,7 +786,7 @@ button.ktv-wip:hover { background: var(--tv-hover); color: var(--ink-2); }
 .ktv-matrix { flex: 1; overflow: auto; padding: 12px var(--tv-gutter) 32px; }
 .ktv-matrix > p { margin: 0 0 12px; font: 500 12px/16px var(--tv-ui); color: var(--ink-3); }
 .ktv-quads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 859px) { .ktv-quads { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 799px) { .ktv-quads { grid-template-columns: minmax(0, 1fr); } }
 .ktv-quad { display: flex; flex-direction: column; gap: 4px; min-height: 220px; padding: 12px 8px 8px; border-radius: var(--r-lg, 12px); background: var(--bg-deep); }
 .ktv-quad-head { display: flex; align-items: baseline; gap: 8px; padding: 0 6px 6px; }
 .ktv-quad-head b { font: 500 13px/20px var(--tv-ui); color: var(--ink); }
@@ -864,7 +871,7 @@ button.ktv-wip:hover { background: var(--tv-hover); color: var(--ink-2); }
 .ktv-search-bulk > span:first-child { margin-right: auto; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ktv-search-name { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; }
 .ktv-search-name .ktv-save-field { width: 208px; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ktv-search { padding-top: 12px; }
   .ktv-search-select { flex: 1 1 calc(50% - 8px); }
   .ktv-search-status .ktv-search-actions { margin-left: 0; }

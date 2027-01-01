@@ -12,6 +12,7 @@ import { useState, useRef, useMemo, useEffect, useId, useDeferredValue } from "r
 import type { DragEvent } from "react";
 import { Button, Icon, PriorityGlyph, Sheet, StatusGlyph } from "./primitives";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { PHONE } from "../lib/breakpoints";
 import { TAGS } from "../data/data";
 import {
   analyseImport, decodeImportBytes, trelloJsonToCsv, FIELD_LABELS, IMPORT_LIMIT,
@@ -102,7 +103,7 @@ export function ImportTasksModal({
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const descRef = useRef<HTMLParagraphElement>(null);
-  const isPhone = useMediaQuery("(max-width: 859px)");
+  const isPhone = useMediaQuery(PHONE);
   const uid = useId();
   const descId = `${uid}-desc`, textId = `${uid}-text`, targetId = `${uid}-target`, orderId = `${uid}-order`, hintId = `${uid}-hint`;
 
@@ -583,7 +584,7 @@ const IMPORT_CSS = `
 .kimp-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; min-width: 0; }
 .kimp-hint { flex: 1 1 180px; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kimp-text { min-height: 128px; font-size: 13px; }
   .kimp-row { min-height: 40px; flex-wrap: wrap; row-gap: 0; padding-top: 4px; padding-bottom: 4px; }
   .kimp-row-meta { flex-basis: 100%; padding-left: 22px; flex-wrap: wrap; row-gap: 2px; }

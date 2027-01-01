@@ -587,5 +587,5 @@ const WORKLOAD_CSS = `
   .kload-detail { padding-left: 0; }
   .kload-task-due { display: none; }
 }
-@media (max-width: 859px) { .kload { padding: 0 16px 32px; } }
+@media (max-width: 799px) { .kload { padding: 0 var(--gutter, 16px) 32px; } }
 `;

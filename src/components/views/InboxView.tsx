@@ -1412,7 +1412,7 @@ function ReplyComposer({ state, text, to, notifies, onChange, onSend, onCancel }
 const INBOX_CSS = `
 .kinbox { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .kinbox-wrap { box-sizing: border-box; width: 100%; max-width: var(--list-max, 1120px); margin: 0 auto; padding-left: var(--gutter, 32px); padding-right: var(--gutter, 32px); }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kinbox-wrap { padding-left: var(--gutter, 16px); padding-right: var(--gutter, 16px); }
   /* phones: the page scrolls under the app's own header, so the bar scrolls with it */
   .kinbox-bar { position: relative; }
@@ -1562,7 +1562,7 @@ const INBOX_CSS = `
 .kinbox-keys { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 32px; padding: 0 12px; font: 500 12px/18px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kinbox-keys > span { display: inline-flex; align-items: center; gap: 4px; }
 .kinbox-keys .kkbd + .kkbd { margin-left: 2px; }
-@media (hover: none), (max-width: 859px) { .kinbox-keys { display: none; } }
+@media (hover: none), (max-width: 799px) { .kinbox-keys { display: none; } }
 .kinbox .kempty { padding-top: 64px; }
 .kinbox .kempty-body .kkbd { margin: 0 2px; vertical-align: 1px; }
 /* loading: rows in the queue's own rhythm (the .skel shimmer stops under reduced motion) */
@@ -1581,7 +1581,7 @@ const INBOX_CSS = `
 .kinbox-zero-sub { font: 600 15px/24px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 .kinbox-zero-body { max-width: 360px; margin: 8px 0 0; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); text-wrap: pretty; }
 .kinbox-zero .kinbox-note { justify-content: center; margin-top: 20px; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kinbox-zero { padding-top: 48px; }
   .kinbox-zero-hero { font-size: 22px; line-height: 30px; }
 }

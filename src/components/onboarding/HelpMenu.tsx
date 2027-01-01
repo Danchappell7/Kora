@@ -116,5 +116,5 @@ export const HELP_CSS = `
 .khelp-row-ico { color: var(--icon-quiet); }
 .khelp-row-label { flex: 1; min-width: 0; }
 .khelp-row-chev { color: var(--icon-quiet); }
-@media (max-width: 859px) { .khelp-row { height: 44px; font-size: 15px; } }
+@media (max-width: 799px) { .khelp-row { height: 44px; font-size: 15px; } }
 `;

@@ -17,6 +17,7 @@ import {
 import { Popover } from "./primitives/Popover";
 import { useFocusTrap, isEditableTarget } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { PHONE } from "../lib/breakpoints";
 import { useGrow } from "../hooks/useGrow";
 import { TagPicker } from "./TagPicker";
 import { useToast } from "./Toast";
@@ -116,7 +117,7 @@ const PANEL_CSS = `
 
 /* header */
 .ktd-head { display: flex; align-items: center; gap: 2px; flex-shrink: 0; height: 52px; padding: 0 12px 0 24px; border-bottom: 1px solid var(--hairline); }
-.ktd[data-mobile="true"] .ktd-head { height: calc(52px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 8px 0 16px; }
+.ktd[data-mobile="true"] .ktd-head { height: calc(52px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) calc(var(--gutter, 16px) - 8px) 0 var(--gutter, 16px); }
 /* the task's project: its colour as a 3px edge along the panel's top, and its chip (tile + name › section) */
 .ktd.kp[data-project]::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 2; height: 3px; background: var(--p-fill); pointer-events: none; }
 .ktd[data-mobile="true"].kp[data-project]::before { top: env(safe-area-inset-top, 0px); }
@@ -168,7 +169,7 @@ const PANEL_CSS = `
 
 /* body */
 .ktd-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 32px; }
-.ktd[data-mobile="true"] .ktd-body { padding: 16px 16px 24px; }
+.ktd[data-mobile="true"] .ktd-body { padding: 16px var(--gutter, 16px) 24px; }
 .ktd-body[data-drop="true"] { outline: 2px dashed var(--accent); outline-offset: -8px; }
 .ktd-parent { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: -2px 0 6px -6px; padding: 2px 6px; border: 0; border-radius: var(--r-sm, 6px); background: none; font: 500 12px/20px ${UI}; color: var(--ink-3); cursor: pointer; }
 .ktd-parent:hover { background: var(--fill-1); color: var(--ink-2); }
@@ -338,7 +339,7 @@ button.ktd-row-title:focus-visible::after { outline: 2px solid var(--accent); ou
 .ktd-off { margin: 8px 0 0; font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
 .ktd-audience { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
 .ktd-compose > .ktd-audience:only-child { margin: 0; }
-.ktd[data-mobile="true"] .ktd-compose { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+.ktd[data-mobile="true"] .ktd-compose { padding: 12px var(--gutter, 16px) max(12px, env(safe-area-inset-bottom, 0px)); }
 .ktd-replying { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 500 12px/16px ${UI}; color: var(--ink-3); }
 .ktd-replying b { color: var(--ink-2); font-weight: 600; }
 .ktd-field { position: relative; display: flex; align-items: flex-end; gap: 6px; min-height: 40px; padding: 4px 4px 4px 12px; border-radius: var(--r-md, 8px); border: 1px solid var(--field-border, var(--hairline-strong)); background: var(--field-bg, var(--surface)); transition: border-color var(--d-1, 90ms) var(--ease); }
@@ -917,7 +918,7 @@ const noMouse = (): boolean => !!window.matchMedia?.("(hover: none)")?.matches;
 export function TaskDetail(props: TaskDetailProps) {
   const { taskId, tasks, onClose, docked = false } = props;
   const task = tasks.find((t) => t.id === taskId);
-  const isMobile = useMediaQuery("(max-width: 859px)");
+  const isMobile = useMediaQuery(PHONE);
   const isDocked = docked && !isMobile;
   const trapRef = useFocusTrap<HTMLDivElement>(!isDocked, onClose);
   // the freshest task list, readable from the panel's unmount cleanup (which
