@@ -24,9 +24,11 @@ final class ShareController: UIViewController {
     private var attachments: [NSItemProvider] { items.flatMap { $0.attachments ?? [] } }
 
     private func taken(_ id: String) async -> Taken {
-        var link: URL?, text = "", files: [NSItemProvider] = []
+        var link: URL?, text = "", files: [NSItemProvider] = [], page: Page?
         for one in attachments {
-            if one.isFile {
+            if let found = await Page(one) {
+                page = found
+            } else if one.isFile {
                 files.append(one)
             } else if link == nil, one.hasItemConformingToTypeIdentifier(UTType.url.identifier), let found = try? await one.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL {
                 if !found.isFileURL { link = found }
@@ -34,10 +36,29 @@ final class ShareController: UIViewController {
                 text = found
             }
         }
+        if let page, files.isEmpty { return Taken(name: page.title, text: page.words, link: page.address.isEmpty ? link?.absoluteString ?? "" : page.address) }
         // (Safari gives the page's name here; an app that shares words may give the same words once more)
         let name = (items.first?.attributedTitle ?? items.first?.attributedContentText)?.string ?? ""
         if files.isEmpty { return Taken(name: name == text ? "" : name, text: text, link: link?.absoluteString ?? "") }
         return Taken(files: await Taking.take(files, for: id), text: text, link: link?.absoluteString ?? "")
+    }
+}
+
+/// What Safari says of a page itself (Page.js, beside this): its name, its address, and the words that were selected on it.
+struct Page {
+    let title: String, address: String, words: String
+    static let most = 2000
+
+    init?(_ one: NSItemProvider) async {
+        guard one.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier), let all = try? await one.loadItem(forTypeIdentifier: UTType.propertyList.identifier) as? [String: Any],
+              let said = all[NSExtensionJavaScriptPreprocessingResultsKey] as? [String: Any] else { return nil }
+        self.init(said)
+    }
+    init(_ said: [String: Any]) {
+        let words = (said["words"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), at = said["address"] as? String ?? ""
+        title = said["title"] as? String ?? ""
+        address = at.range(of: "^https?://", options: [.regularExpression, .caseInsensitive]) == nil ? "" : at
+        self.words = words.count > Page.most ? words.prefix(Page.most - 1).trimmingCharacters(in: .whitespacesAndNewlines) + "…" : words
     }
 }
 
@@ -87,18 +108,28 @@ struct ShareView: View {
     @State private var busy = false
     @State private var done: String?
     @State private var taken: Taking?
-    private let me = Me.kept
+    @State private var when = When.none
+    @State private var place = ""   // (none chosen: Personal, as always)
+    @State private var instead: String?   // it isn't where it was to go
+    private let me: Me?
+    private let places: [Places.One]
     @FocusState private var typing: Bool
 
-    init(id: String, files: Bool, read: @escaping () async -> Taken, leave: @escaping (Bool) -> Void) { (self.id, self.files, self.read, self.leave) = (id, files, read, leave) }
+    init(id: String, files: Bool, read: @escaping () async -> Taken, leave: @escaping (Bool) -> Void) {
+        (self.id, self.files, self.read, self.leave) = (id, files, read, leave)
+        me = Me.kept
+        places = me.map { Places.kept($0.user) } ?? []
+    }
 
     private var said: String { Taken.inOneLine(words) }
+    /// What's still to be said once it's added.
+    private var more: String { [instead, taken?.later].compactMap { $0 }.joined(separator: " ") }
 
     var body: some View {
         NavigationStack {
             Group {
                 if let done {
-                    ContentUnavailableView { Label(done, systemImage: "checkmark.circle") } description: { if let later = taken?.later { Text(later) } }
+                    ContentUnavailableView { Label(done, systemImage: "checkmark.circle") } description: { if !more.isEmpty { Text(more) } }
                 } else if me == nil {
                     ContentUnavailableView("Not signed in", systemImage: "person.crop.circle", description: Text("Open Kanbo and sign in. Then share it again."))
                 } else {
@@ -145,6 +176,22 @@ struct ShareView: View {
             }
             if files { Section { Pictures(taken: taken) } footer: { if let taken { Text((taken.no + [taken.later].compactMap { $0 }).joined(separator: "\n")) } } }
             Section { TextField("Notes", text: $note, axis: .vertical).lineLimit(3...10).disabled(busy) }
+            Section {
+                Picker("When", selection: $when) { ForEach(When.allCases) { Text($0.rawValue).tag($0) } }
+                if !places.isEmpty { whereTo }
+            }
+            .pickerStyle(.menu).disabled(busy)
+        }
+    }
+
+    /// Under their workspaces, when there's more than one, in the order Kanbo gave them: the one they were last in first.
+    private var whereTo: some View {
+        Picker("Where", selection: $place) {
+            Text("Personal").tag("")
+            ForEach(places.filter { $0.team == nil }) { Text($0.name).tag($0.id) }
+            ForEach(places.compactMap(\.team).reduce(into: [String]()) { all, team in if !all.contains(team) { all.append(team) } }, id: \.self) { team in
+                Section(team) { ForEach(places.filter { $0.team == team }) { Text($0.name).tag($0.id) } }
+            }
         }
     }
 
@@ -152,7 +199,10 @@ struct ShareView: View {
         guard let me, taken != nil, !busy, !said.isEmpty else { return }
         busy = true; why = nil
         // what was left as it came is a name, and isn't read for a date
-        let body = [said == shared ? "title" : "text": said, "note": note.trimmingCharacters(in: .whitespacesAndNewlines), "timezone": TimeZone.current.identifier, "at": ISO8601DateFormatter().string(from: Date())]
+        var body = [said == shared ? "title" : "text": said, "note": note.trimmingCharacters(in: .whitespacesAndNewlines), "timezone": TimeZone.current.identifier, "at": ISO8601DateFormatter().string(from: Date())]
+        // (what wasn't chosen isn't said: then the words are read, and it's where it always was)
+        body["date"] = when.day()
+        if !place.isEmpty { body["projectId"] = place }
         let wish = Wish(id: id, path: "/task", body: body, title: said, page: "/today", user: me.user)
         // (they're kept before it's asked: if the phone closes this window meanwhile, Kanbo asks again and has them)
         var with = Brought(wish: wish, files: taken?.all.map(\.file) ?? [])
@@ -160,8 +210,9 @@ struct ShareView: View {
         switch await Door.ask(me, wish.path, "POST", wish.body, wish.id) {
         case .done(let task):
             if !with.files.isEmpty { with.task = task["id"] as? String; with.no = with.task == nil; _ = with.keep() }
-            let when = Door.when(task["date"] as? String, task["time"] as? String)
-            await end("Added: \(task["title"] as? String ?? said)" + (when.map { ", \($0)" } ?? ""))
+            instead = task["instead"] as? String
+            let day = Door.when(task["date"] as? String, task["time"] as? String)
+            await end("Added: \(task["title"] as? String ?? said)" + (day.map { ", \($0)" } ?? ""))
         case .no(let no):
             if !with.files.isEmpty { with.unkeep() }
             (why, busy) = (no, false)
@@ -172,9 +223,9 @@ struct ShareView: View {
 
     private func end(_ words: String) async {
         done = words
-        let words = [words, taken?.later].compactMap { $0 }.joined(separator: " ")
+        let words = more.isEmpty ? words : "\(words) \(more)"
         AccessibilityNotification.Announcement(words).post()
-        try? await Task.sleep(for: .seconds(words.count > 60 ? 2.4 : 1.4))
+        try? await Task.sleep(for: .seconds(instead != nil ? 4 : words.count > 60 ? 2.4 : 1.4))
         leave(true)
     }
 }

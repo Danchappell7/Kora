@@ -84,12 +84,12 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     const c = await call("tom", "POST", "/task", { text: "Measure the door #shop", timezone: "UTC" });    // (the project's owner has what nobody was named for, as in Kanbo)
     expect(await row(c.body.id)).toMatchObject({ title: "Measure the door", of: who.ada, ws }); expect(tell.mock.calls).toEqual([[who.tom, "assigned", c.body.id]]);
   });
-  it("a project that isn't there, or isn't theirs to add to: says so, and nothing is added", async () => {
-    const shut = await call("sana", "POST", "/task", { title: "Order the sign", projectId: project });
-    expect(shut.status).toBeGreaterThanOrEqual(403); expect(shut.status).toBeLessThan(423); expect(shut.body.message).not.toMatch(/that task/i);
-    const gone = await call("ada", "POST", "/task", { title: "Order the sign", projectId: "00000000-0000-4000-8000-0000000000ff" });
-    expect(gone.status).toBeGreaterThanOrEqual(400); expect(gone.status).toBeLessThan(500); expect(gone.body.message).not.toMatch(/that task/i);
-    expect((await sql("select count(*)::int as n from public.tasks"))[0].n).toBe(0);
+  it("a project that isn't there, or that they can't see: the task is added all the same, without it, and it says so", async () => {
+    for (const [by, projectId] of [["sana", project], ["ada", "00000000-0000-4000-8000-0000000000ff"]] as const) {
+      const r = await call(by, "POST", "/task", { title: "Order the sign", projectId });
+      expect(r.status).toBe(201); expect(r.body.instead).toBe("That project isn't there any more, so the task is in Personal.");
+      expect(await row(r.body.id)).toMatchObject({ title: "Order the sign", ws: null, of: who[by] });
+    }
   });
   it("\"tomorrow\" is the day after it was typed, not after it got through", async () => {
     const typed = new Date(Date.now() - 86_400_000);

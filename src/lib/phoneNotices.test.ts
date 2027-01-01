@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn(), invoke = vi.fn();
 vi.mock("./supabase", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), functions: { invoke: (...a: unknown[]) => invoke(...a) } }, isSupabaseConfigured: true }));
 import { offered, offersOf } from "./phoneOffers";
-import { __resetPhoneForTests, beenInHere, keepPhone, leavePhone, onIcon, phonePush, phoneState, setPhone } from "./phoneNotices";
+import { __resetPhoneForTests, beenInHere, keepPhone, leavePhone, onIcon, PHONE_KEPT, phonePush, phoneState, setPhone } from "./phoneNotices";
 
 const ADA = "0a0a0a0a-0000-4000-8000-000000000001", ROW = "0a0a0a0a-0000-4000-8000-0000000000d1", ROW2 = "0a0a0a0a-0000-4000-8000-0000000000d2";
 type Call = [plugin: string, method: string, o: Record<string, unknown>];
@@ -41,6 +41,10 @@ describe("this phone, at Kanbo's server", () => {
     keepPhone(ADA); await done(); expect(mine()).toMatchObject({ id: ROW2, key: "kanbo_dk_new" });
     kept["kanbo-phone"] = JSON.stringify({ ...mine(), key: "kanbo_dk_old", made: Date.now() - 31 * 86_400_000 });
     keepPhone(ADA); await done(); expect(mine()).toMatchObject({ key: "kanbo_dk_new" });
+  });
+  it("says when the key is there, and not before (lib/places asks with it)", async () => {
+    const there: unknown[] = [], hear = () => { there.push(mine()?.key); }; window.addEventListener(PHONE_KEPT, hear);
+    try { rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } }); keepPhone(ADA); await done(); expect(there).toEqual([]); keepPhone(ADA); await done(); expect(there).toEqual(["kanbo_dk_1"]); } finally { window.removeEventListener(PHONE_KEPT, hear); }
   });
   it("before the update is in, or without a connection: nothing is kept, and Settings has nothing to offer", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" }, status: 404 });

@@ -38,6 +38,7 @@ import { useTooOld, watchVersion } from "./lib/appVersion";
 import { endAsk, keepSafety, useSafety, useSafetyAsk } from "./lib/safety";
 import { prefetchWhenIdle } from "./lib/lazyLoad";
 import { Brought } from "./components/Brought";
+import { Placed } from "./components/Placed";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 export default function Root({ admin = false }: { admin?: boolean }) {
@@ -81,7 +82,7 @@ function Zone() {
   useEffect(() => keepZone(uid), [uid]);
   useEffect(() => keepPhone(uid), [uid]);
   useEffect(() => keepAgreements(uid), [uid]);
-  return isNative() ? <Brought key={uid ?? "nobody"} uid={uid} /> : null;
+  return isNative() ? <><Brought key={uid ?? "nobody"} uid={uid} /><Placed uid={uid} /></> : null;
 }
 
 /** Kanbo or its CRM, by the address: Back and Forward cross between them too. */

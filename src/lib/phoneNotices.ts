@@ -78,8 +78,12 @@ async function register(uid: string, change: Partial<Pick<Mine, "on" | "details"
   const now: Mine = { key, user: uid, api: `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/device`, id, made, on, details, at };
   await safe.setItem(MINE, JSON.stringify(now));
   told = Date.now();
+  window.dispatchEvent(new Event(PHONE_KEPT));
   return now;
 }
+
+/** This phone has its key, or a new one: what it asks for by itself can be asked for now (lib/places). */
+export const PHONE_KEPT = "kanbo:phone";
 
 /** While somebody is signed in: said now, and when they come back to Kanbo half a day later. Returns the end of it. */
 export function keepPhone(uid: string | null): () => void {

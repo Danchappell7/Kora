@@ -64,14 +64,25 @@ Object.assign(CRM, { agree_to: ({ p_what, p_version }) => { agreed = hers().filt
 /** What its widget and the buttons on its notices ask for (supabase/functions/device). */
 function device(q, at, body, answer) {
   if (q.headers.authorization !== `Bearer ${KEY}`) { say(`the phone asks ${at} WITHOUT ITS KEY`); return answer(401, { error: "signed_out", message: "Open Kanbo to sign in again." }); }
+  // where a task can go: her projects, as the real one names them (devicePlaces.ts). The phone asks whenever Kanbo opens, so it isn't among what somebody pressed
+  if (at === "/places") {
+    const first = new URL(q.url, "http://x").searchParams.get("first") ?? "", team = (id) => tables.workspaces.find((w) => w.id === id)?.name;
+    const all = [...tables.projects.map((p) => ({ id: p.id, name: p.name, ws: p.workspace_id })), ...(inIt() ? [{ id: "0a0a0a0a-0000-4000-8000-0000000000b2", name: "Window display", ws: RILL }] : [])].sort((a, b) => Number(b.ws === first) - Number(a.ws === first));
+    say(`where a task can go, asked with ${first || "no workspace"} first: ${all.map((p) => p.name).join(", ")}`);
+    return answer(200, { v: 1, projects: all.map(({ ws, ...p }) => ({ ...p, ...(inIt() ? { team: team(ws) } : {}) })) });
+  }
   say(`the phone asks: ${q.method} ${at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, "…")}${body && Object.keys(body).length ? ` ${JSON.stringify({ ...body, to: undefined })}` : ""}${q.method === "POST" && !q.headers["idempotency-key"] ? "  <- NO KEY TO TELL IT TWICE" : ""}`);
   const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   // Siri, Shortcuts, Android's tile and what's shared with Kanbo. (Its real server reads any words; this one knows the end of the test's sentence)
   if (at === "/task") {
     const said = String(body?.text ?? body?.title ?? ""), timed = said.endsWith(" tomorrow at 10");
-    const t = { ...tables.tasks?.at(-1), id: randomUUID(), title: said.replace(/ tomorrow at 10$/, ""), description: body?.note ?? body?.link ?? null, status: "todo", completed_at: null, due_date: timed ? day(1) : null, due_time: timed ? "10:00" : null, created_at: new Date().toISOString() };
+    const t = { ...tables.tasks?.at(-1), id: randomUUID(), title: said.replace(/ tomorrow at 10$/, ""), description: body?.note ?? body?.link ?? null, status: "todo", completed_at: null, due_date: body?.date ?? (timed ? day(1) : null), due_time: timed ? "10:00" : null, created_at: new Date().toISOString() };
+    // (chosen in the phone's own window. This one's project was "archived" while the phone had no connection)
+    const into = tables.projects.find((p) => p.id === body?.projectId), late = into && said === "Ask about the lamps";
+    if (into && !late) Object.assign(t, { project_id: into.id, workspace_id: into.workspace_id });
+    if (late) Object.assign(t, { project_id: "p-personal", workspace_id: null });
     (tables.tasks ??= []).push(t);
-    return answer(201, { id: t.id, title: t.title, date: t.due_date, time: t.due_time, path: `/?task=${t.id}`, said: [], notes: [] });
+    return answer(201, { id: t.id, title: t.title, date: t.due_date, time: t.due_time, path: `/?task=${t.id}`, said: [], notes: [], ...(late ? { instead: `“${into.name}” is archived, so the task is in Personal.` } : {}) });
   }
   if (at === "/today") {
     // (as the real one tells them apart: what's due tomorrow isn't in today's list)
@@ -209,6 +220,8 @@ const server = createServer(async (q, r) => {
     return r.end();
   }
   // a page in the phone's browser, to be shared into Kanbo
+  // (words are selected on it, as somebody who holds a finger on them does)
+  if (at === "/lamps") { r.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return r.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Shop lamps</title><body style="font:17px system-ui;margin:24px"><h1>Lamps</h1><p>Steel, 30 cm<p id="one">The brass one, 42 cm<script>getSelection().selectAllChildren(document.getElementById("one"))</script>`); }
   if (at === "/prices") { r.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return r.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Shop signs, prices</title><body style="font:17px system-ui;margin:24px"><h1>Shop signs</h1><p>Small 60 × 40 cm<p>Medium 90 × 60 cm<p>Large 120 × 80 cm`); }
   if (at === "/auth/v1/callback") {
     const to = url.searchParams.get("to") ?? "";

@@ -163,6 +163,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
                 if status == 0 || status == 429 || status >= 500 { return ended(false) }
                 let said = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any], went = (200..<300).contains(status)
                 if wish.path == "/task" { Brought.answered(wish.id, went ? said?["id"] as? String : nil) }   // (its pictures wait for this)
+                if went { Told.heard(wish, said) }   // (it may not have gone where it was to)
                 if went { return ended(true) }
                 let why = said?["message"] as? String
                 self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? why ?? "That didn't work. Open Kanbo to try again.") { ended(true) }
@@ -202,6 +203,8 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     func leave() {
         Waiting.keep([])
         Left.hand { _ in }
+        Places.forget()
+        Told.forget()
         center.removeAllDeliveredNotifications()
         center.removeAllPendingNotificationRequests()
         center.setBadgeCount(0)

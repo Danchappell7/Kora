@@ -44,6 +44,16 @@
     <string name="capture_no">That didn’t work. Open Kanbo to try again.</string>
     <string name="capture_sign_in">Open Kanbo and sign in first.</string>
     <string name="capture_open">Open Kanbo</string>
+    <!-- …the day and the project (Places.java) -->
+    <string name="capture_when">When</string>
+    <string name="capture_where">Where</string>
+    <string name="capture_personal">Personal</string>
+    <string name="capture_chosen">%1$s: %2$s</string>
+    <string name="capture_place">%1$s · %2$s</string>
+    <string name="when_none">No date</string>
+    <string name="when_today">Today</string>
+    <string name="when_tomorrow">Tomorrow</string>
+    <string name="when_week">Next week</string>
     <!-- …and the pictures and files in it (Taking.java) -->
     <string name="capture_picture">Picture %1$d</string>
     <string name="capture_file">File %1$d</string>
