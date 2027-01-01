@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn(), invoke = vi.fn();
 vi.mock("./supabase", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), functions: { invoke: (...a: unknown[]) => invoke(...a) } }, isSupabaseConfigured: true }));
 import { offered, offersOf } from "./phoneOffers";
-import { __resetPhoneForTests, beenInHere, keepPhone, leavePhone, onIcon, PHONE_KEPT, phonePush, phoneState, setPhone } from "./phoneNotices";
+import { __resetPhoneForTests, beenInHere, keepPhone, leavePhone, onIcon, PHONE_KEPT, phonePush, phoneState, RING, setPhone } from "./phoneNotices";
 
 const ADA = "0a0a0a0a-0000-4000-8000-000000000001", ROW = "0a0a0a0a-0000-4000-8000-0000000000d1", ROW2 = "0a0a0a0a-0000-4000-8000-0000000000d2";
 type Call = [plugin: string, method: string, o: Record<string, unknown>];
@@ -115,7 +115,9 @@ describe("Settings › Notifications, in the app", () => {
     expect(await phonePush.enable()).toEqual({ ok: true }); expect(await phonePush.isOnHere()).toBe(true);
     invoke.mockClear(); expect(await phonePush.test()).toEqual({ ok: true, message: "Test notification sent." }); expect(invoke).toHaveBeenCalledWith("notify", { body: { kind: "test", device: ROW } });
     expect(await phonePush.setDetails(false)).toBe(true); expect(await phonePush.details()).toBe(false);
+    localStorage.setItem(RING + ADA, "on");   // (the focus timer's own notice goes along with the rest)
     await phonePush.disable(); expect(await phonePush.isOnHere()).toBe(false);
+    expect(localStorage.getItem(RING + ADA)).toBeNull(); expect(last(calls.filter(([p]) => p === "Ring"))[1]).toBe("clear");
   });
   it("a no, no answer, no address, no connection: each says so, and nothing is left half on", async () => {
     keepPhone(ADA); await done();

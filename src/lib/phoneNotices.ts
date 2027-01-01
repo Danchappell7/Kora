@@ -123,6 +123,16 @@ export async function setPhone(change: { on?: boolean; details?: boolean }): Pro
   return shown(await inLine(() => register(uid, change)));
 }
 
+/** In this browser storage, by person: the focus timer's own notice, switched on by itself (lib/ring.ts). */
+export const RING = "kanbo-ring:";
+/** As it stands on this phone, with nobody asked and nobody told: for that notice. */
+export async function phoneHere(uid: string | undefined): Promise<Pick<PhoneState, "allowed" | "on" | "details">> {
+  const m = uid ? await mine(uid) : null;
+  return { allowed: await allowed(), on: !!m?.on, details: m?.details ?? true };
+}
+/** …and nothing of it is waiting any more. */
+export const quietRing = async (): Promise<void> => { if (isNative()) await ask("Ring", "clear"); };
+
 /** Signing out. While the session can still say it, and never holding anybody up: without a connection the key says it later. */
 export async function leavePhone(): Promise<void> {
   if (!isNative()) return;
@@ -131,6 +141,7 @@ export async function leavePhone(): Promise<void> {
   await safe.removeItem(MINE);
   await ask("Kanbo", "leave");
   if (was) offersAfterSignOut(was.user);
+  await quietRing();
   if (!was?.id || !supabase) return;
   const gone = await within(4000, Promise.resolve(supabase.rpc("remove_app_device", { p_id: was.id })));
   if (!gone || gone.error) await safe.setItem(LEFT, JSON.stringify([...((await read<Left[]>(LEFT)) ?? []), { key: was.key, api: was.api }].slice(-5)));
@@ -182,7 +193,7 @@ export const phonePush = {
     if (s?.on && !(await mine(owner ?? ""))?.at) { await setPhone({ on: false }); return { ok: false, reason: "failed", message: `This ${inHand()} couldn't be set up for notifications. Try again in a moment.` }; }
     return s?.on ? { ok: true } : { ok: false, reason: "failed", message: NOT_NOW };
   },
-  disable: async (): Promise<void> => { await setPhone({ on: false }); icon = null; await ask("Kanbo", "unread", { count: 0 }); },
+  disable: async (): Promise<void> => { await setPhone({ on: false }); icon = null; try { localStorage.removeItem(RING + owner); } catch { /* it wasn't kept either */ } await quietRing(); await ask("Kanbo", "unread", { count: 0 }); },
   test: async (): Promise<{ ok: boolean; message: string }> => {
     const m = owner ? await mine(owner) : null;
     const a = m && supabase ? await within(15_000, supabase.functions.invoke("notify", { body: { kind: "test", device: m.id } })) : null;

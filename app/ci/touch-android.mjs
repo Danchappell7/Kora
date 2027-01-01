@@ -301,6 +301,20 @@ if (signin) {
   // and an app that's too old for Kanbo's server (UpdateNeeded.tsx)
   writeFileSync(`${out}/lowest`, "99"); await open(); say("a version that's too old  ->  " + await heading(/Time to update Kanbo/)); await drawn(); photo("in-28-too-old");
   rmSync(`${out}/lowest`, { force: true }); await open(); say("the number put right  ->  " + await heading(/^(My tasks|Today)/)); rmSync(`${out}/asks`, { force: true });
+  // a focus block (Ring.java): since she signed in again Kanbo's notices are off, so the page says once that the phone stays silent, with the way to change that
+  const focusing = () => ask(`(document.querySelector(".kfocus-time")?.innerText ?? "NO FOCUS PAGE") + " " + (document.querySelector(".kfocus-state")?.innerText ?? "") + " | " + (document.querySelector(".kfocus-silent")?.innerText.replace(/\\s+/g, " ") ?? "no line")`);
+  const listed = (tag) => new RegExp(`NotificationRecord\\([^)]*tag=${tag}\\b`).test(sh("dumpsys", "notification"));
+  // (the block is a real one. Only how much of it has gone is changed, as a second window of Kanbo would: nobody waits for half an hour here)
+  const nearly = (left) => ask(`(() => { const key = Object.keys(localStorage).find((k) => k.startsWith("kanbo-focus-session:") && JSON.parse(localStorage[k]).running); if (!key) return 0; const s = JSON.parse(localStorage[key]); s.startedAt = Date.now(); s.accMs = s.targetMin * 60000 - ${left}; localStorage.setItem(key, JSON.stringify(s)); dispatchEvent(new StorageEvent("storage", { key })); return s.startedAt + ${left}; })()`);
+  sh("input", "keyevent", "3"); await nap(1000); await clean(); sh("am", "start", "-n", `${id}/.MainActivity`); await nap(2000);
+  await tap("Start 30m focus", 3500); say(`a focus block  ->  ${await focusing()}  |  the countdown: ${listed("focus-countdown") ? "THERE, AND NOBODY ALLOWED IT" : "none"}`); await drawn(); photo("in-31-focus");
+  await tap("Switch it on", 2500); say(`switched on  ->  ${await focusing()}  |  the countdown: ${listed("focus-countdown") ? "there" : "NOT THERE"}`);
+  await tap("Pause focus timer"); await nap(1000); say(`paused  ->  the countdown: ${listed("focus-countdown") ? "STILL THERE" : "gone"}`); await tap("Resume focus timer");
+  const over = Number(await nearly(60_000)); await nap(1500); sh("input", "keyevent", "3"); await nap(1500); sh("cmd", "statusbar", "expand-notifications"); await nap(2500); spot("Focus"); say(`the phone's list, while it runs: ${words().slice(0, 260)}`); photo("in-31-countdown"); sh("cmd", "statusbar", "collapse");
+  let told = 0; if (!over) say("NO BLOCK RAN"); else for (; !told && Date.now() < over + 120_000; await nap(1000)) if (listed("focus-end")) told = Date.now();
+  // (what woke it, and how late: in the phone's own log)
+  say(`its end  ->  ${told ? `said about ${((told - over) / 1000).toFixed(0)} s after` : "NOT SAID WITHIN TWO MINUTES"}  |  ${sh("logcat", "-d", "-s", "kanbo-ring").split("\n").filter((l) => l.includes("woken")).map((l) => l.slice(l.indexOf("woken"))).join(", ").trim() || "nothing woke it"}  |  the countdown: ${listed("focus-countdown") ? "STILL THERE" : "gone"}`);
+  await shade("in-31-over", "Focus time is over"); if (await press("Focus time is over", spot)) { await nap(4000); say(`a press on it  ->  ${front() ? `${await see()}  |  ${await focusing()}` : "KANBO DIDN'T OPEN"}  |  the notice: ${listed("focus-end") ? "STILL THERE" : "gone"}`); await drawn(); photo("in-31-done"); }
   process.exit(0);
 }
 

@@ -19,6 +19,7 @@ final class KanboViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BroughtPlugin())
         bridge?.registerPluginInstance(CardPlugin())
         bridge?.registerPluginInstance(PlacesPlugin())
+        bridge?.registerPluginInstance(RingPlugin())
         Notices.shared.page = { [weak self] in self?.webView?.url }
     }
 

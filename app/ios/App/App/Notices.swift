@@ -20,7 +20,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
             UNNotificationCategory(identifier: name, actions: buttons, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden)
         }
         center.delegate = self
-        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour])])
+        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour]), kind(Ring.group, [], hidden: "The time is up")])
     }
 
     // MARK: May Kanbo show any?
@@ -67,6 +67,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
 
     /// Seen, not heard; and not at all when that task is on the screen.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notice: UNNotification, withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if let how = Ring.shown(notice, over: page?()) { return show(how) }
         let task = notice.request.content.userInfo["task"] as? String ?? ""
         show(!task.isEmpty && (page?()?.absoluteString.contains("task=\(task)") ?? false) ? [] : [.banner, .list, .badge])
     }

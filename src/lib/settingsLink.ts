@@ -47,3 +47,5 @@ export function takeSettingsLink(): { section: SettingsSection; workspace: strin
 
 /** /today?workspace=new: the CRM's "Create a workspace in Kanbo" (src/crm/CrmApp.tsx). Kanbo's New workspace window. */
 export const takeNewWorkspaceLink = (): boolean => take("workspace") === "new";
+/** /?focus=1: the phone's notice that the focus time is over, pressed. The focus page. */
+export const takeFocusLink = (): boolean => take("focus") === "1";

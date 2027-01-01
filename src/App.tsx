@@ -69,6 +69,7 @@ import { canPrefetchAhead, prefetchWhenIdle, whenIdle } from "./lib/lazyLoad";
 import { useAuth } from "./auth/AuthProvider";
 import { useToast } from "./components/Toast";
 import { reportError } from "./lib/monitoring";
+import { useFocusRing } from "./hooks/useFocusRing";
 import { useFocusTimer } from "./hooks/useFocusTimer";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { store, isNetworkError, keepOnScreen, getStrippedColumns, stampCreator, type InviteGrant, type NewProject, type AppBanner, type Bootstrap, type RealtimeChange, type PortfolioPatch } from "./data/store";
@@ -90,7 +91,7 @@ import type { AskAction, AskContext } from "./lib/askTypes";
 import { usePullToRefresh } from "./lib/pullToRefresh";
 import { isPushOnHere, listenForPushMessages } from "./lib/push";
 import { installState, isStandalone, promptInstall, takeNewTaskShortcut } from "./lib/install";
-import { takeNewWorkspaceLink, takeSettingsLink } from "./lib/settingsLink";
+import { takeFocusLink, takeNewWorkspaceLink, takeSettingsLink } from "./lib/settingsLink";
 import { mayBeSaid, NOT_ALLOWED } from "./lib/wordFilter";
 // 0048 (the UX wave): drag to plan, the guided first run, shared views, drops on projects and people, quick add
 import { DragLayer } from "./lib/dnd";
@@ -373,11 +374,11 @@ export default function App() {
   const [banner, setBanner] = useState<AppBanner | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState<string | null>(() => { try { return localStorage.getItem("kanbo-banner-dismissed"); } catch { return null; } });
   // the address this page opened at, read once (the URL effects below rewrite it)
-  const bootUrlRef = useRef<{ route: Route; task: string | null; comment: string | null; q: string | null; newTask: boolean } | null>(null);
+  const bootUrlRef = useRef<{ route: Route; task: string | null; comment: string | null; q: string | null; newTask: boolean; focus: boolean } | null>(null);
   if (!bootUrlRef.current) {
     const params = new URLSearchParams(window.location.search);
     // newTask: the installed app's "New task" shortcut (/today?new=1)
-    bootUrlRef.current = { route: routeOf(window.location.pathname, window.location.search) ?? { view: "plan" }, task: params.get("task"), comment: params.get("comment"), q: params.get("q"), newTask: params.get("new") === "1" };
+    bootUrlRef.current = { route: routeOf(window.location.pathname, window.location.search) ?? { view: "plan" }, task: params.get("task"), comment: params.get("comment"), q: params.get("q"), newTask: params.get("new") === "1", focus: params.get("focus") === "1" };
   }
   const [route, setRouteRaw] = useState<Route>(() => bootUrlRef.current!.route);
   // 0049: /link/slack?t=… (or a link kept through signing in): "Link your Slack account?" over the app
@@ -930,6 +931,9 @@ export default function App() {
 
   // load data once the user is known (immediately in demo mode)
   const authUserId = auth.user?.id ?? null;
+  // in the phone app: the end of a focus block, said by the phone when Kanbo isn't in front
+  const ring = useFocusRing(focus, { uid: authUserId ?? undefined, title: tasks?.find((t) => t.id === focus.taskId)?.title ?? "", open: focusOpen, again: settingsOpen,
+    say: (words) => toastAction(words, "Open", () => setFocusOpen(true)) });
 
   // 0060 Email in Kanbo: asked once per session (and again when Settings opens). Any error, or "off", hides all of
   // it and nothing else is asked (lib/emailInKanbo; demo mode asks nothing). Signing out or in as someone else asks again.
@@ -1665,6 +1669,7 @@ export default function App() {
     if (about && workspacesRef.current.some((w) => w.id === about)) setWorkspace(about);
     if (link) openSettingsRef.current(link.section);
     if (takeNewWorkspaceLink()) setNewWorkspaceOpen("crm");
+    if (takeFocusLink() || bootUrlRef.current?.focus) setFocusOpen(true);
   }, [tasks]);
 
   // a push notification clicked while Kanbo is open routes here, in place: a task opens
@@ -1676,6 +1681,7 @@ export default function App() {
     // (these would cover what was asked for; words half written in the phone's New task are still there the next time)
     if (newTaskAsked.current) newTaskAsked.current = false;
     setQuickAddOpen(false); setCmdOpen(false); closeSettings();
+    if (u.searchParams.get("focus") === "1") { setFocusOpen(true); return; } // (it covers the page, which stays where it was)
     const tid = u.searchParams.get("task"), comment = u.searchParams.get("comment");
     if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
     const t = (tasksRef.current ?? []).find((x) => x.id === tid);
@@ -5577,7 +5583,7 @@ export default function App() {
         </ErrorBoundary>
       )}
       {/* suggestions are yours; the task you chose to focus on (anyone's) is always included */}
-      {focusOpen && <Suspense fallback={null}><FocusMode focus={focus} tasks={focus.taskId && !myTasks.some((t) => t.id === focus.taskId) ? [...myTasks, ...seen.filter((t) => t.id === focus.taskId)] : myTasks} onClose={() => setFocusOpen(false)} onOpenTask={(id) => { setFocusOpen(false); setDetailId(id); }} /></Suspense>}
+      {focusOpen && <Suspense fallback={null}><FocusMode focus={focus} ring={ring} tasks={focus.taskId && !myTasks.some((t) => t.id === focus.taskId) ? [...myTasks, ...seen.filter((t) => t.id === focus.taskId)] : myTasks} onClose={() => setFocusOpen(false)} onOpenTask={(id) => { setFocusOpen(false); setDetailId(id); }} /></Suspense>}
       <Deferred when={newTaskOpen}><NewTaskModal open={newTaskOpen} onClose={() => { setNewTaskOpen(false); setNewTaskTemplate(null); }} onCreate={createTask} onCreateTag={createTag} onDeleteTag={deleteTag} projects={wsEditable} allTags={tags} members={wsMembers} currentUserId={currentUserId}
         canSee={wsGated || crms[workspace ?? ""] ? (u, pid) => { const w = projectWs(pid); return !w || rankFor(accessCtx, u, w, pid) >= 1; } : undefined} defaultStatus={newTaskStatus}
         defaultProjectId={newTaskProjectId && wsEditable.some((p) => p.id === newTaskProjectId) ? newTaskProjectId : undefined}

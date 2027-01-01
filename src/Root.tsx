@@ -32,7 +32,7 @@ import { rememberSettingsLink } from "./lib/settingsLink";
 import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
 import { keepZone } from "./lib/deviceZone";
 import { isNative } from "./lib/native";
-import { keepPhone } from "./lib/phoneNotices";
+import { keepPhone, quietRing } from "./lib/phoneNotices";
 import { keepAgreements } from "./lib/agreements";
 import { useTooOld, watchVersion } from "./lib/appVersion";
 import { endAsk, keepSafety, useSafety, useSafetyAsk } from "./lib/safety";
@@ -108,6 +108,7 @@ export function Gate() {
     // 0060: the link Kanbo emails to confirm an extra address, likewise
     const e = emailConfirmTokenFromUrl(window.location.href);
     if (e) rememberEmailConfirm(e);
+    void quietRing();                // (a block that runs is theirs, not the next person's: nor is its end)
     rememberSettingsLink();          // (0064: the email about a report opens Settings › Reports)
   }, [signedOut]);
   // 0050: an AI app's "connect to Kanbo" (/oauth/authorize?…): kept through signing in, out of the
