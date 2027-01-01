@@ -70,7 +70,7 @@
 .kcm-s-adm-field > p { color: var(--ink-3); font: 400 12px/18px var(--font-ui, var(--font-display)); }
 .kcm-s-adm-left { margin-right: auto; }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kcm-s-adm { padding: 14px 14px 16px; }
   .kcm-s-adm-acts { margin-left: 0; }
   .kcm-s-adm-line > input { width: 100%; margin-left: 0; }

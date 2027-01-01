@@ -139,7 +139,7 @@
 @keyframes kntIn { from { opacity: 0.35; translate: 0 4px; } }
 .knt-in { animation: kntIn var(--d-2, 160ms) var(--ease, ease); }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .knt-form { padding: 4px 12px 12px; }
   .knt-token, .knt-select, .knt-search .kset-input { font-size: 16px; }   /* 16px stops iOS zooming in */
   .knt-select { height: var(--h-lg, 40px); min-width: 0; width: 100%; }

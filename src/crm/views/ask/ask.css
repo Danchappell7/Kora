@@ -171,11 +171,12 @@
 .kcg-ask[data-narrow] .kcg-ask-act dl > div { grid-template-columns: 76px minmax(0, 1fr); }
 /* with a record open too: a little less each, and over the top of it when there's no room for three */
 @media (max-width: 1500px) { .kcs-stage:has(> .kcr-peek) > .kcg-ask-panel { width: 360px; } }
-@media (min-width: 861px) and (max-width: 1180px) {
+@media (min-width: 800px) and (max-width: 1180px) {
   .kcg-ask-panel { position: absolute; z-index: 30; inset: 0 0 0 auto; box-shadow: var(--e2-drop); }
 }
 @keyframes kcg-ask-panel-in { from { opacity: 0; translate: 12px 0; } }
-@media (max-width: 860px) {
+@media (min-width: 600px) and (max-width: 799px) { .kcg-ask-panel[data-phone] .kcg-ask[data-narrow] { --gutter: max(16px, calc((100vw - 680px) / 2)); } }
+@media (max-width: 799px) {
   .kcg-ask-field textarea { font-size: 16px; line-height: 24px; padding: 10px 0; }
   .kcg-ask-act dl > div { grid-template-columns: 84px minmax(0, 1fr); }
   .kcg-ask-act button, .kcg-ask-tools button { min-height: 44px; }
@@ -194,4 +195,4 @@
 .kcg-ask-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .kcg-ask-see { font: 500 13px/20px var(--font-ui); color: var(--accent-text); text-decoration: none; }
 .kcg-ask-see:hover { text-decoration: underline; }
-@media (max-width: 860px) { .kcg-ask-see { display: inline-flex; align-items: center; min-height: 44px; } }
+@media (max-width: 799px) { .kcg-ask-see { display: inline-flex; align-items: center; min-height: 44px; } }

@@ -154,7 +154,7 @@
 /* a file is over it */
 :is(.kcm-ed, .kcm-d)[data-over]::after { content: ""; position: absolute; inset: 0; z-index: 8; pointer-events: none; box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kcm-cv-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kcm-cv-foot > .kcm-cv-who { flex: 1 0 100%; }
   .kcm-cv-side { overflow: visible; }

@@ -14,6 +14,7 @@ import { ListView, type ListGroup } from "./ListView";
 import { BoardView, TimelineView, CalendarView, FilesView, MatrixView, type BoardGroup } from "./OtherViews";
 import { exportTasksCsv, printTasks, type TaskExportOptions } from "../../lib/exportTasks";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { readFilters, validFilters, filtersKey, EMPTY_FILTERS, type TaskFilters } from "../../lib/taskOps";
 import { bucketOpen, bucketWaiting, bucketDone, doneToday, dueFocusGroup, firstNameOf, type TaskBucket } from "../../lib/myTaskBuckets";
 import { dueState, getMember, KANBO_TODAY, STATUS_META, STATUS_ORDER, PRIORITY_META } from "../../data/data";
@@ -173,7 +174,7 @@ export function TasksPage({ tasks, allTasks, projects = [], view, setView, group
   presence?: PresenceMe | null;
 }) {
   const isMy = filterScope === "my";
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
 
   /* ---------------- tabs ---------------- */
   const [localTab, setLocalTab] = useState<string>(() => (isMy ? "open" : view));

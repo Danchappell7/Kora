@@ -166,7 +166,7 @@ mark.ksr-hl { color: inherit; background: var(--accent-tint, var(--accent-dim));
 @media (hover: none) { .ksr-forget { opacity: 1; } }
 
 /* ---------------- phones ---------------- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   /* the quick searches scroll sideways instead of taking three lines */
   .ksr-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: calc(-1 * var(--tv-gutter)); margin-right: calc(-1 * var(--tv-gutter)); padding: 0 var(--tv-gutter); }
   .ksr-quick::-webkit-scrollbar { display: none; }

@@ -6,10 +6,12 @@
      task panel), otherwise below it (or above when there's no room).
      Never off-screen; when nothing fits (a huge anchor) it sits in the
      bottom corner away from it.
-   • Phones (< 860px): docked to the bottom edge — or the top, when the
+   • Phones (< 800px): docked to the bottom edge — or the top, when the
      anchor sits in the bottom part of the screen and would be covered.
    • No anchor on screen: a centred card.
    ============================================================ */
+
+import { PHONE_BELOW } from "../../lib/breakpoints";
 
 export interface Box { top: number; left: number; width: number; height: number }
 export interface Size { width: number; height: number }
@@ -24,7 +26,7 @@ export interface CardPlacement {
 }
 
 /** under this width the card docks to an edge (the app's phone layout) */
-export const DOCK_BELOW = 860;
+export const DOCK_BELOW = PHONE_BELOW;
 export const CARD_GAP = 14;
 export const CARD_EDGE = 12;
 /** the spotlight ring's breathing room around the anchor */

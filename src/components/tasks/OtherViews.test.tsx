@@ -278,7 +278,7 @@ describe("CalendarView", () => {
     const on = (iso: string) => KANBO_TODAY.setTime(new Date(`${iso}T00:00:00`).getTime());
     const days = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     const due = (dueDate: string) => mk({ id: dueDate, title: `Due ${dueDate}`, dueDate });
-    beforeEach(() => { window.matchMedia = ((q: string) => ({ ...real(q), matches: q === "(max-width: 860px)" })) as typeof window.matchMedia; });
+    beforeEach(() => { window.matchMedia = ((q: string) => ({ ...real(q), matches: q === "(max-width: 799px)" })) as typeof window.matchMedia; });
     afterEach(() => { window.matchMedia = real; KANBO_TODAY.setTime(day); });
 
     it("this month opens at today; the days before are a tap away, the last of them first", () => {

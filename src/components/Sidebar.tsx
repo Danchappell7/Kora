@@ -237,7 +237,7 @@ main[tabindex="-1"]:focus { outline: none; }
 .ksb-scroll [data-tip]:hover::after { transform: none; }
 
 /* the phone drawer: a 300px sheet with touch-sized rows */
-@media (max-width: 860px) {
+@media (max-width: 799px) {
   .ksb { width: min(300px, 86vw); }
   .kskip { display: none; }   /* the drawer opens on the switcher, not a skip link */
   .ksb-search { display: flex; }

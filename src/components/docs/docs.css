@@ -108,7 +108,7 @@
 textarea.kdoc-title { height: 36px; field-sizing: content; }
 .kdoc-title::placeholder { color: var(--ink-4); opacity: 1; }
 .kdoc-title[data-readonly="true"] { margin-bottom: 16px; }
-@media (max-width: 859px) { .kdoc-title { font-size: 22px; line-height: 30px; } textarea.kdoc-title { height: 30px; } }
+@media (max-width: 799px) { .kdoc-title { font-size: 22px; line-height: 30px; } textarea.kdoc-title { height: 30px; } }
 
 .kdoc-save {
   display: inline-flex; align-items: center; gap: 6px; flex: none; height: 24px; white-space: nowrap;
@@ -155,7 +155,7 @@ textarea.kdoc-title { height: 36px; field-sizing: content; }
 .kdoc-block[data-type="h1"] .kdoc-text { font: 600 24px/32px var(--font-head); letter-spacing: -0.016em; }
 .kdoc-block[data-type="h2"] .kdoc-text { font: 600 19px/28px var(--font-head); letter-spacing: -0.01em; }
 .kdoc-block[data-type="h3"] .kdoc-text { font: 600 16px/24px var(--font-ui); }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kdoc-block[data-type="h1"] .kdoc-text { font-size: 21px; line-height: 28px; }
   .kdoc-block[data-type="h2"] .kdoc-text { font-size: 18px; line-height: 26px; }
 }
@@ -253,9 +253,9 @@ button.kdoc-callout-icon:hover { background: var(--fill-1); }
 .kdoc-block[data-indent="2"] > .kdoc-gutter { left: -4px; }
 .kdoc-block[data-indent="3"] > .kdoc-gutter { left: 20px; }
 /* phones: no gutter (it would cost the text 52px); "/" and the selection bubble do its work */
-@media (max-width: 859px) { .kdoc-gutter { display: none; } }
+@media (max-width: 799px) { .kdoc-gutter { display: none; } }
 /* touch screens wide enough for it: the handle of the line you're in */
-@media (hover: none) and (min-width: 860px) {
+@media (hover: none) and (min-width: 800px) {
   .kdoc-row[data-focus="true"] > .kdoc-gutter { opacity: 1; }
   .kdoc-gutter > .kdoc-gbtn:first-child { display: none; }
 }
@@ -353,7 +353,7 @@ button.kdoc-callout-icon:hover { background: var(--fill-1); }
   .kdoc-pop { animation: none; }
 }
 @media (hover: none) {
-  .kdocs-grip, .kdocs-acts .kibtn { opacity: 1; }
+  .kdocs-grip, .kdocs-acts .kibtn, .kdoc-iconpick[data-empty="true"] { opacity: 1; }
 }
 @media (max-width: 559px) {
   .kdocs-row { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 10px; margin: 0 -8px; padding-left: 8px; }

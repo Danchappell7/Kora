@@ -14,6 +14,7 @@ import { SetRow } from "./settingsBits";
 import { useOptionalToast } from "../rituals/shared";
 import { browserFamily, installState, isStandalone, onInstallStateChange, promptInstall, type InstallState } from "../../lib/install";
 import "./push.css";
+import { PHONE } from "../../lib/breakpoints";
 
 export interface InstallPromptProps {
   variant: "settings" | "nudge";
@@ -47,7 +48,7 @@ function ShareGlyph() {
 }
 
 const isPhone = () => {
-  try { return !!window.matchMedia?.("(max-width: 859px), (pointer: coarse)").matches; } catch { return false; }
+  try { return !!window.matchMedia?.(`${PHONE}, (pointer: coarse)`).matches; } catch { return false; }
 };
 
 export function InstallPrompt({ variant, onDismiss }: InstallPromptProps) {

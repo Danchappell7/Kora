@@ -94,7 +94,7 @@
 @keyframes kcalIn { from { opacity: 0.35; translate: 0 4px; } }
 
 /* ---- phones ---- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   /* the field gets the whole width; Copy sits under it, full width, at touch height */
   .kcal-field { flex-wrap: wrap; }
   .kcal-input-wrap, .kcal-skel { flex: 1 1 100%; }

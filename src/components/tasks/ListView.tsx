@@ -23,6 +23,7 @@ import {
 import { Popover } from "../primitives/Popover";
 import { useToast } from "../Toast";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { useListKeyboard, isTypingTarget, type ListKeyAction } from "../../hooks/useListKeyboard";
 import { pushUndo } from "../../lib/undoStack";
 import { parseDateText } from "../../lib/nlp";
@@ -718,7 +719,7 @@ export function ListView({ tasks: tasksIn, allTasks: allTasksIn, projects = NO_P
   dragToPlan?: boolean;
 }) {
   const entrance = useEntrance();
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
   const isTouch = useMediaQuery("(hover: none), (pointer: coarse)");
   // App rebuilds these arrays on every render; keep the old ones while nothing in them
   // changed, so the grouping memo and the memoised rows skip unrelated re-renders

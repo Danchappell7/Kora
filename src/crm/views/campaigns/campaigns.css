@@ -196,7 +196,17 @@
 .kcm-card[data-busy] .kcm-card-look { opacity: 0.5; }
 .kcm-card > .kibtn { position: absolute; right: -4px; top: 216px; }
 
-@media (max-width: 859px) {
+/* the email goes under what's said about it where there isn't room for both, and it scrolls with the page */
+@media (max-width: 1023px) {
+  .kcm-go { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
+  .kcm-go-mail { position: static; height: 480px; }
+  /* a campaign being written: its name has a line to itself, and the buttons go under it */
+  .kck-page-head:has(.kcm-name-in) { flex-wrap: wrap; row-gap: 4px; }
+  .kck-page-where:has(.kcm-name-in) { flex: 1 0 100%; }
+  .kck-page-where:has(.kcm-name-in) + .kck-page-actions { flex: 1; }
+  .kck-page-where:has(.kcm-name-in) + .kck-page-actions > .kcm-saved { margin-right: auto; }
+}
+@media (max-width: 799px) {
   .kcm-list-tools > input { flex: 1 1 180px; width: auto; }
   .kcm-scroll { overflow: visible; }
   .kcm-table, .kcm-table tbody { display: block; }
@@ -225,23 +235,19 @@
   .kcm-row-act { padding: 0 var(--gutter) var(--s-3) calc(var(--gutter) + 28px); }
   .kcm-maynot { padding: var(--s-4) var(--gutter); }
   .kcm-ed-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 88px; }
-  .kck-page-where:has(.kcm-name-in) { flex: 1 0 100%; }
-  .kck-page-where:has(.kcm-name-in) + .kck-page-actions { flex: 1; }
-  .kck-page-where:has(.kcm-name-in) + .kck-page-actions > .kcm-saved { margin-right: auto; }
   .kcm-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .ksheet-foot:has(> .kcm-last-wait) { flex-wrap: wrap; }
   .kcm-notes > .kce-notice:has(> .kce-notice-act) { flex-wrap: wrap; }
   .kcm-notes > .kce-notice:has(> .kce-notice-act) > div { flex-basis: calc(100% - 22px); }
   .kcm-notes .kce-notice-act { margin-left: 22px; }
   .kcm-last-wait { flex: 1 0 100%; }
-  .kcm-go { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
-  .kcm-go-mail { position: static; height: 480px; }
   .kcm-go-acts > .kbtn { flex: 1 1 auto; }
   .kcm-new-brand { flex: 1 0 100%; margin: 0; }
   .kcm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kcm-card-look { height: 200px; }
   .kcm-card > .kibtn { top: 196px; }
 }
+@media (min-width: 600px) { .kcm-go-acts > .kbtn.kbtn { flex: none; } }
 /* a finger needs 44px */
 @media (pointer: coarse) {
   .kcm-chip, .kcm-field-btn, .kcm-name-in, .kcm-go-acts > .kbtn, .kcm-new-ways > .kbtn { height: 44px; }

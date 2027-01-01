@@ -1114,7 +1114,7 @@ const PEOPLE_CSS = `
   .kppl-bar-end .kbtn:last-child { flex: 1; }
   .kppl-feedback { padding-left: 12px; }
 }
-@media (max-width: 859px) { .kppl-inner { padding: 0 16px 32px; } }
+@media (max-width: 799px) { .kppl-inner { padding: 0 var(--gutter, 16px) 32px; } }
 
 /* invite dialog */
 .kinvite { display: flex; flex-direction: column; gap: 16px; }

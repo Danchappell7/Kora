@@ -23,6 +23,7 @@ import {
 } from "../primitives";
 import { IdentityFields } from "../project/IdentityPicker";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { isSupabaseConfigured } from "../../lib/supabase";
 import {
   addPlanSection, applyProjectPlan, fallbackPlan, isPlanDay, leftSections, londonToday, mergePlanLeftovers, PLAN_LIMITS, PLAN_PROJECT_NAME_MAX,
@@ -87,7 +88,7 @@ export function ProjectPlanner({
   open, mode, workspaceId, workspaceName, project, sections, members, guestIds, tasks, currentUserId, aiEnabled, initialGoal, deps, onClose, onCreated,
 }: ProjectPlannerProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const isPhone = useMediaQuery("(max-width: 859px)");
+  const isPhone = useMediaQuery(PHONE);
   const appending = mode === "append" && !!project;
   const readOnly = !!guestIds?.includes(currentUserId);
   const roster = useMemo(() => plannerRoster(members, { guestIds, currentUserId }), [members, guestIds, currentUserId]);

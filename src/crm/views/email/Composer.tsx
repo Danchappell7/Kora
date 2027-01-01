@@ -12,6 +12,7 @@ import { AiFlag } from "../../../components/primitives";
 import { Button, Icon, IconButton, Pill, Popover } from "./ui";
 import { useToast } from "../../../components/Toast";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { PHONE } from "../../../lib/breakpoints";
 import { useBackCloses } from "../../../lib/backCloses";
 import type { CrmMailbox, CrmRecord, Id, MailFile } from "../../../../supabase/functions/_shared/crm/types";
 import { SEND_LIMITS } from "../../../../supabase/functions/_shared/crm/sequence";
@@ -60,7 +61,7 @@ const WINDOW_W = 572;
 
 function Dock() {
   const { windows } = useDock();
-  const phone = useMediaQuery("(max-width: 859px)");
+  const phone = useMediaQuery(PHONE);
   const open = windows.filter((w) => !w.min);
   // only as many open at once as fit side by side; the oldest tuck themselves away
   const count = open.length, newest = windows[windows.length - 1]?.id;
@@ -255,7 +256,7 @@ function ComposeWindow({ win }: { win: DockWindow }) {
     if (step === "review") root.current?.querySelector<HTMLElement>(".kce-send button")?.focus();
     else if (!root.current?.contains(document.activeElement)) focusWords(root.current);
   }, [step]);
-  const phone = useMediaQuery("(max-width: 859px)");
+  const phone = useMediaQuery(PHONE);
   /** Beside the text where there's room; on a phone, under it and brought into view. */
   const showPreview = (on: boolean) => {
     setPreview(on);

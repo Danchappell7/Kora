@@ -22,6 +22,7 @@ import { ReportCard, type CardActions, type CardReport } from "./ReportCard";
 import { starterReports, TEMPLATES } from "./templates";
 import { useArrange } from "./useArrange";
 import { accessLabel, dashboardLevel, useDashboards } from "./useDashboards";
+import { PHONE_BELOW } from "../../../lib/breakpoints";
 
 const byPlace = (a: Report, b: Report) => a.layout.position - b.layout.position;
 
@@ -63,8 +64,8 @@ export function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
   const [access, setAccess] = useState(false), [filling, setFilling] = useState(false), [present, setPresent] = useState(false), [more, setMore] = useState(false), [adding, setAdding] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null), addRef = useRef<HTMLButtonElement>(null);
   const [grid, columns] = useColumns();
-  const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= 860);
-  useEffect(() => { const f = () => setWide(window.innerWidth >= 860); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= PHONE_BELOW);
+  useEffect(() => { const f = () => setWide(window.innerWidth >= PHONE_BELOW); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
 
   /* one person's side of it: every report with an owner, narrowed to theirs */
   const team = useMemo(() => crm.members.filter((m) => m.role !== "guest"), [crm.members]);      // a guest can't open the CRM, so nothing here is theirs

@@ -54,7 +54,7 @@
 
   /* space (4px base) + layout */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
-  --gutter: 32px;            /* 16px under 860px (below) */
+  --gutter: 32px;            /* 16px under 800px (below) */
   --sidebar-w: 232px; --detail-w: 480px; --rail-w: 360px; --radar-w: 380px;
   --list-max: 1120px; --read-max: 720px;
   --header-h: 56px; --tabs-h: 44px;
@@ -87,7 +87,10 @@
   --z-header: 10; --z-panel: 60; --z-popover: 80; --z-dialog: 100; --z-palette: 120; --z-toast: 140;
 }
 [data-density="compact"] { --row-h: 30px; }
-@media (max-width: 859px) { html:root { --gutter: 16px; --row-h: 56px; } }
+@media (max-width: 799px) { html:root { --gutter: 16px; --row-h: 56px; } }
+/* an iPad mini upright, an unfolded phone, a small window: the phone's layout, and every page's content held to 680 in the
+   middle. Lines and bars still go from edge to edge, and what wants the width (a board, a table) gives itself the 16 back. */
+@media (min-width: 600px) and (max-width: 799px) { html:root { --gutter: max(16px, calc((100vw - 680px) / 2)); } }
 
 /* ============ PAPER (light) ============ */
 :root, [data-theme="light"] {
@@ -658,7 +661,7 @@ button[style*="background: var(--st-blocked)"], button[style*="background: var(-
 .kpanel-skel[data-mobile="true"] { width: 100%; border-left: 0; }
 .kpanel-skel-head { display: flex; align-items: center; gap: 4px; flex-shrink: 0; height: 52px; padding: 0 12px 0 24px; border-bottom: 1px solid var(--hairline); }
 .kpanel-skel-body { display: flex; flex-direction: column; gap: 4px; padding: 20px 24px; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kpskel-bar { padding: 0 var(--gutter, 16px); }
   .kpskel-body { padding: 12px var(--gutter, 16px) 24px; }
   .kpskel-wide { display: none; }
@@ -830,7 +833,7 @@ label:has(> input[style*="opacity: 0"]:focus-visible) {
 }
 
 /* ---- responsive ---- */
-@media (max-width: 860px) {
+@media (max-width: 799px) {
   .topbar { gap: 10px; padding: 12px 16px; flex-wrap: wrap; }
   .topbar-search { min-width: 0 !important; flex: 1; }
   .topbar-search span { display: none; }
@@ -869,7 +872,7 @@ label:has(> input[style*="opacity: 0"]:focus-visible) {
 }
 
 /* ---- phone layout ---- */
-@media (max-width: 860px) {
+@media (max-width: 799px) {
   html, body { overflow-x: hidden; }            /* never scroll sideways */
   .knav { height: var(--h-lg); padding: 0 10px; font-size: 15px; } /* roomier drawer rows */
   .kproj { height: var(--h-lg); padding: 0 10px; font-size: 14px; }
@@ -1189,7 +1192,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 .ksheet-layer[data-state="closing"] .ksheet { animation: ksheetOut var(--d-2) var(--ease-exit) forwards; }
 .ksheet-layer[data-state="closing"][data-side="right"] .ksheet { animation-name: ksheetOutRight; }
 .ksheet-layer[data-state="closing"][data-side="bottom"] .ksheet { animation-name: ksheetOutDown; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ksheet-layer[data-side] { align-items: flex-end; justify-content: center; padding: 0; }
   .ksheet-layer[data-side] .ksheet {
     width: 100%; height: auto; max-height: 92%; border-radius: var(--r-2xl) var(--r-2xl) 0 0;
@@ -1201,6 +1204,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
   .ksheet-body { padding-left: 16px; padding-right: 16px; }
   .ksheet-foot { padding-left: 16px; padding-right: 16px; }
 }
+@media (min-width: 600px) and (max-width: 799px) { .ksheet-layer[data-side] .ksheet { width: 560px; } }
 
 /* ---- Pill: the tone's ink on a 10% tint of itself (Paper deepens the ink a
    shade, so it stays AA on the sidebar, lanes and wells as well as the canvas) ---- */
@@ -1300,7 +1304,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
    reduce for motion. The wrapper reserves room for a tile's overhang. */
 .kpcover-wrap { position: relative; --kpc-h: 96px; --kpc-inset: 16px; --kpc-surface: var(--bg); --kpt-ring: var(--kpc-surface); }
 .kpcover-wrap[data-size="page"] { --kpc-h: 140px; --kpc-inset: var(--gutter, 32px); }
-@media (max-width: 859px) { .kpcover-wrap[data-size="page"] { --kpc-h: 104px; } }
+@media (max-width: 799px) { .kpcover-wrap[data-size="page"] { --kpc-h: 104px; } }
 .kpcover-wrap[data-surface="surface"] { --kpc-surface: var(--surface); }
 .kpcover-wrap[data-surface="raised"] { --kpc-surface: var(--surface-raised); }
 .kpcover-wrap[data-reserve="true"][data-tile="28"] { padding-bottom: 14px; }
@@ -1380,15 +1384,16 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
 .ktoast .kbtn .kkbd { opacity: 1; color: var(--ink-2); }
 /* beside the sidebar, never over its footer (Focus, the account row, theme, Settings):
    an Undo can stay up for 10s, and those controls must stay usable under it */
-@media (min-width: 860px) {
+@media (min-width: 800px) {
   body:has(aside.ksb) .ktoasts { left: calc(var(--sidebar-w, 232px) + 24px); max-width: calc(100vw - var(--sidebar-w, 232px) - 48px); }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ktoasts { left: 16px; right: 16px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); max-width: none; align-items: stretch; }
   .ktoast { width: auto; }
   /* a menu opens over a message that's still up, never under it */
   body:has([data-kpop]) .ktoasts { z-index: 1099; }
 }
+@media (min-width: 600px) and (max-width: 799px) { .ktoasts { left: calc((100vw - 560px) / 2); right: calc((100vw - 560px) / 2); } }
 @media (hover: none), (pointer: coarse) { .ktoast .kkbd, .kbtn .kkbd, .kmenu-item > .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
 
 /* ---- forced colours (Windows high contrast) ----

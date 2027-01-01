@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button, EmptyState, ProjectDot } from "../primitives";
 import { BarList, GroupedBars, LineChart } from "../charts";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { KANBO_TODAY, toLocalISO, todayISO, getProject, getMember } from "../../data/data";
 import { store } from "../../data/store";
 import { loadAppearance } from "../../lib/appearance";
@@ -54,7 +55,7 @@ export function ReportsView({ tasks, projects, members = [], onOpen, ...nav }: {
   /** open a task's detail (makes the "Oldest open" rows clickable) */
   onOpen?: (id: string) => void;
 } & InsightsNavProps) {
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
   const { scope, setScope, showScope, filterMine, who } = useInsightsScope(nav);
   const rateId = useId();
   const [weeks, setWeeks] = useState<number>(8);

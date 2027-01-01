@@ -203,7 +203,7 @@ export const FORK_CSS = `
 .kfork-emails { grid-column: 1 / -1; height: auto; min-height: 56px; padding: 8px 12px; resize: vertical; font-size: 13px; line-height: 20px; }
 .kfork-help { align-self: center; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 .kfork-emails[aria-invalid="true"] + .kfork-help { color: var(--signal, var(--prio-urgent)); }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   /* the row's button goes under its words, so the words keep the width */
   .kfork-row { flex-wrap: wrap; row-gap: 8px; }
   .kfork-row-text { flex: 1 1 calc(100% - 48px); }

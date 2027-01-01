@@ -260,17 +260,27 @@ textarea.kcw-in { height: auto; min-height: 72px; padding: 8px 10px; resize: ver
 .kcw-plan li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; min-height: 32px; font: 500 var(--t-ui)/var(--lh-ui) var(--font-ui); }
 .kcw-plan li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-@media (max-width: 859px) {
+/* one at a time: a phone, and a tablet held upright, where the sidebar is there as well (useNarrow in the three that ask) */
+@media (max-width: 1024px) {
   .kcw-panel { width: auto; flex: 1; border-left: 0; }
   .kcw-panel[data-sheet] { max-height: none; background: none; }
   .kcw-panel[data-sheet] .kcw-panel-body { overflow: visible; padding: var(--s-4) 0; }
   .kcw-panel[data-sheet] .kcw-panel-head { padding: 0 0 var(--s-3); }
-  .kcw-in, .kcw-pick { min-height: 44px; font-size: 16px; }
   .kcw-runs { width: 100%; border-right: 0; }
   .kcw-work[data-detail] .kcw-runs { display: none; }
   .kcw-work[data-detail] { flex-direction: column; }
   .kcw-work[data-detail] > .kcw-canvas { flex: 0 0 40%; }
   .kcw-work[data-detail] > .kcw-panel { border-top: 1px solid var(--hairline); }
+  .kcw-back.kibtn { display: inline-grid; }
+  /* the sheet scrolls past its own edge: nothing shows above the search but the sheet's handle, and the heading until it has scrolled away */
+  .kcw-panel[data-sheet]:focus { outline: none; }
+  .kcw-panel[data-sheet] { isolation: isolate; }
+  .kcw-panel[data-sheet] .kcw-panel-head { position: relative; z-index: 2; }
+  .kcw-panel[data-sheet] .kcw-picker-find::before { content: ""; position: absolute; inset: -16px 0 100%; border-radius: 12px 12px 0 0; background: inherit; }
+}
+@media (min-width: 600px) and (max-width: 799px) { .kcw-runs-list, .kcw-runs-bar { padding-inline: calc(var(--gutter) - 6px); } }
+@media (max-width: 799px) {
+  .kcw-in, .kcw-pick { min-height: 44px; font-size: 16px; }
   .kcw-section { display: grid; gap: 2px; }
   .kcw-hide-sm, .kcw-canvas[data-readonly] .kcw-zoom { display: none; }
   /* the name gets its own line; what you can do sits under it */
@@ -281,7 +291,6 @@ textarea.kcw-in { height: auto; min-height: 72px; padding: 8px 10px; resize: ver
   .kcw-switch { width: 40px; height: 24px; border-radius: 12px; }
   .kcw-switch span { width: 20px; height: 20px; }
   .kcw-switch[aria-checked="true"] span { translate: 16px 0; }
-  .kcw-back.kibtn { display: inline-grid; }
   .kcw-pct, .kcw-fit, .kcw-minus, .kcw-zoom .kibtn, .kcw-undo .kibtn { height: 44px; min-width: 44px; }
   .kcw-more.kibtn { opacity: 1; width: 40px; height: 40px; right: 0; }
   .kcw-canvas:not([data-readonly]) .kcw-card { padding-right: 44px; }
@@ -345,7 +354,7 @@ textarea.kcw-in { height: auto; min-height: 72px; padding: 8px 10px; resize: ver
 .kcw-panel-body[data-choosing] { padding: var(--s-2); }
 .kcw-panel-body[data-choosing] .kcw-picker-find { top: calc(-1 * var(--s-2)); margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) 4px; background: var(--bg); }
 [data-sheet] .kcw-panel-body[data-choosing] .kcw-picker-find { background: var(--surface-raised); }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kcw-vt-in { min-height: 44px; padding: 9px 44px 9px 10px; font-size: 16px; }
   .kcw-vt > .kcw-braces { width: 44px; height: 44px; right: 0; top: 0; }
   .kcw-braces[data-alone] { width: 44px; height: 44px; }
@@ -389,7 +398,7 @@ textarea.kcw-in:is(.kcw-say-box > *) { min-height: 0; resize: none; field-sizing
 .kcw-ask-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-2); margin: 0; font: 500 var(--t-meta)/18px var(--font-ui); color: var(--ink-2); }
 .kcw-ask .kcw-note { color: var(--ink-2); }
 .kcw-runs-end { padding: var(--s-3); font: 500 var(--t-meta)/17px var(--font-ui); color: var(--ink-3); }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kcw-versions > li { grid-template-columns: minmax(0, 1fr); }
   .kcw-versions .kcw-act { grid-column: 1; grid-row: auto; margin-left: -10px; }
 }
@@ -398,8 +407,8 @@ textarea.kcw-in:is(.kcw-say-box > *) { min-height: 0; resize: none; field-sizing
 .kcw-asks { display: grid; gap: var(--s-4); }
 .kcw-secret { display: flex; align-items: center; gap: var(--s-2); min-height: 32px; }
 .kcw-secret-dots { flex: 1; letter-spacing: 2px; color: var(--ink-2); }
-@media (max-width: 859px) {
-  .kck-page-actions .kcw-status .kcw-switch { width: 40px; min-width: 40px; height: 24px; min-height: 0; }
+@media (max-width: 799px) {
+  .kck-page-actions .kcw-status .kcw-switch { width: 40px; height: 24px; }
   .kck-page-where .kcw-title-in { min-height: 44px; }
   textarea.kcw-in:is(.kcw-say-box > *) { min-height: 44px; }
   .kcw-panel-name { height: 44px; }
@@ -413,9 +422,9 @@ textarea.kcw-in:is(.kcw-say-box > *) { min-height: 0; resize: none; field-sizing
   .kcw-list td:last-child { padding: 0; }
   .kcw-name { min-width: 0; min-height: 44px; max-width: calc(100vw - 176px); }
   .kcw-slot::before { inset: -11px; }
-  .kcw-panel[data-sheet]:focus { outline: none; }
-  /* the sheet scrolls past its own edge: nothing shows above the search but the sheet's handle, and the heading until it has scrolled away */
-  .kcw-panel[data-sheet] { isolation: isolate; }
-  .kcw-panel[data-sheet] .kcw-panel-head { position: relative; z-index: 2; }
-  .kcw-panel[data-sheet] .kcw-picker-find::before { content: ""; position: absolute; inset: -16px 0 100%; border-radius: 12px 12px 0 0; background: inherit; }
+}
+/* (a page's buttons are 44 high for a finger; a switch is a switch, and answers to the room around it) */
+@media (pointer: coarse) {
+  .kck-page-actions .kcw-status .kcw-switch { min-width: 0; min-height: 0; }
+  .kcw-pct, .kcw-fit, .kcw-minus, .kcw-zoom .kibtn, .kcw-undo .kibtn { height: 44px; min-width: 44px; }
 }

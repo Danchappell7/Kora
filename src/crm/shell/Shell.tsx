@@ -12,6 +12,7 @@ import { AppBg, Button, GlobalTipStyles, Icon } from "../../components/primitive
 import { useToast } from "../../components/Toast";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PHONE } from "../../lib/breakpoints";
 import { backCloses } from "../backSteps";
 import { chunk, lazyComponent, prefetchWhenIdle } from "../../lib/lazyLoad";
 import type { Id } from "../../../supabase/functions/_shared/crm/types";
@@ -42,7 +43,7 @@ const NewMailbox = lazyComponent(chunk(() => import("../views/email/connect").ca
 
 export function Shell({ access, theme }: { access: Pick<Access, "workspaces" | "workspace" | "choose">; theme: Pick<ReturnType<typeof useCrmTheme>, "theme" | "flip"> & Partial<ReturnType<typeof useCrmTheme>> }) {
   const sidebar = useSidebarPrefs();
-  const phone = useMediaQuery("(max-width: 860px)");
+  const phone = useMediaQuery(PHONE);
   useLayoutEffect(() => { backCloses(phone); return () => backCloses(false); }, [phone]);
   const { patch, prefs } = sidebar;
   const collapsed = useRef(prefs.collapsed); collapsed.current = prefs.collapsed;
@@ -86,6 +87,7 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
   const { toast } = useToast();
   const [drawer, setDrawer] = useState(false);
   const main = useRef<HTMLElement>(null);
+  useEffect(() => { if (!phone) setDrawer(false); }, [phone]);          // (the sidebar is there instead)
 
   const recordId = route.page === "record" ? route.id : null;
   useRecordNames(useMemo(() => (recordId ? [recordId] : []), [recordId]));     // its name, for the title, as it loads

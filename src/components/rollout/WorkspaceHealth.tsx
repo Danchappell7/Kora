@@ -18,6 +18,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Avatar, Button, Icon, IconButton, ProjectTile, Sheet } from "../primitives";
 import type { IconName, Project, RolloutPlan, Task, WorkspaceMember } from "../../data/types";
 import { lastActiveWords, namesLine, type WorkspaceHealth } from "../../lib/rollout";
+import { PHONE } from "../../lib/breakpoints";
 
 export type ActivityState = "loading" | "ok" | "off" | "failed";
 
@@ -59,7 +60,7 @@ type RowState = "ok" | "todo" | "empty";
 /** folded to its heading, on this device (it's tall, and People is under it). Until it's been folded or opened
  *  here, a phone starts it folded: unfolded it fills the first screen, and People is under it. */
 const FOLD_KEY = "kanbo-health-folded";
-const narrow = () => { try { return !!window.matchMedia?.("(max-width: 859px)")?.matches; } catch { return false; } };
+const narrow = () => { try { return !!window.matchMedia?.(PHONE)?.matches; } catch { return false; } };
 const readFolded = () => {
   try { const v = localStorage.getItem(FOLD_KEY); if (v === "1" || v === "0") return v === "1"; } catch { /* private mode */ }
   return narrow();
@@ -417,7 +418,7 @@ const HEALTH_CSS = `
   .khealth-row > .kbtn, .khealth-row > .khealth-select, .khealth-strip { margin-left: 44px; }
   .khealth-row > .khealth-select { flex: 1; max-width: none; }
 }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .khealth { padding: 14px 12px 8px 14px; }
   .khealth-tidy-row { flex-wrap: wrap; padding: 6px 0; }
   .khealth-tidy-title { flex-basis: calc(100% - 40px); white-space: normal; }

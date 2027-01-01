@@ -71,7 +71,7 @@ const LINE_CSS = `
   font: 600 14px/24px var(--font-ui, var(--font-display)); color: var(--accent-text, var(--accent)); border-radius: 4px; vertical-align: baseline; }
 .kwlcl-go:hover { text-decoration: underline; text-underline-offset: 3px; }
 .kwlcl-go > svg { align-self: center; }
-@media (max-width: 859px) { .kwlcl { margin-top: 12px; } }
+@media (max-width: 799px) { .kwlcl { margin-top: 12px; } }
 `;
 
 export function WelcomeCard({ workspaceName, logoUrl, workspaceId, content, goalRead, onOpenProject, onOpenTask, onOpenGoal, onOpenPeople, onDismiss }: WelcomeCardProps) {
@@ -254,7 +254,7 @@ div.kwlc-goal-open { cursor: default; }
 .kwlc-task-due { flex-shrink: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .kwlc-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--hairline); }
 .kwlc-foot-note { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kwlc { padding: 16px 14px 12px 16px; }
   .kwlc-project, .kwlc-task { min-height: 44px; }
 }

@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { describe, it, expect, vi, afterEach, beforeAll } from "vitest";
 import { render, screen, waitFor, fireEvent, within, act } from "@testing-library/react";
 import App from "./App";
+import { screenOf } from "./test/screen";
 import { loadAllChunks } from "./lib/lazyLoad";
 import { AuthProvider } from "./auth/AuthProvider";
 import { ToastProvider } from "./components/Toast";
@@ -51,6 +52,18 @@ const at = (url: string) => window.history.replaceState(null, "", url);
 const address = () => window.location.pathname + window.location.search;
 
 describe("App (demo mode)", () => {
+  it("turning a tablet with the phone's menu open puts the sidebar there, and the menu doesn't come back by itself", async () => {
+    const page = screenOf(744); track({ mockRestore: page.back });
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: /^More/ }));
+    expect(await screen.findByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+    page.turn(1133);
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
+    page.turn(744);
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+  });
+
   it("boots on Today, at its own address, with the places in the sidebar", async () => {
     await boot();
     const nav = screen.getByRole("navigation", { name: "Main" });

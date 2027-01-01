@@ -367,11 +367,16 @@ button.kce-out-main:focus-visible { outline: 2px solid var(--accent); outline-of
 .kce-inseq li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; margin-bottom: 4px; border-radius: var(--r-sm); background: var(--fill-1); font: 500 13px/20px var(--font-ui); }
 .kce-inseq li > svg { color: var(--ink-3); }
 
-@media (max-width: 859px) {
+@media (max-width: 1024px) {
+  .kce-mail { grid-template-columns: minmax(0, 1fr); }
+  .kce-list { border-right: 0; }
+}
+@media (max-width: 799px) {
   .kce-dock { left: 0; right: 0; max-width: none; flex-direction: column; align-items: stretch; gap: 0; }
   .kce-win, .kce-win[data-side]:not([data-big]), .kce-win[data-big] {
     position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; padding-bottom: env(safe-area-inset-bottom);
   }
+  .kce-win:not([data-min]) { box-sizing: border-box; padding-inline: calc(var(--gutter) - 16px); }          /* (held to the page's own width) */
   .kce-win[data-min] { position: static; width: auto; height: auto; margin: 0 8px; border-radius: var(--r-md) var(--r-md) 0 0; }
   .kce-two { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .kce-two > .kce-side { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
@@ -409,10 +414,10 @@ button.kce-out-main:focus-visible { outline: 2px solid var(--accent); outline-of
   .kce-bar .ksegmented button, .kce-bar [role="radio"], .kce-bar [role="tab"] { min-height: 44px; }
   .kce-drop { inset: 49px 0 0; }
   .kce-mail { display: block; overflow: auto; }
-  .kce-list { border-right: 0; min-height: 100%; padding-inline: 12px; }
+  .kce-list { min-height: 100%; padding-inline: calc(var(--gutter) - 4px); }
   .kce-rows { overflow: visible; }
   .kce-row { padding: 10px 8px; }
-  .kce-thread { padding: 10px 14px 96px; }
+  .kce-thread { padding: 10px calc(var(--gutter) - 2px) 96px; }
   .kce-thread-acts { width: 100%; }
   .kce-thread-acts .kbtn, .kce-out-acts .kbtn, .kce-inseq .kbtn { min-height: 44px; }
   .kce-out { flex-wrap: wrap; padding: 10px 2px; }

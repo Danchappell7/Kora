@@ -139,10 +139,10 @@ const WEEK_CSS = `
 
 @container (max-width: 943px) { .kweek-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (max-width: 559px) { .kweek-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   /* one column on a phone: a day is too short for a time strip (Schedule… sets the time) */
   .kweek-times, .kweek-mark { display: none; }
-  .kweek { padding: 16px 16px 32px; }
+  .kweek { padding: 16px var(--gutter, 16px) 32px; }
   .kweek-grid { grid-template-columns: 1fr; }
   .kweek-day { min-height: 0; }
   .kweek-empty { min-height: 36px; place-items: center start; padding-left: 4px; }

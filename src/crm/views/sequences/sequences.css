@@ -124,7 +124,12 @@
   .kce-sq-edit { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .kce-sq-preview { position: static; padding-top: 16px; border-top: 1px solid var(--hairline); }
 }
-@media (max-width: 859px) {
+@media (max-width: 1024px) { .kce-sq-saved[data-state="saved"], .kce-sq-table .kce-sq-wide { display: none; } }
+@media (min-width: 800px) and (max-width: 1024px) {
+  .kce-sq-list th, .kce-sq-list td { padding-inline: 3px; }
+  .kce-sq-list .kce-sq-name { display: block; max-width: 140px; margin-right: 0; }
+}
+@media (max-width: 799px) {
   .kce-sq-enroll { grid-template-columns: minmax(0, 1fr); }
   .kce-sq-see { position: static; max-height: none; padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
   .kce-sq-wait .kibtn { opacity: 1; }
@@ -141,7 +146,7 @@
   .kce-sq-clash .kce-notice { flex-wrap: wrap; }
   .kce-sq-clash .kce-notice-act { flex: 1 0 100%; padding-left: 22px; }
   .kce-sq-strip { gap: 6px 22px; }
-  .kce-sq-saved[data-state="saved"], .kce-sq-table .kce-sq-wide, .kce-sq-mail { display: none; }
+  .kce-sq-table .kce-sq-wide, .kce-sq-mail { display: none; }
   .kce-sq-people { padding-top: 6px; }
   .kce-sq-tick input { width: 20px; height: 20px; }
   /* a row is a card here: nothing to scroll sideways for */

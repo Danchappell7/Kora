@@ -60,7 +60,7 @@ const TAGS_CSS = `
 .ktm-opt[aria-checked="true"] { color: var(--ink); font-weight: 500; }
 .ktm-opt-check { margin-left: auto; color: var(--accent-text, var(--accent)); }
 .ktm-dialog { max-height: min(720px, 100%); }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ksheet.ktm-dialog { max-height: 92%; }
   /* 16px stops iOS zooming into a field on focus */
   .ktm-input, .ktm-name { font-size: 16px; }

@@ -52,7 +52,7 @@ export const ACROSS_CSS = `
 /* (its summary carries one more line: it wraps rather than run off a phone's edge) */
 [data-across] .kpj-card-side, [data-across] .kpj-pf-exec-head { flex-wrap: wrap; min-width: 0; row-gap: 6px; }
 [data-across] .kpj-card-side { justify-content: flex-end; }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kpj-pf-name { flex-wrap: wrap; row-gap: 0; }
   [data-across] .kpj-card-side { justify-content: flex-start; margin-left: 0; }
   .kpj-pf-only { flex-basis: 100%; }
@@ -62,7 +62,7 @@ export const ACROSS_CSS = `
 const PF_CSS = `
 .kup-pf-upd { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 /* a phone: a card's summary wraps under its name rather than push + Project off the edge */
-@media (max-width: 859px) { .kup-pf-card .kpj-card-side { flex-wrap: wrap; min-width: 0; row-gap: 6px; } }
+@media (max-width: 799px) { .kup-pf-card .kpj-card-side { flex-wrap: wrap; min-width: 0; row-gap: 6px; } }
 .kup-pf-upd .kbtn { margin-right: -8px; }
 @container (max-width: 599px) { .kup-pf-upd { align-items: flex-start; } .kup-pf-upd .kbtn { margin: 0 0 0 -8px; } }
 /* the table's head on a phone: its name and counts on one line, + Projects and Open on their own under it */

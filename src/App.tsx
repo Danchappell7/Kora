@@ -62,6 +62,7 @@ import { useToast } from "./components/Toast";
 import { reportError } from "./lib/monitoring";
 import { useFocusTimer } from "./hooks/useFocusTimer";
 import { useMediaQuery } from "./hooks/useMediaQuery";
+import { PHONE } from "./lib/breakpoints";
 import { store, isNetworkError, keepOnScreen, getStrippedColumns, stampCreator, type InviteGrant, type NewProject, type AppBanner, type Bootstrap, type RealtimeChange, type PortfolioPatch } from "./data/store";
 import { MemberProjects, type MemberProjectRow } from "./components/project/MemberProjects";
 import { offlineQueue, type DeadLetter } from "./lib/offlineQueue";
@@ -426,7 +427,7 @@ export default function App() {
   // 0047 approvals: the row/card chips for this workspace, and what waits on you / on others for you
   const [approvalSummaries, setApprovalSummaries] = useState<Record<string, ApprovalSummary>>({});
   const [myApprovals, setMyApprovals] = useState<MyApprovals>({ toReview: [], requested: [] });
-  const isMobile = useMediaQuery("(max-width: 860px)");
+  const isMobile = useMediaQuery(PHONE);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const focus = useFocusTimer();
   const [aiBusy, setAiBusy] = useState(false);
@@ -903,6 +904,8 @@ export default function App() {
       if (back && document.contains(back)) back.focus();
     }
   }, [sidebarOpen, isMobile, tasks === null]);
+  // (turned or opened out with the drawer open: the sidebar is there instead, and the drawer isn't left waiting for the way back)
+  useEffect(() => { if (!isMobile) setSidebarOpen(false); }, [isMobile]);
 
   // load data once the user is known (immediately in demo mode)
   const authUserId = auth.user?.id ?? null;

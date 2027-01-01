@@ -322,7 +322,7 @@ input.kpl-sec-name:focus { background: var(--field-bg, var(--surface)); border-c
 }
 
 /* ---------------- phones ---------------- */
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kpl { gap: 12px; }
   .kpl-steps { display: none; }
   .kpl-row2 { grid-template-columns: minmax(0, 1fr); }

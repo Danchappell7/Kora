@@ -104,10 +104,13 @@
 /* the delete-forever dialog */
 .kbin-dialog-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font: 400 14px/22px var(--font-ui, var(--font-display)); color: var(--ink-2); }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .kbin-toolbar { position: relative; }
   .kbin-toolbar .kpj-search { flex: 1 1 100%; width: auto; order: -1; }
-  /* wrapped lines would start with a separator: on phones the parts stand on their own */
+}
+/* a phone, and a page beside the sidebar on a tablet held upright */
+@media (max-width: 1023px) {
+  /* wrapped lines would start with a separator: here the parts stand on their own */
   .kbin-dot { display: none; }
   .kbin-meta { column-gap: 12px; }
   .kbin-row { flex-wrap: wrap; align-items: flex-start; row-gap: 4px; padding: 10px 8px 10px 4px; }
@@ -186,7 +189,7 @@
 .khist-skel-line { display: block; height: 10px; border-radius: var(--r-xs, 4px); }
 .khist-card .kempty { padding: 32px 16px; }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .khist-filters > .khist-field { flex: 1 1 140px; }
   .khist-range { flex: 1 1 100%; }
   .khist-range .khist-field { flex: 1 1 120px; }

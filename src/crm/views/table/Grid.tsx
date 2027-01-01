@@ -27,6 +27,7 @@ import { ontoBar } from "./beside";
 import { useDragSession } from "./useDragSession";
 import { useUnread } from "./useUnread";
 import { leftHere, nowhere, useLeaveHere } from "./visit";
+import { PHONE } from "../../../lib/breakpoints";
 
 export type { GridColumn };
 export interface GridHandle { /** `still`: without bringing the cell into view */ focus(still?: boolean): void; /** makes a record's row the one you're on, and leaves the keyboard where it is */ follow(recordId: Id): void; /** false when there's no line to start one on */ startNew(): boolean; cancel(): void; /** brings a column into view, with the keyboard on its heading; false when it isn't here (yet) */ showColumn(key: string): boolean; /** puts the keyboard on a row, in the first column after the name; false when it isn't here (yet) */ goToRow(id: string): boolean }
@@ -83,7 +84,7 @@ const memory = new Map<string, { top: number; left: number; sel: CellSel | null;
 function useMetrics(): { rowH: number; gutter: number; touch: boolean } {
   const read = () => {
     const mm = (q: string) => typeof window.matchMedia === "function" && !!window.matchMedia(q)?.matches;
-    const touch = mm("(pointer: coarse)") || mm("(max-width: 859px)");
+    const touch = mm("(pointer: coarse)") || mm(PHONE);
     return { touch, rowH: touch ? 44 : document.documentElement.dataset.density === "compact" ? 30 : 36, gutter: touch ? 40 : 44 };
   };
   const [m, setM] = useState(read);

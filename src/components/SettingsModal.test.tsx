@@ -424,7 +424,7 @@ describe("Settings sheet", () => {
 
 describe("Settings on a phone", () => {
   const phoneMedia = (query: string) => ({
-    matches: /max-width:\s*859px/.test(query), media: query, onchange: null,
+    matches: /max-width:\s*799px/.test(query), media: query, onchange: null,
     addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
   });
   let real: typeof window.matchMedia;

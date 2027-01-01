@@ -18,6 +18,7 @@ import {
 import "./styles/fonts";
 import "./styles/globalSheets";
 import "./styles/kanbo.css";
+import "./styles/touch.css";
 
 initMonitoring();
 // the browser offers "Install app" once, often before React mounts: keep it for <InstallPrompt>

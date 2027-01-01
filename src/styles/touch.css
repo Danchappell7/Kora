@@ -1,0 +1,69 @@
+/* ============================================================
+   KANBO — a finger on a big screen: an iPad, an Android tablet, a
+   folding phone opened out. It gets the computer's layout (800 and up),
+   so the rows it is drawn with are made for a mouse. Here they're tall
+   enough for a finger; what keeps its drawn size gets an invisible
+   area round it. Phones have rules of their own, beside each thing,
+   and so does the CRM. Every rule starts with "html", so it wins over
+   the sheet a component brings with it.
+   ============================================================ */
+@media (pointer: coarse) and (min-width: 800px) {
+  html:root { --row-h: 44px; }          /* every list's rows, compact or not */
+
+  /* ---- the sidebar ---- */
+  html .ksb :is(.knav, .knav[data-nested], .kproj, .ksb-quiet), html :is(.ksb-wsi, .ksb-arch-row, .ksb-focus, .ksb-me, .ksb-me-btn) { height: 40px; }
+  html .ksb .ksaved-del { width: 36px; height: 40px; background: none; }
+  html .ksb .ksaved-row > .knav[data-nested] { padding-right: 38px; }
+  html .kproj-act { height: 40px; }
+
+  /* ---- menus, and the command menu ---- */
+  html [data-kpop] [role^="menuitem"] { min-height: 40px; }
+  html :is([data-kpop] [role^="menuitem"], .kcmd-layer) .kkbd { display: none; }          /* no keyboard, no shortcut hint */
+
+  html .kcmd-foot .kcmd-hint, html .kcmd-foot:not(:has(.kcmd-usage)) { display: none; }          /* (nor words about its keys) */
+
+  /* ---- lists of tasks ---- */
+  html .ktv-sub { height: 40px; }
+  html .ktv-ghead { height: 40px; }
+  html .ktv-add { height: 40px; }
+  html .ktv-group:has(> .ktv-add) { padding-bottom: 40px; }
+  html .ktv-add-field { height: 36px; }
+  /* (a name cut short with "…" cuts an invisible area off as well: the room is its own) */
+  html :is(.ktv-title, .kgrp-open, .kpj-pf-open) { padding-block: 10px; margin-block: -10px; }
+  html .ktv-gtitle .ktv-gchev { opacity: 1; }
+  html .ktv-due .kdate[data-empty="true"] { opacity: 1; }
+  /* holding a row starts choosing: until then its box would only be pressed by accident */
+  html .ktv-list:not([data-selecting="true"]) .ktv-sel { display: none; }
+  html :is(.ktv-cal-task, .ktv-cal-event, .ktv-cal-more) { min-height: 28px; }
+  html .ktv-quad-item { min-height: 40px; }
+
+  /* ---- a task, and Settings ---- */
+  html .ktd-props { row-gap: 0; }
+  html .ktd-props dt { line-height: 40px; }
+  html .ktd-props dd, html .ktd-val:not([data-small="true"]), html .ktd-row { min-height: 40px; }
+  html .ktd-add-input { height: 40px; }
+  html .kset-tab { height: 40px; }
+
+  /* ---- fields that are drawn for a mouse ---- */
+  html :is(.kpj-field, .kpj-name-input, .kin-select, .khealth-select, .ktd-input, .ktd-pop-search, .ksr-input) { min-height: 40px; }
+
+  /* ---- mail, search, and rows with names in them ---- */
+  html :is(.kmail-view, .kmail-addview, .kin-row, .kwins-task) { min-height: 40px; }
+  html .kpt-item { padding-block: 10px; margin-block: 0; }
+
+  /* ---- drawn as they are, with 44px to press ---- */
+  html :is(button.kpill, .kgf-chip, .kgf-more, .kpj-chip, .kph-search, .kph-crumb, .kallbiz, .ktv-chip, .ktv-subbtn, .ktv-trig, .ktv-gtitle, .ktv-cal-chip),
+  html :is(.kpj-idf-emoji-btn, .kpj-idf-hue, .kbrief-fact, .kbrief-why-btn, .kbrief-ask, .kradar-more, .kday-earlier, .kinbox-link, .kup-line-proj),
+  html :is(.ktd-more, .kpj-about-identity, .kpt-more, .kkudos-more, .kuc-react, .knpv-chip, .kbd-count, .kweek-chip-open) { position: relative; }
+  html :is(button.kpill, .kgf-chip, .kgf-more, .kpj-chip, .kph-search, .kph-crumb, .kallbiz, .ktv-chip, .ktv-subbtn, .ktv-trig, .ktv-gtitle, .ktv-cal-chip)::before,
+  html :is(.kpj-idf-emoji-btn, .kpj-idf-hue, .kbrief-fact, .kbrief-why-btn, .kbrief-ask, .kradar-more, .kday-earlier, .kinbox-link, .kinbox-expand, .kup-line-proj)::before,
+  html :is(.ktd-more, .kpj-about-identity, .kpt-more, .kkudos-more, .kuc-react, .knpv-chip, .kbd-count, .kweek-chip-open)::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); translate: -50% -50%;
+  }
+  /* choices side by side, and tabs: to the edge of what holds them, and over the gap between one and the next */
+  html .kseg-btn { position: relative; }
+  html .kseg-btn::before { content: ""; position: absolute; inset: -2px -1px; }
+  html .ktab:not([data-tab-id="more"])::before { content: ""; position: absolute; inset: 0 -9px; }
+  html .ktab:not([data-tab-id="more"]):first-child::before { left: 0; }
+  html .ktab:not([data-tab-id="more"]):last-child::before { right: 0; }          /* (past the end, the row would have something to scroll to) */
+}

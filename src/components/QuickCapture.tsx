@@ -19,6 +19,7 @@ import {
 import { Icon, Avatar, Button, IconButton, AiMark, DateChip, PriorityGlyph, ProjectDot, Sheet, Kbd } from "./primitives";
 import { Popover } from "./primitives/Popover";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { PHONE } from "../lib/breakpoints";
 import { getMember, todayISO, KANBO_TODAY, TAGS } from "../data/data";
 import { parseTask, parseDateText, segments, splitLines, stripTokens, fmtMinutes, dayLabel, type NlpSpan, type NlpKind, type ParsedTask } from "../lib/nlp";
 import { IMPORT_LIMIT, type ImportRow } from "../lib/importTasks";
@@ -235,7 +236,7 @@ export function QuickCapture({ open, onClose, projects, members, defaultProjectI
   const fieldRef = useRef<FieldEl>(null);
   const projectBtn = useRef<HTMLButtonElement>(null);
   const personBtn = useRef<HTMLButtonElement>(null);
-  const isPhone = useMediaQuery("(max-width: 859px)");
+  const isPhone = useMediaQuery(PHONE);
   const uid = useId();
 
   useEffect(() => {
@@ -686,7 +687,7 @@ button.kcap-chip[aria-expanded="true"] { background: var(--fill-2); border-color
 .kcap-menu button > svg:last-child { color: var(--accent-text, var(--accent)); }
 .kcap-menu button[aria-checked="true"] { color: var(--ink); font-weight: 500; }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   /* the sheet's sides are 16px here: keep Close 12px in, as a titled sheet's is */
   .kcap-head { margin: -4px -4px 8px 0; }
   .kcap-input { font-size: 17px; }

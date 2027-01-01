@@ -3,6 +3,7 @@ import type { WorkflowGraph } from "../../../../supabase/functions/_shared/crm/t
 import { useSlackStatus } from "../../../components/integrations/useSlackStatus";
 import { useCrm } from "../../data/store";
 import { subtree } from "./graph";
+import { PHONE } from "../../../lib/breakpoints";
 
 /** Is a Slack channel connected in Kanbo's settings? Asked only once a step posts there. Null: no step does, or it isn't known. */
 export function useSlack(g: WorkflowGraph): boolean | null {
@@ -17,17 +18,16 @@ export function useSlack(g: WorkflowGraph): boolean | null {
   return on;
 }
 
-const QUERY = "(max-width: 859px)";
 /** A phone, or a window as narrow as one: the side panel becomes a sheet. */
-export function useNarrow(): boolean {
-  const [on, setOn] = useState(() => !!window.matchMedia?.(QUERY)?.matches);
+export function useNarrow(query = PHONE): boolean {
+  const [on, setOn] = useState(() => !!window.matchMedia?.(query)?.matches);
   useEffect(() => {
-    const m = window.matchMedia?.(QUERY);
+    const m = window.matchMedia?.(query);
     if (!m) return;
     const f = () => setOn(m.matches);
     f();
     m.addEventListener?.("change", f);
     return () => m.removeEventListener?.("change", f);
-  }, []);
+  }, [query]);
   return on;
 }

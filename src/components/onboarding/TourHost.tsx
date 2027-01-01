@@ -400,7 +400,7 @@ export const TOUR_CSS = `
 .ktour-hint { margin: 12px 0 0; font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 @keyframes ktourIn { from { opacity: 0.35; translate: 0 6px; } }
 @keyframes ktourFade { from { opacity: 0; } }
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .ktour-card { padding: 12px 14px 14px 16px; }
   .ktour-card::before { left: 16px; right: 16px; }
   .ktour-foot .kbtn { height: var(--h-touch, 44px); }

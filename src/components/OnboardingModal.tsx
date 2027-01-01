@@ -355,7 +355,7 @@ export function PlaceList({ rows }: { rows: { id: string; icon: IconName; name: 
 /* Shared by the welcome and onboarding sheets. New Paper & Navy tokens are
    read with a fallback to today's, so this looks right either side of P01. */
 export const FIRST_RUN_CSS = `
-@media (min-width: 860px) {
+@media (min-width: 800px) {
   .ksheet-layer.konb-layer { align-items: center; padding: 24px; }
 }
 .ksheet.konb { --sheet-w: 480px; overflow: hidden; }
@@ -431,7 +431,7 @@ export const FIRST_RUN_CSS = `
 .konb-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--hairline-strong); transition: width var(--d-2, 160ms) var(--ease), background var(--d-2, 160ms) var(--ease); }
 .konb-dot[data-on] { width: 18px; background: var(--accent-fill, var(--accent)); }
 
-@media (max-width: 859px) {
+@media (max-width: 799px) {
   .konb-body { padding: 28px 16px 4px; }
   .konb-body[data-solo] { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
   .konb-dots { padding: 12px 0 16px; }
