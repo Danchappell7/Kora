@@ -1774,6 +1774,8 @@ select id, name from public.workspaces order by name;
 
 ### Step 26: Report and Block (database update 0064)
 
+*(Steps 26 to 29 can be done in one go: Step 30.)*
+
 People can report what somebody wrote, a file, a person or something the AI wrote,
 and they can block a teammate. Apple and Google both ask for this before they take
 the phone app. **Nobody sees any of it until you've run this update.** It can go
@@ -2012,8 +2014,13 @@ this step:
 - Files that nobody can reach any more are removed. That includes what was deleted from
   the bin and has waited since: 500 a day, after the morning reminders.
 - Google is told to end Kanbo's access to the mailbox and calendar they had connected.
+- A client who was a guest stays a contact of the team: its CRM emails with them keep
+  their name.
 
-It's for accounts deleted from now on. What says a name from before keeps it.
+It's for accounts deleted from now on. What says a name from before keeps it. Two
+small faults go with it: a reaction put the name of whoever reacted on a colleague's
+comment (those comments get their writer's name back), and a report that has been dealt
+with now really goes a year later, as the privacy policy says.
 
 1. **Run the database update.** Paste this into Terminal. It fetches the new files and
    copies the update, and it shows nothing when it has worked:
@@ -2046,6 +2053,43 @@ It's for accounts deleted from now on. What says a name from before keeps it.
 **Run**. The tick box goes by itself within a few minutes, and names stay again. What
 already says Former member stays that way, and what was deleted stays deleted. The two
 functions can stay as they are.
+
+### Step 30: Steps 26, 27, 28 A and 29 in one go
+
+Everything above that only waits for you, in two goes of a minute or so each. It
+switches on **Report** and **Block**, joining a team with the account somebody already
+has, and what stays when somebody leaves, and it gets the server ready for the phone
+app. Each of those steps says what it does and how to undo it. Have you done one of them
+already? Then this does no harm: what's there already stays as it is.
+
+1. **Run the four database updates.** Paste this into Terminal. It fetches the new files
+   and copies the updates, and it shows nothing when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0067_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0064`, `0065`, `0066` and `0067` **true**, `not true`
+   **none**. (If `not true` says `0065 ends_with_the_sign_in`, that's fine too. If it
+   stops with an error, nothing has changed: wait a minute and run it again, or send me
+   what it says.)
+2. **Make a Supabase token.** Open <https://supabase.com/dashboard/account/tokens> and
+   press **Generate new token**. Name `Kanbo`, expires in **7 days**, for the project
+   **Danchappell7's Project**, and under Permissions **Edge Functions: Read and write**.
+   Copy it. Don't send it to anybody, me included.
+3. **Renew the functions.** Paste this into Terminal, press Enter, paste the token when
+   it asks (nothing shows while you do) and press Enter again:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh
+   ```
+
+   It counts them, one line each, and ends with **All 13 are in.** If it stops before
+   that, it says why: run the same line again.
+4. **Look at it.** Reload <https://www.kanbo.co.uk>. Under somebody else's comment it
+   now says **Report**, and **Settings › Account › Delete account** has a tick box.
 
 ---
 

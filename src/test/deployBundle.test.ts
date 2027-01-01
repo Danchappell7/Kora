@@ -14,6 +14,8 @@ import reports from "../../supabase/deploy/0064-0064_one_paste.sql?raw";
 import phones from "../../supabase/deploy/0065-0065_one_paste.sql?raw";
 import gettingIn from "../../supabase/deploy/0066-0066_one_paste.sql?raw";
 import leaving from "../../supabase/deploy/0067-0067_one_paste.sql?raw";
+import allFour from "../../supabase/deploy/0064-0067_one_paste.sql?raw";
+import renew from "../../scripts/renew-functions.sh?raw";
 import clock from "../../supabase/schedules/campaigns.sql?raw";
 import doc from "../../DEPLOYMENT.md?raw";
 import config from "../../supabase/config.toml?raw";
@@ -22,6 +24,7 @@ import { APP_IDS } from "../../supabase/functions/_shared/appIds.ts";
 const BUNDLES: Array<[string, string, string]> = [
   ["0051", "0057", upTo57],
   ["0051", "0058", upTo58],
+  ["0064", "0067", allFour],
 ];
 
 describe("supabase/deploy one-paste bundles", () => {
@@ -154,6 +157,15 @@ describe("supabase/deploy one-paste bundles", () => {
     expect(step).toContain("`https://htnchiljplrnjkwimgla.supabase.co/functions/v1/apple/callback`");
     expect(step).toContain(`Identifier \`${APP_IDS.services}\``);
     for (const end of ['echo "All five are in"; unset SUPABASE_ACCESS_TOKEN', 'echo "All three are in"; unset SUPABASE_ACCESS_TOKEN']) expect(step).toContain(end);
+  });
+
+  it("the four that wait in one go: every function those steps renew is in the one command, and the guide gives that and the one paste", () => {
+    const step = (n: number) => new RegExp(`\\n### Step ${n}:[\\s\\S]*?(?=\\n### Step |\\n## )`).exec(doc)?.[0] ?? "";
+    const listed = /^WAITING="([^"]+)"/m.exec(renew)![1].split(" "), until = step(28).split("**B. Once the Apple developer account is open**")[0];
+    const named = [step(26), step(27), until, step(29)].flatMap((t) => [...t.matchAll(/supabase functions deploy ([a-z-]+)/g)].map((m) => m[1]));
+    expect(named.filter((f) => !listed.includes(f))).toEqual([]); expect(new Set(listed).size).toBe(listed.length);
+    expect(step(30)).toContain("cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0067_one_paste.sql");
+    expect(step(30)).toContain("cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh\n"); expect(step(30)).toContain(`**All ${listed.length} are in.**`);
   });
 
   it("leaving: the paste is 0067 alone, made from today's file; the two functions come after it, both open to whoever isn't signed in", () => {
