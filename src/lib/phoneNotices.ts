@@ -26,6 +26,9 @@ interface Address { handle: string; kind: string; env: string }
 export interface PhoneState { /** the phone's own yes: "ask" before anybody was asked */ allowed: "on" | "off" | "ask"; on: boolean; details: boolean; id: string }
 
 const MINE = "kanbo-phone", LEFT = "kanbo-phone-left", INSTALL = "kanbo-install";
+/** Said behind the app's version: its own code has "Approve", "Add to Today" and a reply in the CRM (Notices.swift, Notices.java), so the server may send
+ *  notices that have them (webpush.ts). An app that doesn't say it gets the buttons there always were. */
+const KNOWS = "+press";
 const AGAIN_MS = 12 * 3_600_000, NEW_KEY_MS = 30 * 86_400_000;
 
 const read = async <T>(name: string): Promise<T | null> => { try { return JSON.parse((await safe.getItem(name)) || "null") as T | null; } catch { return null; } };
@@ -70,7 +73,7 @@ async function register(uid: string, change: Partial<Pick<Mine, "on" | "details"
   // the last one it had is better than none: Apple and Google aren't always there
   if (on && (await allowed()) === "on") at = (await within(15_000, phone("Kanbo", "address") as Promise<unknown> as Promise<Address>)) ?? was?.at ?? null;
   const { data: id, error } = await supabase.rpc("save_app_device", { p_install: await install(), p_platform: platform(), p_name: named(),
-    p_version: (await ask<{ version?: string }>("App", "getInfo"))?.version ?? null, p_handle: at?.handle ?? null, p_handle_kind: at?.kind ?? null, p_handle_env: at?.env ?? null, p_details: details });
+    p_version: `${(await ask<{ version?: string }>("App", "getInfo"))?.version ?? "?"}${KNOWS}`, p_handle: at?.handle ?? null, p_handle_kind: at?.kind ?? null, p_handle_env: at?.env ?? null, p_details: details });
   if (!error && id === null && was && owner === uid) await clear();   // (suspended: they may have no phone here any more)
   if (error || typeof id !== "string" || owner !== uid) return null;
   let key = was?.id === id && Date.now() - was.made < NEW_KEY_MS ? was.key : "", made = was?.made ?? 0;

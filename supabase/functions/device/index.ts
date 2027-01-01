@@ -9,7 +9,8 @@
 //   • SUPABASE_DB_URL (injected) — db.ts opens one small pool; every read and
 //     write for a person runs as that person, as in the REST API.
 //   • SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (injected) — who is told about a
-//     comment or an assignment (_shared/taskNotices.ts), and "In 1 Hour".
+//     comment or an assignment (_shared/taskNotices.ts) or an approval
+//     (_shared/approvalSend.ts), and "In 1 Hour".
 //   • RESEND_API_KEY, REMINDER_FROM, APP_URL, and the push keys: as for notify.
 //
 // No CORS: no web page calls this.
@@ -20,13 +21,14 @@
 // Needs:   migration 0065; before it every call answers 503. No new secrets.
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sendApprovalNotice } from "../_shared/approvalSend.ts";
 import { createApiDb, type ApiDb } from "../_shared/api/db.ts";
 import { handleDeviceRequest } from "../_shared/device.ts";
 import { remindAgain } from "../_shared/dueAt.ts";
 import { hit, KEY_PREFIX } from "../_shared/limits.ts";
 import { supabaseQueueStore } from "../_shared/notifyQueue.ts";
 import { sendersFromEnv } from "../_shared/phonepush.ts";
-import { NOTICE_LIMIT, personsName, sendTaskNotice, type TaskEvent } from "../_shared/taskNotices.ts";
+import { NOTICE_LIMIT, type NoticeEnv, personsName, sendTaskNotice, type TaskEvent } from "../_shared/taskNotices.ts";
 
 const APP_URL = (Deno.env.get("APP_URL") || "https://www.kanbo.co.uk").replace(/\/+$/, "");
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
@@ -41,15 +43,17 @@ function afterwards(work: Promise<unknown>): void {
   (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(quiet);
 }
 
-async function tell(actorId: string, ev: TaskEvent, taskId: string): Promise<void> {
+async function notices(actorId: string, go: (env: NoticeEnv, actorName: string) => Promise<unknown>): Promise<void> {
   const env = {
     resendKey: Deno.env.get("RESEND_API_KEY"), from: Deno.env.get("REMINDER_FROM") ?? "Kanbo <onboarding@resend.dev>",
     appUrl: APP_URL, senders: sendersFromEnv((k) => Deno.env.get(k)),
   };
   if (!env.resendKey && !env.senders) return;
   if (!(await hit(supa, `${KEY_PREFIX}notify:${actorId}`, NOTICE_LIMIT)).allowed) return;
-  await sendTaskNotice(supa, env, { actorId, actorName: await personsName(supa, actorId), ev, taskId });
+  await go(env, await personsName(supa, actorId));
 }
+const tell = (actorId: string, ev: TaskEvent, taskId: string) => notices(actorId, (env, actorName) => sendTaskNotice(supa, env, { actorId, actorName, ev, taskId }));
+const decided = (actorId: string, approvalId: string) => notices(actorId, (env, actorName) => sendApprovalNotice(supa, env, { actorId, actorName, approvalId }));
 
 Deno.serve(async (req) => {
   try {
@@ -66,6 +70,7 @@ Deno.serve(async (req) => {
     appUrl: APP_URL,
     apiBase: `${SUPABASE_URL}/functions/v1/api/v1`,
     tell: (userId, ev, taskId) => afterwards(tell(userId, ev, taskId)),
+    decided: (userId, approvalId) => afterwards(decided(userId, approvalId)),
     remind: (userId, task, now) => remindAgain(supa, supabaseQueueStore(supa), userId, task, now),
   });
 });

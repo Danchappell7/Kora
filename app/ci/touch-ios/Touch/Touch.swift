@@ -156,11 +156,11 @@ final class Touch: XCTestCase {
         return there
     }
     /// Pressed for a while, it shows its buttons. One that has gone from the top by then is in the phone's list, which comes down from the edge.
-    func buttons(of words: String, _ name: String) -> Bool {
+    func buttons(of words: String, _ name: String, has: String = "In 1 Hour") -> Bool {
         for i in 1...3 {
             let notice = shown(words)
             if notice.exists, notice.isHittable { notice.press(forDuration: 1.3) }
-            if home.buttons["In 1 Hour"].firstMatch.waitForExistence(timeout: 4) { sleep(1); photo(name); return true }
+            if home.buttons[has].firstMatch.waitForExistence(timeout: 4) { sleep(1); photo(name); return true }
             say("(no buttons yet: \(i))")
             home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))); sleep(2); photo("\(name)-list-\(i)")
         }
@@ -421,6 +421,7 @@ final class Touch: XCTestCase {
         focus()
         meeting()
         lock()
+        presses()
         many()
     }
     /// A notice about one comment among many: pressed, its task opens there (src/lib/atComment.ts).
@@ -605,6 +606,25 @@ final class Touch: XCTestCase {
         let join = home.buttons["Join"].firstMatch, safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"), there = join.waitForExistence(timeout: 5); photo("in-40-meeting-held")
         if there { join.tap(); say("Join  ->  \(safari.wait(for: .runningForeground, timeout: 20) ? "opened outside Kanbo" : "NOT OPENED")"); sleep(2); photo("in-40-meeting-join") } else { say("IT HAS NO BUTTON TO JOIN") }
         tell("meeting", nil); app.activate(); sleep(2)
+    }
+    /// The newer buttons: an approval, one that has changed since, a task for today, and an answer in the CRM. (A simulator has no passcode, so that
+    /// "Approve" waits for an unlocked phone can't be seen here: app/ci/press.test.ts reads that it's asked for)
+    func presses() {
+        func way(_ kind: String, _ words: String, _ button: String, _ name: String) -> Bool {
+            XCUIDevice.shared.press(.home); sleep(2)
+            guard comes(kind, says: words, "in-42-press-\(name)-notice"), buttons(of: words, "in-42-press-\(name)", has: button) else { return false }
+            home.buttons[button].firstMatch.tap(); return true
+        }
+        if way("approve", "asked for your approval", "Approve", "approve") { say("Approve, on a notice  ->  \(heard("/approve"))") }
+        if way("changed", "asked for your approval", "Approve", "changed") {
+            say("one that has changed: it's \(shown("It has changed since you were asked").waitForExistence(timeout: 25) ? "told" : "NOT TOLD")"); photo("in-42-press-changed-told")
+        }
+        if way("today", "assigned you a task", "Add to Today", "today") { say("Add to Today  ->  \(heard("/today {"))") }
+        if way("answer", "mentioned you on", "Reply", "crm") {
+            sleep(3); if home.keyboards.firstMatch.waitForExistence(timeout: 8) { home.typeText("I will ring them"); sleep(1) } else { say("NO KEYBOARD FOR THE REPLY") }
+            photo("in-42-press-crm-reply"); home.buttons["Send"].firstMatch.tap(); say("a reply in the CRM  ->  \(heard("I will ring them"))")
+        }
+        XCUIDevice.shared.press(.home); sleep(2)
     }
     /// How long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and with nobody answering.
     func many() {

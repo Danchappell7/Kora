@@ -103,11 +103,15 @@ function device(q, at, body, answer) {
     const on = (date, some) => ({ date, left: some.length, overdue: 0, items: some.map(line) });
     return answer(200, { v: 1, unread: 3, days: [on(day(0), open.filter((t) => !t.due_date || t.due_date <= day(0))), on(day(1), open.filter((t) => t.due_date === day(1)))] });
   }
+  // an approval, and an answer in the CRM: "asked" is what the notice was about, as it was when it was written
+  if (at === `/approval/${APPROVAL}/approve`) return body?.asked === ASKED ? answer(200, { id: APPROVAL }) : answer(422, { error: "refused", message: "It has changed since you were asked, so it wasn't approved. Open Kanbo to look at it again." });
+  if (at === `/crm/${CRM_SAID}/reply`) return answer(201, { id: randomUUID() });
   const task = tables.tasks?.find((t) => at.includes(t.id));
   if (!task) return answer(404, { error: "gone", message: "That task isn't there any more." });
   if (at.endsWith("/done")) { task.status = "done"; task.completed_at = new Date().toISOString(); }
   if (at.endsWith("/reopen")) { task.status = "todo"; task.completed_at = null; }
   if (at.endsWith("/move")) task.due_date = body?.date;
+  if (at.endsWith("/today")) task.plan_today = true;
   if (at.endsWith("/reply")) (tables.comments ??= []).push({ id: randomUUID(), task_id: task.id, user_id: ada.id, author_name: "Ada Park", body: body?.body, mentions: [], created_at: new Date().toISOString() });
   answer(at.endsWith("/reply") ? 201 : 200, { id: task.id, title: task.title, date: task.due_date ?? null, time: null });
 }
@@ -120,8 +124,18 @@ function longTalk(task) {
 }
 /** A task a teammate has just given her. Nothing tells the page (there's no live line here), so it's seen once the page is read again. */
 function given(title) { const like = tables.tasks?.[0]; if (!like) return; tables.tasks.push({ ...like, id: randomUUID(), title, description: null, status: "todo", completed_at: null, due_date: null, due_time: null, created_at: new Date().toISOString() }); say(`a task from Leo: "${title}"`); }
-/** A notice for Ada's phone, with everything Kanbo's server sends (phonepush.ts). `buttons`: due, talk or given; or "comment", about one of many. */
+const APPROVAL = "0a0a0a0a-0000-4000-8000-0000000000e1", CRM_SAID = "0a0a0a0a-0000-4000-8000-0000000000e2", ASKED = "a5".repeat(16);
+/** A notice for Ada's phone, with everything Kanbo's server sends (phonepush.ts). `buttons`: due, talk, given, today, approve or answer; "comment", about one of
+ *  many; or "changed", an approval that's no longer what it was. */
 function noticeFor(buttons, title) {
+  if (buttons === "answer") {
+    const r = tables.crm_records[0];
+    return { title: `Leo Grant mentioned you on ${r.name}`, body: "Open the CRM to see it.", url: `/crm/o/companies/${r.id}/comments#${CRM_SAID}`, user: ada.id, tag: "crm-e2", count: "3", channel: "people", buttons, crm: CRM_SAID };
+  }
+  if (buttons === "approve" || buttons === "changed") {
+    const task = tables.tasks?.find((t) => t.title === title) ?? tables.tasks?.at(-1) ?? { id: randomUUID(), title: "Order more chairs" };
+    return { title: "Leo Grant asked for your approval", body: task.title, url: `/?task=${task.id}`, user: ada.id, kind: "approval", task: task.id, tag: `approval-${buttons}`, count: "3", channel: "people", buttons: "approve", approval: APPROVAL, asked: buttons === "approve" ? ASKED : "0".repeat(32) };
+  }
   if (buttons === "comment") {
     const task = tables.tasks?.find((t) => t.title === title) ?? tables.tasks?.[0], one = task && longTalk(task);
     if (one) return { title: "Leo Grant commented", body: task.title, url: `/?task=${task.id}&comment=${one.id}`, user: ada.id, kind: "comment", task: task.id, tag: `task-${task.id}`, count: "4", channel: "tasks", buttons: "talk", comment: one.id };

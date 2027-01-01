@@ -18,13 +18,18 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         let reply = UNTextInputNotificationAction(identifier: "reply", title: "Reply", options: .authenticationRequired, textInputButtonTitle: "Send", textInputPlaceholder: "Write a reply")
         // (only an app that's in front may open another, so this one brings Kanbo there first)
         let join = UNNotificationAction(identifier: Meeting.join, title: "Join", options: .foreground)
+        let today = UNNotificationAction(identifier: "today", title: "Add to Today")
+        // (it can't be taken back. "destructive", so that a double tap of the fingers on an Apple Watch doesn't press it: that takes the first button that isn't)
+        let approve = UNNotificationAction(identifier: "approve", title: "Approve", options: [.authenticationRequired, .destructive])
         func kind(_ name: String, _ buttons: [UNNotificationAction], hidden: String = "Something new in your Inbox") -> UNNotificationCategory {
             // (when somebody clears the end of a focus block, Kanbo is woken and takes the block off the Lock Screen as well)
             UNNotificationCategory(identifier: name, actions: buttons, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden, options: name == Ring.group ? .customDismissAction : [])
         }
         center.delegate = self
-        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour]), kind(Ring.group, [], hidden: "The time is up"),
-                                            kind(Meeting.joined, [join], hidden: "A meeting is coming up"), kind(Meeting.plain, [], hidden: "A meeting is coming up")])
+        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour]),
+            // (the server sends these to an app that says it knows them: src/lib/phoneNotices.ts)
+            kind("today", [today, hour]), kind("approve", [approve]), kind("answer", [reply], hidden: "Something new in your CRM"), kind(Ring.group, [], hidden: "The time is up"),
+            kind(Meeting.joined, [join], hidden: "A meeting is coming up"), kind(Meeting.plain, [], hidden: "A meeting is coming up")])
     }
 
     // MARK: May Kanbo show any?
@@ -111,8 +116,11 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
             return ended()
         }
         // for whoever is signed in here, and nobody before them
-        guard let task = said["task"] as? String, UUID(uuidString: task) != nil, let me = Me.kept, me.user == said["user"] as? String else { return ended() }
-        var wish = Wish(path: "/task/\(task)/", body: [:], title: notice.content.title, page: said["url"] as? String ?? "/", user: me.user)
+        guard let me = Me.kept, me.user == said["user"] as? String else { return ended() }
+        func id(_ of: String) -> String? { (said[of] as? String).flatMap { UUID(uuidString: $0) == nil ? nil : $0 } }
+        // what the button is about: the request itself, a comment in the CRM, or the task
+        guard let way = press.actionIdentifier == "approve" ? id("approval").map({ "/approval/\($0)/" }) : id("crm").map({ "/crm/\($0)/" }) ?? id("task").map({ "/task/\($0)/" }) else { return ended() }
+        var wish = Wish(path: way, body: [:], title: notice.content.title, page: said["url"] as? String ?? "/", user: me.user)
         var again: UNNotificationRequest?
         switch press.actionIdentifier {
         case "done": wish.path += "done"
@@ -121,13 +129,22 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
             again = notice
         case "move":
             wish.path += "move"
-            wish.body = ["date": tomorrow()]
+            wish.body = ["date": day(1)]
+        case "today":
+            // (the day it's pressed: one that gets through tomorrow is told so, and isn't put on tomorrow)
+            wish.path += "today"
+            wish.body = ["date": day(0), "timezone": TimeZone.current.identifier]
+        case "approve":
+            // (as it was when the notice was written: once that has changed Kanbo says so, and approves nothing)
+            guard let asked = said["asked"] as? String else { return ended() }
+            wish.path += "approve"
+            wish.body = ["asked": asked]
         case "reply":
             let words = ((press as? UNTextInputNotificationResponse)?.userText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if words.isEmpty { return ended() }
             wish.path += "reply"
             wish.body = ["body": words]
-            if let to = said["comment"] as? String { wish.body["to"] = to }
+            if let to = said["comment"] as? String, id("crm") == nil { wish.body["to"] = to }
         default: return ended()
         }
         let more = UIApplication.shared.beginBackgroundTask(withName: "A button on a notice")
@@ -151,12 +168,13 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         SceneDelegateProxy.shared.handle(openURL: page)
     }
 
-    private func tomorrow() -> String {
+    /// 0: today, 1: tomorrow
+    private func day(_ ahead: Int) -> String {
         let day = DateFormatter()
         day.calendar = Calendar(identifier: .gregorian)
         day.locale = Locale(identifier: "en_US_POSIX")
         day.dateFormat = "yyyy-MM-dd"
-        return day.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date())
+        return day.string(from: Calendar.current.date(byAdding: .day, value: ahead, to: Date()) ?? Date())
     }
 
     // MARK: Asking Kanbo for it

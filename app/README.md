@@ -26,6 +26,12 @@ Play Console change together.
 **Before the app is in any store, or on a tester's phone: DEPLOYMENT.md Step 30** (updates 0064 to 0067 and the functions, in one go). Without it there's
 no reporting and no deleting of names, which both stores ask for, and the widget, sharing and Siri aren't offered, since the phone can't get its key.
 
+## Buttons on notices
+
+Kanbo's server sends a button only to an app that knows it. The app says so behind its version when it registers (`1.1+press`, `src/lib/phoneNotices.ts`);
+`webpush.ts` reads that, and an app that doesn't say it gets the buttons there always were. A later button needs a word of its own there
+(`1.2+press+snooze`): an app that's out already never learns a new one.
+
 ## When the company accounts exist
 
 None of this is switched on. Nothing here is a secret except where it says so.

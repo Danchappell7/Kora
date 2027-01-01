@@ -29,7 +29,7 @@ afterEach(() => { delete (window as { Capacitor?: unknown }).Capacitor; vi.useRe
 describe("this phone, at Kanbo's server", () => {
   it("somebody signs in: a row without an address, and a key the phone's own code can read; nobody is asked anything", async () => {
     keepPhone(ADA); await done();
-    expect(asked("save_app_device")).toEqual([{ p_install: kept["kanbo-install"], p_platform: "ios", p_name: "iPhone", p_version: "1.0", p_handle: null, p_handle_kind: null, p_handle_env: null, p_details: true }]);
+    expect(asked("save_app_device")).toEqual([{ p_install: kept["kanbo-install"], p_platform: "ios", p_name: "iPhone", p_version: "1.0+press", p_handle: null, p_handle_kind: null, p_handle_env: null, p_details: true }]);
     expect(kept["kanbo-install"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(mine()).toMatchObject({ key: "kanbo_dk_1", user: ADA, id: ROW, on: false }); expect(mine()!.api).toMatch(/\/functions\/v1\/device$/);
     expect(calls.filter(([, m]) => m === "notices" || m === "address")).toEqual([]);

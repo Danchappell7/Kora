@@ -24,7 +24,7 @@ describe("the phone's word before a meeting, in the phones' code", () => {
   });
   it("iPhone: Join brings Kanbo to the front first, as only an app that's there may open another; Android: straight to the app the link belongs to", () => {
     expect(notices).toMatch(/UNNotificationAction\(identifier: Meeting\.join, title: "Join", options: \.foreground\)/); expect(swift).toMatch(/applicationState == \.active[\s\S]*didBecomeActiveNotification/);
-    expect(notices.indexOf("press.actionIdentifier == Meeting.join")).toBeGreaterThan(0); expect(notices.indexOf("press.actionIdentifier == Meeting.join")).toBeLessThan(notices.indexOf('guard let task = said["task"]'));
+    expect(notices.indexOf("press.actionIdentifier == Meeting.join")).toBeGreaterThan(0); expect(notices.indexOf("press.actionIdentifier == Meeting.join")).toBeLessThan(notices.indexOf("guard let me = Me.kept, me.user == said"));
     expect(java).toContain("PendingIntent.getActivity("); expect(java).not.toContain("startActivity("); expect(java).toMatch(/FLAG_IMMUTABLE/); expect(java).not.toContain("FLAG_MUTABLE");
   });
   it("a press on it opens Today, and names stay off a locked phone", () => {

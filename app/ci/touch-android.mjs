@@ -392,6 +392,24 @@ if (signin) {
   sh("input", "keyevent", "3"); await nap(2500); photo("in-41-lock-home"); sh("input", "keyevent", "26"); await nap(2000); sh("input", "keyevent", "224"); await nap(2500); spot("Focus"); say(`the lock screen: ${words().slice(0, 260)}`); photo("in-41-lock");
   sh("wm", "dismiss-keyguard"); await nap(2000); sh("am", "start", "-n", `${id}/.MainActivity`); await nap(2500); await tap("Pause focus timer"); await nap(1000); say(`paused  ->  ${kind()}`);
   await tap("Resume focus timer"); await nap(1000); say(`going on  ->  ${live()}`); await tap("Reset timer"); await nap(1000); say(`stopped  ->  ${listed("focus-countdown") ? "THE COUNTDOWN IS STILL THERE" : "the countdown has gone"}`); await tap("Exit");
+  // the newer buttons: an approval, one that has changed since, a task for today, and an answer in the CRM. "Approve" is there from Android 12: before that
+  // a phone can't be told to unlock first. And from a locked phone, which asks for its PIN before anything is approved
+  const since = async (from) => { await nap(4000); return asked().slice(from).replace(/^\s*\|\s*/, "") || "nothing"; }, sdk = +sh("getprop", "ro.build.version.sdk");
+  sh("input", "keyevent", "3"); await nap(1200); await clean(); let so = asked().length; await comes("approve"); await shade("in-42-press-approve", "Approve");
+  if (sdk < 31) { say(`Android ${sdk}, before 12: ${spot("Approve") ? "APPROVE IS THERE" : "no Approve, and the notice is there"}  ->  ${words().slice(0, 200)}`); }
+  else {
+    await press("Approve"); say(`Approve  ->  asked: ${await since(so)}`); await clean(); so = asked().length; await comes("changed"); await shade("in-42-press-changed", "Approve"); await press("Approve");
+    say(`one that has changed  ->  asked: ${await since(so)}`); await shade("in-42-press-changed-told", "It has changed"); say(`and told: ${/It has changed since you were asked/.test((spot("It has changed"), words())) ? "yes" : `NO  |  ${words()}`}`);
+  }
+  await clean(); so = asked().length; await comes("today"); await shade("in-42-press-today", "Add to Today"); await press("Add to Today"); say(`Add to Today  ->  asked: ${await since(so)}`);
+  await clean(); so = asked().length; await comes("answer"); await shade("in-42-press-crm", "Reply");
+  if (await press("Reply")) { sh("input", "text", "I%swill%sring%sthem"); await nap(1000); photo("in-42-press-crm-reply"); await press("Send", named); say(`a reply in the CRM  ->  asked: ${await since(so)}`); }
+  if (sdk >= 31) {
+    await clean(); so = asked().length; sh("locksettings", "set-pin", "1234"); sh("input", "keyevent", "223"); await nap(2500); await comes("approve"); sh("input", "keyevent", "224"); await nap(1500); await shade("in-42-press-locked", "Approve");
+    if (await press("Approve")) { const before = await since(so); photo("in-42-press-locked-pin"); sh("input", "text", "1234"); sh("input", "keyevent", "66"); say(`Approve on a locked phone  ->  before the PIN: ${before}  |  after it: ${await since(so)}`); photo("in-42-press-locked-after"); }
+    say(`the PIN is off again: ${sh("locksettings", "clear", "--old", "1234").trim() || "nothing said"}`); sh("input", "keyevent", "224"); sh("wm", "dismiss-keyguard"); await nap(1500);
+  }
+  await clean();
   // how long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and in flight mode
   const LAST = "The last of 20000 shelves", shelf = () => ask(`new Promise((done) => { const q = indexedDB.open("kanbo-crm-copy"); q.onerror = () => done("no shelf"); q.onsuccess = () => { try { const g = q.result.transaction("rows").objectStore("rows").getAll(IDBKeyRange.bound("kanbo|", "kanbo|\\uffff"));
     g.onsuccess = () => { q.result.close(); done(g.result.reduce((n, r) => n + (r.tasks?.length ?? 0), 0) + " tasks on the phone's shelf, and " + (localStorage.getItem("kanbo-offline-snapshot")?.length ?? 0) + " letters about them in the page's own storage"); }; } catch (e) { done(String(e)); } }; })`, 20_000);
