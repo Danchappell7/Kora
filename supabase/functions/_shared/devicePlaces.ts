@@ -6,7 +6,7 @@
 //   GET /places?first=       { projects: [{ id, name, team? }] }, at most 200. `first`: the
 //                            workspace they were last in, or "personal"; its projects come first.
 //                            `team` is there when they're in more than one
-//   GET /places/:id          { state, name, owner }: one project, before a task goes there
+//   GET /places/:id          { state, name, owner, workspace }: one project, before a task goes there
 //
 // The app decides who adds tasks where: a guest (the clients somebody invites are
 // guests) nowhere in that workspace; everybody else in it everywhere, and once 0058's
@@ -43,23 +43,23 @@ async function listPlaces(ctx: RouteContext): Promise<Response> {
 }
 
 /** `open`: a task can go there. `archived` and `closed` (they see it, and can't add to it) have a name to say; one they can't see is `gone`, like one that never was. */
-export interface Place { state: "open" | "archived" | "closed" | "gone"; name: string | null; owner: string | null }
+export interface Place { state: "open" | "archived" | "closed" | "gone"; name: string | null; owner: string | null; workspace: string | null }
 
 async function onePlace(ctx: RouteContext): Promise<Response> {
   const id = ctx.params.id;
-  const gone: Place = { state: "gone", name: null, owner: null };
+  const gone: Place = { state: "gone", name: null, owner: null, workspace: null };
   if (!isUuid(id)) return ok(ctx, gone);
   const place = await asUser(ctx, async (tx): Promise<Place> => {
     const access = await accessInstalled(tx);
     // whose a new task there is: its owner's, while they're still in that workspace and see the project
     const here = `exists (select 1 from public.workspace_members m where m.workspace_id = p.workspace_id and m.user_id = p.owner_id and m.status = 'active')
       or exists (select 1 from public.workspaces w where w.id = p.workspace_id and w.owner_id = p.owner_id)`;
-    const [r] = await tx.query<{ name: string; archived: boolean; may: boolean; owner: string | null }>(
-      `select p.name, p.archived_at is not null as archived, ${MAY(access)} as may,
+    const [r] = await tx.query<{ name: string; ws: string | null; archived: boolean; may: boolean; owner: string | null }>(
+      `select p.name, p.workspace_id::text as ws, p.archived_at is not null as archived, ${MAY(access)} as may,
               case when p.workspace_id is not null and (${here})${access ? ` and ${personRankSql("p.owner_id::text", "p.workspace_id", "p.id::text")} >= 1` : ""} then p.owner_id::text end as owner
          from public.projects p where p.id = $2::uuid`, [ctx.principal.userId, id]);
     if (!r) return gone;
-    return { state: !r.may ? "closed" : r.archived ? "archived" : "open", name: label(r.name), owner: r.owner };
+    return { state: !r.may ? "closed" : r.archived ? "archived" : "open", name: label(r.name), owner: r.owner, workspace: r.ws };
   });
   return ok(ctx, place);
 }

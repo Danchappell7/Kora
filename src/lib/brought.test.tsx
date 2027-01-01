@@ -7,30 +7,33 @@ const h = vi.hoisted(() => ({
   me: "ada" as string | null, tasks: new Map<string, string>(), rows: [] as Record<string, unknown>[], stored: new Map<string, string>(), steps: [] as string[],
   /** what goes wrong, by what's asked: "upload", "insert", "tasks" */
   wrong: {} as Record<string, unknown>, slow: 0, uploads: 0,
+  /** their sign-in's token; an upload that waits for this; and what happens while one runs, and while a row is written */
+  token: "one", hold: null as Promise<void> | null, during: null as (() => void) | null, atRow: null as (() => void) | null,
 }));
 vi.mock("./supabase", () => {
   const nap = () => new Promise((r) => setTimeout(r, h.slow));
   const from = (table: string) => ({
     select: () => ({ eq: (_: string, id: string) => ({ maybeSingle: async () => {
       if (h.wrong[table]) return { data: null, error: h.wrong[table] };
+      if (!h.me) return { data: null, error: null };   // (as the database answers nobody)
       if (table === "tasks") return { data: h.tasks.has(id) ? { title: h.tasks.get(id) } : null, error: null };
       return { data: h.rows.find((r) => r.id === id) ?? null, error: null };
     } }) }),
     insert: async (row: Record<string, unknown>) => {
-      await nap();
-      const no = h.wrong.insert; if (no) { h.steps.push("insert refused"); return { error: no }; }
+      await nap(); h.atRow?.();
+      const no = h.me ? h.wrong.insert : { code: "42501", message: "new row violates row-level security policy" }; if (no) { h.steps.push("insert refused"); return { error: no }; }
       if (h.rows.some((r) => r.id === row.id)) return { error: { code: "23505" } };
       h.rows.push(row); h.steps.push(`on ${row.task_id}: ${row.name}`); return { error: null };
     },
   });
   const upload = async (path: string, file: File) => {
-    h.uploads++; await nap();
+    h.uploads++; await nap(); await h.hold; h.during?.();
     if (h.wrong.upload) return { error: h.wrong.upload };
     if (h.stored.has(path)) return { error: { status: 400, statusCode: "409", message: "The resource already exists" } };
     h.stored.set(path, await new Promise<string>((done) => { const r = new FileReader(); r.onload = () => done(String(r.result)); r.readAsText(file); })); return { error: null };
   };
-  const supabase = { from, storage: { from: () => ({ upload, remove: async (paths: string[]) => { for (const p of paths) h.stored.delete(p); return { error: null }; } }) },
-    auth: { getSession: async () => ({ data: { session: h.me ? { user: { id: h.me } } : null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } };
+  const supabase = { from, storage: { from: () => ({ upload, remove: async (paths: string[]) => { h.steps.push("taken off the server"); for (const p of paths) h.stored.delete(p); return { error: null }; } }) },
+    auth: { getSession: async () => ({ data: { session: h.me ? { user: { id: h.me }, access_token: h.token } : null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } };
   return { supabase, isSupabaseConfigured: true };
 });
 import { Brought } from "../components/Brought";
@@ -66,13 +69,19 @@ const open = async (uid: string | null = "ada") => { const r = render(<ToastProv
 const settle = (ms = 20) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const line = () => document.querySelector(".ktoasts")!.textContent!.replace(/Open$/, "");
 const comes = async () => { document.dispatchEvent(new Event("visibilitychange")); await settle(); };
+const online = async () => { window.dispatchEvent(new Event("online")); await settle(); };
+/** Time passes, and they come back to Kanbo. */
+let ahead = 0;
+const later = async (minutes: number) => { ahead += minutes * 60_000; await comes(); };
 
 beforeEach(() => {
   phone = []; bytes = {}; asked = []; heard = new Map(); share = () => ({}); n = 0;
-  Object.assign(h, { me: "ada", tasks: new Map([["t1", "Call the printer"]]), rows: [], stored: new Map(), steps: [], wrong: {}, slow: 0, uploads: 0 });
+  Object.assign(h, { me: "ada", tasks: new Map([["t1", "Call the printer"]]), rows: [], stored: new Map(), steps: [], wrong: {}, slow: 0, uploads: 0, token: "one", hold: null, during: null, atRow: null });
+  ahead = 0; const now = Date.now.bind(Date); clock = vi.spyOn(Date, "now").mockImplementation(() => now() + ahead);
   inApp(); __resetNativeForTests(); __resetBroughtForTests();
 });
-afterEach(() => { cleanup(); delete w.Capacitor; window.history.replaceState(null, "", "/"); });
+let clock: { mockRestore(): void };
+afterEach(() => { cleanup(); clock.mockRestore(); delete w.Capacitor; window.history.replaceState(null, "", "/"); });
 
 describe("pictures shared into Kanbo", () => {
   it("as Kanbo opens: one after the other onto their task, each off the phone only when the server has it, and one line that opens the task", async () => {
@@ -110,16 +119,40 @@ describe("pictures shared into Kanbo", () => {
     const off = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     put(["Picture 1.jpg"]); await open(); expect(h.steps).toEqual([]); expect(waitingFiles()).toHaveLength(1);
     off.mockReturnValue(true); h.wrong.upload = { message: "Failed to fetch" }; window.dispatchEvent(new Event("online")); await settle(); expect(phone).toHaveLength(1);
-    h.wrong = { insert: { code: "", message: "TypeError: Failed to fetch" } }; await comes(); expect(phone).toHaveLength(1); expect(h.stored.size).toBe(1);
-    h.wrong = { tasks: { code: "PGRST301", message: "JWT expired" } }; await comes(); expect(phone).toHaveLength(1);
-    expect(line()).toBe(""); expect(screen.queryByRole("dialog")).toBeNull();
-    h.wrong = {}; await comes(); expect(h.rows).toHaveLength(1); expect(phone).toEqual([]); expect(line()).toContain("The picture was added"); off.mockRestore();
+    h.wrong = { insert: { code: "", message: "TypeError: Failed to fetch" } }; await online(); expect(phone).toHaveLength(1); expect(h.stored.size).toBe(1);
+    expect(line()).toBe("");
+    h.wrong = { tasks: { code: "PGRST301", message: "JWT expired" } }; await online(); expect(phone).toHaveLength(1); expect(screen.queryByRole("dialog")).toBeNull();
+    h.wrong = {}; await online(); expect(h.rows).toHaveLength(1); expect(phone).toEqual([]); expect(line()).toContain("The picture was added"); off.mockRestore();
   });
-  it("one that failed is left alone for a while, unless they come back to Kanbo", async () => {
-    put(["Picture 1.jpg"]); h.wrong.upload = { message: "Failed to fetch" }; await open(); h.wrong = {};
-    await act(async () => { await sendBrought(); }); expect(h.rows).toEqual([]);
-    await act(async () => { await sendBrought(true); }); expect(h.rows).toHaveLength(1);
+  it("one that failed isn't sent again each time they come back to Kanbo: it has its pause, and a longer one each time; a connection that's just back doesn't wait", async () => {
+    put(["Plan.pdf"]); h.wrong.upload = { message: "Failed to fetch" }; await open(); expect(h.uploads).toBe(1);
+    for (let i = 0; i < 20; i++) await comes(); await act(async () => { await sendBrought(); }); expect(h.uploads).toBe(1);
+    await later(1.1); expect(h.uploads).toBe(2); await later(1.1); expect(h.uploads).toBe(2); await later(1); expect(h.uploads).toBe(3);
+    h.wrong = {}; await comes(); expect(h.rows).toEqual([]); await online(); expect(h.rows).toHaveLength(1);
   });
+  it("what's stored isn't sent a second time: only its row is tried again, and it isn't read from the phone for that either", async () => {
+    put(["Plan.pdf"]); h.wrong.insert = { code: "57014", message: "canceling statement due to statement timeout" }; await open();
+    for (let i = 0; i < 5; i++) await online(); expect([h.uploads, h.stored.size, asked.filter((a) => a === "Brought.piece").length]).toEqual([1, 1, 1]);
+    h.wrong = {}; await online(); expect(h.uploads).toBe(1); expect(h.rows[0]).toMatchObject({ name: "Plan.pdf", size: 18, mime: "application/pdf" }); expect(phone).toEqual([]);
+  });
+  it("after a few failed tries it's said once, in one line, that it's still here and that Kanbo keeps trying", async () => {
+    put(["Plan.pdf", "Price list.pdf"]); h.wrong.upload = { message: "Failed to fetch" }; await open(); await online(); expect(line()).toBe("");
+    await online(); expect(line()).toBe("2 files for “call the printer tomorrow” are still on this phone. Kanbo keeps trying to add them."); expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Dismiss/ })); for (let i = 0; i < 4; i++) await online(); expect(line()).toBe(""); expect(phone[0].files).toHaveLength(2);
+  });
+  it("an upload that neither ends nor fails: after a generous while the others have their turn; should it get there after all, it's there once", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const big = put(["Film.pdf"], { task: "t1" }); big.files[0].size = 25 * 1024 * 1024; bytes[big.files[0].id] = "x".repeat(25 * 1024 * 1024); h.tasks.set("t2", "Order the sign");
+      const second = put(["Picture 1.jpg"], { task: "t2" }); let arrives = () => {}; h.hold = new Promise((r) => { arrives = r; });
+      render(<ToastProvider><Brought uid="ada" /></ToastProvider>); const run = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      for (let i = 0; i < 200 && !h.uploads; i++) await run(5); expect(h.uploads).toBe(1);
+      await run(20 * 60_000); expect(h.uploads).toBe(1);   // (a slow line: it's given its time)
+      await run(8 * 60_000); expect(h.uploads).toBe(2); h.hold = null; arrives(); for (let i = 0; i < 50; i++) await run(5);
+      expect(h.rows.map((r) => r.name).sort()).toEqual(["Film.pdf", "Picture 1.jpg"]); expect(phone.map((i) => i.id)).toEqual([big.id]); expect(phone).not.toContain(second);
+      window.dispatchEvent(new Event("online")); for (let i = 0; i < 50; i++) await run(5); expect(phone).toEqual([]); expect([h.rows.length, h.uploads]).toEqual([2, 2]);
+    } finally { vi.useRealTimers(); }
+  }, 20_000);
   it("the task itself is still on its way (shared without a connection): they wait for its id, and go as soon as the phone says it's there", async () => {
     const it = put(["Picture 1.jpg"], { task: undefined }); await open(); expect(h.steps).toEqual([]); expect(screen.queryByRole("dialog")).toBeNull();
     it.task = "t1"; heard.get("Brought.ready")!(); await settle(); expect(h.rows).toHaveLength(1);
@@ -146,8 +179,29 @@ describe("when they can't go on their task", () => {
     expect(phone).toHaveLength(1); expect(screen.getByRole("dialog")).toBeInTheDocument(); expect(screen.queryByRole("alert")).toBeNull();
     share = () => { throw new Error("no room"); }; fireEvent.click(screen.getByRole("button", { name: "Keep them somewhere else" })); await settle();
     expect(screen.getByRole("alert")).toHaveTextContent("couldn’t open them"); expect(phone).toHaveLength(1);
-    share = () => ({}); fireEvent.click(screen.getByRole("button", { name: "Keep them somewhere else" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); expect(phone).toEqual([]);
+  });
+  it("kept somewhere else: nothing goes by itself, whatever the phone says of its Share sheet; the window stays and says what's left to do, and only Delete deletes", async () => {
+    h.tasks.clear(); put(["Picture 1.jpg"]); await open();
+    for (const answer of [{}, { activityType: "" }, { activityType: "com.google.android.gm" }]) {   // (gone Home from it; no app named; turned back inside the app they chose)
+      share = () => answer; fireEvent.click(screen.getByRole("button", { name: "Keep it somewhere else" })); await settle(); await comes();
+      expect(asked).not.toContain("Brought.drop"); expect(phone).toHaveLength(1); expect(screen.getByRole("dialog")).toHaveTextContent("Once you’ve saved it, you can delete it here.");
+    }
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); expect(phone).toHaveLength(1);
+    cleanup(); __resetBroughtForTests(); await open(); expect(screen.getByRole("dialog")).not.toHaveTextContent("Once you’ve");   // (asked again as Kanbo starts)
+    fireEvent.click(screen.getByRole("button", { name: "Delete it" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); expect(phone).toEqual([]);
+  });
+  it("a sign-in that runs out and can't be renewed just now isn't a task that has gone: nothing is said, nothing is taken off, and it goes later", async () => {
+    put(["Picture 1.jpg"]); h.during = () => { h.me = null; }; await open();                     // (during the upload, and still so after it)
+    h.during = null; h.me = "ada"; h.atRow = () => { h.me = null; }; await online();                // (just as the row is sent)
+    h.me = "ada"; h.wrong.insert = { code: "42501" }; h.atRow = () => { h.token = "two"; }; await online();   // (asked as nobody, and renewed right after)
+    expect(screen.queryByRole("dialog")).toBeNull(); expect(h.steps).not.toContain("taken off the server"); expect([h.stored.size, phone.length, h.uploads]).toEqual([1, 1, 1]);
+    h.atRow = null; h.wrong = {}; await online(); expect(h.rows).toHaveLength(1); expect(phone).toEqual([]);
+  });
+  it("…nor when it runs out just as the task is asked for", async () => {
+    const real = h.tasks; put(["Picture 1.jpg"]);
+    h.tasks = { has: () => { h.me = null; return false; }, get: () => "" } as unknown as typeof real; await open(); expect(screen.queryByRole("dialog")).toBeNull();
+    h.me = "ada"; h.tasks = { has: () => { h.token += "+"; return false; }, get: () => "" } as unknown as typeof real; await online(); expect(screen.queryByRole("dialog")).toBeNull();
+    h.tasks = real; await online(); expect(h.rows).toHaveLength(1);
   });
   it("they may no longer change it: the same, and what had reached the server is taken off again", async () => {
     put(["Picture 1.jpg"]); h.wrong.insert = { code: "42501", message: "new row violates row-level security policy" }; await open();
@@ -161,7 +215,7 @@ describe("when they can't go on their task", () => {
   });
   it("Kanbo wouldn't have the task at all", async () => {
     put(["Price list.pdf"], { task: undefined, no: true }); await open();
-    expect(screen.getByRole("dialog", { name: "“call the printer tomorrow” wasn’t added" })).toHaveTextContent("Kanbo couldn’t add the task you shared. Its file is still on this phone.");
+    expect(screen.getByRole("dialog", { name: "“call the printer tomorrow” isn’t in Kanbo" })).toHaveTextContent("Kanbo couldn’t add the task you shared, or it has been deleted since. Its file is still on this phone.");
     fireEvent.click(screen.getByRole("button", { name: "Close" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); await comes(); expect(screen.queryByRole("dialog")).toBeNull();   // (said once)
   });
   it("one of them is a file Kanbo won't have: the others go, and it's asked about that one", async () => {

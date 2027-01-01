@@ -211,6 +211,17 @@ describe("sign-out on a shared device", () => {
     expect(h.flush).toHaveBeenCalledTimes(1);
   });
 
+  it("on the website the window never speaks of pictures, not even as the last change is saved", async () => {
+    signedIn(); const { offlineQueue } = await boot("/"); await waitFor(() => expect(text("user")).toBe("u1"));
+    offlineQueue.enqueueUpdate("t1", { title: "dropped mid-flight" }); let save = () => {};
+    h.flush.mockImplementation(() => new Promise((r) => { save = () => { offlineQueue.clear(); r(1); }; }));
+    const shown = new Set<string>(), look = () => { const t = screen.queryByRole("alertdialog")?.textContent; if (t) shown.add(t); };
+    const watch = new MutationObserver(look); watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    fireEvent.click(screen.getByText("sign out")); await screen.findByRole("alertdialog");
+    await act(async () => { offlineQueue.clear(); }); look(); await act(async () => { save(); }); await waitFor(() => expect(h.auth.signOut).toHaveBeenCalled()); watch.disconnect();
+    expect([...shown]).toEqual([expect.stringMatching(/^Syncing your changes…Saving 1 change before you sign out\./)]);
+  });
+
   it("says honestly when the sync failed and offers to try again", async () => {
     signedIn();
     const { offlineQueue } = await boot("/");
@@ -228,11 +239,11 @@ describe("sign-out on a shared device", () => {
   });
 
   describe("in the phone app, with pictures that aren't on their task yet", () => {
-    type Item = { id: string; user: string; title: string; task?: string; sent: number; files: { id: string; name: string; mime: string; size: number }[] };
-    let kept: Item[], asked: string[]; const w = window as { Capacitor?: unknown };
+    type Item = { id: string; user: string; title: string; task?: string; no?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[] };
+    let kept: Item[], asked: string[], share: () => unknown; const w = window as { Capacitor?: unknown };
     const pictures = (many: number): Item => ({ id: "w1", user: "u1", title: "Call the printer", task: "t1", sent: 0, files: Array.from({ length: many }, (_, i) => ({ id: `f${i}`, name: `Picture ${i + 1}.jpg`, mime: "image/jpeg", size: 1 })) });
-    beforeEach(() => { asked = []; w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", addListener: () => {}, nativePromise: async (p: string, m: string, o: { user?: string; file?: string }) => {
-      asked.push(`${p}.${m}`); if (p !== "Brought") return {};
+    beforeEach(() => { asked = []; share = () => ({ activityType: "" }); h.attach.mockImplementation(async () => ({ title: "Call the printer" })); w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", addListener: () => {}, nativePromise: async (p: string, m: string, o: { user?: string; file?: string }) => {
+      asked.push(`${p}.${m}`); if (p === "Share") return share(); if (p !== "Brought") return {}; if (m === "out") return { files: ["file:///cache/brought/1/Picture 1.jpg"] };
       if (m === "done") { kept = kept.map((i) => ({ ...i, files: i.files.filter((f) => f.id !== o.file) })).filter((i) => i.files.length); return {}; }
       if (m === "forget") { kept = kept.filter((i) => i.user !== o.user); return {}; }
       return m === "list" ? { items: kept.filter((i) => i.user === o.user) } : { data: "eA==" };
@@ -257,6 +268,31 @@ describe("sign-out on a shared device", () => {
       expect(screen.getByRole("alertdialog")).toHaveTextContent("couldn’t save 1 change and 2 pictures");
       fireEvent.click(screen.getByRole("button", { name: "Sign out and discard" })); await waitFor(() => expect(nav.restart).toHaveBeenCalled());
       expect(kept.map((i) => i.user)).toEqual(["u2"]); h.attach.mockResolvedValue({ title: "Call the printer" }); stop();
+    });
+    it("their task has gone: it says so and promises no later, they can be kept somewhere else, and nothing goes before they sign out", async () => {
+      signedIn(); kept = [pictures(1)]; h.attach.mockResolvedValue("gone"); const { keepBrought, nav } = await inKanbo(); const stop = keepBrought("u1", () => {});
+      fireEvent.click(screen.getByText("sign out")); const ask = await screen.findByRole("alertdialog", { name: "Your picture couldn’t be added" }, { timeout: 3000 });
+      expect(ask).toHaveTextContent("“Call the printer” isn’t there any more, or you can’t change it. Its picture is still on this phone. Signing out deletes it.");
+      expect(ask).not.toHaveTextContent(/later|just now/); await act(async () => { await new Promise((r) => setTimeout(r, 800)); }); expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
+      share = () => { throw new Error("Share canceled"); }; await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Keep it somewhere else" })); }); expect(ask).not.toHaveTextContent("Once you’ve");
+      share = () => { throw new Error("no room"); }; await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Keep it somewhere else" })); }); expect(screen.getByRole("alert")).toHaveTextContent("couldn’t open it");
+      share = () => ({ activityType: "" }); await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Keep it somewhere else" })); }); expect(ask).toHaveTextContent("Once you’ve saved it, you can sign out.");
+      expect(kept).toHaveLength(1); expect(asked).not.toContain("Brought.drop"); expect(h.auth.signOut).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Sign out and discard" })); await waitFor(() => expect(nav.restart).toHaveBeenCalled()); expect(kept).toEqual([]); stop();
+    });
+    it("…also when they'd been asked about it before and had closed the question; and back from the bin meanwhile, it goes after all", async () => {
+      signedIn(); kept = [pictures(1)]; h.attach.mockResolvedValue("gone"); const { keepBrought, nav } = await inKanbo(), { notNow, stuckNow } = await import("../lib/brought"); const stop = keepBrought("u1", () => {});
+      await waitFor(() => expect(stuckNow()).not.toBeNull()); notNow(stuckNow()!);
+      fireEvent.click(screen.getByText("sign out")); expect(await screen.findByRole("alertdialog", { name: "Your picture couldn’t be added" })).toHaveTextContent("isn’t there any more");
+      fireEvent.click(screen.getByRole("button", { name: "Stay signed in" })); await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull()); expect(kept).toHaveLength(1);
+      h.attach.mockResolvedValue({ title: "Call the printer" }); fireEvent.click(screen.getByText("sign out")); await waitFor(() => expect(nav.restart).toHaveBeenCalled(), { timeout: 3000 }); expect(kept).toEqual([]); stop();
+    });
+    it("one can still go, one was never added, and one is a file Kanbo won't have: each in its own words", async () => {
+      signedIn(); kept = [{ ...pictures(1), id: "w2", title: "Order the sign", task: undefined, no: true }, { ...pictures(1), id: "w3", title: "Paint the door", files: [{ id: "f9", name: "Film.mov", mime: "video/quicktime", size: 1 }] }, { ...pictures(2), files: pictures(3).files.slice(1) }];
+      h.attach.mockImplementation(async (...a) => ((a[1] as { id: string }).id === "f9" ? "no" : "later")); const { keepBrought } = await inKanbo(); const stop = keepBrought("u1", () => {});
+      fireEvent.click(screen.getByText("sign out")); await screen.findByRole("button", { name: /Try again/ }, { timeout: 3000 }); const ask = screen.getByRole("alertdialog", { name: "Your pictures aren’t in Kanbo yet" });
+      expect(ask).toHaveTextContent("Kanbo couldn’t add 2 pictures just now."); expect(ask).toHaveTextContent("Kanbo couldn’t add the task you shared, or it has been deleted since. Its picture is still on this phone.");
+      expect(ask).toHaveTextContent("Kanbo couldn’t take “Film.mov” for “Paint the door”, so it’s still on this phone."); expect(screen.getAllByRole("button", { name: "Keep it somewhere else" })).toHaveLength(2); stop();
     });
     it("a session that has ended elsewhere: nothing's asked, and they're there for their next sign-in here", async () => {
       signedIn(); kept = [pictures(1)]; const { nav } = await inKanbo();

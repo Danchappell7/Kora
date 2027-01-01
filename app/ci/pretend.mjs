@@ -63,6 +63,8 @@ const beside = (name) => away && new URL(name, `file://${away}`), asks = () => !
 let agreed = [{ user_id: ada.id, what: "terms", version: "9999-12-31" }], asksNow = false;
 const hers = () => { if (asks() && !asksNow) { asksNow = true; agreed = []; } return agreed; };
 Object.assign(CRM, { agree_to: ({ p_what, p_version }) => { agreed = hers().filter((a) => a.what !== p_what); if (p_version) agreed.push({ user_id: ada.id, what: p_what, version: p_version }); say(`Ada ${p_version ? `agreed to the ${p_what}, ${p_version}` : `took back her yes to the ${p_what}`}`); return new Date().toISOString(); } });
+/** The tasks that were made under a phone's number: asked again with it, it's that task, or gone once it has been deleted. Never a second one. */
+const wishes = new Map();
 /** What its widget and the buttons on its notices ask for (supabase/functions/device). */
 function device(q, at, body, answer) {
   if (q.headers.authorization !== `Bearer ${KEY}`) { say(`the phone asks ${at} WITHOUT ITS KEY`); return answer(401, { error: "signed_out", message: "Open Kanbo to sign in again." }); }
@@ -77,14 +79,19 @@ function device(q, at, body, answer) {
   const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   // Siri, Shortcuts, Android's tile and what's shared with Kanbo. (Its real server reads any words; this one knows the end of the test's sentence)
   if (at === "/task") {
+    const told = (t) => ({ id: t.id, title: t.title, date: t.due_date, time: t.due_time, path: `/?task=${t.id}`, said: [], notes: [] }), number = String(q.headers["idempotency-key"] ?? "").toLowerCase();
+    if (wishes.has(number)) {
+      const had = tables.tasks?.find((t) => t.id === wishes.get(number)); say(`  asked before under that number: ${had ? "the same task" : "gone"}`);
+      return had ? answer(201, told(had)) : answer(404, { error: "gone", message: "That task isn't there any more." });
+    }
     const said = String(body?.text ?? body?.title ?? ""), timed = said.endsWith(" tomorrow at 10");
     const t = { ...tables.tasks?.at(-1), id: randomUUID(), title: said.replace(/ tomorrow at 10$/, ""), description: body?.note ?? body?.link ?? null, status: "todo", completed_at: null, due_date: body?.date ?? (timed ? day(1) : null), due_time: timed ? "10:00" : null, created_at: new Date().toISOString() };
     // (chosen in the phone's own window. This one's project was "archived" while the phone had no connection)
     const into = tables.projects.find((p) => p.id === body?.projectId), late = into && said === "Ask about the lamps";
     if (into && !late) Object.assign(t, { project_id: into.id, workspace_id: into.workspace_id });
     if (late) Object.assign(t, { project_id: "p-personal", workspace_id: null });
-    (tables.tasks ??= []).push(t);
-    return answer(201, { id: t.id, title: t.title, date: t.due_date, time: t.due_time, path: `/?task=${t.id}`, said: [], notes: [], ...(late ? { instead: `“${into.name}” is archived, so the task is in Personal.` } : {}) });
+    (tables.tasks ??= []).push(t); if (number) wishes.set(number, t.id);
+    return answer(201, { ...told(t), ...(late ? { instead: `“${into.name}” is archived, so the task is in Personal.` } : {}) });
   }
   if (at === "/today") {
     // (as the real one tells them apart: what's due tomorrow isn't in today's list)

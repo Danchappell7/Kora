@@ -133,6 +133,44 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
       expect([b.status, b.body.id]).toEqual([201, a.body.id]); expect(await row(a.body.id)).toMatchObject({ ws: null, of: who.max }); expect(await count()).toBe(1);
     } finally { d = was; await sql("update public.workspace_members set role = 'member' where workspace_id = $1 and user_id = $2", ws, who.max); }
   });
+  /** As if it happened while the task was on its way: at the moment it's written, `q` has become true. */
+  const meanwhile = async <T>(q: string, p: unknown[], run: () => Promise<T>): Promise<T> => {
+    const was = d, real = d.db; d = { ...d, db: { withUser: async (scope, fn) => { if (!scope.readOnly) await sql(q, ...p); return await real.withUser(scope, fn); } } };
+    try { return await run(); } finally { d = was; }
+  };
+  it("the words name somebody who can't be given it there any more: it isn't lost, the name stays in the title, it's theirs, and it says so", async () => {
+    const shop = await project("ada", "Shop refit"), leaves = "delete from public.workspace_members where workspace_id = $1 and user_id = $2";
+    const back = (p: Who) => sql("insert into public.workspace_members (workspace_id, user_id, email, name, role, status) values ($1, $2, $3, $4, 'member', 'active')", ws, who[p], `${p}@people.example`, p);
+    for (const body of [{ text: "Call the printer @vic tomorrow", projectId: shop, timezone: "UTC" }, { text: "Call the printer @vic tomorrow #shop", timezone: "UTC" }]) {
+      const r = await meanwhile(leaves, [ws, who.vic], () => call("max", "POST", "/task", body)); await back("vic");
+      expect(r).toMatchObject({ status: 201, body: { title: "Call the printer @vic", date: day(1), instead: "vic can't see that project, so the task is yours." } });
+      expect(await row(r.body.id)).toMatchObject({ project: shop, ws, of: who.max });
+    }
+    // it's nobody's they named, only the project's owner who left: theirs, and nothing to say about it
+    const other = await project("sue", "Fair"), r = await meanwhile(leaves, [ws, who.sue], () => call("max", "POST", "/task", { title: "Order the sign", projectId: other })); await back("sue");
+    expect([r.status, r.body.instead]).toEqual([201, undefined]); expect(await row(r.body.id)).toMatchObject({ project: other, of: who.max }); expect(await count()).toBe(3);
+    // while they're there, it's theirs
+    const ok = await call("max", "POST", "/task", { text: "Call the printer @vic", projectId: shop, timezone: "UTC" }); expect(ok.body).toMatchObject({ title: "Call the printer" }); expect(ok.body.instead).toBeUndefined(); expect(await row(ok.body.id)).toMatchObject({ of: who.vic });
+  });
+  it("the words name a project they can only look at: in Personal, the name stays in the title, and it says so", async () => {
+    await project("ada", "Shop refit");
+    const r = await call("gus", "POST", "/task", { text: "Order the sign tomorrow #shop @vic", timezone: "UTC" });
+    expect(r).toMatchObject({ status: 201, body: { title: "Order the sign #shop @vic", date: day(1), instead: "You can't add tasks to “Shop refit”, so the task is in Personal." } });
+    expect(await row(r.body.id)).toMatchObject({ ws: null, of: who.gus }); expect(await count()).toBe(1);
+    // the one they chose has gone, and the one in the words closes as well: still one task, and it's the first that's spoken of
+    const old = await project("ada", "Last year"); await sql("update public.projects set archived_at = now() where id = $1", old);
+    const both = await meanwhile("update public.workspace_members set role = 'guest' where workspace_id = $1 and user_id = $2", [ws, who.max], () => call("max", "POST", "/task", { text: "Order the lamp #shop", projectId: old, timezone: "UTC" }));
+    await sql("update public.workspace_members set role = 'member' where workspace_id = $1 and user_id = $2", ws, who.max);
+    expect(both).toMatchObject({ status: 201, body: { title: "Order the lamp #shop", instead: "“Last year” is archived, so the task is in Personal." } }); expect(await count()).toBe(2);
+  });
+  it("whoever is named is found, also when they chose one of very many projects", async () => {
+    await sql("insert into public.projects (workspace_id, user_id, name, owner_id, created_at) select $1::uuid, $2::uuid, 'Crane ' || i, $2::uuid, now() + i * interval '1 second' from generate_series(1, 120) i", ws, who.ada);
+    for (const [i, { id }] of (await sql("select id::text as id from public.projects order by created_at")).entries()) if (i === 0 || i === 119) {
+      const r = await call("max", "POST", "/task", { text: "Call the printer @vic", projectId: id, timezone: "UTC" }); expect(r.body.title).toBe("Call the printer"); expect(await row(r.body.id)).toMatchObject({ project: id, of: who.vic });
+    }
+    // in their own list there's nobody else
+    const mine = await project("max", "Moving house", null), r = await call("max", "POST", "/task", { text: "Call the printer @vic", projectId: mine, timezone: "UTC" }); expect(r.body).toMatchObject({ title: "Call the printer @vic" }); expect(r.body.instead).toBeUndefined(); expect(await row(r.body.id)).toMatchObject({ project: mine, of: who.max });
+  });
   it("the project's owner has left the workspace: the task is their own, not refused", async () => {
     const shop = await project("lee", "Shop refit");
     const r = await call("max", "POST", "/task", { title: "Order the sign", projectId: shop }); expect(r.status).toBe(201); expect(await row(r.body.id)).toMatchObject({ project: shop, of: who.max });

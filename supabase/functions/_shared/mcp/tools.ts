@@ -242,6 +242,8 @@ interface Sentence {
   /** what was taken out of the sentence and how it was read, for the model to check */
   read: string[];
   notes: string[];
+  /** whom it was read as being for */
+  named?: string;
 }
 
 const READ_AS: Partial<Record<NlpKind, (label: string) => string>> = {
@@ -267,11 +269,12 @@ export async function zoneOf(env: ToolEnv): Promise<string> {
  * members of that project's workspace. Nobody is watching the highlight here, so names have to match
  * properly (names.ts): an exact name, a first name or the start of a word, and only one of them.
  * Whatever can't be matched stays in the title and is mentioned, and what was read is listed.
+ * `but` (a phone's wish, device.ts): without #projects or @people, and the workspace of the project that was chosen, which needn't be among the
+ * hundred that are looked through here (null: a Personal one, where there's nobody else).
  */
-export async function readSentence(text: string, tz: string, projectHint: string | undefined, env: ToolEnv): Promise<Sentence> {
+export async function readSentence(text: string, tz: string, projectHint: string | undefined, env: ToolEnv, but: { projects?: boolean; people?: boolean; workspace?: string | null } = {}): Promise<Sentence> {
   const today = localMidnight(dateInZone(env.now(), tz));
-  const projectsBody = await need(env.api("GET", "/projects", { query: { limit: "100" } }));
-  const projects: ApiProject[] = projectsBody.data ?? [];
+  const projects: ApiProject[] = but.projects === false ? [] : (await need(env.api("GET", "/projects", { query: { limit: "100" } }))).data ?? [];
   const named = projects.map((p) => ({ id: p.id, name: p.name }));
   const notes: string[] = [];
   const several = new Set<string>();
@@ -296,7 +299,7 @@ export async function readSentence(text: string, tz: string, projectHint: string
   const first = parseTask(text, { today, kinds: NL_KINDS, projects: named, members: [], nameMatch: { project: (q, list) => { const r = readProject(q, list); return r.kind === "one" ? r.hit : undefined; } } });
   // which workspace's people does @someone mean?
   const projectId = projectHint ?? first.projectId;
-  const ws = projects.find((p) => p.id === projectId)?.workspaceId ?? env.principal.workspaceId;
+  const ws = but.people === false ? null : but.workspace !== undefined ? but.workspace : projects.find((p) => p.id === projectId)?.workspaceId ?? env.principal.workspaceId;
   let members: { id: string; name: string }[] = [];
   if (ws) {
     // if the people can't be read, @someone just stays in the title and is mentioned: the task still gets added
@@ -315,7 +318,7 @@ export async function readSentence(text: string, tz: string, projectHint: string
   const read = p.spans.map((sp) => `“${text.slice(sp.start, sp.end).trim()}” read as ${(READ_AS[sp.kind] ?? ((l: string) => l))(label(sp.label))}`);
   for (const m of p.title.matchAll(/(?:^|[\s(\[,;])#(\p{L}[\p{L}\p{N}_-]*)/gu)) if (!several.has(`#${m[1].toLowerCase()}`)) notes.push(`No project called “${m[1]}”, so #${m[1]} stayed in the title.`);
   for (const m of p.title.matchAll(/(?:^|[\s(\[,;])@(\p{L}[\p{L}\p{N}._-]*)/gu)) if (!several.has(`@${m[1].toLowerCase()}`)) notes.push(`No one called “${m[1]}” here, so @${m[1]} stayed in the title.`);
-  return { fields, read, notes };
+  return { fields, read, notes, named: p.assigneeId && p.assigneeId !== env.principal.userId ? label(members.find((m) => m.id === p.assigneeId)?.name ?? "") : undefined };
 }
 
 /* ------------------------------------------------------------ what a task waits for */

@@ -109,6 +109,69 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     expect([first.status, again.status, again.body.id, again.body.title]).toEqual([201, 201, first.body.id, "Paint the door"]);
     expect((await sql("select count(*)::int as n from public.tasks where title = 'Paint the door'"))[0].n).toBe(1);
   });
+  describe("asked again under the same number, however late", () => {
+    const many = async () => (await sql("select count(*)::int as n from public.tasks"))[0].n, wish = () => crypto.randomUUID().toUpperCase();   // (as an iPhone writes them)
+    /** The day is over: the answers that were kept are forgotten, as 0046 does it. */
+    const forgotten = () => sql("update public.api_idempotency set created_at = now() - interval '25 hours'");
+    const ask = (by: "ada" | "tom" | "sana", body: unknown, once: string) => call(by, "POST", "/task", body, { once });
+    const signInAgain = async (p: "ada" | "tom") => {
+      const s = await signIn(pg, who[p]), id = (await asSession<Any>(pg, who[p], s, "select public.save_app_device($1, 'ios')::text as id", ["00000000-0000-4000-8000-0000000000aa"]))[0].id;
+      keys[p] = (await asSession<Any>(pg, who[p], s, "select public.app_device_key($1) as k", [id]))[0].k;
+    };
+    it("days later, and after signing out and in again: the task that's there, as it is now, and nobody is told twice", async () => {
+      const once = wish(), body = { title: "Order the sign", projectId: project, date: day(1) }, first = await ask("tom", body, once); expect([first.status, tell.mock.calls.length]).toEqual([201, 1]);
+      await sql("update public.tasks set title = 'Order the brass sign'"); await forgotten();
+      const late = await ask("tom", body, once.toLowerCase());
+      expect(late).toMatchObject({ status: 201, body: { id: first.body.id, title: "Order the brass sign", date: day(1), path: `/?task=${first.body.id}` } });
+      await signInAgain("tom"); expect((await ask("tom", body, once)).body.id).toBe(first.body.id);
+      expect([await many(), tell.mock.calls.length]).toEqual([1, 1]);
+    });
+    it("the project it was for has gone, or the words mean something else by now: still that task", async () => {
+      const other = (await sql("insert into public.projects (workspace_id, user_id, name, owner_id) values ($1, $2, 'Window display', $2) returning id::text as id", ws, who.ada))[0].id;
+      const once = wish(), body = { text: "Measure the door #window", timezone: "UTC" }, first = await ask("ada", body, once); expect((await row(first.body.id)).ws).toBe(ws);
+      await sql("update public.tasks set project_id = $1", project); await sql("delete from public.projects where id = $1", other); await forgotten();
+      expect((await ask("ada", body, once)).body.id).toBe(first.body.id); expect(await many()).toBe(1);
+    });
+    it("in the bin, deleted for good, or not theirs to see any more: gone, and never made again", async () => {
+      const gone = { status: 404, body: { error: "gone", message: "That task isn't there any more." } };
+      const once = wish(), first = await ask("ada", { title: "Call the printer" }, once); await sql("delete from public.tasks");
+      expect(await ask("ada", { title: "Call the printer" }, once)).toMatchObject(gone); await forgotten(); expect(await ask("ada", { title: "Call the printer" }, once)).toMatchObject(gone);
+      await sql("delete from public.trash where item_id = $1", first.body.id); expect(await ask("ada", { title: "Call the printer" }, once)).toMatchObject(gone); expect(await many()).toBe(0);
+      const team = wish(); expect((await ask("tom", { title: "Order the sign", projectId: project }, team)).status).toBe(201); await forgotten();
+      await sql("update public.workspace_members set status = 'removed' where user_id = $1", who.tom).catch(() => sql("delete from public.workspace_members where user_id = $1", who.tom));
+      const shut = await ask("tom", { title: "Order the sign", projectId: project }, team);
+      await sql("delete from public.workspace_members where user_id = $1", who.tom); await sql("insert into public.workspace_members (workspace_id, user_id, email, name, role, status) values ($1, $2, 'tom@people.example', 'tom', 'member', 'active')", ws, who.tom);
+      expect(shut).toMatchObject(gone); expect(await many()).toBe(1);
+    });
+    it("two that ask at the same moment, one with the key from before a new sign-in: one task", async () => {
+      const once = wish(), was = keys.ada; await signInAgain("ada");
+      const both = await Promise.all([was, keys.ada].map((key) => call(null, "POST", "/task", { title: "Call the printer" }, { key, once })));
+      expect(await many()).toBe(1); expect(both.some((r) => r.status === 201)).toBe(true); for (const r of both) expect([201, 503]).toContain(r.status);   // (503: asked again later, and found)
+      const [a, b] = [await ask("ada", { title: "Call the printer" }, once), await call(null, "POST", "/task", { title: "Call the printer" }, { key: was, once })]; expect([a.status, b.body.id]).toEqual([201, a.body.id]);
+    });
+    it("it was refused the last time: asked again with the same number, it's added once it can be", async () => {
+      const once = wish(); expect((await ask("tom", { text: "tomorrow 3pm", timezone: "UTC" }, once)).status).toBe(422);
+      const r = await ask("tom", { text: "Order the sign tomorrow 3pm", timezone: "UTC" }, once);
+      expect(r.status).toBe(201); expect((await row(r.body.id)).title).toBe("Order the sign"); expect(await many()).toBe(1);
+    });
+    it("a number says nothing about anybody else's tasks: one that's theirs, or in their bin, is answered like one nobody ever had", async () => {
+      const hers = await task("ada", "Ada's own"), binned = await task("ada", "Ada's old one"); await sql("delete from public.tasks where id = $1", binned);
+      const answers = await Promise.all([hers, binned, crypto.randomUUID()].map((once) => ask("sana", { title: "Mine" }, once)));
+      expect(answers.map((a) => [a.status, a.body.title])).toEqual(Array(3).fill([201, "Mine"])); for (const a of answers) expect([hers, binned]).not.toContain(a.body.id);
+      const same = wish(), [a, b] = [await ask("ada", { title: "Ada's" }, same), await ask("tom", { title: "Tom's" }, same)]; expect([a.status, b.status, a.body.id === b.body.id]).toEqual([201, 201, false]);
+    });
+    it("nothing that's sent can name a task's id: not here, and not through the API", async () => {
+      const id = crypto.randomUUID(), r = await ask("ada", { title: "Call the printer", id, task: id }, wish()); expect(r.status).toBe(201); expect(r.body.id).not.toBe(id);
+      const { handleApiRequest } = await import("./api/pipeline.ts"), [{ key_id }] = await sql("select key_id::text as key_id from public.verify_device_key($1)", keys.ada);
+      const api = async (body: unknown) => { const a = await handleApiRequest(new Request("https://api.test/v1/tasks", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify(body) }),
+        { ...d, verify: async () => null, principal: { keyId: key_id, userId: who.ada, workspaceId: null, access: "write" } }); return a.status; };
+      expect([await api({ title: "Order the sign" }), await api({ title: "Order the sign", id })]).toEqual([201, 422]); expect(await row(id)).toBeUndefined();
+    });
+    it("a number that isn't a uuid: just the same", async () => {
+      const first = await ask("ada", { title: "Call the printer" }, "not-a-uuid-at-all"); await forgotten();
+      const later = await ask("ada", { title: "Call the printer" }, "not-a-uuid-at-all"); expect([later.status, later.body.id]).toEqual([201, first.body.id]); expect(await many()).toBe(1);
+    });
+  });
   it("nothing to do in it: says so", async () => {
     for (const body of [{}, { text: "   " }, { text: "tomorrow 3pm", timezone: "UTC" }]) { const r = await call("ada", "POST", "/task", body); expect([r.status, r.body.error]).toEqual([422, "empty"]); }
     expect((await call("ada", "POST", "/task", "not json")).status).toBe(400); expect((await call("ada", "POST", "/task", JSON.stringify({ title: "x".repeat(70_000) }))).status).toBe(413);
