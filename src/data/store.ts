@@ -3274,6 +3274,36 @@ export const store = {
     return rowToAttachment(data as AttachmentRow, s?.signedUrl);
   },
 
+  /** A picture or file that waited on the phone (lib/brought). Its own id goes along, so one whose answer was lost isn't there twice; it's
+   *  read only once it can go. "gone": there's no such task any more, or no way for them to change it. "no": Kanbo won't have this file.
+   *  "later": not now. Otherwise it's on the task, and that's what the task is called. */
+  async attachOnce(taskId: string, id: string, userId: string, read: () => Promise<File>): Promise<{ title: string } | "gone" | "no" | "later"> {
+    if (!supabase) return "later";
+    const files = supabase.storage.from(ATTACH_BUCKET);
+    try {
+      // (asked as nobody, or as somebody else, every task would seem to be gone)
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.id !== userId) return "later";
+      const { data: t, error } = await supabase.from("tasks").select("title").eq("id", taskId).maybeSingle();
+      if (error) return "later";
+      if (!t) return "gone";
+      const on = { title: (t as { title: string | null }).title ?? "" };
+      const { data: had, error: unread } = await supabase.from("attachments").select("id").eq("id", id).maybeSingle();
+      if (unread) return "later";
+      if (had) return on;
+      const file = await read(), path = `${userId}/${taskId}/${id}_${file.name.replace(/[^\w.\-]+/g, "_")}`;
+      const { error: no } = await files.upload(path, file, { contentType: file.type || "application/octet-stream" });
+      // (storage gives its own number for what went wrong; the answer's is often just 400)
+      const why = Number((no as { statusCode?: string } | null)?.statusCode) || (no as { status?: number } | null)?.status || 0;
+      if (no && why !== 409) return [400, 413, 415, 422].includes(why) ? "no" : "later";   // (409: it got there the last time)
+      const { error: refused } = await supabase.from("attachments").insert({ id, task_id: taskId, user_id: userId, name: file.name, size: file.size, mime: file.type, path });
+      if (!refused || refused.code === "23505") return on;
+      if (refused.code !== "42501" && !/^2[23]/.test(refused.code ?? "")) return "later";
+      await files.remove([path]).then(() => {}, () => {});   // (nothing would ever show it)
+      return refused.code === "42501" || refused.code === "23503" ? "gone" : "no";
+    } catch { return "later"; }
+  },
+
   async deleteAttachment(att: Attachment): Promise<void> {
     if (!supabase) {
       const list = demoAttachments[att.taskId];

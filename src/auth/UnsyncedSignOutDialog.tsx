@@ -5,14 +5,19 @@
    are still waiting and we're online, sync them now and carry on
    signing out once they're saved. If they can't go through, say so
    honestly and let the person try again, stay, or discard them.
+   In the phone app the same goes for pictures and files that were shared
+   into Kanbo and aren't on their task yet (lib/brought).
    ============================================================ */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/primitives";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { called, holdStuck, onBrought, waitingFiles } from "../lib/brought";
 import { offlineQueue } from "../lib/offlineQueue";
 
 /** keep "Syncing…" up at least this long so a quick sync doesn't flash */
 const MIN_SYNC_MS = 700;
+/** everything that isn't in Kanbo yet */
+const waiting = () => offlineQueue.size() + waitingFiles().length;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
@@ -24,7 +29,8 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
   onSignOut: (discard: boolean) => void;
 }) {
   const trapRef = useFocusTrap<HTMLDivElement>(true, onStay);
-  const [count, setCount] = useState(() => offlineQueue.size());
+  const [changes, setCount] = useState(() => offlineQueue.size());
+  const files = useSyncExternalStore(onBrought, waitingFiles, waitingFiles), count = changes + files.length;
   const online0 = typeof navigator === "undefined" || navigator.onLine !== false;
   const [online, setOnline] = useState(online0);
   // it syncs on mount when online — start in that state so the first frame
@@ -42,12 +48,12 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
     setSyncing(true);
     const started = Date.now();
     try { await syncRef.current(); } catch { /* what's left stays queued — shown below */ }
-    const left = offlineQueue.size();
+    const left = waiting();
     const rest = MIN_SYNC_MS - (Date.now() - started);
     if (rest > 0) await sleep(rest);
     // the app may be replaying the queue itself (e.g. it just came back
     // online) — keep saying "Syncing" while the queue is still shrinking
-    for (let last = left, n = offlineQueue.size(); n > 0 && n < last && Date.now() - started < 10_000; n = offlineQueue.size()) {
+    for (let last = left, n = waiting(); n > 0 && n < last && Date.now() - started < 10_000; n = waiting()) {
       last = n;
       await sleep(MIN_SYNC_MS);
     }
@@ -56,6 +62,7 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
   }, []);
 
   useEffect(() => offlineQueue.subscribe(setCount), []);
+  useEffect(() => holdStuck(), []);
   useEffect(() => {
     alive.current = true;
     const on = () => { setOnline(true); sync(); };
@@ -72,12 +79,13 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
 
   const showSyncing = online && syncing && count > 0;
   const one = count === 1;
-  const n = one ? "1 change" : `${count} changes`;
-  const title = showSyncing ? "Syncing your changes…" : "You have unsynced changes";
+  const n = [changes && (changes === 1 ? "1 change" : `${changes} changes`), files.length && `${files.length} ${called(files)}`].filter(Boolean).join(" and ");
+  const title = showSyncing ? `Syncing your ${changes ? "changes" : called(files)}…` : changes ? "You have unsynced changes" : `Your ${called(files)} ${files.length === 1 ? "isn’t" : "aren’t"} in Kanbo yet`;
   const body = showSyncing
     ? `Saving ${n} before you sign out.`
     : !online
       ? `You’re offline, so ${n} ${one ? "hasn’t" : "haven’t"} reached Kanbo yet. Reconnect and ${one ? "it’ll" : "they’ll"} sync automatically. If you sign out now, ${one ? "it’ll" : "they’ll"} be lost.`
+      : !changes ? `Kanbo couldn’t add ${n} just now. Try again, or stay signed in and Kanbo adds ${one ? "it" : "them"} later. Signing out now discards ${one ? "it" : "them"}.`
       : `Kanbo couldn’t save ${n} just now. Try again, or stay signed in and Kanbo will retry when you reconnect or press Retry now. Signing out now discards ${one ? "it" : "them"}.`;
 
   return (

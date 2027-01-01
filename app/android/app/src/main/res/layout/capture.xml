@@ -62,6 +62,38 @@
             android:textColorHint="#5C5E63"
             android:textSize="15sp" />
 
+        <!-- pictures and files that came along, and when they'll be on the task -->
+        <ProgressBar
+            android:id="@+id/capture_bringing"
+            android:layout_width="24dp"
+            android:layout_height="64dp"
+            android:indeterminateTint="#5C5E63"
+            android:visibility="gone" />
+
+        <HorizontalScrollView
+            android:id="@+id/capture_files_row"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/capture_files"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/capture_later"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:paddingTop="8dp"
+            android:textColor="#5C5E63"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/capture_why"
             android:layout_width="match_parent"

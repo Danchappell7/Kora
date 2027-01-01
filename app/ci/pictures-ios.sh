@@ -44,6 +44,8 @@ if [ -n "$in" ]; then
   codesign -f -s - --preserve-metadata=entitlements,flags "$signs"
   IPHONE=$u LASTS=60 node "$(dirname "$0")/pretend.mjs" 9977 "$out/iphone-signin-service.txt" "$(cd "$out" && pwd)/away" & service=$!
   xcrun simctl uninstall "$u" "$id"; xcrun simctl install "$u" "$signs"
+  # (the phone comes with pictures of its own; if it ever doesn't, there's one to share)
+  xcrun simctl addmedia "$u" "$out/iphone-0-home.png"
   TEST_RUNNER_OUT="$(cd "$out" && pwd)" xcodebuild test-without-building -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch -only-testing:Touch/Touch/testSignIn 2>&1 | tail -60 > "$out/iphone-signin-build.txt"
   xcrun simctl spawn "$u" log show --last 5m --style compact --predicate 'process == "App"' 2> /dev/null | grep -aE "⚡|rror|CAP|Kanbo|ATS|Keychain" | tail -200 > "$out/iphone-log-signin.txt"
   # when each step happened inside Kanbo (mark, in Shared/Device.swift)

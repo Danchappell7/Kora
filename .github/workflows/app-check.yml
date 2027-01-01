@@ -38,7 +38,7 @@ jobs:
       # the same once more, for signing in: it asks a pretend service on the test machine (app/ci/pretend.mjs), so its page may too
       - run: |
           npx vite build --outDir app/www-in --emptyOutDir
-          perl -pi -e "s#connect-src 'self'#connect-src 'self' http://localhost:9977 ws://localhost:9977#" app/www-in/index.html
+          perl -pi -e "s#connect-src 'self'#connect-src 'self' http://localhost:9977 ws://localhost:9977#; s#img-src 'self'#img-src 'self' http://localhost:9977#" app/www-in/index.html
           grep -q "connect-src 'self' http://localhost:9977" app/www-in/index.html
         env:
           VITE_NATIVE: "1"

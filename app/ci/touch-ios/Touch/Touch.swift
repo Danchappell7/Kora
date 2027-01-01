@@ -243,6 +243,41 @@ final class Touch: XCTestCase {
     /// The window for a new task, with the keyboard up.
     func newTask() -> String { [thing("Add and keep going").waitForExistence(timeout: 40) ? "its window is there" : "NO WINDOW", app.keyboards.firstMatch.waitForExistence(timeout: 5) ? "with the keyboard" : "NO KEYBOARD"].joined(separator: ", ") + "  ->  \(see())" }
 
+    /// A picture is shared from Photos: Kanbo's window takes it (Taking.swift), and it's on its task when Kanbo is next opened (src/lib/brought.ts).
+    /// The pretend service says what came, and how big it was.
+    func picture() {
+        let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+        func came(_ what: String, _ most: Double) -> String {
+            let since = Date()
+            while true {
+                let lines = ((try? String(contentsOfFile: out + "/iphone-signin-service.txt", encoding: .utf8)) ?? "").components(separatedBy: "\n").filter { $0.contains("a file came") || $0.contains("  on \"") }
+                if lines.contains(where: { $0.contains(what) }) || Date().timeIntervalSince(since) > most { return lines.isEmpty ? "NOTHING" : lines.map { String($0.dropFirst(10)) }.joined(separator: "  |  ") }
+                usleep(400_000)
+            }
+        }
+        photos.launch(); sleep(6)
+        for word in ["Continue", "Not Now", "Don’t Allow", "Close"] { let it = photos.buttons[word].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(2) } }
+        photo("in-26-photos")
+        let one = photos.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo' OR label BEGINSWITH 'Screenshot'")).firstMatch
+        guard one.waitForExistence(timeout: 10) else { say("NO PICTURES IN PHOTOS  ->  \(labels(photos))"); app.activate(); sleep(3); return }
+        one.tap(); sleep(3)
+        let go = photos.buttons["Share"].firstMatch
+        guard go.waitForExistence(timeout: 8) else { say("PHOTOS HAS NO SHARE BUTTON  ->  \(labels(photos))"); photo("in-26-one"); app.activate(); sleep(3); return }
+        go.tap(); sleep(5); photo("in-26-sheet")
+        let ours = photos.descendants(matching: .any).matching(NSPredicate(format: "label == 'Kanbo'")).firstMatch
+        for _ in 1...4 where !(ours.exists && ours.isHittable) { let row = photos.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "News", "AirDrop"])).firstMatch; if row.exists { row.swipeLeft() } else { photos.swipeLeft() }; sleep(1) }
+        guard ours.exists else { say("SHARING A PICTURE DOESN'T OFFER KANBO  ->  \(labels(photos))"); app.activate(); sleep(3); return }
+        ours.tap(); sleep(6); say("a picture shared from Photos  ->  \(labels(photos))")
+        if photos.keyboards.firstMatch.waitForExistence(timeout: 8) { photos.typeText("Hang the picture") } else { say("NO KEYBOARD IN ITS WINDOW") }
+        sleep(1); photo("in-26-filled")
+        let add = photos.buttons["Add"].firstMatch
+        if add.exists, add.isEnabled { add.tap(); sleep(1); photo("in-26-added"); sleep(4) } else { say("ITS WINDOW CAN'T ADD IT  ->  \(labels(photos))") }
+        say("added  ->  \(heard("Hang the picture"))  |  files: \(came("-", 0))")
+        app.activate(); say("Kanbo opened  ->  files: \(came("Hang the picture", 30))"); sleep(1); photo("in-26-line")
+        tap("=Open", wait: 4); app.swipeUp(); sleep(1); photo("in-26-task"); say("on its task: \(says("Hang the picture") ? "its page is open" : "ITS PAGE ISN'T OPEN")  ->  \(see())")
+        swipeBack()
+    }
+
     /// Signs in as a person does: the phone's own window, the pretend Google page in it (app/ci/pretend.mjs), and back into Kanbo.
     /// Then the app is closed and opened again, and signed out of.
     func testSignIn() {
@@ -298,6 +333,7 @@ final class Touch: XCTestCase {
         share()
         widget()
         app.activate(); sleep(3); if !thing("Open menu").isHittable { tap("Close"); sleep(1) }   // (New task, opened by the widget's +, closes with "Close", not "Cancel")
+        picture()
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")

@@ -23,6 +23,7 @@ import { clearTaskDrafts } from "../lib/taskDrafts";
 import { clearCrmData } from "../lib/crmLocal";
 import { disablePush, watchPushSession } from "../lib/push";
 import { leavePhone } from "../lib/phoneNotices";
+import { forgetBrought, lookForBrought, sendBroughtNow } from "../lib/brought";
 import { googleQueryParams, oauthRedirectTo } from "./googleSignIn";
 import { appleBack, arriveWithApple, askApple, keepCode, settleApple } from "./apple";
 import { takeClaim } from "./inviteClaim";
@@ -247,6 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // throws; ~6 s at worst, usually milliseconds). Every sign-out comes through here.
       await disablePush();
       await leavePhone();
+      if (discard) await forgetBrought(discard);
       // (before another tab hears of the sign-out: it would set what still waits aside for their return)
       if (discard) discardUnsynced(discard);
       let failed = false;
@@ -285,7 +287,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // the sign-out guard's "sync now": replay the queue straight away. The page
   // reloads after sign-out, so App's optimistic-id swap isn't needed; if they
   // stay signed in, App's realtime refresh picks up the saved tasks.
-  const syncNow = useCallback(() => store.flushQueue(), []);
+  const syncNow = useCallback(() => Promise.allSettled([store.flushQueue(), sendBroughtNow()]), []);
 
   const value: AuthValue = {
     configured: isSupabaseConfigured,
@@ -408,7 +410,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const who = offlineQueue.currentUser() ?? pageUid.current;
       let theirs = discard;
       try {
-        if (!discard && offlineQueue.size() > 0) {
+        // (and on the phone, pictures shared into Kanbo that aren't on their task yet)
+        if (!discard && (offlineQueue.size() > 0 || (isNative() && !!who && (await lookForBrought(who)).length > 0))) {
           // (a deleted account's edits can never sync — no point asking)
           const gone = await sessionIsGone();
           if (gone) theirs = gone === "deleted";

@@ -90,6 +90,37 @@ function session(from) {
   return { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: ada.id, email: ada.email, role: "authenticated", aud: "authenticated", iat: now, exp: now + lasts, session_id: randomUUID() })}.nobody`, token_type: "bearer", expires_in: lasts, expires_at: now + lasts, refresh_token, user: ada };
 }
 
+/** Files on tasks (Supabase's storage): kept here, and said what came and how big it was. */
+const files = new Map();
+/** What a JPEG says of itself: how many dots, and whether somebody could read in it where and with what it was taken. */
+function jpeg(b) {
+  if (b.readUInt16BE(0) !== 0xffd8) return "not a JPEG";
+  let size = "no size", more = "";
+  for (let at = 2; at + 9 < b.length && b[at] === 0xff && b[at + 1] !== 0xda; at += 2 + b.readUInt16BE(at + 2)) {
+    const kind = b[at + 1];
+    if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind)) size = `${b.readUInt16BE(at + 7)} x ${b.readUInt16BE(at + 5)}`;
+    if (kind === 0xe1 && b.toString("latin1", at + 4, at + 8) === "Exif") {
+      const x = b.subarray(at + 10, at + 2 + b.readUInt16BE(at + 2)), little = x[0] === 0x49, two = (o) => (little ? x.readUInt16LE(o) : x.readUInt16BE(o)), list = little ? x.readUInt32LE(4) : x.readUInt32BE(4);
+      for (let i = 0; i < two(list); i++) if ([0x10f, 0x110, 0x8825].includes(two(list + 2 + i * 12))) more = ", WITH ITS PLACE OR ITS CAMERA IN IT";
+    }
+  }
+  return size + (more || ", no place or camera in it");
+}
+function storage(q, url, whole, body, answer, send) {
+  const [, signed, path = ""] = /^\/storage\/v1\/object\/(sign\/)?task-files\/?(.*)$/.exec(decodeURIComponent(url.pathname)) ?? [];
+  const link = (p) => ({ path: p, signedURL: `/object/sign/task-files/${p}?token=nobody` });
+  if (q.method === "GET") { const f = files.get(path); return f ? send(f) : answer(400, { statusCode: "404", error: "not_found", message: "Object not found" }); }
+  if (q.method === "DELETE") { for (const p of body?.prefixes ?? [path]) files.delete(p); return answer(200, []); }
+  if (signed) return answer(200, path ? link(path) : (body?.paths ?? []).map(link));
+  // (what comes is a form with the file in it)
+  const edge = /boundary=(.+)$/.exec(q.headers["content-type"] ?? "")?.[1], named = edge ? whole.indexOf("filename=") : -1;
+  const file = named < 0 ? { data: whole, type: q.headers["content-type"] } : { data: whole.subarray(whole.indexOf("\r\n\r\n", named) + 4, whole.lastIndexOf(`\r\n--${edge}`)), type: /content-type: ([^\r\n]+)/i.exec(whole.toString("latin1", named, named + 300))?.[1] };
+  const name = path.split("/").pop();
+  if (files.has(path)) { say(`a file came A SECOND TIME: ${name}`); return answer(400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" }); }
+  files.set(path, file); say(`a file came: ${name.slice(37)}, ${file.type}, ${Math.round(file.data.length / 1024)} KB${/jpe?g/.test(file.type ?? "") ? `, ${jpeg(file.data)}` : ""}`);
+  answer(200, { Key: `task-files/${path}`, Id: randomUUID(), path });
+}
+
 /** A little of PostgREST: rows by "column=eq.value", and what's sent is kept. */
 function rest(q, url, body, answer) {
   const name = url.pathname.slice("/rest/v1/".length), one = /vnd\.pgrst\.object/.test(q.headers.accept ?? "");
@@ -108,6 +139,7 @@ function rest(q, url, body, answer) {
     rows = [].concat(body ?? []).map((r) => ({ id: randomUUID(), created_at: new Date().toISOString(), ...r }));
     if (name === "tasks") say(`kept: ${rows.map((r) => `"${r.title}"`).join(", ")}`);
     if (name === "tasks" && !tables.comments?.length) (tables.comments ??= []).push({ id: randomUUID(), task_id: rows[0].id, user_id: leo.id, author_name: leo.name, body: "Which size do we need?", mentions: [], created_at: rows[0].created_at });
+    if (name === "attachments") say(`on ${rows.map((r) => `"${tables.tasks?.find((t) => t.id === r.task_id)?.title ?? "NO SUCH TASK"}": ${r.name}`).join(", ")}`);
     if (name === "comments") say(`kept a comment: ${rows.map((r) => `"${r.body}"`).join(", ")}`);
     for (const r of rows) { const had = all.findIndex((x) => x.id === r.id); if (had < 0) all.push(r); else all[had] = { ...all[had], ...r }; }
   } else if (q.method === "PATCH") rows.forEach((r) => Object.assign(r, body));
@@ -119,7 +151,8 @@ function rest(q, url, body, answer) {
 let renewed = 0;
 const server = createServer(async (q, r) => {
   const url = new URL(q.url, `http://localhost:${port}`), at = url.pathname;
-  let raw = ""; for await (const part of q) raw += part;
+  const parts = []; for await (const part of q) parts.push(part);
+  const whole = Buffer.concat(parts), raw = whole.toString();
   let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { /* not JSON */ }
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": q.headers["access-control-request-headers"] ?? "*", "access-control-allow-methods": "*", "access-control-expose-headers": "*" };
   const answer = (status, what) => { r.writeHead(status, { ...cors, "content-type": "application/json" }); r.end(status === 204 ? undefined : JSON.stringify(what)); };
@@ -174,6 +207,7 @@ const server = createServer(async (q, r) => {
   if (at === "/auth/v1/user") return answer(200, ada);
   if (at === "/auth/v1/logout") { say("signed out"); refresh.clear(); return answer(204); }
   if (at.startsWith("/rest/v1/")) { if (at.endsWith("/profiles") && q.method === "GET") say(`Ada's profile asked for, ${/nobody$/.test(q.headers.authorization ?? "") ? "signed in" : "NOT signed in"}`); return rest(q, url, body, answer); }
+  if (at.startsWith("/storage/v1/object/")) return storage(q, url, whole, body, answer, (f) => { r.writeHead(200, { ...cors, "content-type": f.type ?? "application/octet-stream" }); r.end(f.data); });
   if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself

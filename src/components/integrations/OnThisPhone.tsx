@@ -18,7 +18,7 @@ export function OnThisPhone() {
   }, [iphone]);
   const add = (what: string, press: () => void) => <Button size="sm" variant="secondary" aria-label={`Add ${what}`} onClick={press}>Add</Button>;
   const icon = (name: "plus" | "send" | "message" | "sun" | "sliders" | "kanbo") => <Icon name={name} size={16} />;
-  const share = <SetRow icon={icon("send")} label="Share" desc="Press Share in another app and pick Kanbo. A page’s address goes into the task’s notes." />;
+  const share = <SetRow icon={icon("send")} label="Share" desc="Press Share in another app and pick Kanbo. A page’s address goes into the task’s notes; pictures and files go on the task when you next open Kanbo." />;
   const held = <SetRow icon={icon("kanbo")} label="Kanbo’s icon" desc="Touch and hold it for New task, Search and Inbox." />;
 
   return (

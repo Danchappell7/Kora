@@ -42,6 +42,23 @@
     <string name="capture_no">That didn’t work. Open Kanbo to try again.</string>
     <string name="capture_sign_in">Open Kanbo and sign in first.</string>
     <string name="capture_open">Open Kanbo</string>
+    <!-- …and the pictures and files in it (Taking.java) -->
+    <string name="capture_picture">Picture %1$d</string>
+    <string name="capture_file">File %1$d</string>
+    <string name="capture_picture_is">Picture: %1$s</string>
+    <string name="capture_file_is">File: %1$s</string>
+    <string name="capture_picture_later">The picture is added when you next open Kanbo.</string>
+    <string name="capture_pictures_later">The pictures are added when you next open Kanbo.</string>
+    <string name="capture_file_later">The file is added when you next open Kanbo.</string>
+    <string name="capture_files_later">The files are added when you next open Kanbo.</string>
+    <string name="capture_no_picture">This picture can’t be added. The task can.</string>
+    <string name="capture_no_pictures">%1$d pictures can’t be added. The task can.</string>
+    <string name="capture_no_file">This file can’t be added. The task can.</string>
+    <string name="capture_no_files">%1$d files can’t be added. The task can.</string>
+    <string name="capture_big">“%1$s” is %2$d MB. Kanbo takes files of up to %3$d MB.</string>
+    <string name="capture_too_big">“%1$s” is too big. Kanbo takes files of up to %2$d MB.</string>
+    <string name="capture_first">Only the first %1$d are added.</string>
+    <string name="capture_no_room">This phone couldn’t keep what you shared. Make some room on it, and try again.</string>
 
     <!-- today's tasks on the Home Screen (TodayWidget.java) -->
     <string name="widget_name">Today</string>

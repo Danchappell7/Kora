@@ -1,0 +1,182 @@
+package uk.co.kanbo.app;
+
+import android.content.Context;
+import android.util.AtomicFile;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * The pictures and files of a task that was shared into Kanbo from another app (Capture). They wait here, each in the folder of its task's own
+ * number, until Kanbo is open and its page puts them on the task (src/lib/brought.ts). The iPhone's is Brought.swift.
+ *
+ * What's written beside them (about.json): id, user, title and body as Kanbo was asked; made, when; files: [{ id, name, mime, size }]; sent, how
+ * many are on the task by now. And once Kanbo has answered: task, the task's own id, or no, when it won't have it. handed: the phone is still
+ * to ask, as soon as there's a connection (Press.Send).
+ */
+final class Brought {
+
+    static final int MOST = 5;
+    /** What Kanbo itself takes (onPickFiles, in TaskDetail.tsx). */
+    static final long BIGGEST = 25L * 1024 * 1024;
+    /** Kanbo's page, while there is one. */
+    private static WeakReference<BroughtPlugin> page = new WeakReference<>(null);
+
+    private Brought() {}
+
+    static void heardBy(BroughtPlugin plugin) {
+        page = new WeakReference<>(plugin);
+    }
+
+    private static File all(Context context) {
+        return new File(context.getFilesDir(), "brought");
+    }
+
+    /** (named by ids only: whatever is asked, nothing outside is reached) */
+    static File folder(Context context, String id) {
+        return id != null && id.matches("[0-9a-fA-F-]{36}") ? new File(all(context), id) : null;
+    }
+
+    static File file(Context context, String id, String one) {
+        File folder = folder(context, id);
+        return folder != null && one != null && one.matches("[0-9a-fA-F-]{36}") ? new File(folder, one) : null;
+    }
+
+    static synchronized JSONObject read(Context context, String id) {
+        File folder = folder(context, id);
+        if (folder == null || !folder.isDirectory()) return null;
+        try {
+            return new JSONObject(new String(new AtomicFile(new File(folder, "about.json")).readFully(), StandardCharsets.UTF_8));
+        } catch (IOException | JSONException none) {
+            return null;
+        }
+    }
+
+    /** From here on they're Kanbo's to look after. False: it couldn't be written down. */
+    static synchronized boolean keep(Context context, JSONObject about) {
+        File folder = folder(context, about.optString("id"));
+        if (folder == null || !folder.isDirectory()) return false;
+        AtomicFile file = new AtomicFile(new File(folder, "about.json"));
+        FileOutputStream out = null;
+        try {
+            out = file.startWrite();
+            out.write(about.toString().getBytes(StandardCharsets.UTF_8));
+            file.finishWrite(out);
+            return true;
+        } catch (IOException full) {
+            if (out != null) file.failWrite(out);
+            return false;
+        }
+    }
+
+    /** The window is still open and can try again: until then they're nobody's. */
+    static synchronized void unkeep(Context context, String id) {
+        File folder = folder(context, id);
+        if (folder != null) new AtomicFile(new File(folder, "about.json")).delete();
+    }
+
+    /** What this person's waits here, the oldest first. Nobody else's is ever told of. */
+    static synchronized List<JSONObject> waiting(Context context, String user) {
+        List<JSONObject> here = new ArrayList<>();
+        File[] folders = all(context).listFiles();
+        if (folders == null || user == null || user.isEmpty()) return here;
+        for (File one : folders) {
+            JSONObject it = read(context, one.getName());
+            if (it != null) {
+                if (user.equals(it.optString("user"))) here.add(it);
+            } else if (one.lastModified() < System.currentTimeMillis() - 86_400_000L) remove(one); // a window that was put away before its Add left them
+        }
+        here.sort((a, b) -> Long.compare(a.optLong("made"), b.optLong("made")));
+        return here;
+    }
+
+    /** Kanbo has answered about the task: its id, or none when it won't have it. */
+    static void answered(Context context, String id, String task) {
+        synchronized (Brought.class) {
+            JSONObject it = read(context, id);
+            if (it == null || it.has("task")) return;
+            try {
+                if (task == null || task.isEmpty() || "null".equals(task)) it.put("no", true);
+                else it.put("task", task);
+            } catch (JSONException never) {
+                return;
+            }
+            keep(context, it);
+        }
+        BroughtPlugin open = page.get();
+        if (open != null) open.ready();
+    }
+
+    /** The phone asks Kanbo for the task by itself from now on, or (somebody signed out) no longer. */
+    static synchronized void hand(Context context, String id, boolean handed) {
+        JSONObject it = read(context, id); // (as it is now: the answer may have come in the meantime)
+        try {
+            if (it != null) keep(context, it.put("handed", handed));
+        } catch (JSONException never) {
+            // a name and a yes: that's always JSON
+        }
+    }
+
+    static synchronized void unhandAll(Context context) {
+        File[] folders = all(context).listFiles();
+        if (folders == null) return;
+        for (File one : folders) {
+            JSONObject it = read(context, one.getName());
+            if (it != null && it.optBoolean("handed")) hand(context, one.getName(), false);
+        }
+    }
+
+    /**
+     * A task with pictures whose answer never came: Kanbo was closed meanwhile, or its wish went with a sign-out. Asked again under the same
+     * number it's added once. (A minute later: the window may still be waiting for its answer)
+     */
+    static synchronized void adopt(Context context, JSONObject it) {
+        if (it.has("task") || it.optBoolean("no") || it.optBoolean("handed") || it.optLong("made") > System.currentTimeMillis() - 60_000) return;
+        String id = it.optString("id");
+        if (Press.send(context, "/task", it.optString("body"), id, it.optString("title"), "/today", it.optString("user"), "add:" + id)) hand(context, id, true);
+        else answered(context, id, null);
+    }
+
+    /** One is on the task: it goes from the phone, and the folder with the last. */
+    static synchronized void done(Context context, String id, String one) {
+        JSONObject it = read(context, id);
+        JSONArray files = it == null ? null : it.optJSONArray("files");
+        File gone = file(context, id, one);
+        if (files == null || gone == null) return;
+        JSONArray left = new JSONArray();
+        for (int i = 0; i < files.length(); i++) {
+            JSONObject file = files.optJSONObject(i);
+            if (file != null && !one.equals(file.optString("id"))) left.put(file);
+        }
+        if (left.length() == files.length()) return;
+        if (left.length() == 0) {
+            drop(context, id);
+            return;
+        }
+        try {
+            it.put("files", left).put("sent", it.optInt("sent") + 1);
+        } catch (JSONException never) {
+            return;
+        }
+        if (keep(context, it)) remove(gone);
+    }
+
+    static synchronized void drop(Context context, String id) {
+        File gone = folder(context, id);
+        if (gone != null) remove(gone);
+    }
+
+    static void remove(File what) {
+        File[] inside = what.listFiles();
+        if (inside != null) for (File one : inside) remove(one);
+        // (one that can't be removed now is tried again the next time)
+        what.delete();
+    }
+}
