@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { dirname, join } from "node:path";
 
 const [port = "9977", log = "/dev/stdout", away] = process.argv.slice(2), lasts = +(process.env.LASTS ?? 3600), start = Date.now(), APP = "uk.co.kanbo.app://open";
 const say = (what) => appendFileSync(log, `${((Date.now() - start) / 1000).toFixed(1).padStart(6)} s  ${what}\n`);
@@ -59,7 +60,8 @@ Object.assign(CRM, {
   },
 });
 /** What Ada agreed to (0064): the Terms long ago, until a test makes a file "asks" (they're to be asked for once; app-check.yml builds the app with their date). */
-const beside = (name) => away && new URL(name, `file://${away}`), asks = () => !!away && existsSync(beside("asks"));
+// (by its path, as the tests name their folder: "out/pictures/away" begins at where they were started)
+const beside = (name) => away && join(dirname(away), name), asks = () => !!away && existsSync(beside("asks"));
 let agreed = [{ user_id: ada.id, what: "terms", version: "9999-12-31" }], asksNow = false;
 const hers = () => { if (asks() && !asksNow) { asksNow = true; agreed = []; } return agreed; };
 Object.assign(CRM, { agree_to: ({ p_what, p_version }) => { agreed = hers().filter((a) => a.what !== p_what); if (p_version) agreed.push({ user_id: ada.id, what: p_what, version: p_version }); say(`Ada ${p_version ? `agreed to the ${p_what}, ${p_version}` : `took back her yes to the ${p_what}`}`); return new Date().toISOString(); } });
@@ -293,7 +295,7 @@ if (away) setInterval(() => {
   if (gone) { server.close(); server.closeAllConnections(); } else server.listen(+port);
 }, 200);
 // a great many tasks, asked for with a file as well ("20000"): a team's, in the workspace that came last. The last of them is Ada's, and due today
-const many = away ? new URL("many", `file://${away}`) : null;
+const many = away ? beside("many") : null;
 if (many) setInterval(() => {
   if (!existsSync(many)) return;
   const n = +readFileSync(many, "utf8"); if (!n) return; rmSync(many, { force: true });
@@ -304,7 +306,7 @@ if (many) setInterval(() => {
   say(`${n} tasks are there`);
 }, 200);
 // the iPhone's test asks for a notice with a file, "due|Order the new sign", and Apple's own tool brings it to that phone ("new|…": a task from Leo, without a notice)
-const wanted = away && process.env.IPHONE ? new URL("notice", `file://${away}`) : null;
+const wanted = away && process.env.IPHONE ? beside("notice") : null;
 if (wanted) setInterval(() => {
   if (!existsSync(wanted)) return;
   const [kind, about] = readFileSync(wanted, "utf8").split("|"); rmSync(wanted, { force: true }); if (!about) return;

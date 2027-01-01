@@ -37,12 +37,14 @@ const ask = (js, patience = 8000) => new Promise((done) => {
 const see = () => ask(`(() => { const on = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
   const over = [...document.querySelectorAll("[role=dialog],[role=alertdialog],[role=menu]")].filter(on).map((e) => e.getAttribute("aria-label") || document.getElementById(e.getAttribute("aria-labelledby") || "")?.innerText || e.getAttribute("role"));
   return location.pathname + location.search + "  " + ([...document.querySelectorAll("h1")].find(on)?.innerText ?? "(no heading)") + (over.length ? "  over it: " + over.join(", ") : "") + (document.documentElement.dataset.keyboard === undefined ? "" : "  keyboard"); })()`);
-/** Where a control is on the screen, by the start of its name (or all of it: "=Add a task"). A choice in a list goes by its label. */
-const place = (name) => ask(`(() => { const e = [...document.querySelectorAll("button,a,[role=button],[role=menuitem],input,textarea,[contenteditable],label")].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden" && !x.closest("[inert]") && (x.tagName !== "LABEL" || x.querySelector("input[type=radio],input[type=checkbox]")))
-  .find((x) => (x.getAttribute("aria-label") || x.getAttribute("placeholder") || x.innerText || "").trim()${name[0] === "=" ? ` === ${JSON.stringify(name.slice(1))}` : `.startsWith(${JSON.stringify(name)})`}); if (!e) return null;
-  // (further down than the screen shows: it's brought into sight, as a person would)
-  const c = e.getBoundingClientRect(), at = document.elementFromPoint(c.left + c.width / 2, c.top + Math.min(c.height / 2, 24)); if (!at || !(e.contains(at) || at.contains(e))) e.scrollIntoView({ block: "center" });
-  const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + Math.min(r.height / 2, 24)) * devicePixelRatio]; })()`);
+/** Where a control is on the screen, by the start of its name (or all of it: "=Add a task"). A choice in a list goes by its label.
+ *  Only one that a finger would meet: what lies under a window that's open has the same names ("More actions" on every task in the list behind one).
+ *  None: one that's further down or up is brought into sight, as a person would, and it's asked again once the page has come to rest. */
+const place = (name) => ask(`(() => { const all = [...document.querySelectorAll("button,a,[role=button],[role=menuitem],input,textarea,[contenteditable],label")].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden" && !x.closest("[inert]") && (x.tagName !== "LABEL" || x.querySelector("input[type=radio],input[type=checkbox]")))
+  .filter((x) => (x.getAttribute("aria-label") || x.getAttribute("placeholder") || x.innerText || "").trim()${name[0] === "=" ? ` === ${JSON.stringify(name.slice(1))}` : `.startsWith(${JSON.stringify(name)})`}); if (!all.length) return null;
+  const met = all.find((e) => { const c = e.getBoundingClientRect(), at = document.elementFromPoint(c.left + c.width / 2, c.top + Math.min(c.height / 2, 24)); return at && (e.contains(at) || at.contains(e)); });
+  if (!met) { const over = [...document.querySelectorAll("[role=dialog],[role=alertdialog],[role=menu]")].filter((d) => d.getClientRects().length); (all.find((e) => over.some((d) => d.contains(e))) ?? all[0]).scrollIntoView({ block: "center", behavior: "instant" }); return "out of reach"; }
+  const r = met.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + Math.min(r.height / 2, 24)) * devicePixelRatio]; })()`);
 /** Where the page starts on the screen (under the clock on older web views, at the very top on newer ones): asked with one tap that the page is told to swallow. */
 async function felt1() {
   const felt = ask(`new Promise((done) => { const kinds = ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "mouseup", "click"], stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === "pointerdown") at = [e.clientX * devicePixelRatio, e.clientY * devicePixelRatio]; if (e.type === "pointerup") setTimeout(end, 700); };
@@ -97,8 +99,8 @@ async function fromIcon(what, name) {
 /** Kanbo has been left (by a Back too many, say): opened again, and said, so that what follows still tells something. */
 const inFront = async () => { await answers(); if (front()) return; sh("am", "start", "-n", `${id}/.MainActivity`); await nap(1500); say(`KANBO HAD BEEN LEFT: opened again  ->  ${await see()}`); };
 async function tap(name, wait = 1800) {
-  await inFront(); let p = null; for (let i = 0; i < 20 && !p; i++) { p = await place(name); if (!p) await nap(400); }
-  if (!Array.isArray(p)) { say(`NOT THERE: ${name}  |  ${await see()}`); return; }
+  await inFront(); let p = null; for (let i = 0; i < 20 && !Array.isArray(p); i++) { p = await place(name); if (!Array.isArray(p)) await nap(400); }
+  if (!Array.isArray(p)) { say(`${p === "out of reach" ? "THERE, AND OUT OF REACH" : "NOT THERE"}: ${name}  |  ${await see()}`); return; }
   sh("input", "tap", String(Math.round(p[0] + at0[0])), String(Math.round(p[1] + at0[1]))); await nap(wait); say(`tap ${name}  ->  ${await see()}`);
 }
 /** The first tap after Kanbo has opened can come before a slow test machine has drawn it: then once more, and it's said. */
@@ -109,16 +111,22 @@ const swipe = async () => { sh("input", "swipe", "2", "1300", "760", "1300", "26
 const type = async (words) => { sh("input", "text", words.replaceAll(" ", "%s")); await nap(1200); say(`type "${words}"  ->  ${await see()}`); };
 
 /** Until the page says so, or it says what's there instead. */
-const until = async (re) => { let now = ""; for (let i = 0; i < 60; i++) { now = String(await see()); if (re.test(now)) return now; await nap(500); } return `NOT SEEN: ${re}  |  ${now}`; };
+const until = async (re, most = 60) => { let now = ""; for (let i = 0; i < most; i++) { now = String(await see()); if (re.test(now)) return now; await nap(500); } return `NOT SEEN: ${re}  |  ${now}`; };
 /** A card in front of a camera nobody holds (src/debug, TryCard.java): its picture, or what a phone reads on it. */
 const lay = (file) => {
   adb("push", fileURLToPath(new URL(`./${file}`, import.meta.url)), `/data/local/tmp/${file}`);
-  sh(`cat /data/local/tmp/${file} | run-as ${id} sh -c 'cat > cache/${file}'`); sh("am", "broadcast", "-n", `${id}/.TryCard`, "--es", "file", file);
+  // (the build for the store lets nobody in as itself: there the test phone's own "root" puts it down)
+  try { sh(`cat /data/local/tmp/${file} | run-as ${id} sh -c 'cat > cache/${file}'`); } catch {
+    const to = `/data/user/0/${id}/cache/${file}`;
+    try { sh("su", "0", "sh", "-c", `'cat /data/local/tmp/${file} > ${to} && chmod 644 ${to}'`); } catch (e) { say(`${file} COULDN'T BE PUT ON THE PHONE: ${String(e.message).slice(0, 120)}`); }
+  }
+  sh("am", "broadcast", "-n", `${id}/.TryCard`, "--es", "file", file);
 };
-/** The form a card has filled in. Google may not have brought this phone its reader: that's said, and the words are laid there instead of the picture. */
+/** The form a card has filled in. Google may not have brought this phone its reader: that's said, and the words are laid there instead of the picture.
+ *  (Kanbo waits half a minute for the reader, Cards.java, and then it has to say why: the light has nothing to do with it.) */
 async function scanned(name) {
-  let now = await until(/Check the details|couldn't read that card/);
-  if (!/Check the details/.test(now)) { say(`THE PHONE DIDN'T READ THE PICTURE (its reader comes through Google Play): on with the words  |  ${now}`); photo(`${name}-unread`); lay("card.json"); await tap("Try again", 2500); now = await until(/Check the details/); }
+  let now = await until(/Check the details|couldn't read that card|can't read cards yet/, 90);
+  if (!/Check the details/.test(now)) { say(`${/can't read cards yet/.test(now) ? "this phone has no reader yet (it comes through Google Play), and Kanbo says so" : "THE PHONE DIDN'T READ THE PICTURE, AND KANBO DOESN'T SAY THAT ITS READER ISN'T THERE"}: on with the words  |  ${now}`); photo(`${name}-unread`); lay("card.json"); await tap("Try again", 2500); now = await until(/Check the details/); }
   await nap(1500); photo(name);
   return `${now}  |  ${await ask(`(() => { const d = [...document.querySelectorAll("[role=dialog]")].at(-1); return [...d.querySelectorAll("input,textarea")].map((x) => x.value).filter(Boolean).join(", ") + "  /  " + d.innerText.replace(/\\s+/g, " ").slice(0, 400); })()`)}`;
 }
@@ -126,15 +134,17 @@ async function scanned(name) {
 async function hand() {
   lay("card.png"); await tap("=Create"); photo("in-26-menu"); await tap("=Scan a card", 2500);
   say(`a card  ->  ${await scanned("in-26-card")}`); await tap("=Save", 3500); photo("in-26-saved");
-  await menu(); await tap("=People", 3000); say(`in the list: ${(await ask(`document.body.innerText.includes("Ivy Chen")`)) ? "yes" : "NO"}`); photo("in-26-people"); await tap("Ivy Chen", 3000); photo("in-27-person");
-  await tap("=Call", 3000); spot("Ivy"); say(`Call  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-27-dialler"); await nap(12_000);
+  // (they're still on the company's page, where the way to the lists is back: a record has no menu of its own)
+  await tap("=Companies", 2500); await menu(); await tap("=People", 3000); say(`in the list: ${(await ask(`document.body.innerText.includes("Ivy Chen")`)) ? "yes" : "NO"}`); photo("in-26-people"); await tap("Ivy Chen", 3000); photo("in-27-person");
+  // (the button goes by the number it rings)
+  await tap("Call +44", 3000); spot("Ivy"); say(`Call  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-27-dialler"); await nap(12_000);
   sh("am", "start", "-n", `${id}/.MainActivity`); say(`back after that  ->  ${await until(/How did the call with Ivy go/)}`); await nap(1000); photo("in-27-asks");
   // (nothing is chosen for them: Save waits until they say how it went)
   const save = () => ask(`[...document.querySelectorAll("[role=dialog] button")].find((b) => b.innerText.trim() === "Save")?.disabled`);
   const waits = await save(); await tap("=Left a voicemail"); say(`Save waited for how it went, and no longer: ${waits === true && (await save()) === false ? "yes" : "NO"}`); await tap("Pricing for the"); await type("Spring prices"); photo("in-27-typed"); await tap("=Save", 2500); say(`and after it  ->  ${await see()}`); photo("in-27-logged");
   await tap("=More"); await tap("=Add to phone contacts", 5000); spot("Ivy"); say(`into the phone's contacts  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-28-contact");
   for (let i = 0; i < 4 && !front(); i++) { sh("input", "keyevent", "4"); await nap(1200); const no = spot("Discard") ?? spot("DISCARD"); if (no) { sh("input", "tap", ...no); await nap(1200); } }
-  await inFront(); await menu(); await tap("Companies", 2500); await tap("Harbour & Vale", 2500);   // (where the next step begins)
+  await inFront(); await tap("=People", 2500); await menu(); await tap("Companies", 2500); await tap("Harbour & Vale", 2500);   // (where the next step begins)
 }
 
 sh("settings", "put", "secure", "show_ime_with_hard_keyboard", "1");
@@ -265,7 +275,8 @@ if (signin) {
   // what Kanbo offers by itself on Today (components/phone/PhoneOffers.tsx): signing out had switched this phone's notices off, and now there's a task with a time
   const shows = async (words) => { for (let i = 0; i < 80; i++) { const line = await ask(`document.body.innerText.split("\\n").find((l) => l.includes(${JSON.stringify(words)})) ?? ""`); if (line) return line; await nap(500); } return `NOT SEEN: ${words}  |  ${await see()}`; };
   await add("Ring Leo tomorrow at 10"); if (Array.isArray(await place("Close"))) await tap("Close");
-  await tap("Today", 2500); say("its card  ->  " + await shows("Know when something needs you")); await drawn(); photo("in-26-offer");
+  // (all of its name: "Today · 07:00–22:00" is the button that opens the day's hours)
+  await tap("=Today", 2500); say("its card  ->  " + await shows("Know when something needs you")); await drawn(); photo("in-26-offer");
   await tap("Turn on notifications", 4000); say(`…and pressed  ->  ${await ask(`document.querySelector(".koffer") ? "THE CARD IS STILL THERE: " + document.querySelector(".koffer").innerText.replace(/\\s+/g, " ") : "it has gone"`)}`); photo("in-26-on");
   // away for a day, and back (src/lib/whileAway.ts): on Today, with what came meanwhile. (The phone's clock stays as it is: what Kanbo noted as it went is made a day older)
   await tap("My tasks"); await fetch("http://localhost:9977/since");
@@ -308,12 +319,14 @@ if (signin) {
   // the day and the project, chosen in the window over another app (Places.java): what the service hears; then without a connection, and the project is
   // archived before the task gets through (pretend.mjs): it's added all the same, and Kanbo says so once
   await open(); await heading(/Today|My tasks|Rillbrook/); await nap(4000); sh("input", "keyevent", "3"); await nap(1200);
+  // (the whole of a line, and nothing after its end: with ".*" it was the last line of the menu that got pressed)
+  const sent = () => asked().split("  |  ").filter((l) => l.startsWith("POST /task ")).at(-1) ?? "NO TASK WAS SENT";
   const choose = async (what, is, wanted) => { if (await press(`${what}: ${is}`, named)) { photo(`in-28-${what.toLowerCase()}`); await press(wanted); } };
   share("Shop lamps", "https://lamps.example/brass"); await nap(3500); say(`shared, to choose a day and a project  ->  ${window()}`); photo("in-28-window");
-  await choose("When", "No date", "Tomorrow"); say(`the keyboard stays: ${/mInputShown=true/.test(sh("dumpsys", "input_method"))}`); await choose("Where", "Personal", "Shop refit.*"); say(`chosen  ->  ${window()}`); photo("in-28-chosen");
-  await press("Add"); await nap(3500); say(`added  ->  asked: ${asked().split("  |  ").at(-1)}`);
-  sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); share("", "Ask about the lamps"); await nap(3500); await choose("When", "No date", "Next week"); await choose("Where", "Personal", "Shop refit.*"); await press("Add"); await nap(2500); photo("in-29-later");
-  sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${asked().split("  |  ").at(-1)}`);
+  await choose("When", "No date", "Tomorrow"); say(`the keyboard stays: ${/mInputShown=true/.test(sh("dumpsys", "input_method"))}`); await choose("Where", "Personal", "Shop refit[^\"]*"); say(`chosen  ->  ${window()}`); photo("in-28-chosen");
+  await press("Add"); await nap(3500); say(`added  ->  asked: ${sent()}`);
+  sh("cmd", "connectivity", "airplane-mode", "enable"); await nap(2500); share("", "Ask about the lamps"); await nap(3500); await choose("When", "No date", "Next week"); await choose("Where", "Personal", "Shop refit[^\"]*"); await press("Add"); await nap(2500); photo("in-29-later");
+  sh("cmd", "connectivity", "airplane-mode", "disable"); await nap(20_000); say(`a connection again  ->  asked: ${sent()}`);
   const toast = async () => String(await ask(`[...document.querySelectorAll("[role=status],[role=alert]")].map((e) => e.innerText.replace(/\\s+/g, " ")).filter((t) => t.includes("archived")).join(" / ")`)) || "NOTHING SAID";
   sh("am", "start", "-n", `${id}/.MainActivity`); await nap(3500); say(`Kanbo says  ->  ${await toast()}`); photo("in-29-said"); await open(); await heading(/Today|My tasks|Rillbrook/); await nap(2500); say(`opened once more  ->  ${await toast()}`);
   // the Terms, once (TermsAsk.tsx), by somebody who signs in again; then the AI's question (AiAsk.tsx), as Kanbo is opened the next time: both answers go with the account
@@ -333,7 +346,8 @@ if (signin) {
   // (the block is a real one. Only how much of it has gone is changed, as a second window of Kanbo would: nobody waits for half an hour here)
   const nearly = (left) => ask(`(() => { const key = Object.keys(localStorage).find((k) => k.startsWith("kanbo-focus-session:") && JSON.parse(localStorage[k]).running); if (!key) return 0; const s = JSON.parse(localStorage[key]); s.startedAt = Date.now(); s.accMs = s.targetMin * 60000 - ${left}; localStorage.setItem(key, JSON.stringify(s)); dispatchEvent(new StorageEvent("storage", { key })); return s.startedAt + ${left}; })()`);
   sh("input", "keyevent", "3"); await nap(1000); await clean(); sh("am", "start", "-n", `${id}/.MainActivity`); await nap(2000);
-  await tap("Start 30m focus", 3500); say(`a focus block  ->  ${await focusing()}  |  the countdown: ${listed("focus-countdown") ? "THERE, AND NOBODY ALLOWED IT" : "none"}`); await drawn(); photo("in-31-focus");
+  // (from a task that's late, which offers it at any hour: Today names the next thing to do only while the working day lasts, and a task with no day says nothing)
+  await tap("My tasks"); await add("Paint the door 30m 2026-01-02"); if (/over it/.test(await see())) await tap("=Close"); await tap("Paint the door"); await tap("Start 30m focus", 3500); say(`a focus block  ->  ${await focusing()}  |  the countdown: ${listed("focus-countdown") ? "THERE, AND NOBODY ALLOWED IT" : "none"}`); await drawn(); photo("in-31-focus");
   await tap("Switch it on", 2500); say(`switched on  ->  ${await focusing()}  |  the countdown: ${listed("focus-countdown") ? "there" : "NOT THERE"}`);
   await tap("Pause focus timer"); await nap(1000); say(`paused  ->  the countdown: ${listed("focus-countdown") ? "STILL THERE" : "gone"}`); await tap("Resume focus timer");
   // that one notice by itself, in Settings. The names are switched off and Kanbo is left with Settings still open: they're gone from the phone's list. Switched off, it goes, and it comes back

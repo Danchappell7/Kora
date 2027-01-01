@@ -122,10 +122,11 @@ final class Touch: XCTestCase {
         guard scanned("in-26-card") else { if thing("=Cancel").exists { tap("=Cancel") }; if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(2) }; return }
         say("the card: \(fields())  |  the company: \(says("Harbour & Vale") ? "yes" : "NO")  |  the fax beside it: \(says("020 7946 0299") ? "yes" : "NO")")
         tap("=Save", wait: 3); photo("in-26-saved")
-        tap("Open menu"); tap("=People", wait: 3); say("Ivy Chen is \(says("Ivy Chen") ? "in the list" : "NOT IN THE LIST")"); photo("in-26-people")
+        // (they're still on the company's page, where the way to the lists is back: a record has no menu of its own)
+        tap("Companies", wait: 3); tap("Open menu"); tap("=People", wait: 3); say("Ivy Chen is \(says("Ivy Chen") ? "in the list" : "NOT IN THE LIST")"); photo("in-26-people")
         tap("Ivy Chen", wait: 3); photo("in-27-person")
         // (a simulator can't ring anybody: the phone only notes that it was asked to. Kanbo is left, as it is for a call)
-        tap("=Call", wait: 1); XCUIDevice.shared.press(.home); sleep(12); app.activate()
+        tap("Call +44", wait: 1); XCUIDevice.shared.press(.home); sleep(12); app.activate()
         let asks = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'How did the call with Ivy go?'")).firstMatch
         say(asks.waitForExistence(timeout: 15) ? "back after 12 s: it asks how the call went" : "IT DOESN'T ASK HOW THE CALL WENT  ->  \(see())"); sleep(1); photo("in-27-asks")
         // (nothing is chosen for them: Save waits until they say how it went)
@@ -139,7 +140,7 @@ final class Touch: XCTestCase {
         say("the phone's window for the contact: \(there)  ->  \(sheet.exists ? sheet.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map { $0.label }.filter { !$0.isEmpty }.joined(separator: " / ") : labels(home, 260))")
         if close.exists { close.tap() } else if there { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap() }
         sleep(2); say("\u{2026}and closed  ->  \(see())")
-        tap("Open menu"); tap("Companies", wait: 3); tap("Harbour & Vale", wait: 3)   // (where the next step begins)
+        tap("People", wait: 3); tap("Open menu"); tap("Companies", wait: 3); tap("Harbour & Vale", wait: 3)   // (where the next step begins)
     }
 
     // MARK: Notices
@@ -499,7 +500,8 @@ final class Touch: XCTestCase {
     /// A focus block of five minutes, the shortest there is, with Kanbo out of sight when it ends: the phone says so, and a press on that opens the
     /// focus page. Since she signed in again Kanbo's notices are off, so the page says once that the phone stays silent.
     func focus() {
-        tap("My tasks"); add("Paint the door 5m"); tap("Paint the door"); let from = Date(); tap("Start 5m focus")
+        // (a task that's late: one with no day doesn't offer it)
+        tap("My tasks"); add("Paint the door 5m 2026-01-02"); tap("Paint the door"); let from = Date(); tap("Start 5m focus")
         say(says("stays silent") ? "a focus block: the page says the phone stays silent" : "NO LINE ABOUT A SILENT PHONE"); photo("in-31-focus")
         tap("Switch it on", wait: 3); say("switched on: \(says("stays silent") ? "STILL SILENT" : "the line has gone")"); photo("in-31-on")
         // that one notice has a row of its own in Settings. The names are switched off there, and Kanbo is left with Settings still open

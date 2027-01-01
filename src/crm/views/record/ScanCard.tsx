@@ -17,7 +17,7 @@ import { CreateRecord } from "./CreateRecord";
 import { fromCard, mayScan } from "./fromCard";
 
 interface Form { values: Values; card?: string[] }
-type Now = "scanning" | "no_camera" | "not_readable" | { same: CrmRecord; form: Form } | { form: Form };
+type Now = "scanning" | "no_camera" | "not_readable" | "not_ready" | { same: CrmRecord; form: Form } | { form: Form };
 
 /** Less than this, and words would only flash by. */
 const SLOW_MS = 400;
@@ -47,7 +47,10 @@ export function ScanCard({ left, onClose }: { /** the one the phone has kept, fr
   // (behind the phone's scanner)
   if (now === "scanning") return <div className="kcs-arriving" role="status"><span className="kspin" aria-hidden="true" /><span className="sr-only">Reading the card…</span></div>;
   if (now === "no_camera") return <Say title="Kanbo can't use the camera" onClose={onClose} foot={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { openPhoneSettings(); onClose(); }}>Open settings</Button></>}>Allow it in your {inHand()}'s settings.</Say>;
-  if (now === "not_readable") return <Say title="Kanbo couldn't read that card" onClose={onClose} foot={<><Button variant="ghost" onClick={() => setNow({ form: { values: {} } })}>Type them</Button><Button variant="primary" onClick={() => void scan()}>Try again</Button></>}>Try again in better light, or type the details.</Say>;
+  const again = <><Button variant="ghost" onClick={() => setNow({ form: { values: {} } })}>Type them</Button><Button variant="primary" onClick={() => void scan()}>Try again</Button></>;
+  if (now === "not_readable") return <Say title="Kanbo couldn't read that card" onClose={onClose} foot={again}>Try again in better light, or type the details.</Say>;
+  // (an Android phone that has just got Kanbo. No light helps: it needs a connection, and a moment)
+  if (now === "not_ready") return <Say title={`Your ${inHand()} can't read cards yet`} onClose={onClose} foot={again}>Google Play adds the card reader after Kanbo is installed, and it isn't here yet. Check your connection and try again in a few minutes, or type the details.</Say>;
   if ("same" in now) {
     const { same, form } = now;
     return (

@@ -14,15 +14,18 @@ const ask = (method: string, options?: Record<string, unknown>) => phone("KanboC
 let fresh = true;
 export function __freshPageForTests(): void { fresh = true; }
 
-/** The phone's own scanner. Null: they closed it. Or why it couldn't: the camera isn't allowed, or there was nothing to read. */
+/** The phone's own scanner. Null: they closed it. Or why it couldn't: the camera isn't allowed, there was nothing to read, or (Android) Google
+ *  hasn't brought this phone its reader yet. */
 export function scanCard(): Promise<Read> { fresh = false; return read("scan"); }
-export type Read = CardLine[] | null | "no_camera" | "not_readable";
+type Why = "no_camera" | "not_readable" | "not_ready";
+export type Read = CardLine[] | null | Why;
+const whyNot = (said: unknown): Why => (["no_camera", "not_ready"] as const).find((w) => String(said).includes(w)) ?? "not_readable";
 async function read(method: string, options?: Record<string, unknown>): Promise<Read> {
   try {
-    const { lines } = await ask(method, options);
+    const { lines, why } = await ask(method, options);
     if (!Array.isArray(lines)) return null;
-    return lines.length ? (lines as CardLine[]) : "not_readable";
-  } catch (e) { return String((e as { message?: unknown } | null)?.message ?? e).includes("no_camera") ? "no_camera" : "not_readable"; }
+    return lines.length ? (lines as CardLine[]) : whyNot(why);
+  } catch (e) { return whyNot((e as { message?: unknown } | null)?.message ?? e); }
 }
 /** The phone may shut Kanbo behind its scanner, or the page alone. Then the card was read for nobody, and the phone has kept the words (Cards.java): is there one?
  *  Asked once, as the CRM opens, and never after a scan from this same page. */
