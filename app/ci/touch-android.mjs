@@ -219,6 +219,17 @@ if (signin) {
   sh("am", "start", "-a", "android.intent.action.VIEW", "-d", `https://www.kanbo.co.uk/?claim=${"I".repeat(43)}`, "-n", `${id}/.MainActivity`); await nap(3000);
   say("an invitation opened  ->  " + await until(/over it: Join Rillbrook/)); await nap(800); photo("in-25-asks");
   await tap("=Join Rillbrook", 5000); say("joined  ->  " + await heading(/Rillbrook/)); photo("in-25-joined");
+  // what Kanbo offers by itself on Today (components/phone/PhoneOffers.tsx): signing out had switched this phone's notices off, and now there's a task with a time
+  const shows = async (words) => { for (let i = 0; i < 80; i++) { const line = await ask(`document.body.innerText.split("\\n").find((l) => l.includes(${JSON.stringify(words)})) ?? ""`); if (line) return line; await nap(500); } return `NOT SEEN: ${words}  |  ${await see()}`; };
+  await add("Ring Leo tomorrow at 10"); if (Array.isArray(await place("Close"))) await tap("Close");
+  await tap("Today", 2500); say("its card  ->  " + await shows("Know when something needs you")); await drawn(); photo("in-26-offer");
+  await tap("Turn on notifications", 4000); say(`…and pressed  ->  ${await ask(`document.querySelector(".koffer") ? "THE CARD IS STILL THERE: " + document.querySelector(".koffer").innerText.replace(/\\s+/g, " ") : "it has gone"`)}`); photo("in-26-on");
+  // away for a day, and back (src/lib/whileAway.ts): on Today, with what came meanwhile. (The phone's clock stays as it is: what Kanbo noted as it went is made a day older)
+  await tap("My tasks"); await fetch("http://localhost:9977/since");
+  await ask(`window.addEventListener("visibilitychange", () => { const was = JSON.parse(localStorage.getItem("kanbo-app-away")); localStorage.setItem("kanbo-app-away", JSON.stringify({ ...was, at: was.at - 86400000 })); }, { once: true })`);
+  // (over a minute, or Kanbo doesn't look for what's new)
+  sh("input", "keyevent", "3"); await nap(64_000); sh("am", "start", "-n", `${id}/.MainActivity`); await nap(1500);
+  say("back a day later  ->  " + `${await shows("Since yesterday")}  |  ${await see()}`); await drawn(); photo("in-27-since"); await tap("Since yesterday", 2500); say("its line  ->  " + await heading(/Inbox/)); photo("in-27-inbox");
   // a notice about one comment among many: pressed, its task opens there, and it's marked for a moment (lib/atComment.ts)
   const one = () => ask(`(() => { const x = [...document.querySelectorAll(".ktd-c")].find((e) => e.innerText.includes("This is the one")), r = x?.getBoundingClientRect(), b = x?.closest(".ktd-body")?.getBoundingClientRect();
     return !x ? "THE COMMENT ISN'T THERE" : (r.top >= b.top && r.bottom <= b.bottom ? "in view" : "NOT IN VIEW") + (x.dataset.marked === undefined ? ", not marked" : ", marked") + ", of " + document.querySelectorAll(".ktd-c").length; })()`);

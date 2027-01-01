@@ -20,6 +20,9 @@ import { crmLeftAt, inboxSeen } from "./lib/appBar";
 import { useBackCloses } from "./lib/backCloses";
 import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
 import { isNative, keysForField, leaveFor } from "./lib/native";
+import { putOnHomeScreen, useHomeScreen, type OfferId } from "./lib/phoneOffers";
+import { sinceLine } from "./lib/sinceAway";
+import { backDown, useLastHere } from "./lib/whileAway";
 import { onIcon } from "./lib/phoneNotices";
 import type { ImportRow } from "./components/ImportTasksModal";
 import { TAG_COLORS, resolveTagId } from "./lib/tags";
@@ -38,7 +41,7 @@ import {
   ImportTasksModal, OnboardingModal, WelcomeModal, QuickCapture, ExtractTasksSheet, ShutdownSheet, WeeklyReview,
   FocusMode, PlannerHost, TrialBanner, UpgradeModal, Paywall, likelyNext, everyScreen, prefetchRoute,
   TourHost, SetupChecklist, HelpMenu, QuickAddSheet, prefetchQuickAdd, TemplateLibrary, SaveAsTemplate, TodayStreak, TodayWins,
-  SlackLinkPage, EmailConfirmCard, PhotoPrompt, AiAsk, GroupView, GoalPanelHost, MeetingsHost,
+  SlackLinkPage, EmailConfirmCard, PhotoPrompt, PhoneOffers, WidgetSteps, AiAsk, GroupView, GoalPanelHost, MeetingsHost,
 } from "./lazyViews";
 // 0056 meetings: "Run meeting" and the Inbox's recaps ask the host (mounted the first time one's wanted)
 import { requestMeetingOpen, useMeetingRequest } from "./components/meetings/meetingBus";
@@ -94,7 +97,7 @@ import { todayListPatches } from "./components/dnd/todayNav";
 import { prefetchPlanMenus } from "./components/dnd/lazy";
 import {
   useOnboardingState, useTourWanted, tourRoleOf, shouldAutoStartTour, setupSignals, useShowSetupChecklist, demoOnboardingState,
-  checklistProgress, dismissSetupChecklist, startTour,
+  checklistProgress, dismissSetupChecklist, setupItemsFor, startTour,
 } from "./lib/onboarding";
 import type { SampleHost } from "./tourSampleHost";
 import { useSavedViews, getSavedView, viewRoute, canShareViews } from "./lib/views";
@@ -4272,6 +4275,12 @@ export default function App() {
       .finally(() => setSampleBusy(false));
   }, [sampleBusy, sampleHost, adoptOnboarding, toastSuccess, toastError]);
 
+  /* ---- the phone app: what it offers by itself on Today (components/phone), and what came while they were away ---- */
+  const home = useHomeScreen(), homeRef = useRef(home); homeRef.current = home;
+  const [widgetSteps, setWidgetSteps] = useState(false);
+  const phoneAnswered = useCallback((id: OfferId) => changeOnboarding({ ...onboardingRef.current, phone: { ...onboardingRef.current.phone, [id]: new Date().toISOString() } }), [changeOnboarding]);
+  const lastHere = useLastHere();
+
   /** "Get set up": each item's button takes you where it's done. */
   const onSetupAction = useCallback((id: SetupItemId) => {
     switch (id) {
@@ -4291,6 +4300,7 @@ export default function App() {
       case "complete_task": setRoute({ view: "tasks" }); break;
       // the browser's own install prompt where it has one; otherwise Settings › Notifications › Kanbo app explains
       case "install_app": void promptInstall().then((r) => { if (r === "unavailable") openSettings("notifications"); }, () => openSettings("notifications")); break;
+      case "add_widget": phoneAnswered("widget"); void putOnHomeScreen(homeRef.current).then((asked) => { if (!asked) setWidgetSteps(true); }); break;
       case "set_notifications": openSettings("notifications"); break;
       // 0057: a team's rollout
       case "pick_pack": rolloutRef.current.openPackGallery(); break;
@@ -4588,6 +4598,7 @@ export default function App() {
     calendars: calConnections.length, companyDomains, slack: slackOn,
     plannedToday: allSeen.some((t) => (t.assigneeId === currentUserId || (t.collaborators ?? []).includes(currentUserId)) && (t.scheduled != null || !!t.planToday)),
     completedAny: allTasks.some((t) => t.status === "done" && t.assigneeId === currentUserId),
+    widget: home?.there,
     installed: isStandalone() || installState() === "installed",
     notificationsChosen: pushHere || Object.keys(profile?.notifyPrefs ?? {}).length > 0,
     // 0057: a team's rollout (packs, import, update day, first update)
@@ -4595,8 +4606,8 @@ export default function App() {
   });
   // the company domain is a site admin's setting (Personal's list only); update days need 0053
   // (a team's rollout list is for a workspace being set up, and its update day needs 0053: useRollout says)
-  const setupHidden = useMemo<SetupItemId[]>(() => [...(adminByFlag && !isNative() ? [] : ["add_domain" as const]), ...(isNative() ? ["install_app" as const] : []), ...rollout.setupHidden], [adminByFlag, rollout.setupHidden]);
-  const setupOpts = { hidden: setupHidden, personal: workspace === null, workspaceId: workspace };
+  const setupHidden = useMemo<SetupItemId[]>(() => [...(adminByFlag && !isNative() ? [] : ["add_domain" as const]), ...rollout.setupHidden], [adminByFlag, rollout.setupHidden]);
+  const setupOpts = { hidden: setupHidden, personal: workspace === null, workspaceId: workspace, inApp: isNative() };
   const showSetup = useShowSetupChecklist(tourRole, onboarding, setupFacts, setupOpts);
   // dismissed before it was finished: Help offers it back
   const setupProgress = checklistProgress(tourRole, onboarding, setupFacts, setupOpts);
@@ -4611,6 +4622,7 @@ export default function App() {
   // the app: a page of tasks or the Inbox, pulled down from its top, is read again (Today's meetings with it, as they come)
   const pulls = route.view === "plan" || route.view === "tasks" || route.view === "inbox" || (route.view === "project" && route.tab === "list");
   usePullToRefresh(rootRef, shellShown && pulls ? () => { if (route.view === "plan") void refreshCalendar(); return readNowRef.current?.() ?? Promise.resolve(true); } : null, toastInfo);
+  useEffect(() => (shellShown && isNative() ? backDown(rootRef.current) : undefined), [shellShown]);
   // Code for the places someone is likely to go next is fetched while the browser is
   // idle, once the shell is up and again on each new place (its own tabs first), then
   // every other screen's, so the app works offline as it did when it was one file (on a
@@ -4711,6 +4723,8 @@ export default function App() {
   const searchPresetKey = route.list ?? searchPrefill?.key;
 
   const activeWsName = workspaces.find((w) => w.id === workspace)?.name || "Personal";
+  // (the app; counted where the Inbox's own list is, so what the line says is what they find)
+  const cameSince = route.view === "plan" && lastHere !== null ? sinceLine(biz.all ? biz.inbox : scopedActivity, new Map(seen.map((t) => [t.id, t])), currentUserId, lastHere) : null;
   const myRole = wsMembers.find((m) => m.userId === currentUserId && (m.workspaceId ?? null) === workspace && m.status === "active")?.role;
   // guests can view and comment only — views can use these to hide editing controls
   const activeReadOnly = myRole === "guest";
@@ -5078,6 +5092,13 @@ export default function App() {
         goalFor={goalFlow.briefGoal} goalsBehind={biz.all ? goalFlow.behind() : goalFlow.behind(workspace)} onOpenGoal={openGoal}
         // 0053: your project update is due (or a lead asked for it): a line under the brief, a nudge, Kanbo's draft ready
         updates={todayUpdates} away={awayNudge}
+        // (the app: what came since they were last here, and its own two offers)
+        since={cameSince ? { line: cameSince, onOpen: () => setRoute({ view: "inbox" }) } : undefined}
+        phoneSlot={isNative() && store.configured && profile ? (
+          <Suspense fallback={null}><PhoneOffers me={currentUserId} tasks={myTasksEverywhere} home={home} online={online && !stale}
+            widgetAnswered={!!onboarding.phone?.widget || !!onboarding.checklist?.done?.add_widget} widgetListed={showSetup && setupItemsFor(tourRole, setupOpts).includes("add_widget")}
+            onSteps={() => setWidgetSteps(true)} onAnswered={phoneAnswered} /></Suspense>
+        ) : undefined}
         // 0057: a new member's "Welcome to <workspace>", and a rollout's one next fix for its leads
         welcomeSlot={rollout.welcomeSlot ?? undefined} welcomeLine={rollout.welcomeLine ?? undefined} rollout={biz.all ? undefined : rollout.today}
         // 0048: "Get set up" in place of the old "2 of 4 set up" chip, then the week's wins (Friday afternoons, Monday mornings)
@@ -5570,7 +5591,7 @@ export default function App() {
       {/* (tourAvailable: the TourHost below is mounted when a tour is asked for, so the sheet hands over to it) */}
       {/* (0057: it asks who Kanbo is for; a team's pack and import open on their own sheets while it steps aside) */}
       <Deferred when={onboardOpen && !welcomeOpen}><OnboardingModal open={onboardOpen && !welcomeOpen && !rollout.onboardingAside && !forCrm} profile={profile} workspaceId={workspace} onSaveProfile={saveProfile} onCreateProject={createProject} onFinish={finishOnboarding}
-        onGoToday={() => setRoute({ view: "plan" })} tourAvailable team={rollout.teamStart} /></Deferred>
+        onGoToday={() => setRoute({ view: "plan" })} tourAvailable={!isNative()} team={rollout.teamStart} /></Deferred>
       <Deferred when={!!newWorkspaceOpen}><NewWorkspaceModal open={!!newWorkspaceOpen} onClose={() => setNewWorkspaceOpen(false)} onCreate={(name, start) => createWorkspace(name, start, forCrm)} packs={newWorkspacePacks} /></Deferred>
       {/* 0047: plan a project with Kanbo (loaded the first time it's opened) */}
       {planner && (() => {
@@ -5607,8 +5628,8 @@ export default function App() {
         onSaveProfile={(firstName, lastName) => saveProfile({ firstName, lastName, pronouns: profile?.pronouns ?? "" })}
         name={currentUser?.name && !currentUser.name.includes("@") ? currentUser.name : undefined}
         initialFirst={profile?.firstName ?? ""} initialLast={profile?.lastName ?? ""}
-        // a new account the first-run sheet won't follow is offered the tour here
-        tourAvailable offerTour={isNewAccount && !onboardOpen && !onboarding.tour?.done && !onboarding.tour?.skipped} /></Deferred>
+        // a new account the first-run sheet won't follow is offered the tour here (in the app it's in Help, for whoever wants it)
+        tourAvailable offerTour={!isNative() && isNewAccount && !onboardOpen && !onboarding.tour?.done && !onboarding.tour?.skipped} /></Deferred>
       {slackLinkToken && (
         <Suspense fallback={null}>
           <SlackLinkPage token={slackLinkToken} email={auth.user?.email ?? null} onDone={() => { forgetSlackLink(); setSlackLinkToken(null); }} />
@@ -5692,6 +5713,7 @@ export default function App() {
         onUpload={uploadPhoto} onSet={async (url) => { await setPhoto(url, false); toastSuccess("Photo added"); }}
         onSignOut={auth.configured ? () => { void auth.signOut(); } : undefined}
         onLater={() => { snoozePhoto(currentUserId); setPhotoLater(true); }} /></Deferred>
+      <Deferred when={widgetSteps}><WidgetSteps open={widgetSteps} onClose={() => setWidgetSteps(false)} /></Deferred>
       <Deferred when={aiAskOpen}><AiAsk open={aiAskOpen} onAnswer={(yes) => { answerAi(yes); setAiAnswered(true); setAppearance((a) => ({ ...a, ai: yes })); }} /></Deferred>
       {/* 0061: adding a mailbox offers its calendar, adding a calendar offers its mail */}
       <Sheet open={!!pairPrompt} onClose={() => setPairPrompt(null)} width={420}
@@ -5760,7 +5782,7 @@ export default function App() {
         <ErrorBoundary inline floating name="tour">
           <Suspense fallback={null}>
             <TourHost role={tourRole} onboarding={onboarding} onChange={changeOnboarding} isNewAccount={isNewAccount} hold={welcomeOpen || onboardOpen}
-              context={{ team: workspace !== null, projectId: rollout.updateProject?.id ?? null }}
+              context={{ team: workspace !== null, projectId: rollout.updateProject?.id ?? null, app: isNative(), crmInBar }}
               onNavigate={(r) => setRoute(r)}
               onOpenTask={(id) => { const t = (seenRef.current ?? []).find((x) => x.id === id); if (t) setWorkspace(t.workspaceId ?? null); setDetailId(id); }} />
           </Suspense>

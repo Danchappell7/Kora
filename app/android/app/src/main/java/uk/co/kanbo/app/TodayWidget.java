@@ -41,7 +41,7 @@ public class TodayWidget extends AppWidgetProvider {
         if (placed(context).length > 0) context.sendBroadcast(new Intent(context, TodayWidget.class).setAction(LOOK));
     }
 
-    private static int[] placed(Context context) {
+    static int[] placed(Context context) {
         return AppWidgetManager.getInstance(context).getAppWidgetIds(new ComponentName(context, TodayWidget.class));
     }
 

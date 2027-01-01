@@ -107,6 +107,14 @@ describe("Get set up", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Done: Complete a task" }));
     expect(next(onChange).checklist).toEqual({ done: {} });
   });
+  it("in the phone app it has the widget, where the website has the app itself", () => {
+    const w = window as { Capacitor?: unknown }, onAction = vi.fn(); w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    try {
+      render(<SetupChecklist role="member" onboarding={{}} signals={{}} onChange={vi.fn()} onAction={onAction} />);
+      expect(screen.queryByText("Install the app")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Add: Put your day on your Home Screen" })); expect(onAction).toHaveBeenCalledWith("add_widget");
+    } finally { delete w.Capacitor; }
+  });
   it("what the app can see ticks itself (saved once, so it sticks) and can't be unticked", () => {
     const onChange = vi.fn();
     const state: OnboardingState = { tour: { step: null, done: true } };

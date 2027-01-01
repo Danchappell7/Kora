@@ -2,7 +2,7 @@
    KANBO — the guided tour's coach marks.               [0048 → u1]
    Mount once at the app root (the integrator does, lazily: it's only
    needed while a tour runs). Starts by itself for a new person (lib/
-   onboarding shouldAutoStartTour), or when startTour() is called (Help
+   onboarding shouldAutoStartTour; never in the phone app), or when startTour() is called (Help
    menu). One step at a time: a spotlight ring on the anchor element and a
    card beside it (Next / Back / Skip tour, "2 of 6"); Escape skips; focus
    moves into the card and returns afterwards; the card is a labelled
@@ -37,6 +37,7 @@ import {
   TOUR_ANCHORS, TOUR_MINUTES, onTourDecline, onTourRequest, resumeIndex, shouldAutoStartTour, tourState, tourSteps, type TourContext, type TourStep,
 } from "../../lib/onboarding";
 import { routeOf } from "../../lib/nav";
+import { holdPlace } from "../../lib/whileAway";
 import { DOCK_BELOW, boxOf, findTourAnchor, placeCoachCard, sameBox, spotlightBox, type Box, type Size } from "./tourPlacement";
 import { CompassGlyph } from "./glyphs";
 
@@ -87,8 +88,8 @@ export function TourHost({ role, onboarding, onChange, isNewAccount, onNavigate,
   const [anchor, setAnchor] = useState<Box | null>(null);
   const [cardSize, setCardSize] = useState<Size>({ width: 360, height: 230 });
   const [viewport, setViewport] = useState<Size>(() => (typeof window === "undefined" ? { width: 1280, height: 800 } : viewportNow()));
-  const team = !!context?.team, projectId = context?.projectId ?? null;
-  const steps = useMemo(() => tourSteps(role, { team, projectId }), [role, team, projectId]);
+  const team = !!context?.team, projectId = context?.projectId ?? null, app = !!context?.app, crmInBar = !!context?.crmInBar;
+  const steps = useMemo(() => tourSteps(role, { team, projectId, app, crmInBar }), [role, team, projectId, app, crmInBar]);
   const at = Math.min(index, steps.length - 1);
   const step: TourStep | null = phase === "running" ? steps[at] ?? null : null;
 
@@ -97,6 +98,9 @@ export function TourHost({ role, onboarding, onChange, isNewAccount, onNavigate,
   latest.current = { role, onboarding, onChange, onNavigate, onOpenTask, hold };
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+
+  // (in the app, somebody who comes back another day finds the step they were on)
+  useEffect(() => (phase === "idle" ? undefined : holdPlace(() => true)), [phase]);
 
   const cardRef = useRef<HTMLElement | null>(null);
   const primaryRef = useRef<HTMLButtonElement | null>(null);

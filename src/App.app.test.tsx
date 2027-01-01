@@ -3,7 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
+import { store } from "./data/store";
+import type { ActivityKind } from "./data/types";
 import { arrive, __resetNativeForTests } from "./lib/native";
+import { backFromAway, forgetLastHere, keepWhileAway } from "./lib/whileAway";
 import { ToastProvider } from "./components/Toast";
 import { loadAllChunks } from "./lib/lazyLoad";
 
@@ -138,3 +141,71 @@ describe("Kanbo in the app", () => {
     expect(screen.queryByRole("menu", { name: "Account" })).toBeNull(); expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
   }, 30_000);
 });
+
+describe("coming back to it", () => {
+  const AWAY = "kanbo-app-away", HOUR = 3_600_000;
+  let state: DocumentVisibilityState = "visible", hears = false;
+  beforeEach(() => { state = "visible"; Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state }); if (!hears) { keepWhileAway(() => arrive("/today")); hears = true; } });
+  afterEach(() => { delete (document as { visibilityState?: unknown }).visibilityState; forgetLastHere(); });
+  const see = (s: DocumentVisibilityState) => act(async () => { state = s; document.dispatchEvent(new Event("visibilitychange", { bubbles: true })); await new Promise((r) => setTimeout(r, 80)); });
+  /** Gone, and back so much later. (What's put aside says when that was.) */
+  const away = async (ms: number) => { await see("hidden"); const was = JSON.parse(localStorage.getItem(AWAY)!) as { at: number }; localStorage.setItem(AWAY, JSON.stringify({ ...was, at: was.at - ms })); await see("visible"); };
+  /** (the tests before this one have read the sample's Inbox) */
+  const comes = async (...kinds: ActivityKind[]) => { for (const kind of kinds) (await store.logActivity({ taskId: "t-1", taskTitle: "Finalise Q3 launch narrative", kind, detail: "Sana Rao" }, "m-self")).readAt = undefined; };
+  const line = () => screen.queryByRole("button", { name: /^(Since|While you were away)/ });
+
+  it("a day later: Today, with what came meanwhile above the brief; it opens the Inbox, and has gone after that", async () => {
+    await comes("comment", "assigned", "mention"); await boot(); expect(line()).toBeNull();
+    fireEvent.click(bar().getByRole("button", { name: "My tasks" })); await waitFor(() => expect(address()).toBe("/tasks"));
+    await away(60_000); expect(address()).toBe("/tasks");
+    await away(24 * HOUR); await waitFor(() => expect(address()).toBe("/today"));
+    expect(await screen.findByRole("heading", { level: 1, name: /Today/ })).toBeInTheDocument();
+    const said = line()!; expect(said).toHaveTextContent(/^Since yesterday: 2 comments, 1 new task$/);
+    expect(said.compareDocumentPosition(screen.getByRole("button", { name: /Plan my day|Re-plan|Shut down|Plan tomorrow/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(said); await waitFor(() => expect(address()).toMatch(/^\/inbox/)); await beat(200);
+    fireEvent.click(bar().getByRole("button", { name: "Today" })); await waitFor(() => expect(address()).toBe("/today")); await beat(); expect(line()).toBeNull();
+  }, 30_000);
+
+  it("a task that was open is still open, and half a task in the + window is still there", async () => {
+    await boot(); fireEvent.click(bar().getByRole("button", { name: "My tasks" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: /Finalise Q3 launch/ }))[0]);
+    expect(await screen.findByRole("dialog", { name: /Finalise Q3 launch/ })).toBeInTheDocument(); await beat();
+    await away(30 * HOUR); expect(screen.getByRole("dialog", { name: /Finalise Q3 launch/ })).toBeInTheDocument(); expect(address()).toMatch(/^\/tasks\?task=/);
+    await back(); await waitFor(() => expect(screen.queryByRole("dialog", { name: /Finalise Q3 launch/ })).toBeNull());
+    fireEvent.click(bar().getByRole("button", { name: "Add a task" })); const asked = () => screen.queryByRole("dialog", { name: "Quick add a task" }); await waitFor(() => expect(asked()).toBeInTheDocument()); await beat();
+    fireEvent.change(within(asked()!).getAllByRole("textbox")[0], { target: { value: "Order more ch" } });
+    await away(30 * HOUR); expect(asked()).toBeInTheDocument(); expect(address()).toBe("/tasks");
+  }, 30_000);
+
+  it("closed by the phone: the page it was on, or Today when it's another day", async () => {
+    const put = (ms: number) => { sessionStorage.clear(); localStorage.setItem(AWAY, JSON.stringify({ at: Date.now() - ms, path: "/calendar", kept: {} })); window.history.replaceState(null, "", "/"); backFromAway(); };
+    put(1000); expect(address()).toBe("/calendar"); put(30 * HOUR); expect(address()).toBe("/");
+    await comes("comment"); await boot(); await waitFor(() => expect(address()).toBe("/today")); expect(line()).toHaveTextContent(/: 1 comment$/);
+  }, 30_000);
+});
+
+it("the first run ends with the five places, not with a tour", async () => {
+  window.history.pushState({}, "", "/today?first-run"); await boot();
+  const sheet = await screen.findByRole("dialog", { name: "Welcome to Kanbo" });
+  fireEvent.click(within(sheet).getByRole("button", { name: /Get started/ })); fireEvent.click(await within(sheet).findByRole("button", { name: /Just me/ }));
+  for (let i = 0; i < 3 && !within(sheet).queryByRole("button", { name: /Take me to Today/ }); i++) { fireEvent.click(within(sheet).getByRole("button", { name: /^Skip/ })); await beat(); }
+  expect(within(sheet).getByRole("heading", { name: "Your five places" })).toBeInTheDocument(); expect(within(sheet).queryByRole("button", { name: /Show me around|tour/ })).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: /Take me to Today/ })); await beat(1200); expect(document.querySelector(".ktour-layer")).toBeNull();
+}, 30_000);
+
+it("“Get set up” has the widget in its list, and goes once the four are done", async () => {
+  await boot(); fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Menu" })).getByRole("button", { name: /^Switch workspace/ }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Workspaces" })).getByRole("button", { name: /^Harbour Advisory/ })); await beat(300);
+  if (screen.queryByRole("dialog", { name: "Menu" })) await back(); await waitFor(() => expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull());
+  const list = () => screen.queryByRole("region", { name: "Get set up" }); await waitFor(() => expect(list()).toBeInTheDocument());
+  const open = within(list()!).queryByRole("button", { name: "Set-up steps" }); if (open?.getAttribute("aria-expanded") === "false") { fireEvent.click(open); await beat(); }
+  expect(within(list()!).getByText("Put your day on your Home Screen")).toBeInTheDocument(); expect(within(list()!).queryByText("Install the app")).toBeNull();
+  for (const box of within(list()!).getAllByRole<HTMLInputElement>("checkbox")) if (!box.checked) { fireEvent.click(box); await beat(); }
+  await waitFor(() => expect(list()).toBeNull(), { timeout: 12_000 });
+}, 30_000);
+
+it("the tour doesn't start by itself in the app, and its own two offers wait for a real account", async () => {
+  window.history.pushState({}, "", "/today?first-run"); await boot(); await beat(1200);
+  expect(screen.queryByText(/minute tour/)).toBeNull(); expect(document.querySelector(".ktour-layer")).toBeNull(); expect(document.querySelector(".koffer")).toBeNull();
+}, 30_000);

@@ -31,6 +31,9 @@ const STEP_PLACES: TourStep = {
   body: "Today plans your day, Inbox collects what needs you, My tasks holds everything on your plate, Projects is your team's work and Team shows who's doing what. Press G, then D, I, T, O or E, to jump between them.",
   touchBody: "Today, My tasks and Inbox sit in the bar at the bottom. More opens Projects, Team and your workspaces.",
 };
+/* in the phone app the CRM has More's place in the bar (lib/appBar), and the menu is at the top */
+const PLACES_WITH_CRM = "Today, My tasks, Inbox and your CRM sit in the bar at the bottom. The menu at the top left opens Projects, Team and your workspaces.";
+const INVITE_IN_APP = "Kanbo is better together. Invite people from Team, or start a team workspace from the switcher at the top of the menu. Guests can follow along without editing. Your “Get set up” card on Today has the rest.";
 const STEP_SEARCH: TourStep = {
   id: "search", anchor: "search", title: "Search or ask Kanbo", kbd: "⌘K",
   body: "Find any task, project, doc or person, or ask in plain words: “what's overdue this week?” Kanbo answers from your work.",
@@ -115,7 +118,7 @@ const GUEST_WORDS: Readonly<Record<string, readonly [body: string, touchBody: st
 
 /** Where the tour runs (0057): in a team workspace it shows the team's rhythm too. `projectId`: a project
  *  whose Updates tab the updates step opens (none: that step is a centred card). */
-export interface TourContext { team?: boolean; projectId?: string | null }
+export interface TourContext { team?: boolean; projectId?: string | null; /** the phone app */ app?: boolean; /** …with the CRM in its bottom bar */ crmInBar?: boolean }
 
 /** The tour for a role (owner/admin, member, guest: guests never see write-only steps). In a team workspace
  *  it adds Waiting on, Pulse, Goals and project updates (a guest: updates only, which they read and reply to). */
@@ -125,8 +128,9 @@ export function tourSteps(role: TourRole, ctx: TourContext = {}): TourStep[] {
     const steps = ctx.team ? [STEP_PLACES, STEP_SEARCH, STEP_PANEL, STEP_INBOX, updates] : [STEP_PLACES, STEP_SEARCH, STEP_PANEL, STEP_INBOX];
     return steps.map((s) => ({ ...s, body: GUEST_WORDS[s.id][0], touchBody: GUEST_WORDS[s.id][1] }));
   }
-  const member = [STEP_PLACES, STEP_SEARCH, STEP_CAPTURE, STEP_PLAN, STEP_PANEL, STEP_INBOX, ...(ctx.team ? [STEP_WAITING, STEP_PULSE, STEP_GOALS, updates] : [])];
-  return role === "owner" ? [...member, ctx.team ? STEP_INVITE_TEAM : STEP_INVITE] : member;
+  const places = ctx.crmInBar ? { ...STEP_PLACES, touchBody: PLACES_WITH_CRM } : STEP_PLACES;
+  const member = [places, STEP_SEARCH, STEP_CAPTURE, STEP_PLAN, STEP_PANEL, STEP_INBOX, ...(ctx.team ? [STEP_WAITING, STEP_PULSE, STEP_GOALS, updates] : [])];
+  return role === "owner" ? [...member, ctx.team ? STEP_INVITE_TEAM : ctx.app ? { ...STEP_INVITE, touchBody: INVITE_IN_APP } : STEP_INVITE] : member;
 }
 
 /** Where a saved step resumes (its index in the role's tour; 0 when it's not in this role's tour). */
@@ -158,6 +162,7 @@ export const SETUP_COPY: Readonly<Record<SetupItemId, { label: string; hint: str
   plan_day: { label: "Plan your day", hint: "Kanbo lays out your work around your meetings.", action: "Plan" },
   complete_task: { label: "Complete a task", hint: "Tick the circle beside any task to finish it.", action: "Open" },
   install_app: { label: "Install the app", hint: "Kanbo on your dock or home screen, with notifications.", action: "Install" },
+  add_widget: { label: "Put your day on your Home Screen", hint: "See what's due and tick things off without opening Kanbo.", action: "Add" },
   set_notifications: { label: "Set your notifications", hint: "Choose what reaches you, and when.", action: "Choose" },
   pick_pack: { label: "Start from a business pack", hint: "Projects, goals and routines for your kind of business, in one step.", action: "Pick", doneLine: "Your projects are set up." },
   import_work: { label: "Bring your work in", hint: "Paste a list or a spreadsheet, or upload a CSV.", action: "Import", doneLine: "Your work is in." },

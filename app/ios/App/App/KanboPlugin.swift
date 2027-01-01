@@ -3,6 +3,7 @@ import Capacitor
 import Security
 import UIKit
 import UserNotifications
+import WidgetKit
 
 /// What Kanbo asks of an iPhone that Capacitor's own plugins don't do. The page's side is src/lib/native.ts, Android's is KanboPlugin.java.
 @objc(KanboPlugin)
@@ -12,7 +13,8 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(#selector(signIn(_:))), CAPPluginMethod(#selector(apple(_:))), CAPPluginMethod(#selector(look(_:))),
         CAPPluginMethod(#selector(keep(_:))), CAPPluginMethod(#selector(kept(_:))), CAPPluginMethod(#selector(forget(_:))),
-        CAPPluginMethod(#selector(notices(_:))), CAPPluginMethod(#selector(address(_:))), CAPPluginMethod(#selector(unread(_:))), CAPPluginMethod(#selector(leave(_:))), CAPPluginMethod(#selector(noticeSettings(_:)))
+        CAPPluginMethod(#selector(notices(_:))), CAPPluginMethod(#selector(address(_:))), CAPPluginMethod(#selector(unread(_:))), CAPPluginMethod(#selector(leave(_:))), CAPPluginMethod(#selector(noticeSettings(_:))),
+        CAPPluginMethod(#selector(offers(_:)))
     ]
 
     /// The Keychain outlives the app: somebody who deletes Kanbo and installs it again starts signed out.
@@ -144,6 +146,15 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
         DispatchQueue.main.async {
             if let page = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(page) }
             call.resolve([:])
+        }
+    }
+
+    // MARK: The Home Screen
+
+    /// An iPhone lets no app put a widget there: only whether one of Kanbo's is there already (src/lib/phoneOffers.ts).
+    @objc func offers(_ call: CAPPluginCall) {
+        WidgetCenter.shared.getCurrentConfigurations { found in
+            call.resolve(["there": ((try? found.get()) ?? []).contains { [.systemSmall, .systemMedium, .systemLarge].contains($0.family) }])
         }
     }
 

@@ -15,6 +15,7 @@
    enough to tell the server later.
    ============================================================ */
 import { isNative, phone, platform, safe } from "./native";
+import { offersAfterSignOut } from "./phoneOffers";
 import { supabase } from "./supabase";
 import type { PushAvailability } from "../data/types";
 
@@ -32,6 +33,10 @@ const within = <T>(ms: number, p: Promise<T>): Promise<T | null> => Promise.race
 
 /** null: this phone, or this version of the app, can't */
 const ask = async <T>(plugin: string, method: string, options: Record<string, unknown> = {}): Promise<T | null> => { try { return await phone(plugin, method, options) as T; } catch { return null; } };
+
+/** Has anybody been signed in on this phone? The sign-in page doesn't say "Welcome back" to somebody new. */
+const BEEN = "kanbo-been-in";
+export const beenInHere = (): boolean => { try { return localStorage.getItem(BEEN) !== null; } catch { return false; } };
 
 let owner: string | null = null, told = 0, line: Promise<unknown> = Promise.resolve();
 /** one after the other: two at once would each ask for a key, and only the later one works */
@@ -80,6 +85,7 @@ async function register(uid: string, change: Partial<Pick<Mine, "on" | "details"
 export function keepPhone(uid: string | null): () => void {
   owner = uid; told = 0;
   if (!uid || !supabase || !isNative()) return () => { if (owner === uid) owner = null; };
+  try { localStorage.setItem(BEEN, "1"); } catch { /* full, or blocked */ }
   const go = () => { if (document.visibilityState === "hidden") return; if (icon !== null) { const n = icon; icon = null; onIcon(n); } if (Date.now() - told > AGAIN_MS) void inLine(async () => { await tellOfLeaving(); await register(uid); }).catch(() => {}); };
   go();
   document.addEventListener("visibilitychange", go);
@@ -120,6 +126,7 @@ export async function leavePhone(): Promise<void> {
   const was = await read<Mine>(MINE);
   await safe.removeItem(MINE);
   await ask("Kanbo", "leave");
+  if (was) offersAfterSignOut(was.user);
   if (!was?.id || !supabase) return;
   const gone = await within(4000, Promise.resolve(supabase.rpc("remove_app_device", { p_id: was.id })));
   if (!gone || gone.error) await safe.setItem(LEFT, JSON.stringify([...((await read<Left[]>(LEFT)) ?? []), { key: was.key, api: was.api }].slice(-5)));
