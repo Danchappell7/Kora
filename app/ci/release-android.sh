@@ -5,7 +5,7 @@
 set -uo pipefail
 here=$PWD out=$PWD/$1; cd app/android; main=app/src/main/assets made=app/build/outputs
 # (R8 thinks about everything at once: more room than gradle.properties gives an ordinary build)
-build() { ./gradlew -Dorg.gradle.jvmargs=-Xmx5g "$@"; }
+build() { bash ../ci/gradle.sh -Dorg.gradle.jvmargs=-Xmx5g "$@"; }
 release() { build "$@" -x lintVitalRelease 2>&1 | tee -a "$here/build.txt" | tail -5; }
 # a library that mentions something only other apps have: R8 stops at it, and writes down the lines that say it's meant. They belong in proguard-rules.pro;
 # here they're used once, and said, so that one of them doesn't cost a whole run
