@@ -596,6 +596,8 @@ button.kcr-file-name:hover { text-decoration: underline; text-underline-offset: 
 .kcr-task-pick { position: absolute; left: -28px; top: 0; bottom: 0; display: grid; place-items: center; width: 28px; cursor: pointer; opacity: 0; }
 .kcr-task-pick > input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: inherit; }
 .kcr-task:hover > .kcr-task-pick, .kcr-task-pick:focus-within, [data-picking] .kcr-task-pick { opacity: 1; }
+/* (brought out by hovering, it would cost an iPad the first tap on the row: Safari shows it, and opens nothing) */
+@media (pointer: coarse) { .kcr-task-pick { opacity: 1; } }
 .kcr-task[data-picked] { background: var(--bg-selected); }
 .kcr-bulk { position: sticky; z-index: 5; bottom: var(--s-4); align-self: center; display: flex; align-items: center; gap: 2px; max-width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 6px 0 14px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--e3); }
 .kcr-bulk-n { padding-right: 6px; color: var(--ink-2); font: 400 var(--t-ui)/var(--lh-ui) var(--font-ui); white-space: nowrap; }
