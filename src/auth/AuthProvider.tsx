@@ -23,13 +23,14 @@ import { clearTaskDrafts } from "../lib/taskDrafts";
 import { clearCrmData } from "../lib/crmLocal";
 import { disablePush, watchPushSession } from "../lib/push";
 import { leavePhone } from "../lib/phoneNotices";
-import { forgetBrought, lookForBrought, sendBroughtNow } from "../lib/brought";
+import { forgetBrought, sendBroughtNow, waitsHere } from "../lib/brought";
 import { googleQueryParams, oauthRedirectTo } from "./googleSignIn";
 import { appleBack, arriveWithApple, askApple, keepCode, settleApple } from "./apple";
 import { takeClaim } from "./inviteClaim";
 
 type PasswordReason = "invite" | "recovery";
 /** (a click event is accepted too, so `onClick={auth.signOut}` keeps working) */
+/** `discardUnsynced`: their account has just been deleted, and everything that waits goes with it. */
 type SignOutOptions = { discardUnsynced?: boolean };
 /** What came of the question about unsynced changes (UnsyncedSignOutDialog): "synced" is when nothing waits any more, "discard" their own word. */
 type SignOutAnswer = "stay" | "synced" | "discard";
@@ -242,14 +243,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { setUserContext(user ? { id: user.id, email: user.email } : null); }, [user]);
 
   // `discard`: whose unsynced changes go with it, because they said so or nobody can ever send them. Any others stay on this device under
-  // their own id, and are sent the next time they sign in here.
-  const finishSignOut = useCallback(async (discard: string | null) => {
+  // their own id, and are sent the next time they sign in here. `gone`: their account is, so the phone keeps nothing they wrote either.
+  const finishSignOut = useCallback(async (discard: string | null, gone = false) => {
     if (supabase) {
       // this device's push row goes while the session can still delete it (never
       // throws; ~6 s at worst, usually milliseconds). Every sign-out comes through here.
       await disablePush();
       await leavePhone();
-      if (discard) await forgetBrought(discard);
+      if (discard) await forgetBrought(discard, gone);
       // (before another tab hears of the sign-out: it would set what still waits aside for their return)
       if (discard) discardUnsynced(discard);
       let failed = false;
@@ -410,13 +411,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const discard = !!opts && typeof opts === "object" && (opts as SignOutOptions).discardUnsynced === true;
       signingOut.current = true;
       const who = offlineQueue.currentUser() ?? pageUid.current;
-      let theirs = discard;
+      let theirs = discard, over = discard;
       try {
-        // (and on the phone, pictures shared into Kanbo that aren't on their task yet)
-        if (!discard && (offlineQueue.size() > 0 || (isNative() && !!who && (await lookForBrought(who)).length > 0))) {
+        // (and on the phone, tasks that aren't in Kanbo yet, and pictures that aren't on theirs)
+        if (!discard && ((isNative() && !!who && (await waitsHere(who))) || offlineQueue.size() > 0)) {
           // (a deleted account's edits can never sync — no point asking)
           const gone = await sessionIsGone();
-          if (gone) theirs = gone === "deleted";
+          if (gone) theirs = over = gone === "deleted";
           else {
             const answer = await new Promise<SignOutAnswer>((resolve) => setGuard({ resolve }));
             setGuard(null);
@@ -424,7 +425,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             theirs = answer === "discard";
           }
         }
-        await finishSignOut(theirs ? who : null);
+        await finishSignOut(theirs ? who : null, over);
       } finally {
         signingOut.current = false;
       }

@@ -31,12 +31,12 @@ struct AddTask: AppIntent {
         case .done(let task):
             let when = Door.when(task["date"] as? String, task["time"] as? String)
             return "Added: \(task["title"] as? String ?? said)" + (when.map { ", \($0)." } ?? ". No date set.")
-        case .no(let why): return why
+        case .no(let why): return Brought.refused(wish, why) ? "\(why) Open Kanbo to copy what you wrote." : why
         case .out:
-            Waiting.add(wish)
+            guard Waiting.add(wish) else { return Door.signIn }
             return "It's kept on this \(await inHand). Open Kanbo and sign in again, and it's added."
         case .nobody:
-            Waiting.add(wish)
+            guard Waiting.add(wish) else { return "Kanbo can't be reached. Try again when you have a connection." }
             return "Kanbo can't be reached. It's kept on this \(await inHand), and added when you next open Kanbo."
         }
     }

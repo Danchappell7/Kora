@@ -2,7 +2,8 @@ import Foundation
 
 /// The pictures and files of a task that was shared into Kanbo from another app. The window that takes them (Share/) is a program of its own
 /// and can't stay until they're all sent, so they wait here, each in the folder of its task's wish, until Kanbo is open and its page puts them
-/// on the task (src/lib/brought.ts). Android's is Brought.java.
+/// on the task (src/lib/brought.ts). A task that Kanbo wouldn't have waits here too, with pictures or only words, until the person has dealt with
+/// it. Android's is Brought.java.
 struct Brought: Codable {
     struct One: Codable { let id: String, name: String, mime: String, size: Int }
 
@@ -10,6 +11,7 @@ struct Brought: Codable {
     var files: [One]
     var task: String?   // the task's own id. None yet: nobody has answered
     var no = false      // Kanbo wouldn't have the task: there's nothing to put them on
+    var why: String?    // what it said to that
     var sent = 0        // how many are on the task by now
     var made = Date()
 
@@ -63,12 +65,33 @@ struct Brought: Codable {
         return here.sorted { $0.made < $1.made }
     }
 
-    /// Kanbo has answered about the task: its id, or none when it won't have it. (Never for an answer that leaves it open: Door.isNo)
-    static func answered(_ id: String, _ task: String?) {
+    /// Kanbo has the task, under this id of its own.
+    static func answered(_ id: String, _ task: String) {
         guard var it = read(id), it.task == nil else { return }
-        if let task { it.task = task } else { it.no = true }
-        _ = it.keep()
+        // (its pictures were let go with a sign-out: then that was all)
+        if it.files.isEmpty { drop(id) } else { it.task = task; _ = it.keep() }
         NotificationCenter.default.post(name: ready, object: nil)
+    }
+
+    /// Kanbo won't have the task (never for an answer that leaves it open: Door.isNo). What they wrote stays until they've seen that, and deleted it
+    /// themselves. False: there was no room to keep it.
+    static func refused(_ wish: Wish, _ why: String) -> Bool {
+        var it = read(wish.id) ?? Brought(wish: wish, files: [])
+        if it.task != nil { return true }
+        (it.no, it.why) = (true, why)
+        guard begin(wish.id) != nil, it.keep() else { return false }
+        NotificationCenter.default.post(name: ready, object: nil)
+        return true
+    }
+
+    /// Somebody signs out and lets the pictures go. What they wrote isn't in Kanbo yet, and stays theirs: it goes on once they're signed in here again.
+    func letGo() {
+        if task != nil { return Brought.drop(wish.id) }
+        var bare = self
+        bare.files = []
+        let kept = bare.keep()
+        for one in files { if let gone = Brought.file(wish.id, one.id) { try? FileManager.default.removeItem(at: gone) } }
+        if !kept { _ = bare.keep() }   // (there's room now)
     }
 
     /// One is on the task: it goes from the phone, and the folder with the last.

@@ -495,6 +495,16 @@ final class Touch: XCTestCase {
         }
         away(false); sleep(2); app.activate(); say("an answer again  ->  \(heard("Ask about the lamps"))  |  Kanbo says it: \(app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'is archived, so'")).firstMatch.waitForExistence(timeout: 20))"); photo("in-29-said")
         app.terminate(); open(); sleep(8); say("opened once more, and says it again: \(says("is archived, so"))")
+        // words that Kanbo won't have: they're still on the phone, with the reason, until they're deleted
+        away(true)
+        if share(again: true) {
+            sleep(2); let words = safari.textFields.firstMatch.exists ? safari.textFields.firstMatch : safari.textViews.firstMatch
+            if words.exists { words.tap(); words.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Ask about everything") }
+            safari.buttons["Add"].firstMatch.tap(); sleep(14)
+        }
+        away(false); app.activate(); let kept = app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'What you wrote is still on this'")).firstMatch
+        say("words that Kanbo won't have are kept: \(kept.waitForExistence(timeout: 20))  ->  \(see())"); photo("in-33-refused")
+        if kept.exists { tap("=Copy"); say("copied: \(says("Copied."))"); photo("in-33-copied"); tap("=Delete it", wait: 3); say("deleted: \(says("What you wrote is still") ? "IT'S STILL THERE" : "it has gone")") }
     }
     /// A focus block of five minutes, the shortest there is, with Kanbo out of sight when it ends: the phone says so, and a press on that opens the
     /// focus page. Since she signed in again Kanbo's notices are off, so the page says once that the phone stays silent.

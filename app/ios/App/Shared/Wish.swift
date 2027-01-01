@@ -29,12 +29,14 @@ enum Left {
     /// Kanbo has answered.
     static func drop(_ id: String) { if let file = folder?.appendingPathComponent(id + ".json") { try? FileManager.default.removeItem(at: file) } }
 
-    /// Each is gone from here once it has been handed over.
-    static func hand(to keep: (Wish) -> Void) {
-        guard let folder, let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
-        for file in files {
-            if let wish = (try? Data(contentsOf: file)).flatMap({ try? JSONDecoder().decode(Wish.self, from: $0) }) { keep(wish) }
-            try? FileManager.default.removeItem(at: file)
-        }
+    static var all: [Wish] {
+        guard let folder, let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
+        return files.compactMap { (try? Data(contentsOf: $0)).flatMap { try? JSONDecoder().decode(Wish.self, from: $0) } }
     }
+
+    /// Each is gone from here once it has been handed over. `keep` says whether it was: on a phone that's full this may be the only copy.
+    static func hand(to keep: (Wish) -> Bool) { for wish in all where keep(wish) { drop(wish.id) } }
+
+    /// Their account is gone.
+    static func forget(_ user: String) { for wish in all where wish.user == user { drop(wish.id) } }
 }

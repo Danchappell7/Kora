@@ -27,6 +27,7 @@
     <string name="notices_write">Write a reply</string>
     <string name="notices_sending">Your reply is on its way.</string>
     <string name="notices_no">That didn’t work. Open Kanbo to try again.</string>
+    <string name="notices_no_task">%1$s Open Kanbo to copy what you wrote.</string>
     <string name="notices_no_reply">Your reply wasn’t sent: “%1$s”</string>
     <string name="notices_reply_out">Open Kanbo and sign in again. Your reply is sent after that.</string>
     <string name="notices_hidden">Something new in your Inbox</string>

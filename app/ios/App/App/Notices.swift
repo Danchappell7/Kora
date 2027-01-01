@@ -126,7 +126,8 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
             if end == .over { return over() }
             // without a connection the phone does "In 1 Hour" itself; anything else waits for Kanbo to be opened
             if let again { return self.center.add(UNNotificationRequest(identifier: again.identifier, content: again.content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))) { _ in DispatchQueue.main.async(execute: over) } }
-            Waiting.add(wish)
+            // (a phone that's full can't keep it: then it's said, a reply word for word)
+            if !Waiting.add(wish) { return self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? "That didn't work. Open Kanbo to try again.", over) }
             self.say("wait", wish, end == .out ? "Open Kanbo and sign in again. This is sent then." : "Kanbo can't be reached. This is sent when you next open it.", over)
         }
     }
@@ -178,7 +179,12 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
                     return ended(.over)
                 }
                 guard Door.isNo(status, said) else { return ended(.later) }
-                if wish.path == "/task" { Brought.answered(wish.id, nil) }
+                // (a task is kept until Kanbo's page has shown it. Without room for that, or when they've just signed out, it stays as it is and is asked again)
+                if wish.path == "/task" {
+                    let why = said["message"] as? String ?? "That didn't work."
+                    guard Me.kept?.user == wish.user, Brought.refused(wish, why) else { return ended(.later) }
+                    return self.say("no", wish, why + " Open Kanbo to copy what you wrote.") { ended(.over) }
+                }
                 self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? said["message"] as? String ?? "That didn't work. Open Kanbo to try again.") { ended(.over) }
             }
         }.resume()
@@ -200,16 +206,18 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         guard !sending, let me = Me.kept, me.key != shut else { return }
         Waiting.adopt(me.user, but: unsure)
         sending = true
-        var later: Set<String> = []
+        var asked: Set<String> = []   // (each once: a phone that's full may not be able to take it off the list)
         func next() {
-            guard let wish = Waiting.all.first(where: { $0.user == me.user && !later.contains($0.id) }) else { return sending = false }
+            // (what couldn't be handed over, for want of room, is asked for from where it is)
+            guard let wish = (Waiting.all + Left.all).first(where: { $0.user == me.user && !asked.contains($0.id) }) else { return sending = false }
             send(wish, me) { [self] end in
+                asked.insert(wish.id)
                 if end == .over {
                     Waiting.remove(wish)
+                    Left.drop(wish.id)
                     center.removeDeliveredNotifications(withIdentifiers: ["wait-\(wish.id)"])
-                } else if end == .later, wish.path == "/task" {
-                    later.insert(wish.id)   // (one task that can't be added just now doesn't hold up what's behind it)
-                } else { return sending = false }
+                    if wish.path == "/task" { NotificationCenter.default.post(name: Brought.ready, object: nil) }   // (one fewer waits: the page may be asking about that)
+                } else if end != .later || wish.path != "/task" { return sending = false }   // (one task that can't be added just now doesn't hold up what's behind it)
                 next()
             }
         }
@@ -241,21 +249,27 @@ enum Waiting {
     }
     static var all: [Wish] { file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Wish].self, from: $0) } ?? [] }
 
-    static func add(_ wish: Wish) { keep(all + [wish]) }
+    /// False: there was no room to write it down.
+    static func add(_ wish: Wish) -> Bool {
+        let here = all
+        return here.contains { $0.id == wish.id } || keep(here + [wish])
+    }
     /// A task with pictures whose answer never came: the window that asked was put away, or its wish went with a sign-out. Asked again under
     /// the same id it's added once. (A minute later: that window may still be waiting for its answer)
     static func adopt(_ user: String, but unsure: Set<String>) {
         let here = Set(all.map(\.id))
-        for it in Brought.waiting(user) where it.task == nil && !it.no && it.made < Date(timeIntervalSinceNow: -60) && !here.contains(it.wish.id) && !unsure.contains(it.wish.id) { add(it.wish) }
+        for it in Brought.waiting(user) where it.task == nil && !it.no && it.made < Date(timeIntervalSinceNow: -60) && !here.contains(it.wish.id) && !unsure.contains(it.wish.id) { _ = add(it.wish) }
     }
     static func remove(_ wish: Wish) { keep(all.filter { $0.id != wish.id }) }
-    static func keep(_ wishes: [Wish]) {
-        guard var file else { return }
-        if wishes.isEmpty { return (try? FileManager.default.removeItem(at: file)) ?? () }
-        guard let data = try? JSONEncoder().encode(wishes) else { return }
-        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    /// Their account is gone.
+    static func forget(_ user: String) { keep(all.filter { $0.user != user }) }
+    @discardableResult static func keep(_ wishes: [Wish]) -> Bool {
+        guard var file else { return false }
+        if wishes.isEmpty { try? FileManager.default.removeItem(at: file); return true }
+        guard let data = try? JSONEncoder().encode(wishes), (try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil else { return false }
         var out = URLResourceValues()
         out.isExcludedFromBackup = true
         try? file.setResourceValues(out)
+        return true
     }
 }

@@ -16,13 +16,16 @@ final class BroughtPlugin: CAPPlugin, CAPBridgedPlugin {
         NotificationCenter.default.addObserver(forName: Brought.ready, object: nil, queue: .main) { [weak self] _ in self?.notifyListeners("ready", data: [:]) }
     }
 
-    /// All of this person's. What Kanbo hasn't heard of yet (shared without a connection) is sent on its way first.
+    /// All of this person's: what goes on a task, and what Kanbo wouldn't have, with the words. `tasks`: how many tasks aren't in Kanbo yet and
+    /// still can be, with pictures or without. Those are sent on their way first.
     @objc func list(_ call: CAPPluginCall) {
-        let here = Brought.waiting(call.getString("user") ?? "")
-        if here.contains(where: { $0.task == nil && !$0.no }) { DispatchQueue.main.async { Notices.shared.sendWaiting() } }
-        call.resolve(["items": here.map { it in
+        let user = call.getString("user") ?? "", here = Brought.waiting(user)
+        let tasks = Set((Waiting.all + Left.all).filter { $0.user == user && $0.path == "/task" }.map(\.id)).union(here.map(\.wish.id)).subtracting(here.filter { $0.task != nil || $0.no }.map(\.wish.id))
+        if !tasks.isEmpty { DispatchQueue.main.async { Notices.shared.sendWaiting() } }
+        call.resolve(["tasks": tasks.count, "items": here.filter { $0.no || !$0.files.isEmpty }.map { it in
             var said: [String: Any] = ["id": it.wish.id, "title": it.wish.title, "no": it.no, "sent": it.sent, "files": it.files.map { ["id": $0.id, "name": $0.name, "mime": $0.mime, "size": $0.size] as [String: Any] }]
             said["task"] = it.task
+            if it.no { (said["words"], said["note"], said["why"]) = (it.wish.body["text"] ?? it.wish.body["title"], it.wish.body["note"], it.why) }
             return said
         }])
     }
@@ -62,16 +65,21 @@ final class BroughtPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["files": all])
     }
 
-    /// The person has them somewhere else now, or doesn't want them.
+    /// The person has it somewhere else now, or doesn't want it.
     @objc func drop(_ call: CAPPluginCall) {
         Brought.drop(call.getString("item") ?? "")
         call.resolve([:])
     }
 
-    /// Somebody signs out, and has said that what waits may go.
+    /// Somebody signs out, and has said that the pictures and files that wait may go: what they wrote stays for them. `all`: their account is gone,
+    /// and everything of theirs goes, a reply that waits as well.
     @objc func forget(_ call: CAPPluginCall) {
-        Brought.waiting(call.getString("user") ?? "").forEach { Brought.drop($0.wish.id) }
-        if let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first { try? FileManager.default.removeItem(at: cache.appendingPathComponent("brought")) }
-        call.resolve([:])
+        let user = call.getString("user") ?? "", all = call.getBool("all") == true
+        DispatchQueue.main.async {   // (where the waiting ones are read and written)
+            for it in Brought.waiting(user) { if all { Brought.drop(it.wish.id) } else { it.letGo() } }
+            if all { Left.forget(user); Waiting.forget(user) }
+            if let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first { try? FileManager.default.removeItem(at: cache.appendingPathComponent("brought")) }
+            call.resolve([:])
+        }
     }
 }

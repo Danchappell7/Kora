@@ -13,7 +13,10 @@
 //                                        `instead` says what became of it when that project can't take it,
 //                                        or whoever the words name can't see it there.
 //                                        Asked again under the same number, however late: that task, or 404
-//                                        if it has been deleted since. It's never made a second time
+//                                        if it has been deleted since. It's never made a second time.
+//                                        Words aren't refused: with nothing left for a title they are the
+//                                        title, and a long one is cut, with all of it in the notes.
+//                                        503: trouble here, or too much at once. The phone asks again
 //   POST   /task/<id>/done               finished: 409 while it waits for another task
 //   POST   /task/<id>/reopen             { was? }   the tick was a slip
 //   POST   /task/<id>/move               { date }   its time of day stays
@@ -38,7 +41,7 @@ import { API_LIMITS, isUuid } from "./api/validate.ts";
 import { PLACE_ROUTE, PLACES_ROUTE, type Place } from "./devicePlaces.ts";
 import { MCP_ROUTES, toolEnv } from "./mcp/handler.ts";
 import { rateHit } from "./mcp/oauth.ts";
-import { label, pathId, readSentence, ToolFault, zoneOf, type ApiAnswer, type ToolEnv } from "./mcp/tools.ts";
+import { label, pathId, readSentence, zoneOf, type ApiAnswer, type ToolEnv } from "./mcp/tools.ts";
 import { addDays, isTimeZone } from "./notifyTiming.ts";
 import type { TaskEvent } from "./taskNotices.ts";
 
@@ -92,13 +95,21 @@ function got<T = Record<string, unknown>>(a: ApiAnswer, adding = false): T {
   const e = (a.body as { error?: { code?: string; message?: string } } | null)?.error;
   if (a.status === 404) throw new No(404, "gone", adding ? "That project isn't there any more." : GONE().message);
   if (a.status === 403) throw new No(403, "not_allowed", adding ? "You can't add tasks to that project." : "You can't change that task.");
-  if (a.status === 429) throw new No(429, "slow_down", "That's a lot at once. Try again in a minute.");
+  if (a.status === 429) throw new No(503, "slow_down", "That's a lot at once. Try again in a minute.");
   if (e?.code === "idempotency_in_progress") throw new No(409, "busy", "Still on it. Try again in a moment.");
   if (a.status >= 500 || a.status === 409 || a.status === 401) throw AWAY();
-  throw new No(422, "refused", "Kanbo couldn't take that. Open Kanbo to try again.");
+  throw new No(422, "refused", adding ? "Kanbo couldn't add that task." : "Kanbo couldn't take that. Open Kanbo to try again.");
 }
 
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+/** All of it, however long. (The database can't hold a NUL) */
+const whole = (v: unknown): string => (typeof v === "string" ? v.replaceAll("\u0000", "").trim() : "");
+/** As much of it as a title holds: up to a word, where there is one. */
+const headline = (all: string): string => {
+  if (all.length <= API_LIMITS.title) return all;
+  const most = all.slice(0, API_LIMITS.title - 1), at = most.search(/\s\S*$/u);
+  return `${(at > API_LIMITS.title / 2 ? most.slice(0, at) : most).trim().replace(/[\uD800-\uDBFF]$/, "")}…`;
+};
 const day = (v: unknown): string | undefined => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v) ? v : undefined);
 
 export interface WidgetTask { id: string; title: string; time: string | null; overdue: boolean; done: false; place: string | null; path: string }
@@ -154,35 +165,45 @@ async function wishId(userId: string, key: string): Promise<string> {
 /** A wish that was granted leaves a mark for a year (in rate_limits, as Slack's stand-ups do): a task that was deleted for good leaves nothing else. */
 const GRANTED = "kanbo:wish:";
 
-/** The task a phone wants, under the id `wish`. It may have waited for days, and nobody is there to put it right: what can't be had is left out, and said. */
-async function add(env: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, wish: string): Promise<unknown> {
-  const words = text(b.text, 2000), title = text(b.title, API_LIMITS.title);
+/**
+ * The task a phone wants, under the id `wish`. It may have waited for days, and nobody is there to put it right: what can't be had is left out, and
+ * said, and words are never refused. Trouble in the database, or too many questions at once, isn't a no: the phone asks again (503).
+ */
+async function add(from: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, wish: string): Promise<unknown> {
+  const env: ToolEnv = { ...from, api: async (...ask) => { const a = await from.api(...ask); if (a.status === 429 || a.status >= 500) got(a, true); return a; } };
+  const words = whole(b.text), title = whole(b.title), note = whole(b.note), link = whole(b.link).slice(0, 2000);
   if (!words && !title) throw new No(422, "empty", "Write what needs doing first.");
+  const placeOf = async (id: string) => ({ id, ...got<Place>(await env.api("GET", `/places/${id}`)) });
+  const nameOf = async (id: string | null) => (id && isUuid(id) ? (await placeOf(id)).name : null);
+  const chosen = isUuid(String(b.projectId ?? "")) ? String(b.projectId).toLowerCase() : null;
   // asked before? (first of all: the project it names may be gone by now, and the words may mean something else)
   const [was] = await d.service.query<{ there: boolean; gone: boolean }>(
     `select exists (select 1 from public.tasks where id = $1::uuid) as there,
             exists (select 1 from public.trash_ids where id = $1::uuid) or exists (select 1 from public.rate_limits where key = $2) as gone`, [wish, GRANTED + wish]);
   if (was?.there) {
     const t = got<Made>(await env.api("GET", `/tasks/${wish}`));   // (as them: one they can't see any more is gone)
-    return { id: t.id, title: t.title, date: t.dueDate, time: t.dueTime, path: `/?task=${t.id}`, said: [], notes: [] };
+    // (the first answer may have been lost, and with it the word that it isn't where they chose)
+    const p = chosen && t.projectId !== chosen ? await placeOf(chosen) : null;
+    return { id: t.id, title: t.title, date: t.dueDate, time: t.dueTime, path: `/?task=${t.id}`, said: [], notes: [], ...(p && p.state !== "open" ? { instead: instead(p, await nameOf(t.projectId)) } : {}) };
   }
   if (was?.gone) throw GONE();
-  const placeOf = async (id: string) => ({ id, ...got<Place>(await env.api("GET", `/places/${id}`)) });
-  const wanted = isUuid(String(b.projectId ?? "")) ? await placeOf(String(b.projectId).toLowerCase()) : null;
+  const wanted = chosen ? await placeOf(chosen) : null;
   // `into`: the project they chose. `shut`: the one that can't have it. `but`: what the words can't have
   let into = wanted?.state === "open" ? wanted : null, shut = into ? null : wanted, theirs = "";
-  const but = { projects: true, people: true };
+  const but = { projects: true, people: true }; let plain = false;
   // "tomorrow", typed on Friday night and sent on Saturday, is Saturday
   const typed = Date.parse(String(b.at ?? "")), now = (d.now?.() ?? new Date()).getTime();
   const then: ToolEnv = typed <= now && typed > now - 7 * 86_400_000 ? { ...env, now: () => new Date(typed) } : env;
   const zone = words ? isTimeZone(b.timezone) ? b.timezone : await zoneOf(env) : "";
   /** What's to be written. */
   const plan = async () => {
-    const read: Awaited<ReturnType<typeof readSentence>> = words ? await readSentence(words, zone, into?.id, then, { ...but, workspace: into?.workspace }) : { fields: {}, read: [], notes: [] };
-    const fields: Record<string, unknown> = { ...read.fields, ...(title ? { title } : {}) }; let said = read.read;
-    if (!fields.title) throw new No(422, "empty", "Kanbo read all of that as a date. Add what needs doing.");
-    const note = text(b.note, API_LIMITS.description), link = text(b.link, 2000);
-    const more = [note, /^https?:\/\//i.test(link) && !note.includes(link) && !words.includes(link) ? link : ""].filter(Boolean).join("\n\n").slice(0, API_LIMITS.description);
+    const read: Awaited<ReturnType<typeof readSentence>> = words && !plain ? await readSentence(words, zone, into?.id, then, { ...but, workspace: into?.workspace }) : { fields: {}, read: [], notes: [] };
+    // (where all of it was a day, a project or a name, "Tomorrow 10am", it's called what they wrote)
+    const called = title || String(read.fields.title ?? "").trim() || words, long = called.length > API_LIMITS.title;
+    const fields: Record<string, unknown> = { ...read.fields, title: headline(called) }; let said = read.read;
+    const more = [long ? title || words : "", note, /^https?:\/\//i.test(link) && !note.includes(link) && !words.includes(link) ? link : ""].filter(Boolean).join("\n\n");
+    // (never cut in silence: the phone keeps it, and shows it)
+    if (more.length > API_LIMITS.description) throw new No(413, "too_long", "That's too long for one task.");
     if (more) fields.description = more;
     // what was chosen wins over what was typed ("fri 3pm" with Tomorrow chosen: tomorrow, at 3)
     const date = day(b.date);
@@ -211,12 +232,14 @@ async function add(env: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, wish
     } else break;
     at = await plan(); answer = await post();
   }
+  // something in the words that Kanbo read, and then won't have: they're only words, then
+  if (answer.status === 422 && words) { plain = true; at = await plan(); answer = await post(); }
   const made = got<Made>(answer, true);
   await d.service.query(`insert into public.rate_limits (key, last_at, count) values ($1, now(), 0) on conflict (key) do nothing`, [GRANTED + wish])
     .then(() => d.service.query(`delete from public.rate_limits where key like '${GRANTED}%' and last_at < now() - interval '1 year'`))
     .catch((x) => (d.log ?? ((l, m, o) => console[l](m, o ?? "")))("warn", "[device] a wish left no mark", { message: String((x as Error)?.message ?? x).slice(0, 300) }));
   if (made.assigneeId && made.assigneeId !== env.principal.userId) d.tell(env.principal.userId, "assigned", made.id);
-  const elsewhere = shut ? instead(shut, made.projectId && isUuid(made.projectId) ? (await placeOf(made.projectId)).name : null) : theirs;
+  const elsewhere = shut ? instead(shut, await nameOf(made.projectId)) : theirs;
   return { id: made.id, title: made.title, date: made.dueDate, time: made.dueTime, path: `/?task=${made.id}`, said: at.said, notes: at.notes, ...(elsewhere ? { instead: elsewhere } : {}) };
 }
 
@@ -298,8 +321,8 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
     }
   } catch (e) {
     if (e instanceof No) return say(e.status, { error: e.code, message: e.message });
-    if (e instanceof ToolFault) return say(422, { error: "refused", message: "Kanbo couldn't take that. Open Kanbo to try again." });
     // before 0065 there are no phones; and a database that can't be asked is never "signed out"
+    // (a ToolFault: the projects couldn't be read just now, readSentence)
     log("error", "[device]", { message: String((e as Error)?.message ?? e).slice(0, 300) });
     const no = AWAY();
     return say(no.status, { error: no.code, message: no.message }, { "Retry-After": "30" });

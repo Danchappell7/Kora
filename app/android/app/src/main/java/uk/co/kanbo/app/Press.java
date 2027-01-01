@@ -40,7 +40,7 @@ import org.json.JSONObject;
  */
 public class Press extends BroadcastReceiver {
 
-    private static final String ALL = "kanbo-press", REPLY = "kanbo-reply";
+    private static final String ALL = "kanbo-press", REPLY = "kanbo-reply", OF = "kanbo-of-";
     /**
      * The answers that are a no for good: Kanbo has read it, and won't have it. After any other one it's asked again later, and nothing is told or
      * thrown away: 409 on a task is "Still on it", when the first answer was lost on its way. The iPhone's are in Device.swift.
@@ -140,10 +140,13 @@ public class Press extends BroadcastReceiver {
             .setInputData(wish)
             .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
-            .addTag(path.endsWith("/reply") ? REPLY : ALL);
+            .addTag(path.endsWith("/reply") ? REPLY : ALL)
+            .addTag(OF + user);
         // (before Android 12 "at once" would need a notice of its own while it's sent)
         if (Build.VERSION.SDK_INT >= 31) send.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST);
-        WorkManager.getInstance(context).enqueue(send.build());
+        // (a task that's handed over again while the phone is still at it isn't asked for by two)
+        if ("/task".equals(path)) WorkManager.getInstance(context).enqueueUniqueWork("add-" + id, ExistingWorkPolicy.KEEP, send.build());
+        else WorkManager.getInstance(context).enqueue(send.build());
         return true;
     }
 
@@ -221,6 +224,11 @@ public class Press extends BroadcastReceiver {
         Places.forget(context);
     }
 
+    /** Their account is gone: nothing they wrote goes off any more, a reply neither. */
+    static void forgetAll(Context context, String user) {
+        WorkManager.getInstance(context).cancelAllWorkByTag(OF + user);
+    }
+
     /** "In 1 Hour", when the phone does it itself. */
     public static class Again extends Worker {
 
@@ -265,6 +273,8 @@ public class Press extends BroadcastReceiver {
                 title = kept.optString("title");
             }
             if (path == null || body == null) return Result.success();
+            // (answered meanwhile)
+            if (kept != null && (kept.has("task") || kept.optBoolean("no"))) return Result.success();
             boolean reply = path.endsWith("/reply");
             if (me == null || !open(context, Notices.or(getInputData().getString("user"), ""))) return later(kept, id, reply);
             Answer answer = ask(me, path, body, id, 20_000);
@@ -272,7 +282,7 @@ public class Press extends BroadcastReceiver {
             String task = in(answer.words, "id");
             // (a task is in when Kanbo says under what id: its pictures wait for that)
             if (status >= 200 && status < 300 && (kept == null || !task.isEmpty() || Brought.count(kept) == 0)) {
-                if (kept != null) Brought.answered(context, id, task);
+                if (kept != null) Brought.answered(context, id, task, null);
                 if ("/task".equals(path)) Places.heard(context, me.optString("user"), title, answer.words); // (it may not have gone where it was to)
                 if (reply) Notices.clear(context, tag);
                 TodayWidget.refresh(context);
@@ -287,8 +297,11 @@ public class Press extends BroadcastReceiver {
                 if (getRunAttemptCount() < 20) return Result.retry();
                 if (kept != null) return later(kept, id, false);
             }
-            if (kept != null) Brought.answered(context, id, null);
             String why = reply ? context.getString(R.string.notices_no_reply, in(body, "body")) : in(answer.words, "message");
+            if (kept != null) {
+                Brought.answered(context, id, null, why);
+                if (!why.isEmpty()) why = context.getString(R.string.notices_no_task, why);
+            }
             Notices.say(context, Notices.or(title, "Kanbo"), Notices.or(why, context.getString(R.string.notices_no)), Notices.or(getInputData().getString("page"), "/inbox"), tag, false);
             return Result.success();
         }

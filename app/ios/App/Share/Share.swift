@@ -99,6 +99,9 @@ struct Taken {
     }
 }
 
+/// The window was closed while Kanbo was being asked. What it's asking for isn't taken back then. (An object, as it's read after the window has gone)
+private final class Gone { var yes = false }
+
 struct ShareView: View {
     let id: String   // (the same however often Add is pressed: sent twice, added once. Its pictures wait under it)
     let files: Bool   // there are some: they take a moment
@@ -117,6 +120,7 @@ struct ShareView: View {
     @State private var when = When.none
     @State private var place = ""   // (none chosen: Personal, as always)
     @State private var instead: String?   // it isn't where it was to go
+    @State private var gone = Gone()
     private let me: Me?
     private let places: [Places.One]
     @FocusState private var typing: Bool
@@ -144,7 +148,7 @@ struct ShareView: View {
             }
             .navigationTitle("Add a Task").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if done == nil { ToolbarItem(placement: .cancellationAction) { Button(me == nil ? "Close" : "Cancel") { leave(false) } } }
+                if done == nil { ToolbarItem(placement: .cancellationAction) { Button(me == nil ? "Close" : "Cancel") { gone.yes = busy; leave(busy) } } }   // (once Add has been pressed it's only the window that closes)
                 if done == nil, me != nil {
                     ToolbarItem(placement: .confirmationAction) {
                         if busy { ProgressView() } else { Button("Add") { Task { await add() } }.disabled(said.isEmpty || taken == nil) }
@@ -224,6 +228,7 @@ struct ShareView: View {
             let day = Door.when(task["date"] as? String, task["time"] as? String)
             await end("Added: \(task["title"] as? String ?? said)" + (day.map { ", \($0)" } ?? ""))
         case .no(let no):
+            if gone.yes { return }   // (nobody's there to read it: it's as it was, and Kanbo hears the same when it's next opened, and shows it)
             Left.drop(wish.id)
             if !with.files.isEmpty { with.unkeep() }
             (why, busy) = (no, false)
@@ -235,6 +240,7 @@ struct ShareView: View {
     }
 
     private func end(_ words: String) async {
+        if gone.yes { return }
         done = words
         let words = more.isEmpty ? words : "\(words) \(more)"
         AccessibilityNotification.Announcement(words).post()

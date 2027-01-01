@@ -14,7 +14,7 @@ function inside(code: string, head: string): string {
 /** A method of Android's, to be called with `names`. */
 function run(code: string, head: string, names: string[], phone: Record<string, unknown> = {}): (...a: any[]) => any {
   const js = inside(code, head).replace(/for \(\w+ (\w+) : new \w+\[\] \{(.*?)\}\)/g, "for (const $1 of [$2])").replace(/for \(\w+ (\w+) : /g, "for (const $1 of ").replace(/catch \([\w |]+ (\w+)\)/g, "catch ($1)")
-    .replace(/\((?:long|int|float)\) ?/g, "").replace(/(\d)_?(?=\d{3})/g, "$1").replace(/(\d)L\b/g, "$1").replace(/\b(?:String|boolean|int|long|JSONObject|Answer|Context|File(?:\[\])?) (?=\w+ = )/g, "let ")
+    .replace(/\((?:long|int|float)\) ?/g, "").replace(/(\d)_?(?=\d{3})/g, "$1").replace(/(\d)L\b/g, "$1").replace(/\b(?:String|boolean|int|long|JSONObject|JSONArray|Answer|Context|File(?:\[\])?) (?=\w+ = )/g, "let ")
     .replace(/(?<![\w.])in\(/g, "into(").replace(/!(\w+)\.isEmpty\(\)/g, "($1.length > 0)").replace(/(\w+)\.isEmpty\(\)/g, "($1.length === 0)").replace(/("[^"]*"|\b\w+(?:\.\w+\("\w+"\))?)\.equals\(((?:[^()]|\([^()]*\))*)\)/g, "($1 === ($2))");
   return new Function(...Object.keys(phone), ...names, js).bind(null, ...Object.values(phone));
 }
@@ -26,15 +26,15 @@ const into = (words: string, name: string) => { try { return String(JSON.parse(w
 const isNo = run(press, "static boolean isNo(", ["answer"], { NO_FOR_GOOD: { contains: (n: number) => FOR_GOOD.includes(n) }, into });
 
 /** One turn of Press.Send: what the phone does next, and what has become of the task that's kept here. */
-function send(status: number, o: { path?: string; words?: string; tries?: number; files?: number; me?: any; newer?: any; shut?: string } = {}) {
+function send(status: number, o: { path?: string; words?: string; tries?: number; files?: number; me?: any; newer?: any; shut?: string; was?: any } = {}) {
   const path = o.path ?? "/task", did: string[] = [], data: Record<string, string> = { path, body: '{"body":"The large one"}', tag: "t", id: "w1", title: "Call the printer", user: "ada" };
   let me = o.me === undefined ? ada : o.me; const shut = { key: o.shut ?? "" };
   const body = inside(press.slice(press.indexOf("class Send ")), "public Result doWork()");
   const later = inside(press.slice(press.indexOf("class Send ")), "private Result later(");
   const phone = {
-    getApplicationContext: () => ({ getString: (a: string, b = "") => a + b }), getInputData: () => ({ getString: (k: string) => data[k] ?? null }), getRunAttemptCount: () => o.tries ?? 0, into, R: { string: { notices_no_reply: "not sent: ", notices_no: "no", notices_reply_out: "sign in" } },
+    getApplicationContext: () => ({ getString: (a: string, b = "") => a + b }), getInputData: () => ({ getString: (k: string) => data[k] ?? null }), getRunAttemptCount: () => o.tries ?? 0, into, R: { string: { notices_no_reply: "not sent: ", notices_no: "no", notices_no_task: "kept: ", notices_reply_out: "sign in" } },
     Notices: { me: () => json(me), or, clear: () => did.push("cleared"), say: (_c: any, _t: string, why: string) => did.push(`told: ${why}`) }, TodayWidget: { refresh: () => {} }, Result: { success: () => "over", retry: () => "again" },
-    Brought: { read: () => json({ body: "{}", title: "Call the printer", files: o.files ?? 1 }), count: (k: any) => k.files, hand: (_c: any, _i: string, on: boolean) => did.push(on ? "handed" : "waits for Kanbo"), answered: (_c: any, _i: string, task: string | null) => did.push(task === null ? "NO" : `on ${task}`) },
+    Brought: { read: () => json({ body: "{}", title: "Call the printer", files: o.files ?? 1, ...o.was }), count: (k: any) => k.files, hand: (_c: any, _i: string, on: boolean) => did.push(on ? "handed" : "waits for Kanbo"), answered: (_c: any, _i: string, task: string | null, why: string | null) => did.push(task === null ? `NO, as "${why}"` : `on ${task}`) },
     Places: { heard: (_c: any, user: string, title: string, answer: string) => { const words = into(answer, "instead"); if (words) did.push(`${user} is told of ${title}: ${words}`); } },
     isNo, ask: () => { did.push("asked"); if (o.newer) me = o.newer; return { status, words: o.words ?? '{"id":"task-1","message":"words"}' }; },
   } as Record<string, any>;
@@ -52,7 +52,9 @@ describe("what Kanbo answers a phone", () => {
   });
   it("Android: 'Still on it', a busy server and nobody there are asked again, and never make a task a no", () => {
     for (const s of [0, 302, 402, 408, 409, 425, 429, 500, 503]) { expect([s, send(s, { words: '{"error":"busy"}' })]).toEqual([s, "again, asked"]); expect([s, send(s, { words: "{}", tries: 20 })]).toEqual([s, "over, asked, waits for Kanbo"]); }
-    for (const s of FOR_GOOD) expect([s, send(s)]).toEqual([s, "over, asked, NO, told: words"]);
+    for (const s of FOR_GOOD) expect([s, send(s)]).toEqual([s, 'over, asked, NO, as "words", told: kept: words']);
+    expect(send(422, { files: 0 })).toBe('over, asked, NO, as "words", told: kept: words'); expect(send(422, { words: "{}" })).toBe('over, asked, NO, as "", told: no');
+    for (const was of [{ task: "task-1" }, { no: true }]) expect(send(200, { was })).toBe("over");   // (it was answered while this one waited its turn)
     expect(send(200)).toBe("over, asked, on task-1"); expect(send(200, { words: '{"id":null}' })).toBe("again, asked"); expect(send(200, { words: '{"id":null}', files: 0 })).toBe("over, asked, on ");
     // (it waited, and meanwhile its project was archived: Kanbo says where it went)
     expect(send(200, { words: '{"id":"task-1","instead":"It is in Personal."}' })).toBe("over, asked, on task-1, ada is told of Call the printer: It is in Personal.");
@@ -63,7 +65,10 @@ describe("what Kanbo answers a phone", () => {
     expect(send(200, { shut: "one" })).toBe("over, waits for Kanbo"); expect(send(200, { me: null })).toBe("over, waits for Kanbo"); expect(send(200, { me: { ...ada, user: "leo" } })).toBe("over, waits for Kanbo");
     const asks = (shut: string, it: any, me: any = ada) => { let n = 0; run(java("Brought"), "static synchronized void adopt(", ["context", "it"], { System: { currentTimeMillis: Date.now }, Press: { open: run(press, "static boolean open(", ["context", "user"], { Notices: { me: () => json(me) }, shut }), sendTask: () => n++ } })(null, json({ user: "ada", made: 1, ...it })); return n; };
     expect(asks("", {})).toBe(1); expect(asks("two", {})).toBe(1);
-    expect([asks("one", {}), asks("", {}, null), asks("", { handed: true }), asks("", { no: true }), asks("", { task: "t" }), asks("", { made: Date.now() })]).toEqual([0, 0, 0, 0, 0, 0]);
+    // (handed over, and a day later still nothing: Kanbo may have been closed before the phone had written that down. And a clock that was put back)
+    expect([asks("", { handed: Date.now() - 86_500_000 }), asks("", { handed: Date.now() + 9e8 }), asks("", { handed: 0 })]).toEqual([1, 1, 1]);
+    expect(inside(press, "static boolean send(")).toMatch(/if \("\/task"\.equals\(path\)\) WorkManager\.getInstance\(context\)\.enqueueUniqueWork\("add-" \+ id, ExistingWorkPolicy\.KEEP, send\.build\(\)\);/);
+    expect([asks("one", {}), asks("", {}, null), asks("", { handed: Date.now() - 80_000_000 }), asks("", { no: true }), asks("", { task: "t" }), asks("", { made: Date.now() })]).toEqual([0, 0, 0, 0, 0, 0]);
   });
   it("Android: a reply waits for whoever wrote it, and is told back word for word when it can't be sent", () => {
     const path = "/task/1/reply";
@@ -74,18 +79,50 @@ describe("what Kanbo answers a phone", () => {
     const add = inside(java("Capture"), "private void add(JSONObject me)");
     expect(add.indexOf("Brought.keep(")).toBeGreaterThan(0); expect(add.indexOf("Brought.keep(")).toBeLessThan(add.indexOf("Press.ask("));
     expect(add).toMatch(/if \(!in && !no && \(stays \|\|/); expect(add).not.toMatch(/answer\.status == (?!401)\d/); expect(add.indexOf("!in && !no")).toBeLessThan(add.indexOf("Brought.unkeep("));
-    expect(inside(java("BroughtPlugin"), "public void list(")).toMatch(/adopt\(getContext\(\), it\);\s*if \(Brought\.count\(it\) == 0\) continue;/);
-    expect(inside(java("BroughtPlugin"), "public void forget(")).toContain("if (Brought.count(it) > 0) Brought.drop(");
+    expect(inside(java("BroughtPlugin"), "public void list(")).toMatch(/adopt\(getContext\(\), it\);\s*boolean no = it\.optBoolean\("no"\);\s*if \(!no && !it\.has\("task"\)\) tasks\+\+;\s*if \(!no && Brought\.count\(it\) == 0\) continue;/);
+    expect(add).toMatch(/\} else if \(isFinishing\(\) \|\| isDestroyed\(\)\) \{[^}]*Brought\.answered\(kanbo, id, null, why\);/);
+  });
+  /** What's kept on an Android phone (Brought.java), with its own methods around it. */
+  const shelf = (items: Record<string, any>) => {
+    const jo = (o: any): any => ({ ...json(o), put: (k: string, v: any) => { if (v === null) delete o[k]; else o[k] = v; return jo(o); }, optJSONArray: (k: string) => o[k] && ja(o[k]), raw: o });
+    const ja = (all: any[]) => ({ length: () => all.length, optJSONObject: (i: number) => jo(all[i]), raw: all }), gone: string[] = [], code = java("Brought").replace(/synchronized \(Brought\.class\) \{/g, "{").replace("BroughtPlugin open", "let open");
+    const phone: Record<string, any> = { JSONArray: function () { return ja([]); }, System: { currentTimeMillis: () => 5000 }, page: { get: () => null }, read: (_: any, id: string) => items[id] && jo(structuredClone(items[id])),
+      keep: (_: any, it: any) => { items[it.raw.id] = JSON.parse(JSON.stringify(it.raw, (_k, v) => v?.raw ?? v)); return true; }, drop: (_: any, id: string) => { delete items[id]; }, count: (it: any) => it.raw.files.length, file: (_: any, id: string, one: string) => `${id}/${one}`, remove: (f: string) => gone.push(f) };
+    return { gone, answered: run(code, "static void answered(", ["context", "id", "task", "why"], phone), letGo: run(code, "static synchronized void letGo(", ["context", "id"], phone), hand: run(code, "static synchronized void hand(", ["context", "id", "handed"], phone) };
+  };
+  it("Android: a task that Kanbo won't have stays, with its words and the reason; one that's in, with nothing to put on it, goes", () => {
+    const items: Record<string, any> = { a: { id: "a", body: "words", files: [] }, b: { id: "b", body: "words", files: [{ id: "f" }] } }, s = shelf(items);
+    s.hand(null, "a", true); expect(items.a.handed).toBe(5000); s.hand(null, "a", false); expect(items.a.handed).toBe(0);
+    s.answered(null, "a", null, "Too long."); s.answered(null, "b", null, "Too long."); expect(items).toMatchObject({ a: { body: "words", no: true, why: "Too long." }, b: { no: true, files: [{ id: "f" }] } });
+    items.c = { id: "c", files: [] }; items.d = { id: "d", files: [{ id: "f" }] }; s.answered(null, "c", "task-1", null); s.answered(null, "d", "task-2", null); expect([items.c, items.d.task]).toEqual([undefined, "task-2"]);
+  });
+  it("signing out and letting the pictures go: what they wrote stays until it's in Kanbo; only with the account does all of it go, on both", () => {
+    const items: Record<string, any> = { a: { id: "a", body: "words", files: [{ id: "f" }, { id: "g" }] }, b: { id: "b", body: "words", no: true, files: [{ id: "h" }] }, c: { id: "c", task: "task-1", files: [{ id: "i" }] } }, s = shelf(items);
+    for (const id of ["a", "b", "c"]) s.letGo(null, id); expect(items).toEqual({ a: { id: "a", body: "words", files: [] }, b: { id: "b", body: "words", no: true, files: [] } }); expect(s.gone).toEqual(["a/f", "a/g", "b/h"]);
+    const android = inside(java("BroughtPlugin"), "public void forget("), iphone = inside(swift("App/BroughtPlugin"), "@objc func forget(");
+    expect(android).toMatch(/if \(all\) Press\.forgetAll\(getContext\(\), user\);/); expect(android).toMatch(/if \(all\) Brought\.drop\([^;]+;\s*else if \(Brought\.count\(it\) > 0\) Brought\.letGo\(/); expect(inside(press, "static void forgetAll(")).toContain("cancelAllWorkByTag(OF + user)"); expect(press).toContain(".addTag(OF + user)");
+    expect(iphone).toContain("if all { Brought.drop(it.wish.id) } else { it.letGo() }"); expect(iphone).toContain("if all { Left.forget(user); Waiting.forget(user) }");
+    const go = inside(swift("Shared/Brought"), "func letGo()"); expect(go).toMatch(/^if task != nil \{ return Brought\.drop\(wish\.id\) \}/); expect(go.indexOf("bare.keep()")).toBeLessThan(go.indexOf("removeItem"));
+  });
+  it("iPhone: what waits is never let go of before it's written down in the other place, and what Kanbo won't have is kept first", () => {
+    expect(inside(swift("Shared/Wish"), "static func hand(to keep: (Wish) -> Bool)")).toBe("for wish in all where keep(wish) { drop(wish.id) }");
+    const notices = swift("App/Notices"); expect(inside(notices, "static func keep(_ wishes")).toMatch(/data\.write\([^)]*\]\)\) != nil else \{ return false \}/); expect(notices).not.toMatch(/^\s*Waiting\.add\(/m); expect(swift("App/Siri")).not.toMatch(/^\s*Waiting\.add\(/m);
+    expect(inside(notices, "private func send(_ wish")).toMatch(/guard Me\.kept\?\.user == wish\.user, Brought\.refused\(wish, why\) else \{ return ended\(\.later\) \}/);
+    expect(inside(notices, "func sendWaiting()")).toContain("(Waiting.all + Left.all).first(where:"); expect(swift("App/Siri")).toContain("case .no(let why): return Brought.refused(wish, why) ?");
+  });
+  it("once Add has been pressed, the window that's closed takes nothing back, on both", () => {
+    const share = swift("Share/Share"), no = share.slice(share.indexOf("case .no(let no):")); expect(share).toContain("{ gone.yes = busy; leave(busy) }"); expect(no.indexOf("if gone.yes { return }")).toBeGreaterThan(0); expect(no.indexOf("if gone.yes { return }")).toBeLessThan(no.indexOf("Left.drop("));
+    expect(inside(java("Capture"), "protected void onDestroy()")).toContain("if (isFinishing() && !kept) Brought.drop(this, id);");
   });
   it("iPhone: the same", () => {
-    const notices = swift("App/Notices"), sent = inside(notices, "private func send(_ wish"), order = ["status == 0 { return ended(.nobody)", "return ended(.out)", "Brought.answered(wish.id, task)", "guard Door.isNo(status, said) else { return ended(.later) }", "Brought.answered(wish.id, nil)"].map((s) => sent.indexOf(s));
-    expect(order).toEqual([...order].sort((a, b) => a - b)); expect(order[0]).toBeGreaterThan(0); expect(sent.match(/Brought\.answered\(wish\.id, nil\)/g)).toHaveLength(1);
+    const notices = swift("App/Notices"), sent = inside(notices, "private func send(_ wish"), order = ["status == 0 { return ended(.nobody)", "return ended(.out)", "Brought.answered(wish.id, task)", "guard Door.isNo(status, said) else { return ended(.later) }", "Brought.refused(wish, why)"].map((s) => sent.indexOf(s));
+    expect(order).toEqual([...order].sort((a, b) => a - b)); expect(order[0]).toBeGreaterThan(0); expect(sent.match(/Brought\.refused\(/g)).toHaveLength(1);
     expect(sent).toContain("self.shut = me.key"); expect(inside(notices, "func sendWaiting()")).toContain("me.key != shut else { return }"); expect(inside(notices, "func leave()")).toContain('Waiting.all.filter { $0.path == "/task" || $0.body["body"] != nil }');
     expect(inside(swift("App/KanboPlugin"), 'call.getString("key") == "kanbo-phone"')).toContain("sendWaiting()");
     const ask = inside(swift("Shared/Device"), "static func ask("), share = inside(swift("Share/Share"), "private func add() async");
     expect(ask).toMatch(/status == 401 \{[\s\S]*return \.out/); expect(ask).toMatch(/return isNo\(status, said\) \? \.no\(.*: \.nobody$/);
     expect(share.indexOf("Left.leave(wish)")).toBeGreaterThan(0); expect(share.indexOf("Left.leave(wish)")).toBeLessThan(share.indexOf("Door.ask(")); expect(share.match(/with\.unkeep\(\)/g)).toHaveLength(1);
-    expect(share.slice(share.indexOf("case .out:"))).not.toMatch(/unkeep|Left\.drop/); expect(swift("App/Siri")).toMatch(/case \.out:\s*Waiting\.add\(wish\)/);
+    expect(share.slice(share.indexOf("case .out:"))).not.toMatch(/unkeep|Left\.drop/); expect(swift("App/Siri")).toMatch(/case \.out:\s*guard Waiting\.add\(wish\) else/);
   });
   it("whatever a phone asks for can be told twice: the widgets' ticks too", () => {
     expect(inside(swift("Shared/Device"), "static func ask(")).toContain('if method == "POST" { ask.setValue(id ?? UUID().uuidString, forHTTPHeaderField: "Idempotency-Key") }');

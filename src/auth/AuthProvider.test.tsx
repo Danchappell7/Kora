@@ -60,6 +60,7 @@ async function boot(url: string) {
         <button onClick={async () => { const r = await a.signInWithApple(); setReset(JSON.stringify(r)); }}>apple</button>
         <button onClick={async () => { const r = await a.connectApple(); setReset(JSON.stringify(r)); }}>connect</button>
         <button onClick={a.signOut}>sign out</button>
+        <button onClick={() => { void a.signOut({ discardUnsynced: true }); }}>deleted it here</button>
         <button onClick={async () => { const r = await a.resetPassword("sam@company.com"); setReset(r.error ?? "sent"); }}>reset</button>
         <span data-testid="reset">{reset}</span>
         <button onClick={async () => { const r = await a.signInWithGoogle({ hd: "acme.co.uk" }); setReset(r.closed ? "closed" : r.error ?? "in"); }}>google</button>
@@ -239,14 +240,14 @@ describe("sign-out on a shared device", () => {
   });
 
   describe("in the phone app, with pictures that aren't on their task yet", () => {
-    type Item = { id: string; user: string; title: string; task?: string; no?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[] };
+    type Item = { id: string; user: string; title: string; task?: string; no?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[]; words?: string };
     let kept: Item[], asked: string[], share: () => unknown; const w = window as { Capacitor?: unknown };
     const pictures = (many: number): Item => ({ id: "w1", user: "u1", title: "Call the printer", task: "t1", sent: 0, files: Array.from({ length: many }, (_, i) => ({ id: `f${i}`, name: `Picture ${i + 1}.jpg`, mime: "image/jpeg", size: 1 })) });
-    beforeEach(() => { asked = []; share = () => ({ activityType: "" }); h.attach.mockImplementation(async () => ({ title: "Call the printer" })); w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", addListener: () => {}, nativePromise: async (p: string, m: string, o: { user?: string; file?: string }) => {
+    beforeEach(() => { asked = []; share = () => ({ activityType: "" }); h.attach.mockImplementation(async () => ({ title: "Call the printer" })); w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", addListener: () => {}, nativePromise: async (p: string, m: string, o: { user?: string; file?: string; all?: boolean }) => {
       asked.push(`${p}.${m}`); if (p === "Share") return share(); if (p !== "Brought") return {}; if (m === "out") return { files: ["file:///cache/brought/1/Picture 1.jpg"] };
       if (m === "done") { kept = kept.map((i) => ({ ...i, files: i.files.filter((f) => f.id !== o.file) })).filter((i) => i.files.length); return {}; }
-      if (m === "forget") { kept = kept.filter((i) => i.user !== o.user); return {}; }
-      return m === "list" ? { items: kept.filter((i) => i.user === o.user) } : { data: "eA==" };
+      if (m === "forget") { kept = kept.map((i) => (i.user === o.user && !o.all ? { ...i, files: [] } : i)).filter((i) => i.user !== o.user || (!o.all && !i.task)); return {}; }
+      const mine = kept.filter((i) => i.user === o.user); return m === "list" ? { tasks: mine.filter((i) => !i.task && !i.no).length, items: mine.filter((i) => i.no || i.files.length) } : { data: "eA==" };
     } }; });
     afterEach(() => { delete w.Capacitor; });
     const inKanbo = async () => { const b = await boot("/"); await waitFor(() => expect(text("user")).toBe("u1")); const { keepBrought } = await import("../lib/brought"); return { ...b, keepBrought }; };
@@ -295,6 +296,24 @@ describe("sign-out on a shared device", () => {
       fireEvent.click(screen.getByText("sign out")); await screen.findByRole("button", { name: /Try again/ }, { timeout: 3000 }); const ask = screen.getByRole("alertdialog", { name: "Your pictures aren’t in Kanbo yet" });
       expect(ask).toHaveTextContent("Kanbo couldn’t add 2 pictures just now."); expect(ask).toHaveTextContent("Kanbo couldn’t add the task you shared, or it has been deleted since. Its picture is still on this phone.");
       expect(ask).toHaveTextContent("Kanbo couldn’t take “Film.mov” for “Paint the door”, so it’s still on this phone."); expect(screen.getAllByRole("button", { name: "Keep it somewhere else" })).toHaveLength(2); stop();
+    });
+    it("tasks of only words that still wait: it asks, says how many, and that they stay for them; signing out throws nothing away", async () => {
+      signedIn(); kept = [1, 2, 3].map((n) => ({ ...pictures(0), id: `w${n}`, task: undefined })); const { nav } = await inKanbo(), off = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      fireEvent.click(screen.getByText("sign out")); const ask = await screen.findByRole("alertdialog", { name: "Your tasks aren’t in Kanbo yet" }, { timeout: 3000 });
+      expect(ask).toHaveTextContent("3 tasks you added here haven’t reached Kanbo yet. If you sign out, they stay on this phone, and they’re added when you sign in here again."); expect(ask).not.toHaveTextContent(/discard|lost|deletes/);
+      fireEvent.click(screen.getByRole("button", { name: "Stay signed in" })); await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull()); expect(h.auth.signOut).not.toHaveBeenCalled();
+      kept.push({ ...pictures(0), id: "w9", task: undefined, no: true, words: "Order the sign" }); fireEvent.click(screen.getByText("sign out")); expect(await screen.findByRole("alertdialog")).toHaveTextContent("Kanbo couldn’t add 1 task you wrote. It stays on this phone, and you’re asked about it when you sign in here again.");
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" })); await waitFor(() => expect(nav.restart).toHaveBeenCalled()); expect(kept).toHaveLength(4); expect(asked).not.toContain("Brought.forget"); off.mockRestore();
+    });
+    it("a picture whose task waits as well: the picture goes when they say so, the task stays, and both are said", async () => {
+      signedIn(); kept = [{ ...pictures(1), task: undefined }]; const { nav } = await inKanbo(); const off = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      fireEvent.click(screen.getByText("sign out")); const ask = await screen.findByRole("alertdialog", { name: "Your picture isn’t in Kanbo yet" }, { timeout: 3000 }); expect(ask).toHaveTextContent("If you sign out now, it’ll be lost."); expect(ask).toHaveTextContent("1 task you added here hasn’t reached Kanbo yet. If you sign out, it stays on this phone,");
+      fireEvent.click(screen.getByRole("button", { name: "Sign out and discard" })); await waitFor(() => expect(nav.restart).toHaveBeenCalled()); expect(kept).toMatchObject([{ id: "w1", files: [] }]); off.mockRestore();
+    });
+    it.each(["deleted it here", "sign out"])("their account has been deleted (%s): nothing is asked, and everything of theirs goes from the phone, words included; nobody else's does", async (how) => {
+      signedIn(); kept = [{ ...pictures(1), task: undefined }, { ...pictures(0), id: "w2", task: undefined }, { ...pictures(0), id: "w3", no: true, task: undefined }, { ...pictures(0), id: "w4", user: "u2", task: undefined }]; const { nav } = await inKanbo();
+      if (how === "sign out") h.auth.getUser.mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthApiError", status: 403, code: "user_not_found", message: "User from sub claim in JWT does not exist" } });
+      fireEvent.click(screen.getByText(how)); await waitFor(() => expect(nav.restart).toHaveBeenCalled()); expect(screen.queryByRole("alertdialog")).toBeNull(); expect(kept.map((i) => i.id)).toEqual(["w4"]);
     });
     it("a session that has ended elsewhere: nothing's asked, and they're there for their next sign-in here", async () => {
       signedIn(); kept = [pictures(1)]; const { nav } = await inKanbo();
