@@ -636,6 +636,8 @@ export function createTask(ctx: RouteContext): Promise<Response> {
 export interface TaskCreateExtras {
   /** the Slack message the task was made from (the Slack app); must be a Slack message link */
   slackPermalink?: string | null;
+  /** the id it's made under (a phone's wish: device.ts makes it, and never from an id somebody sent). One that's taken answers 409 */
+  id?: string;
 }
 
 /** POST /tasks, for the API and for Kanbo's own integrations (the Slack app also records the Slack message). */
@@ -690,12 +692,12 @@ export async function createTaskWith(ctx: RouteContext, extras: TaskCreateExtras
     const q = new Sql();
     const made = await tx.query<{ id: string }>(
       `insert into public.tasks (user_id, title, description, status, priority, project_id, section_id, parent_id,
-         assignee_id, workspace_id, due_date, due_time, start_date, completed_at, tags, effort_hours, position${permalink ? ", slack_permalink" : ""})
+         assignee_id, workspace_id, due_date, due_time, start_date, completed_at, tags, effort_hours, position${permalink ? ", slack_permalink" : ""}${extras.id ? ", id" : ""})
        values (${q.p(me)}::uuid, ${q.p(v.title)}, ${q.p(v.description ?? "")}, ${q.p(status)}, ${q.p(fx.priority ?? v.priority ?? "medium")},
          ${q.p(target)}, ${q.p(fx.sectionId ?? v.sectionId ?? null)}, ${q.p(v.parentId ?? null)}::uuid, ${q.p(fx.assigneeId ?? assignee)}, ${q.p(ws)}::uuid,
          ${q.p(v.dueDate ?? null)}::date, ${q.p(v.dueTime ?? null)}, ${q.p(v.startDate ?? null)}::date,
          ${status === "done" ? "current_date" : "null"}, array(select jsonb_array_elements_text(${q.p(JSON.stringify(tags))}::jsonb)),
-         ${q.p(v.effortHours ?? null)}::numeric, extract(epoch from clock_timestamp()) * 1000${permalink ? `, ${q.p(permalink)}` : ""})
+         ${q.p(v.effortHours ?? null)}::numeric, extract(epoch from clock_timestamp()) * 1000${permalink ? `, ${q.p(permalink)}` : ""}${extras.id ? `, ${q.p(extras.id)}::uuid` : ""})
        returning id::text as id`, q.params);
     return readBack(ctx, tx, made[0].id);
   });

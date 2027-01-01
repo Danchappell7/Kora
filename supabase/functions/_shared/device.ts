@@ -8,6 +8,8 @@
 //   GET    /today?timezone=&place=       today and tomorrow, and how much is unread
 //                                        (place: all · personal · a workspace's id)
 //   POST   /task                         { text? · title?, note?, link?, date?, projectId?, timezone?, at? }
+//                                        asked again under the same uuid, however late: that task, or 404 if it has been
+//                                        deleted since. It's never made a second time
 //   POST   /task/<id>/done               finished: 409 while it waits for another task
 //   POST   /task/<id>/reopen             { was? }   the tick was a slip
 //   POST   /task/<id>/move               { date }   its time of day stays
@@ -24,7 +26,9 @@
 // Refusals are in words for the person holding the phone.
 // Pure but for its database: device.db.test.ts. device/index.ts wires it up.
 // ============================================================
-import type { Route } from "./api/router.ts";
+import { sha256Hex } from "./api/auth.ts";
+import { createTaskWith } from "./api/handlers.ts";
+import type { Route, RouteContext } from "./api/router.ts";
 import type { ApiPrincipal, Tx, UserDb } from "./api/types.ts";
 import { API_LIMITS, isUuid } from "./api/validate.ts";
 import { MCP_ROUTES, toolEnv } from "./mcp/handler.ts";
@@ -61,7 +65,7 @@ const only = (...want: [string, string][]): Route[] => want.map(([method, path])
 });
 const OPEN = {
   today: only(["GET", "/my-day"], ["GET", "/tasks"], ["GET", "/projects"]),
-  add: only(["POST", "/tasks"], ["GET", "/projects"], ["GET", "/projects/:id"], ["GET", "/members"], ["GET", "/me/timezone"]),
+  add: only(["POST", "/tasks"], ["GET", "/tasks/:id"], ["GET", "/projects"], ["GET", "/projects/:id"], ["GET", "/members"], ["GET", "/me/timezone"]),
   done: only(["GET", "/tasks/:id/blockers"], ["POST", "/tasks/:id/complete"]),
   change: only(["PATCH", "/tasks/:id"]),
   again: only(["GET", "/tasks/:id"]),
@@ -74,12 +78,13 @@ const say = (status: number, body: unknown, headers: Record<string, string> = {}
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
 const SIGNED_OUT = () => new No(401, "signed_out", "Open Kanbo to sign in again.");
 const AWAY = () => new No(503, "unavailable", "Kanbo can't be reached right now.");
+const GONE = () => new No(404, "gone", "That task isn't there any more.");
 
 /** The API's answer, or its refusal in our words. `adding`: there's no task yet, so it's about where it should go. */
 function got<T = Record<string, unknown>>(a: ApiAnswer, adding = false): T {
   if (a.status < 400) return a.body as T;
   const e = (a.body as { error?: { code?: string; message?: string } } | null)?.error;
-  if (a.status === 404) throw new No(404, "gone", adding ? "That project isn't there any more." : "That task isn't there any more.");
+  if (a.status === 404) throw new No(404, "gone", adding ? "That project isn't there any more." : GONE().message);
   if (a.status === 403) throw new No(403, "not_allowed", adding ? "You can't add tasks to that project." : "You can't change that task.");
   if (a.status === 429) throw new No(429, "slow_down", "That's a lot at once. Try again in a minute.");
   if (e?.code === "idempotency_in_progress") throw new No(409, "busy", "Still on it. Try again in a moment.");
@@ -124,9 +129,34 @@ async function today(env: ToolEnv, d: DeviceDeps, q: URLSearchParams): Promise<u
 
 interface Made { id: string; title: string; status: string; dueDate: string | null; dueTime: string | null; assigneeId: string | null; projectId: string | null; workspaceId: string | null; url: string | null }
 
-async function add(env: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, key: string): Promise<unknown> {
+/**
+ * The id of the task that's made for a phone's wish. Kept answers are forgotten after a day, and a phone that was put away on Friday asks
+ * again on Monday: the task itself has to say that it's there. It's made from the person and the phone's number, not the number itself, so
+ * whatever number is sent, nobody can find out from the answer whether somebody else's task exists, nor take its id while it's in the bin.
+ * (Null: not a uuid, so it's only known for as long as its answer is kept)
+ */
+async function wishId(userId: string, key: string): Promise<string | null> {
+  if (!isUuid(key)) return null;
+  const h = await sha256Hex(`kanbo:wish:${userId.toLowerCase()}:${key.toLowerCase()}`);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+/** A wish that was granted leaves a mark for a year (in rate_limits, as Slack's stand-ups do): a task that was deleted for good leaves nothing else. */
+const GRANTED = "kanbo:wish:";
+
+async function add(env: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, key: string, wish: string | null): Promise<unknown> {
   const words = text(b.text, 2000), title = text(b.title, API_LIMITS.title);
   if (!words && !title) throw new No(422, "empty", "Write what needs doing first.");
+  // asked before? (first of all: the project it names may be gone by now, and the words may mean something else)
+  if (wish) {
+    const [was] = await d.service.query<{ there: boolean; gone: boolean }>(
+      `select exists (select 1 from public.tasks where id = $1::uuid) as there,
+              exists (select 1 from public.trash_ids where id = $1::uuid) or exists (select 1 from public.rate_limits where key = $2) as gone`, [wish, GRANTED + wish]);
+    if (was?.there) {
+      const t = got<Made>(await env.api("GET", `/tasks/${wish}`));   // (as them: one they can't see any more is gone)
+      return { id: t.id, title: t.title, date: t.dueDate, time: t.dueTime, path: `/?task=${t.id}`, said: [], notes: [] };
+    }
+    if (was?.gone) throw GONE();
+  }
   // "tomorrow", typed on Friday night and sent on Saturday, is Saturday
   const typed = Date.parse(String(b.at ?? "")), now = (d.now?.() ?? new Date()).getTime();
   const then: ToolEnv = typed <= now && typed > now - 7 * 86_400_000 ? { ...env, now: () => new Date(typed) } : env;
@@ -143,15 +173,24 @@ async function add(env: ToolEnv, d: DeviceDeps, b: Record<string, unknown>, key:
     const p = fields.projectId && isUuid(String(fields.projectId)) ? await env.api("GET", `/projects/${pathId(fields.projectId)}`) : null;
     fields.assigneeId = (p && p.status < 400 && (p.body as { ownerId?: string | null }).ownerId) || "me";
   }
-  const answer = await env.api("POST", "/tasks", { body: fields, idempotencyKey: key });
+  let answer = await env.api("POST", "/tasks", { body: fields, idempotencyKey: key });
   // sent again because its answer was lost, and by now the words mean something else (another owner, another day): it's in all the same
   const e = (answer.body as { error?: { code?: string; details?: { idempotency?: string } } } | null)?.error;
-  if (e?.code === "idempotency_mismatch" || e?.details?.idempotency === "applied") {
+  if (wish) {
+    if (e?.details?.idempotency === "applied") throw GONE();   // (made, and not there or in the bin)
+    // (it was refused the last time, or it's being made at this moment: its id sees to it that there's one)
+    if (e?.code === "idempotency_mismatch") answer = await env.api("POST", "/tasks", { body: fields });
+  } else if (e?.code === "idempotency_mismatch" || e?.details?.idempotency === "applied") {
     const [kept] = await d.service.query<{ body: unknown }>("select response -> 'body' as body from public.api_idempotency where key_id = $1::uuid and idem_key = $2 and status < 300", [env.principal.keyId, key]);
     const was = (typeof kept?.body === "string" ? JSON.parse(kept.body) : kept?.body) as Made | null | undefined;
     return { id: was?.id ?? null, title: was?.title ?? fields.title, date: was?.dueDate ?? null, time: was?.dueTime ?? null, path: was?.id ? `/?task=${was.id}` : "/today", said: [], notes: [] };
   }
   const made = got<Made>(answer, true);
+  if (wish) {
+    await d.service.query(`insert into public.rate_limits (key, last_at, count) values ($1, now(), 0) on conflict (key) do nothing`, [GRANTED + wish])
+      .then(() => d.service.query(`delete from public.rate_limits where key like '${GRANTED}%' and last_at < now() - interval '1 year'`))
+      .catch((x) => (d.log ?? ((l, m, o) => console[l](m, o ?? "")))("warn", "[device] a wish left no mark", { message: String((x as Error)?.message ?? x).slice(0, 300) }));
+  }
   if (made.assigneeId && made.assigneeId !== env.principal.userId) d.tell(env.principal.userId, "assigned", made.id);
   return { id: made.id, title: made.title, date: made.dueDate, time: made.dueTime, path: `/?task=${made.id}`, said: read.read, notes: read.notes };
 }
@@ -189,7 +228,13 @@ export async function handleDeviceRequest(req: Request, d: DeviceDeps): Promise<
     // what lands with other people has a limit of its own, as for an AI app (WRITE_BUDGETS)
     const reach = async () => { if (!(await rateHit(d.service, `kanbo:mcp:w:reach:m:${principal.keyId}`, 60, 20)).allowed) throw new No(429, "slow_down", "That's a lot at once. Try again in a minute."); };
 
-    if (path === "/task") { const k = once(); await reach(); return say(201, await add(env(OPEN.add), d, body, k)); }
+    if (path === "/task") {
+      const k = once(), wish = await wishId(principal.userId, k);
+      await reach();
+      // (the id goes along inside, for this one request: there's no way to send one)
+      const routes = wish ? OPEN.add.map((r) => (r.method === "POST" ? { ...r, handler: (c: RouteContext) => createTaskWith(c, { id: wish }) } : r)) : OPEN.add;
+      return say(201, await add(env(routes), d, body, k, wish));
+    }
     const m = /^\/task\/([^/]+)\/(done|reopen|move|again|reply)$/.exec(path);
     if (!m || !isUuid(m[1])) throw new No(404, "not_found", "There's nothing here.");
     const id = m[1].toLowerCase();

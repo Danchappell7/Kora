@@ -401,6 +401,8 @@ function rowToAttachment(r: AttachmentRow, url?: string): Attachment {
 }
 
 const ATTACH_BUCKET = "task-files";
+/** Files of attachOnce that got there and whose row didn't: the next try needn't send them again. */
+const storedFiles = new Set<string>();
 
 // Call the `calendar` Edge Function with the live session token: GET with
 // query-string actions, or POST with a JSON body. Throws a CalendarError with
@@ -3284,28 +3286,37 @@ export const store = {
   /** A picture or file that waited on the phone (lib/brought). Its own id goes along, so one whose answer was lost isn't there twice; it's
    *  read only once it can go. "gone": there's no such task any more, or no way for them to change it. "no": Kanbo won't have this file.
    *  "later": not now. Otherwise it's on the task, and that's what the task is called. */
-  async attachOnce(taskId: string, id: string, userId: string, read: () => Promise<File>): Promise<{ title: string } | "gone" | "no" | "later"> {
+  async attachOnce(taskId: string, f: { id: string; name: string; mime: string; size: number }, userId: string, read: () => Promise<File>): Promise<{ title: string } | "gone" | "no" | "later"> {
     if (!supabase) return "later";
-    const files = supabase.storage.from(ATTACH_BUCKET);
+    const files = supabase.storage.from(ATTACH_BUCKET), { auth } = supabase;
+    /* Their sign-in at this moment, or null. One that has run out and can't be renewed just now (an upload takes minutes) isn't an error to
+       supabase-js: it asks as nobody, and to nobody every task seems to be gone. So a no counts only when their sign-in was the same before
+       the question and after it. */
+    const mine = async () => { const { data: { session } } = await auth.getSession(); return session?.user?.id === userId ? session.access_token ?? "" : null; };
     try {
-      // (asked as nobody, or as somebody else, every task would seem to be gone)
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.id !== userId) return "later";
+      const asked = await mine();
+      if (asked === null) return "later";
       const { data: t, error } = await supabase.from("tasks").select("title").eq("id", taskId).maybeSingle();
       if (error) return "later";
-      if (!t) return "gone";
+      if (!t) return (await mine()) === asked ? "gone" : "later";
       const on = { title: (t as { title: string | null }).title ?? "" };
-      const { data: had, error: unread } = await supabase.from("attachments").select("id").eq("id", id).maybeSingle();
+      const { data: had, error: unread } = await supabase.from("attachments").select("id").eq("id", f.id).maybeSingle();
       if (unread) return "later";
       if (had) return on;
-      const file = await read(), path = `${userId}/${taskId}/${id}_${file.name.replace(/[^\w.\-]+/g, "_")}`;
-      const { error: no } = await files.upload(path, file, { contentType: file.type || "application/octet-stream" });
-      // (storage gives its own number for what went wrong; the answer's is often just 400)
-      const why = Number((no as { statusCode?: string } | null)?.statusCode) || (no as { status?: number } | null)?.status || 0;
-      if (no && why !== 409) return [400, 413, 415, 422].includes(why) ? "no" : "later";   // (409: it got there the last time)
-      const { error: refused } = await supabase.from("attachments").insert({ id, task_id: taskId, user_id: userId, name: file.name, size: file.size, mime: file.type, path });
-      if (!refused || refused.code === "23505") return on;
-      if (refused.code !== "42501" && !/^2[23]/.test(refused.code ?? "")) return "later";
+      const path = `${userId}/${taskId}/${f.id}_${f.name.replace(/[^\w.\-]+/g, "_")}`;
+      if (!storedFiles.has(path)) {
+        const { error: no } = await files.upload(path, await read(), { contentType: f.mime || "application/octet-stream" });
+        // (storage gives its own number for what went wrong; the answer's is often just 400)
+        const why = Number((no as { statusCode?: string } | null)?.statusCode) || (no as { status?: number } | null)?.status || 0;
+        if (no && why !== 409) return [400, 413, 415, 422].includes(why) && (await mine()) !== null ? "no" : "later";   // (409: it got there the last time)
+        storedFiles.add(path);
+      }
+      const sent = await mine();
+      if (sent === null) return "later";
+      const { error: refused } = await supabase.from("attachments").insert({ id: f.id, task_id: taskId, user_id: userId, name: f.name, size: f.size, mime: f.mime, path });
+      if (!refused || refused.code === "23505") { storedFiles.delete(path); return on; }
+      if ((refused.code !== "42501" && !/^2[23]/.test(refused.code ?? "")) || (await mine()) !== sent) return "later";
+      storedFiles.delete(path);
       await files.remove([path]).then(() => {}, () => {});   // (nothing would ever show it)
       return refused.code === "42501" || refused.code === "23503" ? "gone" : "no";
     } catch { return "later"; }
