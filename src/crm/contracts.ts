@@ -153,7 +153,7 @@ export interface Overlays {
   /** in the phone app: back from ringing somebody, how did it go? */
   askAboutCall(q: { recordId: Id; name: string; at: number; minutes: number }): void;
   /** in the phone app: a business card, read by the phone, into the form for a new person */
-  scanCard(): void;
+  scanCard(/** the one the phone has kept, from before it shut Kanbo */ left?: boolean): void;
   /** the log form for a call, a meeting, something else or one of the workspace's own kinds; `edit` changes one already logged */
   logActivity(q?: { recordIds?: Id[]; kind?: "call" | "meeting" | "other"; kindId?: Id; edit?: Interaction }): void;
   /** one meeting, call or activity: who's coming, the link, the place, the records it's on */

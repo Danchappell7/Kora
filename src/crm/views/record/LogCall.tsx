@@ -9,13 +9,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CrmCall, Id, Interaction, KindAttr, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, DateChip, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { aiOff, aiShown } from "../../data/backend";
+import { aiOff, aiShown, CrmError } from "../../data/backend";
 import { useCrm } from "../../data/store";
 import { AnyIcon, MemberChip, MemberPicker, Skeleton, useConfirm } from "../../kit";
 import { go } from "../../router";
 import { useOverlays } from "../../shell/overlays";
 import { onEscape, useActivityKinds } from "./activity";
-import { poke, sayError } from "./around";
+import { loggedAlready, pageOfCall, poke, sayError } from "./around";
 import { isSend, LinkedRecords, MOD_ENTER } from "./bits";
 import { OUTCOMES, readTranscript } from "./calls";
 import { isoDay, toLocalInput } from "./dates";
@@ -86,6 +86,10 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
   };
   // once the activity itself is in, a second press only finishes what's left
   const logged = useRef<Id | null>(null);
+  /** what went, when no answer came back: it may have got there */
+  const sent = useRef<{ kind: "call" | "meeting" | "other"; kindId: Id | null; at: string; title: string; on: Id } | null>(null);
+  /** …and its page was asked for, without an answer */
+  const paged = useRef(false);
   const linked = useRef(edit?.recordIds ?? []);
   const save = async () => {
     if (busy) return;
@@ -119,11 +123,27 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
         onClose();
         return;
       }
+      if (!logged.current && sent.current) {
+        // (to the minute is not exact: another one they logged for then has other words)
+        const was = sent.current, before = await loggedAlready(crm, was.on, was.kind, was.at, (i) => i.title === was.title && (i.kindId ?? null) === was.kindId);
+        if (before) {
+          await crm.backend.updateActivity(before.id, { title: name, at: start, endsAt, body: body.trim() || null, ...(kind === "call" ? { outcome } : { place: place.trim() || null }), ...(own ? { kindValues } : {}), ...(kind === "meeting" ? { participantIds: team } : {}) });
+          sent.current = { ...was, at: start, title: name };
+          const add = about.filter((x) => !before.recordIds.includes(x));
+          if (add.length) await crm.backend.linkInteraction(before.id, { add });
+          logged.current = before.id;
+        }
+        sent.current = null;
+      }
       if (!logged.current) {
-        logged.current = (await crm.backend.logActivity({
-          kind, at: start, endsAt, title: name, body: body.trim(), outcome: kind === "call" ? outcome : null, recordIds: about,
-          ...(kind !== "call" && place.trim() ? { place: place.trim() } : {}), ...(kind === "meeting" && team.length ? { participantIds: team } : {}), ...(own ? { kindId: own.id, kindValues } : {}),
-        })).id;
+        sent.current = { kind, kindId: own?.id ?? null, at: start, title: name, on: about[0]! };
+        try {
+          logged.current = (await crm.backend.logActivity({
+            kind, at: start, endsAt, title: name, body: body.trim(), outcome: kind === "call" ? outcome : null, recordIds: about,
+            ...(kind !== "call" && place.trim() ? { place: place.trim() } : {}), ...(kind === "meeting" && team.length ? { participantIds: team } : {}), ...(own ? { kindId: own.id, kindValues } : {}),
+          })).id;
+          sent.current = null;
+        } catch (e) { if (e instanceof CrmError && e.code !== "OFFLINE" && e.code !== "UNKNOWN") sent.current = null; throw e; }   // (that was a no)
       }
       poke("interactions", about);
       if (kind !== "call") {
@@ -133,7 +153,9 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
         return;
       }
       const text = transcript?.trim() ? parseTranscript("pasted.txt", transcript).text.slice(0, MAX_TRANSCRIPT) : "";
-      const call: CrmCall = await crm.backend.saveCall({ title: name, at: start, durationMin: length ? Math.round(mins) : null, recordIds: about, interactionId: logged.current, transcript: text });
+      const page = paged.current ? await pageOfCall(crm, about[0]!, logged.current) : undefined;
+      paged.current = true;
+      const call: CrmCall = await crm.backend.saveCall({ ...(page ? { id: page } : {}), title: name, at: start, durationMin: length ? Math.round(mins) : null, recordIds: about, interactionId: logged.current, transcript: text });
       poke("calls", about); poke("interactions", about);
       const open = () => go({ page: "calls", id: call.id });
       if (text && summarise && crm.ai) {
@@ -163,7 +185,7 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
               setChoice(chips[next].id); setError(null);
               e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
             }}>
-            {chips.map((c) => <button key={c.id} type="button" role="radio" aria-checked={choice === c.id} tabIndex={choice === c.id ? 0 : -1} disabled={!!logged.current} onClick={() => { setChoice(c.id); setError(null); }}>{c.icon}{c.label}</button>)}
+            {chips.map((c) => <button key={c.id} type="button" role="radio" aria-checked={choice === c.id} tabIndex={choice === c.id ? 0 : -1} disabled={!!logged.current || !!sent.current} onClick={() => { setChoice(c.id); setError(null); }}>{c.icon}{c.label}</button>)}
           </div>
         )}
         <label className="kcr-field"><span className="kcr-label">{words.about}</span><input ref={first} className="kfield" value={title} maxLength={200} placeholder={own ? own.name : words.hint} onChange={(e) => setTitle(e.target.value)} /></label>

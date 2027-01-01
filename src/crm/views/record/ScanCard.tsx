@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CrmRecord, Values } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, Sheet } from "../../../components/primitives";
-import { openPhoneSettings, scanCard } from "../../../lib/cards";
+import { onReading, openPhoneSettings, scanCard, waitingCard } from "../../../lib/cards";
 import { readCard } from "../../../lib/cardText";
 import { useCrm } from "../../data/store";
 import { RecordChip } from "../../kit";
@@ -18,12 +18,20 @@ import { fromCard, mayScan } from "./fromCard";
 interface Form { values: Values; card?: string[] }
 type Now = "scanning" | "no_camera" | "not_readable" | { same: CrmRecord; form: Form } | { form: Form };
 
-export function ScanCard({ onClose }: { onClose(): void }): JSX.Element {
+/** Less than this, and words would only flash by. */
+const SLOW_MS = 400;
+
+export function ScanCard({ left, onClose }: { /** the one the phone has kept, from before it shut Kanbo */ left?: boolean; onClose(): void }): JSX.Element {
   const crm = useCrm(), may = mayScan(crm);
   const [now, setNow] = useState<Now>("scanning"), started = useRef(false);
-  const scan = async () => {
-    setNow("scanning");
-    const lines = await scanCard();
+  // the picture is taken: from here it's Kanbo that takes its time, and they can go back
+  const [reading, setReading] = useState(!!left), [slow, setSlow] = useState(false);
+  useEffect(() => onReading(() => setReading(true)), []);
+  useEffect(() => { setSlow(false); if (!reading) return; const t = window.setTimeout(() => setSlow(true), SLOW_MS); return () => window.clearTimeout(t); }, [reading]);
+  const scan = async (kept = false) => {
+    setNow("scanning"); setReading(kept);
+    const lines = await (kept ? waitingCard() : scanCard());
+    setReading(true);
     if (!lines) { onClose(); return; }
     if (typeof lines === "string") { setNow(lines); return; }
     const card = readCard(lines);
@@ -31,10 +39,11 @@ export function ScanCard({ onClose }: { onClose(): void }): JSX.Element {
     const { values, left, same } = await fromCard(crm, card), form = { values, card: left };
     setNow(same ? { same, form } : { form });
   };
-  useEffect(() => { if (!may || started.current) return; started.current = true; void scan(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!may || started.current) return; started.current = true; void scan(left); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!may) return <Say title="You can't add people to this CRM" onClose={onClose} foot={<Button variant="primary" onClick={onClose}>OK</Button>}>To scan cards into it, ask a workspace admin to let you add people.</Say>;
-  // (behind the phone's scanner, and for the moment it takes to read what it saw)
+  if (now === "scanning" && slow) return <Say title="Reading the card…" busy onClose={onClose} foot={<Button variant="ghost" onClick={onClose}>Cancel</Button>}>This takes a few seconds, and longer the first time.</Say>;
+  // (behind the phone's scanner)
   if (now === "scanning") return <div className="kcs-arriving" role="status"><span className="kspin" aria-hidden="true" /><span className="sr-only">Reading the card…</span></div>;
   if (now === "no_camera") return <Say title="Kanbo can't use the camera" onClose={onClose} foot={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { openPhoneSettings(); onClose(); }}>Open settings</Button></>}>Allow it in your phone's settings.</Say>;
   if (now === "not_readable") return <Say title="Kanbo couldn't read that card" onClose={onClose} foot={<><Button variant="ghost" onClick={() => setNow({ form: { values: {} } })}>Type them</Button><Button variant="primary" onClick={() => void scan()}>Try again</Button></>}>Try again in better light, or type the details.</Say>;
@@ -50,6 +59,6 @@ export function ScanCard({ onClose }: { onClose(): void }): JSX.Element {
 }
 export default ScanCard;
 
-function Say({ title, foot, onClose, children }: { title: string; foot: ReactNode; onClose(): void; children: ReactNode }) {
-  return <Sheet open onClose={onClose} label={title} title={title} width={420} footer={<><span className="kcr-grow" />{foot}</>}><p className="kcr-say">{children}</p></Sheet>;
+function Say({ title, foot, busy, onClose, children }: { title: string; foot: ReactNode; busy?: boolean; onClose(): void; children: ReactNode }) {
+  return <Sheet open onClose={onClose} label={title} title={title} width={420} footer={<><span className="kcr-grow" />{foot}</>}><p className="kcr-say" role={busy ? "status" : undefined}>{busy && <span className="kspin" aria-hidden="true" />}{children}</p></Sheet>;
 }

@@ -129,7 +129,9 @@ async function hand() {
   await menu(); await tap("=People", 3000); say(`in the list: ${(await ask(`document.body.innerText.includes("Ivy Chen")`)) ? "yes" : "NO"}`); photo("in-26-people"); await tap("Ivy Chen", 3000); photo("in-27-person");
   await tap("=Call", 3000); spot("Ivy"); say(`Call  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-27-dialler"); await nap(12_000);
   sh("am", "start", "-n", `${id}/.MainActivity`); say(`back after that  ->  ${await until(/How did the call with Ivy go/)}`); await nap(1000); photo("in-27-asks");
-  await tap("=Left a voicemail"); await tap("Pricing for the"); await type("Spring prices"); photo("in-27-typed"); await tap("=Save", 2500); say(`and after it  ->  ${await see()}`); photo("in-27-logged");
+  // (nothing is chosen for them: Save waits until they say how it went)
+  const save = () => ask(`[...document.querySelectorAll("[role=dialog] button")].find((b) => b.innerText.trim() === "Save")?.disabled`);
+  const waits = await save(); await tap("=Left a voicemail"); say(`Save waited for how it went, and no longer: ${waits === true && (await save()) === false ? "yes" : "NO"}`); await tap("Pricing for the"); await type("Spring prices"); photo("in-27-typed"); await tap("=Save", 2500); say(`and after it  ->  ${await see()}`); photo("in-27-logged");
   await tap("=More"); await tap("=Add to phone contacts", 5000); spot("Ivy"); say(`into the phone's contacts  ->  ${front() ? "KANBO IS STILL IN FRONT" : words()}`); photo("in-28-contact");
   for (let i = 0; i < 4 && !front(); i++) { sh("input", "keyevent", "4"); await nap(1200); const no = spot("Discard") ?? spot("DISCARD"); if (no) { sh("input", "tap", ...no); await nap(1200); } }
   await inFront(); await menu(); await tap("Companies", 2500); await tap("Harbour & Vale", 2500);   // (where the next step begins)

@@ -128,7 +128,9 @@ final class Touch: XCTestCase {
         tap("=Call", wait: 1); XCUIDevice.shared.press(.home); sleep(12); app.activate()
         let asks = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'How did the call with Ivy go?'")).firstMatch
         say(asks.waitForExistence(timeout: 15) ? "back after 12 s: it asks how the call went" : "IT DOESN'T ASK HOW THE CALL WENT  ->  \(see())"); sleep(1); photo("in-27-asks")
-        tap("=Left a voicemail", wait: 1); tap("What was it about?", wait: 1); if app.keyboards.count > 0 { type("Spring prices") } else { say("NO KEYBOARD") }
+        // (nothing is chosen for them: Save waits until they say how it went)
+        let waits = !thing("=Save").isEnabled
+        tap("=Left a voicemail", wait: 1); say("Save waited for how it went, and no longer: \(waits && thing("=Save").isEnabled ? "yes" : "NO")"); tap("What was it about?", wait: 1); if app.keyboards.count > 0 { type("Spring prices") } else { say("NO KEYBOARD") }
         photo("in-27-typed"); tap("=Save", wait: 3); say("the call is \(says("Spring prices") ? "on their page" : "NOT ON THEIR PAGE")"); photo("in-27-logged")
         tap("=More"); tap("=Add to phone contacts", wait: 5); photo("in-28-contact")
         // the phone's own window for what's shared: that it's there, with a contact in it, is as far as this goes (the rest is the phone's)

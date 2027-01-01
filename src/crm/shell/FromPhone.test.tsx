@@ -1,10 +1,10 @@
 /* The CRM in somebody's hand: a business card scanned into it, a call asked about when they're back, a person put into the phone's contacts. */
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askToScan } from "../../lib/cards";
+import { __freshPageForTests, askToScan } from "../../lib/cards";
 import { printed } from "../../lib/cardText.cards";
 import { __resetNativeForTests } from "../../lib/native";
-import { hearCalls, noteCall } from "../../lib/rang";
+import { callToAsk, hearCalls, noteCall } from "../../lib/rang";
 import { CrmError } from "../data/backend";
 import { makeTestCrm, type TestCrm } from "../data/testkit";
 import { RecordPeek } from "../views/record/RecordPeek";
@@ -16,12 +16,12 @@ vi.mock("../../entryChunks", async (real) => ({ ...(await real<object>()), switc
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
 const g = globalThis as { Capacitor?: unknown };
-let crm: TestCrm, calls: Call[], scans: (() => unknown)[], on: "ios" | "android";
+let crm: TestCrm, calls: Call[], scans: (() => unknown)[], left: (() => unknown) | null, on: "ios" | "android", tell: (() => void) | undefined;
 const inApp = () => {
-  g.Capacitor = { isNativePlatform: () => true, getPlatform: () => on, addListener: () => {},
-    nativePromise: async (plugin: string, method: string, options: Record<string, unknown>) => { calls.push([plugin, method, options]); return method === "scan" ? scans.shift()!() : method === "getUri" ? { uri: "file:///x" } : {}; } };
+  g.Capacitor = { isNativePlatform: () => true, getPlatform: () => on, addListener: (_: string, event: string, heard: () => void) => { if (event === "reading") tell = heard; },
+    nativePromise: async (plugin: string, method: string, options: Record<string, unknown>) => { calls.push([plugin, method, options]); return method === "scan" ? scans.shift()!() : method === "left" ? (!left ? {} : options.take ? left() : { there: true }) : method === "getUri" ? { uri: "file:///x" } : {}; } };
 };
-const ofCards = () => calls.filter((c) => c[0] === "KanboCards").map((c) => c[1]);
+const ofCards = () => calls.filter((c) => c[0] === "KanboCards" && (c[1] !== "left" || left)).map((c) => c[1]);
 const reads = (print: string) => () => ({ lines: printed(print), width: 1000, height: 600 });
 const no = (why: string) => () => { throw new Error(why); };
 const CARD = `
@@ -45,7 +45,7 @@ const see = (s: DocumentVisibilityState) => { state = s; document.dispatchEvent(
 let listening = false;
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear(); window.HTMLElement.prototype.scrollIntoView = vi.fn();
-  calls = []; scans = []; on = "ios"; state = "visible"; inApp(); vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
+  calls = []; scans = []; left = null; tell = undefined; __freshPageForTests(); on = "ios"; state = "visible"; inApp(); vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
   if (!listening) { hearCalls(); listening = true; }
 });
 afterEach(() => { vi.useRealTimers(); delete g.Capacitor; __resetNativeForTests(); window.history.replaceState({}, "", "/"); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -102,6 +102,30 @@ describe("scanning a card", () => {
     for (let i = 1; i <= 3; i++) { expect(await dialog("Kanbo couldn't read that card")).toHaveTextContent("Try again in better light, or type the details."); expect(ofCards()).toHaveLength(i); if (i < 3) { fireEvent.click(button("Try again")); await waitFor(() => expect(ofCards()).toHaveLength(i + 1)); } }
     fireEvent.click(button("Type them")); expect(await dialog("New person")).not.toHaveTextContent("Read from the card");
   });
+  it("while the phone reads it, it says so, and they can go back; what comes of it then opens nothing", async () => {
+    let read!: (v: unknown) => void; scans = [() => new Promise((done) => { read = done; })]; show(); act(askToScan);
+    await waitFor(() => expect(ofCards()).toEqual(["scan"])); await new Promise((r) => setTimeout(r, 500)); expect(screen.queryByRole("dialog")).toBeNull();   // (the scanner is open)
+    act(() => tell!()); const asks = await dialog("Reading the card…"); expect(asks).toHaveTextContent("This takes a few seconds, and longer the first time.");
+    fireEvent.click(within(asks).getByRole("button", { name: "Cancel" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => { read(reads(CARD)()); await new Promise((r) => setTimeout(r, 50)); }); expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("a signal that hangs holds the form up for three seconds, with a way back; then it opens with what the card says", async () => {
+    show(); vi.spyOn(crm.backend, "search").mockImplementation(() => new Promise(() => {})); scans = [reads(CARD)];
+    const at = Date.now(); act(askToScan);
+    expect(within(await dialog("Reading the card…")).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    const form = within(await dialog("Check the details")); expect(Date.now() - at).toBeLessThan(4000);
+    expect(form.getByText("ivy.chen@brightwell.example")).toBeInTheDocument(); expect(form.getByRole("region", { name: "Also on the card" })).toHaveTextContent("Brightwell Ltd");
+  });
+  it("one that was scanned while the phone had shut Kanbo opens with Kanbo, once", async () => {
+    left = reads(CARD); const { unmount } = show(); const form = within(await dialog("Check the details")); expect(form.getByText("ivy.chen@brightwell.example")).toBeInTheDocument();
+    expect(calls.filter((c) => c[0] === "KanboCards").map((c) => [c[1], c[2].take])).toEqual([["left", undefined], ["left", true]]);
+    unmount(); show(); await new Promise((r) => setTimeout(r, 50)); expect(screen.queryByRole("dialog")).toBeNull(); expect(ofCards()).toHaveLength(2);
+  });
+  it("…and waits while it's still being read; they're after another one: that one it is", async () => {
+    let read!: (v: unknown) => void; left = () => new Promise((done) => { read = done; }); const { unmount } = show();
+    await dialog("Reading the card…"); act(() => read(reads(CARD)())); await dialog("Check the details"); unmount();
+    __freshPageForTests(); calls = []; scans = [() => ({})]; askToScan(); show(); await waitFor(() => expect(ofCards()).toEqual(["scan"])); await new Promise((r) => setTimeout(r, 50)); expect(ofCards()).toEqual(["scan"]);
+  });
   it("is first in the + menu, for those who may add people; the icon says so to the others", async () => {
     const first = () => within(screen.getByRole("list", { name: "Create" })).getAllByRole("listitem")[0]!.textContent;
     const { unmount } = show(); expect(first()).toBe("Scan a card"); unmount();
@@ -116,10 +140,79 @@ describe("scanning a card", () => {
   });
 });
 
+describe("what was left on the card", () => {
+  const open = async (print: string, before?: () => void) => { scans = [reads(print)]; show(); before?.(); act(askToScan); return within(await dialog("Check the details")); };
+  const lines = (form: ReturnType<typeof within>) => within(form.getByRole("region", { name: "Also on the card" })).getAllByRole("listitem").map((l) => l.querySelector("span")!.textContent);
+  const save = async (form: ReturnType<typeof within>, name: string) => { fireEvent.click(form.getByRole("button", { name: "Save" })); await waitFor(async () => expect(await person(name)).toHaveLength(1), { timeout: 4000 }); const [made] = await person(name); return (slug: string) => made!.values[crm.attr("people", slug).id]; };
+  it("one press puts a number where it belongs, with the country they say it's in", async () => {
+    const form = await open("24 Byrne Legal Ltd\n30 Aoife Byrne\n16 Solicitor\n14 087 123 4567\n14 Fax 01 555 0199\n14 aoife@byrnelegal.example");
+    expect(lines(form)).toEqual(["Byrne Legal Ltd", "Fax 01 555 0199", "087 123 4567"]); expect(form.queryByRole("button", { name: /^Add .*0199/ })).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Add 087 123 4567 to Phone numbers" })); expect(form.getByText("Which country is this number in?")).toBeInTheDocument(); expect(form.queryByText(/^\+44/)).toBeNull();
+    const pick = async (country: string) => { fireEvent.click(form.getByRole("button", { name: "Country of the number: not set" })); fireEvent.change(await screen.findByRole("combobox"), { target: { value: country } }); fireEvent.click(await screen.findByRole("option", { name: new RegExp(country) })); };
+    await pick("Ireland"); expect(await form.findByText("+353 87 123 4567")).toBeInTheDocument(); expect(form.queryByText("Which country is this number in?")).toBeNull(); expect(form.queryByRole("button", { name: /^Add 087/ })).toBeNull();
+    expect((await save(form, "Aoife Byrne"))("phone_numbers")).toEqual(["+353871234567"]);
+  });
+  it("one that's written as ours are goes straight in, after those that are there", async () => {
+    const form = await open("30 Ada Park\n16 Partner\n14 ada@gantryworks.example\n14 ben@gantryworks.example\n14 07700 900111\n14 07700 900222");
+    fireEvent.click(form.getByRole("button", { name: "Add 07700 900222 to Phone numbers" })); fireEvent.click(form.getByRole("button", { name: "Add 07700 900111 to Phone numbers" })); fireEvent.click(form.getByRole("button", { name: "Add ben@gantryworks.example to Email addresses" }));
+    const of = await save(form, "Ada Park"); expect(of("phone_numbers")).toEqual(["+447700900222", "+447700900111"]); expect(of("email_addresses")).toEqual(["ada@gantryworks.example", "ben@gantryworks.example"]);
+  });
+  it("a company found by its address, and called something else on the card: both are there to see", async () => {
+    show(); const firm = crm.record("Harbour & Vale"), site = (firm.values[crm.attr("companies", "domains").id] as string[])[0]!;
+    scans = [reads(`30 Ivy Chen\n18 Buyer\n24 Northwind Studio Ltd\n18 ivy@${site}`)]; act(askToScan);
+    const form = within(await dialog("Check the details")); expect(await form.findByText("Harbour & Vale")).toBeInTheDocument(); expect(lines(form)).toEqual(["Northwind Studio Ltd"]);
+  });
+  it("many firms have a page under one address: the whole of it has to be the same", async () => {
+    const sites = (c: TestCrm) => c.attr("companies", "domains").id, of = (host: string) => `30 Ivy Chen\n18 Florist\n18 www.${host}`;
+    show(); const firm = crm.record("Harbour & Vale"); firm.values[sites(crm)] = ["bloomflorist.wixsite.com"]; await crm.backend.saveRecords(firm.objectId, [{ id: firm.id, values: { [sites(crm)]: ["bloomflorist.wixsite.com"] } }]);
+    scans = [reads(of("foxglovestudio.wixsite.com")), reads(of("bloomflorist.wixsite.com"))]; act(askToScan);
+    let form = within(await dialog("Check the details")); expect(lines(form)).toEqual(["foxglovestudio.wixsite.com"]); expect(form.queryByText("Harbour & Vale")).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Cancel" })); fireEvent.click(await screen.findByRole("button", { name: "Discard" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    act(askToScan); form = within(await dialog("Check the details")); expect(await form.findByText("Harbour & Vale")).toBeInTheDocument(); expect(form.queryByRole("region", { name: "Also on the card" })).toBeNull();
+  });
+});
+
 describe("back from a call", () => {
   const ana = () => crm.record("Tom Okoro");
   const away = async (s: number) => { vi.useFakeTimers({ toFake: ["Date"] }); see("hidden"); vi.setSystemTime(Date.now() + s * 1000); await act(async () => see("visible")); };
   const logged = async () => (await crm.backend.calls({ recordId: ana().id })).filter((c) => c.title === "Spring prices" || c.title === "Call with Tom Okoro");
+  const connected = (asks: ReturnType<typeof within>) => fireEvent.click(asks.getByRole("button", { name: "Connected" }));
+  const rang = async () => (await crm.backend.interactions({ recordIds: [ana().id], kinds: ["call"], limit: 500 })).filter((i) => i.title === "Spring prices" || i.title === "Call with Tom Okoro");
+  /** the server does it, and the answer never comes */
+  const lose = (method: "logActivity" | "saveCall") => { const real = (crm.backend[method] as (a: unknown) => Promise<unknown>).bind(crm.backend); vi.spyOn(crm.backend, method).mockImplementationOnce((async (a: unknown) => { await real(a); throw new CrmError("OFFLINE", "Kanbo couldn't be reached."); }) as never); };
+  it("nothing is chosen beforehand, and Save waits until something is", async () => {
+    show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(60); const asks = within(await dialog(/^How did the call/));
+    expect(within(asks.getByRole("group", { name: "How it went" })).queryAllByRole("button", { pressed: true })).toEqual([]); expect(asks.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.submit(asks.getByLabelText("What was it about?").closest("form")!); expect(asks.getByRole("alert")).toHaveTextContent("Choose how it went."); expect(await logged()).toEqual([]);
+    connected(asks); expect(asks.queryByRole("alert")).toBeNull(); expect(asks.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+  it("the answer to saving got lost: the next press goes on with the call that's in, as it's told now", async () => {
+    for (const method of ["logActivity", "saveCall"] as const) {
+      const { unmount } = show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(5 * 60); const asks = within(await dialog(/^How did the call/)); connected(asks);
+      lose(method); fireEvent.click(asks.getByRole("button", { name: "Save" })); expect(await asks.findByRole("alert")).toHaveTextContent("Kanbo couldn't be reached.");
+      fireEvent.change(asks.getByLabelText("What was it about?"), { target: { value: "Spring prices" } }); fireEvent.click(asks.getByRole("button", { name: "Left a voicemail" })); fireEvent.change(asks.getByLabelText("Length in minutes"), { target: { value: "7" } });
+      fireEvent.click(asks.getByRole("button", { name: "Save" })); await screen.findByText("Call logged");
+      const [one, ...more] = await rang(), pages = await logged(); expect([method, more, pages.length]).toEqual([method, [], 1]);
+      expect(one).toMatchObject({ title: "Spring prices", outcome: "Left a voicemail" }); expect(Date.parse(one!.endsAt!) - Date.parse(one!.at)).toBe(7 * 60_000); expect(pages[0]).toMatchObject({ title: "Spring prices", durationMin: 7, interactionId: one!.id });
+      unmount(); vi.useRealTimers(); sessionStorage.clear(); localStorage.clear();
+    }
+  });
+  it("…also when the phone has shut Kanbo since, and it asks again", async () => {
+    show(); noteCall(crm.workspaceId, ana().id, "Tom"); const at = JSON.parse(sessionStorage.getItem("kanbo-crm-rang")!).at as number; await away(5 * 60);
+    await crm.backend.logActivity({ kind: "call", at: new Date(at).toISOString(), title: "Call with Tom Okoro", body: "", outcome: "Connected", recordIds: [ana().id] });
+    const asks = within(await dialog(/^How did the call/)); connected(asks); fireEvent.click(asks.getByRole("button", { name: "Save" })); await screen.findByText("Call logged");
+    expect(await rang()).toHaveLength(1); expect(await logged()).toHaveLength(1);
+  });
+  it("when nobody can say whether it's in, nothing is logged", async () => {
+    show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(60); const asks = within(await dialog(/^How did the call/)); connected(asks);
+    const log = vi.spyOn(crm.backend, "logActivity"); crm.backend.failNext("interactions", new CrmError("OFFLINE", "You're offline.")); fireEvent.click(asks.getByRole("button", { name: "Save" }));
+    expect(await asks.findByRole("alert")).toHaveTextContent("You're offline."); expect(log).not.toHaveBeenCalled();
+  });
+  it("they looked at Kanbo during the call: the length goes along, until they've said it themselves", async () => {
+    show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(20); const asks = within(await dialog(/^How did the call/)), length = () => asks.getByLabelText("Length in minutes");
+    expect(length()).toHaveValue("1"); await away(25 * 60); expect(length()).toHaveValue("25"); expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    fireEvent.change(length(), { target: { value: "20" } }); await away(10 * 60); expect(length()).toHaveValue("20"); expect(callToAsk(crm.workspaceId)?.minutes).toBe(35);
+  });
   it("one small question, and the call is in the CRM", async () => {
     show(); noteCall(crm.workspaceId, ana().id, "Tom"); const at = JSON.parse(sessionStorage.getItem("kanbo-crm-rang")!).at as number; await away(6 * 60);
     const asks = within(await dialog("How did the call with Tom go?"));
@@ -139,7 +232,7 @@ describe("back from a call", () => {
   it("without a connection it says so and stays, and the next press doesn't log it twice", async () => {
     show(); noteCall(crm.workspaceId, ana().id, "Tom"); await away(60); const asks = within(await dialog(/^How did the call/));
     crm.backend.failNext("saveCall", new CrmError("OFFLINE", "You're offline."));
-    const log = vi.spyOn(crm.backend, "logActivity"); fireEvent.click(asks.getByRole("button", { name: "Save" }));
+    const log = vi.spyOn(crm.backend, "logActivity"); connected(asks); fireEvent.click(asks.getByRole("button", { name: "Save" }));
     expect(await asks.findByRole("alert")).toHaveTextContent("You're offline."); expect(sessionStorage.getItem("kanbo-crm-rang")).not.toBeNull();
     fireEvent.click(asks.getByRole("button", { name: "Save" })); await screen.findByText("Call logged"); expect(log).toHaveBeenCalledTimes(1);
   });

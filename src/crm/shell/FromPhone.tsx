@@ -1,6 +1,6 @@
 /* What the phone app brings to the CRM: "Scan a card" from Kanbo's icon (lib/cards.ts), and the return from ringing somebody (lib/rang.ts). */
 import { useEffect, useRef } from "react";
-import { onScanAsked } from "../../lib/cards";
+import { cardWaits, onScanAsked } from "../../lib/cards";
 import { callToAsk, forgetCall, onRang } from "../../lib/rang";
 import { useCrm } from "../data/store";
 import { useOverlays } from "./overlays";
@@ -8,7 +8,13 @@ import { useOverlays } from "./overlays";
 export function FromPhone() {
   const crm = useCrm(), overlays = useOverlays(), latest = useRef({ crm, overlays }); latest.current = { crm, overlays };
   const asking = useRef(0);
-  useEffect(() => onScanAsked(() => latest.current.overlays.scanCard()), []);
+  useEffect(() => {
+    let scans = 0;
+    const stop = onScanAsked(() => { scans++; latest.current.overlays.scanCard(); });
+    // (one that was scanned while the phone had shut Kanbo; they may be after another one already)
+    if (!scans) void cardWaits().then((there) => { if (there && !scans) latest.current.overlays.scanCard(true); });
+    return stop;
+  }, []);
   const ws = crm.workspaceId;
   useEffect(() => {
     const look = () => {

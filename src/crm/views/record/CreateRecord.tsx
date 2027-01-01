@@ -9,7 +9,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Attribute, CrmRecord, Id, NameValue, RecordForm, Value, Values } from "../../../../supabase/functions/_shared/crm/types";
 import { domainOf, workDomain } from "../../../../supabase/functions/_shared/crm/sync";
 import { isEmpty, personName } from "../../../../supabase/functions/_shared/crm/values";
-import { Button, EmptyState, Icon, IconButton, Sheet, Toggle } from "../../../components/primitives";
+import { Button, EmptyState, Icon, Sheet, Toggle } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { CrmError, newUuid } from "../../data/backend";
 import { useCrm } from "../../data/store";
@@ -19,6 +19,7 @@ import { isSend, MOD_ENTER } from "./bits";
 import { clip, isoDay, plural } from "./dates";
 import { duplicateQueries, likelyDuplicates, typedName, type Likely } from "./duplicates";
 import { FormField } from "./FormField";
+import { OnCard } from "./OnCard";
 import { planOf } from "../settings/formModel";
 import { isNameAttr } from "./pageConfig";
 
@@ -274,7 +275,7 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
         {listId && own.first.length + (all ? own.rest.length : 0) > 0 && (
           <fieldset className="kcr-ownlist"><legend className="kcr-h">In {list?.name ?? "the list"}</legend>{[...own.first, ...(all ? own.rest : [])].map((a) => field(a, 1))}</fieldset>
         )}
-        {card && card.length > 0 && !stuck && <OnCard lines={card} />}
+        {card && card.length > 0 && !stuck && <OnCard lines={card} phones={attrs.find((a) => a.slug === "phone_numbers" && a.type === "phone")} emails={mailAttr} values={values} onSet={set} />}
         {later.length > 0 && !all && !stuck && <button type="button" className="kcr-textbtn" onClick={showAll}>Show {plural(later.length, "more detail")}</button>}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
@@ -282,14 +283,3 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
   );
 }
 export default CreateRecord;
-
-/** What the card says and nobody could place: theirs to copy into where it belongs. */
-function OnCard({ lines }: { lines: string[] }) {
-  const toast = useToast();
-  const copy = (line: string) => navigator.clipboard.writeText(line).then(() => toast.success("Copied"), () => toast.error("That couldn't be copied."));
-  return (
-    <section className="kcr-oncard" aria-labelledby="kcr-oncard"><h3 className="kcr-h" id="kcr-oncard">Also on the card</h3>
-      <ul>{lines.map((l) => <li key={l}><span>{l}</span><IconButton icon="copy" size="sm" label={`Copy ${l}`} onClick={() => void copy(l)} /></li>)}</ul>
-    </section>
-  );
-}

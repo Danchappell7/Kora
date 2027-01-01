@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { __resetNativeForTests, APP_FRONT, appleSheet, arrive, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, shareLink, signInWindow, SITE, siteOrigin, startNative, setVibrates } from "./native";
+import { __resetNativeForTests, APP_FRONT, appleSheet, arrive, forgetOnPhone, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, shareLink, signInWindow, SITE, siteOrigin, startNative, setVibrates } from "./native";
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
 const g = globalThis as { Capacitor?: unknown };
@@ -199,7 +199,8 @@ describe("in the app", () => {
       inApp("ios", ([, m]) => (m === "getUri" ? { uri: "file:///cache/out/x" } : {}));
       const bytes = new Uint8Array(3 * 256 * 1024 + 5).map((_, i) => i % 251);
       await saveFile("People: 2026/12?.csv", new Blob([bytes]));
-      const [first, second, uri, share] = files();
+      const [empty, first, second, uri, share] = files();
+      expect(empty).toEqual(["Filesystem", "rmdir", { path: "out", directory: "CACHE", recursive: true }]);
       expect(first.slice(0, 2)).toEqual(["Filesystem", "writeFile"]); expect(second.slice(0, 2)).toEqual(["Filesystem", "appendFile"]);
       expect(first[2]).toMatchObject({ path: "out/People 2026 12 .csv", directory: "CACHE", recursive: true });
       const back = [first, second].map((c) => atob(String(c[2].data))).join("");
@@ -209,7 +210,26 @@ describe("in the app", () => {
     it("an empty file is one too, and closing the sheet isn't an error", async () => {
       inApp("ios", ([, m]) => { if (m === "share") throw new Error("Share canceled"); return m === "getUri" ? { uri: "u" } : {}; });
       await expect(saveFile("", new Blob([]))).resolves.toBeUndefined();
-      expect(files().map((c) => c[1])).toEqual(["writeFile", "getUri", "share"]); expect(files()[0][2].path).toBe("out/Kanbo");
+      expect(files().map((c) => c[1])).toEqual(["rmdir", "writeFile", "getUri", "share"]); expect(files()[1][2].path).toBe("out/Kanbo");
+    });
+    it("what was shared before is gone from the phone when the next one comes, or they sign out; never from under one that's on its way", async () => {
+      const there = new Set<string>(); let close = () => {};
+      inApp("ios", ([, m, o]) => {
+        if (m === "rmdir") { if (!there.size) throw new Error("Folder does not exist."); there.clear(); }
+        if (m === "writeFile") there.add(String(o.path));
+        return m === "share" ? new Promise<object>((done) => { close = () => done({}); }) : m === "getUri" ? { uri: "u" } : {};
+      });
+      const one = saveFile("Ana.vcf", new Blob(["a"])); await vi.waitFor(() => expect(files().pop()![1]).toBe("share")); const first = close;
+      const two = saveFile("Tom.vcf", new Blob(["b"])); await vi.waitFor(() => expect(files().filter((c) => c[1] === "share")).toHaveLength(2)); expect([...there]).toEqual(["out/Ana.vcf", "out/Tom.vcf"]);
+      first(); close(); await Promise.all([one, two]);
+      const three = saveFile("Ivy.vcf", new Blob(["c"])); await vi.waitFor(() => expect(files().filter((c) => c[1] === "share")).toHaveLength(3)); expect([...there]).toEqual(["out/Ivy.vcf"]);
+      await forgetOnPhone(); expect([...there]).toEqual([]); expect(calls.some((c) => c[0] === "KanboCards" && c[1] === "forget")).toBe(true);
+      close(); await three;
+      delete g.Capacitor; const n = calls.length; await forgetOnPhone(); expect(calls).toHaveLength(n);
+    });
+    it("a phone that doesn't answer keeps nobody signed in", async () => {
+      vi.useFakeTimers(); inApp("ios", () => new Promise<object>(() => {}));
+      const out = vi.fn(); void forgetOnPhone().then(out); await vi.advanceTimersByTimeAsync(1600); expect(out).toHaveBeenCalled(); vi.useRealTimers();
     });
     it("a link goes to the phone's sheet too: closing it is an answer, a phone that can't is told apart", async () => {
       inApp("android");
@@ -227,13 +247,13 @@ describe("in the app", () => {
       const url = URL.createObjectURL(new Blob(["a,b"])), a = document.createElement("a");
       a.href = url; a.download = "Tasks.csv"; document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
       await settle();
-      expect(files()[0][2]).toMatchObject({ path: "out/Tasks.csv", data: btoa("a,b") }); expect(files().pop()![1]).toBe("share");
+      expect(files()[1][2]).toMatchObject({ path: "out/Tasks.csv", data: btoa("a,b") }); expect(files().pop()![1]).toBe("share");
     });
     it("one from our files is fetched, and opens outside if it can't be", async () => {
       inApp("ios", ([, m]) => (m === "getUri" ? { uri: "u" } : {})); startNative();
       vi.stubGlobal("fetch", vi.fn(async (u: string) => ({ ok: !u.includes("gone"), status: 404, blob: async () => new Blob(["pdf"]) })));
       click('<a href="https://files.example/a/Offer%20letter.pdf?token=1" download>x</a>'); await settle();
-      expect(files()[0][2].path).toBe("out/Offer letter.pdf");
+      expect(files()[1][2].path).toBe("out/Offer letter.pdf");
       click('<a href="https://files.example/gone.pdf" download="x.pdf">x</a>'); await settle();
       expect(opened).toEqual(["https://files.example/gone.pdf"]);
     });

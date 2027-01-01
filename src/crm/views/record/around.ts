@@ -22,6 +22,17 @@ export function sayError(e: unknown): string {
   return "That didn't save. Try again.";
 }
 
+/** Is it in already? A save whose answer never came, or that the phone cut off, may well have got there, and the server can't tell a second one from it.
+ *  It's theirs, on this record, with exactly this start. Throws when nobody can say: then nothing is logged either. */
+export async function loggedAlready(crm: { backend: CrmBackend; me: { id: Id } }, recordId: Id, kind: Interaction["kind"], at: string, like: (i: Interaction) => boolean = () => true): Promise<Interaction | null> {
+  const then = Date.parse(at);
+  return (await crm.backend.interactions({ recordIds: [recordId], kinds: [kind], before: new Date(then + 1).toISOString(), limit: some() })).find((i) => i.userId === crm.me.id && i.kind === kind && Date.parse(i.at) === then && like(i)) ?? null;
+}
+/** …and the call's own page (CrmCall) to it. */
+export const pageOfCall = async (crm: { backend: CrmBackend }, recordId: Id, interactionId: Id): Promise<Id | undefined> => (await crm.backend.calls({ recordId, limit: some() })).find((c) => c.interactionId === interactionId)?.id;
+/** (A number nobody asked with before. The app answers a question it knows with what it has kept when the signal is poor (data/copy.ts), which would be from before the save.) */
+const some = (): number => 100 + Math.floor(Math.random() * 400);
+
 /* A dialog that made something tells the screens behind it, whether or not the server's own ping reaches this tab. */
 type Poke = { what: What; recordIds: Id[] };
 const pokes = new Set<(p: Poke) => void>();
