@@ -233,6 +233,24 @@ final class Touch: XCTestCase {
         sleep(12); photo("in-20-ticked-much-later"); app.activate(); sleep(3); XCUIDevice.shared.press(.home); sleep(4); photo("in-20-ticked-back"); say("\u{2026}away and back  ->  \(labels(home, 260))")
         if part("Add a task").exists { part("Add a task").tap(); sleep(6); photo("in-20-add"); say("its +  ->  \(app.state == .runningForeground ? "Kanbo opened" : "KANBO DIDN'T OPEN")") }
     }
+    /// Kanbo in the phone's own share sheet. The sheet comes up empty and fills in its own time (half a minute on a busy machine): waited for. Its row is
+    /// moved along by where it stands on the screen: a swipe on an app that isn't drawn ends the whole run.
+    func kanbo(in app: XCUIApplication) -> XCUIElement? {
+        let ours = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Kanbo'")).firstMatch
+        let others = app.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "News", "AirDrop"]))
+        func shown(_ it: XCUIElement) -> Bool { it.exists && it.isHittable }
+        func one() -> XCUIElement? { others.allElementsBoundByIndex.first { shown($0) } }
+        sleep(3)
+        for _ in 1...20 where !shown(ours) && one() == nil { sleep(2) }
+        var row: CGFloat?
+        for _ in 1...5 where !shown(ours) {
+            if let it = one() { row = it.frame.midY }
+            guard let y = row else { break }
+            let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.8, dy: y))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -app.frame.width * 0.6, dy: 0))); sleep(2)
+        }
+        return shown(ours) ? ours : nil
+    }
     /// A page is shared from the phone's browser, and becomes a task there (Share.swift).
     func share() {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
@@ -246,10 +264,8 @@ final class Touch: XCTestCase {
         func button() -> XCUIElement? { [safari.buttons["ShareButton"].firstMatch, safari.buttons["Share"].firstMatch, part("Share", all: true)].first { $0.exists && $0.isHittable } }
         if button() == nil { for more in ["MoreMenuButton", "More", "Page Menu"] { let it = safari.buttons[more].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(2); break } } }
         guard let go = button() else { say("SAFARI HAS NO SHARE BUTTON  ->  \(seen())"); app.activate(); sleep(3); return }
-        go.tap(); sleep(4); photo("in-21-sheet")
-        let ours = part("Kanbo", all: true)
-        for _ in 1...4 where !(ours.exists && ours.isHittable) { let row = safari.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "News", "AirDrop"])).firstMatch; if row.exists { row.swipeLeft() } else { safari.swipeLeft() }; sleep(1) }
-        guard ours.exists else { say("SHARING DOESN'T OFFER KANBO  ->  \(seen())"); app.activate(); sleep(3); return }
+        go.tap(); let found = kanbo(in: safari); photo("in-21-sheet")
+        guard let ours = found else { say("SHARING DOESN'T OFFER KANBO  ->  \(seen())"); app.activate(); sleep(3); return }
         ours.tap(); sleep(5); photo("in-22-window"); say("shared from Safari  ->  \(seen())")
         let add = safari.buttons["Add"].firstMatch
         if add.waitForExistence(timeout: 12) { sleep(1); photo("in-22-filled"); add.tap(); sleep(1); photo("in-22-added"); sleep(5) } else { say("ITS WINDOW HAS NO “Add”") }
@@ -318,10 +334,8 @@ final class Touch: XCTestCase {
         one.tap(); sleep(3)
         let go = photos.buttons["Share"].firstMatch
         guard go.waitForExistence(timeout: 8) else { say("PHOTOS HAS NO SHARE BUTTON  ->  \(labels(photos))"); photo("\(name)-one"); app.activate(); sleep(3); return }
-        go.tap(); sleep(5); photo("\(name)-sheet")
-        let ours = photos.descendants(matching: .any).matching(NSPredicate(format: "label == 'Kanbo'")).firstMatch
-        for _ in 1...4 where !(ours.exists && ours.isHittable) { let row = photos.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "News", "AirDrop"])).firstMatch; if row.exists { row.swipeLeft() } else { photos.swipeLeft() }; sleep(1) }
-        guard ours.exists else { say("SHARING A PICTURE DOESN'T OFFER KANBO  ->  \(labels(photos))"); app.activate(); sleep(3); return }
+        go.tap(); let found = kanbo(in: photos); photo("\(name)-sheet")
+        guard let ours = found else { say("SHARING A PICTURE DOESN'T OFFER KANBO  ->  \(labels(photos))"); app.activate(); sleep(3); return }
         ours.tap(); sleep(6); say("a picture shared from Photos  ->  \(labels(photos))")
         if photos.keyboards.firstMatch.waitForExistence(timeout: 8) { photos.typeText(title) } else { say("NO KEYBOARD IN ITS WINDOW") }
         sleep(1); photo("\(name)-filled")
@@ -469,10 +483,8 @@ final class Touch: XCTestCase {
             func button() -> XCUIElement? { [safari.buttons["ShareButton"].firstMatch, safari.buttons["Share"].firstMatch, part("Share")].first { $0.exists && $0.isHittable } }
             if button() == nil { for more in ["MoreMenuButton", "More", "Page Menu"] { let it = safari.buttons[more].firstMatch; if it.exists, it.isHittable { it.tap(); sleep(2); break } } }
             guard let go = button() else { say("SAFARI HAS NO SHARE BUTTON  ->  \(labels(safari))"); return false }
-            go.tap(); sleep(4)
-            let ours = part("Kanbo")
-            for _ in 1...4 where !(ours.exists && ours.isHittable) { let row = safari.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "News", "AirDrop"])).firstMatch; if row.exists { row.swipeLeft() } else { safari.swipeLeft() }; sleep(1) }
-            guard ours.exists else { say("SHARING DOESN'T OFFER KANBO  ->  \(labels(safari))"); return false }
+            go.tap()
+            guard let ours = kanbo(in: safari) else { say("SHARING DOESN'T OFFER KANBO  ->  \(labels(safari))"); return false }
             ours.tap(); return safari.buttons["Add"].firstMatch.waitForExistence(timeout: 15)
         }
         func choose(_ what: String, _ wanted: String, _ name: String) {
