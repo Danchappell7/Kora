@@ -143,13 +143,16 @@ final class Touch: XCTestCase {
         tap("Companies", wait: 3); tap("Open menu"); tap("=People", wait: 3); say("Ivy Chen is \(says("Ivy Chen") ? "in the list" : "NOT IN THE LIST")"); photo("in-26-people")
         tap("Ivy Chen", wait: 3); photo("in-27-person")
         // (a simulator can't ring anybody: the phone only notes that it was asked to. Kanbo is left, as it is for a call)
-        tap("Call +44", wait: 1); XCUIDevice.shared.press(.home); sleep(12); app.activate()
-        let asks = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'How did the call with Ivy go?'")).firstMatch
-        say(asks.waitForExistence(timeout: 15) ? "back after 12 s: it asks how the call went" : "IT DOESN'T ASK HOW THE CALL WENT  ->  \(see())"); sleep(1); photo("in-27-asks")
-        // (nothing is chosen for them: Save waits until they say how it went)
-        let waits = !thing("=Save").isEnabled
-        tap("=Left a voicemail", wait: 1); say("Save waited for how it went, and no longer: \(waits && thing("=Save").isEnabled ? "yes" : "NO")"); tap("What was it about?", wait: 1); if app.keyboards.count > 0 { type("Spring prices") } else { say("NO KEYBOARD") }
-        photo("in-27-typed"); tap("=Save", wait: 3); say("the call is \(says("Spring prices") ? "on their page" : "NOT ON THEIR PAGE")"); photo("in-27-logged")
+        // (away for less than ten seconds wasn't a call, and a busy test phone takes a few of them to leave)
+        tap("Call +44", wait: 1); XCUIDevice.shared.press(.home); sleep(18); app.activate()
+        let asks = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'How did the call with Ivy go?'")).firstMatch, asked = asks.waitForExistence(timeout: 15)
+        say(asked ? "back after 18 s: it asks how the call went" : "IT DOESN'T ASK HOW THE CALL WENT  ->  \(see())"); sleep(1); photo("in-27-asks")
+        if asked {
+            // (nothing is chosen for them: Save waits until they say how it went)
+            let waits = !thing("=Save").isEnabled
+            tap("=Left a voicemail", wait: 1); say("Save waited for how it went, and no longer: \(waits && thing("=Save").isEnabled ? "yes" : "NO")"); tap("What was it about?", wait: 1); if app.keyboards.count > 0 { type("Spring prices") } else { say("NO KEYBOARD") }
+            photo("in-27-typed"); tap("=Save", wait: 3); say("the call is \(says("Spring prices") ? "on their page" : "NOT ON THEIR PAGE")"); photo("in-27-logged")
+        }
         tap("=More"); tap("=Add to phone contacts", wait: 5); photo("in-28-contact")
         // the phone's own window for what's shared: that it's there, with a contact in it, is as far as this goes (the rest is the phone's)
         let close = app.buttons.matching(NSPredicate(format: "label == 'Close' OR identifier == 'header.closeButton'")).firstMatch, sheet = app.otherElements["ActivityListView"].firstMatch
@@ -768,17 +771,21 @@ final class Touch: XCTestCase {
         let pages = [app, XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")].map { $0.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Ada Park'")).firstMatch }
         // (somebody who has answered the first questions long ago, as in the store's week, isn't asked them: then the way in has gone, and that's all)
         let welcome = thing("Skip for now"), door = thing("Continue with Google")
-        // an iPad that has only just started can let the first press go by, and then no window comes (round 38): it's pressed again
+        // an iPad that has only just started can let the first press go by, and then no window comes (round 38): it's pressed again. And a busy one takes its
+        // time to ask and to open the window, which hides the page behind it: nobody is in because the way in can't be seen (round 46)
+        let go = home.buttons["Continue"], window = { pages.contains { $0.exists } }, inside = { welcome.exists || (!window() && !go.exists && !door.exists) }
         for turn in 1...3 {
             press("Continue with Google", wait: 1)
-            let go = home.buttons["Continue"]; if go.waitForExistence(timeout: 15) { go.tap() } else { say("the iPad didn't ask") }
-            for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
+            var asked = false
+            for _ in 1...20 { if go.exists { go.tap(); asked = true; break }; if window() { break }; sleep(2) }
+            if !asked { say("the iPad didn't ask") }
+            for _ in 1...20 { if window() || welcome.exists { break }; sleep(2) }
             sleep(1)
-            for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) || !door.exists { break } }
-            if welcome.exists || !door.exists { break }
+            for _ in 1...5 { if go.exists { go.tap(); sleep(3) }; if inside() { break }; app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) { break } }
+            if inside() { break }
             say("no way in after press \(turn)  ->  \(see())"); shot("ipad-0-no-way-in-\(turn)")
         }
-        XCTAssertTrue(welcome.exists || !door.exists, "nobody is signed in")
+        XCTAssertTrue(inside(), "nobody is signed in")
         // (what she's asked first can take a while to come, and hides the page behind it: nothing more is asked once the page is there and two looks found no question)
         var quiet = 0
         for _ in 1...20 {
