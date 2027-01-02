@@ -1,0 +1,178 @@
+-- iOS 27.2 --
+    iPhone 18 Pro (F852F897-E237-4900-A00E-504F5C61EED1) (Shutdown) 
+uk.co.kanbo.app: 7754
+Recording completed. Writing to disk.
+
+Wrote video to: /Users/runner/work/Kora/Kora/out/pictures/iphone-film.mp4
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app/PlugIns/Widgets.appex: replacing existing signature
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app/PlugIns/Share.appex: replacing existing signature
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app: replacing existing signature
+<CGColor 0x7534c28230> [<CGColorSpace 0x1057a6750> (kCGColorSpaceDeviceRGB)] headroom = 1.000000 ( 1 1 1 1 )
+   0.0 s  ready on 9977
+  89.0 s  the sign-in window is open: google, secret s256, back to uk.co.kanbo.app://open
+  94.6 s  pressed; on to uk.co.kanbo.app://open
+  95.9 s  the code came back once, with the right secret
+  97.1 s  this phone: ios, iPhone, no address
+  98.2 s  Ada's profile asked for, signed in
+  98.4 s  where a task can go, asked with no workspace first: Shop refit
+  99.2 s  Ada's profile asked for, signed in
+ 122.8 s  this phone: ios, iPhone, no address
+ 122.8 s  where a task can go, asked with no workspace first: Shop refit
+ 123.1 s  Ada's profile asked for, signed in
+ 123.8 s  Ada's profile asked for, signed in
+ 176.5 s  kept: "Order the new sign"
+ 188.7 s  Ada's profile asked for, signed in
+ 189.8 s  Ada's profile asked for, signed in
+ 256.8 s  Ada's profile asked for, signed in
+ 268.7 s  the CRM kept a change to Ivy Chen
+ 310.2 s  Ada's profile asked for, signed in
+ 326.1 s  where a task can go, asked with no workspace first: Shop refit
+ 350.6 s  logged: call, "Spring prices", Left a voicemail, 1 min, with Ivy Chen
+ 369.7 s  Ada's profile asked for, signed in
+ 429.4 s  Ada's profile asked for, signed in
+ 434.3 s  nobody answers from here on (sign-ins renewed so far: 117)
+ 556.0 s  it answers again
+ 565.9 s  this phone: ios, iPhone, no address
+ 566.2 s  where a task can go, asked with no workspace first: Shop refit
+ 566.3 s  Ada's profile asked for, signed in
+ 566.6 s  Ada's profile asked for, signed in
+ 567.7 s  kept: "Call the printer"
+ 567.8 s  kept a comment: "The first one is in"
+ 610.5 s  reported: comment, rude
+ 673.0 s  this phone: ios, iPhone, with an address
+ 673.1 s  where a task can go, asked with no workspace first: Shop refit
+ 683.3 s  a notice came in: Order the new sign
+ 696.6 s  the phone asks: POST /task/…/done
+ 700.6 s  a notice came in: Leo Grant mentioned you
+ 717.7 s  the phone asks: POST /task/…/reply {"body":"The large one"}
+ 723.7 s  a notice came in: Leo Grant assigned you a task
+ 811.0 s  the phone asks: POST /task {"timezone":"GMT","text":"Call the printer tomorrow at 10","at":"2027-01-02T01:57:41Z"}
+ 817.3 s  where a task can go, asked with no workspace first: Shop refit
+ 876.4 s  the phone asks: POST /task {"at":"2027-01-02T01:58:46Z","title":"Shop signs, prices","note":"http://localhost:9977/prices","timezone":"GMT"}
+ 884.2 s  where a task can go, asked with no workspace first: Shop refit
+ 930.3 s  the phone asks: GET /today
+ 947.5 s  the phone asks: POST /task/…/done
+ 967.4 s  where a task can go, asked with no workspace first: Shop refit
+ 967.7 s  Ada's profile asked for, signed in
+ 968.0 s  Ada's profile asked for, signed in
+1013.6 s  the phone asks: GET /today
+1052.1 s  where a task can go, asked with no workspace first: Shop refit
+1066.3 s  the phone asks: GET /today
+1113.6 s  the phone asks: POST /task {"text":"Read this one","note":"","timezone":"GMT","at":"2027-01-02T02:02:43Z"}
+1119.4 s  where a task can go, asked with no workspace first: Shop refit
+1121.8 s  a file came: Picture_1.png, image/png, 3534 KB, 1206 x 9000, no place or camera in it
+1121.9 s  on "Read this one": Picture 1.png
+1126.6 s  Ada's profile asked for, signed in
+1127.1 s  Ada's profile asked for, signed in
+1163.8 s  this phone is taken off
+1163.8 s  signed out
+1214.8 s  the sign-in window is open: google, secret s256, back to uk.co.kanbo.app://open
+1218.7 s  pressed; on to uk.co.kanbo.app://open
+1219.3 s  the code came back once, with the right secret
+1219.9 s  this phone: ios, iPhone, no address
+1219.9 s  an invitation is looked at: open
+1220.1 s  where a task can go, asked with no workspace first: Shop refit
+1221.8 s  the phone asks: GET /today
+1224.8 s  Ada has joined Rillbrook
+1225.4 s  Ada's profile asked for, signed in
+1225.9 s  Ada's profile asked for, signed in
+1248.1 s  kept: "Ring Leo"
+1272.3 s  this phone: ios, iPhone, with an address
+1272.7 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000ab first: Front of shop, Window display, Shop refit
+1272.8 s  her record says what this phone offered: notices
+1280.0 s  the phone asks: GET /today
+1284.6 s  a notice came in: Leo Grant commented
+1293.0 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1311.5 s  a task from Leo: "Ring the electrician"
+1315.5 s  Ada's profile asked for, signed in
+1315.9 s  Ada's profile asked for, signed in
+1329.3 s  the phone asks: GET /today
+1393.5 s  the phone asks: POST /task {"timezone":"GMT","projectId":"0a0a0a0a-0000-4000-8000-0000000000b1","at":"2027-01-02T02:07:23Z","date":"2027-01-03","title":"Shop lamps","note":"The brass one, 42 cm\n\nhttp://localhost:9977/lamps"}
+1397.9 s  nobody answers from here on (sign-ins renewed so far: 309)
+1450.4 s  it answers again
+1456.5 s  the phone asks: POST /task {"at":"2027-01-02T02:08:04Z","text":"Ask about the lamps","projectId":"0a0a0a0a-0000-4000-8000-0000000000b1","note":"The brass one, 42 cm\n\nhttp://localhost:9977/lamps","timezone":"GMT"}
+1456.8 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1457.4 s  Ada's profile asked for, signed in
+1475.8 s  this phone: ios, iPhone, with an address
+1476.3 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1477.3 s  Ada's profile asked for, signed in
+1477.6 s  nobody answers from here on (sign-ins renewed so far: 320)
+1525.7 s  it answers again
+1529.5 s  the phone asks: POST /task {"at":"2027-01-02T02:09:22Z","text":"Ask about everything","timezone":"GMT","note":"The brass one, 42 cm\n\nhttp://localhost:9977/lamps"}
+1529.5 s    refused
+1531.6 s  Ada's profile asked for, signed in
+1559.8 s  this phone: ios, iPhone, with an address
+1560.1 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1560.4 s  Ada's profile asked for, signed in
+1562.1 s  Ada's profile asked for, signed in
+1563.2 s  the phone asks: GET /today
+1581.6 s  Ada's profile asked for, signed in
+1582.4 s  Ada's profile asked for, signed in
+1591.8 s  this phone is taken off
+1591.9 s  signed out
+1609.1 s  the sign-in window is open: google, secret s256, back to uk.co.kanbo.app://open
+1614.6 s  pressed; on to uk.co.kanbo.app://open
+1615.3 s  the code came back once, with the right secret
+1616.0 s  this phone: ios, iPhone, no address
+1616.2 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1621.8 s  Ada agreed to the terms, 2026-12-31
+1622.4 s  Ada's profile asked for, signed in
+1622.9 s  Ada's profile asked for, signed in
+1629.4 s  the phone asks: GET /today
+1638.8 s  this phone: ios, iPhone, no address
+1639.0 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1639.7 s  the phone asks: GET /today
+1640.6 s  Ada's profile asked for, signed in
+1641.4 s  Ada's profile asked for, signed in
+1647.3 s  Ada agreed to the ai, 2026-12-31
+1665.7 s  asked for the lowest version: 99
+1665.9 s  this phone: ios, iPhone, no address
+1666.6 s  Ada's profile asked for, signed in
+1667.5 s  Ada's profile asked for, signed in
+1682.3 s  this phone: ios, iPhone, no address
+1682.7 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1683.1 s  Ada's profile asked for, signed in
+1684.4 s  the phone asks: GET /today
+1686.5 s  Ada's profile asked for, signed in
+1703.6 s  kept: "Paint the door"
+1768.0 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1768.0 s  this phone: ios, iPhone, no address, no names
+1768.1 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1773.4 s  the phone asks: GET /today
+1774.6 s  the phone asks: GET /today
+2033.5 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+2035.7 s  the phone asks: GET /today
+2036.7 s  Ada's profile asked for, signed in
+2058.5 s  20000 tasks are there
+2058.5 s  this phone: ios, iPhone, no address, no names
+2059.1 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Stock take, Window display
+2059.6 s  Ada's profile asked for, signed in
+2060.2 s  the phone asks: GET /today
+2065.3 s  the phone asks: GET /today
+2067.3 s  the phone asks: GET /today
+2080.3 s  this phone: ios, iPhone, no address, no names
+2080.5 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Stock take, Window display
+2081.0 s  the phone asks: GET /today
+2081.9 s  Ada's profile asked for, signed in
+2086.8 s  Ada's profile asked for, signed in
+2090.8 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Stock take, Window display
+2289.2 s  the phone asks: GET /today
+2307.7 s  this phone: ios, iPhone, no address, no names
+2308.3 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Stock take, Window display
+2308.4 s  Ada's profile asked for, signed in
+2309.5 s  the phone asks: GET /today
+2311.9 s  Ada's profile asked for, signed in
+2363.3 s  nobody answers from here on (sign-ins renewed so far: 641)
+2443.5 s  it answers again
+2445.4 s  Ada's profile asked for, signed in
+2449.5 s  Ada's profile asked for, signed in
+app/ci/pictures-ios.sh: line 60: 55071 Terminated: 15          IPHONE=$u LASTS=60 node "$(dirname "$0")/pretend.mjs" 9977 "$out/iphone-signin-service.txt" "$(cd "$out" && pwd)/away"
+Test Case '-[Touch.Touch testSignIn]' passed (2398.153 seconds).
+Test Suite 'Touch' passed at 2027-01-02 02:24:58.709.
+Test Suite 'Touch.xctest' passed at 2027-01-02 02:24:58.721.
+Test Suite 'Selected tests' passed at 2027-01-02 02:24:58.722.
+Test Case '-[Touch.Touch testKanbo]' passed (942.465 seconds).
+Test Suite 'Touch' passed at 2027-01-02 01:43:58.087.
+Test Suite 'Touch.xctest' passed at 2027-01-02 01:43:58.087.
+Test Suite 'Selected tests' passed at 2027-01-02 01:43:58.087.
+** TEST SUCCEEDED **

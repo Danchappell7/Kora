@@ -1,0 +1,49 @@
+Timestamp               Ty Process[PID:TID]
+2027-01-02 01:20:15.304 Df App[7754:7449] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:28:22.403 Df App[17845:e16b] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:32:26.830 Df App[26092:133e6] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:36:13.185 Df App[35359:19088] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:43:54.398 Df App[35359:19088] [uk.co.kanbo.app:marks] Kanbo: a card was read: 8 lines
+2027-01-02 01:45:06.637 Df App[56368:259c4] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:46:02.415 Df App[57645:267a4] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:48:32.827 Df App[57645:267a4] [uk.co.kanbo.app:marks] Kanbo: a card was read: 8 lines
+2027-01-02 01:51:37.043 Df App[70553:2e0a1] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:53:03.075 Df App[73157:2f952] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:55:46.745 Df App[73157:2f952] [uk.co.kanbo.app:marks] Kanbo: a notice was pressed
+2027-01-02 01:55:46.847 Df App[73157:2f952] [uk.co.kanbo.app:marks] Kanbo: asking for a notice
+2027-01-02 01:55:47.014 Df App[73157:2f952] [uk.co.kanbo.app:marks] Kanbo: answered: 200
+2027-01-02 01:56:07.647 Df App[73157:2f952] [uk.co.kanbo.app:marks] Kanbo: a notice was pressed
+2027-01-02 01:56:07.656 Df App[73157:2f952] [uk.co.kanbo.app:marks] Kanbo: asking for a notice
+2027-01-02 01:56:08.839 Df App[73157:2f952] [uk.co.kanbo.app:marks] Kanbo: answered: 201
+2027-01-02 01:56:17.773 Df App[73157:2f952] [uk.co.kanbo.app:marks] Kanbo: a notice was pressed
+2027-01-02 01:57:12.064 Df App[73157:34d50] [uk.co.kanbo.app:marks] Kanbo: the shortcut was asked for
+2027-01-02 01:57:21.038 Df App[73157:35624] [uk.co.kanbo.app:marks] Kanbo: the shortcut was asked for
+2027-01-02 01:57:41.163 Df App[73157:3596a] [uk.co.kanbo.app:marks] Kanbo: the shortcut has its words
+2027-01-02 01:58:39.745 Df Share[86203:37488] [uk.co.kanbo.app:marks] Kanbo: the window for sharing opens
+2027-01-02 01:58:41.504 Df Share[86203:37488] [uk.co.kanbo.app:marks] Kanbo: the window has what was shared
+2027-01-02 01:59:57.238 Df Widgets[88541:38b5a] [uk.co.kanbo.app:marks] Kanbo: a tick is shown
+2027-01-02 01:59:58.434 Df Widgets[88541:39077] [uk.co.kanbo.app:marks] Kanbo: a tick was answered
+2027-01-02 02:02:33.756 Df Share[94303:3c43c] [uk.co.kanbo.app:marks] Kanbo: the window for sharing opens
+2027-01-02 02:02:36.096 Df Share[94303:3c43c] [uk.co.kanbo.app:marks] Kanbo: the window has what was shared
+2027-01-02 02:03:44.215 Df App[96773:3db96] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:05:38.793 Df App[96773:3db96] [uk.co.kanbo.app:marks] Kanbo: a notice was pressed
+2027-01-02 02:06:56.308 Df Share[5167:424ca] [uk.co.kanbo.app:marks] Kanbo: the window for sharing opens
+2027-01-02 02:06:59.287 Df Share[5167:424ca] [uk.co.kanbo.app:marks] Kanbo: the window has what was shared
+2027-01-02 02:07:50.061 Df Share[5167:424ca] [uk.co.kanbo.app:marks] Kanbo: the window for sharing opens
+2027-01-02 02:07:50.414 Df Share[5167:424ca] [uk.co.kanbo.app:marks] Kanbo: the window has what was shared
+2027-01-02 02:08:25.498 Df App[96773:3db96] [uk.co.kanbo.app:marks] Kanbo: asking for a notice
+2027-01-02 02:08:26.963 Df App[96773:3db96] [uk.co.kanbo.app:marks] Kanbo: answered: 201
+2027-01-02 02:08:36.104 Df App[8161:43f89] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:09:14.145 Df Share[9511:44c51] [uk.co.kanbo.app:marks] Kanbo: the window for sharing opens
+2027-01-02 02:09:15.509 Df Share[9511:44c51] [uk.co.kanbo.app:marks] Kanbo: the window has what was shared
+2027-01-02 02:09:38.605 Df App[8161:43f89] [uk.co.kanbo.app:marks] Kanbo: asking for a notice
+2027-01-02 02:09:40.116 Df App[8161:43f89] [uk.co.kanbo.app:marks] Kanbo: answered: 413
+2027-01-02 02:10:01.496 Df App[11947:4621e] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:11:22.648 Df App[14542:47c9a] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:11:50.640 Df App[15402:48516] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:12:06.171 Df App[15565:4876b] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:17:58.222 Df App[15565:4876b] [uk.co.kanbo.app:marks] Kanbo: a notice was pressed
+2027-01-02 02:18:17.110 Df App[33824:528b3] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:18:43.007 Df App[34534:53010] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:22:28.978 Df App[46701:599b9] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 02:23:47.050 Df App[50007:5b7e9] [uk.co.kanbo.app:marks] Kanbo: started

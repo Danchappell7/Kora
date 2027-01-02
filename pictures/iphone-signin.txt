@@ -1,0 +1,187 @@
+  19.1 s  opened  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+  23.8 s  tap Continue with Google  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+  34.0 s  the phone asked, and Continue was pressed
+  42.7 s  the page in the window is there: true
+  52.8 s  back in Kanbo: true
+  55.0 s  signed in  ->  Welcome to Kanbo, Ada / Let's set up your profile. Add your name so the people you work with see a person, not
+  75.2 s  closed and opened again, still signed in: true  ->  Welcome to Kanbo, Ada / Let's set up your profile. Add your name so the people you work with see a person, not
+  82.2 s  tap First name  ->  Welcome to Kanbo, Ada / Let's set up your profile. Add your name so the people you work with see a person, not  keyboard
+  82.4 s  typing a name: "Skip for now" ends at 526, the keyboard starts at 590
+  89.7 s  tap Skip for now  ->  Ada, add your photo / Your face goes on your tasks, your comments and, with your team, on the meetings you sha
+ 100.1 s  tap Later  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+ 113.1 s  tap My tasks  ->  My tasks / Northwind Studio · 0 open / You're all clear / Nothing open on your plate right now. / My tasks
+ 125.9 s  tap =Add a task  ->  Type it or use your keyboard’s microphone: “Call Sana tomorrow at 3pm #launch”. Tap anything read wrongly to k  keyboard
+ 130.4 s  added "Order the new sign"  ->  New task / What needs doing? / Added “Order the new sign”. Say or type the next one. / Project  keyboard
+ 136.2 s  tap =Close  ->  My tasks / Northwind Studio · 1 open / My tasks / Shop refit
+ 136.3 s  online: the first task is there, no second, no line about the connection
+ 143.6 s  tap CRM  ->  Skip to main content / Home / Home / Good morning, Ada / Saturday 2 January
+ 157.4 s  tap Open menu  ->  Skip to main content / Settings / Back to Kanbo / Home / Notifications
+ 163.6 s  tap Companies  ->  Skip to main content / Companies / Find in this view / Arrow keys move between cells. Enter edits a cell or op
+ 171.4 s  tap Harbour & Vale  ->  Skip to main content / Harbour & Vale / 9 of 9 / Domains / Owner
+ 171.7 s  the CRM, online: no line, the company, a name from it, its next meeting
+ 185.1 s  tap =Create  ->  Skip to main content / Harbour & Vale / 9 of 9 / Domains / Owner
+ 190.4 s  tap =Scan a card  ->  Skip to main content / Harbour & Vale / Reading the card… / 9 of 9 / Domains
+ 205.3 s  photo 3 of 9: Photo, January 02, 1:11 AM
+ 216.1 s  the card: Ivy, Chen, Head of Buying, 12 Mill Lane, Falmouth, TR11 3XA, United Kingdom, 12 Mill Lane, Falmouth, TR11 3XA  |  the company: yes  |  the fax beside it: yes
+ 222.3 s  tap =Save  ->  Skip to main content / Harbour & Vale / Ivy Chen added / 9 of 9 / Domains
+ 229.2 s  tap Companies  ->  Skip to main content / Companies / Find in this view / Arrow keys move between cells. Enter edits a cell or op
+ 243.8 s  tap Open menu  ->  Skip to main content / Settings / Back to Kanbo / Home / Notifications
+ 250.2 s  tap =People  ->  Skip to main content / People / Find in this view / Arrow keys move between cells. Enter edits a cell or opens
+ 250.3 s  Ivy Chen is in the list
+ 258.2 s  tap Ivy Chen  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 262.9 s  tap Call +44  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 276.7 s  back after 12 s: it asks how the call went
+ 289.2 s  tap =Left a voicemail  ->  Skip to main content / Ivy Chen / How did the call with Ivy go? / 1 of 10 / Call +44 7700 900123
+ 289.3 s  Save waited for how it went, and no longer: yes
+ 294.9 s  tap What was it about?  ->  Skip to main content / How did the call with Ivy go? / About / minute / What was it about?  keyboard
+ 296.9 s  type "Spring prices"  ->  Skip to main content / How did the call with Ivy go? / About / minute / What was it about?  keyboard
+ 304.4 s  tap =Save  ->  Skip to main content / Ivy Chen / Call logged / 1 of 10 / Call +44 7700 900123
+ 304.5 s  the call is on their page
+ 317.5 s  tap =More  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 326.5 s  tap =Add to phone contacts  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 327.9 s  the phone's window for the contact: true  ->  
+ 332.3 s  …and closed  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 339.7 s  tap People  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 355.0 s  NOT THERE: Open menu  |  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 370.4 s  NOT THERE: Companies  |  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 376.9 s  tap Harbour & Vale  ->  Skip to main content / Harbour & Vale / Domains / Owner / Connection strength
+ 407.2 s  nobody answers, closed and opened: there after 6 s
+ 413.6 s  the CRM, on the same company: it says from when it is, the company, a name from it, its next meeting
+ 421.1 s  tap Companies  ->  Skip to main content / Companies / Can't reach Kanbo just now. This is how it was at 01:48. Changes need a con
+ 421.8 s  its companies: it says from when it is, the company, a name from it, no meeting
+ 428.8 s  tap My tasks  ->  Northwind Studio · 1 open / My tasks / Shop refit
+ 428.9 s  the first task is there, no second, no line about the connection
+ 442.6 s  tap =Add a task  ->  Type it or use your keyboard’s microphone: “Call Sana tomorrow at 3pm #launch”. Tap anything read wrongly to k  keyboard
+ 446.7 s  added "Call the printer"  ->  New task / What needs doing? / Added “Call the printer”. Say or type the next one. / Project  keyboard
+ 452.6 s  tap =Close  ->  Can't reach Kanbo just now. 1 change is saved here and sent when you're back. / Northwind Studio · 2 open / My
+ 452.7 s  the first task is there, the second is there, it says it can't reach Kanbo
+ 458.1 s  tap Order the new sign  ->  Order the new sign / Description / Comment… @ to mention / Sub-tasks / Assignee
+ 463.9 s  tap Add a comment  ->  Order the new sign / Description / Comment… @ to mention / Sub-tasks / Approval  keyboard
+ 466.2 s  type "The first one is in"  ->  Order the new sign / Description / The first one is in / Sub-tasks / Approval  keyboard
+ 472.6 s  tap Send comment  ->  Order the new sign / Description / Comment… @ to mention / Sub-tasks / Approval
+ 472.8 s  a comment there: the comment is there, not sent yet
+ 476.7 s  swipe from the edge  ->  Can't reach Kanbo just now. 2 changes are saved here and sent when you're back. / Northwind Studio · 2 open / 
+ 496.7 s  tap My tasks  ->  My tasks / Can't reach Kanbo just now. 2 changes are saved here and sent when you're back. / Northwind Studio 
+ 496.9 s  closed and opened again: the first task is there, the second is there, it says it can't reach Kanbo
+ 502.4 s  tap Order the new sign  ->  Order the new sign / Description / Comment… @ to mention / Sub-tasks / Activity
+ 502.6 s  its comment: the comment is there, not sent yet
+ 506.6 s  swipe from the edge  ->  My tasks / Can't reach Kanbo just now. 2 changes are saved here and sent when you're back. / Northwind Studio 
+ 528.9 s  it answers again: the first task is there, the second is there, no line about the connection
+ 534.1 s  tap Order the new sign  ->  Order the new sign / Description / Task created  6m / Comment… @ to mention / Sub-tasks
+ 536.9 s  its comment: the comment is there, nothing waits (after the name: Button, 0x1120a2080, {{87.0, 885.0}, {45.0, 25.0}}, label: 'Add reaction to Ada Park’s comment' | Button, 0x1120a1f40, {{131.0, 885.0}, {81.0, 25.0}}, label: 'Make a task' | Button, 0x1120a21c0, {{211.0, 885.0}, {34.0, 25.0}}, label: 'Edit' | Button, 0x112b59400, {{244.0, 885.0}, {50.0, 25.0}}, label: 'Delete' | TextView, 0x112b5ae40, {{29.0, 805.0}, {318.0, 30.0}}, label: 'Add a comment', placeholderValue: 'Comment… @ to mention', value: Comment… @ to ment... | Other, 0x112b58c80, {{29.0, 810.0}, {318.0, 20.0}} | StaticText, 0x112b5af80, {{29.0, 811.0}, {166.0, 18.0}}, label: 'Comment… @ to mention', value: Comment… @ to ment...)
+ 544.7 s  tap Report Leo Grant’s comment  ->  Report this comment / Anything else we should know? (optional) / Send it to Kanbo only / For when it's about s
+ 557.3 s  tap Rude, hateful or bullying  ->  My tasks / Northwind Studio · 2 open / Order the new sign / Description / Task created  6m
+ 563.6 s  tap Send report  ->  My tasks / Northwind Studio · 2 open / Order the new sign / Description / Task created  6m
+ 563.7 s  a report: it says thank you
+ 569.6 s  tap =Done  ->  Order the new sign / Description / Task created  6m / Comment… @ to mention / Sub-tasks
+ 573.3 s  swipe from the edge  ->  My tasks / Northwind Studio · 2 open / My tasks / Shop refit / Shop refit
+ 578.2 s  tap Open menu  ->  My tasks / Northwind Studio · 2 open / Projects / My tasks / Shop refit
+ 584.3 s  tap =Settings  ->  Settings
+ 590.0 s  tap Shortcuts  ->  Shortcuts / Quicker ways to Kanbo, without opening it first. / Siri / Say “Add a task in Kanbo”, on a locked p
+ 594.8 s  tap All settings  ->  Settings
+ 602.2 s  tap Notifications  ->  Notifications / Choose how Kanbo lets you know when something needs you. / On this device / Get a notification
+ 620.4 s  tap Push notifications on this device  ->  My tasks / Northwind Studio · 2 open / Notifications / Projects / My tasks
+ 628.5 s  notifications are on
+ 638.8 s  a notice: KANBO, now, Order the new sign, Due now
+ 648.0 s  Done, on a notice  ->  heard after 0 s
+ 653.6 s  a notice: KANBO, now, Leo Grant mentioned you, Order the new sign
+ 669.1 s  a reply  ->  heard after 0 s
+ 676.8 s  a notice: KANBO, now, Leo Grant assigned you a task, Order the new sign
+ 679.6 s  a press on one opens Kanbo: true
+ 684.2 s  on  Order the new sign / Description / Task created  9m / Comment… @ to mention / Sub-tasks
+ 688.3 s  swipe from the edge  ->  My tasks / Northwind Studio · 2 open / Projects / My tasks / Shop refit
+ 692.1 s  swipe from the edge  ->  My tasks / Northwind Studio · 2 open / My tasks / Shop refit / Shop refit
+ 721.7 s  the Shortcuts app  ->  Shortcuts / Library / Select / All Shortcuts / Search / Dictate / Search / Dictate / No Shortcuts / Two App Windows Stacked In Three-Dimensional Perspective / Vertical scroll bar, 2 pages / Horizontal scroll bar, 1 page / Vertical scroll bar, 2 pages / Horizontal scroll bar, 1 page / New Shortcut / Toolbar
+ 727.8 s  its first page  ->  Shortcuts / Edit / Add new folder / Library / All Shortcuts / Stack Of Rectangles / All Shortcuts / Forward / Share Sheet / Share / Share Sheet / Forward / Apple Watch / Forward / Gallery / Grid View / Gallery / Forward / Automation / Desk Clock / Automation / Forward / Apps / Kanbo / Forward / Vertical scroll bar, 1 page / Toolbar
+ 731.7 s  the shortcut is pressed at 2027-01-02T01:57:11Z
+ 756.1 s  the shortcut asks what needs doing after 24 s
+ 761.8 s  added by the shortcut  ->  heard after 0 s
+ 767.2 s  the answer's card is closed
+ 818.4 s  shared from Safari  ->  Safari
+ 833.3 s  shared and added  ->  heard after 0 s  |  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}  |  POST /task {"timezone":"GMT","text":"Call the printer tomorrow at 10","at":"2027-01-02T01:57:41Z"}  |  POST /task {"at":"2027-01-02T01:58:46Z","title":"Shop signs, prices","note":"http://localhost:9977/prices","timezone":"GMT"}
+ 867.9 s  widgets called Kanbo  ->    / dismiss popup / Sheet Grabber / Search Widgets / Search / Clear text / Close / Typing Predictions / Padding-Left / Padding-Right / Padding-Left / Padding-Right / Padding-Left / Padding-Right / Q / W / E / R / T / Y / U / I / O / P / A / S / D / F / G / H / J / K / L / shift / Z / X / C / V / B / N / M / delete / numbers / space / search / Emoji / Dictate
+ 895.5 s  on the Home Screen  ->    / Kanbo / Today / 2 left / Add a task / Add / Mark Call the printer as done / Call the printer / Mark Shop signs, prices as done / Shop signs, prices / Kanbo / Horizontal scroll bar, 1 page / Maps / Map / Maps / Horizontal scroll bar, 1 page / Calendar / SATURDAY, JANUARY 02 / SATURDAY / 2 / No Events Today / Calendar / Horizontal scroll bar, 1 page / Small circle badge, filled / Calendar / Photos / Maps / News / Health / Wallet / Siri / Settings / Fitness / Watch / Reminders / Files / Preview / Utilities folder / Contacts / Touch-Runner / Kanbo / Search / Dock / Safari / Messages / 1:59 AM 
+ 900.3 s  the tick shows after 2 s more; heard after 0 s
+ 904.2 s  Mark Call the printer as done  ->  Reopen Call the printer  |  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}  |  POST /task {"timezone":"GMT","text":"Call the printer tomorrow at 10","at":"2027-01-02T01:57:41Z"}  |  POST /task {"at":"2027-01-02T01:58:46Z","title":"Shop signs, prices","note":"http://localhost:9977/prices","timezone":"GMT"}  |  GET /today  |  POST /task/…/done
+ 926.6 s  …away and back  ->    / Kanbo / Today / 1 left / Add a task / Add / Reopen Call the printer / Selected / Call the printer / Mark Shop signs, prices as done / Shop signs, prices / Kanbo / Horizontal scroll bar, 1 page / Maps / Map / Maps / Horizontal scroll bar, 1 page / Calendar 
+ 934.5 s  its +  ->  Kanbo opened
+ 946.1 s  tap Close  ->  My tasks / Northwind Studio · 2 open / My tasks / Shop refit / Shop refit
+1000.2 s  PHOTOS HAS NO SHARE BUTTON  ->  Photos / Library, 9 Photos / Sort and Filter / Select / Photo, October 09, 2009, 9:09 PM, Photo, March 13, 2011, 12:17 AM, Photo, August 08, 2012, 6:52 PM, Photo, August 08, 2012, 9:29 PM, Photo, August 08, 2012, 9:55 PM, Photo, March 30, 2018, 7:14 PM, Photo, January 02, 1:11 AM, Photo, January 02, 1:20 AM, Photo, January 02, 1:44 AM / Photo, October 09, 2009, 9:09 PM / Photo, March 13, 2011, 12:17 AM / Photo, August 08, 2012, 6:52 PM / Photo, August 08, 2012, 9:29 PM / Photo, August 08, 2012, 9:55 PM / Photo, March 30, 2018, 7:14 PM / Photo, January 02, 1:11 AM / Photo, January 02, 1:20 AM /
+1052.1 s  a picture shared from Photos  ->  Photos
+1069.1 s  added  ->  heard after 0 s  |  files: NOTHING
+1072.9 s  Kanbo opened  ->  files: a file came: Picture_1.png, image/png, 3534 KB, 1206 x 9000, no place or camera in it  |  on "Read this one": Picture 1.png
+1072.9 s  the long one is as wide as it was
+1081.2 s  tap =Open  ->  Read this one / Description / Comment… @ to mention / Sub-tasks / Files
+1083.9 s  on its task: its page is open  ->  Read this one / Description / Comment… @ to mention / Sub-tasks / Files
+1087.6 s  swipe from the edge  ->  My tasks / Northwind Studio · 3 open / My tasks / Shop refit / Shop refit
+1092.6 s  tap Open menu  ->  My tasks / Northwind Studio · 3 open / Projects / My tasks / Shop refit
+1110.9 s  tap Ada Park  ->  My tasks / Northwind Studio · 3 open / Projects / My tasks / Shop refit
+1118.2 s  tap Sign out  ->  or / Kanbo / Welcome back / Invited by email? Choose Share My Email, or open the link in your invitation. / Ne
+1134.6 s  opened after signing out, asked to sign in: true  ->  or / Kanbo / Welcome back / Invited by email? Choose Share My Email, or open the link in your invitation. / Ne
+1146.0 s  tap Continue with Apple  ->  or / Kanbo / Welcome back / Invited by email? Choose Share My Email, or open the link in your invitation. / Ne
+1146.4 s  Continue with Apple  ->  the phone:   / Sign in to your Apple Account / You need to sign in to your Apple Account in Settings. / Vertical scroll bar, 1 page / Horizontal scroll bar, 1 page / Vertical scroll bar, 1 page / Horizontal scroll bar, 1 page / Close / Settings / Vertical scroll bar, 1 p
+1150.7 s  …and closed  ->  or / Kanbo / Welcome back / Apple couldn’t sign you in. Check that this iPhone is signed in to your Apple Acco
+1156.9 s  an invitation opened, signed out  ->  or / Kanbo / Welcome back / New to Kanbo? / By continuing, you agree to our
+1160.5 s  tap Continue with Google  ->  or / Kanbo / Welcome back / New to Kanbo? / By continuing, you agree to our
+1171.4 s  asked whether to join: true  ->  Join Rillbrook? / This invitation was sent to ada@people.example. You’re signed in as ada@acme.example. Join R
+1182.1 s  tap =Join Rillbrook  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1182.5 s  joined: true  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1196.3 s  tap =Add a task  ->  Type it or use your keyboard’s microphone: “Call Sana tomorrow at 3pm #launch”. Tap anything read wrongly to k  keyboard
+1200.6 s  added "Ring Leo tomorrow at 10"  ->  New task / What needs doing? / Added “Ring Leo”. Say or type the next one. / Project  keyboard
+1207.2 s  tap =Close  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1213.9 s  tap =Today  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1216.6 s  its card: it's there, and A WAY ROUND IT
+1228.5 s  …and pressed: it has gone  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1237.3 s  a notice: KANBO, now, Leo Grant commented, Order the new sign
+1243.9 s  a notice about a comment  ->  in view, at 438 of 874
+1251.3 s  a moment later  ->  in view, at 438 of 874
+1255.7 s  swipe from the edge  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1262.2 s  tap My tasks  ->  My tasks / Northwind Studio · 3 open / My tasks / Shop refit / Shop refit
+1265.3 s  a task from a colleague, before the page is pulled down  ->  not there
+1271.8 s  pulled down  ->  there  ->  My tasks / Updated just now / Northwind Studio · 4 open / My tasks / Shop refit
+1325.2 s  shared with words selected  ->  Safari / Typing Predictions / “lamps” / lampshades / lampshade / Padding-Left / q / w / e / r / t / y / u / i / o / p / Padding-Right / Padding-Left / a / s / d / f / g / h / j / k / l / Padding-Right / shift / Padding-Left / z / x / c / v / b / n / m / Padding-Right / delete / numbers / space / done / Emoji / Dictate
+1333.1 s  the keyboard stays: true
+1344.5 s  added  ->  heard after 0 s  |  asked: POST /task {"timezone":"GMT","projectId":"0a0a0a0a-0000-4000-8000-0000000000b1","at":"2027-01-02T02:07:23Z","date":"2027-01-03","title":"Shop lamps","note":"The brass one, 42 cm\n\nhttp://localhost:9977/lamps"}
+1408.6 s  an answer again  ->  heard after 1 s  |  Kanbo says it: true
+1428.1 s  opened once more, and says it again: false
+1481.2 s  words that Kanbo won't have are kept: true  ->  “Ask about everything” isn’t in Kanbo / That's too long for one task. What you wrote is still on this phone. /
+1486.9 s  tap =Copy  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1487.0 s  copied: true
+1495.0 s  tap =Delete it  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1495.1 s  deleted: it has gone
+1517.0 s  tap Open menu  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1537.7 s  tap Ada Park  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1546.8 s  tap Sign out  ->  or / Kanbo / Welcome back / Invited by email? Choose Share My Email, or open the link in your invitation. / Ne
+1552.1 s  tap Continue with Google  ->  or / Kanbo / Welcome back / Invited by email? Choose Share My Email, or open the link in your invitation. / Ne
+1567.8 s  signed in again, asked about the Terms: true  ->  Before you go on / Please read our / and / . The Terms say how Kanbo may be used. The Privacy Policy says what
+1576.9 s  tap =Agree  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1577.3 s  agreed: Ada agreed to the terms, 2026-12-31  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1594.4 s  opened again, asked about the AI: true  ->  It writes your morning brief, plans projects, sums up calls and answers questions about your work. / Use Kanbo
+1602.4 s  tap =Use the AI  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1602.8 s  agreed: Ada agreed to the terms, 2026-12-31 | Ada agreed to the ai, 2026-12-31  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1618.2 s  a version that's too old: true  ->  Time to update Kanbo / Time to update Kanbo / This version is too old to work with your team’s data. Open the 
+1633.9 s  the number put right, Kanbo is back: true  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+1639.9 s  tap My tasks  ->  My tasks / Northwind Studio · 5 open / My tasks / Shop refit / Shop refit
+1653.0 s  tap =Add a task  ->  Type it or use your keyboard’s microphone: “Call Sana tomorrow at 3pm #launch”. Tap anything read wrongly to k  keyboard
+1657.3 s  added "Paint the door 5m 2026-01-02"  ->  New task / What needs doing? / Added “Paint the door”. Say or type the next one. / Project  keyboard
+1663.2 s  tap =Close  ->  My tasks / Northwind Studio · 6 open / My tasks / Shop refit / Shop refit
+1668.1 s  tap Paint the door  ->  Paint the door / Overdue since Fri 2 Jan 2026. / Description / Task created  now / Comment… @ to mention
+1672.8 s  tap Start 5m focus  ->  Deep Work · Focus mode / Your phone stays silent when the time is up. / 00:01 / In flow · 5m goal / Suggested 
+1672.8 s  a focus block: the page says the phone stays silent
+1679.0 s  tap Switch it on  ->  My tasks / Deep Work · Focus mode / Northwind Studio · 6 open / 00:07 / In flow · 5m goal
+1679.1 s  switched on: the line has gone
+1684.5 s  tap Exit  ->  My tasks / Northwind Studio · 6 open / My tasks / Shop refit / Shop refit
+1689.6 s  tap Open menu  ->  My tasks / Northwind Studio · 6 open / Projects / My tasks / Shop refit
+1695.6 s  tap =Settings  ->  Settings
+1701.0 s  tap Notifications  ->  Notifications / Choose how Kanbo lets you know when something needs you. / On this device / Get a notification
+1702.1 s  its row in Settings: there
+1721.4 s  tap =Show names and titles  ->  My tasks / Northwind Studio · 6 open / Notifications / Projects / My tasks
+1974.3 s  the phone says it 305 s after the start, without the task's name: KANBO, now, Focus time is over
+1984.0 s  a press on it opens Kanbo: true, the block is done  ->  Deep Work · Focus mode / Focus block complete. 5 minutes banked. / Today: 5m focus / 00:00 / Done · 5m banked
+2007.7 s  one more start: Today  ->  there after 18.7 s  |  Northwind Studio · 6 open / My tasks
+2167.9 s  20,000 tasks, read for the first time  ->  NOT THERE WITHIN 150 s  |  Northwind Studio · 6 open / My tasks / Shop refit / Shop refit / Shop refit
+2303.7 s  opened again, with a sign-in that has run out  ->  NOT THERE WITHIN 60 s  |  Northwind Studio · 6 open / My tasks / Shop refit / Shop refit / Shop refit
+2381.3 s  nobody answers  ->  NOT THERE WITHIN 60 s  |  Can't reach Kanbo just now. Changes to tasks and your comments are saved here and sent when you're back. / Nor
+2388.3 s  tap Search  ->  Use the up and down arrow keys to move through results and Enter to choose. Tab switches between asking Kanbo   keyboard
+2390.8 s  type "shelf 12346"  ->  Use the up and down arrow keys to move through results and Enter to choose. Tab switches between asking Kanbo   keyboard
+2393.8 s  one of them looked for there: found

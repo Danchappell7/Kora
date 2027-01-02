@@ -1,0 +1,2 @@
+2027-01-02 01:20:15.304 Df App[7754:7449] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 01:20:16.879 E  App[7754:7449] [com.apple.BoardServices:XPCErrors] <compose failure [shared UUID]>

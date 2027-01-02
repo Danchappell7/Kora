@@ -1,0 +1,60 @@
+    t =  2382.25s Find the Any (First Match)
+    t =  2382.41s Find the Application 'uk.co.kanbo.app'
+    t =  2382.47s Find the "Search or ask Kanbo" Button
+    t =  2382.56s Find the Application 'uk.co.kanbo.app'
+    t =  2382.61s Find the "Search or ask Kanbo" Button
+    t =  2382.72s Find the Application 'uk.co.kanbo.app'
+    t =  2382.76s Find the "Search or ask Kanbo" Button
+    t =  2382.86s Find the Application 'uk.co.kanbo.app'
+    t =  2382.90s Find the "Search or ask Kanbo" Button
+    t =  2383.01s Find the Application 'uk.co.kanbo.app'
+    t =  2383.06s Find the "Search or ask Kanbo" Button
+    t =  2383.17s Find the Application 'uk.co.kanbo.app'
+    t =  2383.21s Tap "Search or ask Kanbo" Button[0.50, 0.50]
+    t =  2383.22s     Wait for uk.co.kanbo.app to idle
+    t =  2383.22s     Find the "Search or ask Kanbo" Button
+    t =  2383.28s     Check for interrupting elements affecting "Search or ask Kanbo" Button
+    t =  2383.49s     Synthesize event
+    t =  2383.50s         Find the "Search or ask Kanbo" Button
+    t =  2383.61s         Find the "Search or ask Kanbo" Button
+    t =  2383.72s         Find the "Search or ask Kanbo" Button
+    t =  2384.15s     Wait for uk.co.kanbo.app to idle
+    t =  2386.36s Get number of matches for: Elements matching predicate 'elementType == 48'
+    t =  2387.12s Find the Any (Element at index 0)
+    t =  2387.32s Find the Any (Element at index 1)
+    t =  2387.42s Find the Any (Element at index 2)
+    t =  2387.49s Find the Any (Element at index 3)
+    t =  2387.55s Find the Any (Element at index 4)
+    t =  2387.61s Get number of matches for: Descendants matching type Keyboard
+    t =  2387.74s Get number of matches for: Descendants matching type Keyboard
+    t =  2387.80s Type 'shelf 12346' into Application 'uk.co.kanbo.app'
+    t =  2387.80s     Wait for uk.co.kanbo.app to idle
+    t =  2387.81s     Find the Application 'uk.co.kanbo.app'
+    t =  2387.89s     Check for interrupting elements affecting "Kanbo" Application
+    t =  2388.03s     Synthesize event
+    t =  2388.65s     Wait for uk.co.kanbo.app to idle
+    t =  2389.82s Get number of matches for: Elements matching predicate 'elementType == 48'
+    t =  2389.89s Find the Any (Element at index 0)
+    t =  2389.94s Find the Any (Element at index 1)
+    t =  2390.01s Find the Any (Element at index 2)
+    t =  2390.07s Find the Any (Element at index 3)
+    t =  2390.14s Get number of matches for: Descendants matching type Keyboard
+    t =  2393.21s Checking existence of `Any (First Match)`
+    t =  2396.00s Tear Down
+Test Case '-[Touch.Touch testSignIn]' passed (2398.153 seconds).
+Test Suite 'Touch' passed at 2027-01-02 02:24:58.709.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2398.153 (2398.187) seconds
+Test Suite 'Touch.xctest' passed at 2027-01-02 02:24:58.721.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2398.153 (2398.198) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 02:24:58.722.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2398.153 (2398.200) seconds
+2027-01-02 02:25:03.974 xcodebuild[55501:151722] [MT] IDETestOperationsObserverDebug: 2418.236 elapsed -- Testing started completed.
+2027-01-02 02:25:03.975 xcodebuild[55501:151722] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 02:25:03.975 xcodebuild[55501:151722] [MT] IDETestOperationsObserverDebug: 2418.236 sec, +2418.236 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Kora/Kora/build-touch/Logs/Test/Test-Touch-2027.01.02_01-44-44-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
