@@ -50,7 +50,7 @@ function follow(root: HTMLElement | null, b: Block, zone: string, longer: boolea
   if (longer ? end < lo : top < lo) box.scrollTop -= lo - (longer ? end : top); else if (end > hi) box.scrollTop += longer ? end - hi : Math.min(end - hi, top - lo);
 }
 /** in the row for whole days, when that's scrolled */
-function showBar(el: HTMLElement): void {
+export function showBar(el: HTMLElement): void {
   const bar = el.closest<HTMLElement>(".kcb"), box = el.closest<HTMLElement>(".kcg-rowscroll"); if (!bar || !box) return;
   box.scrollTop = Math.min(bar.offsetTop, Math.max(box.scrollTop, bar.offsetTop + bar.offsetHeight + 2 - box.clientHeight));
 }
@@ -121,15 +121,18 @@ export function useBlockKeys(p: GridProps, root: RefObject<HTMLElement>, stops: 
 
   // (what's in the head, which stays, would otherwise scroll the hours back to midnight)
   const go = useCallback((id: string) => { setAt(id); const el = blockEl(root.current, id)?.querySelector<HTMLElement>(".kcb-open"); if (!el) return; el.focus({ preventScroll: !!el.closest(".kcg-head") }); showBar(el); }, [root]);
+  /** a key that was held on a block that only opened with it does nothing more */
+  const opened = useRef(false);
   const onKeyDown = useCallback((e: ReactKeyboardEvent<HTMLElement>) => {
     const el = (e.target as Element).closest<HTMLElement>("[data-block]"), { p, stops } = latest.current; if (!el) return;
     const id = el.dataset.block!, b = p.blocks.find((x) => x.id === id); if (!b) return;
     const arrow = e.key.startsWith("Arrow"), plain = !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey, stop = () => { e.preventDefault(); e.stopPropagation(); };
-    if (arrow && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { stop(); carry(b, e.key, false); return; }
-    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) { stop(); carry(b, e.key, true); return; }
+    const first = () => { if (!e.repeat) opened.current = p.onFirst?.(id) ?? false; return opened.current; };   // (another one is open)
+    if (arrow && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { stop(); if (!first()) carry(b, e.key, false); return; }
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) { stop(); if (!first()) carry(b, e.key, true); return; }
     if ((arrow || e.key === "Home" || e.key === "End") && plain) { stop(); drop(true); const next = nextStop(stops, id, e.key as Parameters<typeof nextStop>[2]); if (next) go(next.id); return; }
     if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") { stop(); const r = el.getBoundingClientRect(); if (b.kind !== "draft" && b.kind !== "offer") p.onMenu(id, { x: r.left + Math.min(24, r.width / 2), y: r.bottom }); return; }
-    if (e.key === " " && plain && b.kind === "task" && (e.target as Element).classList.contains("kcb-open")) { stop(); if (!e.repeat && !p.readOnly && !b.fixed) { p.onToggleTask(id); } }
+    if (e.key === " " && plain && b.kind === "task" && (e.target as Element).classList.contains("kcb-open")) { stop(); if (!e.repeat && !p.readOnly && !b.fixed && !first()) p.onToggleTask(id); }
   }, [carry, drop, go]);
   /** (Firefox presses a button when Space comes up, whatever was said when it went down) */
   const onKeyUp = useCallback((e: ReactKeyboardEvent<HTMLElement>) => {

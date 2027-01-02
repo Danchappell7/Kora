@@ -151,6 +151,8 @@ describe("event ids and de-duplication", () => {
       { id: "5", start: "2026-10-05T08:00:00Z" },
     ];
     expect(dedupeEvents(evs).map((e) => e.id)).toEqual(["1", "3", "4", "5"]);
+    // (and the one that's kept says where else it is, where it's in more than one)
+    const in_ = dedupeEvents(evs.map((e) => ({ ...e, cal: `c|${e.id}` })), undefined, (e) => e.cal); expect(in_.map((e) => e.also)).toEqual(in_.map((e) => (e.id === "1" ? ["c|2"] : undefined)));
   });
 });
 

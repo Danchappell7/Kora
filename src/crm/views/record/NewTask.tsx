@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from "react";
 import type { Id, IsoDate, TaskRecurrence } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, DateChip, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { Menu } from "../../kit";
 import { go } from "../../router";
 import { isoDay } from "./dates";
@@ -28,7 +28,7 @@ export function NewTask({ recordIds, title = "", onClose }: NewTaskProps): JSX.E
   const [often, setOften] = useState<TaskRecurrence | undefined>(undefined);
   const [about, setAbout] = useState<Id[]>(recordIds);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const input = useRef<HTMLInputElement>(null);
   const team = useMemo(() => crm.members.filter((m) => m.role !== "guest"), [crm.members]);
   const read = useMemo(() => readRepeatingTask(text, { today: new Date(), members: team }), [text, team]);

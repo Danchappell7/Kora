@@ -293,11 +293,19 @@ export function copyRank(e: { canEdit?: boolean; mine?: unknown }, its: { main: 
 /** One meeting in two chosen calendars (a work invite copied to a personal
  *  calendar, a shared team calendar) shows once: the copy of the highest
  *  rank, and the first of those, so order the input primary-first. Events
- *  without an iCal UID are kept. */
-export function dedupeEvents<T extends { uid?: string | null; start: string }>(events: T[], rank: (e: T) => number = () => 0): T[] {
-  const best = new Map<string, T>(), key = (e: T) => `${e.uid}|${new Date(e.start).getTime() || e.start}`;
-  for (const e of events) if (e.uid) { const k = key(e), had = best.get(k); if (!had || rank(e) > rank(had)) best.set(k, e); }
-  return events.filter((e) => !e.uid || best.get(key(e)) === e);
+ *  without an iCal UID are kept. `where`: the calendar a copy is in; the one
+ *  that's kept says which others it's in too, so hiding its own doesn't
+ *  hide it from those. */
+export function dedupeEvents<T extends { uid?: string | null; start: string }>(events: T[], rank: (e: T) => number = () => 0, where?: (e: T) => string): (T & { also?: string[] })[] {
+  const best = new Map<string, T>(), all = new Map<string, Set<string>>(), key = (e: T) => `${e.uid}|${new Date(e.start).getTime() || e.start}`;
+  for (const e of events) if (e.uid) {
+    const k = key(e), had = best.get(k); if (!had || rank(e) > rank(had)) best.set(k, e);
+    if (where) { const its = all.get(k) ?? new Set(); its.add(where(e)); all.set(k, its); }
+  }
+  return events.filter((e) => !e.uid || best.get(key(e)) === e).map((e) => {
+    const also = where && e.uid ? [...all.get(key(e))!].filter((c) => c !== where(e)) : [];
+    return also.length ? { ...e, also } : e;
+  });
 }
 
 /** What a copy of a meeting says about it: what they answered (`own`: in one of the person's own calendars, not a colleague's that's shown

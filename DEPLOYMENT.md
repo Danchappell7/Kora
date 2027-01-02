@@ -1855,7 +1855,9 @@ never.
    press **Run**. If Supabase asks "Potential issue detected", press **Run this
    query**. You get one row: `0065` **true**, `not true` **none**. (If `not true` says
    `ends_with_the_sign_in`, that's fine too: Supabase kept one shortcut to itself, and
-   Kanbo makes that check on its own.)
+   Kanbo makes that check on its own.) Have you done Step 32 already and do you run this
+   one again? Then run Step 32's number 1 again after it: otherwise bookings aren't counted
+   on the app's icon.
 2. **Renew six functions.** They need a Supabase token (Step 25, number 2, says how to
    get one):
 
@@ -2056,6 +2058,8 @@ functions can stay as they are.
 
 ### Step 30: Steps 26, 27, 28 A and 29 in one go
 
+*(Steps 30, 31 and 32 can be done in one go: Step 33.)*
+
 Everything above that only waits for you, in two goes of a minute or so each. It
 switches on **Report** and **Block**, joining a team with the account somebody already
 has, and what stays when somebody leaves, and it gets the server ready for the phone
@@ -2074,7 +2078,8 @@ already? Then this does no harm: what's there already stays as it is.
    query**. You get one row: `0064`, `0065`, `0066` and `0067` **true**, `not true`
    **none**. (If `not true` says `0065 ends_with_the_sign_in`, that's fine too. If it
    stops with an error, nothing has changed: wait a minute and run it again, or send me
-   what it says.)
+   what it says. After Step 32, this one comes with Step 32's number 1 again, as in
+   Step 27.)
 2. **Make a Supabase token.** Open <https://supabase.com/dashboard/account/tokens> and
    press **Generate new token**. Name `Kanbo`, expires in **7 days**, for the project
    **Danchappell7's Project**, and under Permissions **Edge Functions: Read and write**.
@@ -2091,14 +2096,17 @@ already? Then this does no harm: what's there already stays as it is.
 4. **Look at it.** Reload <https://www.kanbo.co.uk>. Under somebody else's comment it
    now says **Report**, and **Settings › Account › Delete account** has a tick box.
 
-### Step 31: New people can start straight away (database update 0068)
+### Step 31: New people can start straight away, and the CRM as the paid part (database updates 0068 and 0069)
 
 **Do Step 30 first:** without it this update stops with "Do Step 30 first. Nothing has changed."
 
-Today a new account waits until you approve it. Apple doesn't take an app that ends
-there. This step puts in a switch under **/admin › New people**: **I approve each one**,
-as now, or **Start straight away**. It arrives on **I approve each one**, and until you
-turn it nothing changes for anybody you've approved.
+This step puts in two switches, both in /admin. They have nothing to do with each other.
+Nothing changes for anybody you've approved until you turn one.
+
+**The first switch: New people.** Today a new account waits until you approve it. Apple
+doesn't take an app that ends there. The switch is under **/admin › New people**: **I
+approve each one**, as now, or **Start straight away**. It arrives on **I approve each
+one**.
 
 Three things hold from the start, with the switch off too. Somebody you suspended can't come
 back by deleting their account and making it again, also when their company's domain or an
@@ -2143,57 +2151,141 @@ With **Start straight away**:
   up a quarter of the number; more people from it wait. Somebody with four domains of their
   own can still use up a day: suspend them, and raise the number.
 
+**The second switch: the CRM.** It's under **/admin › CRM**: **Every team has it**, as now,
+or **Only the teams I choose**. It arrives on **Every team has it**. Kanbo itself (tasks,
+projects, calendar, mail) stays free either way. With **Only the teams I choose**:
+
+- Teams that have a CRM on the day you turn it keep it, with the note "Had it before it
+  was paid". So do teams you've given Campaigns. Every other team hasn't got it until you
+  open it for them.
+- If you turn it off and on again later, every team stays as you chose it. Of the teams
+  that began a CRM meanwhile, only those with records in it, or with Campaigns, keep it, and
+  the note says so: having looked at it isn't enough.
+- With more than 20 teams there's a box to find one by its name. The list shows 500 at
+  most, and says when there are more: the box finds those too.
+- For each team you choose **On**, **Trial** until the end of a day you pick (UTC), or
+  **Off**, and you can keep a note. Nobody else sees the note, and the admin log keeps
+  what you did.
+- An owner or admin of a team without it can ask for it, with a line about why. You get an
+  email, one a day for each team at most, and that team comes first in the list. You
+  agree the price with them yourself: Kanbo shows no price and takes no money.
+- Closing a team deletes nothing. Nobody on that team can open the CRM, and it stands
+  still within seconds: no sequence, email, workflow or campaign goes out (only what is being
+  sent at that moment still does), no mailbox is read into it, and what its own webhooks tell
+  other services waits, for two weeks at most. Tasks made in it stay ordinary tasks: reminders of
+  them open in Kanbo, and so do links in reminders sent before. Somebody who unsubscribes is
+  still taken off, and files they deleted are still cleared away.
+- Opening it again, after a day or a month, sends nothing that had piled up:
+  - A campaign that was going out or should have gone by now, and a welcome email with
+    people still in line for it, is paused until somebody in the team who may send lets it
+    go on. It has as much longer for that as the team was closed.
+  - Its mailboxes and calendars are read from where they were. The people and companies
+    found there from before you opened it set off no workflow. What comes in after that does.
+  - The steps of a sequence are as far off as they were the day it closed, and none goes
+    before its mailbox and calendar have been read: whoever has answered or booked meanwhile
+    is out of it first. If one of them has to be connected again, the steps wait, and its
+    owner is told after an hour.
+  - An email somebody had set for a moment that has passed isn't sent: it says so, with
+    **Try again**. One for later goes when it was going to.
+  - A workflow that was still to run, or was in the middle, with its AI steps and calls,
+    doesn't go on: its run says so, with **Try again from the failed step**. What happened
+    just before it closed, or a time in its schedule that passed, starts nothing. A wait that
+    would have ended meanwhile is as far off as it was; a longer one ends when it was going to.
+  - Its webhooks tell other services what had been waiting, in order, and whom its
+    mailboxes found.
+  - Closed for less than an hour, the emails and workflows that were waiting do go, a little
+    late. Campaigns are paused, and the mailboxes are read first, as above.
+- To give a team without the CRM their data, open it for them for a day: the export is in
+  the CRM's own settings. (What was under way goes on that day too, so they may want to
+  pause it first.) Kanbo's own export (tasks and projects) works for everybody.
+
+Now the steps:
+
 1. **Run the database update.** Paste this into Terminal. It fetches the new files and
    copies the update, and it shows nothing when it has worked:
 
    ```bash
-   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0068-0068_one_paste.sql
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0068-0069_one_paste.sql
    ```
 
    Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
    press **Run**. If Supabase asks "Potential issue detected", press **Run this
-   query**. You get one row: `0068` **true**, `not true` **none**. (If it stops with an
-   error, nothing has changed: wait a minute and run it again, or send me what it says. If
-   `not true` says **0068 every_upload**, the rest is in, but the 200 MB can be got round:
+   query**. You get one row: `0068` **true**, `0069` **true**, `not true` **none**. (If it
+   stops with an error, nothing has changed: wait a minute and run it again, or send me
+   what it says. If `not true` says **0068 every_upload**, the rest is in, but the 200 MB can be got round:
    send me that, and leave the switch where it is.)
-2. **Renew five functions.** Paste this into Terminal, press Enter, paste a Supabase
+2. **Renew nine functions.** Paste this into Terminal, press Enter, paste a Supabase
    token when it asks (Step 30, number 2, says how to get one) and press Enter again:
 
    ```bash
-   cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh ai-assist calendar mail crm invite-member
+   cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh ai-assist calendar mail crm api mcp device daily-reminders invite-member
    ```
 
-   It ends with **All 5 are in.** If it stops before that, run it again. The switch
-   can't be turned on before this.
+   It ends with **All 9 are in.** If it stops before that, run it again. The first switch
+   can't be turned on before this. Don't turn the second one before it either: a team
+   you close would still have some of what's under way sent.
 3. **Let the confirmation emails through.** Open
    <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/auth/rate-limits>. The
    **emails per hour** start at 30, and after that nobody gets the email that lets them
    in. Put in **100** and save.
-4. **Turn it on, when you want it.** Open <https://www.kanbo.co.uk/admin>. Under **New
+4. **Let new people in, when you want it.** Open <https://www.kanbo.co.uk/admin>. Under **New
    people**, press **Start straight away**. Then open the website in a private window:
    the button at the top says **Create an account**.
 5. **Look in now and then.** The same place lists who came by themselves, those who
    asked for approval first. **Approve** opens everything to them, and to whoever they
    invited: it says how many. **Suspend** closes the account.
 
-**To turn it off:** press **I approve each one**. Whoever is in stays in, and new people
-wait again.
+6. **Make the CRM the paid part, when you want it.** In the same place, under **CRM**, press
+   **Only the teams I choose**. Look down the list: every team with a CRM says **On**.
+   Change what should be different, and do it there again whenever you agree something with a
+   team. Kanbo doesn't write to them when you do, so tell them yourself.
 
-If you ever run 0026, 0041 or 0042 again, nothing of this needs to be run again. If you
+**To turn them off:** press **I approve each one**: whoever is in stays in, and new people
+wait again. Press **Every team has it**: everybody has the CRM again, and what you
+chose for each team is kept for the next time.
+
+If you ever run 0026, 0041 or 0042 again, nothing of this needs to be run again. **If you
+run the CRM's own paste again (Step 24), run this step's paste again straight after it:** it
+takes the lock off the CRM, and /admin › CRM says so until you have. If you
 switch on email from tasks (0060) or campaigns (0063) later, open /admin once
-afterwards: that closes them to new people too.
+afterwards: that closes them to new people, and campaigns to teams without the CRM.
 
-**To undo:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0068_new_people_undo.sql`,
-paste, **Run**. The switch goes, everything is as before, and whoever came by themselves
-and wasn't approved waits again. The five functions can stay as they are.
+**To undo:** the second part first:
+`pbcopy < ~/Downloads/kora-app/supabase/rollback/0069_crm_paid_undo.sql`, paste, **Run**.
+Every team has the CRM again, and what you chose for each is gone. Then, if you want
+the first part out too, `pbcopy < ~/Downloads/kora-app/supabase/rollback/0068_new_people_undo.sql`,
+paste, **Run**. That switch goes, everything is as before, and whoever came by themselves
+and wasn't approved waits again. The nine functions can stay as they are.
 
 ### Step 32: Booking links (database update 0070)
+
+*(Steps 30, 31 and 32 can be done in one go: Step 33.)*
+
+**First see whether it's time.** This only works with the version of Kanbo that may change
+people's calendars. Until that version is out Kanbo only reads them, whatever you press
+here or at Google. To see which one you have, paste this into Terminal:
+
+```bash
+cd ~/Downloads/kora-app && git pull -q && grep -c "CAL_WRITES: boolean = true" supabase/functions/_shared/calWrites.ts
+```
+
+- It says **1**: go on.
+- It says **0**: stop here. Nothing is wrong and nothing is lost, but everything below would
+  lead nowhere: nobody would be offered a link to make. Ask me for the version that may
+  change calendars, and begin again when I've said that it's on the website. It's not a
+  setting for you to change.
 
 In the Calendar, everybody can make a link where somebody else picks a time that's free:
 **Share times**, for times drawn on the calendar once, or a **Booking link**, for the same
 hours every week. Whoever gets the link needs no account. What they pick goes into the
 calendar, they get the invitation from Google or Outlook, and the Inbox says so. Until
 this step is done, Kanbo shows nothing of it.
+
+Kanbo has to be allowed to change calendars first: that's **Changing events from Kanbo** in
+[CALENDAR_SETUP.md](CALENDAR_SETUP.md). Its numbers 1 and 2 say where Google's and
+Microsoft's permission for that is looked after
+(<https://console.cloud.google.com/auth/scopes> and <https://portal.azure.com>). Without it
+nobody is offered a link to make, and this step does no harm.
 
 1. **Run the database update.** Paste this into Terminal. It fetches the new files and
    copies the update, and it shows nothing when it has worked:
@@ -2213,22 +2305,75 @@ this step is done, Kanbo shows nothing of it.
    cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh calendar book daily-reminders
    ```
 
-   It ends with **All 3 are in.** If it stops before that, run it again.
+   It ends with **All 3 are in.** If it stops before that, run it again. Then open
+   <https://htnchiljplrnjkwimgla.supabase.co/functions/v1/calendar?action=about>:
+   it says `"writes":true`. If it says `"writes":false`, the functions are still the older
+   ones: do this number again.
 3. **Try it.** Open <https://www.kanbo.co.uk/calendar>. Under **Booking links**, press
    **Booking link**, then **Make the link** and **See the page**. Book a time with another
    email address of yours: it's in your calendar, and the invitation has a link to move or
    cancel it. (Does it say **Let Kanbo change this calendar**? Press that first: Google or
-   Outlook asks you once for each account.)
+   Outlook asks you once for each account. Is there nothing to press under **Booking
+   links**? Look at the address in number 2 again. If that says `"writes":true`, it's Google's
+   or Microsoft's permission that's missing: **Changing events from Kanbo**, numbers 1 and 2.)
 
 Somebody who waits for your approval, or came by themselves and hasn't been approved
 yet (Step 31), can't make one. One email address can book three times a day and gets at
 most six emails a day from booking or moving, a booking can be moved three times, and
-one link takes fifty bookings a day. Move or delete a booked meeting in Google or
-Outlook itself, and Kanbo follows. Half a year after a meeting, Kanbo forgets who booked
+one link takes fifty bookings a day. One network (an office, a home) can book ten times a
+day with each link, a hundred times in all, and take about a fifth of any one week of a link
+(more where only a few meetings fit in it). Move or delete a booked meeting in Google or
+Outlook itself, and Kanbo follows (an event that Outlook still keeps among its deleted ones
+may take some minutes longer). Half a year after a meeting, Kanbo forgets who booked
 it, in the Inbox too: `daily-reminders` sees to that every morning.
 
 **To undo:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0070_booking_undo.sql`,
 paste, **Run**. The links stop working and go. What was booked stays in the calendars.
+
+### Step 33: Steps 30, 31 and 32 in one go
+
+Everything above that only waits for you, in two goes of a minute or so each. Each of
+those steps says what it does and how to undo it. The two switches of Step 31 arrive turned
+off: new people still wait for you, and every team still has the CRM, until you turn them
+in /admin (Step 31, numbers 3 to 6). Have you done one of these steps already? Then this
+does no harm: what's there already stays as it is.
+
+1. **Run the seven database updates.** Paste this into Terminal. It fetches the new files
+   and copies the updates, and it shows nothing when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0064-0070_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0064` to `0070`, each **true**, and `not true` **none**. (If
+   `not true` says `0065 ends_with_the_sign_in`, that's fine too. If it says
+   `0068 every_upload`, the rest is in, but send me that before you let new people start
+   straight away. If it stops with an error, nothing has changed: wait a minute and run it
+   again, or send me what it says.)
+2. **Make a Supabase token.** Open <https://supabase.com/dashboard/account/tokens> and
+   press **Generate new token**. Name `Kanbo`, expires in **7 days**, for the project
+   **Danchappell7's Project**, and under Permissions **Edge Functions: Read and write**.
+   Copy it. Don't send it to anybody, me included.
+3. **Put the functions in.** Paste this into Terminal, press Enter, paste the token when
+   it asks (nothing shows while you do) and press Enter again:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh all
+   ```
+
+   It counts them, one line each, and ends with **All 15 are in.** If it stops before
+   that, it says why: run the same line again.
+4. **Let Kanbo change your calendars.** Open <https://www.kanbo.co.uk/calendar> and reload
+   it. On the left, under each of your accounts, press **Let Kanbo change this calendar**.
+   Google or Outlook asks you, once for each account. Google says first that it hasn't
+   verified this app: choose **Advanced**, then the link at the bottom, **Go to
+   htnchiljplrnjkwimgla.supabase.co (unsafe)**. That's Kanbo's own server. If there are
+   boxes to tick, tick them all. Then drag a meeting of your own to another time: it has
+   moved in Google too.
+5. **Look at the rest.** Under somebody else's comment it now says **Report**, and in the
+   Calendar, on the left, there's **Booking link** (Step 32, number 3, tries one out).
 
 ---
 
@@ -2363,7 +2508,8 @@ scope `profile`. Details, and what happens in between, are in
 **Changing events from Kanbo.** The Calendar page needs the updated `calendar` function and
 one more permission from each account (Google's `calendar.events`, Microsoft's
 `Calendars.ReadWrite`). The order, and where to press, are in `CALENDAR_SETUP.md` under
-"Changing events from Kanbo". There's no database update. The site and the function can go
+"Changing events from Kanbo". It needs the version of Kanbo that may change calendars: how to
+see whether you have it is at the top there. There's no database update. The site and the function can go
 out in either order: an older function is read from as before, and the page offers nothing
 it can't do. To go back, deploy the older function: accounts that were allowed to write go
 on being read.

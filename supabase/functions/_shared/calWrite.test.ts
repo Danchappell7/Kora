@@ -20,6 +20,7 @@ const provider = (async (url: string | URL, init: RequestInit = {}) => {
   const no = refuse?.(c); if (no === "lost") throw new TypeError("network"); if (no) return no;
   const google = u.hostname === "www.googleapis.com", m = /\/events(?:\/([^/]+))?(?:\/(\w+))?$/.exec(c.path), id = m?.[1], what = m?.[2];
   const tag = () => (google ? { etag: `"${++n}"` } : { "@odata.etag": `W/"${++n}"` });
+  if (c.q.$expand) return Response.json({ ...events.get(id!), cancelledOccurrences: [], exceptionOccurrences: [] });
   const give = (e: Raw) => { const out = { ...e }; if (!google) { for (const k of ["start", "end"]) out[k] = e[k]; } return Response.json(out); };
   if (c.path.endsWith("/freeBusy")) return Response.json({ calendars: Object.fromEntries(c.body.items.map(({ id }: Raw) => [id, id.startsWith("hidden") ? { errors: [{ reason: "notFound" }], busy: [] } : { busy: [{ start: c.body.timeMin, end: new Date(Date.parse(c.body.timeMin) + 3_600_000).toISOString() }] }])) });
   if (c.path.endsWith("/me/calendar") || /\/calendars\/[^/]+$/.test(c.path)) return Response.json({ allowedOnlineMeetingProviders: ["teamsForBusiness"], defaultOnlineMeetingProvider: "unknown" });
@@ -86,7 +87,8 @@ describe("a new event in Google", () => {
     await createEvent(G, "primary", { title: "Plan", when }, how);
     expect(sent("POST").map((c) => c.body.id)).toEqual([last("POST").body.id, last("POST").body.id]);
     refuse = (c) => (c.method === "POST" ? "lost" : null);
-    expect(await why(createEvent(G, "primary", { title: "Plan", when }, how))).toMatch(/^unavailable: .*can't tell whether/);
+    expect(await why(createEvent(G, "primary", { title: "Plan", when }, how))).toMatch(/^unavailable: .*it wasn't done/);   // (looked up, and not there)
+    refuse = () => "lost"; expect(await why(createEvent(G, "primary", { title: "Plan", when }, how))).toMatch(/^unavailable: .*may be in your calendar already/);
   });
   it("an account that only reads isn't even tried, nor an event that can't be", async () => {
     expect(await why(createEvent({ ...G, writes: false }, "primary", full, how))).toMatch(/^reconnect: Kanbo may only read/);
@@ -235,7 +237,7 @@ describe("an answer", () => {
     expect(await why(answerRaw(G, "primary", "ev", "yes", how))).toMatch(/^no/);
   });
   it("in Outlook it's a word of its own, and the organiser hears unless you say so", async () => {
-    events.set("ev", { id: "ev", isOrganizer: false, seriesMasterId: "S" }); events.set("S", { id: "S", isOrganizer: false });
+    events.set("ev", { id: "ev", isOrganizer: false, seriesMasterId: "S" }); events.set("S", { id: "S", isOrganizer: false, attendees: [{ type: "required", emailAddress: { address: M.email } }] });
     await answerRaw(M, "primary", "ev", "no", { ...how, note: "Away", tell: true });
     expect(last("POST")).toMatchObject({ path: "/v1.0/me/events/ev/decline", body: { comment: "Away", sendResponse: true } });
     await answerRaw(M, "cal2", "ev", "maybe", { ...how, which: "all", tell: false });

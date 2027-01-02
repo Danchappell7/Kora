@@ -55,7 +55,13 @@ export type Block = EventBlock | TaskBlock | BusyBlock | DraftBlock | OfferBlock
 
 /** Something that doesn't exist yet: what Quick add is filling in. */
 export interface Draft {
+  /** the zone by whose clock `spot` is: the days may go by another one by the time it's taken up again */
+  clock?: string;
   makes: "event" | "task"; spot: Spot; title: string; cal: string | null;
+  /** the id of what it makes, once it has been sent: sent again, in whatever words, it's the same one */
+  key?: string;
+  /** …and it may be there, as long as no answer has come: the calendars it was sent to, and in what words. "": in more than one way, so nobody can say which got there */
+  sent?: { cals: string[]; said: string };
   /** the rest of its form, kept here so that nothing filled in is lost when it's dragged or put aside (lib/cal/fields: formOfDraft) */
   more?: DraftMore;
 }
@@ -67,7 +73,7 @@ export interface DraftMore {
   quiet?: boolean;
   projectId?: string; assigneeId?: string; notes?: string;
   /** words in the title that were read as its time (lib/cal/draft): where it was before them, and where they put it */
-  read?: { from: Spot; to: Spot; said: string };
+  read?: { from: Spot; to: Spot; said: string; /** the repeat they gave it, and the one it had before */ rule?: string; had?: string | null; hadFrom?: string };
   /** the words somebody doesn't want read */
   refused?: string;
 }
@@ -96,11 +102,19 @@ export interface SendHow {
   which?: Which;
   /** The guests get an email from Google or Outlook; left out, they don't. For an answer: whoever asked is told of it, unless it's false. */
   tell?: boolean;
+  /** Said yes to: days of the series that were changed by themselves go back to its own time and words. */
+  anyway?: true;
+  /** An Undo: what the change had written over (Changed.before) goes back exactly as it was. */
+  back?: Before;
 }
+/** What a change wrote over and what it left, in Google's or Outlook's own words: kept for the Undo, and never looked into here. */
+export type Before = Record<string, unknown>;
+/** before: left out where the change can't be taken back */
+export type Changed = ExternalEvent & { before?: Before };
 
-/** An event just deleted: gone from the page at once, and from the calendar a few seconds later (or at once when the page is left), so
- *  that Undo is a true one and nobody gets a cancellation for a slip. `sent` is rejected, and the event back, when it was refused. */
-export interface Removal { /** false: it has gone already, and can't be taken back */ undo(): void | boolean; sent: Promise<void> }
+/** An event just deleted: gone from the page at once, and from the calendar when whoever offers the Undo says `now` (or when the page is
+ *  closed or out of sight), so that Undo is a true one and nobody gets a cancellation for a slip. `sent` is rejected, and the event back, when it was refused. */
+export interface Removal { /** false: it has gone already, and can't be taken back */ undo(): void | boolean; /** the Undo is no longer offered */ now(): void; sent: Promise<void> }
 
 /** useCalendar: the events between two days, and everything that can be done to them. Changes show at once; one that's refused is
  *  put back, and the promise is rejected with words to show. */
@@ -115,8 +129,12 @@ export interface CalendarData {
   /** this server can write (after an owner has renewed it) */
   writes: boolean;
   refresh(): Promise<void>;
-  create(calKey: string, e: EventInput, how?: SendHow): Promise<ExternalEvent>;
-  change(e: ExternalEvent, patch: Partial<EventInput>, how?: SendHow): Promise<ExternalEvent>;
+  /** key: the form's own id for it (Draft.key) */
+  create(calKey: string, e: EventInput, how?: SendHow, key?: string): Promise<ExternalEvent>;
+  /** something new whose answer never came, by its form's id: is it there after all? null: no such thing was sent, so it certainly isn't.
+   *  cals: where it was sent, for when the page has been loaded again since (Draft.sent) */
+  made(key: string, cals?: string[]): Promise<ExternalEvent | null> | null;
+  change(e: ExternalEvent, patch: Partial<EventInput>, how?: SendHow): Promise<Changed>;
   moveTo(e: ExternalEvent, calKey: string, how?: SendHow): Promise<ExternalEvent>;
   remove(e: ExternalEvent, how?: SendHow & { note?: string }): Removal;
   answer(e: ExternalEvent, a: Exclude<EventAnswer, "asked">, how?: SendHow & { note?: string }): Promise<void>;

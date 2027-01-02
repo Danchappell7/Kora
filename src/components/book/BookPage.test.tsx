@@ -18,7 +18,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { const a: Ask = { query: url.includes("?") ? new URL(url).searchParams : null, body: init?.body ? JSON.parse(String(init.body)) : null }; asked.push(a); const [status, body] = answer(a); return new Response(JSON.stringify(body), { status }); }));
   window.history.replaceState(null, "", "/book/ada");
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); sessionStorage.clear(); window.history.replaceState(null, "", "/"); });
 const zone = (z: string) => fireEvent.change(document.querySelector("select")!, { target: { value: z } });
 const times = () => [...document.querySelectorAll(".kbook-time")].map((x) => x.textContent);
 const type = (name: string, value: string) => fireEvent.change(document.querySelector(`[name="${name}"]`)!, { target: { value } });
@@ -102,6 +102,22 @@ describe("booking it", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/offline|connection/i)); expect(asked.length).toBe(n + 1); line.mockRestore();
     expect(new Set(asked.filter((a) => a.body).map((a) => a.body!.key)).size).toBe(1);
   });
+  it("it may have worked: that's said plainly, and the same page opened again finds out, with the same key", async () => {
+    await open(); fireEvent.click(document.querySelector(".kbook-time")!); fillIn(); const before = answer;
+    answer = (a) => (a.query ? before(a) : [503, { reason: "unsure", error: "This may have worked. Don’t book again yet." }]); fireEvent.click(screen.getByRole("button", { name: "Book it" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/may have worked/); expect(asked.filter((a) => a.body)).toHaveLength(1); const key = asked.find((a) => a.body)!.body!.key;
+    cleanup(); render(<BookPage at={{ code: "ada" }} />); expect(await screen.findByRole("heading", { name: "Your booking may have worked" })).toBeTruthy(); expect(times()).toHaveLength(0); expect(asked[asked.length - 1].body).toMatchObject({ action: "see", token: key });
+    answer = (a) => (a.query ? before(a) : [200, { booked: BOOKED, page: null }]); fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "You’re booked" })).toBeTruthy(); expect(window.location.pathname).toBe(`/booking/${key}`);
+    // (it's known now: the link opened once more is for another one)
+    cleanup(); answer = before; await open();
+  });
+  it("…and when it turns out it didn't, a time can be chosen, with a new key", async () => {
+    await open(); fireEvent.click(document.querySelector(".kbook-time")!); fillIn(); const before = answer; answer = () => { throw new TypeError("lost"); }; fireEvent.click(screen.getByRole("button", { name: "Book it" })); await screen.findByRole("alert");
+    const key = asked.find((a) => a.body)!.body!.key; cleanup(); answer = (a) => (a.body?.action === "see" ? [404, { reason: "not_found" }] : before(a)); await open();
+    fireEvent.click(document.querySelector(".kbook-time")!); fillIn(); fireEvent.click(screen.getByRole("button", { name: "Book it" })); await screen.findByRole("heading", { name: "You’re booked" });
+    expect(asked.filter((a) => a.body?.action === "book").pop()!.body!.key).not.toBe(key);
+  });
   it("sends what's written, then shows it's booked at an address of their own", async () => {
     await open(); fireEvent.click(document.querySelector(".kbook-time")!); fillIn();
     fireEvent.click(screen.getByRole("button", { name: "Book it" }));
@@ -171,6 +187,55 @@ describe("a booking's own page", () => {
     own(); fireEvent.click(await screen.findByRole("button", { name: "Cancel it" })); const before = answer; let n = 0;
     answer = (a) => { if (a.body!.action === "cancel" && !n++) throw new TypeError("lost"); return before(a); };
     fireEvent.click(screen.getByRole("button", { name: "Cancel the meeting" })); expect(await screen.findByRole("heading", { name: "This meeting is cancelled" })).toBeTruthy(); expect(n).toBe(2);
+  });
+  it("one that can't be found says so, and what can't be cancelled here says what to do", async () => {
+    own({ unseen: true }, null); expect(await screen.findByText(/can’t find this meeting in Ada’s calendar.*check with Ada/)).toBeTruthy();
+    const before = answer; answer = (a) => (a.body!.action === "cancel" ? [409, { reason: "cant", error: "We’ve told Ada that you want to." }] : before(a));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel it" })); fireEvent.click(screen.getByRole("button", { name: "Cancel the meeting" })); expect((await screen.findByRole("alert")).textContent).toBe("We’ve told Ada that you want to."); expect(asked.filter((a) => a.body?.action === "cancel")).toHaveLength(1);
+  });
+  it("one that isn't out of the calendar yet isn't said to be cancelled: what was asked for, what they can do, and trying again", async () => {
+    own(); fireEvent.click(await screen.findByRole("button", { name: "Cancel it" })); const before = answer; answer = (a) => (a.body!.action === "cancel" ? [503, { reason: "later", error: "It’s still on. We’ve told Ada.", booked: { ...BOOKED, leaving: "guest" } }] : before(a));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the meeting" })); expect((await screen.findByRole("alert")).textContent).toBe("It’s still on. We’ve told Ada."); expect(screen.getByRole("heading", { name: "Not cancelled yet" })).toBeTruthy(); expect(asked.filter((a) => a.body?.action === "cancel")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Change the time" })).toBeNull(); expect(screen.queryByRole("button", { name: "Google Calendar" })).toBeNull();
+    answer = before; fireEvent.click(screen.getByRole("button", { name: "Try again now" })); expect(await screen.findByRole("heading", { name: "This meeting is cancelled" })).toBeTruthy(); cleanup();
+    own({ leaving: "guest" }, null); expect(await screen.findByText(/^You asked to cancel this, and Ada’s calendar hasn’t said that it’s gone, so it’s still on\. We’ll try again/)).toBeTruthy(); expect(screen.getByRole("heading", { name: "Not cancelled yet" })).toBeTruthy();
+  });
+  it("they can keep it after all while it's their own wish; then it's as it was", async () => {
+    own({ leaving: "guest" }, null); const keep = await screen.findByRole("button", { name: "Keep the meeting" });
+    answer = (a) => [200, { booked: BOOKED, page: { ...PAGE, lengths: [30] }, ...(a.body!.action === "see" ? { times: TIMES } : {}) }]; fireEvent.click(keep);
+    expect(await screen.findByRole("heading", { name: "It’s on as planned" })).toBeTruthy(); expect(last()).toEqual({ action: "keep", token: "t".repeat(32) }); expect(await screen.findByRole("button", { name: "Change the time" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Cancel it" })).toBeTruthy();
+  });
+  it("…and when it was too late, it says that it's cancelled, by them", async () => {
+    own({ leaving: "guest" }, null); const keep = await screen.findByRole("button", { name: "Keep the meeting" });
+    answer = (a) => (a.body!.action === "keep" ? [409, { reason: "cancelled", error: "It’s been cancelled already." }] : [503, { reason: "unavailable", error: "x" }]); fireEvent.click(keep);
+    expect(await screen.findByRole("heading", { name: "This meeting is cancelled" })).toBeTruthy(); expect(screen.getByText(/You cancelled it\./)).toBeTruthy(); expect(screen.queryByRole("button", { name: "Keep the meeting" })).toBeNull();
+  });
+  it("the other side's wish is theirs: it says whose it is, and there's nothing to keep or to try here", async () => {
+    own({ leaving: "owner" }, null); expect(await screen.findByText(/^Ada asked to cancel this, and their calendar hasn’t said that it’s gone, so it’s still on\. Check with Ada/)).toBeTruthy();
+    expect(screen.queryByText(/You asked/)).toBeNull(); expect(screen.queryByRole("button", { name: "Keep the meeting" })).toBeNull(); expect(screen.queryByRole("button", { name: "Try again now" })).toBeNull(); expect(screen.getByRole("button", { name: "Look again" })).toBeTruthy();
+  });
+  it("both wish it: it says so, each can take back their own, and it's cancelled by both", async () => {
+    for (const both of [{ leaving: "both" }, { leaving: "owner", wants: true }]) { own(both, null); expect(await screen.findByText(/^You and Ada both asked to cancel this, and Ada’s calendar hasn’t said that it’s gone, so it’s still on\. We’ll try again/)).toBeTruthy(); expect(screen.queryByText(/Ada asked to cancel this|^You asked to cancel/)).toBeNull(); expect(screen.getByRole("button", { name: "Try again now" })).toBeTruthy(); cleanup(); }
+    own({ leaving: "both" }, null); const keep = await screen.findByRole("button", { name: "Keep the meeting" }); answer = () => [200, { booked: { ...BOOKED, leaving: "owner" }, page: null, times: [] }]; fireEvent.click(keep);
+    expect(await screen.findByText(/^Ada asked to cancel this, and their calendar/)).toBeTruthy(); expect(screen.getByRole("heading", { name: "Not cancelled yet" })).toBeTruthy(); expect(screen.queryByRole("button", { name: "Keep the meeting" })).toBeNull(); cleanup();
+    own({ state: "cancelled", cancelledBy: "both", reason: "Away" }, null); expect(await screen.findByText(/^You and Ada both cancelled it\. They wrote: “Away” To meet after all/)).toBeTruthy();
+  });
+  it("a move while it's being cancelled says why, and then shows how it is, with what can be done", async () => {
+    own(); fireEvent.click(await screen.findByRole("button", { name: "Change the time" })); await waitFor(() => expect(document.querySelector(".kbook-time")).toBeTruthy()); fireEvent.click(document.querySelector(".kbook-time")!);
+    answer = (a) => (a.body!.action === "move" ? [409, { reason: "cant", error: "You’ve asked to cancel this meeting, so it can’t be moved.", booked: { ...BOOKED, leaving: "guest" } }] : [503, { reason: "unavailable", error: "x" }]); fireEvent.click(await screen.findByRole("button", { name: "Move it" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("You’ve asked to cancel this meeting, so it can’t be moved."); expect(screen.getByRole("heading", { name: "Not cancelled yet" })).toBeTruthy(); expect(screen.getByRole("button", { name: "Keep the meeting" })).toBeTruthy(); expect(screen.queryByRole("button", { name: "Change the time" })).toBeNull();
+  });
+  it("one that repeats now: nothing of it is moved or cancelled here, its owner is told of the wish, and they can answer for themselves", async () => {
+    own({ series: true }); expect(await screen.findByText(/^This has become a repeating meeting, so it can’t be moved or cancelled here\. You can answer for yourself in your own calendar/)).toBeTruthy();
+    for (const name of ["Change the time", "Cancel it", "Cancel the meeting", "Google Calendar"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tell Ada you can’t make it" })); fireEvent.change(screen.getByLabelText(/Why/), { target: { value: "Ill" } });
+    answer = (a) => (a.body!.action === "cancel" ? [409, { reason: "cant", error: "We’ve told Ada." }] : [200, { booked: { ...BOOKED, series: true, wants: true }, page: null, times: [] }]); fireEvent.click(screen.getByRole("button", { name: "Pass it on" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("We’ve told Ada."); expect(last()).toMatchObject({ action: "cancel", reason: "Ill" }); expect(await screen.findByRole("button", { name: "Keep the meeting" })).toBeTruthy(); expect(screen.queryByRole("button", { name: "Try again now" })).toBeNull(); cleanup();
+    own({ series: true, wants: true }, null); expect(await screen.findByText(/We’ve told Ada that you want to cancel\. You can answer for yourself/)).toBeTruthy(); expect(screen.getByRole("heading", { name: "Not cancelled yet" })).toBeTruthy(); expect(screen.getByRole("button", { name: "Keep the meeting" })).toBeTruthy();
+  });
+  it("a wish that was passed on says so, and can be taken back or tried again", async () => {
+    own({ wants: true }); expect(await screen.findByText(/^You asked to cancel this\. It couldn’t be done from here, so we’ve told Ada/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Keep the meeting" })).toBeTruthy(); expect(screen.getByRole("button", { name: "Try again now" })).toBeTruthy(); expect(screen.queryByRole("button", { name: "Cancel it" })).toBeNull();
   });
   it("cancelled by the other side says so", async () => { own({ state: "cancelled", cancelledBy: "owner", reason: "I’m away" }, null); expect(await screen.findByText(/Ada cancelled it: “I’m away”/)).toBeTruthy(); });
 });

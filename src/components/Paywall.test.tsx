@@ -68,6 +68,23 @@ describe("Settings › Billing panel", () => {
     expect(screen.queryByRole("button", { name: "Choose a plan" })).toBeNull();
   });
 
+  it("0069: Kanbo is free and the CRM is the paid part: how it stands for this team, and no price anywhere", () => {
+    vi.useFakeTimers({ now: new Date("2027-01-03T12:00:00Z"), toFake: ["Date"] });
+    const onAsk = vi.fn(), says = (crm: object) => {
+      const { container, unmount } = render(<BillingPanel enabled={false} subscription={null} crm={{ team: "Northwind Studio", open: false, until: null, asked: null, mayAsk: true, onAsk, ...crm }} />);
+      expect(screen.getByRole("heading", { name: "Kanbo is free" })).toBeInTheDocument(); expect(container.textContent!.replace(/<style>.*/s, "")).not.toContain("£");
+      const text = container.textContent!, ask = screen.queryByRole("button"); if (ask) fireEvent.click(ask); unmount(); return [text, ask?.textContent ?? null] as const;
+    };
+    const [closed, ask] = says({}); expect(closed).toContain("Northwind Studio doesn’t have it. You can ask for it, and we agree the price with you"); expect(ask).toBe("Ask for the CRM"); expect(onAsk).toHaveBeenCalledTimes(1);
+    expect(says({ asked: "2027-01-02" })).toEqual([expect.stringContaining("asked for it on 2 January"), "See your request"]);
+    expect(says({ mayAsk: false })).toEqual([expect.stringContaining("An owner or admin of your team can ask for it."), null]);
+    expect(says({ open: null })).toEqual([expect.stringContaining("We couldn’t check just now whether Northwind Studio has it. Open the CRM to see."), "Open the CRM"]); expect(says({ open: null })[0]).not.toContain("doesn’t have it");
+    expect(says({ until: "2027-01-14" })[0]).toContain("Northwind Studio’s trial ended on 14 January.");
+    expect(says({ open: true })).toEqual([expect.stringContaining("Northwind Studio has the CRM."), null]);
+    expect(says({ open: true, until: "2027-01-14" })).toEqual([expect.stringContaining("on trial until 14 January. After that it closes, and everything in it is kept."), null]);
+    expect(says({ team: null })).toEqual([expect.stringContaining("It’s for teams."), null]); vi.useRealTimers();
+  });
+
   it("is free while billing is off, and guests are sent to their admin", () => {
     const { unmount } = render(<BillingPanel enabled={false} subscription={null} />);
     expect(screen.getByText("Kanbo is free during early access.")).toBeInTheDocument();

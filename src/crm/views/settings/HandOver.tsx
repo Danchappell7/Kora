@@ -7,7 +7,7 @@ import { useToast } from "../../../components/Toast";
 import type { Crm, CrmRoute } from "../../contracts";
 import type { CrmBackend } from "../../data/backend";
 import { idsIn, peopleIn } from "../../data/named";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { Skeleton } from "../../kit";
 import { CrmLink } from "../../router";
 import { Block, Check, Field, Note, count, nf, useSave } from "./bits";
@@ -54,12 +54,12 @@ function Places({ places }: { places: NamedPlace[] }) {
 export function HandOver({ from, name, onClose }: { from: Id; /** how to call them */ name: string; onClose(): void }) {
   const crm = useCrm();
   const toast = useToast();
-  const [owned, setOwned] = useState<OwnedCount[] | null>(null), [error, setError] = useState<string | null>(null);
+  const [owned, setOwned] = useState<OwnedCount[] | null>(null), [error, setError] = useWrong(null, "That didn’t load. Try again.");
   const [skip, setSkip] = useState<Set<What>>(new Set());
   const [to, setTo] = useState<Id>("");
   const [tried, setTried] = useState(false);
   const [at, setAt] = useState<{ moved: number; total: number } | null>(null);
-  const [end, setEnd] = useState<string | null>(null);
+  const [end, setEnd] = useWrong();
   const stop = useRef(false), who = useRef<HTMLSelectElement>(null);
   const [, save] = useSave();
   const load = () => { setError(null); void crm.backend.ownedBy(from).then(setOwned, (e) => setError(said(e))); };
@@ -158,7 +158,7 @@ export function namings(crm: Pick<Crm, "members" | "workflows" | "attributes" | 
 export function LeftBehind() {
   const crm = useCrm();
   const known = useMemo(() => traces(crm), [crm]), within = useMemo(() => namings(crm), [crm]);
-  const [found, setFound] = useState<Map<Id, number> | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [found, setFound] = useState<Map<Id, number> | null>(null), [busy, setBusy] = useState(false), [error, setError] = useWrong();
   const [open, setOpen] = useState<{ id: Id; name: string } | null>(null);
   const look = async () => {
     setBusy(true); setError(null);

@@ -8,7 +8,7 @@ import type { CrmPrompt, Id } from "../../../../supabase/functions/_shared/crm/t
 import { Button, IconButton, Sheet, Toggle } from "../../../components/primitives";
 import { Icon } from "../../../components/primitives/Icon";
 import { useToast } from "../../../components/Toast";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { Skeleton, useConfirm } from "../../kit";
 import { fold } from "../../kit/base";
 import { fillPrompt } from "./context";
@@ -83,7 +83,7 @@ export function PromptsSheet({ prompts, start, onUse, onClose }: { prompts: Prom
   const confirm = useConfirm();
   const empty = (text = ""): Form => ({ title: "", text, shared: false });
   const [form, setForm] = useState<Form | null>(start != null ? empty(start) : null), first = useRef(form);
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useWrong();
   const title = useRef<HTMLInputElement>(null), text = useRef<HTMLTextAreaElement>(null);
   const edit = (f: Form) => { first.current = f; setForm(f); setError(null); };
   const changed = !!form && !!first.current && (form.title !== first.current.title || form.text !== first.current.text || form.shared !== first.current.shared);

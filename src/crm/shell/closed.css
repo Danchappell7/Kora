@@ -1,0 +1,19 @@
+/* KANBO CRM — the page of a team that hasn't got it (shell/Closed.tsx), in the CRM's own frame (shell.css) */
+.kcs-closed-side { width: 236px; }
+.kcs-closed-top { flex-shrink: 0; padding: env(safe-area-inset-top, 0px) 0 8px; border-bottom: 1px solid var(--hairline); background: var(--bg-deep); }
+.kcs-closed { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 560px; margin: 0 auto; padding: clamp(24px, 9vh, 96px) var(--gutter, 32px) calc(32px + env(safe-area-inset-bottom, 0px)); }
+.kcs-closed h1 { margin: 0 0 4px; font: 600 22px/28px var(--font-head, var(--font-display)); letter-spacing: -0.016em; color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }
+.kcs-closed h2 { margin: 0; font: 600 14px/20px var(--font-ui); color: var(--ink); }
+.kcs-closed p { margin: 0; font: 400 14px/22px var(--font-ui); color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere; }
+.kcs-closed ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.kcs-closed li { display: flex; gap: 10px; font: 400 14px/22px var(--font-ui); color: var(--ink); }
+.kcs-closed li > svg { flex-shrink: 0; margin-top: 3px; color: var(--ink-3); }
+.kcs-closed-box { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; margin: 8px 0; padding: 16px; border: 1px solid var(--hairline-strong); border-radius: var(--r-lg, 12px); background: var(--surface); }
+.kcs-closed-box label { font: 500 13px/20px var(--font-ui); color: var(--ink); }
+.kcs-closed-box label > span { font-weight: 400; color: var(--ink-3); }
+.kcs-closed-box .kfield { box-sizing: border-box; width: 100%; }
+.kcs-closed .kcs-closed-dim { font-size: 13px; line-height: 20px; color: var(--ink-3); }
+.kcs-closed .kcs-closed-err { font-size: 13px; line-height: 20px; color: var(--signal); }
+.kcs-closed-back { margin: 8px 0 0 -8px; }
+.kcs-closed-back .kcs-link { color: var(--ink-2); }
+@media (pointer: coarse) { .kcs-closed-box .kfield { font-size: 16px; } }

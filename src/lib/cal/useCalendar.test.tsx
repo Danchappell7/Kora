@@ -1,7 +1,7 @@
 /* What the Calendar page is given: with the demo's calendars (everything works), and with a calendar function from before writing. */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { store } from "../../data/store";
+import { CalendarError, cleanEvent, store } from "../../data/store";
 import type { CalendarConnection, ExternalEvent } from "../../data/types";
 import { CALENDAR_CHANGED } from "../calendars";
 import { addDays, dayAt, instantOf, localZone, weekStartOf } from "./days";
@@ -32,6 +32,23 @@ describe("with calendars that can be changed (the demo)", () => {
     let gone!: ReturnType<CalendarData["remove"]>; act(() => { gone = result.current.remove(made); }); expect(find(result.current, "Long lunch")).toHaveLength(0);
     act(() => { gone.undo(); }); expect(find(result.current, "Long lunch")).toHaveLength(1);
     await expect(result.current.create("nobody|x", plan("x"))).rejects.toThrow(/isn't here any more/);
+  });
+  it("says what the calendar function has to know: that they were asked, the form's id, and where it may be already", async () => {
+    const sent: [string, Record<string, unknown>][] = []; let no = true; vi.spyOn(store, "calendarSender").mockResolvedValue(async (action, body) => { sent.push([action, body]); if (action === "create" && no) { no = false; throw new CalendarError("no answer", 502, "unavailable"); } return { event: { ...one, title: "x" } }; });
+    const { result } = await open(), one = find(result.current, "Team standup")[0], cal = result.current.accounts[0].calendars[0];
+    await act(async () => { await result.current.create(cal.key, plan("Lunch"), { tell: true }, "f1").catch(() => undefined); await result.current.create(cal.key, plan("Lunch with Kit"), { tell: true }, "f1"); await result.current.change(one, { title: "x" }, { which: "following", anyway: true }); await result.current.change(one, { title: "y" }, { which: "this" }); });
+    expect(sent[0][1]).toMatchObject({ key: "f1" }); expect(sent[0][1]).not.toHaveProperty("tried"); expect(sent[1][1]).toMatchObject({ key: "f1", tried: [{ connection: cal.connectionId, calendar: cal.calendarId }] });
+    expect(sent[2][1]).toMatchObject({ which: "following", anyway: true }); expect(sent[3][1]).not.toHaveProperty("anyway");
+  });
+  it("…what was there before, for an Undo, and whether something's there after all", async () => {
+    const sent: [string, Record<string, unknown>][] = [], before = { put: { summary: "x", reminders: { overrides: [{ method: "email", minutes: 30 }] } } }; vi.spyOn(store, "calendarSender").mockResolvedValue(async (action, body) => { sent.push([action, body]); if (action === "create") throw new CalendarError("no answer", 502, "unavailable"); return { event: action === "made" ? null : { ...one, title: "y" }, before }; });
+    const { result } = await open(), one = find(result.current, "Team standup")[0], cal = result.current.accounts[0].calendars[0]; let was: unknown;
+    await act(async () => { was = (await result.current.change(one, { title: "y" })).before; }); expect(find(result.current, "y")[0]).not.toHaveProperty("before");
+    await act(async () => { await result.current.change(one, { title: "x" }, { back: before }); await result.current.create(cal.key, plan("Lunch"), undefined, "f9").catch(() => undefined); expect(await result.current.made("f9")).toBeNull(); });
+    expect(was).toEqual(before); expect(sent[0][1]).not.toHaveProperty("back"); expect(sent[1][1]).toMatchObject({ back: before }); expect(sent[3]).toEqual(["made", { connection: cal.connectionId, key: "f9", tried: [{ connection: cal.connectionId, calendar: cal.calendarId }] }]);
+  });
+  it("the other calendars an event is in are read as plain words, or not at all", () => {
+    const e = { id: "a", title: "a", start: "", end: "", allDay: false, provider: "google" }; expect(cleanEvent({ ...e, also: ["c|t", 7, null] as unknown as string[] }).also).toEqual(["c|t"]); for (const also of ["c|t", {}, [7]]) expect(cleanEvent({ ...e, also: also as unknown as string[] })).not.toHaveProperty("also");
   });
   it("all of a series, and an answer", async () => {
     const { result } = await open(), one = find(result.current, "Launch sync")[0], n = find(result.current, "Launch sync").filter((e) => e.series === one.series).length;

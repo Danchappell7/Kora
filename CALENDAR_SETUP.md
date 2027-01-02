@@ -77,6 +77,18 @@ Outlook accounts apart. See `docs/integrations/calendar-accounts.md`.
 
 ## Changing events from Kanbo
 
+**First see whether it's time.** This needs the version of Kanbo that may change calendars.
+Until it's out, Kanbo only reads them, also when you've done everything below. Paste this
+into Terminal:
+
+```bash
+cd ~/Downloads/kora-app && git pull -q && grep -c "CAL_WRITES: boolean = true" supabase/functions/_shared/calWrites.ts
+```
+
+**1** means go on. **0** means stop here: nothing is wrong, but the steps below would change
+nothing that anybody can see. Ask me for the version that may change calendars, and begin
+again when I've said that it's on the website.
+
 The Calendar page can add, move, change, answer and delete events. For that Kanbo asks for
 one more permission than it did at first:
 
@@ -94,9 +106,11 @@ There's no database update. To switch it on where calendars were set up before t
 2. **Microsoft:** open the app in <https://portal.azure.com> under **App registrations**, then
    **API permissions → Add a permission → Microsoft Graph → Delegated permissions**, tick
    `Calendars.ReadWrite` and press **Add permissions**. `Calendars.Read` can go.
-3. Deploy the function (step 4's `supabase functions deploy calendar --no-verify-jwt`).
+3. Deploy the function (step 4's `supabase functions deploy calendar --no-verify-jwt`). Then open
+   <https://htnchiljplrnjkwimgla.supabase.co/functions/v1/calendar?action=about>:
+   it says `"writes":true`.
 4. In Kanbo, open **Settings › Calendar & integrations** and press **Let Kanbo change this
    calendar** once for each account. On Google's screen, tick every box.
 
 Accounts connected before this go on being read, and say "Kanbo can only read this account."
-until step 4. Somebody who leaves Google's box for changing events unticked gets the same.
+until step 4. Booking links (DEPLOYMENT.md, Step 32) need this too. Somebody who leaves Google's box for changing events unticked gets the same.

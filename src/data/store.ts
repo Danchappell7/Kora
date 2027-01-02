@@ -463,6 +463,7 @@ export function cleanEvent(e: ExternalEvent): ExternalEvent {
   // who's in it: plain strings only, at most 50
   if (Array.isArray(e.attendees)) e.attendees = cleanAttendees(e.attendees);
   else delete e.attendees;
+  if (e.also) { const also = Array.isArray(e.also) ? e.also.filter((k) => typeof k === "string").slice(0, 50) : []; if (also.length) e.also = also; else delete e.also; }
   const https = (u: unknown) => typeof u === "string" && /^https:\/\//i.test(u);
   if (e.link && !https(e.link)) delete e.link;
   if (e.join && !https(e.join.url)) delete e.join;
@@ -4252,7 +4253,7 @@ export const store = {
   },
   /** Ready to change calendars (src/lib/cal/api.ts says what can be asked): what comes back sends one action, at once. */
   async calendarSender(): Promise<(action: string, body: Record<string, unknown>, leaving?: boolean) => Promise<Record<string, unknown>>> {
-    if (!supabase) return async (action, body) => { try { return (await demoCalBook()).act(action, body); } catch (e) { throw new CalendarError(e instanceof Error ? e.message : "Couldn't save that. Please try again.", 400, "wrong"); } };
+    if (!supabase) return async (action, body) => { try { return (await demoCalBook()).act(action, body); } catch (e) { throw new CalendarError(e instanceof Error ? e.message : "Couldn't save that. Please try again.", 400, (e as { reason?: string }).reason ?? "wrong"); } };
     const call = await calendarCaller();
     return (action, body, leaving) => call("", { action, ...body }, leaving);
   },

@@ -1,15 +1,18 @@
 /* Back from Google with a mailbox or a calendar. Whoever set off from the CRM goes back there however it went, with why noted
    for the page they left; whoever set off from Kanbo's own Mail or Calendar stays, and is told here. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 vi.mock("./auth/AuthProvider", async (real) => ({ ...(await real<object>()), useAuth: () => ({ configured: true, loading: false, recovery: false, user: { id: "m-self", email: "you@foundrise.example" }, session: null, signOut: vi.fn() }) }));
+vi.mock("./lib/beforeMeeting", async (real) => { const all = await real<typeof import("./lib/beforeMeeting")>(); return { ...all, meetingsRead: vi.fn(all.meetingsRead) }; });
 import App from "./App";
 import { ToastProvider } from "./components/Toast";
 import { setCalendarTrip } from "./crm/views/email/calendarTrip";
 import { endTrip, howItWent, setOff } from "./crm/views/email/parts";
 import { store } from "./data/store";
 import { loadAllChunks } from "./lib/lazyLoad";
+import { meetingsRead } from "./lib/beforeMeeting";
 import { CALENDAR_CHANGED } from "./lib/calendars";
+import { atSignOut } from "./lib/cal/atSignOut";
 import { noteConnectFrom } from "./lib/mail/connectFrom";
 import { MailError, mailApi } from "./lib/mail/mailApi";
 
@@ -110,9 +113,21 @@ describe("a calendar Kanbo may change", () => {
     await back("?calendar=finish&calendar_state=s&calendar_code=c");
     expect(await screen.findByText("Google calendar connected (ada@people.example)")).toBeInTheDocument(); expect(screen.queryByText(/can only read this account/)).toBeNull();
   }, 40_000);
-  it("Calendar changed something: Today's events are read again, once for several changes", async () => {
-    await back(""); const read = vi.spyOn(store, "calendarEvents"); await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); read.mockClear();
+  it("Calendar changed something: Today's events are read again, once for several changes, and what reminds of meetings hears of it", async () => {
+    await back(""); const read = vi.spyOn(store, "calendarEvents"); await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); read.mockClear(); vi.mocked(meetingsRead).mockClear();
     for (let i = 0; i < 3; i++) window.dispatchEvent(new Event(CALENDAR_CHANGED));
     await waitFor(() => expect(read).toHaveBeenCalled(), { timeout: 5_000 }); expect(read).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(meetingsRead).toHaveBeenCalledTimes(1)); expect(vi.mocked(meetingsRead).mock.calls[0]).toEqual(["m-self", await read.mock.results[0].value]);
+  }, 40_000);
+  it("disconnected: what was deleted or changed there a moment ago goes first, and is waited for", async () => {
+    const log: string[] = []; let went: () => void = () => undefined;
+    vi.spyOn(store, "listCalendarConnections").mockResolvedValue([{ id: "c1", provider: "google", accountEmail: "ada@people.example", selectedCalendars: null, canWrite: true }] as never);
+    vi.spyOn(store, "disconnectCalendar").mockImplementation(async () => { log.push("disconnected"); });
+    atSignOut(() => { log.push("sending"); return new Promise<void>((r) => { went = () => { log.push("sent"); r(); }; }); });
+    await back(""); fireEvent.click(screen.getByRole("button", { name: /, account$/ })); fireEvent.click(await screen.findByRole("menuitem", { name: /^Settings/ }));
+    fireEvent.click(await screen.findByText("Calendar & integrations", {}, { timeout: 10_000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Disconnect ada@people.example" }, { timeout: 10_000 }));
+    await waitFor(() => expect(log).toEqual(["sending"])); await act(async () => { await new Promise((r) => setTimeout(r, 30)); }); expect(log).toEqual(["sending"]);
+    await act(async () => { went(); }); await waitFor(() => expect(log).toEqual(["sending", "sent", "disconnected"])); atSignOut(async () => undefined);
   }, 40_000);
 });

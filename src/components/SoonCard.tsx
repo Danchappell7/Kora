@@ -10,8 +10,7 @@
    ============================================================ */
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Button, IconButton } from "./primitives";
-import { localZone } from "../lib/cal/days";
-import { readPrefs } from "../lib/cal/prefs";
+import { homeZone, readPrefs } from "../lib/cal/prefs";
 import { soonOwner, type Shown } from "../lib/soon";
 import { closeSoon, goSoon } from "../lib/soonClock";
 import { inWords, pathOf, spoken, timeOf } from "../lib/soonRules";
@@ -20,7 +19,7 @@ import "./soonCard.css";
 export { watchSoon } from "../lib/soonClock";
 
 export function SoonCard({ cards, now }: Pick<Shown, "cards" | "now">) {
-  const zone = localZone(), twelve = readPrefs(soonOwner() ?? undefined).twelve, box = useRef<HTMLElement>(null), from = useRef<Element | null>(null);
+  const zone = homeZone(soonOwner() ?? undefined), twelve = readPrefs(soonOwner() ?? undefined).twelve, box = useRef<HTMLElement>(null), from = useRef<Element | null>(null);
   // said once for each, politely: the words that count down are not the ones that are read out. (There first, and filled after: that's what gets read.)
   const told = useRef(new Set<string>()), [says, setSays] = useState("");
   const ids = cards.map((m) => m.id).join(" ");

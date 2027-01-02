@@ -3,13 +3,15 @@
    (pure). Where it is belongs to the grid as much as to the form:
    `spot` is the one truth for that, and the rest is in `more`.
    ============================================================ */
-import type { Task } from "../../data/types";
-import { addDays, clock, dayAt, instantOf, minuteAt } from "./days";
-import { spotOf, whenOfForm, type EventForm } from "./fields";
+import type { ExternalEvent, Task } from "../../data/types";
+import { addDays, clock, dayAt, instantOf, localZone, minuteAt } from "./days";
+import { formOf, spotOf, whenOfForm, type EventForm } from "./fields";
 import { notesHtml } from "./html";
-import { followDay } from "./repeat";
-import type { Draft, EventInput, Spot } from "./types";
-import { quickWhen } from "./words";
+import { sameEmail } from "./people";
+import { buildRepeat, followDay, sayRepeat } from "./repeat";
+import { taskRepeat, titleWhen } from "./titleWhen";
+import type { Draft, DraftMore, EventInput, Spot } from "./types";
+import { whenWords } from "./words";
 
 export function formOfDraft(d: Draft, zone: string): EventForm {
   const more = d.more?.form ?? {}, at = more.zone ?? zone, { spot } = d, allDay = spot.minute == null;
@@ -26,26 +28,52 @@ export function withSpot(d: Draft, spot: Spot, today: string): Draft {
   return { ...d, title: madeTitle(d, today), spot, more };
 }
 export function withForm(d: Draft, f: EventForm, zone: string, today: string): Draft {
-  const { title, allDay: _a, day, endDay: _e, minute: _m, endMinute: _n, ...rest } = f, at = withSpot({ ...d, title }, spotOf(f, zone), today);
+  const { title, allDay: _a, day, endDay: _e, minute: _m, endMinute: _n, ...rest } = f, at = withSpot({ ...d, title }, spotOf(f, zone), today), { read, ...more } = at.more ?? {};
+  // (another repeat by hand is the same as another time: the words that said the one before go)
+  if (read?.rule && rest.repeat !== read.rule) return { ...at, title: madeTitle(at, today), more: { ...more, form: rest, repeatFrom: day } };
   return { ...at, more: { ...at.more, form: rest, repeatFrom: day } };
 }
 
+/** the form of something new, with the title it will have */
+export const madeForm = (d: Draft, zone: string, today: string): EventForm => ({ ...formOfDraft(d, zone), title: madeTitle(d, today) });
+/** What was typed in an event that isn't there any more, as a new one. Without those who were in that one, and without the rest of its series:
+ *  neither was typed here */
+export function draftOf(e: ExternalEvent, f: EventForm, zone: string, cal: string | null): Draft {
+  const was = formOf(e, f.zone), { title, allDay: _a, day, endDay: _e, minute: _m, endMinute: _n, ...rest } = f;
+  return { makes: "event", title, cal, clock: zone, spot: spotOf(f, zone), more: { form: { ...rest, people: f.people.filter((g) => !was.people.some((x) => sameEmail(x.email, g.email))), repeat: f.repeat === was.repeat ? null : f.repeat }, repeatFrom: day } };
+}
+
+/* ---- what its title says ---- */
+/** its own words, as they're read for what it makes; a repeat begins no earlier than where it was put */
+const readingOf = (d: Draft, today: string) => (d.more?.read && same(d.more.read.to, d.spot) ? titleWhen(d.title, today, { from: d.more.read.from.day, task: d.makes === "task" }) : null);
+/** the repeat the words gave it, taken off again: what was there before is back, unless it was changed by hand since */
+function unrepeated(more: DraftMore, read: DraftMore["read"]): DraftMore {
+  if (!read?.rule || more.form?.repeat !== read.rule) return more;
+  return { ...more, form: { ...more.form, repeat: read.had ?? null }, repeatFrom: read.hadFrom };
+}
+
 /** the title as it's typed: "1pm" in it puts the block at one. Taken out again, it goes back */
-export function withTitle(d: Draft, title: string, today: string): Draft {
-  const read = d.more?.read, held = read && same(read.to, d.spot), base = held ? read.from : d.spot, q = quickWhen(title, today), { read: _, ...more } = d.more ?? {};
+export function withTitle(d: Draft, title: string, today: string, zone = localZone()): Draft {
+  const read = d.more?.read, held = read && same(read.to, d.spot), base = held ? read.from : d.spot, q = titleWhen(title, today, { from: base.day, task: d.makes === "task" }), { read: _, ...left } = d.more ?? {}, more = held ? unrepeated(left, read) : left;
   const no = read && !held ? read.said : d.more?.refused;   // (dragged since: the words have had their turn)
   if (!q || (no !== undefined && q.said.join("|") === no)) return { ...d, title, spot: base, more: no !== undefined ? { ...more, refused: no } : more };
-  const spot: Spot = { ...base, ...(q.day ? { day: q.day } : {}), ...(q.minute !== undefined ? { minute: q.minute } : {}), ...(q.length ? { length: q.length } : {}) };
+  const spot: Spot = { ...base, ...(q.day ? { day: q.day } : {}), ...(q.minute !== undefined ? { minute: q.minute } : {}), ...(q.length ? { length: q.length } : {}), ...(q.days ? { days: q.days } : {}) };
   if (spot.minute != null) delete spot.days;
-  return { ...d, title, spot, more: { ...more, read: { from: base, to: spot, said: q.said.join("|") } } };
+  const was = { from: base, to: spot, said: q.said.join("|") }, rule = q.repeat && buildRepeat(q.repeat, more.form?.zone ?? zone, spot.minute == null);
+  return { ...d, title, spot, more: rule ? { ...more, form: { ...more.form, repeat: rule }, repeatFrom: spot.day, read: { ...was, rule, had: more.form?.repeat ?? null, hadFrom: more.repeatFrom } } : { ...more, read: was } };
 }
 /** what in the title is being read as its time */
-export const readWords = (d: Draft, today: string): string[] => (d.more?.read && same(d.more.read.to, d.spot) ? quickWhen(d.title, today)?.said ?? [] : []);
+export const readWords = (d: Draft, today: string): string[] => readingOf(d, today)?.said ?? [];
+/** and where that puts it: "Mon 4 Jan, 09:00 to 09:30. Every week on Monday". Nothing when nothing was read */
+export function readSays(d: Draft, zone: string, o: { today: string; twelve?: boolean }): string {
+  const q = readingOf(d, o.today), { spot } = d, start = instantOf(spot.day, spot.minute ?? 0, zone), allDay = spot.minute == null; if (!q) return "";
+  return whenWords({ start, end: allDay ? instantOf(addDays(spot.day, Math.max(1, spot.days ?? 1)), 0, zone) : start + spot.length * 60_000, allDay }, zone, o) + (q.repeat ? `. ${sayRepeat(q.repeat, spot.day)}` : "");
+}
 export function refuseWords(d: Draft, _today: string): Draft {
   const { read, ...more } = d.more ?? {};
-  return read ? { ...d, spot: read.from, more: { ...more, refused: read.said } } : d;
+  return read ? { ...d, spot: read.from, more: { ...unrepeated(more, read), refused: read.said } } : d;
 }
-export const madeTitle = (d: Draft, today: string): string => (readWords(d, today).length ? quickWhen(d.title, today)!.title : d.title).trim();
+export const madeTitle = (d: Draft, today: string): string => (readingOf(d, today)?.title ?? d.title).trim();
 
 export function inputOf(d: Draft, zone: string, today = d.spot.day): EventInput {
   const f = formOfDraft(d, zone);
@@ -54,22 +82,23 @@ export function inputOf(d: Draft, zone: string, today = d.spot.day): EventInput 
     ...(f.repeat ? { repeat: f.repeat } : {}), ...(f.free ? { free: true } : {}), ...(f.privacy !== "default" ? { privacy: f.privacy } : {}), ...(f.reminders ? { reminders: f.reminders } : {}), ...(f.color ? { color: f.color } : {}),
   };
 }
-/** an event after all, or a task: its notes go with it */
-export function withMakes(d: Draft, makes: Draft["makes"]): Draft {
+/** an event after all, or a task: its notes go with it. today: its title is read again, since a task repeats in fewer ways */
+export function withMakes(d: Draft, makes: Draft["makes"], today?: string, zone?: string): Draft {
   if (makes === d.makes) return d;
   const { notes, form, ...more } = d.more ?? {};
-  return makes === "task" ? { ...d, makes, more: { ...more, form, notes: form?.notes || notes } } : { ...d, makes, more: { ...more, notes, ...(form || notes ? { form: { ...form, notes: notes ?? "" } } : {}) } };
+  const as: Draft = makes === "task" ? { ...d, makes, more: { ...more, form, notes: form?.notes || notes } } : { ...d, makes, more: { ...more, notes, ...(form || notes ? { form: { ...form, notes: notes ?? "" } } : {}) } };
+  return today && d.title ? withTitle(as, d.title, today, zone) : as;
 }
-/** one that was put aside, where it's taken up again: without what isn't here, and only what can be made here */
-export function draftHere(d: Draft, here: { projects: { id: string }[]; people: { id: string }[]; tasks: boolean; events: boolean }): Draft {
+/** one that was put aside, where it's taken up again: without what isn't here. (An event stays one where there's no calendar for it: whether it's a task is theirs to say) */
+export function draftHere(d: Draft, here: { projects: { id: string }[]; people: { id: string }[]; tasks: boolean }): Draft {
   const { projectId, assigneeId, ...more } = d.more ?? {};
   const at: Draft = { ...d, more: { ...more, ...(here.projects.some((x) => x.id === projectId) ? { projectId } : {}), ...(here.people.some((x) => x.id === assigneeId) ? { assigneeId } : {}) } };
-  return !here.events ? withMakes(at, "task") : !here.tasks ? withMakes(at, "event") : at;
+  return !here.tasks ? withMakes(at, "event") : at;
 }
 export function taskOf(d: Draft, today: string): Partial<Task> & { title: string } {
   // (a task has no field for a place: it's said under the notes)
-  const { spot, more } = d, place = more?.form?.location?.trim(), notes = [more?.notes?.trim(), place && `Place: ${place}`].filter(Boolean).join("\n\n");
-  return { title: madeTitle(d, today), dueDate: spot.day, ...(spot.minute == null ? {} : { dueTime: clock(spot.minute), focusMin: spot.length }), ...(more?.projectId ? { projectId: more.projectId } : {}), ...(more?.assigneeId ? { assigneeId: more.assigneeId } : {}), ...(notes ? { description: notes } : {}) };
+  const { spot, more } = d, often = readingOf(d, today)?.repeat, recurrence = often && taskRepeat(often), place = more?.form?.location?.trim(), notes = [more?.notes?.trim(), place && `Place: ${place}`].filter(Boolean).join("\n\n");
+  return { title: madeTitle(d, today), dueDate: spot.day, ...(spot.minute == null ? {} : { dueTime: clock(spot.minute), focusMin: spot.length }), ...(recurrence ? { recurrence } : {}), ...(more?.projectId ? { projectId: more.projectId } : {}), ...(more?.assigneeId ? { assigneeId: more.assigneeId } : {}), ...(notes ? { description: notes } : {}) };
 }
 /** somebody has filled something in: it isn't thrown away by a click elsewhere */
 export function draftSays(d: Draft): boolean {

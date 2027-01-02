@@ -7,7 +7,13 @@
 /* ---- the bar ---- */
 .kcp-bar { display: flex; align-items: center; gap: 6px; flex-shrink: 0; height: 48px; padding: 0 12px; border-bottom: 1px solid var(--line); min-width: 0; container: kcp-bar / inline-size; }
 .kcp-missing { flex-shrink: 0; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); font: 400 12px/18px var(--font-ui); color: var(--ink-2); }
-.kcp-bar h2 { flex-shrink: 0; max-width: 55cqw; margin: 0 6px 0 2px; font: 600 16px/24px var(--font-ui); letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kcp-bar h2 { flex-shrink: 0; display: flex; max-width: 55cqw; margin: 0 2px 0 -4px; font: 600 16px/24px var(--font-ui); letter-spacing: -0.01em; color: var(--ink); min-width: 0; }
+.kcp-where { min-width: 0; height: 28px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; font: inherit; letter-spacing: inherit; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.kcp-where:focus-visible, .kcp-where[aria-expanded="true"] { background: var(--fill-1); }
+@media (hover: hover) { .kcp-where:hover { background: var(--fill-1); } }
+.kcp-dating form { display: grid; gap: 6px; width: 268px; max-width: 100%; padding: 6px; }
+.kcp-dating form > p { margin: 0; padding: 0 2px; min-height: 32px; font: 400 12px/16px var(--font-ui); color: var(--ink-3); } .kcp-dating form > p[data-read] { font-weight: 600; font-size: 13px; line-height: 20px; color: var(--ink); }
+.kcp-dating .kcp-mini { padding: 0; }
 .kcp-way { display: flex; align-items: center; gap: 2px; }
 .kcp-gap { flex: 1 1 0; min-width: 0; }
 .kcp-busy { display: inline-flex; color: var(--icon-quiet); }
@@ -24,11 +30,11 @@
 .kcp-bar[data-narrow] { gap: 4px; padding: 0 calc(var(--gutter) - 6px); height: 52px; }
 @container kcp-bar (max-width: 520px) { .kcp-new { width: 28px; padding: 0; } .kcp-new .kbtn-label { display: none; } }
 .kcp-bar[data-narrow] .kcp-seglist { display: inline-flex; }
-.kcp-bar[data-narrow] h2 { margin: 0; flex-shrink: 1; }
+.kcp-bar[data-narrow] h2 { margin: 0 0 0 -6px; flex-shrink: 1; }
 .kcp-bar[data-narrow] > .kbtn { padding-inline: 6px; }
 /* (the longest month, and "Wed 29 Sep", whole on a phone 360 wide, and the narrowest say the month in three letters. A container's width is without its padding: 20px less than the phone's) */
 @container kcp-bar (max-width: 352px) { .kcp-bar[data-narrow] h2 { font-size: 15px; } .kcp-bar[data-narrow] > .kcp-busy { display: none; } }
-@container kcp-bar (max-width: 320px) { .kcp-bar[data-narrow] h2[data-least] { display: flex; align-items: center; font-size: 0; } .kcp-bar[data-narrow] h2[data-least]::after { content: attr(data-least) / ""; font-size: 15px; } }
+@container kcp-bar (max-width: 320px) { .kcp-bar[data-narrow] .kcp-where[data-least] { display: flex; align-items: center; font-size: 0; } .kcp-bar[data-narrow] .kcp-where[data-least]::after { content: attr(data-least) / ""; font-size: 15px; } }
 .kcp-bar[data-narrow] .kcp-pick { white-space: nowrap; padding-inline: 6px; } .kcp-bar[data-narrow] .kcp-join { gap: 0; min-width: 0; padding: 0 9px; }
 .kcp-bar[data-narrow] .kcp-join b, .kcp-bar[data-narrow] .kcp-join small { display: none; }
 
@@ -48,6 +54,12 @@
 .kcp-timeopt { font-variant-numeric: tabular-nums; }
 .kcp-timeopt[aria-selected="true"] { color: var(--accent-text); font-weight: 600; background: var(--bg-selected); }
 .kcp-menuhint { max-width: 220px; margin: 0; padding: 4px 8px 8px; font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
+/* (where the list of zones comes up when it was asked for by a key) */
+.kcp-zoneat { align-self: flex-start; width: 1px; height: 1px; margin: 0 0 -1px 12px; }
+.kcp-zoneline { display: flex; align-items: center; justify-content: center; gap: 10px; padding-block: 6px; background: var(--accent-tint); color: var(--ink); text-align: center; }
+.kcp-zoneline > .kibtn { margin: -4px -8px -4px 0; }
+.kcp-zonedo { display: flex; flex-shrink: 0; }
+.kcp-zonename { display: flex; align-items: flex-end; gap: 8px; padding: 4px 4px 4px 8px; } .kcp-zonename > label { flex: 1; min-width: 0; font: 500 12px/16px var(--font-ui); color: var(--ink-2); } .kcp-zonename .kfield { width: 100%; margin-top: 4px; }
 .kcp-zones { max-height: 300px; margin-top: 4px; overflow: auto; overscroll-behavior: contain; }
 .kcp-none { margin: 0; padding: 12px 8px; font: 400 13px/20px var(--font-ui); color: var(--ink-3); }
 .kcp-find { width: 100%; }
@@ -196,6 +208,7 @@ textarea.kcp-title:is(:focus, :focus-visible) { outline: none !important; box-sh
 /* (they have the focus so that no button of theirs does: nothing to see) */
 :is(.kcp-sheet, .kcp-asks, .kcp-panel):is(:focus, :focus-visible) { outline: none !important; }
 .kcp-asks { display: grid; gap: 12px; } .kcp-asks p { margin: 0 0 6px; font: 400 13px/20px var(--font-ui); color: var(--ink-3); } .kcp-asks label { display: flex; align-items: center; gap: 10px; min-height: 32px; font: 500 14px/20px var(--font-ui); color: var(--ink); cursor: pointer; } .kcp-asks .kfield { width: 100%; }
+.kcp-keyson { margin: 14px 0 2px; font: 600 12px/18px var(--font-ui); color: var(--ink-2); }
 .kcp-keys { display: grid; margin: 0; } .kcp-keys > div { display: flex; align-items: center; justify-content: space-between; min-height: 30px; font: 500 13px/20px var(--font-ui); color: var(--ink); } .kcp-keys dd { display: flex; gap: 4px; margin: 0; }
 
 /* (a panel cuts off what sticks out of it: words on a button open inwards, and downwards at the top) */
@@ -222,4 +235,4 @@ textarea.kcp-title:is(:focus, :focus-visible) { outline: none !important; box-sh
 /* (a message from the change before this one would lie on the last question) */
 @media (max-width: 799px) { body:has(.ktoast) .kcp-asks { padding-bottom: 64px; } }
 /* (a phone zooms in on a field with smaller words than this) */
-@media (max-width: 799px) { .kcp-sheet :is(input:not([type="checkbox"]), textarea:not(.kcp-title)), .kcp-find { font-size: 16px; } .kcp-sheet .kcp-title { font-size: 19px; } .kcp-sheet :is(.kcp-when .kdate, .kcp-pick, .kcp-still, .kcp-person, .kcp-notes, .kcp-place, .kcp-allday, .kcp-calname, .kcp-matename, .kcp-taskname, .kcp-line) { font-size: 15px; } .kcp-sheet .kcp-peoplesum, .kcp-sheet .kcp-link { font-size: 13px; } .kcp-view { width: auto; } }
+@media (max-width: 799px) { .kcp-sheet :is(input:not([type="checkbox"]), textarea:not(.kcp-title)), .kcp-find, .kcp-dating .kfield { font-size: 16px; } .kcp-sheet .kcp-title { font-size: 19px; } .kcp-sheet :is(.kcp-when .kdate, .kcp-pick, .kcp-still, .kcp-person, .kcp-notes, .kcp-place, .kcp-allday, .kcp-calname, .kcp-matename, .kcp-taskname, .kcp-line) { font-size: 15px; } .kcp-sheet .kcp-peoplesum, .kcp-sheet .kcp-link { font-size: 13px; } .kcp-view { width: auto; } }

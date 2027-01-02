@@ -119,6 +119,13 @@ describe("what's open", () => {
 });
 
 describe("the booking form", () => {
+  it("“Add a time” is the next hour that's free, and one that's put over a meeting says which", async () => {
+    await show(); await press("Share times"); const put = (at: RegExp, value: string) => fireEvent.change(screen.getAllByLabelText(at).slice(-1)[0], { target: { value } }), is = () => screen.getAllByLabelText(/^Mon 4 Jan, from$/).slice(-1)[0] as HTMLInputElement;
+    await press(/^Add a time/); expect(is().value).toBe("10:00"); expect(document.querySelector(".kdesk-then")).toBeNull();   // (it's 9:53)
+    put(/, from$/, "11:15"); expect(document.querySelector(".kdesk-then")?.textContent).toBe("Launch sync is then"); put(/, from$/, "12:00"); expect(document.querySelector(".kdesk-then")).toBeNull();
+    await press(/^Add a time/); expect(screen.getAllByLabelText(/^Mon 4 Jan, from$/).map((x) => (x as HTMLInputElement).value)).toEqual(["12:00", "14:00"]);
+    await press("Cancel"); await press("Leave");
+  });
   const form = () => document.querySelector(".kdesk"), covered = () => document.querySelector(".kcal")!.hasAttribute("data-open");
   it("something new, or something that's opened, lies over it, and Esc gives it back with what was filled in; Esc again closes it", async () => {
     await show(); await press("Booking link"); fireEvent.change(within(form() as HTMLElement).getByDisplayValue("Meeting"), { target: { value: "A first look" } });
@@ -178,7 +185,8 @@ describe("the grid's hand, on the page", () => {
   const bring = async (a: object, z: object) => { down(draft(), a); move(z); const shown = [...document.querySelectorAll(".kcb-open")].map((e) => e.getAttribute("aria-label")).filter((l) => l?.startsWith("Oak samples")); await up(z); return shown; };
 
   it("Delete is for the block it's pressed on; for all that are chosen when it's one of them", async () => {
-    await show(); await make("Glue samples 3pm"); await make("Varnish 5pm"); const glue = only(/^Glue samples/); act(() => glue.focus()); await key("Delete", {}, glue);
+    await show(); await make("Glue samples 3pm"); await make("Varnish 5pm"); await key("Escape"); const glue = only(/^Glue samples/);   // (the new one was open)
+    act(() => glue.focus()); await key("Delete", {}, glue);
     await waitFor(() => expect(blocks(/^Glue samples/)).toHaveLength(0)); expect(blocks(/^Varnish/)).toHaveLength(1);
     await make("Oak samples 1pm"); await choose(only(/^Varnish/)); await choose(only(/^Oak samples/), { shiftKey: true }); const oak = only(/^Oak samples/); act(() => oak.focus()); await key("Backspace", {}, oak);
     await waitFor(() => expect(blocks(/^(Varnish|Oak samples)/)).toHaveLength(0));

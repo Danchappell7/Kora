@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Icon, IconButton, Kbd } from "../../components/primitives";
 import type { IconName } from "../../data/types";
 import type { CrmList, Favorite, Id } from "../../../supabase/functions/_shared/crm/types";
+import { dayWords } from "../../lib/crmPlan";
 import { isNative } from "../../lib/native";
 import type { CrmRoute, MenuItem } from "../contracts";
 import { aiShown } from "../data/backend";
@@ -165,6 +166,7 @@ export function Sidebar({ rail = false, onNavigate }: { rail?: boolean; /** the 
 
       <div className="kcs-foot">
         <ImportSign as={rail ? "rail" : "row"} onDone={done} />
+        {!rail && <Trial />}
         {!aiShown(crm) ? null : shell.phone && route.page !== "ask"
           // about the page they're on, on top of it; the page of its own is one tap further
           ? <div className="kcs-item"><button type="button" className="kcs-link" aria-haspopup="dialog" onClick={() => { done(); ov.openAsk(); }}><span className="kcs-link-ico" aria-hidden="true">{glyph("kanbo")}</span><span className="kcs-link-label">Ask Kanbo</span></button></div>
@@ -180,6 +182,12 @@ export function Sidebar({ rail = false, onNavigate }: { rail?: boolean; /** the 
       </div>
     </div>
   );
+}
+
+/** 0069: how long a trial runs, for whoever decides about it. (Not in the phone app, which says nothing of plans.) */
+function Trial() {
+  const { trial, role } = useShell().workspace;
+  return trial && (role === "owner" || role === "admin") && !isNative() ? <p className="kcs-hint">Trial until {dayWords(trial)}</p> : null;
 }
 
 /* ---------------- lists: the team's order, their own, or A to Z ---------------- */
@@ -316,7 +324,7 @@ function Switcher({ rail, onDone }: { rail: boolean; onDone(): void }) {
     </div>
   );
 }
-function WorkspaceMark({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+export function WorkspaceMark({ name, logoUrl }: { name: string; logoUrl: string | null }) {
   const [bad, setBad] = useState(false);
   if (logoUrl && !bad) return <img className="kcs-ws-mark" src={logoUrl} alt="" onError={() => setBad(true)} />;
   return <span className="kcs-ws-mark" aria-hidden="true">{(Array.from(name.trim())[0] ?? "K").toUpperCase()}</span>;

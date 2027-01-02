@@ -11,6 +11,7 @@ import { CALENDAR_CHANGED, calendarKey, calendarLegend, eventCalendarKey } from 
 import { reportError } from "../monitoring";
 import { calApi } from "./api";
 import { atSignOut } from "./atSignOut";
+import { lookIn } from "./find";
 import { AGAIN_MS, CalBook, OLD_MS } from "./book";
 import { addMonths, monthOf } from "./days";
 import type { Cal, CalAccount, CalendarData } from "./types";
@@ -29,6 +30,7 @@ export function accountsOf(connections: CalendarConnection[], events: ExternalEv
 
 let kept: CalBook | null = null;
 atSignOut(async () => { await kept?.finish(); });
+lookIn(() => kept?.events ?? []);
 const book = () => (kept ??= new CalBook(calApi, () => window.dispatchEvent(new Event(CALENDAR_CHANGED)), (e) => reportError(e, { op: "calendar" })));
 /** Nothing kept (for tests, which begin with an empty one). */
 export const forgetCalendar = () => { kept = null; };
@@ -68,7 +70,8 @@ export function useCalendar(from: string, to: string, zone: string, connections:
     accounts, events, warnings, writes,
     loading: connections.length > 0 && wanted.some((m) => !b.has(m)), syncing: b.syncing,
     refresh: useCallback(() => b.refresh(), [b]),
-    create: useCallback(async (key, e, how) => b.create(into(key), e, how), [b, into]),
+    create: useCallback(async (key, e, how, form) => b.create(into(key), e, how, form), [b, into]),
+    made: useCallback((key, to) => b.madeFor(key, to), [b]),
     change: useCallback((e, patch, how) => b.change(e, patch, how), [b]),
     moveTo: useCallback(async (e, key, how) => b.moveTo(e, into(key), how), [b, into]),
     remove: useCallback((e, how) => b.remove(e, how), [b]),

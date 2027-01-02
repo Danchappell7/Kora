@@ -17,6 +17,7 @@
 import { leaveFresh } from "../lib/backSteps";
 import { clearCrmData } from "../lib/crmLocal";
 import { forgetSoon } from "../lib/soon";
+import { clearOthersCalendar } from "../lib/taskDrafts";
 import { forgetLastHere } from "../lib/whileAway";
 import { offlineQueue, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
@@ -129,6 +130,7 @@ export function claimLocalData(uid: string): boolean {
   if (storeOwner && storeOwner !== uid) { clearCrmData(); void forgetOnPhone(); }
   // (it was somebody else who was last here: theirs isn't what "Since yesterday" counts from)
   if ((memOwner && memOwner !== uid) || (storeOwner && storeOwner !== uid)) forgetLastHere();
+  clearOthersCalendar(uid);
 
   // 1. This tab's queue holds someone else's edits: take them out of the
   //    queue before anything else can fail, so they never replay as `uid`.

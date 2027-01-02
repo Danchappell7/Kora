@@ -201,9 +201,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [push]);
 
   // run a toast's action once, then take the toast (and its ⌘Z entry) away
-  const runById = useCallback((id: number, run: () => void) => {
+  // (false is its own answer: it couldn't, and has said so, so ⌘Z doesn't say "Undone" over it)
+  const runById = useCallback((id: number, run: () => void | false): void | false => {
     if (!entries.current.has(id)) return;
-    try { run(); } finally { close(id, "action"); }
+    try { return run() === false ? false : undefined; } finally { close(id, "action"); }
   }, [close]);
   const runActionRef = useRef(runById);
   runActionRef.current = runById;

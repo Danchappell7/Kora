@@ -16,6 +16,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { LIMITS, SAYS } from "../_shared/booking.ts";
 import { accountFor } from "../_shared/calAccounts.ts";
+import { findNew, lookUp } from "../_shared/calFind.ts";
 import { busyTimes, changeEvent, createEvent, removeEvent } from "../_shared/calWrite.ts";
 import { clientIp, hashKey, hit, sweep } from "../_shared/limits.ts";
 import { handleBook } from "./handler.ts";
@@ -70,7 +71,8 @@ Deno.serve(async (req) => {
   const r = await handleBook({ method: req.method, query: new URL(req.url).searchParams, body, ip: clientIp(req.headers) }, {
     async rpc(fn, args) { const { data, error } = await admin.rpc(fn, args); if (error) throw Object.assign(new Error("database"), { code: error.code }); return data; },
     hit: (key, opts) => hit(admin, key, opts), hash: hashKey, token, now: () => Date.now(), user: () => userOf(req), site: SITE, home: URL_.replace(/\/+$/, ""),
-    account: (user, connection) => accountFor(admin, user, connection), busyTimes: (a, who, from, to, tz) => busyTimes(a, who, from, to, { tz } as object), createEvent, changeEvent, removeEvent,
+    // (an event's id is kept with its booking, so it has to be one that lasts)
+    account: async (user, connection) => { const a = await accountFor(admin, user, connection); if (a.provider === "microsoft") a.lasting = true; return a; }, lookUp, findNew, busyTimes: (a, who, from, to, tz) => busyTimes(a, who, from, to, { tz } as object), createEvent, changeEvent, removeEvent,
     log: (what, code) => console.warn(what, code ?? ""),
   });
   if (req.method === "POST" && r.status === 200) await sweep(admin);

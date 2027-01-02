@@ -32,6 +32,18 @@ export function namedIn<P extends Known>(title: string, all: P[], not: string[])
   });
 }
 
+/** A name typed and not picked: whoever it can only mean, by the whole of it or by one whole name of theirs. Null where that's nobody or several
+ *  ("Ma", or "Ada" where there are two): an invitation isn't sent on a guess. */
+export function onlyMeans<P extends Known>(typed: string, all: P[]): P[] | null {
+  const out: P[] = [];
+  for (const who of typed.split(/\s*(?:[,;&]|\band\b)\s*/i).filter((w) => w.trim())) {
+    const w = plain(who.trim()), full = all.filter((p) => plain(p.name) === w || p.email.toLowerCase() === w), hits = full.length ? full : all.filter((p) => plain(p.name).split(/\s+/).includes(w));
+    if (hits.length !== 1) return null;
+    out.push(hits[0]);
+  }
+  return out;
+}
+
 const ORDER = { yes: 0, maybe: 1, asked: 2, no: 3 };
 /** whoever asked first, then you, then by their answer */
 export function peopleOf(e: Pick<ExternalEvent, "attendees">): EventPerson[] {

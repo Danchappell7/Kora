@@ -12,7 +12,7 @@ import { leftOutWords, num, people } from "../../../../supabase/functions/_share
 import type { CampaignSetup, CheckAnswer, IsoTime, LeftOut, Problem } from "../../../../supabase/functions/_shared/campaigns/types";
 import { useToast } from "../../../components/Toast";
 import { CrmError } from "../../data/backend";
-import { useCrm, useNow } from "../../data/store";
+import { useCrm, useNow, useWrong } from "../../data/store";
 import { DatePicker } from "../../kit";
 import { wallClock } from "../../kit/dates";
 import { go } from "../../router";
@@ -83,7 +83,7 @@ export interface SendDialogProps {
 }
 export function SendDialog({ id, draft, setup, stopped, lost, when, onWhen, onClose, onSent, onJump, onTest }: SendDialogProps): JSX.Element {
   const crm = useCrm(), toast = useToast(), { backend } = crm, { tz } = crm.evalCtx(), key = `${crm.me.id}.${id}`;
-  const [step, setStep] = useState<Step>({ at: "saving" }), [note, setNote] = useState<string | null>(null), [stopAt, setStopAt] = useState<string | null>(null), [, look] = useState(0);
+  const [step, setStep] = useWrong<Step>({ at: "saving" }, "That didn’t work. Try again."), [note, setNote] = useState<string | null>(null), [stopAt, setStopAt] = useState<string | null>(null), [, look] = useState(0);
   useNow(15_000);
   const now = new Date();
   const d = useRef(draft), turn = useRef(0), pressed = useRef(false), open = useRef(true); d.current = draft;

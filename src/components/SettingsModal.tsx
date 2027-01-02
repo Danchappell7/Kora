@@ -42,10 +42,11 @@ import { PASSWORD_MIN, passwordIssue, friendlyPasswordError, friendlySignOutErro
 import { SHORTCUTS, type Shortcut } from "../lib/nav";
 import { APPROVAL_NOTIFY_ROW } from "../lib/approvals";
 import { TagManagerPanel } from "./TagManagerModal";
-import { BillingPanel } from "./Billing";
+import { BillingPanel, type CrmBilling } from "./Billing";
 import { CalendarAccountsPanel, CalendarFeedPanel, InstallPrompt, PushSettingsPanel, SetGroup, SlackSettingsPanel } from "./integrations";
 import { OnThisPhone } from "./integrations/OnThisPhone";
 import type { DevWorkspace } from "./settings";
+import { finishCalendar } from "../lib/cal/atSignOut";
 import { disablePushEverywhere, isPushDemo, pushAvailability } from "../lib/push";
 import { NotificationPrefsPanel } from "./settings/NotificationPrefsPanel";
 import type { EmailPlaceGroup } from "./settings/EmailPanel";
@@ -237,7 +238,7 @@ export function SettingsModal({ open, onClose, leaveRef, initial, email, color, 
    *  in, with your role there. Hidden without it, and for guests. */
   developers?: { workspaces: DevWorkspace[]; currentWorkspaceId: string | null };
   /** Settings › Billing */
-  billing?: { enabled: boolean; subscription: Subscription | null; onUpgrade: () => void; onManageBilling: () => void };
+  billing?: { enabled: boolean; subscription: Subscription | null; onUpgrade: () => void; onManageBilling: () => void; /** 0069: how the CRM stands for this team */ crm?: CrmBilling };
   /** Settings › Data › Import tasks… (Settings closes first, so the import dialog isn't underneath) */
   onImport?: () => void;
   /** shows Workspace (with renderWorkspace) */
@@ -625,6 +626,8 @@ export function SettingsModal({ open, onClose, leaveRef, initial, email, color, 
   const signOutEverywhere = async () => {
     if (!supabase || signingOut) return; // the row isn't offered in demo mode
     setSigningOut(true); setSignOutError(null);
+    // (an event just deleted waits a few seconds, and nobody could send it once the session has ended)
+    await finishCalendar();
     // Photos uploaded in this visit but never saved go first, while this
     // session can still delete them: once signed out, the storage policy
     // refuses and they'd be left in the public bucket.
@@ -944,7 +947,7 @@ export function SettingsModal({ open, onClose, leaveRef, initial, email, color, 
   );
 
   const billingSection = () => (
-    <BillingPanel enabled={!!billing?.enabled} subscription={billing?.subscription ?? null} guest={!!isGuest}
+    <BillingPanel enabled={!!billing?.enabled} subscription={billing?.subscription ?? null} guest={!!isGuest} crm={billing?.crm}
       onUpgrade={billing?.onUpgrade} onManageBilling={billing?.onManageBilling} />
   );
 

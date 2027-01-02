@@ -5,7 +5,7 @@
    ============================================================ */
 import { useEffect, useRef, useState } from "react";
 import type { CampaignSetup, TestAnswer } from "../../../../supabase/functions/_shared/campaigns/types";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { go } from "../../router";
 import { errorText, type Recipient } from "../email/lib";
 import { Notice, OnSend, RecipientField } from "../email/parts";
@@ -27,7 +27,7 @@ export function noTest(setup: CampaignSetup, brandId: number | null): string | n
 export function TestEmail({ id, draft, setup, onClose }: { id: number; draft: CampaignDraft; setup: CampaignSetup; onClose(): void }) {
   const { backend, me } = useCrm(), field = useRef<HTMLInputElement>(null), send = useRef<HTMLButtonElement>(null);
   const [to, setTo] = useState<Recipient[]>(me.email ? [{ email: me.email.toLowerCase(), name: me.name, recordId: null }] : []);
-  const brand = brandOf(setup, draft.work.brandId), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [done, setDone] = useState<TestAnswer | null>(null);
+  const brand = brandOf(setup, draft.work.brandId), [busy, setBusy] = useState(false), [error, setError] = useWrong(), [done, setDone] = useState<TestAnswer | null>(null);
   const why = noTest(setup, draft.work.brandId), many = to.length > MOST;
   // (it goes as the preview shows it: somebody whose own test says "Hi there" thinks that the name doesn't work)
   const fills = /\{\{/.test(JSON.stringify(contentOf(draft.work))), { person, finding, shown } = useShownAs(brand?.id, !why && fills), [asked, setAsked] = useState(false);

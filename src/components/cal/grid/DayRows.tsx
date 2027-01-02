@@ -40,7 +40,7 @@ export function DayRows({ p, days, blocks, head, bare }: { p: GridProps; days: s
   const stops = useMemo<Stop[]>(() => days.flatMap((d, col) => (list.get(d) ?? []).map((b, i) => ({ id: `${d}/${b.id}`, col, minute: isBar(b) ? i - 99 : minuteAt(b.start, zone) }))), [days, list, zone]);
   const real = (key: string) => key.slice(key.indexOf("/") + 1);
   const { onSelect, onMenu, onToggleTask } = p, all = useMemo(() => days.flatMap((d) => (list.get(d) ?? []).map((b) => ({ ...b, id: `${d}/${b.id}` }) as Block)), [days, list]);
-  const mine = { ...p, blocks: all, days, onMenu: (id: string, at: { x: number; y: number }) => onMenu(real(id), at), onToggleTask: (id: string) => onToggleTask(real(id)) };
+  const mine = { ...p, blocks: all, days, onMenu: (id: string, at: { x: number; y: number }) => onMenu(real(id), at), onToggleTask: (id: string) => onToggleTask(real(id)), onFirst: (id: string) => p.onFirst?.(real(id)) ?? false };
   const keys = useBlockKeys(mine, root, stops, live, () => undefined, () => undefined, "list");
   const tab = [keys.at, ...stops.filter((s) => selected.has(real(s.id))).map((s) => s.id)].find((k) => k && stops.some((s) => s.id === k)) ?? stops[0]?.id;
   const onClick = useCallback((e: ReactMouseEvent) => { const el = (e.target as Element).closest<HTMLElement>("[data-block]"); if (el?.dataset.id && el.dataset.id !== "draft") onSelect(el.dataset.id, { add: e.shiftKey || e.metaKey, at: el.getBoundingClientRect() }); }, [onSelect]);

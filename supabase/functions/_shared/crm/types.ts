@@ -293,6 +293,7 @@ export interface CrmMailbox {
   blockList?: string[];                                  // this mailbox's own keep-out list; only its owner gets it (others see [])
   senders?: Id[];                                        // teammates its owner lets send sequences from it
   olderTo?: IsoDate | null;                              // how far back email has been brought in; null: as far as the first sync went
+  unreadSince?: IsoTime | null;                          // the team's CRM was opened again then, and this hasn't been read since (0069)
 }
 export interface MailSignature { id: string; name: string; html: string }
 export interface CrmSettings {
@@ -304,6 +305,7 @@ export interface CrmSettings {
   aiBackground?: string;                                 // what the AI should know about this business (4,000 characters)
   aiWeb?: boolean; aiWebDaily?: number;                  // web research: off until an admin turns it on; how many a day (default 50, at most 500)
   lookUps?: boolean;                                     // look companies up without a mailbox (default on)
+  reopenedAt?: IsoTime | null;                           // when the team's CRM was last opened again (0069); never closed: not there
 }
 export interface EmailTemplate { id: Id; workspaceId: Id; name: string; subject: string; body: string /* text with {{tokens}} */; /** the same with formatting; null: plain text only */ html?: string | null; shared: boolean; createdBy: Id | null; updatedAt: IsoTime }
 export interface NoteTemplate { id: Id; workspaceId: Id; name: string; title: string; body: unknown; createdBy: Id | null }

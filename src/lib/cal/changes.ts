@@ -3,7 +3,8 @@
    (pure): shown before Google or Outlook has answered, and dropped
    again when they refuse. A change to a whole series moves each of its
    days by as much as the one that was changed: days by days, and the
-   clock to the same minute, so that a change of the clocks moves none.
+   clock to the same minute, so that a change of the clocks moves none
+   (or as far as that one went, where it stood at a time of its own).
    ============================================================ */
 import type { EventAnswer, EventPerson, ExternalEvent } from "../../data/types";
 import { addDays, dayAt, daysFrom, instantOf, isZone, minuteAt, weekdayOf } from "./days";
@@ -55,7 +56,12 @@ const dayOf = (e: ExternalEvent, z: string) => (e.allDay ? e.start.slice(0, 10) 
 function along(o: ExternalEvent, from: ExternalEvent, to: When, zone: string, few: boolean): When {
   const move = (z: string, day: string) => (few && weekdayOf(dayOf(o, z)) !== weekdayOf(dayOf(from, z)) ? 0 : daysFrom(dayOf(from, z), day));
   if ("day" in to) { const first = addDays(dayOf(o, zone), move(zone, to.day)); return { day: first, endDay: addDays(first, daysFrom(to.day, to.endDay)) }; }
-  const z = isZone(to.tz) ? to.tz : zone, s = Date.parse(to.start), day = addDays(dayOf(o, z), move(z, dayAt(s, z))), start = instantOf(day, minuteAt(s, z), z);
+  const z = isZone(to.tz) ? to.tz : zone, s = Date.parse(to.start);
+  if (from.moved && !from.allDay && !o.allDay) {
+    const at = (ms: number) => daysFrom("1970-01-01", dayAt(ms, z)) * 1440 + minuteAt(ms, z), f = Date.parse(from.start), was = Date.parse(o.start), m = at(was) + at(s) - at(f), start = instantOf(addDays("1970-01-01", Math.floor(m / 1440)), m - Math.floor(m / 1440) * 1440, z);
+    const own = Date.parse(o.end) - was, long = own + Date.parse(to.end) - s - (Date.parse(from.end) - f); return { start: new Date(start).toISOString(), end: new Date(start + (long > 0 ? long : own)).toISOString(), tz: to.tz };
+  }
+  const day = addDays(dayOf(o, z), move(z, dayAt(s, z))), start = instantOf(day, minuteAt(s, z), z);
   return { start: new Date(start).toISOString(), end: new Date(start + Date.parse(to.end) - s).toISOString(), tz: to.tz };
 }
 const startOf = (e: ExternalEvent) => Date.parse(e.start);

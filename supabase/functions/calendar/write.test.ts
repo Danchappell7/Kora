@@ -9,11 +9,11 @@ const ADA = "aaaaaaaa-0000-4000-8000-000000000001", KIT = "bbbbbbbb-0000-4000-80
 const WORK = "11111111-0000-4000-8000-000000000001", HOME = "33333333-0000-4000-8000-000000000003", KITS = "22222222-0000-4000-8000-000000000002";
 const ENV: Record<string, string> = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", GOOGLE_CLIENT_ID: "gid", GOOGLE_CLIENT_SECRET: "gsecret", MS_CLIENT_ID: "mid", MS_CLIENT_SECRET: "msecret" };
 const READ = "openid email https://www.googleapis.com/auth/calendar.readonly", BOTH = `${READ} https://www.googleapis.com/auth/calendar.events`;
-let DB: Record<string, Row[]>, caller: string | null, closed: string | null;
+let DB: Record<string, Row[]>, caller: string | null, closed: string | null, followed: Row[] = [];
 const kanbo = vi.hoisted(() => ({ CAL_WRITES: true })); vi.mock("../_shared/calWrites.ts", () => kanbo);
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: () => ({
   auth: { getUser: async () => ({ data: { user: caller ? { id: caller } : null }, error: null }) },
-  rpc: async () => ({ data: closed, error: null }),
+  rpc: async (fn: string, args: Row) => { if (fn === "book_follow") { followed.push(args); return { data: 1, error: null }; } return { data: closed, error: null }; },
   from: (name: string) => {
     let op = "select", payload: Row = {}; const filters: ((r: Row) => boolean)[] = [];
     const run = () => {
@@ -25,7 +25,7 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: () => (
     };
     const one = async () => ({ data: run().data[0] ?? null, error: null });
     const q: Row = { select: () => q, order: () => q, maybeSingle: one, single: one, insert: (r: Row) => { op = "insert"; payload = r; return q; }, update: (r: Row) => { op = "update"; payload = r; return q; }, delete: () => { op = "delete"; return q; },
-      eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return q; }, is: (c: string, v: unknown) => { filters.push((r) => (r[c] ?? null) === v); return q; }, lt: (c: string, v: string) => { filters.push((r) => String(r[c]) < v); return q; },
+      eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return q; }, is: (c: string, v: unknown) => { filters.push((r) => (r[c] ?? null) === v); return q; }, lt: (c: string, v: string) => { filters.push((r) => String(r[c]) < v); return q; }, gt: (c: string, v: string) => { filters.push((r) => String(r[c]) > v); return q; }, limit: () => q,
       then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => Promise.resolve().then(run).then(ok, bad) };
     return q;
   },
@@ -60,7 +60,7 @@ const on = { connection: WORK, calendar: "ada@work.example" }, ref = { ...on, re
 describe("until Kanbo changes calendars at all", () => {
   beforeEach(() => { kanbo.CAL_WRITES = false; }); afterEach(() => { kanbo.CAL_WRITES = true; });
   it("nothing can be changed, whatever an account allows, and nothing is said of it", async () => {
-    for (const action of ["create", "change", "move", "delete", "answer", "event", "busy"]) expect(await post({ action, ...ref, event, answer: "yes", emails: ["kit@work.example"] }), action).toEqual({ status: 400, body: { error: "unknown action" } });
+    for (const action of ["create", "made", "change", "move", "delete", "answer", "event", "busy"]) expect(await post({ action, ...ref, event, answer: "yes", emails: ["kit@work.example"] }), action).toEqual({ status: 400, body: { error: "unknown action" } });
     expect(asked).toEqual([]);
     const { body } = await get("action=list");
     expect([body.writes, ...body.connections.flatMap((c: Row) => [c.canWrite, ...c.selectedCalendars.map((s: Row) => s.canWrite)])].every((x) => x === undefined)).toBe(true); expect(body.connections).toHaveLength(2);
@@ -100,8 +100,15 @@ describe("changing calendars", () => {
     answer = (u) => (u.pathname.endsWith("/freeBusy") ? Response.json({ calendars: { "kit@work.example": { busy: [] }, "sol@x.example": { errors: [{ reason: "notFound" }] } } }) : null);
     expect(await post({ action: "busy", connection: HOME, emails: ["Kit@work.example", "sol@x.example"], from: "2027-07-05T00:00:00Z", to: "2027-07-06T00:00:00Z" })).toEqual({ status: 200, body: { people: [{ email: "kit@work.example", shown: true, busy: [] }, { email: "sol@x.example", shown: false, busy: [] }] } });
   });
+  it("a change says what it wrote over, and an Undo puts exactly that back", async () => {
+    const reminders = { useDefault: false, overrides: [{ method: "email", minutes: 60 }] }, description = "x".repeat(9000); answer = (u, m) => (m === "GET" && u.pathname.endsWith("/ev") ? Response.json({ ...EVENT, reminders, description }) : null);
+    const { body } = await post({ action: "change", ...ref, event: { description: "short", reminders: [10] } }); expect(body.before).toEqual({ id: "ev", put: { description, reminders }, left: { description: "short", reminders: "10 popup" } });
+    answer = (u, m) => (m === "GET" && u.pathname.endsWith("/ev") ? Response.json({ ...EVENT, description: "short", reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } }) : null);
+    asked = []; const undone = await post({ action: "change", ...ref, event: { description, reminders: [60] }, back: body.before }); expect(undone.status).toBe(200); expect(undone.body).not.toHaveProperty("before"); expect(asked.find((a) => a.method === "PATCH")!.body).toEqual({ description, reminders });
+    expect(await post({ action: "change", ...ref, event: {}, back: { put: { organizer: {} } } })).toMatchObject({ status: 400, body: { reason: "wrong" } });
+  });
   it("only by whoever is signed in, on an account of theirs, with a request that was meant to", async () => {
-    for (const action of ["create", "change", "move", "delete", "answer", "event", "busy"]) {
+    for (const action of ["create", "made", "change", "move", "delete", "answer", "event", "busy"]) {
       expect(await post({ action, ...ref, connection: KITS, event, emails: ["a@b.example"], answer: "yes" }), action).toMatchObject({ status: 404, body: { reason: "gone" } });
       expect((await get(`action=${action}&connection=${WORK}&calendar=ada@work.example&ref=ev`)).status, action).toBe(400);
       caller = null; expect((await post({ action, ...ref, event })).status, action).toBe(401); caller = ADA;
@@ -147,6 +154,98 @@ describe("changing calendars", () => {
   });
 });
 
+it("a meeting that was booked with a link keeps its booking when it's copied to another account", async () => {
+  DB.calendar_connections[2].scope = BOTH; followed = []; const to = { connection: HOME, calendar: "primary" }, book = { id: "bk", user_id: ADA, connection_id: WORK, state: "booked", event_ref: "ev", ends_at: "2099-01-01" };
+  for (const bookings of [undefined, [], [{ ...book, user_id: KIT }]]) { DB.bookings = bookings as Row[]; expect((await post({ action: "move", ...ref, to })).status).toBe(200); expect(followed).toEqual([]); }
+  DB.bookings = [book]; expect((await post({ action: "move", ...ref, to })).status).toBe(200); expect(followed).toEqual([expect.objectContaining({ p_user: ADA, p_booking: "bk", p_ref: "ev", p_to_connection: HOME, p_to_calendar: "primary" })]);
+});
+
+describe("days of a series that were changed by themselves", () => {
+  it("nothing is done before it's said that they go: how many, and a flag to go on with", async () => {
+    const S = { ...EVENT, id: "S", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"] }, at = (d: string) => ({ start: { dateTime: `${d}T08:00:00Z` }, end: { dateTime: `${d}T08:30:00Z` }, originalStartTime: { dateTime: `${d}T08:00:00Z` }, recurringEventId: "S" });
+    answer = (u, m) => (m !== "GET" ? null : u.pathname.endsWith("/instances") ? Response.json({ items: [{ ...EVENT, id: "x", ...at("2027-07-19"), summary: "With the lawyer" }, { ...EVENT, id: "y", ...at("2027-07-26"), location: "Room 2" }] }) : u.pathname.endsWith("/S") ? Response.json(S) : u.pathname.endsWith("/ev") ? Response.json({ ...EVENT, ...at("2027-07-12") }) : null);
+    const b = { action: "change", ...ref, which: "following", event: { title: "Later" } };
+    expect(await post(b)).toEqual({ status: 409, body: { reason: "changed_days", count: 2, error: "2 days of this series were changed by themselves. If you go on, they go back to the series' own time and words." } });
+    expect(asked.every((a) => a.method === "GET")).toBe(true);
+    expect(await post({ ...b, anyway: "yes" })).toMatchObject({ status: 409 }); expect(await post({ ...b, anyway: true })).toMatchObject({ status: 200, body: { series: true } });
+    expect(await post({ action: "move", ...ref, which: "all", to: { connection: WORK, calendar: "team@g" } })).toMatchObject({ status: 200 });   // (Google takes them along)
+    DB.calendar_connections[2].scope = BOTH; expect(await post({ action: "move", ...ref, which: "all", to: { connection: HOME, calendar: "primary" } })).toMatchObject({ status: 409, body: { reason: "changed_days", count: 2 } });
+  });
+});
+
+describe("something new that got no answer, asked for again in other words", () => {
+  const key = "0123456789abcdef0123456789abcdef", tried = [on], again = { action: "create", ...on, key, tried, event: { ...event, title: "Lunch with Kit" }, tell: true };
+  /** what's in each calendar, as Google has it */
+  let has: Record<string, Row>; const guests = [{ email: "kit@work.example" }];
+  beforeEach(() => {
+    DB.calendar_connections[2].scope = BOTH; has = { "ada@work.example": { ...EVENT, id: key, summary: "Lunch", location: "Room 2", attendees: guests } };
+    answer = (u, m) => {
+      const [, cal, , id, what] = /calendars\/([^/]+)(\/events(?:\/([^/]+))?(?:\/(\w+))?)$/.exec(decodeURIComponent(u.pathname)) ?? []; if (!cal) return null;
+      const b = asked[asked.length - 1].body;
+      if (what === "move") { const to = u.searchParams.get("destination")!; has[to] = has[cal]; delete has[cal]; return Response.json(has[to]); }
+      if (m === "POST") { if (has[cal]?.id === b.id) return Response.json({ error: { code: 409 } }, { status: 409 }); has[cal] = { ...EVENT, ...b }; return Response.json(has[cal]); }
+      if (!has[cal] || has[cal].id !== id) return Response.json({ error: { code: 404 } }, { status: 404 });
+      if (m === "DELETE") { delete has[cal]; return new Response(null, { status: 204 }); }
+      if (m === "PATCH") has[cal] = { ...has[cal], ...b };
+      return Response.json(has[cal]);
+    };
+  });
+  const did = () => asked.filter((a) => a.method !== "GET" && !a.url.pathname.endsWith("/token")).map((a) => a.method);
+  it("the one that was made after all gets the last words, every field of them", async () => {
+    expect(await post(again)).toMatchObject({ status: 200, body: { event: { title: "Lunch with Kit", ref: key } } });
+    expect(has).toMatchObject({ "ada@work.example": { id: key, summary: "Lunch with Kit", location: "", attendees: [] } }); expect(did()).toEqual(["PATCH"]);
+    await post({ ...again, event: { ...again.event, people: guests } }); expect(has["ada@work.example"].attendees).toEqual(guests); expect(did()).toEqual(["PATCH", "PATCH"]);
+  });
+  it("it wasn't made: it is now, under the same id; made while we looked: it still gets the last words", async () => {
+    has = {}; expect(await post(again)).toMatchObject({ status: 200, body: { event: { title: "Lunch with Kit", ref: key } } }); expect(did()).toEqual(["POST"]);
+    has = {}; asked = []; const real = answer!; answer = (u, m) => { if (m === "POST" && !has["ada@work.example"]) has["ada@work.example"] = { ...EVENT, id: key, summary: "Lunch" }; return real(u, m); };
+    await post(again); expect(has).toMatchObject({ "ada@work.example": { id: key, summary: "Lunch with Kit" } });
+  });
+  it("another calendar was chosen in the meantime: there's one, in the last one", async () => {
+    expect(await post({ ...again, calendar: "team@g" })).toMatchObject({ status: 200, body: { event: { calendarId: "team@g", title: "Lunch with Kit" } } });
+    expect(Object.keys(has)).toEqual(["team@g"]); expect(did()).toEqual(["POST", "PATCH"]); expect(asked.some((a) => a.url.pathname.endsWith("/move"))).toBe(true);
+    asked = []; await post({ ...again, tried: [on, { ...on, calendar: "team@g" }], connection: HOME, calendar: "ada@home.example" }); expect(Object.keys(has)).toEqual(["ada@home.example"]); expect(did()).toEqual(["DELETE", "POST"]);
+  });
+  it("is it there? Looked up under its id, wherever it was sent, and nothing is done to it", async () => {
+    const look = { action: "made", connection: WORK, key, tried: [{ ...on, calendar: "team@g" }, on] };
+    expect(await post(look)).toMatchObject({ status: 200, body: { event: { title: "Lunch", ref: key, calendarId: "ada@work.example" } } }); closed = "Not yet."; expect((await post(look)).status).toBe(200);
+    has = {}; expect(await post(look)).toEqual({ status: 200, body: { event: null } }); expect(did()).toEqual([]);
+    for (const b of [{ key: "x" }, { tried: [] }, { tried: undefined }]) expect(await post({ ...look, ...b })).toMatchObject({ status: 400, body: { reason: "wrong" } });
+    answer = (u) => (u.host === "www.googleapis.com" ? Response.json({}, { status: 503 }) : null); expect(await post(look)).toMatchObject({ status: 502, body: { reason: "unavailable" } });
+  });
+  it("can't be told: it's said, and no second one is made; what was sent along is checked", async () => {
+    const real = answer!; answer = (u, m) => (m === "GET" && u.pathname.includes(key) ? Response.json({}, { status: 503 }) : real(u, m));
+    expect(await post(again)).toMatchObject({ status: 502, body: { reason: "unavailable" } }); expect(did()).toEqual([]);
+    expect(await post({ ...again, tried: [{ connection: KITS, calendar: "x" }], calendar: "team@g", key: key.replace("0", "1") })).toMatchObject({ status: 200 });   // (not an account of hers: nothing to look at)
+    for (const t of [Array.from({ length: 9 }, () => on), [{ connection: WORK, calendar: ".." }], [{ connection: WORK }]]) expect(await post({ ...again, tried: t })).toMatchObject({ status: 400, body: { reason: "wrong" } });
+  });
+});
+
+describe("reading with a token that's refused before its time", () => {
+  const month = "action=events&start=2027-07-01T00:00:00Z&end=2027-08-01T00:00:00Z", early = (u: URL) => (u.host === "www.googleapis.com" && asked[asked.length - 1].auth !== "Bearer at-new" ? Response.json({ error: { code: 401 } }, { status: 401 }) : null), renewals = () => asked.filter((a) => a.url.pathname.endsWith("/token")).length;
+  beforeEach(() => { DB.calendar_connections = [DB.calendar_connections[0]]; });
+  it("renews it once for all that's asked, and nobody is told to connect again", async () => {
+    for (const writes of [true, false]) {
+      kanbo.CAL_WRITES = writes; answer = early; asked = []; DB.calendar_connections[0].access_token = "at-work";
+      const r = (await get(month)).body; expect([r.events.length, r.warnings, renewals()]).toEqual([1, [], 1]);
+      for (const qs of ["action=list", `action=calendars&connection=${WORK}`]) { asked = []; DB.calendar_connections[0].access_token = "at-work"; expect((await get(qs)).status, qs).toBe(200); expect(renewals()).toBe(qs === "action=list" && !writes ? 0 : 1); }
+      kanbo.CAL_WRITES = true;
+    }
+  });
+  it("…and asks no more than before when nothing is refused", async () => { await get(month); expect(asked).toHaveLength(2); asked = []; await get(`action=calendars&connection=${WORK}`); expect(asked).toHaveLength(1); });
+  it("one that's refused for good does have to be connected again; one that can't be renewed just now doesn't", async () => {
+    answer = (u) => (u.host === "www.googleapis.com" ? Response.json({}, { status: 401 }) : null); expect((await get(month)).body.warnings).toMatchObject([{ reason: "reconnect" }]); expect(renewals()).toBe(1);
+    answer = (u) => early(u) ?? (u.pathname.endsWith("/token") ? Response.json({}, { status: 503 }) : null); DB.calendar_connections[0].access_token = "at-work"; expect(new Set((await get(month)).body.warnings.map((w: Row) => w.reason))).toEqual(new Set(["unavailable"]));
+    expect(await get(`action=calendars&connection=${WORK}`)).toMatchObject({ status: 502 });
+  });
+});
+
+it("a meeting that's in several of the calendars comes once, and says which others it's in", async () => {
+  DB.calendar_connections = [row({ selected_calendars: [{ id: "ada@work.example", name: "Work", color: "#3f7fe0", primary: true }, { id: "team@g", name: "Team", color: "#2e9d6a", primary: false }] })];
+  const { events } = (await get("action=events&start=2027-07-01T00:00:00Z&end=2027-08-01T00:00:00Z")).body; expect(events).toHaveLength(1); expect(events[0]).toMatchObject({ calendarName: "Work", also: [`${WORK}|team@g`] }); expect(events[0]).not.toHaveProperty("uid");
+  DB.calendar_connections[0].selected_calendars.pop(); expect((await get("action=events&start=2027-07-01T00:00:00Z&end=2027-08-01T00:00:00Z")).body.events[0]).not.toHaveProperty("also");
+});
+
 describe("what an account may do", () => {
   it("is said for it and for each calendar", async () => {
     const { body } = await get("action=list");
@@ -154,8 +253,9 @@ describe("what an account may do", () => {
     expect(body.connections.map((c: Row) => [c.accountEmail, c.canWrite, c.selectedCalendars.map((s: Row) => s.canWrite)])).toEqual([["ada@work.example", true, [true, false]], ["ada@home.example", false, [false, false]]]);
     // (the first time each account is asked once whose calendars these are, and that's kept; after that only what may be written to, of the one that writes)
     expect(asked).toHaveLength(3); asked.length = 0; await get("action=list"); expect(asked).toHaveLength(1);
+    // (the list can't be read for a moment: they count as open, and Google refuses where it must)
     answer = () => new Response("", { status: 503 });
-    expect((await get("action=list")).body.connections[0].selectedCalendars.map((s: Row) => s.canWrite)).toEqual([true, false]);
+    expect((await get("action=list")).body.connections.map((c: Row) => c.selectedCalendars.map((s: Row) => s.canWrite))).toEqual([[true, true], [false, false]]);
     answer = null;
     expect((await get(`action=calendars&connection=${WORK}`)).body.calendars.map((c: Row) => [c.id, c.canWrite])).toEqual([["ada@work.example", true], ["holidays@g", false], ["team@g", true]]);
     expect((await get(`action=calendars&connection=${HOME}`)).body.calendars.every((c: Row) => c.canWrite === false)).toBe(true);

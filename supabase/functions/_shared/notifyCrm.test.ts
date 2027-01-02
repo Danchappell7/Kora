@@ -166,6 +166,16 @@ describe("a database without the CRM", () => {
     await expect(crmNoticesOut(db, U, { ids: ["a"] })).rejects.toThrow(/lookup failed/);
     await expect(noticeAccess({ rpc: async (fn: string) => ({ data: fn.startsWith("crm_") ? null : true, error: null }) }).canSeeTask(U, T)).rejects.toThrow(/lookup failed/);
   });
+  it("a task of a team whose CRM is closed opens in Kanbo, and is still theirs; asked only about the CRM's own, and before 0069 they're all open", async () => {
+    const t = (id: string) => ({ user_id: U, task_id: id, hidden: false });
+    const db = (own: string[], shut: () => { data: unknown; error: unknown }) => ({ rpc: vi.fn(async (fn: string) => (fn === "crm_svc_tasks_for" ? { data: own.map(t), error: null } : fn === "paid_crm_shut" ? shut() : { data: [T, T2], error: null })) });
+    const closed = db([T, T2], () => ({ data: [T.toUpperCase()], error: null })), a = noticeAccess(closed);
+    expect(await a.crmTasks(U, [T, T2])).toEqual(new Set([T2])); expect(closed.rpc).toHaveBeenLastCalledWith("paid_crm_shut", { p_tasks: [T, T2] });
+    expect(await a.visibleTaskIds(U, [T, T2])).toEqual([T, T2]);
+    const none = db([], () => ({ data: [], error: null })); await noticeAccess(none).crmTasks(U, [T]); expect(none.rpc).toHaveBeenCalledTimes(1);
+    expect(await noticeAccess(db([T], () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }))).crmTasks(U, [T])).toEqual(new Set([T]));
+    for (const shut of [() => ({ data: null, error: { code: "57014" } }), () => { throw new Error("connection reset"); }]) expect(await noticeAccess(db([T], shut)).crmTasks(U, [T])).toEqual(new Set());   // (nobody knows: Kanbo's own page opens for everybody)
+  });
   it("any other failure is never read as allowed", async () => {
     const a = noticeAccess(without("57014"));
     await expect(a.canSeeTask(U, T)).rejects.toThrow(/lookup failed/); await expect(a.visibleTaskIds(U, [T])).rejects.toThrow(/lookup failed/);

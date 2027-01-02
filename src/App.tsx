@@ -17,6 +17,7 @@ import { kanboThemeChoice, paintTheme, saveTheme, THEME_KEY, type ThemeChoice } 
 import { MobileNav } from "./components/MobileNav";
 import { hasAccess, BILLING_ENABLED } from "./lib/billing";
 import { crmLeftAt, inboxSeen } from "./lib/appBar";
+import { askCrmPlan, crmOpenIn, firstOpen, useCrmAnswered, useCrmPlan, useCrmSaid, WAIT_MS } from "./lib/crmPlan";
 import { useBackCloses } from "./lib/backCloses";
 import { afterStep, backCloses, moved, overPage, pageRemembers } from "./lib/backSteps";
 import { isNative, keysForField, leaveFor } from "./lib/native";
@@ -59,7 +60,7 @@ import type { UpdateRhythm } from "./lib/updateRhythm";
 // one view across businesses: All businesses on Today, Inbox and My tasks; the switcher's dots; Projects › Group
 import { useBusinessScope } from "./hooks/useBusinessScope";
 import { AllBusinessesToggle, BusinessChipsProvider, WorkspaceMark } from "./components/businesses/Businesses";
-import { canAssignIn, mentionsInWorkspace } from "./lib/businesses";
+import { canAssignIn, mentionsInWorkspace, ownNotice } from "./lib/businesses";
 import { forgetSlackLink, rememberSlackLink, slackLinkToOpen, slackLinkTokenFromUrl } from "./lib/slackLinkToken";
 import {
   emailConfirmTokenFromUrl, emailOn, forgetEmailConfirm, loadEmailStatus, pendingEmailConfirm, rememberEmailConfirm, resetEmailGate,
@@ -67,6 +68,7 @@ import {
 } from "./lib/emailInKanbo";
 import { crmHeard } from "./lib/crmLocal";
 import { CALENDAR_CHANGED } from "./lib/calendars";
+import { finishCalendar } from "./lib/cal/atSignOut";
 import type { CrmsHere } from "./lib/crmInKanbo";
 import { canPrefetchAhead, prefetchWhenIdle, whenIdle } from "./lib/lazyLoad";
 import { useAuth } from "./auth/AuthProvider";
@@ -75,7 +77,7 @@ import { reportError } from "./lib/monitoring";
 import { notYet } from "./lib/newPeople";
 import { useFocusRing } from "./hooks/useFocusRing";
 import { meetingsRead } from "./lib/beforeMeeting";
-import { calendarsRead, opensSoon } from "./lib/soon";
+import { opensSoon } from "./lib/soon";
 import { useFocusTimer } from "./hooks/useFocusTimer";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { PHONE } from "./lib/breakpoints";
@@ -85,7 +87,7 @@ import { offlineQueue, type DeadLetter } from "./lib/offlineQueue";
 import { listsBefore, mergeMoves, movesOf, onto, type Moves } from "./lib/moves";
 import { DAY_CHANGE_EVENT, subscribeMinute } from "./lib/liveClock";
 import { canArchiveProject } from "./lib/permissions";
-import { accessErrorText, notionContainmentText, accessOn, accessSchema, narrowed, canManagePeople as canManageAccess, cantBeGiven, copyPeople, copyRoles, detachSoloMove, editableProjects, mayMakePrivate as mayMakePrivateHere, memberRole as accessMemberRole, peopleFor as accessPeople, projectRank, rankCore, rankFor, roleChangeLoss, roleChangeQuestion, roleOf as accessRoleOf, taskRank, visibilityOf, type AccessCtx } from "./lib/projectAccess";
+import { accessErrorText, notionContainmentText, accessOn, accessSchema, narrowed, canManagePeople as canManageAccess, cantBeGiven, copyPeople, copyRoles, detachSoloMove, editableProjects, mayMakePrivate as mayMakePrivateHere, memberRole as accessMemberRole, noteShutCrms, peopleFor as accessPeople, projectRank, rankCore, rankFor, roleChangeLoss, roleChangeQuestion, roleOf as accessRoleOf, taskRank, visibilityOf, type AccessCtx } from "./lib/projectAccess";
 import { ProjectAccessPanel } from "./components/settings/ProjectAccessPanel";
 import { routeOf, pathOf, placeOf, tabsFor, readableTabs, titleOf, gKeyRoute, guestRoute, hiddenFromGuest, type NavCtx, type PlaceTab } from "./lib/nav";
 import { buildExport } from "./lib/exportData";
@@ -99,7 +101,7 @@ import type { AskAction, AskContext } from "./lib/askTypes";
 import { usePullToRefresh, type Read } from "./lib/pullToRefresh";
 import { isPushOnHere, listenForPushMessages } from "./lib/push";
 import { installState, isStandalone, promptInstall, takeNewTaskShortcut } from "./lib/install";
-import { eventLinkOf, takeEventLink, takeFocusLink, takeNewWorkspaceLink, takeSettingsLink, type EventLink } from "./lib/settingsLink";
+import { eventLinkOf, takeEventLink, takeFocusLink, takeNewWorkspaceLink, takeSettingsLink, type CalWish, type EventLink } from "./lib/settingsLink";
 import { mayBeSaid, NOT_ALLOWED } from "./lib/wordFilter";
 // 0048 (the UX wave): drag to plan, the guided first run, shared views, drops on projects and people, quick add
 import { DragLayer } from "./lib/dnd";
@@ -345,6 +347,8 @@ export default function App() {
   const [calConnections, setCalConnections] = useState<CalendarConnection[]>([]);
   const [calEvents, setCalEvents] = useState<ExternalEvent[]>([]);
   const [calWarnings, setCalWarnings] = useState<CalendarWarning[]>([]);
+  /** whose calendars these are, once somebody has said so: until then none doesn't mean that there are none */
+  const [calKnown, setCalKnown] = useState<string | null>(null);
   const calConnectionsRef = useRef(calConnections); calConnectionsRef.current = calConnections;
   const [calSyncing, setCalSyncing] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -822,8 +826,8 @@ export default function App() {
     // off) have no task: they're about your own setup, so every inbox shows them.
     // A doc @mention (0047) has no task either: it belongs to its project's workspace.
     const wsOfTask = new Map(tasks.map((t) => [t.id, t.workspaceId ?? null]));
-    // (0060: an email to Kanbo that wasn't added is about your own address, like an integration notice)
-    return activity.filter((a) => ((a.kind === "integration" || a.kind === "email_dropped") && a.taskId == null)
+    // (0060, 0070: so are an email to Kanbo that wasn't added and a time somebody booked with you)
+    return activity.filter((a) => ownNotice(a)
       || (a.taskId != null && wsOfTask.has(a.taskId) && wsOfTask.get(a.taskId) === workspace)
       || (a.kind === "doc_mention" && docMentionInWorkspace(a, projects, workspace))
       // 0054: a project update (no task) belongs to its project's workspace (a portfolio's: its portfolio's)
@@ -883,6 +887,7 @@ export default function App() {
   const guestKeysRef = useRef(false);   // a guest here: their g-keys skip the team's reporting
   const mailKeysRef = useRef(true);     // 0061: G M only where Mail is offered
   const crmKeysRef = useRef(true);      // 0062: G K only where the CRM is offered
+  const crmInRef = useRef<(ws: string) => boolean>(() => true);      // 0069: which teams have it
   useEffect(() => {
     const isEditable = (el: EventTarget | null) => {
       const h = el as HTMLElement | null;
@@ -1610,7 +1615,7 @@ export default function App() {
     let read = true; const missed = () => { read = false; };   // (nobody answered: that's not a calendar without meetings)
     try {
       const conns = await store.listCalendarConnections(missed);
-      setCalConnections(conns);
+      setCalConnections(conns); if (read) setCalKnown(authUserId ?? "");
       if (conns.length) {
         const got = await store.loadExternalEvents(...calendarWindow(), missed);
         setCalEvents(got.events);
@@ -1629,7 +1634,7 @@ export default function App() {
   // Calendar has changed an event: Today reads its own again (several changes in a row are one reading, and what can't be read stays as it is)
   useEffect(() => {
     let t = 0;
-    const read = async () => { const [from, to] = calendarWindow(); try { const got = await store.calendarEvents(from, to); setCalEvents(got.events); calendarsRead(authUserId, got); } catch { /* the next refresh has it */ } };
+    const read = async () => { const [from, to] = calendarWindow(); try { const got = await store.calendarEvents(from, to); setCalEvents(got.events); meetingsRead(authUserId, got); } catch { /* the next refresh has it */ } };
     const changed = () => { window.clearTimeout(t); t = window.setTimeout(() => void (store.configured ? read() : refreshCalendar()), 800); };
     window.addEventListener(CALENDAR_CHANGED, changed);
     return () => { window.clearTimeout(t); window.removeEventListener(CALENDAR_CHANGED, changed); };
@@ -1657,7 +1662,10 @@ export default function App() {
   // the CRM (0062) is offered while its database update is in (as this browser last heard, until the answer comes); Kanbo's
   // own admin sees the way in before that
   const [crmOn, setCrmOn] = useState(() => !store.configured || crmHeard() === "on");
-  crmKeysRef.current = crmOn;
+  /** nobody has told this device yet, and it's being asked (the very first start) */
+  const [crmNew, setCrmNew] = useState(() => store.configured && crmHeard() === null);
+  // …and it's the paid part of Kanbo (0069): which teams have it. Before that update, or with its switch off: every one
+  const plan = useCrmPlan(authUserId);
   const [mailKey, setMailKey] = useState(0);
   const connectMail = useCallback(async (hint?: string) => {
     takeConnectFrom(); // this trip starts here: a note the CRM left on an unfinished one doesn't count
@@ -1687,6 +1695,7 @@ export default function App() {
   /** Disconnect one account (by its id); its calendars leave Today and Month. */
   const disconnectCalendar = useCallback(async (connectionId: string) => {
     const who = calConnectionsRef.current.find((c) => c.id === connectionId)?.accountEmail;
+    await finishCalendar();   // (a deletion whose Undo is still there, or a change on its way: afterwards nobody could tell Google)
     try { await store.disconnectCalendar(connectionId); toastSuccess(who ? `Disconnected ${who}` : "Calendar disconnected"); refreshCalendar(); }
     catch (e) { reportError(e); toastError("Couldn't disconnect that calendar."); }
   }, [toastSuccess, toastError, refreshCalendar]);
@@ -1766,8 +1775,12 @@ export default function App() {
 
   /** the event the Calendar is asked for (?event=), until it has it */
   const [calAt, setCalAt] = useState<EventLink | null>(null), calArrived = useCallback(() => setCalAt(null), []);
+  /** …and one of its commands, from the command menu */
+  const [calWish, setCalWish] = useState<CalWish | null>(null), calWished = useCallback(() => setCalWish(null), []);
   /** Settings while it's open: how to leave it, with its question about what isn't saved. */
   const leaveSettings = useRef<((then?: () => void) => void) | null>(null);
+  /** To the CRM, from wherever they are: Settings asks first while something there isn't saved. */
+  const toCrm = useCallback((path: string) => { const on = () => switchArea(path); if (leaveSettings.current) leaveSettings.current(on); else on(); }, []);
   // a push notification clicked while Kanbo is open routes here, in place: a task opens
   // like the ?task= deep link, anything else (Today) is a route
   const openPath = useCallback((path: string) => {
@@ -1775,7 +1788,7 @@ export default function App() {
     // whatever they ask for comes before what the page began with (the phone had shut Kanbo: that's where they were before), and before a
     // task that was asked for earlier and is still on its way
     deepLinkDone.current = true; askedTaskRef.current = null;
-    if (isCrmPath(u.pathname)) { switchArea(path); return; } // the CRM's: over there, in place (it reads ?ws= itself)
+    if (isCrmPath(u.pathname)) { toCrm(path); return; } // the CRM's: over there, in place (it reads ?ws= itself)
     if (u.searchParams.get("new") === "1") { newTaskAsked.current = true; newTaskFromAddress(); return; } // over whatever is open
     // (these would cover what was asked for; words half written in the phone's New task are still there the next time)
     if (newTaskAsked.current) newTaskAsked.current = false;
@@ -1852,29 +1865,50 @@ export default function App() {
 
   useEffect(() => {
     if (!store.configured || !authUserId) return;
-    if (profile?.isAdmin && profile.suspended !== true) { setCrmOn(true); return; }
+    if (profile?.isAdmin && profile.suspended !== true) { setCrmOn(true); setCrmNew(false); return; }
     let live = true;
-    import("./lib/crmReady").then(({ crmReady }) => crmReady()).then((on) => { if (live) setCrmOn(on); }, () => { /* offline: asked again next time */ });
-    return () => { live = false; };
+    import("./lib/crmReady").then(({ crmReady }) => crmReady()).then((on) => { if (live) { setCrmOn(on); setCrmNew(false); } }, () => { if (live) setCrmNew(false); /* offline: asked again next time */ });
+    const late = window.setTimeout(() => setCrmNew(false), WAIT_MS);
+    return () => { live = false; window.clearTimeout(late); };
   }, [authUserId, profile?.isAdmin, profile?.suspended]);
   // "Add to CRM" on an email: whose CRM it opens, once Mail's open and the database has said they may add people there
   const [crmForMail, setCrmForMail] = useState<string | null>(null);
   const inMail = route.view === "mail", crmPlaces = workspaces.map((w) => w.id).filter((id): id is string => !!id && roleIn(id) !== "guest").join(",");
+  // …of those, the ones whose CRM opens. The website keeps its link to the CRM where none does (that's where it's asked for);
+  // the phone app then has no way in at all, and nothing else of Kanbo offers it
+  const openPlaces = plan.paid ? crmPlaces.split(",").filter((w) => crmOpenIn(plan, w)).join(",") : crmPlaces;
+  // (and the app waits with it until that's known, so that it never stands there and goes again)
+  const crmSaid = useCrmSaid(authUserId, crmPlaces) || !isNative();
+  // (until then its place in the bar is kept free, so that nothing moves as it comes)
+  const crmWaits = isNative() && (crmNew || (crmOn && !crmSaid));
+  // (the menu stands at the top while that place is free, and stays there for this visit, whoever takes the place)
+  const menuOnTop = useRef(false);
+  const crmHas = crmOn && crmSaid && (!plan.paid || openPlaces !== ""), crmLink = crmHas || (crmOn && !isNative());
+  crmKeysRef.current = crmLink; crmInRef.current = (ws) => crmOn && crmOpenIn(plan, ws);
+  // (a team they've joined or made since the database was asked)
+  const planKnows = useRef(plan); planKnows.current = plan;
   useEffect(() => {
-    if (!inMail || !crmOn) return;
+    if (authUserId && plan.paid && crmPlaces && crmPlaces.split(",").some((w) => !planKnows.current.teams[w])) void askCrmPlan(authUserId);
+  }, [authUserId, plan.paid, crmPlaces]);
+  useEffect(() => {
+    if (!inMail || !crmHas) return;
     let live = true;
-    import("./lib/crmHandover").then((m) => m.crmToAddTo(workspace, crmPlaces ? crmPlaces.split(",") : [])).then((ws) => { if (live) setCrmForMail(ws); }, () => { /* offline: not offered */ });
+    import("./lib/crmHandover").then((m) => m.crmToAddTo(workspace, openPlaces ? openPlaces.split(",") : [])).then((ws) => { if (live) setCrmForMail(ws); }, () => { /* offline: not offered */ });
     return () => { live = false; };
-  }, [inMail, crmOn, workspace, crmPlaces]);
+  }, [inMail, crmHas, workspace, openPlaces]);
   // what Kanbo's own pages say about each CRM here: which projects are its, and how many of its notifications are waiting.
   // Asked once Kanbo has read its own data (each time it does), and never where there's no CRM or it isn't theirs
-  const [crms, setCrms] = useState<CrmsHere>({});
+  const [crmsRead, setCrms] = useState<CrmsHere>({});
+  // (one that has closed since it was read says nothing more)
+  const crms = useMemo<CrmsHere>(() => (plan.paid ? Object.fromEntries(Object.entries(crmsRead).filter(([ws]) => crmOpenIn(plan, ws))) : crmsRead), [plan, crmsRead]);
+  // (a closed team's guests still never see its CRM's tasks: known before anybody is offered for one)
+  useMemo(() => noteShutCrms(projects, wsMembers, (ws) => !crmOpenIn(plan, ws)), [projects, wsMembers, plan]);
   useEffect(() => {
-    if (!crmOn || !crmPlaces) return;
+    if (!crmHas || !openPlaces) return;
     let live = true;
     import("./lib/crmInKanbo").then((m) => m.crmsHere(wsMembers)).then((c) => { if (live && c) setCrms(c); }, () => { /* offline: as it was */ });
     return () => { live = false; };
-  }, [crmOn, crmPlaces, wsMembers]);
+  }, [crmHas, openPlaces, wsMembers]);
 
   // back from LinkedIn with your photo (?photo=finish): finish it as whoever is signed in
   useEffect(() => {
@@ -2379,8 +2413,8 @@ export default function App() {
         // (0062) and about the same people, companies and deals in the CRM
         const ws = t.workspaceId;
         // (one that waits to be made is told what it's about when it is)
-        const made = created.then((id) => (id && ws && crmKeysRef.current && store.aboutLater(id, { ws, from: t.id }) ? null : id));
-        if (ws && crmKeysRef.current) import("./lib/crmInKanbo").then((m) => m.carryAbout(ws, t.id, made), () => { /* offline */ });
+        const made = created.then((id) => (id && ws && crmInRef.current(ws) && store.aboutLater(id, { ws, from: t.id }) ? null : id));
+        if (ws && crmInRef.current(ws)) import("./lib/crmInKanbo").then((m) => m.carryAbout(ws, t.id, made), () => { /* offline */ });
       }
     });
   }, [persistTask, copyChecklist]);
@@ -2400,7 +2434,7 @@ export default function App() {
     const rows = made.map((r, i) => showNew({ ...r, subtasks: i === 0 ? items.map(({ position: _p, ...s }) => s) : [] }));
     const mine = new Set(rows.map((r) => r.id)), until = Date.now() + 30000;
     pendingTasksRef.current = pendingTasksRef.current.map((p) => (mine.has(p.id) ? { ...p, until } : p));
-    return { rows, items, ...(t.workspaceId && crmKeysRef.current ? { about: { ws: t.workspaceId, from: id } } : {}) };
+    return { rows, items, ...(t.workspaceId && crmInRef.current(t.workspaceId) ? { about: { ws: t.workspaceId, from: id } } : {}) };
   };
   /** Take back the occurrence spawned when `id` was completed here. True when it was removed. */
   const unspawnRecurrence = useCallback((id: string): boolean => {
@@ -4503,7 +4537,9 @@ export default function App() {
   const adminChecked = adminCheck?.uid === authUserId;
   const letAdminIn = adminByFlag || (adminChecked && adminCheck!.admin);
   // "Scan a card" on the app's icon leads into the CRM: the phone hears whether one is open to them, once Kanbo has been read
-  const read = tasks !== null, crmHere = crmOn && crmPlaces !== "" && (!gated || letAdminIn);
+  // and the database has said which teams have it (0069)
+  const answered = useCrmAnswered(authUserId, crmPlaces);
+  const read = tasks !== null && answered && (crmOn || !store.configured || crmHeard() !== null), crmHere = crmOn && openPlaces !== "" && (!gated || letAdminIn);
   useEffect(() => { if (read) offerScan(crmHere); }, [read, crmHere]);
 
   // "today" moved on (a tab left open overnight): day-based counts are recomputed
@@ -5209,7 +5245,7 @@ export default function App() {
   // (a task's activity belongs to the workspace its task lives in, as in the Inbox itself)
   const wsTaskIds = new Set(tasks.filter((t) => (t.workspaceId ?? null) === workspace).map((t) => t.id));
   const inboxArchived = archivedRev >= 0 ? [...archivedHereRef.current.values()].map((p) => p.item)
-    .filter((a) => ((a.kind === "integration" || a.kind === "email_dropped") && !a.taskId) || (!!a.taskId && wsTaskIds.has(a.taskId)) || (a.kind === "doc_mention" && docMentionInWorkspace(a, projects, workspace))
+    .filter((a) => ownNotice(a) || (!!a.taskId && wsTaskIds.has(a.taskId)) || (a.kind === "doc_mention" && docMentionInWorkspace(a, projects, workspace))
       || (a.kind === "update" && updateItemWorkspace(a, projects, portfolios) === workspace)
       || (a.kind === "report" && !!a.meta?.workspaceId && a.meta.workspaceId === workspace))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
@@ -5342,7 +5378,7 @@ export default function App() {
         calendarEmails={calConnections.filter((c) => c.provider === "google").map((c) => c.accountEmail)}
         onAddCalendar={store.configured ? connectCalendarFor : undefined}
         onMakeTask={activeReadOnly ? undefined : (title, description) => { quickAddTask({ title, description }); toastSuccess("Task made from the email"); }}
-        onAddToCrm={crmOn && crmForMail ? (who) => { void import("./lib/crmHandover").then((m) => { m.handOver(who); switchArea(`/crm/o/people?ws=${crmForMail}`); }); } : undefined} />;
+        onAddToCrm={crmHas && crmForMail && crmOpenIn(plan, crmForMail) ? (who) => { void import("./lib/crmHandover").then((m) => { m.handOver(who); switchArea(`/crm/o/people?ws=${crmForMail}`); }); } : undefined} />;
       case "inbox": return <InboxView key={biz.all ? "all" : "one"} activity={biz.all ? biz.inbox : scopedActivity} tasks={biz.all ? biz.liveSeen : allSeen} onOpen={setDetailId} onOpenComment={openTaskAt} onArchive={archiveActivity} onClearAll={clearInbox} onNewCount={setInboxLiveNew}
         loading={early} // (it's read after the lists)
         currentUserId={currentUserId} members={biz.all ? biz.people : assignees} readOnly={biz.all ? false : activeReadOnly}
@@ -5377,7 +5413,7 @@ export default function App() {
         notifyPrefs={profile?.notifyPrefs} onOpenNotificationSettings={() => openSettings("notifications")}
         onOpenEmailSettings={() => openSettings("email")} />;
       // Calendar: your calendars and your tasks with their hours; the whole workspace's tasks on "Team". Calendars are connected in Settings.
-      case "calendar": return <CalendarPage tasks={calScope === "team" ? allTasks : myTasks} projects={wsProjects} people={calPeople} me={currentUserId} connections={calConnections} at={calAt} onAt={calArrived}
+      case "calendar": return <CalendarPage tasks={calScope === "team" ? allTasks : myTasks} projects={wsProjects} people={calPeople} me={currentUserId} connections={calConnections} known={calKnown === (authUserId ?? "")} at={calAt} onAt={calArrived} wish={calWish} onWish={calWished}
         scope={calScope} onScope={setCalScope} readOnly={activeReadOnly} onOpenTask={setDetailId} onPatchTask={guardedPatch} onToggleTask={toggleTask} onCreateTask={quickAddTask} onTakeBack={discardCreated}
         onOpenSettings={() => openSettings("calendar")} onExtract={activeReadOnly ? undefined : (title) => openExtract(undefined, title)}
         meeting={workspace && !personal && !activeReadOnly ? { workspaceId: workspace, preset: "team", canLead: isAdmin } : null} />;
@@ -5523,12 +5559,13 @@ export default function App() {
   };
 
   // the CRM's notices waiting for you, in the workspace it opens; and in the app, whether the CRM has a place in the bottom bar
-  const crmUnread = crms[workspace ?? crmPlaces.split(",")[0]]?.unread ?? 0;
-  const crmInBar = isNative() && isMobile && crmOn && !activeReadOnly;
+  const crmUnread = crms[(plan.paid ? firstOpen(plan, crmPlaces.split(","), workspace) : workspace) ?? crmPlaces.split(",")[0]]?.unread ?? 0;
+  const crmInBar = isNative() && isMobile && crmHas && !activeReadOnly, crmFree = isMobile && crmWaits && !activeReadOnly;
+  if (crmFree) menuOnTop.current = true;
 
   // App keeps the open project valid (its route guard), so the Sidebar's own guard stays off
   const sidebar = (
-    <Sidebar mailOn={mailOn} crmOn={crmOn} crmUnread={crmUnread} route={route} setRoute={setRoute} workspace={workspace} setWorkspace={switchWorkspace} workspaces={workspaces} onNewWorkspace={() => setNewWorkspaceOpen(true)} focus={focus} openFocus={openFocus} tasks={biz.all ? biz.liveRows : allTasks} projects={projects} inboxCount={inboxNew} wsSignals={biz.signals}
+    <Sidebar mailOn={mailOn} crmOn={crmLink} crmUnread={crmUnread} route={route} setRoute={setRoute} workspace={workspace} setWorkspace={switchWorkspace} workspaces={workspaces} onNewWorkspace={() => setNewWorkspaceOpen(true)} focus={focus} openFocus={openFocus} tasks={biz.all ? biz.liveRows : allTasks} projects={projects} inboxCount={inboxNew} wsSignals={biz.signals}
       currentUserId={currentUserId} currentUser={currentUser} onSignOut={auth.configured ? auth.signOut : undefined} onOpenSettings={() => openSettings()} onNewProject={() => setNewProjectOpen(true)} onDeleteProject={(id) => setDeleteProjectId(id)} onArchiveProject={(id) => setProjectArchived(id, true)} onRestoreProject={(id) => setProjectArchived(id, false)}
       subscription={subscription} onUpgrade={() => setUpgradeOpen(true)} onManageBilling={manageBilling}
       // 0048: the Views group (pinned saved views, live counts); tasks dropped on a project row move there, on Today plan it
@@ -5617,7 +5654,7 @@ export default function App() {
         )}
         {BILLING_ENABLED && subscription?.status === "trialing" && <Suspense fallback={null}><TrialBanner sub={subscription} onUpgrade={() => setUpgradeOpen(true)} /></Suspense>}
         <PageHeader {...header} onSearch={() => openPalette()} create={createMenu} isMobile={isMobile} onOpenSettings={() => openSettings("profile")} userId={currentUserId}
-          onMenu={crmInBar ? () => setSidebarOpen(true) : undefined}
+          onMenu={crmInBar || (isMobile && menuOnTop.current) ? () => setSidebarOpen(true) : undefined}
           momentumLabel={header.momentum != null ? `Today's work done, ${doneToday} of ${dayTotal}` : undefined} />
         {/* the page fades in on a change of place (not of tab) */}
         <div key={place} className="kroute" style={{ flex: isMobile ? "1 0 auto" : 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
@@ -5640,7 +5677,7 @@ export default function App() {
         {isMobile && (
           <div style={{ position: "sticky", bottom: 0, zIndex: "var(--z-header, 10)" }}>
             <MobileNav route={route} setRoute={setRoute} inboxCount={inboxNew} personal={personal}
-              crm={crmInBar ? { unread: crmUnread, open: () => switchArea(crmLeftAt()) } : undefined}
+              crm={crmInBar ? { unread: crmUnread, open: () => switchArea(crmLeftAt()) } : crmFree ? null : undefined}
               onCapture={activeReadOnly ? undefined : openCapture} onQuickAdd={activeReadOnly ? undefined : openQuickAdd} onQuickAddIntent={prefetchQuickAdd}
               onMore={() => setSidebarOpen(true)} moreOpen={sidebarOpen} />
           </div>
@@ -5657,8 +5694,9 @@ export default function App() {
         onImport={(rows) => { if (!importTasks(rows)) return false; rollout.noteImport(rows.length); }} /></Deferred>
 
       {/* tasks and projects from every workspace (like Search); opening a project elsewhere switches to its workspace */}
-      <Deferred when={cmdOpen}><CommandPalette mailOn={mailOn} crmOn={crmOn} open={cmdOpen} onClose={() => setCmdOpen(false)} tasks={seen} onOpenTask={setDetailId} onOpenComment={openTaskAt}
+      <Deferred when={cmdOpen}><CommandPalette mailOn={mailOn} crmOn={crmHas} open={cmdOpen} onClose={() => setCmdOpen(false)} tasks={seen} onOpenTask={setDetailId} onOpenComment={openTaskAt}
         goals={goalFlow.goals} onOpenGoal={openGoal}
+        calendar={{ connections: calConnections, events: calEvents, onPage: route.view === "calendar", onEvent: (at) => { setCalAt(at); setRoute({ view: "calendar" }); }, onWish: (w) => { setCalWish(w); setRoute({ view: "calendar" }); } }}
         projects={projects} workspaces={workspaces} canCreateProject={!activeReadOnly} canSeeGroup={biz.group}
         onOpenProject={(id) => {
           const p = projects.find((x) => x.id === id);
@@ -5807,7 +5845,7 @@ export default function App() {
         momentum={{ prefs: onboarding.momentum, onChange: saveMomentum }}
         appearance={appearance} onChangeAppearance={setAppearance}
         theme={theme} onChangeTheme={pickTheme}
-        section={settingsSection} onSection={setSettingsSection} isAdmin={canWorkspaceSettings} isGuest={activeReadOnly} noCrm={!crmPlaces}
+        section={settingsSection} onSection={setSettingsSection} isAdmin={canWorkspaceSettings} isGuest={activeReadOnly} noCrm={!openPlaces}
         renderReports={canWorkspaceSettings && safe.on && workspace ? () => <TeamReports workspaceId={workspace} workspaceName={activeWsName} onOpen={openPath} /> : undefined}
         renderWorkspace={canWorkspaceSettings ? () => (
           <>
@@ -5817,7 +5855,7 @@ export default function App() {
             <ProjectAccessPanel workspace={workspaces.find((w) => w.id === workspace)} ctx={accessCtx} onChange={setWorkspaceAccess} tasks={tasks ?? []}
               loadNotionBlockers={loadNotionBlockers}
               nameOf={(id) => getMember(id)?.name || wsMembers.find((m) => m.userId === id)?.name} />
-            <WorkspaceSettingsPanel workspace={workspace} workspaces={workspaces} myRole={myRole} currentUserId={currentUserId} crm={!!crms[workspace ?? ""]}
+            <WorkspaceSettingsPanel workspace={workspace} workspaces={workspaces} myRole={myRole} currentUserId={currentUserId} crm={!!crms[workspace ?? ""] || (!!workspace && plan.paid && !plan.teams[workspace]?.open && "closed")}
               onUpdateWorkspace={updateWorkspace} onUploadLogo={uploadWorkspaceLogo} onDeleteWorkspace={deleteWorkspace} onNewWorkspace={() => setNewWorkspaceOpen(true)} />
             {/* 0047: Settings › Workspace › History (who did what here; owners and admins see everyone's) */}
             {workspace && (
@@ -5858,7 +5896,9 @@ export default function App() {
         } : undefined}
         // Delete account: the team workspaces you own with Project access on (their heir sees every project, 0058)
         ownedWithAccess={workspaces.filter((w) => w.id && roleIn(w.id) === "owner" && accessOn(w)).map((w) => w.name)}
-        billing={{ enabled: BILLING_ENABLED, subscription, onUpgrade: () => setUpgradeOpen(true), onManageBilling: manageBilling }}
+        billing={{ enabled: BILLING_ENABLED, subscription, onUpgrade: () => setUpgradeOpen(true), onManageBilling: manageBilling,
+          crm: plan.paid ? { team: workspaces.find((w) => w.id === workspace && w.id)?.name ?? null, open: plan.teams[workspace ?? ""]?.open ?? null, until: plan.teams[workspace ?? ""]?.until ?? null, asked: plan.teams[workspace ?? ""]?.asked ?? null, mayAsk: canWorkspaceSettings,
+            onAsk: () => toCrm(`/crm?ws=${workspace}`) } : undefined }}
         // (Settings closes itself first, so the import dialog isn't underneath)
         onImport={activeReadOnly ? undefined : () => openImport()} /></Deferred>
       <Deferred when={quickCaptureOpen}><QuickCapture open={quickCaptureOpen} onClose={() => setQuickCaptureOpen(false)} projects={wsEditable} members={assignees}

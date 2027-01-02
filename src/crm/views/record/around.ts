@@ -8,7 +8,7 @@ import type { Id, Interaction } from "../../../../supabase/functions/_shared/crm
 import { useToast } from "../../../components/Toast";
 import type { LoadState } from "../../contracts";
 import type { CrmBackend } from "../../data/backend";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { pageGoing } from "../../../lib/pageGoing";
 import { deleteSettled, deleteWaits, finishDeletes } from "../ask/later";
 
@@ -145,7 +145,7 @@ export function usePaged<T extends { id: string | number }>(what: What, recordId
     return { items, done: items.length < size };
   }, `p${size}:${extra}`);
   const live = first.data?.items, liveDone = !!first.data?.done;
-  const [older, setOlder] = useState<{ key: string; items: T[]; done: boolean; error: string | null }>({ key, items: [], done: false, error: null });
+  const [older, setOlder] = useWrong<{ key: string; items: T[]; done: boolean; error: string | null }>({ key, items: [], done: false, error: null }, "That didn’t load. Try again.");
   const [busy, setBusy] = useState<string | null>(null);
   const mine = older.key === key ? older : { key, items: [] as T[], done: false, error: null };
   const mineRef = useRef(mine); mineRef.current = mine;

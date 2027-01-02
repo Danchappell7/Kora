@@ -107,7 +107,7 @@ describe.skipIf(!existsSync(pglitePath()))("the switch off: the same story with 
     const told: Any[] = [];
     for (const withIt of [false, true]) {
       const files = migrationFiles().filter((f) => (take as (f: string) => boolean)(f));
-      const pg = await freshDatabase(files.filter((f) => f !== FILE));
+      const pg = await freshDatabase(files.filter((f) => f < FILE));
       await pg.exec("alter table storage.objects add column if not exists owner_id text");
       if (withIt) await applyFile(pg, FILE);
       for (const v of again) await applyFile(pg, files.find((f) => f.startsWith(v))!);

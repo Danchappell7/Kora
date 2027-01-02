@@ -18,7 +18,7 @@ import {
   STATUS_META, STATUS_ORDER, PRIORITY_META, KANBO_TODAY, toLocalISO,
 } from "../../data/data";
 import type { Task, Status, Priority, Project, CalProvider, CalendarConnection, CalendarWarning, ExternalEvent, Attachment, CustomFieldDef, BoardSettings } from "../../data/types";
-import { calendarLegend, eventCalendarKey, eventColour, loadHiddenCalendars, saveHiddenCalendars, type LegendEntry } from "../../lib/calendars";
+import { calendarLegend, eventCalendarKey, eventColour, loadHiddenCalendars, saveHiddenCalendars, shownCalendar, underCalendar, type LegendEntry } from "../../lib/calendars";
 import { store } from "../../data/store";
 import { reportError } from "../../lib/monitoring";
 import { offered } from "../../lib/projectAccess";
@@ -1630,7 +1630,7 @@ export function CalendarView({ tasks, onOpen, onPatch, connections = [], externa
     saveHiddenCalendars(next);
     return next;
   });
-  const shownEvents = hiddenCals.size ? externalEvents.filter((e) => !hiddenCals.has(eventCalendarKey(e))) : externalEvents;
+  const shownEvents = hiddenCals.size ? externalEvents.flatMap((e) => { const on = shownCalendar(e, hiddenCals); return !on ? [] : [on === eventCalendarKey(e) ? e : underCalendar(e, legend.find((l) => l.key === on))]; }) : externalEvents;
   const legendBar = (connections.length > 0 || legend.length > 0) && (
     <CalendarLegend entries={legend} hidden={hiddenCals} onToggle={toggleCal} warnings={warnings} onOpenSettings={onOpenSettings} />
   );

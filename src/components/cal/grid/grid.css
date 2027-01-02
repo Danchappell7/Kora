@@ -45,10 +45,19 @@ button.kcg-dayname { cursor: pointer; }
 .kcg-gutter { position: relative; min-width: 0; color: var(--ink-4); font: 500 11px/16px var(--font-ui, var(--font-display)); font-variant-numeric: tabular-nums; }
 .kcg-corner { display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; }
 .kcg-zones { display: flex; align-items: flex-end; justify-content: flex-end; padding-bottom: 5px; }
-.kcg-zones > span { flex: 0 0 var(--zone); overflow: hidden; padding-right: 8px; box-sizing: border-box; text-align: right; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
-.kcg-zones > span:last-child { flex: 1 1 auto; }
+.kcg-zones > :is(span, .kcg-zone) { flex: 0 0 var(--zone); box-sizing: border-box; }
+.kcg-zones > :is(span, .kcg-zone):last-child { flex: 1 1 auto; min-width: 0; }
+/* (a name of one's own may take two lines) */
+.kcg-zone { position: relative; display: flex; flex-direction: column; align-items: flex-end; min-width: 0; margin: 0 0 -3px; padding: 3px 8px 3px 2px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: 500 10px/12px var(--font-ui, var(--font-display)); text-align: right; cursor: pointer; }
+.kcg-zone > span { max-width: 100%; max-height: 24px; overflow: hidden; overflow-wrap: anywhere; }
+.kcg[data-narrow] .kcg-zone { padding-inline: 0 4px; letter-spacing: -0.02em; }
+.kcg-zone > small { font-size: 9px; line-height: 11px; white-space: nowrap; }
+@media (hover: hover) { .kcg-zone:hover { background: var(--fill-1); color: var(--ink); } }
+/* (a finger needs more than what's seen) */
+@media (pointer: coarse) { .kcg-zone::before { content: ""; position: absolute; right: 0; bottom: 0; width: 100%; height: max(100%, 40px); } }
 .kcg-zones .kcg-fold { margin: 0 4px -3px auto; }
 .kcg-labels > span { position: absolute; right: 8px; margin-top: -8px; white-space: nowrap; }
+.kcg[data-narrow] .kcg-labels:not([data-main]) > span { right: 4px; }
 .kcg-labels > span[data-hide] { visibility: hidden; }
 .kcg-labels:not([data-main]) { border-right: 1px solid var(--line); }
 .kcg .kcg-nowtime { z-index: 2; color: var(--accent-text); font-weight: 600; }
@@ -108,6 +117,13 @@ button.kcg-dayname { cursor: pointer; }
 .kcb-time { height: 14px; overflow: hidden; }
 /* (an offered time has no other words: there it stands on two lines, above its ×) */
 @container (max-width: 40px) { .kcb[data-kind="offer"][data-size="m"] .kcb-time { display: block; height: auto; max-height: 28px; margin-right: -5px; } .kcb[data-kind="offer"][data-size="m"] .kcb-time > span { white-space: nowrap; } }
+/* (narrower still, or by the twelve-hour clock: only when it begins, AM or PM under it) */
+@container (max-width: 28px) { .kcb[data-kind="offer"][data-size="m"] .kcb-time { margin-left: -4px; font-size: 10px; } .kcb[data-kind="offer"][data-size="m"] .kcb-time > span + span { display: none; } }
+@container (max-width: 40px) { .kcg[data-twelve] .kcb[data-kind="offer"][data-size="m"] .kcb-time > span, .kcb[data-kind="offer"][data-size="m"] .kcb-time[data-from]::after { white-space: normal; } .kcb[data-kind="offer"][data-size="m"] .kcb-time[data-from]::after { max-width: none; } }
+/* (the whole of it, or when it begins, or nothing: those that don't fit have no width at all) */
+.kcb-time[data-from] { white-space: nowrap; }
+.kcb-time[data-from] > span { max-width: max(0px, (100cqi - var(--need) - var(--less, 0px)) * 999); overflow: hidden; vertical-align: top; }
+.kcb-time[data-from]::after { content: attr(data-from); display: inline-block; max-width: clamp(0px, (var(--need) + var(--less, 0px) - 100cqi) * 999, max(0px, (100cqi - var(--least) + 1px) * 999)); overflow: hidden; vertical-align: top; }
 .kcb-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kcb-time, .kcb-place { font: 500 11px/14px var(--font-ui, var(--font-display)); font-variant-numeric: tabular-nums; }
 .kcb:is([data-size="s"], [data-size="xs"], .kcb-bar) > .kcb-open { justify-content: center; padding-block: 0; }
@@ -163,7 +179,7 @@ button.kcg-dayname { cursor: pointer; }
 .kcb:is([data-size="s"], [data-covered], .kcb-bar) .kcb-words:has(> .kcb-faces) { row-gap: 3px; }
 .kcb:not([data-size="s"], [data-size="xs"], [data-covered], .kcb-bar) .kcb-faces { align-self: flex-end; margin-top: -14px; }
 /* (the faces' room beside the time: only where there are faces, and where both fit) */
-@container (min-width: 72px) { .kcb:not([data-size="s"], [data-size="xs"], [data-covered], .kcb-bar) .kcb-words:has(> .kcb-faces) > .kcb-time { margin-right: 29px; } }
+@container (min-width: 72px) { .kcb:not([data-size="s"], [data-size="xs"], [data-covered], .kcb-bar) .kcb-words:has(> .kcb-faces) > .kcb-time { --less: 29px; margin-right: 29px; } }
 .kcb[data-size="xs"] .kcb-faces { display: none; }
 .kcb:is([data-line], [data-look="asked"], [data-look="no"], [data-kind="task"]) .kcb-faces { --kfaces-ring: var(--bg); }
 .kcb[data-sel]:not([data-kind="task"]) .kcb-faces { --kfaces-ring: var(--kcb-full); }

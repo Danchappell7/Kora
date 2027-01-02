@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Campaign, IsoTime } from "../../../../supabase/functions/_shared/campaigns/types";
 import { useToast } from "../../../components/Toast";
 import { CrmError } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { errorText } from "../email/lib";
 import { useHistory } from "../workflows/history";
 import { ASK_MS, same, within, workOf, type Work } from "./campaignModel";
@@ -50,7 +50,7 @@ export interface Clash { work: Work; at: IsoTime; /** what they changed */ by: P
 export function useCampaign(first: Campaign, { readOnly = false, onMoved }: { readOnly?: boolean; /** it isn't a draft any more: somebody else has sent or scheduled it */ onMoved(c: Campaign, unsaved: boolean): void }) {
   const crm = useCrm(), toast = useToast(), { backend } = crm, id = first.id, mine = `${crm.me.id}.${id}`;
   const h = useHistory<Work>(workOf(first)), { set } = h;
-  const [state, setState] = useState<SaveState>("saved"), [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<SaveState>("saved"), [error, setError] = useWrong(null, "It didn’t save.");
   const [clash, setClash] = useState<Clash | null>(null), [gone, setGone] = useState(false);
   const [rescued, setRescued] = useState<Partial<Work> | null>(() => (readOnly ? null : stashed(mine, workOf(first))));
   const offered = useRef(rescued); offered.current = rescued;

@@ -8,7 +8,7 @@ import { BLOCKS, blockTitle } from "../../../../supabase/functions/_shared/crm/w
 import { Button, EmptyState, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { Src } from "../../contracts";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { go } from "../../router";
 import { levelOf } from "./access";
 import { AnswerFields, asksOf, cleaned, missing, type Answers } from "./Questions";
@@ -30,7 +30,7 @@ export function RunWorkflow({ recordIds, entryIds, src, onClose }: RunWorkflowPr
   const can = useMemo(() => crm.workflows.filter((w) => w.published && levelOf(w, crm) > 0 && runnableOn(w.published, entryIds?.length ? src : { objectId: objectId ?? "" }, objectId)).sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(a.published!.trigger.type === "manual") - Number(b.published!.trigger.type === "manual") || a.name.localeCompare(b.name)), [crm.workflows, crm.me, src, objectId, entryIds]);
   const [id, setId] = useState<Id | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const wf: Workflow | undefined = can.find((w) => w.id === id) ?? can.find((w) => w.enabled);
   const things = `${n.toLocaleString("en-GB")} ${(n === 1 ? object?.singular : object?.plural)?.toLowerCase() ?? (n === 1 ? "record" : "records")}`;
   const g = wf?.published ?? null, steps = g?.first ? subtree(g, g.first) : [];

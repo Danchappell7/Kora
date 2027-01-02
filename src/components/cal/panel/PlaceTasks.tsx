@@ -3,7 +3,8 @@ import { Suspense, useMemo, useRef, useState } from "react";
 import type { Task } from "../../../data/types";
 import { getProject } from "../../../data/data";
 import { useTaskDragSource } from "../../../lib/dnd";
-import { addDays, clock, dayShort, minuteAt } from "../../../lib/cal/days";
+import { taskBlock } from "../../../lib/cal/blocks";
+import { addDays, clock, dayAt, dayShort, minuteAt } from "../../../lib/cal/days";
 import { toPlace } from "../../../lib/cal/place";
 import { dayWords } from "../../../lib/cal/words";
 import { ScheduleMenu } from "../../dnd/lazy";
@@ -47,7 +48,7 @@ export function PlaceTasks(p: PanelProps) {
     const some = list.slice(0, left); left -= some.length;
     return some.length ? <><h4 data-late={name === "Late" || undefined}>{name}</h4><ul>{some.map((t) => <One key={t.id} t={t} p={p} note={note(t)} />)}</ul></> : null;
   };
-  const day = (t: Task) => dayWords(t.dueDate!.slice(0, 10), p.today) + (t.dueTime ? `, ${clock(+t.dueTime.slice(0, 2) * 60 + +t.dueTime.slice(3, 5), p.prefs.twelve)}` : "");
+  const day = (t: Task) => { const b = taskBlock(t, p.zone, p.today, "", false, undefined, p.zones?.home); return b ? dayWords(dayAt(b.start, p.zone), p.today) + (b.allDay ? "" : `, ${clock(minuteAt(b.start, p.zone), p.prefs.twelve)}`) : ""; };
   return (
     <Fold name="place" title={<>Tasks to place{n > 0 && <small>{n}</small>}</>} folded={p.prefs.folded} onFold={(folded) => p.onPrefs({ folded })}>
       {(n > 8 || q) && <input className="kfield kcp-find" data-size="sm" data-variant="search" aria-label="Find a task" placeholder="Find a task" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); setQ(""); } }} />}

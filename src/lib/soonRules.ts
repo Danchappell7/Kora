@@ -5,7 +5,7 @@
    meetingsIn), less the calendars hidden on this device.
    ============================================================ */
 import { meetingsIn, sameMeeting } from "./beforeMeeting";
-import { eventCalendarKey } from "./calendars";
+import { eventCalendarKey, shownCalendar } from "./calendars";
 import { clock, dayAt, minuteAt } from "./cal/days";
 import type { CalendarWarning, ExternalEvent } from "../data/types";
 
@@ -23,7 +23,7 @@ const DAY = 24 * 60 * MIN;
 export const HALF = 30_000;
 
 /** What's kept of an event: no more than is shown. */
-export type SoonEvent = Pick<ExternalEvent, "id" | "title" | "start" | "end" | "allDay" | "provider" | "connectionId" | "calendarId" | "calendarName" | "joinUrl" | "location">;
+export type SoonEvent = Pick<ExternalEvent, "id" | "title" | "start" | "end" | "allDay" | "provider" | "connectionId" | "calendarId" | "calendarName" | "also" | "joinUrl" | "location">;
 /** `at`: when the calendars were last read, or tried. `has`: there's a calendar in Kanbo (absent: nobody knows yet). */
 export interface SoonKept { at: number; has?: boolean; all: SoonEvent[] }
 /** `ids`: its own, and those of the copies of it in other calendars that are folded into it. */
@@ -36,7 +36,7 @@ export function keepOf(events: ExternalEvent[], warnings: CalendarWarning[], was
   const missed = (e: SoonEvent) => warnings.some((w) => !w.cut && w.connectionId === (e.connectionId ?? "") && (!w.calendarId || w.calendarId === (e.calendarId ?? "")));
   const there = (e: SoonEvent) => Date.parse(e.end) > now && Date.parse(e.start) < now + DAY;
   const fresh = events.filter((e) => !e.allDay && e.remind !== false && e.mine !== "no" && there(e)).map((e): SoonEvent => ({
-    id: e.id, title: e.title, start: e.start, end: e.end, allDay: false, provider: e.provider, connectionId: e.connectionId, calendarId: e.calendarId, calendarName: e.calendarName,
+    id: e.id, title: e.title, start: e.start, end: e.end, allDay: false, provider: e.provider, connectionId: e.connectionId, calendarId: e.calendarId, calendarName: e.calendarName, ...(e.also ? { also: e.also } : {}),
     joinUrl: https(e.joinUrl) ?? https(e.join?.url), location: e.location?.slice(0, 200) }));
   const ids = new Set(events.map((e) => e.id)), order = new Map(was.map((e, i) => [e.id, i])), nth = (e: SoonEvent) => order.get(e.id) ?? was.length;
   // (in the order they were: of a meeting in two calendars the first is the one that's shown, and that one stays)
@@ -45,13 +45,14 @@ export function keepOf(events: ExternalEvent[], warnings: CalendarWarning[], was
 
 /** Soonest first. A moved one is another one (its id has its time in it), and one in two calendars is there once. */
 export function soonIn(all: SoonEvent[], hidden: ReadonlySet<string>, now: number): SoonMeeting[] {
-  const seen = all.filter((e) => !hidden.has(eventCalendarKey(e))), of = new Map(seen.map((e) => [`${e.id}@${Date.parse(e.start)}`, e]));
+  // (one that came once for several calendars is there as long as one of those is shown)
+  const seen = all.filter((e) => shownCalendar(e, hidden)), of = new Map(seen.map((e) => [`${e.id}@${Date.parse(e.start)}`, e]));
   const found = meetingsIn(seen, now), ids = new Map(found.map((m) => [m.id, [] as string[]]));
   for (const c of seen.flatMap((e) => meetingsIn([e], now))) ids.get(found.find((m) => sameMeeting(m, c))?.id ?? "")?.push(c.id);
   return found.map((m) => {
     const e = of.get(m.id)!, place = e.location?.trim();
     // (the call's own address isn't a place to go to)
-    return { id: m.id, ids: ids.get(m.id)!, event: e.id, title: m.title || "A meeting", starts: m.starts, ends: m.ends, calendar: e.calendarName ?? "", ...(place && !/^https?:/i.test(place) ? { place } : {}), ...(m.join ? { join: m.join } : {}) };
+    return { id: m.id, ids: ids.get(m.id)!, event: e.id, title: m.title || "A meeting", starts: m.starts, ends: m.ends, calendar: hidden.has(eventCalendarKey(e)) ? "" : e.calendarName ?? "", ...(place && !/^https?:/i.test(place) ? { place } : {}), ...(m.join ? { join: m.join } : {}) };
   });
 }
 

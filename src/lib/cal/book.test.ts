@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarError } from "../../data/store";
 import type { CalendarConnection, CalendarWarning, ExternalEvent } from "../../data/types";
-import { AGAIN_MS, CalBook, OLD_MS, UNDO_MS, type CalApi } from "./book";
+import { AGAIN_MS, CalBook, OLD_MS, type CalApi } from "./book";
 import type { Cal } from "./types";
 
 const Z = "Europe/London", conn: CalendarConnection = { id: "c", provider: "google", accountEmail: "ada@people.example", selectedCalendars: null, canWrite: true };
@@ -15,7 +15,7 @@ function later<T>() { let ok!: (v: T) => void, no!: (e: unknown) => void; const 
 const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
 let server: Record<string, ExternalEvent[]>, warnings: CalendarWarning[], book: CalBook, told: number;
-const api = { read: vi.fn(), create: vi.fn(), change: vi.fn(), move: vi.fn(), answer: vi.fn(), one: vi.fn(), removal: vi.fn(), sender: vi.fn(), busy: vi.fn(), allow: vi.fn() };
+const api = { read: vi.fn(), made: vi.fn(), create: vi.fn(), change: vi.fn(), move: vi.fn(), answer: vi.fn(), one: vi.fn(), removal: vi.fn(), sender: vi.fn(), busy: vi.fn(), allow: vi.fn() };
 const sent = vi.fn();
 const open = async (...months: string[]) => { book.open(Z, [conn]); book.want(months.length ? months : ["2027-03"]); await tick(); };
 const titles = () => book.events.map((e) => e.title).sort();
@@ -29,7 +29,7 @@ beforeEach(() => {
   api.sender.mockResolvedValue(sent); api.removal.mockImplementation((e: ExternalEvent, h: object) => ({ ref: e.ref, etag: e.etag, ...h }));
   book = new CalBook(api as unknown as CalApi, () => { told++; }); book.cals = new Map([[cal.key, cal], [team.key, team]]); book.writes = true;
 });
-afterEach(() => { book.leave(); vi.useRealTimers(); });
+afterEach(() => { book.leave(); window.dispatchEvent(new Event("pageshow")); vi.useRealTimers(); });
 
 describe("reading", () => {
   it("by month, each once, in the page's zone; again when it's old or somebody's back", async () => {
@@ -125,7 +125,7 @@ describe("a change", () => {
       server["2027-03"] = [ev("a", "2027-03-10", { title: `done ${i}`, etag: `${i + 5}` }), ev("b", "2027-03-11")]; api.change.mockRejectedValueOnce(x);
       await expect(book.change(one("a")!, { title: "Later" })).rejects.toThrow(); await tick(); expect(one("a")!.title).toBe(`done ${i}`);
     }
-    server["2027-03"] = [ev("b", "2027-03-11")]; sent.mockRejectedValueOnce(lost[1]); const gone = book.remove(one("a")!); await tick(); vi.advanceTimersByTime(UNDO_MS);
+    server["2027-03"] = [ev("b", "2027-03-11")]; sent.mockRejectedValueOnce(lost[1]); const gone = book.remove(one("a")!); await tick(); gone.now();
     await expect(gone.sent).rejects.toThrow(/Couldn't reach your calendar/); await tick(); expect(titles()).toEqual(["b"]);
     // (a plain no says nothing was done)
     const reads = api.read.mock.calls.length; api.change.mockRejectedValueOnce(new CalendarError("No.", 403, "no")); await expect(book.change(one("b")!, { title: "x" })).rejects.toThrow("No."); await tick(); expect(api.read).toHaveBeenCalledTimes(reads);
@@ -164,22 +164,137 @@ describe("a change", () => {
   });
 });
 
+/** A series as Google keeps it: the id of each of its days has the time in it, and one that isn't there any more counts as deleted. */
+function weekly() {
+  const days = ["2027-03-08", "2027-03-15", "2027-03-22"], gone = new Set<string>(), calls: string[] = [], s = { at: "09:00", cal: "primary", ids: undefined as string | undefined };
+  const idOf = (d: string) => s.ids ?? `S_${d}T${s.at}`, rows = () => days.filter((d) => !gone.has(d)).map((d) => ev(idOf(d), d, { series: "S", title: "Standup", calendarId: s.cal, start: `${d}T${s.at}:00Z`, end: `${d}T10:00:00Z` }));
+  api.read.mockImplementation(async () => ({ events: rows(), warnings: [] }));
+  sent.mockImplementation(async (_a: string, b: { ref: string; which?: string }) => { const d = days.find((x) => idOf(x) === b.ref); calls.push(b.which === "all" ? "delete all" : `delete ${b.ref}${d ? "" : ": not there"}`); for (const x of b.which === "all" ? days : d ? [d] : []) gone.add(x); return { ok: true }; });
+  api.change.mockImplementation(async (e: ExternalEvent) => { calls.push(`change ${e.ref}`); s.at = "09:30"; return { event: rows().find((x) => x.start.slice(0, 10) === e.start.slice(0, 10)), series: true }; });
+  api.move.mockImplementation(async (e: ExternalEvent, to: Cal) => { calls.push(`move ${e.ref}`); s.cal = to.calendarId; return { event: rows().find((x) => x.start === e.start), series: true }; });
+  const day = (d: string) => book.events.find((e) => e.start.startsWith(d))!, later30 = (d: string) => ({ when: { start: `${d}T09:30:00Z`, end: `${d}T10:00:00Z`, tz: Z } });
+  return { calls, gone, s, day, later30, left: () => book.events.map((e) => e.start.slice(0, 10)).sort() };
+}
+describe("one of a series deleted, and the series changed", () => {
+  it("the deletion goes first and is answered, and its Undo is over", async () => {
+    const w = weekly(); await open(); const del = book.remove(w.day("2027-03-08"), { which: "this" }); await tick();
+    const answer = later<object>(), real = sent.getMockImplementation()!; sent.mockImplementationOnce(async (...a: unknown[]) => { await answer.p; return real(...a); });
+    const change = book.change(w.day("2027-03-15"), w.later30("2027-03-15"), { which: "all" }); await tick(); expect(sent).toHaveBeenCalledTimes(1); expect(w.calls).toEqual([]); expect(del.undo()).toBe(false);
+    answer.ok({}); await change; await del.sent; await tick(); expect(w.calls).toEqual(["delete S_2027-03-08T09:00", "change S_2027-03-15T09:00"]); expect(w.left()).toEqual(["2027-03-15", "2027-03-22"]);
+    del.now(); await vi.advanceTimersByTimeAsync(20_000); expect(sent).toHaveBeenCalledTimes(1);
+  });
+  it("also before those after it change, before it goes to another calendar, and before all of it goes", async () => {
+    for (const go of [(w: ReturnType<typeof weekly>) => book.change(w.day("2027-03-15"), { title: "x" }, { which: "following" }), (w: ReturnType<typeof weekly>) => book.moveTo(w.day("2027-03-15"), team, { which: "all" }), (w: ReturnType<typeof weekly>) => book.remove(w.day("2027-03-15"), { which: "all" })]) {
+      book = new CalBook(api as unknown as CalApi); book.cals = new Map([[cal.key, cal], [team.key, team]]); book.writes = true; const w = weekly(); await open();
+      const two = [book.remove(w.day("2027-03-08"), { which: "this" }), book.remove(w.day("2027-03-22"), { which: "this" })]; await tick(); const all = go(w); expect(two.map((x) => x.undo())).toEqual([false, false]);
+      two.forEach((x) => x.now()); if (all && "now" in all) { all.now(); await all.sent; } else await all; expect(w.calls.slice(0, 2)).toEqual(["delete S_2027-03-08T09:00", "delete S_2027-03-22T09:00"]); expect(w.calls).toHaveLength(3); await tick(); expect(w.left()).not.toContain("2027-03-08");
+    }
+  });
+  it("another series' deletion, and one before a change to a single day, keep their seconds", async () => {
+    const w = weekly(); await open(); const del = book.remove(w.day("2027-03-08"), { which: "this" }); await book.change(w.day("2027-03-15"), { title: "x" }, { which: "this" }); expect(del.undo()).toBe(true); del.now(); await tick(); expect(sent).not.toHaveBeenCalled();
+  });
+  it("deleted while the change is on its way: it's gone under the id it has afterwards, and isn't back meanwhile", async () => {
+    const w = weekly(); await open(); const first = later<void>(), real = api.change.getMockImplementation()!; api.change.mockImplementationOnce(async (...a: unknown[]) => { await first.p; return real(...a); });
+    const change = book.change(w.day("2027-03-15"), w.later30("2027-03-15"), { which: "all" }); await tick(); const del = book.remove(w.day("2027-03-08"), { which: "this" });
+    first.ok(); await change; await tick(); expect(w.left()).toEqual(["2027-03-15", "2027-03-22"]); del.now(); await del.sent;
+    expect(w.calls).toEqual(["change S_2027-03-15T09:00", "delete S_2027-03-08T09:30"]); await tick(); expect(w.left()).toEqual(["2027-03-15", "2027-03-22"]);
+  });
+  it("the same when the change was done but its answer got lost", async () => {
+    const w = weekly(); await open(); const first = later<void>(), real = api.change.getMockImplementation()!; api.change.mockImplementationOnce(async (...a: unknown[]) => { await first.p; await real(...a); throw new CalendarError("no answer", 502, "unavailable"); });
+    const change = book.change(w.day("2027-03-15"), w.later30("2027-03-15"), { which: "all" }); change.catch(() => undefined); await tick(); const del = book.remove(w.day("2027-03-08"), { which: "this" }); first.ok(); await expect(change).rejects.toThrow("no answer"); await tick();
+    expect(w.left()).toEqual(["2027-03-15", "2027-03-22"]); del.now(); await del.sent; expect(w.calls[1]).toBe("delete S_2027-03-08T09:30");
+  });
+  it("and where nobody can tell which it is now, it's back and that's said: never counted as done", async () => {
+    const w = weekly(); await open(); const change = book.change(w.day("2027-03-15"), { title: "x" }, { which: "all" }), del = book.remove(w.day("2027-03-08"), { which: "this" });
+    api.change.getMockImplementation(); await change; w.s.at = "11:00"; await book.refresh(); del.now();
+    await expect(del.sent).rejects.toThrow(/can't tell which one this is now/); await tick(); expect(sent).not.toHaveBeenCalled(); expect(w.left()).toContain("2027-03-08");
+  });
+});
+
+describe("something new, sent again after no answer", () => {
+  const when = { start: "2027-03-12T09:00:00Z", end: "2027-03-12T10:00:00Z", tz: Z }, lost = () => api.create.mockRejectedValueOnce(new CalendarError("no answer", 502, "unavailable"));
+  beforeEach(() => { api.create.mockImplementation(async (c: Cal, i: { title: string }, _h: unknown, key: string) => { const made = ev(key, "2027-03-12", { title: i.title, calendarId: c.calendarId }); server["2027-03"] = [...server["2027-03"].filter((e) => e.id !== key), made]; return made; }); });
+  it("in other words it has the form's id still, and says where it may be: there's one, with the last words", async () => {
+    await open(); lost(); await expect(book.create(cal, { title: "Lunch", when }, { tell: true }, "f1")).rejects.toThrow(); lost(); await expect(book.create(cal, { title: "Lunch", when }, { tell: true }, "f1")).rejects.toThrow();
+    expect(api.create.mock.calls.map((c) => c.slice(3))).toEqual([["f1", undefined], ["f1", undefined]]);   // (in the same words the id is enough)
+    lost(); await expect(book.create(cal, { title: "Lunch with Kit", when }, { tell: true }, "f1")).rejects.toThrow(); expect(api.create.mock.calls[2].slice(3)).toEqual(["f1", [cal]]);
+    lost(); await expect(book.create(team, { title: "Lunch with Kit", when }, { tell: true }, "f1")).rejects.toThrow(); await book.create(cal, { title: "Lunch", when }, { tell: true }, "f1"); expect(api.create.mock.calls[4].slice(3)).toEqual(["f1", [cal, team]]);
+    await tick(); expect(book.events.filter((e) => e.title.startsWith("Lunch"))).toHaveLength(1);
+    await book.create(cal, { title: "Lunch", when }, {}, "f2"); expect(api.create.mock.calls[5].slice(3)).toEqual(["f2", undefined]);
+  });
+  it("a refusal in between forgets nothing; however long the form is open; the same words in another form are the same event", async () => {
+    await open(); lost(); await expect(book.create(cal, { title: "Lunch", when }, {}, "f1")).rejects.toThrow(); api.create.mockRejectedValueOnce(new CalendarError("no", 400, "wrong")); await expect(book.create(cal, { title: "Lunch?", when }, {}, "f1")).rejects.toThrow("no");
+    vi.advanceTimersByTime(3_600_000); lost(); await expect(book.create(cal, { title: "Lunch with Kit", when }, {}, "f1")).rejects.toThrow(); expect(api.create.mock.calls[2].slice(3)).toEqual(["f1", [cal]]);
+    await book.create(cal, { title: "Lunch with Kit", when }, {}, "f2"); expect(api.create.mock.calls[3].slice(3)).toEqual(["f1", [cal]]);
+  });
+  it("one that was refused outright was never made: there's nothing to look for", async () => {
+    await open(); api.create.mockRejectedValueOnce(new CalendarError("no", 400, "wrong")); await expect(book.create(cal, { title: "Lunch", when }, {}, "f1")).rejects.toThrow("no"); await book.create(cal, { title: "Lunch?", when }, {}, "f1"); expect(api.create.mock.calls[1].slice(3)).toEqual(["f1", undefined]);
+  });
+});
+
+describe("one that's in several calendars", () => {
+  const silent = (calendarId: string) => { warnings = [{ connectionId: "c", provider: "google", accountEmail: "ada@people.example", calendarId, reason: "timeout" }]; };
+  const both = ev("a", "2027-03-10", { also: ["c|team"] }), teams = ev("a2", "2027-03-10", { title: "a", calendarId: "team" });
+  it("is there once, also when one of them can't be read for a moment", async () => {
+    server["2027-03"] = [both]; await open(); silent("primary"); server["2027-03"] = [teams]; await book.refresh(); expect(book.events.map((e) => e.id)).toEqual(["a2"]);
+    warnings = []; server["2027-03"] = [both]; await book.refresh(); silent("team"); server["2027-03"] = [ev("a", "2027-03-10")]; await book.refresh(); expect(book.events).toMatchObject([{ id: "a", also: ["c|team"] }]);
+    warnings = []; await book.refresh(); expect(book.events[0].also).toBeUndefined();   // (read again, it's in one)
+  });
+  it("another with the same name at the same time isn't taken for it, and a change leaves it in both", async () => {
+    server["2027-03"] = [both, teams]; await open(); silent("primary"); server["2027-03"] = [teams]; await book.refresh(); expect(book.events.map((e) => e.id).sort()).toEqual(["a", "a2"]);
+    api.change.mockImplementationOnce(async (e: ExternalEvent) => { const { also: _a, ...x } = e; return { event: { ...x, title: "b" }, series: false }; });   // (an answer doesn't say)
+    await book.change(one("a")!, { title: "b" }); expect(one("a")).toMatchObject({ title: "b", also: ["c|team"] });
+    api.move.mockImplementation(async (e: ExternalEvent, to: Cal) => ({ event: { ...e, also: undefined, calendarId: to.calendarId }, series: false })); await book.moveTo(one("a")!, team); expect(one("a")!.also).toBeUndefined();
+  });
+});
+
+describe("something new that got no answer", () => {
+  const input = { title: "Lunch", when: { start: "2027-03-12T12:00:00Z", end: "2027-03-12T13:00:00Z", tz: Z } };
+  it("is looked for under its form's id, where it was sent; nothing is where nothing was sent", async () => {
+    await open(); expect(book.madeFor("f1")).toBeNull(); api.create.mockRejectedValueOnce(new CalendarError("no answer", 502, "unavailable")); await expect(book.create(cal, input, undefined, "f1")).rejects.toThrow("no answer");
+    api.made.mockRejectedValueOnce(new Error("offline")); await expect(book.madeFor("f1")).rejects.toThrow("offline"); api.made.mockResolvedValueOnce(null); expect(await book.madeFor("f1")).toBeNull();
+    api.made.mockResolvedValueOnce(ev("new", "2027-03-12")); expect(await book.madeFor("f1")).toMatchObject({ id: "new", calendarName: "Ada" }); expect(api.made).toHaveBeenCalledWith("f1", [cal]);
+    // (and gone on with in other words, those are put right in the one that's there)
+    api.create.mockResolvedValueOnce(ev("new", "2027-03-12")); await book.create(cal, { ...input, title: "Late lunch" }, undefined, "f1"); expect(api.create.mock.calls[1].slice(3)).toEqual(["f1", [cal]]); expect(book.madeFor("f1")).toBeNull();
+    api.create.mockRejectedValueOnce(new CalendarError("no", 400, "wrong")); await expect(book.create(cal, input, undefined, "f2")).rejects.toThrow("no"); expect(book.madeFor("f2")).toBeNull();
+  });
+  it("after the page has been loaded again the calendars it was sent to come from the form, and go along", async () => {
+    const input = { title: "Lunch", when: { start: "2027-03-12T12:00:00Z", end: "2027-03-12T13:00:00Z", tz: Z } }; await open();
+    api.made.mockResolvedValueOnce(null); expect(await book.madeFor("f1", ["g|primary", "g|team|b"])).toBeNull(); const to = [{ key: "g|primary", connectionId: "g", calendarId: "primary" }, { key: "g|team|b", connectionId: "g", calendarId: "team|b" }]; expect(api.made).toHaveBeenCalledWith("f1", to);
+    api.create.mockResolvedValueOnce(ev("new", "2027-03-12")); await book.create(cal, input, undefined, "f1"); expect(api.create.mock.calls[0].slice(3)).toEqual(["f1", to]); expect(book.madeFor("f1")).toBeNull(); expect(book.madeFor("f2", [])).toBeNull();
+  });
+});
+
 describe("a deletion", () => {
-  it("is gone from the page at once, and from the calendar a few seconds later", async () => {
+  it("is gone from the page at once, and from the calendar when its Undo isn't offered any more, however long that takes", async () => {
     await open(); const gone = book.remove(one("a")!, { which: "this", tell: true }); expect(titles()).toEqual(["b"]);
-    await tick(); vi.advanceTimersByTime(UNDO_MS - 1); await tick(); expect(sent).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1); await gone.sent; expect(sent).toHaveBeenCalledWith("delete", { ref: "a", etag: "1", which: "this", tell: true }, false); expect(titles()).toEqual(["b"]); expect(gone.undo()).toBe(false); expect(told).toBe(1);
+    await tick(); vi.advanceTimersByTime(600_000); await tick(); expect(sent).not.toHaveBeenCalled();
+    gone.now(); gone.now(); await gone.sent; expect(sent).toHaveBeenCalledWith("delete", { ref: "a", etag: "1", which: "this", tell: true }, false); expect(titles()).toEqual(["b"]); expect(gone.undo()).toBe(false); expect(told).toBe(1);
   });
   it("can be taken back until then, truly: nothing was sent", async () => {
     await open(); const gone = book.remove(one("a")!); await tick(); expect(gone.undo()).toBe(true); expect(titles()).toEqual(["a", "b"]); await gone.sent; vi.advanceTimersByTime(60_000); await tick(); expect(sent).not.toHaveBeenCalled();
   });
   it("comes back when it's refused, and says why", async () => {
-    await open(); sent.mockRejectedValueOnce(new CalendarError("Only Ada can delete it.", 403, "no")); const gone = book.remove(one("a")!); await tick(); vi.advanceTimersByTime(UNDO_MS);
+    await open(); sent.mockRejectedValueOnce(new CalendarError("Only Ada can delete it.", 403, "no")); const gone = book.remove(one("a")!); await tick(); gone.now();
     await expect(gone.sent).rejects.toThrow("Only Ada can delete it."); expect(titles()).toEqual(["a", "b"]);
   });
   it("goes at once when the page is closed, in time for the browser to send it", async () => {
     await open(); const gone = book.remove(one("a")!); await tick(); window.dispatchEvent(new Event("pagehide"));
     expect(sent).toHaveBeenCalledWith("delete", expect.objectContaining({ ref: "a" }), true); await gone.sent; expect(gone.undo()).toBe(false); vi.advanceTimersByTime(60_000); await tick(); expect(sent).toHaveBeenCalledTimes(1);
+  });
+  it("…and when its message hears of that first: still in the one way that outlives the page", async () => {
+    await open(); const gone = book.remove(one("a")!), first = () => gone.now(); await tick(); document.addEventListener("pagehide", first); window.addEventListener("pagehide", first, true);
+    window.dispatchEvent(new Event("pagehide")); window.removeEventListener("pagehide", first, true); document.removeEventListener("pagehide", first); expect(sent.mock.calls.map((c) => c[2])).toEqual([true]);
+  });
+  it("goes as soon as the page is out of sight, on a computer too, and nothing waits there", async () => {
+    const see = (v: "hidden" | "visible") => { vi.spyOn(document, "visibilityState", "get").mockReturnValue(v); document.dispatchEvent(new Event("visibilitychange")); };
+    await open(); const gone = book.remove(one("a")!); await tick(); see("visible"); expect(sent).not.toHaveBeenCalled(); see("hidden");
+    expect(sent.mock.calls.map((c) => [c[1].ref, c[2]])).toEqual([["a", true]]); expect(gone.undo()).toBe(false); await gone.sent; see("visible"); expect(gone.undo()).toBe(false); expect(titles()).toEqual(["b"]);
+    sent.mockRejectedValueOnce(new CalendarError("Only Ada can delete it.", 403, "no")); const no = book.remove(one("b")!); await tick(); see("hidden"); await expect(no.sent).rejects.toThrow("Only Ada can delete it."); expect(titles()).toEqual(["b"]); see("visible"); vi.restoreAllMocks();
+  });
+  it("with a change of it still on its way: closing the page sends it without the version that's about to be another", async () => {
+    await open(); const first = later<unknown>(); api.change.mockImplementationOnce(() => first.p); void book.change(one("a")!, { title: "Later" }); book.remove(one("a")!); book.remove(one("b")!); await tick();
+    window.dispatchEvent(new Event("pagehide")); expect(sent.mock.calls.map((c) => c[1])).toEqual([expect.objectContaining({ ref: "a", etag: undefined }), expect.objectContaining({ ref: "b", etag: "1" })]);
   });
   it("goes before somebody signs out, after what was on its way already, and that's waited for", async () => {
     await open(); const first = later<unknown>(), end = later<unknown>(); api.change.mockImplementationOnce(() => first.p); sent.mockImplementationOnce(() => end.p);
@@ -189,6 +304,6 @@ describe("a deletion", () => {
     sent.mockRejectedValueOnce(new Error("offline")); const other = book.remove(one("b")!); await book.finish(); await expect(other.sent).rejects.toThrow();
   });
   it("isn't back while it waits, whatever is read meanwhile; afterwards it's read", async () => {
-    await open(); const gone = book.remove(one("a")!); await book.refresh(); expect(titles()).toEqual(["b"]); server["2027-03"] = [ev("b", "2027-03-11")]; vi.advanceTimersByTime(UNDO_MS); await gone.sent; await book.refresh(); expect(titles()).toEqual(["b"]);
+    await open(); const gone = book.remove(one("a")!); await book.refresh(); expect(titles()).toEqual(["b"]); server["2027-03"] = [ev("b", "2027-03-11")]; gone.now(); await gone.sent; await book.refresh(); expect(titles()).toEqual(["b"]);
   });
 });

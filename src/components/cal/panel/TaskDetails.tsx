@@ -18,7 +18,7 @@ export function LengthPick({ value, onChange }: { value: number; onChange(m: num
   return <Pick label="Takes" quiet text={lengthWords(value)} width={144}>{(close) => [...new Set([...LENGTHS, value])].sort((a, b) => a - b).map((m) => <Item key={m} on={m === value} onClick={() => { onChange(m); close(); }}>{lengthWords(m)}</Item>)}</Pick>;
 }
 export function TaskDetails({ b, ...p }: DetailProps & { b: TaskBlock }) {
-  const { task: t } = b, can = !p.readOnly && !b.fixed, at = taskSpot(t, p.today) ?? { day: dayAt(b.start, p.zone), minute: b.allDay ? null : minuteAt(b.start, p.zone) }, proj = getProject(t.projectId), who = p.people.find((x) => x.id === t.assigneeId);
+  const { task: t } = b, can = !p.readOnly && !b.fixed, /* (its own time, where the days go by its clock) */ at = (p.zones && p.zones.home !== p.zone ? null : taskSpot(t, p.today)) ?? { day: dayAt(b.start, p.zone), minute: b.allDay ? null : minuteAt(b.start, p.zone) }, proj = getProject(t.projectId), who = p.people.find((x) => x.id === t.assigneeId);
   // (kept when somebody goes on to something else, as any field of a task is)
   const [title, setTitle] = useState(t.title), typed = useRef(title); typed.current = title;
   useEffect(() => setTitle(t.title), [t.title]);

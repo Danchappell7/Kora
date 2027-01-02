@@ -215,7 +215,9 @@ export function useGestures(p: GridProps, els: GridEls, live: Live, slide: Slide
     const b = el ? p.blocks.find((x) => x.id === el.dataset.block) : undefined, end = t.closest<HTMLElement>("[data-pull]")?.dataset.pull as "start" | "end" | undefined;
     // (a finger is too wide for the ends of a short one, or of one that isn't chosen: it has hold of the whole)
     const pull = touch && !(b && p.selected.has(b.id) && (el!.dataset.size === "m" || isBar(b))) ? undefined : end;
-    const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY, grab = placeAt(x0, y0, inRow ? "row" : "hours"); let last = { x: x0, y: y0, alt: e.altKey }, timer = 0, swiping = false, seen = { x: x0, t: performance.now(), v: 0 };
+    const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY, grab = placeAt(x0, y0, inRow ? "row" : "hours"); let last = { x: x0, y: y0, alt: e.altKey }, timer = 0, swiping = false;
+    // (where a swiping finger was, and when by the events' own clock: a busy page hears of several moves at once, long after they were made)
+    const path = [{ x: x0, t: e.timeStamp }];
     const make = (): Act | null => {
       if (!within) return null;
       if (!el) return p.readOnly || (p.makes === "offer" && grab.minute == null) ? null : { how: "draw", from: grab, made: null };
@@ -236,7 +238,7 @@ export function useGestures(p: GridProps, els: GridEls, live: Live, slide: Slide
       if (ev.pointerId !== pid) return;
       last = { x: ev.clientX, y: ev.clientY, alt: ev.altKey };
       const dx = last.x - x0, dy = last.y - y0;
-      if (swiping) { const t = performance.now(), dt = Math.max(1, t - seen.t); seen = { x: last.x, t, v: seen.v * 0.5 + ((seen.x - last.x) / dt) * 500 }; latest.current.slide.to(-dx / col()); return; }
+      if (swiping) { path.push({ x: last.x, t: ev.timeStamp }); latest.current.slide.to(-dx / col()); return; }
       if (!touch) { if (Math.hypot(dx, dy) > DND_DRAG_THRESHOLD_PX) go(); return; }
       if (Math.hypot(dx, dy) <= DND_TOUCH_SLOP_PX) return;
       window.clearTimeout(timer);
@@ -244,8 +246,10 @@ export function useGestures(p: GridProps, els: GridEls, live: Live, slide: Slide
     }
     function up(ev: PointerEvent) {
       if (ev.pointerId !== pid) return;
-      const was = swiping, v = performance.now() - seen.t > 90 ? 0 : seen.v / col(); swiping = false; disarm();
-      if (was) { guardClick(); latest.current.slide.rest(v); }
+      const was = swiping; swiping = false; disarm(); if (!was) return;
+      // (as fast as it was over the last tenth of a second, and from where it left the glass: what came between may never have been heard of)
+      const x = ev.clientX, t = ev.timeStamp, from = path.filter((s) => t - s.t >= 100).pop() ?? path[0];
+      guardClick(); latest.current.slide.to((x0 - x) / col()); latest.current.slide.rest(((from.x - x) / Math.max(16, t - from.t)) * 1000 / col());
     }
     function gone(ev: PointerEvent) { if (ev.pointerId === pid) disarm(); }
     function noMenu(ev: Event) { if (touch && ev.cancelable) { ev.preventDefault(); ev.stopPropagation(); } }

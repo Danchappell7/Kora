@@ -15,11 +15,11 @@ import type { Addr } from "../mailGmail.ts";
 import { misnamed, nameOfHost } from "./enrich.ts";
 import { gmailClient, paced, providerCall, ProviderError, type GmailClient, type MailMeta } from "./gmail.ts";
 import {
-  allRows, attrOf, chunks, CrmFail, fromRow, inParts, many, nameOf, objectBySlug, recordsWith, refused, run, toRow, unique, wordChunks, type Model,
+  allRows, attrOf, chunks, CrmFail, fromRow, inParts, many, nameOf, notice, objectBySlug, recordsWith, refused, run, stableId, toRow, unique, wordChunks, type Model,
 } from "./serverDb.ts";
 import { calendarLost, connectedAccount, isBounced, mailboxById, RECONNECT, signInLost } from "./serverSend.ts";
 import { activeEnrollments, endAndTell, isAnswer, sequenceById, waitWhileAway } from "./serverSequences.ts";
-import { asKanbo, type Deps } from "./server.ts";
+import { asKanbo, beforeOpening, everybodys, QUIET, within, type Deps } from "./server.ts";
 import { commsFrom } from "./strength.ts";
 import { whoIsWho, type Who } from "./serverDirectory.ts";
 import { AWAY_DEFAULT_DAYS, awayUntil } from "./sequence.ts";
@@ -72,6 +72,8 @@ export interface SyncState {
   aliases?: string[];
   /** when Google was last asked which addresses it may send from */
   sendAsAt?: string;
+  /** its owner has heard that sequences wait for it (the mailbox's unreadSince at the time) */
+  waitTold?: string;
   /** automatic replies that have been dealt with */
   away?: string[];
   /** older email being brought in: from `from` back to `to`, newest first */
@@ -92,7 +94,7 @@ async function lease(d: Deps, id: Id): Promise<SyncState | null> {
     .eq("mailbox_id", id).or(`lease_until.is.null,lease_until.lt.${now.toISOString()}`).select("state")) ?? [];
   return rows.length ? rows[0].state ?? {} : null;
 }
-async function keep(j: Job, patch: Partial<Pick<CrmMailbox, "progress" | "error" | "lastSyncAt" | "enabled" | "calendarId">> = {}, release = false): Promise<void> {
+async function keep(j: Job, patch: Partial<Pick<CrmMailbox, "progress" | "error" | "lastSyncAt" | "enabled" | "calendarId" | "unreadSince">> = {}, release = false): Promise<void> {
   const now = j.d.now();
   j.state.dirty = [...j.dirty].slice(0, 5000); j.state.more = j.state.phase !== "live" || !!j.state.catchUp?.length;
   await run(j.d.admin.from("crm_mailbox_state").update({ state: j.state, lease_until: release ? null : new Date(now.getTime() + LEASE_MS).toISOString(), updated_at: now.toISOString() }).eq("mailbox_id", j.mailbox.id));
@@ -148,8 +150,26 @@ export async function syncMailbox(d: Deps, model: Model, mailbox: CrmMailbox, de
   }
   try { await flush(j); } catch (e) { d.warn("comms", e instanceof Error ? e.name : undefined); }
   // someone who has left: switched off, so it isn't tried again every few minutes. (Checked up to when it asked what's new: the rest of the time went on older email)
-  await keep(j, { error, ...(left ? { enabled: false } : {}), ...(complete ? { lastSyncAt: state.asOf } : {}) }, true);
+  const caughtUp = !!mailbox.unreadSince && !left && await readSince(j, complete).catch((e) => { d.warn("read since", nameOf(e)); return false; });
+  await keep(j, { error, ...(left ? { enabled: false } : {}), ...(complete ? { lastSyncAt: state.asOf } : {}), ...(caughtUp ? { unreadSince: null } : {}) }, true);
   return j.mailbox;
+}
+/** The team's CRM was opened again, and steps of sequences wait until this mailbox and its calendar have been read since: have they? After an hour,
+ *  its owner hears what they're waiting for. */
+async function readSince(j: Job, complete: boolean): Promise<boolean> {
+  const { d, mailbox, state } = j, since = Date.parse(mailbox.unreadSince!), read = (at?: string) => Date.parse(at ?? "") >= since;
+  const mail = complete && state.phase === "live" && read(state.asOf);
+  // (one that needs connecting again is still there: it's waited for. None at all isn't)
+  const meets = read(state.calendar?.updatedFrom) || !(await findCalendar(d, mailbox.userId, mailbox.address));
+  if (mail && meets) return true;
+  if (state.waitTold === mailbox.unreadSince || d.now().getTime() - since < 60 * MIN) return false;
+  const waits = await run<unknown[]>(d.admin.from("crm_enrollments").select("id").eq("mailbox_id", mailbox.id).eq("status", "active").limit(1));
+  if (!waits?.length) return false;
+  const lost = mail ? state.calendar?.lostAt : state.lostAt, what = mail ? "calendar" : "mailbox";
+  await notice(d.admin, mailbox.workspaceId, [{ id: await stableId("read-first", mailbox.id, mailbox.unreadSince!), userId: mailbox.userId, kind: "sequence", title: "Your sequences are waiting",
+    body: `Your CRM is open again, and Kanbo first looks for answers and meetings from while it was closed. It hasn’t been able to read the ${what} for ${mailbox.address} yet. ${lost ? `Connect it again${mail ? ", or disconnect it in Settings," : ""} and they go on.` : "They go on as soon as it has."}`, link: "/crm/settings/email" }]);
+  state.waitTold = mailbox.unreadSince!;
+  return false;
 }
 
 /** The Gmail this mailbox reads. Disconnected and connected again in Mail, it's a new account under the same address. */
@@ -400,12 +420,14 @@ async function calendar(j: Job): Promise<boolean> {
   const cal = state.calendar, first = state.phase === "calendar" || !cal.sweptAt;
   const sweep = first || !cal.sweptAt || now.getTime() - Date.parse(cal.sweptAt) > DAY / 2;
   const google = conn.provider === "google";
-  if (!first && !google && !sweep && cal.updatedFrom && now.getTime() - Date.parse(cal.updatedFrom) < 15 * MIN) return true;      // Outlook has no "changed since": a look every quarter of an hour
+  if (!first && !google && !sweep && !mailbox.unreadSince && cal.updatedFrom && now.getTime() - Date.parse(cal.updatedFrom) < 15 * MIN) return true;      // Outlook has no "changed since": a look every quarter of an hour
   // (one that hasn't been read for longer than that: from when it was)
   const window = () => ({ from: new Date(Math.min(now.getTime() - (first || (google && !sweep) ? BACK_DAYS : 7) * DAY, Date.parse(cal.updatedFrom ?? "") || Infinity)), to: new Date(now.getTime() + AHEAD_DAYS * DAY), page: null as string | null });
   const saved = first && cal.pass ? { from: new Date(cal.pass.from), to: new Date(cal.pass.to), page: cal.pass.page } : null;
   let kept = !!saved, { from, to, page } = saved ?? window();
   const seen = new Set<string>();
+  // the first time it's read since the team's CRM was opened again: what was arranged before then is from while it was closed
+  const late = beforeOpening(j.model, cal.updatedFrom);
   for (;;) {
     let events: (CalEvent | null)[], next: string | null;
     try {
@@ -443,9 +465,10 @@ async function calendar(j: Job): Promise<boolean> {
     for (const e of list) seen.add(eventKey(e));
     await j.meet(list.flatMap((e) => e.attendees.map((a) => a.email)));
     const facts = list.map((e) => ({ e, f: readMeeting(e, j.me, j.dir, j.model.settings.recordCreation) }));
-    const fresh = await file(j, facts.flatMap((x) => (x.f ? [x.f] : [])), "calendar");
+    const made = late ? new Map(facts.flatMap((x) => (x.f ? [[x.f.key, x.e.createdAt] as const] : []))) : null;
+    const fresh = await file(j, facts.flatMap((x) => (x.f ? [x.f] : [])), "calendar", made ? (f) => beforeOpening(j.model, made.get(f.key)) : undefined);
     await dropMeetings(j, facts.filter((x) => !x.f).map((x) => eventKey(x.e)));
-    await booked(j, facts.flatMap((x) => (x.f && fresh.has(x.f.key) ? [{ fact: x.f, at: x.e.createdAt }] : [])));
+    await booked(j, facts.flatMap((x) => (x.f && fresh.has(x.f.key) ? [{ fact: x.f, at: x.e.createdAt }] : [])), late);
     if (!next) break;
     page = next;
     if (first) { cal.pass = { from: from.toISOString(), to: to.toISOString(), page: next }; state.failures = 0; await keep(j, state.phase === "calendar" ? { progress: Math.min(7, j.mailbox.progress + 1) } : {}); }
@@ -493,8 +516,9 @@ async function dropMeetings(j: Job, keys: string[]): Promise<void> {
   }
 }
 /** Someone in a sequence has a new meeting in the calendar: that's an answer too. */
-async function booked(j: Job, fresh: { fact: Fact; at: string | null }[]): Promise<void> {
-  const soon = fresh.filter((x) => Date.parse(x.fact.at) > j.d.now().getTime() - DAY);
+async function booked(j: Job, fresh: { fact: Fact; at: string | null }[], late: boolean): Promise<void> {
+  // (booked while the team's CRM was closed, it may have been and gone by now)
+  const soon = fresh.filter((x) => late || Date.parse(x.fact.at) > j.d.now().getTime() - DAY);
   if (!soon.length) return;
   const open = await activeEnrollments(j.d, j.model.workspaceId, { emails: soon.flatMap((x) => x.fact.people.map((p) => p.email)) });
   const leave = [];
@@ -510,7 +534,7 @@ const links = (j: Job, ids: Id[]) => many<{ interactionId: Id; recordId: Id }>("
 const texts = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string");
 
 /** Who these people are here: their person's record, and the company's. New people are made when they're wanted. */
-async function recordsFor(j: Job, facts: Fact[], source: "email" | "calendar"): Promise<Map<string, Id[]>> {
+async function recordsFor(j: Job, facts: Fact[], source: "email" | "calendar", depth: number): Promise<Map<string, Id[]>> {
   const { d, model } = j;
   const out = new Map<string, Id[]>();
   const people = objectBySlug(model, "people"), companies = objectBySlug(model, "companies");
@@ -530,7 +554,7 @@ async function recordsFor(j: Job, facts: Fact[], source: "email" | "calendar"): 
     const wanted = new Map<string, Addr>();
     for (const f of facts) for (const a of f.wanted) if (!known.has(a.email) && (!wanted.get(a.email)?.name || (a.name && a.name.length > wanted.get(a.email)!.name.length))) wanted.set(a.email, a);
     const name = model.attributes.find((a) => a.objectId === people.id && a.slug === "name" && !a.archived);
-    const owner = asKanbo(d, model.workspaceId, j.me.userId);
+    const owner = asKanbo(d, model.workspaceId, j.me.userId, depth);
     for (const part of chunks([...wanted.values()], 100)) {
       const rows = part.map((a) => {
         const values: Values = { [email.id]: email.multi ? [a.email] : a.email };
@@ -559,7 +583,7 @@ async function recordsFor(j: Job, facts: Fact[], source: "email" | "calendar"): 
   const hosts = new Map<string, string[]>();
   for (const e of everyone) { const h = domainOf(e); if (!isPublicDomain(h)) hosts.set(e, unique([h, registrable(h)])); }
   const byDomain = domain && hosts.size ? await recordsWith(d.admin, model.workspaceId, domain, [...hosts.values()].flat()) : new Map<string, CrmRecord>();
-  await nameRight(j, byDomain, source);
+  await nameRight(j, byDomain, source, depth);
   for (const e of everyone) {
     const person = known.get(e);
     const at = company && person ? texts(person.values[company.id]) : [];
@@ -570,35 +594,38 @@ async function recordsFor(j: Job, facts: Fact[], source: "email" | "calendar"): 
 }
 
 /** Companies the database named after the ending of their address ("Edu", for blue-river.edu.sg) get their own name. */
-async function nameRight(j: Job, byDomain: Map<string, CrmRecord>, source: "email" | "calendar"): Promise<void> {
+async function nameRight(j: Job, byDomain: Map<string, CrmRecord>, source: "email" | "calendar", depth = 0): Promise<void> {
   const { d, model } = j, companies = objectBySlug(model, "companies"), name = companies && model.attributes.find((a) => a.objectId === companies.id && a.slug === "name" && a.type === "text" && !a.archived);
   const rows = new Map([...byDomain].filter(([host, r]) => misnamed(r.name, host)).map(([host, r]) => [r.id, nameOfHost(host)]));
   if (!name || !rows.size) return;
-  try { await asKanbo(d, model.workspaceId, j.me.userId).saveRecords(companies!.id, [...rows].map(([id, n]) => ({ id, values: { [name.id]: n } })), source); }
+  try { await asKanbo(d, model.workspaceId, j.me.userId, depth).saveRecords(companies!.id, [...rows].map(([id, n]) => ({ id, values: { [name.id]: n } })), source); }
   catch (e) { d.warn("companies not renamed", nameOf(e)); }
 }
 
 /** Store interactions, once each across the team, on the records they're about. Returns the keys that were new.
  *  One the database won't take, whatever's in it, is left out and never stops the rest: they're halved until it's on its own.
- *  (When it takes none of a good many, it isn't something in them: that's for the next turn) */
-async function file(j: Job, all: Fact[], source: "email" | "calendar"): Promise<Set<string>> {
+ *  (When it takes none of a good many, it isn't something in them: that's for the next turn)
+ *  What's from before the team's CRM was opened again is filed first, and sets nothing off: `old` says which, and for email it's the date on it. */
+async function file(j: Job, all: Fact[], source: "email" | "calendar", old = (f: Fact) => source === "email" && beforeOpening(j.model, f.at)): Promise<Set<string>> {
   const fresh = new Set<string>(), facts = [...new Map(all.map((f) => [f.key, f])).values()];
   let out = 0, why: unknown;
-  const some = async (part: Fact[]): Promise<void> => {
-    try { return await store(j, part, source, fresh); }
+  const some = async (part: Fact[], depth: number): Promise<void> => {
+    try { return await store(j, part, source, fresh, depth); }
     catch (e) {
       if (!refused(e)) throw e;
       if (part.length === 1) { why = e; if (++out >= 8 && out === facts.length) throw e; return; }
-      await some(part.slice(0, part.length >> 1)); await some(part.slice(part.length >> 1));
+      await some(part.slice(0, part.length >> 1), depth); await some(part.slice(part.length >> 1), depth);
     }
   };
-  if (facts.length) await some(facts);
+  const before = facts.filter(old), since = before.length ? facts.filter((f) => !before.includes(f)) : facts;
+  if (before.length) await some(before, QUIET);
+  if (since.length) await some(since, 0);
   if (out) j.d.warn(source === "email" ? "emails left out" : "meetings left out", `${out}, ${nameOf(why)}`);
   return fresh;
 }
-async function store(j: Job, facts: Fact[], source: "email" | "calendar", fresh: Set<string>): Promise<void> {
+async function store(j: Job, facts: Fact[], source: "email" | "calendar", fresh: Set<string>, depth: number): Promise<void> {
   const { d, model, mailbox } = j;
-  const who = await recordsFor(j, facts, source);
+  const who = await recordsFor(j, facts, source, depth);
   const about = (f: Fact) => unique(f.people.flatMap((p) => who.get(p.email) ?? []));
   const keep = facts.filter((f) => about(f).length > 0);            // nobody here knows them: nothing is stored
   for (const part of chunks(keep, 100)) {
@@ -706,9 +733,7 @@ const stable = (v: unknown): string => JSON.stringify(v ?? null, (_k, x) => (x &
 
 /** Meetings that have now happened: "next" becomes "last". In one workspace, or all of them. */
 export async function passTime(d: Deps, ws: Id | null): Promise<void> {
-  let q = d.admin.from("crm_records").select("id,workspace_id").lt("comms->next->>at", d.now().toISOString()).limit(200);
-  if (ws) q = q.eq("workspace_id", ws);
-  const rows = await run<{ id: Id; workspace_id: Id }[]>(q) ?? [];
+  const rows = await run<{ id: Id; workspace_id: Id }[]>(within(d, ws, "crm_records", "id,workspace_id").lt("comms->next->>at", d.now().toISOString()).limit(200)) ?? [];
   for (const id of unique(rows.map((r) => r.workspace_id))) await recomputeComms(d, { workspaceId: id }, rows.filter((r) => r.workspace_id === id).map((r) => r.id));
 }
 /** Read a mailbox's whole window again: something that was filed from another mailbox has been deleted. */
@@ -737,11 +762,8 @@ export async function fadeConnections(d: Deps, model: Model, mailboxId: Id): Pro
  *  so ones that keep failing never hold up the rest. */
 export async function dueMailboxes(d: Deps, ws: Id | null, limit = 20): Promise<CrmMailbox[]> {
   const now = d.now(), stale = new Date(now.getTime() - SYNC_EVERY_MS).toISOString();
-  const more = await run<{ mailbox_id: Id }[]>(d.admin.from("crm_mailbox_state").select("mailbox_id").eq("state->>more", "true").order("updated_at", { ascending: false }).limit(100)) ?? [];
-  const due = await allRows<{ id: Id }>("crm_mailboxes", () => {
-    const q = d.admin.from("crm_mailboxes").select("id").eq("enabled", true).or(`last_sync_at.is.null,last_sync_at.lt.${stale},progress.lt.100${more.map((s) => `,id.eq.${s.mailbox_id}`).join("")}`);
-    return (ws ? q.eq("workspace_id", ws) : q).order("id");
-  });
+  const more = await run<{ mailbox_id: Id }[]>(everybodys(d, "crm_mailbox_state").select("mailbox_id").eq("state->>more", "true").order("updated_at", { ascending: false }).limit(100)) ?? [];
+  const due = await allRows<{ id: Id; workspaceId: Id }>("crm_mailboxes", () => within(d, ws, "crm_mailboxes", "id,workspace_id").eq("enabled", true).or(`last_sync_at.is.null,last_sync_at.lt.${stale},progress.lt.100${more.map((s) => `,id.eq.${s.mailbox_id}`).join("")}`).order("id"));
   const tried = new Map<Id, number>(), waiting = new Map<Id, string | null>();
   for (const part of chunks(due.map((b) => b.id), 100)) {
     for (const s of await run<{ mailbox_id: Id; updated_at: string }[]>(d.admin.from("crm_mailbox_state").select("mailbox_id,updated_at").in("mailbox_id", part)) ?? []) tried.set(s.mailbox_id, Date.parse(s.updated_at));

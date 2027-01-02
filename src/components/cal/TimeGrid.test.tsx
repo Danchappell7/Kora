@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays } from "../../lib/cal/days";
 import { block, box, ev, MON, open, show, sizes, spot, task, WEEK, whole } from "./grid/bench.testkit";
@@ -109,6 +109,20 @@ describe("a finger", () => {
     down(canvas(), a, T); hold(); move(spot(4, 690), T); up(spot(4, 690), T); expect(p.onDraw.mock.calls[0][0]).toMatchObject({ day: WEEK[4], minute: 600, length: 90 });
   });
   it("a swipe across goes to other days", () => { const p = show(TimeGrid, { narrow: true }), a = spot(5, 600); down(canvas(), a, T); for (const dx of [-20, -120, -260]) move(off(a, dx, 2), T); act(() => { vi.advanceTimersByTime(200); }); up(off(a, -260, 2), T); act(() => { vi.advanceTimersByTime(600); }); return vi.waitFor(() => expect(p.onTravel.mock.calls.length ? p.onTravel.mock.calls[0][0] : 0).toBeGreaterThan(0)); });
+  /** a swipe as the phone tells of it, each move with the time it was made; the page hears of them all at once */
+  const swiped = async (...path: [dx: number, ms: number][]) => {
+    const p = show(TimeGrid, { narrow: true }), a = spot(5, 600), tell = (kind: "pointerDown" | "pointerMove" | "pointerUp", el: Element | Window, [dx, ms]: [number, number]) => {
+      const e = createEvent[kind](el as Element, { button: 0, pointerId: 1, ...off(a, dx, 1), ...T }); Object.defineProperty(e, "timeStamp", { value: 5000 + ms }); fireEvent(el as Element, e);
+    };
+    tell("pointerDown", canvas(), [0, 0]); for (const m of path.slice(0, -1)) tell("pointerMove", window, m); tell("pointerUp", window, path[path.length - 1]);
+    await vi.waitFor(() => expect(p.onTravel).toHaveBeenCalled()); cleanup(); return p.onTravel.mock.calls.map(([n]) => n);
+  };
+  it("drawn slowly, or at rest before it's let go, goes as far as it was drawn, however late the page hears of it", async () => {
+    expect(await swiped([-50, 200], [-110, 500], [-110, 900])).toEqual([1]); expect(await swiped([-20, 100], [-120, 700], [-200, 1400], [-205, 1800])).toEqual([2]); expect(await swiped([60, 300], [205, 1300], [205, 1700])).toEqual([-2]);
+    expect(await swiped([-40, 300], [-95, 800], [-100, 900], [-108, 904])).toEqual([1]);   // (two moves told of in one breath aren't a throw)
+  });
+  it("goes on from where the finger left, also when the moves before that were never heard of", async () => { expect(await swiped([-30, 50], [-210, 2400])).toEqual([2]); });
+  it("thrown, it goes further than it was drawn", async () => { expect((await swiped([-40, 20], [-90, 50], [-120, 70]))[0]).toBeGreaterThan(2); });
 });
 
 describe("the wheel", () => {

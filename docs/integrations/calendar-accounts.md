@@ -28,6 +28,9 @@ calendar, or a shared team calendar) shows **once**. Kanbo matches the
 meeting's calendar ID and its start time, and shows the copy most can be done
 with: in an account's own main calendar, one they made, then one they may
 change, then an invitation they can answer; then one in another calendar.
+The event says which other calendars it's in (`also`, `"<connection>|<calendar>"`).
+In Calendar it goes when **all** of them are hidden; until then it has the name
+and colour of the first that isn't.
 
 Colours are the provider's own, with two exceptions. Two calendars that would
 share a colour, in the same account or across accounts, get different ones
@@ -81,9 +84,10 @@ All are `POST`, for the person who's signed in, on an account of their own:
 
 | `action` | What else is sent | What comes back |
 |---|---|---|
-| `create` | `connection, calendar, event, tell, key` | `{ event }` |
-| `change` | `connection, calendar, ref, etag, event, which, tell` | `{ event, series }` |
-| `move` | `connection, calendar, ref, etag, to: { connection, calendar }, which, tell` | `{ event, series }` |
+| `create` | `connection, calendar, event, tell, key, tried` | `{ event }` |
+| `made` | `connection, key, tried` | `{ event }`, or `null`: it isn't there |
+| `change` | `connection, calendar, ref, etag, event, which, tell, anyway, back` | `{ event, series, before }` |
+| `move` | `connection, calendar, ref, etag, to: { connection, calendar }, which, tell, anyway` | `{ event, series }` |
 | `delete` | `connection, calendar, ref, etag, which, tell, note` | `{ ok }` |
 | `answer` | `connection, calendar, ref, answer, which, tell, note` | `{ ok, event }` |
 | `event` | `connection, calendar, ref` | `{ event }`, with how it repeats |
@@ -91,16 +95,34 @@ All are `POST`, for the person who's signed in, on an account of their own:
 
 - `which` is `this`, `following` or `all`. `series: true` says more than one event is different now, so the page reads its days again.
 - `tell: true` emails the guests. Google can be told not to. **Outlook always tells them.** For an `answer` it's whoever asked who is told, and they are unless `tell` is `false`.
-- `key` is the page's own id for a new event. When no answer came and the same event is asked for again, it goes under the same key, and the one that's there comes back.
+- `key` is the page's own id for a new event, and belongs to the form it's filled in with. When no answer came and it's asked for again, it goes under the same key, and the one that's there comes back. In other words by then, or for another calendar, `tried` names the calendars it was sent to before: what was made there gets the last words, or goes to the last calendar, so there's one in the end.
+- `made` only looks: the page asks it about a new event whose answer never came, before it says that it isn't there. It works while writing is switched off too.
+- `before` is the way back from a change: the event or series it was written to (`id`), what it wrote over (`put`, in Google's or Outlook's own fields, however long) and what it left there (`left`, from their own answer). The page sends it with an Undo as `back`. The event is read first, and only where every one of those fields is still what the change left is `put` written, with the version just read: the same call, a reminder by email, "tentative", the series' old first day. One of them differs, and nothing is written (`changed`). Times are compared as the moment and the zone, a rule by its days, people by their addresses, so a guest's answer since then doesn't stand in the way, and it stays. Only the fields a change can touch are taken. What somebody types keeps its limits.
+- No `before` in the answer: the change can't be taken back from here, and the page says so at once. That's "this one and the ones after", "doesn't repeat" for all of a series, a call that Outlook adds, and a whole series that goes to other days or another time and had days of its own (left out, deleted, moved or changed by themselves). Were there none then and is there one by the time of the Undo, it's refused as `changed`. (In Outlook a whole series of another length counts as moved.)
+- `anyway: true` says that somebody knows that days changed by themselves go back to the series' own time and words (`changed_days`, below).
+- `note` goes along where there's a place for it: with an answer, with a cancellation in Outlook, and when an invitation is deleted in Outlook (it's declined with the note first). Google has none for a deletion, so the page doesn't ask for one there.
+- An invitation is the person's own when the guest's address is the account's, or the calendar is the account's main one. In somebody else's calendar an event is shown with *their* answer, and an `answer` is refused (`no`).
+- When the list that says which calendars are theirs to change can't be read, they all count as open: Google or Outlook refuses by itself, and the event goes back.
+- Somebody else's meeting can't be changed or ended from a day on: `change` and `delete` with `following` are refused there (`no`).
 - An `answer` and a `move` are for `this` or `all`, not for `following`.
-- `etag` is the version the page had. If somebody has changed the event since, nothing is changed and the answer's `reason` is `changed`.
-- A refusal comes with words to show and a `reason`: `changed`, `gone`, `no` (it isn't theirs to change), `reconnect` (Kanbo may only read, or the sign-in has run out: an access token refused before its time is renewed once first), `unavailable`, `wrong` or `not_yet`.
+- `etag` is the version the page had. If somebody has changed the event since, nothing is changed and the answer's `reason` is `changed`. An Undo isn't held to it: it looks at the fields.
+- A refusal comes with words to show and a `reason`: `changed`, `gone`, `no` (it isn't theirs to change), `reconnect` (Kanbo may only read, or the sign-in has run out: an access token refused before its time is renewed once first), `unavailable`, `wrong`, `not_yet` or `changed_days`.
+- `changed_days` (409, with `count`): nothing was done yet. A whole series to another account, and "this and the ones after", make a series anew, and a whole series at another time or by another rule (in Outlook of another length too) goes to other days: days that were changed by themselves would lose that. The page shows the words and asks; going on sends the same with `anyway: true`. A long series isn't read for ever: when it can't be told, the words say so.
 - Somebody who hasn't been let in yet can't change anything (`reason: "not_yet"`).
 
 Kanbo changes an event with "this and the ones after" by ending the old series the day
-before and starting a new one; if the second part fails the first is put back. Days that were
-deleted from the series stay deleted. Google has them in the new one's rule; in Outlook they're
-taken out of it one by one, forty at most. An event goes
+before and starting a new one; if the second part fails the first is put back. When no answer
+comes, the second part is looked up by its id: there, it's done; certainly not, the first is put
+back; and when that can't be told either, nothing is put back and the words say what may be there
+twice. The same care goes for an event that's made in another calendar and taken away here: the
+copy only goes again when the old one is certainly still there. Days that were
+deleted from the series stay deleted, also when all of a series goes to another time: each goes where
+the same one in the row goes, by days for a daily or weekly rule and by its month for a monthly or
+yearly one. The one that was carried is always there, also where a deleted one would have been. Google has them in the series' rule. In Outlook they're taken out of it one by one,
+forty at most: Microsoft's rules for calendars (MS-OXOCAL 3.1.4.7.3.5) say that another pattern
+takes the exceptions with it, and Graph's pages don't say more. A series moves as far as the chosen
+day does, from where that one stood: one at a time of its own takes the others along by as much as
+it's moved, and the question says so. An event goes
 to another account, or to another calendar where the provider can't move it, by being made
 there and deleted here: its video call gets a new link and its guests are asked again. All
 its guests go along, and whether they see each other. What can't go along is refused before
@@ -108,8 +130,14 @@ anything is done: a booked room, files (but for Google to Google), a guest whose
 shown, and Outlook notes longer than Google takes.
 
 On the page a change shows at once, and is put back, with the reason, when it's refused. A
-deletion waits a few seconds so that Undo is a real one, and goes at once when the page is
-closed, and before somebody signs out (`src/lib/cal/book.ts`). When no answer came, the page
+deletion waits for as long as its message offers Undo, so that Undo is a real one. It goes with the
+message, and at once when the page is closed or out of sight (another tab, another app: its message
+goes too, and ⌘Z says that it has gone), before somebody signs out, here or on all devices, and
+before an account is disconnected (`src/lib/cal/book.ts`). When the page is closed while a change of
+the same event is still on its way, it goes without the version, which is another by then. It also
+goes before its series is changed, moved or deleted as a whole, or from a day on: its day has
+another id afterwards. "Doesn't repeat" for all of a series has no Undo, and the question says so. Nor has anything else whose answer comes without a `before`: the message says that it can't be taken back from here, and ⌘Z stops there. When something newer is done to a series, the message of what was done to it before goes; ⌘Z still has that, in its order. A deletion that's refused brings back what was typed in the event and not saved.
+Several days of one series changed or deleted together with "all" or "the ones after" go as one, from the earliest. When no answer came, the page
 reads its days again, since it may have been done.
 
 Kanbo asks Google for `calendar.readonly` (to list calendars and read them) and
@@ -192,7 +220,7 @@ the demo explains that connecting needs a Kanbo account.
 
 - `supabase/functions/_shared/calendars.test.ts`: provider lists, colours, validation, timeouts, de-duplication.
 - `supabase/functions/_shared/calendar.functions.test.ts`: the whole function under a stubbed Deno. It covers several accounts, choosing, events with one broken, slow or revoked account, the behaviour before 0045, and checks that no token reaches a response or the logs. It also covers which account was connected (id_token, profile, an unnamed account refused, a blank row never matched), and that an account from before 0045 shows one colour in Settings and on its events, and keeps it.
-- `supabase/functions/_shared/cal{Accounts,Event,Read,Repeat,Write}.test.ts`: what's sent to a pretend Google and a pretend Outlook for each change, field by field, and refusals. `supabase/functions/calendar/write.test.ts`: the actions through the function, half a permission, more allowed later, a busy month.
+- `supabase/functions/_shared/cal{Accounts,Event,Keeps,Read,Repeat,Write}.test.ts`: what's sent to a pretend Google and a pretend Outlook for each change, field by field, and refusals. `supabase/functions/calendar/write.test.ts`: the actions through the function, half a permission, more allowed later, a busy month.
 - `src/lib/cal/{book,changes,useCalendar}.test.*`: changes shown at once, put back, one after the other, late answers, deletions. `src/data/demoBook.test.ts`: the demo.
 - `src/components/integrations/CalendarAccountsPanel.test.tsx` (including ticks made while a save is in flight), `src/lib/calendars.test.ts`, `src/data/demoCalendars.test.ts`, the CalendarView, PlanView and planCanvas cases, and `store.test.ts` ("several accounts and a choice of calendars").
 - Database: the PGlite replay runs 0045 twice on the real migration history, with legacy rows. It also runs on 0011 alone with a hand-made table that has no primary key, and on an empty database. It checks RLS and grants, uniqueness per account, the selection's shape and the 25 limit, and that re-running 0011/0043/0044 afterwards doesn't bring the old rule back.

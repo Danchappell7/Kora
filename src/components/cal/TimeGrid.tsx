@@ -21,6 +21,7 @@ import { KEYS_HELP, useBlockKeys, type Stop } from "./grid/useBlockKeys";
 import { runHours, useGestures } from "./grid/useGestures";
 import { useHeldTask } from "./grid/useHeldTask";
 import { daysAround, useSlide } from "./grid/useSlide";
+import { ZoneHead, zonesBeside, zonesFit } from "./panel/Zones";
 import "./grid/grid.css";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -44,10 +45,10 @@ export function TimeGrid(p: GridProps) {
   // (the days beside are only drawn on the way to them)
   const shown = slide.wide ? around.all : days, shift = slide.wide ? around.before : 0;
   // (how wide a day is, to ten pixels: in a narrow one things that overlap stand differently)
-  const [colPx, setColPx] = useState(0);
+  const [colPx, setColPx] = useState(0), [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     const el = canvas.current; if (!el) return;
-    const see = () => setColPx(Math.round(el.clientWidth / n / 10) * 10);
+    const see = () => { setColPx(Math.round(el.clientWidth / n / 10) * 10); setRoom(Math.round((root.current?.clientWidth ?? 0) / 10) * 10); };
     see(); if (typeof ResizeObserver !== "function") return;
     const o = new ResizeObserver(see); o.observe(el); return () => o.disconnect();
   }, [n]);
@@ -78,6 +79,12 @@ export function TimeGrid(p: GridProps) {
 
   /* ---- it opens where the day is, and never moves by itself again ---- */
   useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = openAt(days, today, now, zone, blocks) * prefs.hourPx; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // (by another zone's clock the same moments stay in sight)
+  const wasZone = useRef(zone);
+  useLayoutEffect(() => {
+    const box = scroller.current, was = wasZone.current; wasZone.current = zone; if (!box || was === zone) return;
+    box.scrollTop = (minuteAt(instantOf(days[0], (box.scrollTop / prefs.hourPx) * 60, was), zone) / 60) * prefs.hourPx;
+  }, [zone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // (whole days that arrive make the row taller, and the hours stay where they are. Most browsers see to that; Safari leaves it to the page)
   const tall = useRef<number | null>(null);
@@ -110,7 +117,7 @@ export function TimeGrid(p: GridProps) {
   });
   const bindDrop = drop.bind.ref, rootRef = useCallback((el: HTMLDivElement | null) => { (root as { current: HTMLDivElement | null }).current = el; bindDrop(el); }, [bindDrop]);
 
-  const common = { zone, twelve: prefs.twelve, help, onToggle: readOnly ? undefined : onToggleTask, onTakeAway: onRemoveOffer }, zones = prefs.zones.filter((z) => z !== zone);
+  const common = { zone, twelve: prefs.twelve, help, onToggle: readOnly ? undefined : onToggleTask, onTakeAway: onRemoveOffer }, zones = zonesBeside(prefs, zone, p.narrow, p.zones?.home, room && zonesFit(room, n, prefs.twelve)), head = { prefs, onPrefs, zones: p.zones, zone, days, today, narrow: p.narrow };
   const view = (b: Block) => ({ sel: selected.has(b.id), past: b.end <= now && b.kind !== "draft" && b.kind !== "offer", lifted: !!lifted?.has(b.id), tab: b.id === tab });
   const line = days.includes(today) ? minuteAt(now, zone) : null;
   return (
@@ -126,10 +133,10 @@ export function TimeGrid(p: GridProps) {
             <div className="kcg-track">{shown.map((d, i) => <DayName key={d} day={d} left={i - shift} today={d === today} long={n === 1} past={d < today} onOpen={n > 1 && i >= shift && i < shift + n ? onOpenDay : undefined} />)}</div>
           </div>
           <div className="kcg-gutter kcg-zones">
-            {zones.map((z) => <span key={z} title={z.replace(/_/g, " ")}>{zoneShort(z, instantOf(days[0], 720, zone))}</span>)}
+            {zones.map((z) => <ZoneHead key={z} {...head} of={z} />)}
             {fold.rows > 3 || (prefs.allDayOpen && fold.rows > 2)
               ? <IconButton className="kcg-fold" icon={prefs.allDayOpen ? "chevronDown" : "chevronRight"} size="sm" label={prefs.allDayOpen ? "Fold the whole-day row" : "Show everything in the whole-day row"} aria-expanded={prefs.allDayOpen} onClick={() => onPrefs({ allDayOpen: !prefs.allDayOpen })} />
-              : <span title={zone.replace(/_/g, " ")}>{zones.length || zone !== localZone() ? zoneShort(zone, instantOf(days[0], 720, zone)) : ""}</span>}
+              : zones.length || zone !== localZone() ? <ZoneHead {...head} of={zone} /> : <span />}
           </div>
           <div ref={bars} className="kcg-clip kcg-bars" role="group" aria-label="Whole days">
             {/* (open, and with more than there's room for, it scrolls) */}

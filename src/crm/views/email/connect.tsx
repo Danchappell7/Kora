@@ -9,7 +9,7 @@ import { Button, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { isNative } from "../../../lib/native";
 import type { CrmMailbox, Id, ShareLevel } from "../../../../supabase/functions/_shared/crm/types";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { ShellContext } from "../../shell/ShellContext";
 import { AddressList, KEEP_OUT, KEEP_OUT_SAYS, notAddresses, readAddresses } from "../settings/AddressList";
 import { offerCalendar } from "./calendarTrip";
@@ -58,7 +58,7 @@ export function ConnectMailbox({ onDone, compact, only }: { onDone?(m: CrmMailbo
   const [keep, setKeep] = useState<string[]>([]), typed = useRef(""), keepOut = useRef<HTMLDivElement>(null);
   const gmail = useGmail();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   // (the newest unless they say: an older one's sign-in may have run out)
   const account = free.find((a) => a.id === picked) ?? free[free.length - 1];
   // the one they've just been to Google for is the one they want: picked for them as it arrives, and theirs to change after

@@ -1,15 +1,18 @@
 /* KANBO — Calendar: how the days are shown. Everything in here is kept on this device (lib/cal/prefs). */
 import { useRef, useState } from "react";
+import { ZONES_MAX } from "../../../lib/cal/prefs";
+import { zoneName } from "../../../lib/cal/words";
 import { Button, IconButton, Segmented, Toggle } from "../../primitives";
 import { Popover } from "../../primitives/Popover";
 import type { BarProps } from "../parts";
-import { ZoneMenu, zoneLabel } from "./bits";
+import { ZoneMenu } from "./bits";
+import { ZoneRows } from "./Zones";
 
 const WEEK_DAYS = [{ value: "1", label: "Monday" }, { value: "0", label: "Sunday" }, { value: "6", label: "Saturday" }];
 
-export function ViewMenu({ prefs, onPrefs, now, zone, scope, onScope, fit, readOnly, narrow }: BarProps) {
+export function ViewMenu({ prefs, onPrefs, now, zone, zones: ways, scope, onScope, fit, readOnly, narrow, onPrint, onCopyDays }: BarProps) {
   const [open, setOpen] = useState(false), ref = useRef<HTMLButtonElement>(null), zoneRef = useRef<HTMLButtonElement>(null), [zones, setZones] = useState(false);
-  const days = prefs.view === "days";
+  const days = prefs.view === "days", home = ways?.home ?? zone;
   return (
     <>
       <IconButton ref={ref} icon="sliders" size="sm" label="How it's shown" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} />
@@ -32,14 +35,19 @@ export function ViewMenu({ prefs, onPrefs, now, zone, scope, onScope, fit, readO
           {prefs.tasks && !readOnly && <div className="kcp-viewrow kcp-viewtall kcp-viewsub"><span>Whose tasks</span><Segmented options={[{ value: "mine", label: "Mine" }, { value: "team", label: "Everyone's" }]} value={scope} onChange={onScope} ariaLabel="Whose tasks" /></div>}
           <div className="kmenu-sep" />
           <div className="kmenu-label">Time zones beside yours</div>
-          {prefs.zones.map((z) => <div key={z} className="kcp-viewrow"><span>{zoneLabel(z, now)}</span><IconButton icon="x" size="sm" label={`Take away ${zoneLabel(z, now)}`} onClick={() => onPrefs({ zones: prefs.zones.filter((x) => x !== z) })} /></div>)}
-          {prefs.zones.length < 2
+          <ZoneRows prefs={prefs} onPrefs={onPrefs} now={now} />
+          {prefs.zones.length < ZONES_MAX
             ? <button ref={zoneRef} type="button" className="kmenu-item kcp-addzone" onClick={() => setZones(true)}>{prefs.zones.length ? "Add another" : "Add a time zone"}</button>
-            : <p className="kcp-hint">Two fit beside your own.</p>}
+            : <p className="kcp-hint">Three fit beside your own.</p>}
+          {ways && <button type="button" className="kmenu-item kcp-addzone" onClick={() => { setOpen(false); if (ways.look) ways.to(null); else ways.ask(); }}>{ways.look ? `Back to ${zoneName(ways.home)}` : "Show the days in another zone"}</button>}
+          {ways && ways.home !== ways.computer && <div className="kcp-viewrow"><span>Your days stay in {zoneName(ways.home)}</span><Button size="sm" variant="ghost" onClick={() => ways.keep(null)}>Use {zoneName(ways.computer)}</Button></div>}
           {fit && fit.side !== "sheet" && <><div className="kmenu-sep" /><Toggle label="Panel on the left" checked={fit.sideOn} onChange={fit.onSide} /><Toggle label="Panel on the right" checked={fit.detailOn} onChange={fit.onDetail} /></>}
+          {(onPrint || onCopyDays) && <div className="kmenu-sep" />}
+          {onCopyDays && <button type="button" className="kmenu-item kcp-addzone" onClick={() => { setOpen(false); onCopyDays(); }}>Copy these days</button>}
+          {onPrint && <button type="button" className="kmenu-item kcp-addzone" onClick={() => { setOpen(false); onPrint(); }}>Print</button>}
         </div>
       </Popover>
-      <ZoneMenu open={zones} anchorRef={zoneRef} onClose={() => setZones(false)} now={now} twelve={prefs.twelve} chosen={[zone, ...prefs.zones]} align="end" onPick={(z) => { if (z !== zone && !prefs.zones.includes(z)) onPrefs({ zones: [...prefs.zones, z].slice(0, 2) }); }} />
+      <ZoneMenu open={zones} anchorRef={zoneRef} onClose={() => setZones(false)} now={now} twelve={prefs.twelve} chosen={[home, ...prefs.zones]} align="end" onPick={(z) => { if (z !== home && !prefs.zones.includes(z)) onPrefs({ zones: [...prefs.zones, z] }); }} />
     </>
   );
 }

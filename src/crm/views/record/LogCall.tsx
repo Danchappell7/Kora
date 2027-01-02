@@ -10,7 +10,7 @@ import type { CrmCall, Id, Interaction, KindAttr, Value } from "../../../../supa
 import { Button, DateChip, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { aiOff, aiShown, CrmError } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { AnyIcon, MemberChip, MemberPicker, Skeleton, useConfirm } from "../../kit";
 import { go } from "../../router";
 import { useOverlays } from "../../shell/overlays";
@@ -61,7 +61,7 @@ export function LogCall({ recordIds, kind: startKind = "call", kindId, edit, onC
   const [transcript, setTranscript] = useState<string | null>(null);
   const [summarise, setSummarise] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null), first = useRef<HTMLInputElement>(null);
   const read = (f: File | undefined) => {

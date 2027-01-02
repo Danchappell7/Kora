@@ -1,0 +1,74 @@
+name: Browsers
+
+# Plays a day on the Calendar, a guest's booking and the main pages in Safari, Firefox and Chrome, on GitHub's machines and with made-up data
+# (scripts/browsers). What each says, and its pictures, are left on the branches web-results-safari, web-results-safari-before (the macOS before),
+# web-results-firefox and web-results-chrome: one commit each, always the last run's. Only a push to web-check starts it.
+
+on:
+  push:
+    branches: [web-check]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers
+  cancel-in-progress: true
+
+jobs:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { as: safari, browser: safari, on: macos-26 }
+          - { as: safari-before, browser: safari, on: macos-15 }
+          - { as: firefox, browser: firefox, on: ubuntu-latest }
+          - { as: chrome, browser: chrome, on: ubuntu-latest }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --no-audit --no-fund && npx vite build --outDir site --emptyOutDir
+      # (GitHub's Macs ask every page for less motion. One of the two gets it as most people have it)
+      - if: matrix.as == 'safari'
+        run: defaults write com.apple.universalaccess reduceMotion -bool false || sudo defaults write com.apple.universalaccess reduceMotion -bool false || true
+      - if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
+      - run: node scripts/browsers/run.mjs ${{ matrix.browser }} site out
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: result-${{ matrix.as }}
+          path: out
+          retention-days: 7
+
+  # the only job that may write, and it runs nothing of ours: it puts one browser's results on their branch
+  results:
+    needs: play
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        as: [safari, safari-before, firefox, chrome]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: result-${{ matrix.as }}
+          path: out
+      - run: |
+          cd out && echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          git init -q -b "web-results-${{ matrix.as }}" && git add -A -f && git -c user.name="Kanbo web" -c user.email="actions@users.noreply.github.com" commit -q -m "Run ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "web-results-${{ matrix.as }}"

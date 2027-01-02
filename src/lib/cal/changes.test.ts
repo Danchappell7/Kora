@@ -35,6 +35,11 @@ describe("what a change does to the events on the page", () => {
     const by5 = { start: "2027-10-25T08:00:00Z", end: "2027-10-25T09:00:00Z", tz: Z };
     expect(starts(changing(week[0], { when: by5 }, "all", Z)(week)).slice(0, 3)).toEqual(["2027-10-25T08:00:00Z", "2027-11-01T09:00:00Z", "2027-11-08T09:00:00Z"]);
   });
+  it("one at a time of its own, moved with the others: they go as far as it did, over the change of the clocks too", () => {
+    const at = (d: string, h: string) => `2027-${d}T${h}:00Z`, own = ev("m", at("10-28", "11:00"), at("10-28", "12:30"), { series: "r", moved: true }), all = [ev("p", at("10-20", "08:00"), at("10-20", "09:00"), { series: "r" }), own, ev("n", at("11-03", "09:00"), at("11-03", "10:00"), { series: "r" })];
+    const out = changing(own, { when: { start: at("10-28", "11:30"), end: at("10-28", "13:30"), tz: Z } }, "all", Z)(all);   // (half an hour later, and half an hour longer)
+    expect([out[0], out[2]].map((e) => [Date.parse(e.start), Date.parse(e.end)])).toEqual([[at("10-20", "08:30"), at("10-20", "10:00")], [at("11-03", "09:30"), at("11-03", "11:00")]].map((x) => x.map((t) => Date.parse(t))));
+  });
   it("on several days a week, only the day that was moved goes to another, and all of them to the new time", () => {
     const tt = ["2027-07-06", "2027-07-08", "2027-07-13", "2027-07-15"].map((d) => ev(d, `${d}T08:00:00Z`, `${d}T09:00:00Z`, { series: "S" })), to = { start: "2027-07-09T09:00:00Z", end: "2027-07-09T10:00:00Z", tz: Z };
     expect(starts(changing(tt[1], { when: to }, "all", Z)(tt))).toEqual(["2027-07-06T09:00:00Z", "2027-07-09T09:00:00Z", "2027-07-13T09:00:00Z", "2027-07-16T09:00:00Z"]);

@@ -1,0 +1,43 @@
+/* ============================================================
+   KANBO — Calendar: the days on paper (Paper.tsx). Nothing of it is
+   seen on a screen. Sizes are in millimetres: it's a sheet, and what
+   stands where is worked out from how tall one is.
+   ============================================================ */
+.kcprint { display: none; }
+@media print {
+  body[data-paper] > :not(.kcprint) { display: none !important; }
+  html:has(> body[data-paper]) { color-scheme: light !important; }
+  html:has(> body[data-paper]), body[data-paper] { height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #fff !important; }
+  .kcprint { display: block; position: relative; width: 100%; color: #000; background: #fff; color-scheme: light; font: 400 8pt/3.2mm var(--font-ui, sans-serif); font-variant-numeric: tabular-nums; }
+  .kcprint :is(h1, h2, p) { margin: 0; color: #000; font-family: inherit; letter-spacing: 0; }
+  .kcprint small { font-size: 7pt; }
+  .kcprint > header { display: flex; align-items: baseline; justify-content: space-between; gap: 6mm; height: 9mm; }
+  .kcprint h1 { font-size: 13pt; line-height: 7mm; font-weight: 600; }
+  .kcprint-names { display: flex; box-sizing: border-box; border-bottom: 0.3mm solid #000; }
+  .kcprint-names > b { flex: 1 1 0; padding-left: 1mm; font-weight: 600; line-height: 5mm; }
+  .kcprint-row { position: relative; box-sizing: border-box; border-bottom: 0.2mm solid #999; }
+  .kcprint-bar { position: absolute; box-sizing: border-box; overflow: hidden; padding: 0 1mm; font-size: 7.5pt; line-height: 3.4mm; text-overflow: ellipsis; white-space: nowrap; }
+  .kcprint-bar[data-whole] { border: 0.2mm solid #000; border-radius: 0.6mm; line-height: 3.1mm; }
+  .kcprint-more { position: absolute; left: 1.7mm; font-size: 7pt; line-height: 3.4mm; }
+  .kcprint-hours { position: relative; }
+  .kcprint-hour { position: absolute; left: 0; right: 0; box-sizing: border-box; border-bottom: 0.1mm solid #bbb; }
+  .kcprint-hour > span { font-size: 7pt; line-height: 3mm; }
+  .kcprint-days { position: absolute; top: 0; right: 0; bottom: 0; display: flex; }
+  .kcprint-days > div { position: relative; flex: 1 1 0; min-width: 0; border-left: 0.1mm solid #bbb; }
+  .kcprint-block { position: absolute; box-sizing: border-box; overflow: hidden; padding: 0.3mm 0.8mm 0; border: 0.2mm solid #000; border-left-width: 0.7mm; border-radius: 0.6mm; background: #fff; }
+  .kcprint-block > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; overflow-wrap: anywhere; font-weight: 600; }
+  .kcprint-block small { font-weight: 400; } .kcprint-block > small { display: block; overflow: hidden; white-space: nowrap; }
+  /* (a task has a box to tick, as on the screen) */
+  .kcprint [data-task]::before { content: ""; display: inline-block; flex: none; width: 1.8mm; height: 1.8mm; margin-right: 1mm; border: 0.2mm solid #000; border-radius: 0.3mm; vertical-align: -0.1mm; }
+  .kcprint-block[data-task] { display: flex; align-items: baseline; flex-wrap: wrap; } .kcprint-block[data-task] > span { flex: 1; min-width: 0; } .kcprint-block[data-task] > small { flex-basis: 100%; }
+  .kcprint-block[data-asked], .kcprint-bar[data-asked][data-whole] { border-style: dashed; }
+  .kcprint [data-off] { color: #555; text-decoration: line-through; }
+  .kcprint-week { position: relative; display: flex; box-sizing: border-box; border-bottom: 0.1mm solid #999; }
+  .kcprint-week > div:not(.kcprint-bar) { position: relative; flex: 1 1 0; min-width: 0; padding-left: 1mm; border-left: 0.1mm solid #bbb; }
+  .kcprint-week > div > b { font-weight: 600; line-height: 4.5mm; } .kcprint-week > [data-beside] > b { color: #777; font-weight: 400; }
+  .kcprint-list { column-gap: 6mm; } .kcprint-list section { margin-bottom: 2mm; break-inside: avoid; }
+  .kcprint-list h2 { margin-bottom: 0.6mm; border-bottom: 0.2mm solid #000; font-size: 8.5pt; line-height: 4.4mm; font-weight: 600; }
+  .kcprint-list p { display: flex; align-items: baseline; gap: 1.5mm; line-height: 3.8mm; break-inside: avoid; } .kcprint-list p > small { flex: none; } .kcprint-list p > span { min-width: 0; overflow-wrap: anywhere; }
+  .kcprint-list[data-small] { font-size: 6.5pt; } .kcprint-list[data-small] p { line-height: 3.1mm; } .kcprint-list[data-small] small { font-size: 6pt; }
+  .kcprint-none { padding-top: 6mm; font-size: 10pt; }
+}

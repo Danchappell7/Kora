@@ -11,7 +11,7 @@ import { useToast } from "../../../components/Toast";
 import { chunk, lazyComponent } from "../../../lib/lazyLoad";
 import type { CrmRoute, MenuItem } from "../../contracts";
 import { CrmError } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { CrmPage, Menu, Skeleton } from "../../kit";
 import { crmPath, go } from "../../router";
 import { errorText } from "../email/lib";
@@ -30,7 +30,7 @@ const CampaignReport = lazyComponent(report, (m) => m.CampaignReport, "CampaignR
 export interface CampaignViewProps { id: number | undefined; view?: Extract<CrmRoute, { page: "campaigns" }>["view"]; setup: CampaignSetup; reload(): void; notice?: ReactNode; stopped: string | null }
 export function CampaignView({ id, view, setup, reload, notice, stopped }: CampaignViewProps): JSX.Element {
   const crm = useCrm(), toast = useToast(), { backend, me } = crm, { tz } = crm.evalCtx(), key = `${me.id}.${id}`;
-  const [c, setC] = useState<Campaign | null>(null), [gone, setGone] = useState(id === undefined), [error, setError] = useState<string | null>(null);
+  const [c, setC] = useState<Campaign | null>(null), [gone, setGone] = useState(id === undefined), [error, setError] = useWrong(null, "That didn’t load. Try again.");
   const load = useCallback(async () => {
     if (id === undefined) return;
     try { const got = await within(QUICK_MS, backend.mktCampaign(id)); setC(got); setError(null); }

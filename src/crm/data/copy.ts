@@ -21,6 +21,10 @@ type Passing = { [K in Call]-?: NonNullable<CrmBackend[K]> extends (...a: never[
 const PASSING: Record<Exclude<Passing, "subscribe">, true> = { kind: true, deleteOnLeave: true, saveOnLeave: true };
 /** Of what isn't kept, these only look. All the rest changes something. */
 const LOOKS = /^(search|everything|thread|fileUrl|duplicates|optOuts|mergedInto|chats?$|imports?$|aiProfile|activityRecords)/;
+/** Is it asked to change something, or only to look? (For a refusal: closing.ts. What Campaigns and the AI read, and what's done without anybody asking, isn't somebody's change either.) */
+const ANSWERED_HERE: ReadonlySet<string> = new Set<Call>(["boot", "records", "entries", "recordsById", "subscribe"]);
+const ALSO_LOOKS = /^(mkt(Setup|Contacts?|Campaigns?|Report|ReportPeople|Count|Check|Pump|Canva(Design|Designs|File|Export)?)|attachmentUrl|sendAsAddresses|runsGoing|wouldUndo|ownedBy|forgottenAmong|markNoticesRead|summarizeRecord)$/;
+export const isChange = (call: string): boolean => !(ANSWERED_HERE.has(call) || KEPT.has(call) || call in PASSING || LOOKS.test(call) || ALSO_LOOKS.test(call));
 /** Everything an opening has to have: one kept by an older version of the app, without something this one reads, isn't used. (Named by the compiler, too.) */
 type Needed = { [K in keyof Boot]-?: object extends Pick<Boot, K> ? never : K }[keyof Boot];
 const NEEDED: Record<Needed, true> = { workspaceId: true, me: true, members: true, settings: true, objects: true, attributes: true, lists: true, views: true, rules: true, favorites: true, dashboards: true, sequences: true, workflows: true,

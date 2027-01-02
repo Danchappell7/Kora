@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "./types";
-import { draftHere, draftSays, formOfDraft, inputOf, madeTitle, readWords, refuseWords, taskOf, withForm, withMakes, withSpot, withTitle } from "./draft";
+import { draftHere, draftSays, formOfDraft, inputOf, madeTitle, readSays, readWords, refuseWords, taskOf, withForm, withMakes, withSpot, withTitle } from "./draft";
 
 const LON = "Europe/London", NY = "America/New_York", T = "2027-01-01";
 const draft = (o: Partial<Draft> = {}): Draft => ({ makes: "event", spot: { day: "2027-01-05", minute: 600, length: 60 }, title: "", cal: "g|primary", ...o });
@@ -58,6 +58,26 @@ describe("words in its title that say when", () => {
     const read = withTitle(draft(), "lunch 1pm", T), d = withForm(read, { ...formOfDraft(read, LON), location: "Room 2" }, LON, T); expect([d.title, readWords(d, T), inputOf(d, LON, T).title]).toEqual(["lunch 1pm", ["1pm"], "lunch"]);
     expect(withSpot(read, { ...read.spot }, T).title).toBe("lunch 1pm");
   });
+  it("how it repeats fills the form's own, on the first day it has, and goes again with the words", () => {
+    const say = (d: Draft) => [d.spot.day, d.spot.minute, formOfDraft(d, LON).repeat]; let d = withTitle(draft({ spot: { day: "2027-01-06", minute: 600, length: 30 } }), "Standup every monday 9am", T, LON);
+    expect(say(d)).toEqual(["2027-01-11", 540, "FREQ=WEEKLY;BYDAY=MO"]); expect(inputOf(d, LON, T)).toMatchObject({ title: "Standup", repeat: "FREQ=WEEKLY;BYDAY=MO", when: { start: "2027-01-11T09:00:00.000Z" } }); expect(readSays(d, LON, { today: T })).toBe("Mon 11 Jan, 09:00 to 09:30. Every week on Monday");
+    d = withTitle(d, "Standup every mon", T, LON); expect(say(d)).toEqual(["2027-01-11", 600, "FREQ=WEEKLY;BYDAY=MO"]); d = withTitle(d, "Standup", T, LON); expect(say(d)).toEqual(["2027-01-06", 600, null]); expect(readSays(d, LON, { today: T })).toBe("");
+    const no = refuseWords(withTitle(d, "Standup every monday 9am", T, LON), T); expect(say(no)).toEqual(["2027-01-06", 600, null]); expect(madeTitle(no, T)).toBe("Standup every monday 9am");
+  });
+  it("one chosen by hand before is back when the words go; one chosen after them stays, and the words have had their turn", () => {
+    const own = withForm(draft(), { ...formOfDraft(draft(), LON), repeat: "FREQ=DAILY" }, LON, T), read = withTitle(own, "Standup every monday", T, LON); expect(formOfDraft(read, LON).repeat).toBe("FREQ=WEEKLY;BYDAY=MO"); expect(formOfDraft(withTitle(read, "Standup", T, LON), LON).repeat).toBe("FREQ=DAILY");
+    const after = withForm(read, { ...formOfDraft(read, LON), repeat: "FREQ=DAILY" }, LON, T); expect([after.title, after.spot.day]).toEqual(["Standup", read.spot.day]); expect(formOfDraft(withTitle(after, "Standup!", T, LON), LON).repeat).toBe("FREQ=DAILY");
+    expect(formOfDraft(withSpot(read, { ...read.spot, day: "2027-01-12" }, T), LON).repeat).toBe("FREQ=WEEKLY;BYDAY=TU");   // (dragged to a Tuesday)
+  });
+  it("its last day is the last one where it happens, not in Greenwich", () => expect(formOfDraft(withTitle(draft(), "Yoga every monday 8pm until 12 march", T, NY), NY).repeat).toBe("FREQ=WEEKLY;BYDAY=MO;UNTIL=20270313T045959Z"));
+  it("several days, and a birthday", () => {
+    const d = withTitle(draft(), "Lisbon 12-15 march", T, LON); expect(inputOf(d, LON, T)).toEqual({ title: "Lisbon", when: { day: "2027-03-12", endDay: "2027-03-15" } }); expect(readSays(d, LON, { today: T })).toBe("Fri 12 Mar to Mon 15 Mar"); expect(withTitle(d, "Lisbon", T, LON).spot).toEqual(draft().spot);
+    expect(inputOf(withTitle(draft(), "Theo's birthday 12 January", T, LON), LON, T)).toEqual({ title: "Theo's birthday", when: { day: "2027-01-12", endDay: "2027-01-12" }, repeat: "FREQ=YEARLY" });
+  });
+  it("as a task it repeats as tasks do, and where they don't, the words stay; an event again reads them again", () => {
+    const t = withTitle(draft({ makes: "task" }), "Water the plants every monday 9am 20m", T, LON); expect(taskOf(t, T)).toEqual({ title: "Water the plants", dueDate: "2027-01-11", dueTime: "09:00", focusMin: 20, recurrence: "weekly" });
+    const e = withTitle(draft(), "Water the plants every 3 days", T, LON), as = withMakes(e, "task", T, LON); expect(taskOf(as, T)).toEqual({ title: "Water the plants every 3 days", dueDate: "2027-01-05", dueTime: "10:00", focusMin: 60 }); expect(formOfDraft(withMakes(as, "event", T, LON), LON).repeat).toBe("FREQ=DAILY;INTERVAL=3");
+  });
   it("left as words, they stay whatever is done to the time", () => {
     const no = refuseWords(withTitle(draft(), "Review 9am shift", T), T); expect(withSpot(no, { ...no.spot, minute: 840 }, T).title).toBe("Review 9am shift");
   });
@@ -73,7 +93,7 @@ describe("one that changes its mind, or its place", () => {
     expect(taskOf(t, T).description).toBe("Tuesday\n\nPlace: Mill Lane"); expect(formOfDraft(withMakes({ ...t, more: { ...t.more, notes: "Wednesday" } }, "event"), LON)).toMatchObject({ notes: "Wednesday", location: "Mill Lane" });
   });
   it("taken up somewhere else: without what isn't there, and only as what can be made there", () => {
-    const d = draft({ makes: "task", title: "x", more: { projectId: "p1", assigneeId: "a1", notes: "n" } }), here = { projects: [{ id: "p2" }], people: [{ id: "a1" }], tasks: true, events: true };
-    expect(draftHere(d, here).more).toEqual({ assigneeId: "a1", notes: "n" }); expect(draftHere(d, { ...here, tasks: false }).makes).toBe("event"); expect(draftHere(draft(), { ...here, events: false }).makes).toBe("task"); expect(draftHere(d, { ...here, projects: [{ id: "p1" }] }).more?.projectId).toBe("p1");
+    const d = draft({ makes: "task", title: "x", more: { projectId: "p1", assigneeId: "a1", notes: "n" } }), here = { projects: [{ id: "p2" }], people: [{ id: "a1" }], tasks: true };
+    expect(draftHere(d, here).more).toEqual({ assigneeId: "a1", notes: "n" }); expect(draftHere(d, { ...here, tasks: false }).makes).toBe("event"); expect(draftHere(draft(), here).makes).toBe("event"); expect(draftHere(d, { ...here, projects: [{ id: "p1" }] }).more?.projectId).toBe("p1");
   });
 });

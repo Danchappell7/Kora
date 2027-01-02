@@ -2,22 +2,24 @@
    KANBO — Calendar: where a booking link is made or changed. Beside
    the days on a computer, so times can be drawn while it's open; on a
    phone or a tablet held upright it comes over them, and steps aside
-   while times are chosen. The page holds the times (`offers`), this
-   holds the rest until it's saved.
+   while times are chosen. The page holds the times (`offers`) while
+   it's there; they and the rest are kept in desk.ts until it's saved.
    ============================================================ */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { useBackCloses } from "../../../lib/backCloses";
 import { bookUrl } from "../../../lib/booking";
 import { ONE_PANE } from "../../../lib/breakpoints";
+import { instantOf } from "../../../lib/cal/days";
 import type { Spot } from "../../../lib/cal/types";
 import { Button, IconButton, Sheet } from "../../primitives/kit";
 import { copyText } from "../../rituals/shared";
 import { useToast } from "../../Toast";
 import type { PanelProps } from "../parts";
-import { openDesk, saveLink, useDesk } from "./desk";
+import { changed, leaveDesk, openDesk, putDesk, saveLink, useDesk, type Form } from "./desk";
 import { LinkForm } from "./LinkForm";
-import { asText, offersOf, spotsOf, wrongWith, type Link, type LinkDraft } from "./links";
+import { asText, busyNow, calOf, offersOf, spotsOf, wrongWith, type Link } from "./links";
+import { clashSays, hoursInSight, nextFree, takenBy } from "./offered";
 import "./booking.css";
 
 /** The calendars Kanbo may put bookings in. (The demo's can't be written to, and nothing there is real.) */
@@ -25,42 +27,51 @@ export const writableOf = (p: Pick<PanelProps, "data">) => p.data.accounts.flatM
 
 export function BookingDesk(p: PanelProps) {
   const { open } = useDesk(p.me);
-  return open ? <Desk key={open.id ?? open.kind} first={open} {...p} /> : null;
+  return open ? <Desk key={open.n} f={open} {...p} /> : null;
 }
 
-function Desk({ first, ...p }: PanelProps & { first: LinkDraft }) {
+function Desk({ f, ...p }: PanelProps & { f: Form }) {
   const { zone, now, offers, onOffers, prefs, onPrefs } = p, toast = useToast(), over = useMediaQuery(ONE_PANE), finger = useMediaQuery("(pointer: coarse)");
-  const [d, setD] = useState(first), [wrong, setWrong] = useState<ReturnType<typeof wrongWith>>(null), [busy, setBusy] = useState(false), [told, setTold] = useState<string | null>(null);
-  const [aside, setAside] = useState(false), [leaving, setLeaving] = useState(false), [made, setMade] = useState<Link | null>(null), box = useRef<HTMLDivElement>(null);
-  const once = d.kind === "once", began = useMemo(() => spotsOf(first.offers, zone, now), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { n, made, told, busy } = f, put = (x: Partial<Form>) => putDesk(n, x), leaving = f.next !== null, accounts = p.data.accounts;
+  const { busy: counts, lost } = useMemo(() => busyNow(f.d.busy, accounts), [f.d.busy, accounts]), d = useMemo(() => ({ ...f.d, busy: counts }), [f.d, counts]);
+  const [wrong, setWrong] = useState<ReturnType<typeof wrongWith>>(null), [aside_, setAside] = useState(false), aside = aside_ && !leaving, box = useRef<HTMLDivElement>(null), once = d.kind === "once";
   // while times are being chosen the page's grid adds to them; it has to show hours for that
-  useEffect(() => { if (!once) return; onOffers(began); if (prefs.view !== "days") onPrefs({ view: "days" }); return () => onOffers(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!once || made) return; onOffers(spotsOf(f.offers ?? f.first.offers, zone, now)); if (prefs.view !== "days") onPrefs({ view: "days" }); return () => onOffers(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // (kept as moments: the days may be in another zone by then. The first time, that's how they began)
+  useEffect(() => { if (!once || !offers || made) return; const all = offersOf(offers, zone); put({ offers: all, ...(f.began ? {} : { began: all }) }); }, [offers]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!over) box.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true }); }, [over]);
   const esc = useRef(() => undefined as void);
   // (Esc, wherever you are on the page: the page closes what's over this first, and says when there was nothing)
   useEffect(() => { if (over) return; const on = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[aria-modal='true'], [data-kpop], .kcal[data-open]")) { e.preventDefault(); esc.current(); } }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }, [over]);
   useBackCloses(aside, () => setAside(false));
-  const spots = offers ?? [], now_ = { ...d, offers: once ? offersOf(spots, zone) : [] }, changed = !made && (d !== first || (once && offers !== null && JSON.stringify(spots) !== JSON.stringify(began)));
-  const close = useCallback(() => openDesk(null), []), leave = () => (changed && !leaving ? setLeaving(true) : close());
+  const spots = offers ?? [], stay = () => put({ next: null }), leave = () => (leaving || !changed(f) ? leaveDesk() : openDesk(null));
+  // (what isn't connected any more is named in the form: saving is going on without it)
+  const now_ = { ...d, busy: d.busy.filter((b) => !lost.some((x) => x.connection === b.connection && x.calendar === b.calendar)), offers: once ? offersOf(spots, zone) : [] };
   esc.current = leave;
   const save = async () => {
-    const w = wrongWith(now_, Date.now()); setWrong(w); setTold(null); setLeaving(false);
+    // (its calendar was deleted, or is another account's that's gone)
+    const gone = accounts.some((a) => a.id === d.connection_id && a.calendars.length > 0) && !!writableOf(p).length && !calOf(d, writableOf(p));
+    const w = wrongWith(gone ? { ...now_, connection_id: null } : now_, Date.now()); setWrong(w); put({ told: null, next: null });
     if (w) { requestAnimationFrame(() => { const el = document.querySelector<HTMLElement>(`.kdesk-form [data-at="${w.at}"]`); (el?.matches("input, select") ? el : el?.querySelector<HTMLElement>("input, button"))?.focus(); el?.scrollIntoView?.({ block: "center" }); }); return; }
-    setBusy(true);
+    put({ busy: true });
     try {
-      const l = await saveLink(now_);
-      if (d.id) { toast.success("Saved"); close(); return; }
+      const l = await saveLink(now_); put({ busy: false, made: l });
+      if (d.id) { toast.success("Saved"); leaveDesk(n); return; }
       if (once) onOffers(null);
-      setMade(l);
-    } catch (e) { setTold((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { put({ busy: false, told: (e as Error).message }); }
+  };
+  // (the next hour after the last one offered that's free, where there are hours to see; and late enough to be booked at all)
+  const taken = useMemo(() => takenBy(p.data.events ?? []), [p.data.events]), next = (): Spot => {
+    const put = spots.filter((s) => s.minute != null).map((s) => { const start = s.at ?? instantOf(s.day, s.minute!, zone); return { start, end: start + s.length * 60_000 }; });
+    return nextFree([...taken, ...put], { zone, from: Math.max(Date.now() + d.notice * 60_000, ...put.map((x) => x.end)), hours: hoursInSight(), weekends: prefs.weekends, length: Math.max(60, ...d.lengths.slice(0, 1)) });
   };
   const title = made ? "Ready to send" : d.id ? "Change this link" : once ? "Share times" : "Booking link";
   const inside = made ? <Ready l={made} {...p} /> : (
-    <LinkForm d={d} onChange={(x) => { setD(x); setWrong(null); setLeaving(false); }} accounts={p.data.accounts} writable={writableOf(p)} spots={spots} onSpots={(s: Spot[]) => { onOffers(s); setWrong(null); }} zone={zone} now={now} wrong={wrong}
+    <LinkForm d={d} onChange={(x) => { put({ d: x, next: null }); setWrong(null); }} accounts={accounts} lost={lost} writable={writableOf(p)} spots={spots} onSpots={(s: Spot[]) => { onOffers(s); setWrong(null); }} zone={zone} now={now} wrong={wrong} clash={(s) => { const start = s.at ?? instantOf(s.day, s.minute ?? 0, zone); return clashSays(start, start + s.length * 60_000, taken); }} next={next}
       onDraw={over ? () => setAside(true) : undefined} />
   );
-  const foot = made ? <Button variant="primary" size={over ? "lg" : "md"} onClick={close}>Done</Button> : leaving ? (
-    <><p className="kdesk-told" role="alert">Leave without saving?</p><Button size={over ? "lg" : "md"} onClick={() => setLeaving(false)}>Stay</Button><Button variant="danger" size={over ? "lg" : "md"} onClick={close}>Leave</Button></>
+  const foot = made ? <Button variant="primary" size={over ? "lg" : "md"} onClick={() => leaveDesk()}>Done</Button> : leaving ? (
+    <><p className="kdesk-told" role="alert">Leave without saving?</p><Button size={over ? "lg" : "md"} onClick={stay}>Stay</Button><Button variant="danger" size={over ? "lg" : "md"} onClick={() => leaveDesk()}>Leave</Button></>
   ) : (
     <>{told && <p className="kdesk-told" role="alert">{told}</p>}<Button size={over ? "lg" : "md"} onClick={leave} disabled={busy}>Cancel</Button><Button variant="primary" size={over ? "lg" : "md"} loading={busy} onClick={() => void save()}>{d.id ? "Save" : "Make the link"}</Button></>
   );

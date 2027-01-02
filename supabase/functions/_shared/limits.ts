@@ -162,7 +162,7 @@ export async function refund(db: Db, key: string): Promise<void> {
 
 /**
  * Occasional housekeeping: drop our keys that haven't been touched for a week
- * (every window we use is ≤ 1 day). Runs on ~2% of calls; never throws.
+ * (every window we use is ≤ 1 day, and 6 days for a booking link's week). Runs on ~2% of calls; never throws.
  */
 export async function sweep(db: Db, now = Date.now(), chance = 0.02): Promise<void> {
   if (Math.random() >= chance) return;

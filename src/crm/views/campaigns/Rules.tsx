@@ -13,7 +13,7 @@ import { formatDay } from "../../../../supabase/functions/_shared/crm/time";
 import { people } from "../../../../supabase/functions/_shared/campaigns/words";
 import { Button, Icon, IconButton, Sheet } from "../../../components/primitives";
 import { CrmError } from "../../data/backend";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { Choice, DatePicker, PickList, Pop, useConfirm, type PickItem } from "../../kit";
 import { Check, Field, escapeTo } from "../settings/bits";
 import "./people.css";
@@ -65,7 +65,7 @@ export interface Late<T> { /** the last answer there was; `fresh` says whether i
 /** Asks a moment after `key` changes. Only the answer to the last question counts, however late the others come; until it's here the
  *  old one stays, not fresh. Null: there's nothing to ask. */
 export function useLate<T>(key: string | null, ask: () => Promise<T>, wait = 300): Late<T> {
-  const [at, setAt] = useState<{ key: string | null; data: T | null; error: string | null; turn: number }>({ key: null, data: null, error: null, turn: 0 });
+  const [at, setAt] = useWrong<{ key: string | null; data: T | null; error: string | null; turn: number }>({ key: null, data: null, error: null, turn: 0 }, "That didn’t load. Try again.");
   const [asked, setAsked] = useState(0), q = useRef(ask), first = useRef(true);
   q.current = ask;
   useEffect(() => {
@@ -243,7 +243,7 @@ export function RulesSheet({ open, title, start, name: named, fields, keep, go, 
 }
 function RulesForm({ title, start, name: named, fields, keep, go, onDone, onClose }: Omit<Parameters<typeof RulesSheet>[0], "open">) {
   const isAudience = named !== undefined;
-  const [rules, setRules] = useState(start), [name, setName] = useState(named ?? ""), [kept, setKept] = useState(isAudience), [strict, setStrict] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [rules, setRules] = useState(start), [name, setName] = useState(named ?? ""), [kept, setKept] = useState(isAudience), [strict, setStrict] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useWrong();
   const late = useMatching(rules, fields), add = useRef<HTMLButtonElement>(null), nameBox = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null), noName = kept && !name.trim();
   /** to what's missing: the last thing in the first line that isn't finished, which is where its value goes */
   const toMissing = () => requestAnimationFrame(() => { const all = box.current?.querySelector(".kcm-p-rule[data-bad] .kck-cond-in")?.querySelectorAll<HTMLElement>("input, button"); all?.[all.length - 1]?.focus(); });

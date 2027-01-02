@@ -10,8 +10,7 @@
    ============================================================ */
 import { switchArea } from "../entryChunks";
 import { HIDDEN_CALENDARS_KEY, loadHiddenCalendars } from "./calendars";
-import { localZone } from "./cal/days";
-import { readPrefs } from "./cal/prefs";
+import { homeZone, readPrefs } from "./cal/prefs";
 import { MEET, type MeetChoice } from "./phoneNotices";
 import { pushIsFor } from "./push";
 import { forgetSoon, KEPT, MEETING, openerOf, SAID, show, SOON_CHANGED, type CalendarsGot } from "./soon";
@@ -102,7 +101,7 @@ export function watchSoon(uid: string): { read(got: CalendarsGot): void; stop():
   }
 
   async function notice(m: SoonMeeting, lead: number): Promise<boolean> {
-    const { title, body, url, join } = noticeOf(m, lead, Date.now(), localZone(), readPrefs(uid).twelve);
+    const { title, body, url, join } = noticeOf(m, lead, Date.now(), homeZone(uid), readPrefs(uid).twelve);
     const o = { body, icon: "/icon-192.png?2", badge: "/badge-96.png?2", tag: `meeting-${m.id}`, lang: "en-GB", data: { url, kind: MEETING, of: uid, join } };
     try {
       const reg = await navigator.serviceWorker?.getRegistration?.("/");

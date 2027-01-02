@@ -6,7 +6,8 @@ import { PROJECTS } from "../../data/data";
 import type { CalAccount, CalendarData } from "../../lib/cal/types";
 import { addDays, dayAt, localZone } from "../../lib/cal/days";
 import { screenOf } from "../../test/screen";
-import { ToastProvider } from "../Toast";
+import { CalendarError } from "../../data/store";
+import { ToastProvider, useToast } from "../Toast";
 import { CalendarPage } from "./CalendarPage";
 import { accounts, event, usePretend, type Asked } from "./panel/pretendCal";
 import { useEdits } from "./panel/useEdits";
@@ -19,7 +20,7 @@ import { carry, edit, forget, keepNote, putAside, renew, sending, useUnsaved } f
 import { formOf } from "../../lib/cal/fields";
 
 // (the page whole, with calendars that aren't there: what somebody does in a panel, and what's asked of the calendar for it)
-let events: ExternalEvent[], opts: { accounts?: CalAccount[]; writes?: boolean; asked: Asked[]; refuse: { now?: string } }, warn: Partial<CalendarData>;
+let events: ExternalEvent[], opts: { accounts?: CalAccount[]; writes?: boolean; asked: Asked[]; refuse: { now?: string; reason?: string } }, warn: Partial<CalendarData>;
 vi.mock("../../lib/cal/useCalendar", () => ({ useCalendar: () => { const d = usePretend(events, opts); return { ...d, ...warn }; } }));
 
 const AT = new Date("2027-01-04T09:53:00Z"), zone = localZone(), today = dayAt(AT.getTime(), zone), me = "robin";
@@ -156,6 +157,75 @@ describe("what's asked before it's sent", () => {
   });
 });
 
+describe("days of a series that were changed by themselves", () => {
+  const words = "2 days of this series were changed by themselves. If you go on, they go back to the series' own time and words.", refused = () => { opts.refuse = { now: words, reason: "changed_days" }; };
+  const later = async () => { events = [event({ ...today10, series: "s1", repeat: "FREQ=WEEKLY;BYDAY=MO" })]; const at = show(); await open(); type("Title", "Standup"); await save(); fireEvent.click(dialog().getByLabelText("This one and those after it")); refused(); await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Save" })); }); return at; };
+  it("it's asked once, in the server's words, and Go on sends the same again with that said", async () => {
+    await later(); expect(await screen.findByText(words)).toBeTruthy(); expect(screen.queryByText("Saved")).toBeNull(); await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Go on" })); });
+    await waitFor(() => expect(asked("change").map((a) => [a.patch, a.how])).toEqual([[{ title: "Standup" }, { which: "following", tell: false }], [{ title: "Standup" }, { which: "following", tell: false, anyway: true }]])); expect(screen.queryByRole("dialog")).toBeNull(); expect(await screen.findByText("Saved “Budget review”. That can't be taken back from here.")).toBeTruthy();
+  });
+  it("Cancel leaves it all as it was, with what was typed", async () => {
+    await later(); await screen.findByText(words); await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Cancel" })); }); expect(asked("change")).toHaveLength(1); expect(screen.queryByText("Saved")).toBeNull(); expect(field("Title").value).toBe("Standup");
+  });
+  it("somebody who has left the page by then is told that it wasn't done", async () => {
+    let say!: (e: unknown) => void; const no = { p: new Promise<never>((_, b) => { say = b; }), no: (e: unknown) => say(e) }, edits = () => { const { ask, asking } = useAskHow(), t = useToast(), e = useEdits({ data: { change: () => no.p } as unknown as CalendarData, ask, toast: t, zone, now: () => undefined }); return <><button type="button" onClick={() => { void e.change(event({ ...today10 }), { title: "x" }); }}>Go</button>{asking}</>; };
+    const E = edits, All = ({ on }: { on: boolean }) => <ToastProvider>{on && <E />}</ToastProvider>, at = render(<All on />); await act(async () => { fireEvent.click(screen.getByText("Go")); }); at.rerender(<All on={false} />);
+    await act(async () => { no.no(new CalendarError(words, 409, "changed_days")); }); expect(await screen.findByText(/“Budget review” is as it was: .* Kanbo has to ask you first/)).toBeTruthy();
+  });
+  it("to another calendar too; and several at once are asked about together", async () => {
+    show(); await open(); refused(); await pick(/^Calendar/, "Work"); expect(await screen.findByText(words)).toBeTruthy(); await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Go on" })); }); await waitFor(() => expect(asked("moveTo").map((a) => a.how?.anyway)).toEqual([undefined, true])); cleanup();
+    const sent: [string, boolean][] = [], data = { change: async (e: ExternalEvent, _p: object, h: { anyway?: true }) => { sent.push([e.id, !!h.anyway]); if (!h.anyway) throw new CalendarError(`${e.id}: ${words}`, 409, "changed_days"); return e; } } as unknown as CalendarData;
+    const Two = () => { const { ask, asking } = useAskHow(), t = useToast(), e = useEdits({ data, ask, toast: t, zone, now: () => undefined }); return <><button type="button" onClick={() => { void e.changeAll(["a", "b"].map((id) => ({ e: event({ ...today10, id, title: id }), patch: { title: "x" } })), "Moved 2 things", () => []); }}>Go</button>{asking}</>; };
+    render(<ToastProvider><Two /></ToastProvider>); await act(async () => { fireEvent.click(screen.getByText("Go")); });
+    for (const id of ["a", "b"]) expect(dialog().getByText(new RegExp(`${id}: 2 days of this series`))).toBeTruthy(); await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Go on" })); });
+    await waitFor(() => expect(sent).toEqual([["a", false], ["b", false], ["a", true], ["b", true]])); expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a series that stops repeating", () => {
+  const stop = async (which: string) => { events = [event({ ...today10, series: "s1", repeat: "FREQ=WEEKLY;BYDAY=MO" })]; show(); await open(); await pick(/^Repeat/, "Doesn't repeat"); await save(); fireEvent.click(dialog().getByLabelText(which)); };
+  it("for all of it says what goes, and offers no Undo that couldn't be kept", async () => {
+    await stop("All of them"); expect(dialog().getByText(/The earlier ones go too: only this one is left\. You can't undo that\./)).toBeTruthy(); await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Save" })); });
+    await waitFor(() => expect(asked("change")[0]).toMatchObject({ patch: { repeat: null }, how: { which: "all" } })); expect(await screen.findByText(/^Saved/)).toBeTruthy(); expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    act(() => { (document.activeElement as HTMLElement)?.blur(); }); await act(async () => { key("z", { metaKey: true }); }); expect(asked("change")).toHaveLength(1);
+  });
+  it("…and nothing of the sort for the ones after it, or for another way to repeat", async () => {
+    await stop("This one and those after it"); expect(dialog().queryByText(/earlier ones go too/)).toBeNull(); cleanup();
+    show(); await open(); await pick(/^Repeat/, "Every day"); await save(); fireEvent.click(dialog().getByLabelText("All of them")); expect(dialog().queryByText(/earlier ones go too/)).toBeNull(); await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Save" })); }); expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+});
+
+describe("a word with a deletion", () => {
+  const theirs: EventPerson[] = [{ ...organised[1], organizer: true }, { email: "robin@people.example", name: "Robin Hale", self: true, rsvp: "yes" }], ms = { provider: "microsoft" as const, connectionId: "m1" };
+  const remove = async (o: Partial<ExternalEvent>) => { cleanup(); opts.asked = []; events = [event({ ...today10, ...o })]; show(); await open(); await act(async () => { fireEvent.click(right().getByRole("button", { name: "Delete" })); }); return dialog(); }, note = "A note for them";
+  it("is asked for only where it gets to them: in Outlook, with a cancellation of your own or with your no", async () => {
+    let d = await remove({ ...ms, attendees: organised }); fireEvent.change(d.getByLabelText(note), { target: { value: " Ill today " } }); await act(async () => { fireEvent.click(d.getByRole("button", { name: "Delete" })); }); expect(asked("remove")[0].how).toEqual({ which: "this", tell: true, note: "Ill today" });
+    d = await remove({ ...ms, mine: "yes", attendees: theirs }); expect(d.getByLabelText(note)).toBeTruthy(); expect(d.getByText(/whoever asked you sees that you've said no/)).toBeTruthy();
+    for (const attendees of [organised, theirs]) expect((await remove({ attendees, ...(attendees === theirs ? { mine: "yes" as const } : {}) })).queryByLabelText(note)).toBeNull();   // (Google has nowhere for it)
+    d = await remove({ ...ms, attendees: theirs.map((p) => ({ ...p, self: undefined })) }); expect(d.queryByLabelText(note)).toBeNull(); expect(d.queryByText(/you've said no/)).toBeNull();   // (in somebody else's calendar)
+  });
+  it("not for the ones from here on: a series that's cut short says nothing to anybody, and what was typed isn't sent", async () => {
+    const d = await remove({ ...ms, series: "s1", repeat: "FREQ=WEEKLY;BYDAY=MO", attendees: organised }); fireEvent.change(d.getByLabelText(note), { target: { value: "Ill" } }); fireEvent.click(d.getByLabelText("This one and those after it")); expect(d.queryByLabelText(note)).toBeNull();
+    await act(async () => { fireEvent.click(d.getByRole("button", { name: "Delete" })); }); expect(asked("remove")[0].how).toEqual({ which: "following", tell: true });
+  });
+});
+
+it("in somebody else's calendar it's shown with their answer, and there's none of yours to give", async () => {
+  events = [event({ ...today10, calendarId: "studio", canEdit: false, link: "https://calendar.example/e/1", attendees: [{ ...organised[1], organizer: true }, { email: "ben@people.example", name: "Ben Osei", rsvp: "maybe" }] })]; show(); await open();
+  expect(right().queryByText("Going?")).toBeNull(); expect(right().queryByRole("button", { name: "Maybe" })).toBeNull(); expect(right().getByText(/1 maybe/)).toBeTruthy();
+});
+
+describe("one that's in several calendars", () => {
+  const left = () => within(document.querySelector<HTMLElement>(".kcal-side")!), hide = (name: string) => fireEvent.click(left().getByRole("button", { name: new RegExp(`^${name}, (shown|hidden)`) })), there = () => document.querySelectorAll('.kcal-body [data-block="g1:e1"]');
+  it("is drawn once, in the first that isn't hidden, and goes when they all are", async () => {
+    events = [event({ ...today10, color: "#4285f4", calendarName: "Robin Hale", also: ["g1|studio"] })]; show(); expect(there()).toHaveLength(1); expect(there()[0].outerHTML).toMatch(/Robin Hale/);
+    hide("Robin Hale"); expect(there()).toHaveLength(1); expect(there()[0].outerHTML).toMatch(/Northwind Studio/); expect(there()[0].outerHTML).not.toMatch(/Robin Hale/); expect(right().getByText("Budget review")).toBeTruthy();
+    // (it's still changed in its own, and isn't offered a calendar it's in already)
+    await open(); type("Title", "Again"); await save(); expect(asked("change")[0].of).toMatchObject({ calendarId: "primary" }); fireEvent.click(right().getByRole("button", { name: /^Calendar: Robin Hale/ })); const list = within([...document.querySelectorAll<HTMLElement>("[data-kpop]")].slice(-1)[0]); expect(list.queryByText("Northwind Studio")).toBeNull(); expect(list.getByText("Work")).toBeTruthy(); act(() => { key("Escape"); });
+    hide("Northwind Studio"); expect(there()).toHaveLength(0);
+  });
+});
+
 describe("several at once", () => {
   const Ask = ({ run }: { run(ask: ReturnType<typeof useAskHow>["ask"]): void }) => { const { ask, asking } = useAskHow(); return <><button type="button" onClick={() => run(ask)}>Go</button>{asking}</>; };
   it("are asked about once, and each gets the part of the answer that's its own", async () => {
@@ -163,6 +233,11 @@ describe("several at once", () => {
     render(<Ask run={(ask) => { for (const e of [one, two, three]) void ask(e, "remove").then((h) => got.push([e.id, h])); }} />); fireEvent.click(screen.getByText("Go"));
     await screen.findByText("Delete 2 events"); fireEvent.click(screen.getByLabelText("All of them")); await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete" })); });
     expect(got).toEqual([["c", { which: "this", tell: false }], ["a", { which: "all", tell: true }], ["b", { which: "this", tell: true }]]);
+  });
+  it("a question from the server waits for the one that's open, and is asked then", async () => {
+    const said: unknown[] = []; let n = 0; render(<Ask run={(ask) => { const id = `e${++n}`; void ask(event({ ...today10, id, title: id }), "change", undefined, `${id} has changed days.`).then((a) => said.push([id, a])); }} />);
+    for (let i = 0; i < 2; i++) await act(async () => { fireEvent.click(screen.getByText("Go")); }); expect(screen.getByText("e1 has changed days.")).toBeTruthy(); expect(screen.queryByText("e2 has changed days.")).toBeNull(); expect(said).toEqual([]);
+    await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Cancel" })); }); expect(screen.getByText("e2 has changed days.")).toBeTruthy(); await act(async () => { fireEvent.click(dialog().getByRole("button", { name: "Go on" })); }); expect(said).toEqual([["e1", null], ["e2", expect.anything()]]); expect(screen.queryByRole("dialog")).toBeNull();
   });
   it("are all left alone when somebody thinks better of it", async () => {
     const got: unknown[] = []; render(<Ask run={(ask) => { for (const id of ["a", "b"]) void ask(event({ id, series: "s" }), "move").then((h) => got.push(h)); }} />); fireEvent.click(screen.getByText("Go"));
@@ -271,6 +346,13 @@ describe("something new", () => {
   it("stays as it was when it's refused", async () => {
     opts.refuse.now = "Google said no."; show(); start("Try this"); await act(async () => { fireEvent.keyDown(field("Title"), { key: "Enter" }); });
     expect(await screen.findByText("Google said no.")).toBeTruthy(); expect(field("Title").value).toBe("Try this");
+  });
+  it("sent again in other words it has the same id, also from Go on; the next one has its own", async () => {
+    const add = async () => { await act(async () => { fireEvent.keyDown(field("Title"), { key: "Enter" }); }); }, keys = () => asked("create").map((a) => a.key);
+    opts.refuse.now = "No answer."; show(); start("Lunch"); await add(); type("Title", "Lunch with Kit"); opts.refuse.now = "No answer."; await add(); await waitFor(() => expect(keys()).toHaveLength(2)); expect(keys()[0]).toMatch(/^[0-9a-f]{32}$/); expect(keys()[1]).toBe(keys()[0]);
+    fireEvent.keyDown(field("Title"), { key: "Escape" }); await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Go on" })); }); opts.refuse.now = "No answer."; await add(); expect(keys()[2]).toBe(keys()[0]);
+    fireEvent.keyDown(field("Title"), { key: "Escape" }); start("Dentist"); await add(); await waitFor(() => expect(keys()).toHaveLength(4)); expect(keys()[3]).not.toBe(keys()[0]);
+    act(() => { (document.activeElement as HTMLElement)?.blur(); }); start("Paint"); await add(); await waitFor(() => expect(keys()).toHaveLength(5)); expect(new Set(keys()).size).toBe(3);
   });
 });
 
@@ -390,6 +472,28 @@ describe("what's typed isn't lost", () => {
   it("closed while it was being added, and then refused: it's kept after all", async () => {
     const one = later<ExternalEvent>(); warn = { create: () => one.answer }; show(); await fresh(); type("Title", "Launch call"); await act(async () => { fireEvent.click(right().getByRole("button", { name: /^Add event/ })); });
     fireEvent.keyDown(field("Title"), { key: "Escape" }); await act(async () => { one.no(new Error("Google is busy.")); }); expect(screen.getByText(/“Launch call” isn't added/)).toBeTruthy(); await fresh(); onWithIt(); expect(field("Title").value).toBe("Launch call");
+  });
+  describe("no answer came when it was added", () => {
+    const LOST = "No answer from Google, so Kanbo can't tell whether it was added.", made = vi.fn(), add = async (title: string) => { await fresh(); type("Title", title); await act(async () => { fireEvent.click(right().getByRole("button", { name: /^Add event/ })); }); await screen.findByText(LOST); };
+    const esc = async () => { await act(async () => { fireEvent.keyDown(field("Title"), { key: "Escape" }); }); };
+    beforeEach(() => { made.mockReset(); warn = { create: async () => { throw new CalendarError(LOST, 502, "unavailable"); }, made }; });
+    it("it's looked for before anybody is told that it isn't there; found, the kept words go and it says so", async () => {
+      const one = later<ExternalEvent | null>(); made.mockReturnValue(one.answer); show(); await add("Lunch with Kit"); await esc(); expect(made).toHaveBeenCalledTimes(1); expect(screen.queryByText(/isn't added/)).toBeNull();
+      await act(async () => { one.say(event({ id: "g1:e2", title: "Lunch with Kit" })); }); expect(screen.getByText("“Lunch with Kit” was added after all.")).toBeTruthy(); await fresh(); expect(right().queryByRole("button", { name: "Go on with it" })).toBeNull();
+    });
+    it("not there, or nobody can tell: it's kept, and it says which", async () => {
+      made.mockResolvedValue(null); show(); await add("Lunch"); await esc(); expect(screen.getByText("“Lunch” isn't added yet. Kanbo keeps it.")).toBeTruthy(); await fresh(); onWithIt(); expect(field("Title").value).toBe("Lunch");
+      made.mockRejectedValue(new Error("offline")); await esc(); expect(screen.getByText("Kanbo couldn't find out whether “Lunch” was added. It keeps what you wrote.")).toBeTruthy(); await fresh(); expect(right().getByText("Kanbo kept “Lunch”.")).toBeTruthy(); onWithIt(); expect(field("Title").value).toBe("Lunch");
+    });
+    it("found, but other words have been typed since: those are kept, and go on under the same id", async () => {
+      made.mockResolvedValue(event({ id: "g1:e2", title: "Lunch" })); show(); await add("Lunch"); type("Title", "Late lunch"); await esc(); expect(screen.getByText("“Late lunch” was added as you first had it. Kanbo keeps what you changed since.")).toBeTruthy();
+      const again = vi.fn(async () => event({ id: "g1:e2", title: "Late lunch" })); warn = { ...warn, create: again }; fireEvent.click(screen.getByRole("button", { name: "Go on" })); expect(field("Title").value).toBe("Late lunch"); await act(async () => { fireEvent.click(right().getByRole("button", { name: /^Add event/ })); });
+      expect((again.mock.calls as unknown[][])[0][3]).toBe(made.mock.calls[0][0]);
+    });
+    it("taken up again before the answer: it's theirs to finish, and nothing takes it away", async () => {
+      const one = later<ExternalEvent | null>(); made.mockReturnValue(one.answer); show(); await add("Lunch"); await esc(); await fresh(); onWithIt(); await act(async () => { one.say(event({ id: "g1:e2", title: "Lunch" })); });
+      expect(field("Title").value).toBe("Lunch"); expect(screen.queryByText(/added after all|as you first had it/)).toBeNull();
+    });
   });
   it("a note with an answer is there when they come back to it, and after Esc", async () => {
     events = [event({ ...today10, canEdit: false, mine: "asked", attendees: adas }), event({ id: "g1:e2", title: "Design review", start: `${today}T12:00:00Z`, end: `${today}T13:00:00Z` })];

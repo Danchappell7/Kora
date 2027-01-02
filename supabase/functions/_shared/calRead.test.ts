@@ -10,7 +10,7 @@ const invited = (over: Raw = {}) => g({ organizer: { email: "kit@gantry.example"
 describe("Google", () => {
   it("your own event: changed freely, nobody asked you", () => {
     expect(googleDetails(g({ location: "Room 2", description: "<b>Notes</b>", colorId: "11", transparency: "transparent", visibility: "private", reminders: { useDefault: false, overrides: [{ method: "email", minutes: 60 }, { method: "popup", minutes: 10 }] } }), mine)).toEqual({
-      attendees: [{ email: "ada@people.example", name: "", organizer: true }], ref: "abc", etag: '"1"', location: "Room 2", description: "<b>Notes</b>", link: "https://www.google.com/calendar/event?eid=1",
+      attendees: [{ email: "ada@people.example", name: "", organizer: true, self: true }], ref: "abc", etag: '"1"', location: "Room 2", description: "<b>Notes</b>", link: "https://www.google.com/calendar/event?eid=1",
       free: true, privacy: "private", tz: "Europe/London", ownColor: true, color: "#d50000", canEdit: true, canInvite: true, reminders: [10, 60] });
   });
   it("an invitation: your answer and theirs, and it's whoever made it that changes it", () => {
@@ -50,7 +50,7 @@ const m = (over: Raw = {}): Raw => ({ "@odata.etag": 'W/"1"', id: "AAA", isOrgan
 describe("Outlook", () => {
   it("your own event", () => {
     expect(microsoftDetails(m({ location: { displayName: "Room 2" }, showAs: "oof", sensitivity: "private", body: { contentType: "html", content: "<html><head></head><body><p>Bring the plan</p></body></html>" } }), mine)).toEqual({
-      attendees: [{ email: "ada@people.example", name: "Ada", organizer: true }], ref: "AAA", etag: 'W/"1"', location: "Room 2", description: "<p>Bring the plan</p>", link: "https://outlook.office365.com/owa/?itemid=1",
+      attendees: [{ email: "ada@people.example", name: "Ada", organizer: true, self: true }], ref: "AAA", etag: 'W/"1"', location: "Room 2", description: "<p>Bring the plan</p>", link: "https://outlook.office365.com/owa/?itemid=1",
       privacy: "private", kind: "away", tz: "Europe/London", canEdit: true, canInvite: true, reminders: [15] });
     expect(microsoftDetails(m({ isReminderOn: false, showAs: "free" }), mine)).toMatchObject({ reminders: [], free: true });
     expect(microsoftDetails(m({ body: { contentType: "html", content: "<html><body><div><br></div>&nbsp;</body></html>" } }), mine).description).toBeUndefined();
@@ -68,4 +68,11 @@ describe("Outlook", () => {
     expect(microsoftDetails(m({ isOnlineMeeting: true, body: { contentType: "html", content } }), mine)).toMatchObject({ description: "<p>Agenda</p>", join: { url: "https://teams.microsoft.com/l/meetup-join/9", name: "Microsoft Teams" } });
     expect(splitNotes("no line")).toEqual({ notes: "no line", rest: "" });
   });
+});
+
+it("a day that was moved by itself says so: its time isn't the series' own", () => {
+  const at = (originalStartTime: Raw, over: Raw = {}) => googleDetails(g({ recurringEventId: "S", originalStartTime, ...over }), mine).moved;
+  expect([at({ dateTime: "2027-01-04T10:00:00+01:00" }), at({ dateTime: "2027-01-04T08:00:00Z" }), at({ date: "2027-01-04" }), at({ date: "2027-01-04" }, { start: { date: "2027-01-04" } }), at({ date: "2027-01-03" }, { start: { date: "2027-01-04" } })]).toEqual([undefined, true, true, undefined, true]);
+  const o = (originalStart: string, over: Raw = {}) => microsoftDetails(m({ seriesMasterId: "S", type: "exception", originalStart, ...over }), mine).moved, whole = { isAllDay: true, start: { dateTime: "2027-01-04T00:00:00.0000000" }, end: { dateTime: "2027-01-05T00:00:00.0000000" } };
+  expect([o("2027-01-04T09:00:00Z"), o("2027-01-04T08:00:00Z"), o("2027-01-04T05:00:00Z", whole), o("2027-01-02T05:00:00Z", whole), o("2027-01-04T08:00:00Z", { type: "occurrence" })]).toEqual([undefined, true, undefined, true, undefined]);
 });

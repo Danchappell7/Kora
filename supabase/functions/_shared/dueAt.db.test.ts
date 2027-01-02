@@ -189,6 +189,14 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
     const id = await task("Ring the studio", { team: true, project });
     await queue(); const { out } = await drain();
     expect(out[0].msg.push!.url).toBe(`/crm/tasks/${id}?ws=${ws}`);
+    // the team's CRM is closed (0069): the task is still theirs, and opens in Kanbo. Opened again, it opens there again
+    if (!(await sql("select to_regclass('public.paid_crm') is not null as ok"))[0].ok) return;
+    const again = async () => { await sql("delete from public.notify_queue"); await queue(); return (await drain()).out.map((x) => x.msg.push!.url); };
+    await sql("update public.paid_crm set paid = true, since = now()");
+    try {
+      await sql("insert into public.paid_crm_teams (workspace_id, state, closed_at) values ($1, 'off', now())", ws); expect(await again()).toEqual([`/?task=${id}`]);
+      await sql("update public.paid_crm_teams set state = 'on', closed_at = null"); expect(await again()).toEqual([`/crm/tasks/${id}?ws=${ws}`]);
+    } finally { await sql("update public.paid_crm set paid = false, since = null"); await sql("delete from public.paid_crm_teams"); }
   });
   it("before 0065 it does nothing", async () => {
     await task("Call Ana"); await pg.exec("alter table public.device_zones rename to device_zones_away");

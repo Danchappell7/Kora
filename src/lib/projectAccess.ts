@@ -38,14 +38,23 @@ export function accessOn(ws: Pick<Workspace, "projectAccess"> | undefined | null
    A workspace's CRM keeps its tasks in a project of its own, and that workspace's guests never see into it, whatever the
    switch says (crm_guest_hidden_projects). lib/crmInKanbo notes them once there's a CRM; till then nothing here is different. */
 let crmGuests: ReadonlyMap<string, ReadonlySet<string>> = new Map();
+/** …and those of a team whose CRM is closed (0069). Its tasks are still there, and still kept from guests, but the CRM doesn't
+ *  say any more which project it is: it's known by the line the CRM gave it when it made it (0062, crm_task_project). */
+let shutGuests: ReadonlyMap<string, ReadonlySet<string>> = new Map();
+const MADE_BY_CRM = "Tasks from the CRM. Each one is linked to";
+export function noteShutCrms(projects: Project[], members: WorkspaceMember[], shut: (workspaceId: string) => boolean): void {
+  shutGuests = new Map(projects.filter((p) => !!p.workspaceId && !!p.description?.startsWith(MADE_BY_CRM) && shut(p.workspaceId))
+    .map((p) => [p.id, new Set(members.filter((m) => m.workspaceId === p.workspaceId && m.role === "guest" && m.userId).map((m) => m.userId!))]));
+}
+const isCrms = (projectId: string): boolean => crmGuests.has(projectId) || shutGuests.has(projectId);
 /** Each of those projects, with its workspace's guests. */
 export function noteCrmProjects(guests: ReadonlyMap<string, ReadonlySet<string>>): void { crmGuests = guests; }
 /** A guest, and work that's in the CRM's project: they'd never see it, so nobody is offered them for it. */
 export const keptOut = (userId: string | null | undefined, projectId: string | null | undefined): boolean =>
-  !!userId && !!projectId && !!crmGuests.get(projectId)?.has(userId);
+  !!userId && !!projectId && (!!crmGuests.get(projectId)?.has(userId) || !!shutGuests.get(projectId)?.has(userId));
 /** Who to offer for work in these projects: everyone given, less a guest when any of them is the CRM's. */
 export const offered = <M extends { id: string }>(people: M[], ...projectIds: (string | null | undefined)[]): M[] =>
-  crmGuests.size ? people.filter((m) => !projectIds.some((p) => keptOut(m.id, p))) : people;
+  crmGuests.size || shutGuests.size ? people.filter((m) => !projectIds.some((p) => keptOut(m.id, p))) : people;
 /** Read what someone typed. A person named there who'd never see the task (a guest, and the CRM's project) isn't who it's for:
  *  it's read again without them, so their name stays in the words. */
 export function readFor<M extends { id: string }, R>(read: (people: M[]) => R, people: M[], taskOf: (r: R) => { assigneeId?: string; projectId?: string } | undefined): R {
@@ -54,7 +63,7 @@ export function readFor<M extends { id: string }, R>(read: (people: M[]) => R, p
 }
 /** Is there anyone in this workspace who can't see this project: is the switch on, or is it the CRM's? */
 export const narrowed = (ws: Pick<Workspace, "projectAccess"> | undefined | null, projectId: string | null | undefined): boolean =>
-  accessOn(ws) || (!!projectId && crmGuests.has(projectId));
+  accessOn(ws) || (!!projectId && isCrms(projectId));
 
 /** A project's visibility; before 0058 (or a personal project) it's Whole workspace. */
 export const visibilityOf = (p: Pick<Project, "visibility"> | undefined | null): ProjectVisibility => p?.visibility ?? "workspace";

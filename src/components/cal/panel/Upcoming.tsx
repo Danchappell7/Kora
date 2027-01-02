@@ -14,14 +14,14 @@ import { Frame, fromLeft } from "./Frame";
 /** the keys worth knowing. The rest is behind the last one */
 const FEW = [["C", "Something new"], ["T", "Today"], ["← →", "Earlier, later"], ["?", "All the keys"]];
 export function Upcoming(p: DetailProps) {
-  const { data, tasks, hidden, zone, now, today, prefs } = p;
+  const { data, tasks, hidden, zone, now, today, prefs } = p, home = p.zones?.home ?? zone;
   const { next, rest, whole, events } = useMemo(() => {
     const cals = new Map<string, Cal>(data.accounts.flatMap((a) => a.calendars).map((c) => [c.key, c]));
-    const events = data.events.map((e) => eventBlock(e, zone, cals)).filter((b): b is EventBlock => !!b && !hidden.has(b.cal) && b.event.mine !== "no" && dayAt(b.start, zone) <= today && dayAt(Math.max(b.start, b.end - 1), zone) >= today);
-    const mine = !prefs.tasks ? [] : tasks.flatMap((t) => { if (t.archivedAt || t.status === "done" || (t.assigneeId !== p.me && !t.collaborators?.includes(p.me))) return []; const proj = getProject(t.projectId), b = taskBlock(t, zone, today, proj ? projectIdentity(proj).fill : "#6b7a90", false); return b && dayAt(b.start, zone) === today ? [b] : []; });
+    const events = data.events.map((e) => eventBlock(e, zone, cals, hidden)).filter((b): b is EventBlock => !!b && !hidden.has(b.cal) && b.event.mine !== "no" && dayAt(b.start, zone) <= today && dayAt(Math.max(b.start, b.end - 1), zone) >= today);
+    const mine = !prefs.tasks ? [] : tasks.flatMap((t) => { if (t.archivedAt || t.status === "done" || (t.assigneeId !== p.me && !t.collaborators?.includes(p.me))) return []; const proj = getProject(t.projectId), b = taskBlock(t, zone, dayAt(now, home), proj ? projectIdentity(proj).fill : "#6b7a90", false, undefined, home); return b && dayAt(b.start, zone) === today ? [b] : []; });
     const all = [...events, ...mine].sort((a, b) => a.start - b.start || a.end - b.end), timed = all.filter((b) => !b.allDay && b.end > now), meet = timed.find((b): b is EventBlock => b.kind === "event" && b.event.kind !== "focus" && b.event.kind !== "away");
     return { next: meet, rest: timed.filter((b) => b !== meet), whole: all.filter((b) => b.allDay), events: events.length > 0 };
-  }, [data.accounts, data.events, tasks, hidden, zone, now, today, prefs.tasks, p.me]);
+  }, [data.accounts, data.events, tasks, hidden, zone, home, now, today, prefs.tasks, p.me]);
   const call = next?.event.join && safeHref(next.event.join.url), may = next && mayJoin(next, now);
   // (events are fetched by the month, for the days shown and ten on either side: from further away today's aren't here, unless it's been looked at before)
   const at = monthOf(today), far = !events && (at < monthOf(addDays(p.days[0], -10)) || at > monthOf(addDays(p.days[p.days.length - 1], 10))), choose = (id: string) => { if (p.fit?.detail === "sheet") p.fit.onDetail(false); p.onChoose?.(id); };

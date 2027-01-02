@@ -1,0 +1,12 @@
+// Somebody who was sent a booking link: a day, a time, their name, and it's booked. (The demo's link: nothing goes anywhere.)
+export async function guest({ p, ok, say, shot, text, press, nap }) {
+  await p.waitForSelector(".kbook-day:not([disabled])"); await nap(600); await shot("book-1-open");
+  const day = await p.evaluate(() => { const e = [...document.querySelectorAll(".kbook-day:not([disabled])")][3], r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, e.getAttribute("aria-label")]; }); await p.mouse.click(day[0], day[1]); await nap(450);
+  ok(`${day[2]} is chosen`, await p.evaluate((l) => [...document.querySelectorAll(".kbook-day")].some((e) => e.getAttribute("aria-label") === l && e.getAttribute("aria-pressed") === "true"), day[2]));
+  say(`     time zone: ${await p.evaluate(() => { const e = document.querySelector(".kbook select"); return e && `${e.options.length} to choose from, ${e.selectedOptions[0]?.text}`; })}`);
+  const times = await p.evaluate(() => [...document.querySelectorAll(".kbook-time")].map((e) => e.textContent.trim())); say(`     times: ${times.join(" ")}`); ok("there are times", times.length > 0); await p.click(".kbook-time"); await nap(600); await shot("book-3-form");
+  const fields = await p.evaluate(() => [...document.querySelectorAll(".kbook form input, .kbook form textarea")].map((e) => { e.scrollIntoView({ block: "nearest" }); return `${e.type} ${e.labels?.[0]?.innerText ?? e.name}`; })); say(`     fields: ${fields.join(" | ")}`);
+  const into = async (i, words) => { const at = await p.evaluate((i) => { const e = [...document.querySelectorAll(".kbook form input, .kbook form textarea")][i]; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return [r.x + 30, r.y + 12]; }, i); await p.mouse.click(...at); await p.keyboard.type(words); await nap(120); };
+  await into(0, "Kit Marlow"); await into(1, "kit@people"); await press("Book it", ".kbook"); await nap(300); say(`     with half an address: ${(await p.evaluate(() => [...document.querySelectorAll(".kbook [role=alert], .kbook [aria-invalid=true]")].map((e) => e.innerText || e.value).join(" | "))).slice(0, 200)}`); await shot("book-4-half");
+  await into(1, ".example"); await press("Book it", ".kbook"); await nap(1500); await shot("book-5-booked"); ok("it's booked", await text("Kit Marlow") || await text("invitation"), (await p.evaluate(() => document.body.innerText)).slice(0, 300));
+}

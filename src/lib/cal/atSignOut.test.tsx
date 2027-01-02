@@ -35,4 +35,5 @@ it("is sent before the session ends", async () => {
 it("nobody waits for ever, nor at all when there's nothing to send", async () => {
   await finishCalendar(); h.s.session = {}; h.s.hangs = true; render(<Page />, { wrapper: AuthProvider }); const b = await screen.findByText("delete 1"); await act(async () => { b.click(); });
   const t = Date.now(); await finishCalendar(80); expect(Date.now() - t).toBeLessThan(2000);
+  const again = Date.now(); await finishCalendar(60_000); expect(Date.now() - again).toBeLessThan(2000);   // ("Sign out of all devices" comes by twice: what didn't answer isn't waited for again)
 });

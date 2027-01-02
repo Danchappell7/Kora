@@ -11,9 +11,12 @@ export const openKanboSettings = (section: KanboSettings): void => leaveForKanbo
 export function leaveForKanbo(to: string = kanboHref()): void {
   if (mayLeave()) switchArea(to);
 }
+const taskInKanbo = (id: string) => `/?task=${encodeURIComponent(id)}`;
+/** A link to one of the CRM's tasks, where the team's CRM is closed (0069): the task is still theirs, in Kanbo. */
+export const goOnToTask = (id: string): void => switchArea(taskInKanbo(id), true);
 /** A task in Kanbo, in a tab of its own. (The sample is only in this page, so there it opens here: a new tab wouldn't have it.) */
 export function openTaskInKanbo(id: string): void {
-  const to = `/?task=${encodeURIComponent(id)}`;
+  const to = taskInKanbo(id);
   if (isSupabaseConfigured) window.open(to, "_blank", "noopener");
   else leaveForKanbo(to);
 }
