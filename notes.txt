@@ -1,0 +1,270 @@
+firefox 162.0.1 on linux
+the window: [1280,940,1], less motion: false, a mouse: true
+
+== opened while another stylesheet is on its way
+     /calendar, without the cure: 0 ms without its styles, the hours stand at 426 px
+     /calendar, with the cure: 0 ms without its styles, the hours stand at 426 px
+ok   a page has its styles while another stylesheet is on its way
+     /today, without the cure: 0 ms without its styles
+     /today, with the cure: 0 ms without its styles
+ok   a page has its styles while another stylesheet is on its way
+     /docs, without the cure: 0 ms without its styles
+     /docs, with the cure: 0 ms without its styles
+ok   a page has its styles while another stylesheet is on its way
+     /crm/o/companies, without the cure: 0 ms without its styles
+     /crm/o/companies, with the cure: 0 ms without its styles
+ok   a page has its styles while another stylesheet is on its way
+     /terms, without the cure: 0 ms without its styles
+     /terms, with the cure: 0 ms without its styles
+ok   a page has its styles while another stylesheet is on its way
+
+== draw, name, carry, stretch, copy, delete
+     the hours stand at 426 px
+ok   drawn: the form is open
+ok   added, 16:00 to 17:00
+ok   the form is closed
+ok   carried a day and an hour
+ok   stretched to 18:30
+ok   taken back: 18:00 again
+ok   taken back: Tuesday 16:00 again
+ok   with Alt: a copy, the first stays
+ok   Backspace: the copy goes
+ok   …and comes back
+     (12 s)
+
+== an invitation, and one of a series
+     the hours stand at 426 px
+ok   answered yes
+ok   a series asks
+ok   only this one moved
+     (7 s)
+
+== a task from the list on the left
+     the hours stand at 426 px
+ok   the task is at 14:00 on Friday
+ok   ticked
+     (5 s)
+
+== the views, and keys
+     the hours stand at 426 px
+ok   M: a month
+ok   L: a list
+ok   3: three days
+ok   D: a day
+ok   W: a week
+ok   J: on
+ok   K: back
+ok   T: today
+ok   =: taller hours
+ok   -: as before
+ok   [: the left panel goes
+ok   [: and comes
+ok   ?: the keys
+ok   Escape closes them
+ok   a calendar hidden
+ok   and shown again
+ok   the command menu opens over it
+ok   and closes
+     (15 s)
+
+== times to share, and a booking link
+     the hours stand at 426 px
+ok   two times drawn
+ok   × takes one away
+ok   the link is made
+ok   the desk closes
+ok   nothing left on the days
+ok   the form for a booking link
+     (9 s)
+
+== written in one line, changed and saved
+     the hours stand at 426 px
+ok   C: something new
+ok   added as it was said
+ok   saved with the keys
+     (6 s)
+
+== every menu of an event
+     the hours stand at 426 px
+     8 things that open something
+ok   “Day: Fri 8 Jan”: 49 choices, inside the window
+     pointerdown on span “Fri 8 Jan”  >  mousedown on span “Fri 8 Jan”  >  out textarea “Title”  >  in button “Day: Fri 8 Jan”  >  click on span “Fri 8 Jan”  >  out button “Day: Fri 8 Jan”  >  in input “Type a day”  >  focus() on input “Type a day”: has it
+     focus in it: input “Type a day”; “Tomorrow” pressed: now “Day: Tomorrow”, 0 still open, focus: button “Day: Tomorrow”
+ok   “Time zone: UTC, GMT”: 419 choices, inside the window
+     pointerdown on span “UTC, GMT”  >  mousedown on span “UTC, GMT”  >  out button “Day: Tomorrow”  >  in button “Time zone: UTC, GMT”  >  click on span “UTC, GMT”  >  out button “Time zone: UTC, GMT”  >  in input “Find a time zone”  >  focus() on input “Find a time zone”: has it
+     focus in it: input “Find a time zone”; “AccraGMT09:53” pressed: now “Time zone: Accra, GMT”, 0 still open, focus: button “Time zone: Accra, GMT”
+ok   “Repeat: Doesn't repeat”: 9 choices, inside the window
+     pointerdown on span “Doesn't repeat”  >  mousedown on span “Doesn't repeat”  >  out button “Time zone: Accra, GMT”  >  in button “Repeat: Doesn't repeat”  >  click on span “Doesn't repeat”  >  out button “Repeat: Doesn't repeat”  >  in button “Doesn't repeat”  >  focus() on button “Doesn't repeat”: has it
+     focus in it: button “Doesn't repeat”; “Every day” pressed: now “Repeat: Every day”, 0 still open, focus: button “Repeat: Every day”
+ok   “Calendar: Work”: 5 choices, inside the window
+     focus in it: button “Work”; “Interviews” pressed: now “Calendar: Interviews”, 0 still open, focus: button “Calendar: Interviews”
+ok   “Colour: Calendar's colour”: 12 choices, inside the window
+     focus in it: button “The calendar's”; “” pressed: now “Colour: Pink”, 0 still open, focus: button “Colour: Pink”
+ok   “Shown as: Busy”: 2 choices, inside the window
+     focus in it: button “Busy”; “Free” pressed: now “Shown as: Free”, 0 still open, focus: button “Shown as: Free”
+ok   “Who can see it: Seen as the calendar is”: 3 choices, inside the window
+     focus in it: button “As the calendar is”; “Public” pressed: now “Who can see it: Public”, 0 still open, focus: button “Who can see it: Public”
+ok   “Reminders: Reminders as the calendar has them”: 12 choices, inside the window
+     focus in it: button “As the calendar has them”; “None” pressed: now “Reminders: No reminders”, 0 still open, focus: button “Reminders: No reminders”
+     (12 s)
+
+== times and people typed
+     the hours stand at 426 px
+     fields: textarea:Title | text:Starts | text:Ends | checkbox: | text:Ask somebody | text:Place | textarea:Notes
+     people found: MLMaya Lin
+ok   somebody is asked
+     then: no question
+     on the days: ["Typed, event, 09:15 to 10:15, Friday 8 January, Work"]
+ok   it's on the days
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/soonClock-CFJl9Kkb.js 
+     (10 s)
+
+== the right mouse button, and “more”
+     the hours stand at 426 px
+ok   a menu of its own
+     Yes | Maybe | No | Make a copy
+ok   a full day opens
+     (5 s)
+
+== how it lies
+     the hours stand at 426 px
+     scroll bar 0 px; the page is 0 px too wide, 0 px too high; 7 names, 7 days
+ok   nothing makes the page itself scroll
+ok   each day's name stands above its day
+ok   the names stay while the hours go
+ok   the wheel scrolls the hours
+     (4 s)
+
+== a guest books a time
+ok   Thursday 7 January is chosen
+     time zone: 445 to choose from, UTC (9:53 AM)
+     times: 9:30 AM 10 AM 10:30 AM 11 AM 1:30 PM 2 PM 2:30 PM
+ok   there are times
+     fields: text Your name | email Your email | textarea What would you like to talk about? (if you like) | textarea Anything else (if you like) | text Website
+     with half an address: kit@people
+ok   it's booked
+     (7 s)
+
+== page front
+     (2 s)
+
+== page today
+     (2 s)
+
+== page week
+     (2 s)
+
+== page overview
+     (2 s)
+
+== page inbox
+     (2 s)
+
+== page mail
+     (2 s)
+
+== page tasks
+     (2 s)
+
+== page newtask
+     (3 s)
+
+== page settings
+     (3 s)
+
+== page search
+     (2 s)
+
+== page projects
+     (2 s)
+
+== page portfolios
+     (2 s)
+
+== page goals
+     (2 s)
+
+== page project
+     (2 s)
+
+== page projectboard
+     (2 s)
+
+== page timeline
+     (2 s)
+
+== page projectmonth
+     (2 s)
+
+== page docs
+     (2 s)
+
+== page matrix
+     (2 s)
+
+== page team
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/templatePlan-CH0yoSyR.js 
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/boardDemo-BXEVAVsb.js 
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/Folded-Bz2iwUup.js 
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/core-D_rRlsDk.js 
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/richtext-C56ST5zk.js 
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/PresenceAvatars-ltbAz3mL.js 
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/TakePhoto-TtUcd6cs.js 
+BAD  nothing goes wrong in the page   ERROR http://127.0.0.1:4173/assets/EmojiPicker-ExMH2CJA.js 
+     (2 s)
+
+== page people
+     (2 s)
+
+== page workload
+     (2 s)
+
+== page insights
+     (2 s)
+
+== page trends
+     (2 s)
+
+== page crm
+     (2 s)
+
+== page companies
+     (2 s)
+
+== page company
+     (2 s)
+
+== page deals
+     (2 s)
+
+== page emails
+     (2 s)
+
+== page calls
+     (2 s)
+
+== page reports
+     (2 s)
+
+== page sequences
+     (2 s)
+
+== page workflows
+     (2 s)
+
+== page campaigns
+     (2 s)
+
+== page crmsettings
+     (2 s)
+
+== page terms
+     (2 s)
+
+== page privacy
+     (2 s)
+
+== page support
+     (2 s)
+
+bad: 9
