@@ -1,0 +1,10 @@
+its pages are the demo, as this test wants it: not one to upload
+App: uk.co.kanbo.app 1.0 (42), iOS 18.0 and later, for 1,2, made with Xcode 2720 and iphoneos27.2
+PlugIns/Share.appex: uk.co.kanbo.app.share 1.0 (42), iOS 18.0 and later, for 1,2, made with Xcode 2720 and iphoneos27.2
+PlugIns/Widgets.appex: uk.co.kanbo.app.widgets 1.0 (42), iOS 18.0 and later, for 1,2, made with Xcode 2720 and iphoneos27.2
+programs and libraries: App (arm64, IOS), PlugIns/Share.appex/Share (arm64, IOS), PlugIns/Widgets.appex/Widgets (arm64, IOS)
+privacy files that others bring: Capacitor_Capacitor.bundle/PrivacyInfo.xcprivacy
+size: 11.6 MB as it lies on the phone, 9.5 MB of it Kanbo's pages
+
+nothing a store would stop at
+packed: 4536637 bytes

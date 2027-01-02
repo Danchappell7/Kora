@@ -1,0 +1,18 @@
+
+added 102 packages in 4s
+packed: 8 pieces of the typeface
+✔ Copying web assets from www to ios/App/App/public in 105.90ms
+✔ Creating capacitor.config.json in ios/App/App in 638.13μs
+✔ copy ios in 130.10ms
+✔ Updating iOS plugins in 781.58μs
+[info] All Capacitor plugins have a Package.swift file and will be included in Package.swift
+[info] Writing Package.swift
+[info] Found 6 Capacitor plugins for ios:
+       @capacitor/app@9.0.3
+       @capacitor/filesystem@9.0.0
+       @capacitor/haptics@9.0.0
+       @capacitor/keyboard@9.0.0
+       @capacitor/share@9.0.3
+       @capacitor/splash-screen@9.0.3
+✔ update ios in 46.31ms
+[info] Sync finished in 0.207s
