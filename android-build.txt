@@ -1,0 +1,60 @@
+> Task :capacitor-haptics:bundleReleaseAar UP-TO-DATE
+> Task :capacitor-haptics:mergeReleaseResources UP-TO-DATE
+> Task :capacitor-haptics:verifyReleaseResources UP-TO-DATE
+> Task :capacitor-haptics:assembleRelease UP-TO-DATE
+> Task :capacitor-keyboard:checkReleaseAarMetadata UP-TO-DATE
+> Task :capacitor-keyboard:stripReleaseDebugSymbols NO-SOURCE
+> Task :capacitor-keyboard:copyReleaseJniLibsProjectAndLocalJars UP-TO-DATE
+> Task :capacitor-keyboard:extractDeepLinksForAarRelease UP-TO-DATE
+> Task :capacitor-keyboard:extractReleaseAnnotations UP-TO-DATE
+> Task :capacitor-keyboard:mergeReleaseConsumerProguardFiles UP-TO-DATE
+> Task :capacitor-keyboard:prepareLintJarForPublish UP-TO-DATE
+> Task :capacitor-keyboard:mergeReleaseJavaResource UP-TO-DATE
+> Task :capacitor-keyboard:syncReleaseLibJars UP-TO-DATE
+> Task :capacitor-keyboard:bundleReleaseAar UP-TO-DATE
+> Task :capacitor-keyboard:mergeReleaseResources UP-TO-DATE
+> Task :capacitor-keyboard:verifyReleaseResources UP-TO-DATE
+> Task :capacitor-keyboard:assembleRelease UP-TO-DATE
+> Task :capacitor-share:checkReleaseAarMetadata UP-TO-DATE
+> Task :capacitor-share:stripReleaseDebugSymbols NO-SOURCE
+> Task :capacitor-share:copyReleaseJniLibsProjectAndLocalJars UP-TO-DATE
+> Task :capacitor-share:extractDeepLinksForAarRelease UP-TO-DATE
+> Task :capacitor-share:extractReleaseAnnotations UP-TO-DATE
+> Task :capacitor-share:mergeReleaseConsumerProguardFiles UP-TO-DATE
+> Task :capacitor-share:prepareLintJarForPublish UP-TO-DATE
+> Task :capacitor-share:mergeReleaseJavaResource UP-TO-DATE
+> Task :capacitor-share:syncReleaseLibJars UP-TO-DATE
+> Task :capacitor-share:bundleReleaseAar UP-TO-DATE
+> Task :capacitor-share:mergeReleaseResources UP-TO-DATE
+> Task :capacitor-share:verifyReleaseResources UP-TO-DATE
+> Task :capacitor-share:assembleRelease UP-TO-DATE
+> Task :capacitor-splash-screen:checkReleaseAarMetadata UP-TO-DATE
+> Task :capacitor-splash-screen:stripReleaseDebugSymbols NO-SOURCE
+> Task :capacitor-splash-screen:copyReleaseJniLibsProjectAndLocalJars UP-TO-DATE
+> Task :capacitor-splash-screen:extractDeepLinksForAarRelease UP-TO-DATE
+> Task :capacitor-splash-screen:extractReleaseAnnotations UP-TO-DATE
+> Task :capacitor-splash-screen:mergeReleaseConsumerProguardFiles UP-TO-DATE
+> Task :capacitor-splash-screen:prepareLintJarForPublish UP-TO-DATE
+> Task :capacitor-splash-screen:mergeReleaseJavaResource UP-TO-DATE
+> Task :capacitor-splash-screen:syncReleaseLibJars UP-TO-DATE
+> Task :capacitor-splash-screen:bundleReleaseAar UP-TO-DATE
+> Task :capacitor-splash-screen:mergeReleaseResources UP-TO-DATE
+> Task :capacitor-splash-screen:verifyReleaseResources UP-TO-DATE
+> Task :capacitor-splash-screen:assembleRelease UP-TO-DATE
+> Task :app:minifyReleaseWithR8
+> Task :app:compileReleaseArtProfile
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleRelease
+
+[Incubating] Problems report is available at: file:///home/runner/work/Kora/Kora/app/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 34s
+259 actionable tasks: 12 executed, 247 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.8.2/userguide/configuration_cache_enabling.html

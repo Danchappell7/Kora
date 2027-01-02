@@ -1,0 +1,18 @@
+its pages are the demo, as this test wants it: not one to upload
+package: name='uk.co.kanbo.app' versionCode='42' versionName='1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+minSdkVersion:'26'
+targetSdkVersion:'37'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='com.google.android.c2dm.permission.RECEIVE'
+uses-permission: name='uk.co.kanbo.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+libraries: lib/arm64-v8a/libdatastore_shared_counter.so (16384), lib/x86_64/libdatastore_shared_counter.so (16384)
+size: the app 5.7 MB, the bundle for Google 7.2 MB
+
+nothing a store would stop at

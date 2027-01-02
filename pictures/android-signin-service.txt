@@ -1,0 +1,253 @@
+   0.0 s  ready on 9977
+  28.1 s  the sign-in window is open: google, secret s256, back to uk.co.kanbo.app://open
+  34.1 s  pressed; on to uk.co.kanbo.app://open
+  34.5 s  the code came back once, with the right secret
+  34.8 s  this phone: android, sdk_gphone64_x86_64, no address
+  35.2 s  where a task can go, asked with no workspace first: Shop refit
+  35.2 s  Ada's profile asked for, signed in
+  35.3 s  Ada's profile asked for, signed in
+  42.2 s  this phone: android, sdk_gphone64_x86_64, no address
+  42.3 s  where a task can go, asked with no workspace first: Shop refit
+  42.3 s  Ada's profile asked for, signed in
+  42.4 s  Ada's profile asked for, signed in
+  62.0 s  kept: "Order the new sign"
+  64.3 s  Ada's profile asked for, signed in
+  64.4 s  Ada's profile asked for, signed in
+ 122.3 s  the CRM kept a change to Ivy Chen
+ 124.6 s  Ada's profile asked for, signed in
+ 155.8 s  where a task can go, asked with no workspace first: Shop refit
+ 164.2 s  logged: call, "Spring prices", Left a voicemail, 1 min, with Ivy Chen
+ 184.6 s  Ada's profile asked for, signed in
+ 191.8 s  nobody answers from here on (sign-ins renewed so far: 101)
+ 255.0 s  it answers again
+ 266.3 s  this phone: android, sdk_gphone64_x86_64, no address
+ 266.4 s  kept: "Call the printer"
+ 266.4 s  where a task can go, asked with no workspace first: Shop refit
+ 266.4 s  this phone: android, sdk_gphone64_x86_64, no address
+ 266.4 s  kept a comment: "The first one is in"
+ 266.4 s  Ada's profile asked for, signed in
+ 266.5 s  where a task can go, asked with no workspace first: Shop refit
+ 266.7 s  Ada's profile asked for, signed in
+ 280.3 s  reported: comment, rude
+ 304.0 s  this phone: android, sdk_gphone64_x86_64, no address
+ 304.1 s  where a task can go, asked with no workspace first: Shop refit
+ 304.1 s  where a task can go, asked with no workspace first: Shop refit
+ 304.1 s  this phone: android, sdk_gphone64_x86_64, no address
+ 304.1 s  where a task can go, asked with no workspace first: Shop refit
+ 330.7 s  the phone asks: POST /task/…/done
+ 361.7 s  the phone asks: POST /task/…/reply {"body":"The large one"}
+ 396.0 s  the phone asks: POST /task/…/move {"date":"2027-01-03"}
+ 396.1 s  Ada's profile asked for, signed in
+ 396.2 s  Ada's profile asked for, signed in
+ 434.7 s  where a task can go, asked with no workspace first: Shop refit
+ 436.2 s  Ada's profile asked for, signed in
+ 436.4 s  Ada's profile asked for, signed in
+ 459.9 s  the phone asks: POST /task {"text":"Call the printer tomorrow at 10","note":"","timezone":"Etc/UTC","at":"2027-01-02T00:49:25.434063Z"}
+ 475.3 s  the phone asks: POST /task {"title":"Shop signs, prices","note":"https://signs.example/prices","timezone":"Etc/UTC","at":"2027-01-02T00:49:40.778092Z"}
+ 479.8 s  nobody answers from here on (sign-ins renewed so far: 181)
+ 495.3 s  it answers again
+ 498.1 s  the phone asks: POST /task {"title":"Ask about the lights","note":"","timezone":"Etc/UTC","at":"2027-01-02T00:49:53.407092Z"}
+ 498.1 s  Ada's profile asked for, signed in
+ 498.2 s  Ada's profile asked for, signed in
+ 522.2 s  this phone: android, sdk_gphone64_x86_64, no address
+ 522.3 s  where a task can go, asked with no workspace first: Shop refit
+ 522.4 s  Ada's profile asked for, signed in
+ 522.5 s  Ada's profile asked for, signed in
+ 538.7 s  the phone asks: GET /today
+ 542.9 s  the phone asks: GET /today
+ 554.3 s  the phone asks: POST /task/…/done
+ 566.0 s  the phone asks: POST /task/…/reopen {"was":"todo"}
+ 581.0 s  this phone: android, sdk_gphone64_x86_64, no address
+ 581.0 s  where a task can go, asked with no workspace first: Shop refit
+ 581.1 s  Ada's profile asked for, signed in
+ 581.2 s  Ada's profile asked for, signed in
+ 596.2 s  the phone asks: POST /task {"text":"Hang the picture","note":"","timezone":"Etc/UTC","at":"2027-01-02T00:51:41.680238Z"}
+ 604.9 s  this phone: android, sdk_gphone64_x86_64, no address
+ 605.0 s  where a task can go, asked with no workspace first: Shop refit
+ 605.0 s  Ada's profile asked for, signed in
+ 605.0 s  a file came: whiteboard.jpg, image/jpeg, 23 KB, 1536 x 2048, no place or camera in it
+ 605.0 s  on "Hang the picture": whiteboard.jpg
+ 605.1 s  Ada's profile asked for, signed in
+ 627.0 s  the phone asks: GET /today
+ 634.1 s  the phone asks: POST /task {"text":"Read this one","note":"","timezone":"Etc/UTC","at":"2027-01-02T00:52:19.652191Z"}
+ 634.2 s  the phone asks: GET /today
+ 640.6 s  the phone asks: GET /today
+ 642.9 s  this phone: android, sdk_gphone64_x86_64, no address
+ 642.9 s  the phone asks: GET /today
+ 642.9 s  where a task can go, asked with no workspace first: Shop refit
+ 643.0 s  Ada's profile asked for, signed in
+ 643.0 s  a file came: conversation.jpg, image/jpeg, 77 KB, 1080 x 12000, no place or camera in it
+ 643.0 s  on "Read this one": conversation.jpg
+ 643.1 s  Ada's profile asked for, signed in
+ 649.3 s  this phone is taken off
+ 649.3 s  signed out
+ 675.1 s  Apple's page is open: name email, form_post, state as agreed, back to http://localhost:9977/functions/v1/apple/callback
+ 682.1 s  Apple's token came, with the number that belongs to it
+ 682.4 s  this phone: android, sdk_gphone64_x86_64, no address
+ 682.8 s  the phone asks: GET /today
+ 682.8 s  where a task can go, asked with no workspace first: Shop refit
+ 682.9 s  Ada's profile asked for, signed in
+ 682.9 s  Ada's profile asked for, signed in
+ 688.1 s  an invitation is looked at: open
+ 688.1 s  this phone: android, sdk_gphone64_x86_64, no address
+ 688.1 s  the phone asks: GET /today
+ 688.1 s  where a task can go, asked with no workspace first: Shop refit
+ 692.1 s  Ada has joined Rillbrook
+ 692.6 s  Ada's profile asked for, signed in
+ 692.6 s  Ada's profile asked for, signed in
+ 701.6 s  kept: "Ring Leo"
+ 709.7 s  this phone: android, sdk_gphone64_x86_64, no address
+ 709.7 s  the phone asks: GET /today
+ 709.7 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000ab first: Front of shop, Window display, Shop refit
+ 709.7 s  the phone asks: GET /today
+ 709.7 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000ab first: Front of shop, Window display, Shop refit
+ 709.8 s  this phone: android, sdk_gphone64_x86_64, no address
+ 709.8 s  the phone asks: GET /today
+ 709.8 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000ab first: Front of shop, Window display, Shop refit
+ 715.7 s  Leo writes twice, and gives her a task
+ 716.1 s  the phone asks: GET /today
+ 780.4 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000ab first: Front of shop, Window display, Shop refit
+ 780.7 s  Ada's profile asked for, signed in
+ 780.8 s  Ada's profile asked for, signed in
+ 790.7 s  the phone asks: GET /today
+ 815.6 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+ 826.7 s  the phone asks: GET /today
+ 858.3 s  this phone: android, sdk_gphone64_x86_64, no address
+ 858.4 s  Ada's profile asked for, signed in
+ 858.4 s  the phone asks: GET /today
+ 858.4 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+ 858.6 s  Ada's profile asked for, signed in
+ 858.7 s  Ada's profile asked for, signed in
+ 858.7 s  Ada's profile asked for, signed in
+ 863.5 s  a task from Leo: "Ring the electrician"
+ 868.9 s  Ada's profile asked for, signed in
+ 869.0 s  Ada's profile asked for, signed in
+ 879.2 s  kept: "Measure the window"
+ 885.9 s  the phone asks: GET /today
+ 895.8 s  the phone asks: GET /today
+ 898.9 s  this phone: android, sdk_gphone64_x86_64, no address
+ 898.9 s  the phone asks: GET /today
+ 898.9 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+ 898.9 s  Ada's profile asked for, signed in
+ 899.0 s  Ada's profile asked for, signed in
+ 900.6 s  the phone asks: GET /today
+ 928.3 s  the phone asks: POST /task {"title":"Shop lamps","note":"https://lamps.example/brass","timezone":"Etc/UTC","at":"2027-01-02T00:57:13.769339Z","date":"2027-01-03","projectId":"0a0a0a0a-0000-4000-8000-0000000000b1"}
+ 928.3 s  the phone asks: GET /today
+ 933.3 s  nobody answers from here on (sign-ins renewed so far: 477)
+ 962.0 s  it answers again
+ 964.8 s  the phone asks: POST /task {"title":"Ask about the lamps","note":"","timezone":"Etc/UTC","at":"2027-01-02T00:57:42.888031Z","date":"2027-01-09","projectId":"0a0a0a0a-0000-4000-8000-0000000000b1"}
+ 964.9 s  the phone asks: GET /today
+ 965.0 s  Ada's profile asked for, signed in
+ 965.1 s  Ada's profile asked for, signed in
+ 965.9 s  the phone asks: GET /today
+ 984.0 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+ 984.2 s  Ada's profile asked for, signed in
+ 984.4 s  Ada's profile asked for, signed in
+ 988.6 s  the phone asks: GET /today
+ 991.4 s  this phone: android, sdk_gphone64_x86_64, no address
+ 991.4 s  the phone asks: GET /today
+ 991.5 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+ 991.5 s  Ada's profile asked for, signed in
+ 991.6 s  Ada's profile asked for, signed in
+ 995.0 s  the phone asks: GET /today
+ 997.8 s  this phone: android, sdk_gphone64_x86_64, no address
+ 997.9 s  the phone asks: GET /today
+ 999.9 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1000.0 s  Ada's profile asked for, signed in
+1000.2 s  Ada's profile asked for, signed in
+1003.1 s  this phone is taken off
+1003.2 s  signed out
+1007.7 s  the sign-in window is open: google, secret s256, back to uk.co.kanbo.app://open
+1014.1 s  pressed; on to uk.co.kanbo.app://open
+1014.5 s  the code came back once, with the right secret
+1014.9 s  this phone: android, sdk_gphone64_x86_64, no address
+1014.9 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1014.9 s  the phone asks: GET /today
+1022.0 s  Ada agreed to the terms, 2026-12-31
+1022.4 s  Ada's profile asked for, signed in
+1022.4 s  Ada's profile asked for, signed in
+1026.1 s  the phone asks: GET /today
+1029.0 s  this phone: android, sdk_gphone64_x86_64, no address
+1029.0 s  the phone asks: GET /today
+1029.1 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1029.1 s  Ada's profile asked for, signed in
+1029.2 s  Ada's profile asked for, signed in
+1033.6 s  Ada agreed to the ai, 2026-12-31
+1037.3 s  the phone asks: GET /today
+1037.6 s  asked for the lowest version: 99
+1038.4 s  Ada's profile asked for, signed in
+1038.5 s  Ada's profile asked for, signed in
+1042.9 s  the phone asks: GET /today
+1046.8 s  the phone asks: GET /today
+1046.9 s  this phone: android, sdk_gphone64_x86_64, no address
+1046.9 s  the phone asks: GET /today
+1046.9 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1047.0 s  Ada's profile asked for, signed in
+1047.2 s  Ada's profile asked for, signed in
+1058.1 s  kept: "Paint the door"
+1087.6 s  the phone asks: GET /today
+1087.6 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1087.7 s  this phone: android, sdk_gphone64_x86_64, no address, no names
+1087.8 s  the phone asks: GET /today
+1087.8 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1089.7 s  the phone asks: GET /today
+1106.8 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1108.2 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1109.7 s  the phone asks: GET /today
+1109.7 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1109.8 s  this phone: android, sdk_gphone64_x86_64, no address
+1109.8 s  the phone asks: GET /today
+1109.8 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1115.0 s  the phone asks: GET /today
+1187.3 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1189.0 s  Ada's profile asked for, signed in
+1189.1 s  Ada's profile asked for, signed in
+1196.7 s  the phone asks: GET /today
+1197.5 s  nobody answers from here on (sign-ins renewed so far: 718)
+1218.7 s  it answers again
+1221.5 s  the phone asks: POST /task {"title":"Ask about everything","note":"Door code 4411","timezone":"Etc/UTC","at":"2027-01-02T01:02:00.599403Z"}
+1221.5 s    refused
+1221.6 s  Ada's profile asked for, signed in
+1221.7 s  Ada's profile asked for, signed in
+1222.5 s  the phone asks: GET /today
+1239.1 s  the phone asks: GET /today
+1242.7 s  this phone: android, sdk_gphone64_x86_64, no address
+1243.1 s  the phone asks: GET /today
+1243.3 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1243.5 s  Ada's profile asked for, signed in
+1244.9 s  Ada's profile asked for, signed in
+1248.5 s  the phone asks: GET /today
+1251.4 s  this phone: android, sdk_gphone64_x86_64, no address
+1251.5 s  the phone asks: GET /today
+1251.5 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Window display
+1251.5 s  Ada's profile asked for, signed in
+1251.6 s  Ada's profile asked for, signed in
+1252.4 s  the phone asks: GET /today
+1254.8 s  the phone asks: GET /today
+1255.3 s  20000 tasks are there
+1257.7 s  this phone: android, sdk_gphone64_x86_64, no address
+1257.7 s  the phone asks: GET /today
+1257.8 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Stock take, Window display
+1257.8 s  Ada's profile asked for, signed in
+1258.6 s  Ada's profile asked for, signed in
+1260.7 s  the phone asks: GET /today
+1263.0 s  the phone asks: GET /today
+1266.4 s  this phone: android, sdk_gphone64_x86_64, no address
+1266.6 s  the phone asks: GET /today
+1266.7 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Stock take, Window display
+1266.8 s  Ada's profile asked for, signed in
+1267.4 s  Ada's profile asked for, signed in
+1334.3 s  the phone asks: GET /today
+1336.7 s  the phone asks: GET /today
+1340.4 s  this phone: android, sdk_gphone64_x86_64, no address
+1340.5 s  the phone asks: GET /today
+1340.5 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Stock take, Window display
+1340.6 s  Ada's profile asked for, signed in
+1341.3 s  Ada's profile asked for, signed in
+1348.2 s  nobody answers from here on (sign-ins renewed so far: 931)
+1363.9 s  it answers again
+1364.2 s  this phone: android, sdk_gphone64_x86_64, no address
+1364.3 s  the phone asks: GET /today
+1364.4 s  where a task can go, asked with 0a0a0a0a-0000-4000-8000-0000000000aa first: Shop refit, Front of shop, Stock take, Window display
+1365.8 s  Ada's profile asked for, signed in
+1366.5 s  Ada's profile asked for, signed in
