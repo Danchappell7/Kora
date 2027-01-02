@@ -1,0 +1,4 @@
+   1 /Users/runner/work/Kora/Kora/app/node_modules/@capacitor/filesystem/ios/Sources/FilesystemPlugin/LegacyFilesystemImplementation.swift:77:13: warning: initialization of immutable value 'responseType' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+   1 /Users/runner/work/Kora/Kora/app/ios/App/App/KanboPlugin.swift:38:147: warning: 'weak' ownership of capture 'self' differs from implicitly-captured strong reference in outer scope [#ImplicitStrongCapture]
+   1     |             `- warning: initialization of immutable value 'responseType' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+   1     |                                                                                                                                                   |- warning: 'weak' ownership of capture 'self' differs from implicitly-captured strong reference in outer scope [#ImplicitStrongCapture]
