@@ -93,16 +93,17 @@ final class Touch: XCTestCase {
 
     // MARK: The CRM in somebody's hand
 
-    /// "Scan a card" has been tapped. A simulator has no camera, so Kanbo asks for a picture (Cards.swift): the newest is the card (pictures-ios.sh).
+    /// "Scan a card" has been tapped. A simulator has no camera, so Kanbo asks for a picture (Cards.swift): the newest is the card, or the one after
+    /// those that came later (pictures-ios.sh).
     /// True once the form is there, filled in.
-    func scanned(_ name: String) -> Bool {
+    func scanned(_ name: String, nth: Int = 0) -> Bool {
         let form = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'Check the details'")).firstMatch
         let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
         for i in 1...4 {
             guard photos.firstMatch.waitForExistence(timeout: 20) else { say("NO PHOTOS TO CHOOSE FROM  ->  \(labels(app, 260))"); photo("\(name)-none"); return false }
             sleep(2); photo("\(name)-photos-\(i)")
-            // (which end the newest is at has changed between systems: the last, the first, and then their neighbours)
-            let all = photos.allElementsBoundByIndex, at = [all.count - 1, 0, all.count - 2, 1][i - 1]
+            // (which end the newest is at has changed between systems: where it should be from the first, then from the last, and then their neighbours)
+            let all = photos.allElementsBoundByIndex, at = [nth, all.count - 1 - nth, nth == 0 ? 1 : 0, all.count - 2][i - 1]
             guard all.indices.contains(at) else { break }
             say("photo \(at + 1) of \(all.count): \(all[at].label)")
             all[at].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -119,7 +120,7 @@ final class Touch: XCTestCase {
     /// A card becomes a person, the person is rung, the call is logged, and they go among the phone's contacts.
     func hand() {
         tap("=Create"); photo("in-26-menu"); tap("=Scan a card", wait: 1)
-        guard scanned("in-26-card") else { if thing("=Cancel").exists { tap("=Cancel") }; if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(2) }; return }
+        guard scanned("in-26-card", nth: 2) else { if thing("=Cancel").exists { tap("=Cancel") }; if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(2) }; return }
         say("the card: \(fields())  |  the company: \(says("Harbour & Vale") ? "yes" : "NO")  |  the fax beside it: \(says("020 7946 0299") ? "yes" : "NO")")
         tap("=Save", wait: 3); photo("in-26-saved")
         // (they're still on the company's page, where the way to the lists is back: a record has no menu of its own)
