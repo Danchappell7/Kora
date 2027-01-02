@@ -779,7 +779,12 @@ final class Touch: XCTestCase {
             say("no way in after press \(turn)  ->  \(see())"); shot("ipad-0-no-way-in-\(turn)")
         }
         XCTAssertTrue(welcome.exists || !door.exists, "nobody is signed in")
-        for _ in 1...6 { guard let no = ["Skip for now", "Not now", "Later"].first(where: { thing("=" + $0).waitForExistence(timeout: 3) }) else { break }; press(no) }
+        // (what she's asked first can take a while to come, and hides the page behind it: nothing more is asked once the page is there and two looks found no question)
+        var quiet = 0
+        for _ in 1...20 {
+            if let no = ["Skip for now", "Not now", "Later"].first(where: { thing("=" + $0).waitForExistence(timeout: 2) }) { press(no); quiet = 0; continue }
+            quiet += 1; if quiet > 1, starter("Switch workspace").exists || opener("Open menu").exists { break }
+        }
         say("signed in  ->  \(see())")
     }
     /// How Kanbo's window stands on the screen, and whether what's at the top of the page is clear of the clock and of the window's own buttons.
