@@ -80,6 +80,10 @@ describe("the phone is told", () => {
     expect(cal.reads).toBe(1); expect(ids()).toEqual(["one", "two", "three"]);
     await read([], [{ connectionId: "c1", provider: "google", accountEmail: "", calendarId: "team", reason: "unavailable" }, { connectionId: "c2", provider: "google", accountEmail: "", reason: "reconnect" }]); expect(ids()).toEqual(["two", "three"]);
   });
+  it("one that was read only so far, because it has so many, has been read: what's gone from it is gone", async () => {
+    await read([ev("one", 60), ev("two", 90, { calendarId: "team" })]);
+    await read([ev("one", 60)], [{ connectionId: "c1", provider: "google", accountEmail: "", calendarId: "team", reason: "unavailable", cut: true }]); expect(ids()).toEqual(["one"]);
+  });
   it("back after a while it reads them itself, not after a moment, and not for somebody who doesn't want it", async () => {
     cal.events = [ev("new", 100)]; await read([ev("one", 60)]);
     await look("hidden"); await look("visible"); await vi.advanceTimersByTimeAsync(6000); expect(cal.reads).toBe(0);

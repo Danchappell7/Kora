@@ -71,7 +71,8 @@ export function meetingsRead(uid: string | null, got: { events: ExternalEvent[];
   if (!uid || !isNative() || !mine(uid)) return;
   const was = keptOf(uid);
   if (!got) { if (was) { keep(uid, null); if (was.set) inLine(() => phone("Meeting", "clear")); } return; }
-  const missed = (m: Meeting) => got.warnings.some((w) => (w.calendarId ? m.from === `${w.connectionId}/${w.calendarId}` : m.from.startsWith(`${w.connectionId}/`)));
+  // (one that was read only so far is no such calendar: what comes next is what's read first)
+  const missed = (m: Meeting) => got.warnings.some((w) => !w.cut && (w.calendarId ? m.from === `${w.connectionId}/${w.calendarId}` : m.from.startsWith(`${w.connectionId}/`)));
   // (more than the phone is told: some are planned only once others are over)
   const all = once([...meetingsIn(got.events, Date.now()), ...(was?.all ?? []).filter((m) => m.ends > Date.now() && missed(m))]).slice(0, 2 * MOST);
   keep(uid, { read: Date.now(), set: was?.set ?? false, all });
