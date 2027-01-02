@@ -351,7 +351,7 @@ function GlyphArt({ status, size, maskId, pop }: { status: Status; size: number;
  *  `onToggle` it's `role="checkbox"` named "Done: {label}" — the same contract
  *  as Check. Shift-click or right-click calls `onPick(anchor)` for the status
  *  menu. Without `onToggle` (or `readOnly`) it's a labelled image. */
-export function StatusGlyph({ status, size = 16, label, onToggle, onPick, celebrateKey, readOnly }: {
+export function StatusGlyph({ status, size = 16, label, onToggle, onPick, celebrateKey, readOnly, tabIndex }: {
   status: Status;
   size?: 14 | 16 | 20;
   label?: string;
@@ -359,6 +359,8 @@ export function StatusGlyph({ status, size = 16, label, onToggle, onPick, celebr
   onPick?: (anchor: HTMLElement) => void;
   celebrateKey?: string;
   readOnly?: boolean;
+  /** -1 where the row it's in ticks it off by a key of its own */
+  tabIndex?: number;
 }) {
   const maskId = useDomId("kg");
   const done = status === "done";
@@ -390,7 +392,7 @@ export function StatusGlyph({ status, size = 16, label, onToggle, onPick, celebr
   }
   return (
     <button type="button" role="checkbox" aria-checked={done} aria-label={label ? `Done: ${label}` : "Done"}
-      title={meta.label} className="kglyph" data-status={status} style={style}
+      title={meta.label} className="kglyph" data-status={status} style={style} tabIndex={tabIndex}
       onClick={(e) => {
         e.stopPropagation(); // rows open their task on click
         if (e.shiftKey && onPick) { onPick(e.currentTarget); return; }

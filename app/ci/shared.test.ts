@@ -14,8 +14,8 @@ function inside(code: string, head: string): string {
 /** A method of Android's, to be called with `names`. */
 function run(code: string, head: string, names: string[], phone: Record<string, unknown> = {}): (...a: any[]) => any {
   const js = inside(code, head).replace(/for \(\w+ (\w+) : new \w+\[\] \{(.*?)\}\)/g, "for (const $1 of [$2])").replace(/for \(\w+ (\w+) : /g, "for (const $1 of ").replace(/catch \([\w |]+ (\w+)\)/g, "catch ($1)")
-    .replace(/\((?:long|int|float)\) ?/g, "").replace(/(\d)_?(?=\d{3})/g, "$1").replace(/(\d)L\b/g, "$1").replace(/\b(?:String|boolean|int|long|JSONObject|JSONArray|Answer|Context|File(?:\[\])?) (?=\w+ = )/g, "let ")
-    .replace(/(?<![\w.])in\(/g, "into(").replace(/!(\w+)\.isEmpty\(\)/g, "($1.length > 0)").replace(/(\w+)\.isEmpty\(\)/g, "($1.length === 0)").replace(/("[^"]*"|\b\w+(?:\.\w+\("\w+"\))?)\.equals\(((?:[^()]|\([^()]*\))*)\)/g, "($1 === ($2))");
+    .replace(/\((?:long|int|float)\) ?/g, "").replace(/(\d)_?(?=\d{3})/g, "$1").replace(/(\d)L\b/g, "$1").replace(/\b(?:String|boolean|int|long|JSONObject|JSONArray|Answer|Context|ShortcutManager|List<\w+>|File(?:\[\])?) (?=\w+ = )/g, "let ")
+    .replace(/new ArrayList<>\(\)/g, "[]").replace(/(?<![\w.])in\(/g, "into(").replace(/!(\w+)\.isEmpty\(\)/g, "($1.length > 0)").replace(/(\w+)\.isEmpty\(\)/g, "($1.length === 0)").replace(/("[^"]*"|\b\w+(?:\.\w+\("\w+"\))?)\.equals\(((?:[^()]|\([^()]*\))*)\)/g, "($1 === ($2))");
   return new Function(...Object.keys(phone), ...names, js).bind(null, ...Object.values(phone));
 }
 /** What Java's JSONObject does, of a plain object. */
@@ -184,5 +184,42 @@ describe("Android: the camera's own photos", () => {
     const photos = run(java("KanboPlugin"), "static void photos(", ["context", "before"], { Environment: {} }), phone = { getExternalFilesDir: () => ({ listFiles: () => all }) };
     photos(phone, now - 3_600_000); expect(left()).toEqual([false, true, true]); photos(phone, 2 ** 53); expect(left()).toEqual([false, false, true]); photos({ getExternalFilesDir: () => null }, now); photos({ getExternalFilesDir: () => ({ listFiles: () => null }) }, now);
     expect(inside(java("MainActivity"), "protected void onCreate(")).toContain("new Thread(() -> KanboPlugin.photos(kanbo, System.currentTimeMillis() - 3_600_000)).start();"); expect(inside(java("KanboPlugin"), "public void leave(")).toContain("photos(getContext(), Long.MAX_VALUE);");
+  });
+});
+
+describe("“Scan a card” under Kanbo's icon", () => {
+  /** An Android phone: what it shows on a long press, and what becomes of "Scan a card" put on the Home Screen by itself. */
+  const android = (broken = false) => {
+    const words = { offer_scan_gone: "why" } as Record<string, string>, phone = { list: [] as any[], pinned: "works", taken: true };
+    const its = { getDynamicShortcuts: () => phone.list.map((x) => ({ getId: () => x.id })), enableShortcuts: (ids: string[]) => { if (ids.includes("scan")) phone.pinned = "works"; },
+      disableShortcuts: (ids: string[], why: string) => { phone.list = phone.list.filter((x) => !ids.includes(x.id)); if (ids.includes("scan")) phone.pinned = why; }, setDynamicShortcuts: (all: any[]) => { if (phone.taken) phone.list = all.slice(); return phone.taken; } };
+    const kanbo = { getSystemService: () => { if (broken) throw new Error("not here"); return its; }, getString: (w: string) => words[w] };
+    const offer = run(java("MainActivity").replace(/all\.add\(/g, "all.push("), "static synchronized boolean offer(", ["kanbo", "scan"], { ShortcutManager: { class: 0 }, Collections: { singletonList: (x: string) => [x] },
+      R: { string: { offer_scan_gone: "offer_scan_gone" }, mipmap: {} }, page: (_: unknown, place: number, id: string, path: string) => ({ place, id, path }) });
+    return { phone, offer: (scan: boolean | null): boolean => offer(kanbo, scan), ids: () => phone.list.map((x) => x.id).join(" ") };
+  };
+  it("Android: not before the page has said so; then also after Kanbo was closed; and away again with a no", () => {
+    const { phone, offer, ids } = android();
+    expect(offer(null)).toBe(true); expect(ids()).toBe("new inbox search"); offer(null); expect(ids()).toBe("new inbox search");
+    expect(offer(true)).toBe(true); expect(phone.list).toEqual([{ place: 0, id: "new", path: "/?new=1" }, { place: 1, id: "scan", path: "/crm?scan=1" }, { place: 2, id: "inbox", path: "/inbox" }, { place: 3, id: "search", path: "/search" }]); expect(phone.pinned).toBe("works");
+    offer(null); expect(ids()).toBe("new scan inbox search"); offer(false); expect(ids()).toBe("new inbox search"); offer(null); expect(ids()).toBe("new inbox search");
+  });
+  it("Android: one that was put on the Home Screen says why it does nothing, and works again with a yes", () => {
+    const { phone, offer } = android(); offer(true); offer(false); expect(phone.pinned).toBe("why"); offer(null); expect(phone.pinned).toBe("why"); offer(true); expect(phone.pinned).toBe("works");
+    expect(readFileSync("app/android/app/src/main/res/values/strings.xml", "utf8")).toMatch(/name="offer_scan_gone">[^<]+</);
+  });
+  it("Android: a phone that won't take it, or has none of this, is a no to the page, which says it again", () => {
+    const { phone, offer } = android(); phone.taken = false; expect(offer(true)).toBe(false); expect(android(true).offer(false)).toBe(false);
+    const scan = run(java("KanboPlugin").replaceAll("Boolean.TRUE.", "TRUE."), "public void scan(", ["call"], { getContext: () => ({ getApplicationContext: () => "kanbo" }), TRUE: true, MainActivity: { offer: (_: string, open: boolean) => { said.push(open); return takes; } } }), said: boolean[] = []; let takes = true;
+    const call = (open?: boolean) => { let how = ""; scan({ getBoolean: (name: string, or: boolean) => name === "open" ? open ?? or : or, resolve: () => { how = "done"; }, reject: () => { how = "no"; } }); return how; };
+    expect([call(true), call(false), call()]).toEqual(["done", "done", "done"]); expect(said).toEqual([true, false, false]); takes = false; expect(call(true)).toBe("no");
+    expect(java("KanboPlugin")).toContain("@PluginMethod\n    public void scan(");   // (without it the page's call goes nowhere)
+    expect(inside(java("MainActivity"), "protected void onCreate(")).toContain("new Thread(() -> offer(kanbo, null)).start();");
+  });
+  it("iPhone: the other three are there from the start, in their order; this one comes and goes, and leads where it did", () => {
+    const list = swift("App/KanboPlugin"), plist = readFileSync("app/ios/App/App/Info.plist", "utf8").replace(/^[\s\S]*<key>UIApplicationShortcutItems<\/key>/, "").replace(/<\/array>[\s\S]*$/, "");
+    expect([...plist.matchAll(/ItemType<\/key>\s*<string>(.+?)</g)].map((m) => m[1])).toEqual(["/?new=1", "/inbox", "/search"]);
+    const scan = inside(list, "@objc func scan("); expect(scan).toContain('let open = call.getBool("open") == true'); expect(scan).toContain('UIApplication.shared.shortcutItems = open ? [UIApplicationShortcutItem(type: "/crm?scan=1", localizedTitle: "Scan a card",'); expect(scan).toMatch(/: \[\]\s+call\.resolve/); expect(scan.indexOf("DispatchQueue.main.async")).toBeLessThan(scan.indexOf("shortcutItems")); expect(list).toContain("CAPPluginMethod(#selector(scan(_:)))");
+    const scene = swift("App/SceneDelegate"); expect(inside(scene, "willConnectTo session")).toContain("connectionOptions.shortcutItem { open(asked) }"); expect(inside(scene, "performActionFor shortcutItem")).toContain("open(shortcutItem)");
   });
 });

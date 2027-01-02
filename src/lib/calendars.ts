@@ -11,6 +11,9 @@ export const PROVIDER_LABEL: Record<CalProvider, string> = { google: "Google", m
 const PROVIDER_COLOUR: Record<string, string> = { google: "#3f7fe0", microsoft: "#c98a1b" };
 const FALLBACK = "#6b7a90";
 
+/** Told to the app when Calendar has changed an event, so that Today reads its day again (App.refreshCalendar). */
+export const CALENDAR_CHANGED = "kanbo-calendar-changed";
+
 /** One calendar, across accounts: "<connection id>|<calendar id>" ("primary" for the main one). */
 export const calendarKey = (connectionId: string, calendarId: string) => `${connectionId}|${calendarId}`;
 /** The calendar an event came from (old servers send neither id: provider + primary). */
@@ -68,6 +71,7 @@ export function shownSummary(c: Pick<CalendarConnection, "selectedCalendars">): 
 /** What Settings says about a calendar or account the last sync couldn't read. */
 export function warningText(w: CalendarWarning): string {
   if (w.reason === "reconnect") return "Kanbo can no longer read this account. Sign in to it again.";
+  if (w.cut) return `${w.calendarName ? `“${w.calendarName}”` : "This account"} has more events in a month than Kanbo can load. The last ones aren't shown.`;
   if (w.reason === "timeout") return `${w.calendarName ? `“${w.calendarName}”` : "This account"} took too long to load. Kanbo will try again.`;
   return `Couldn't load ${w.calendarName ? `“${w.calendarName}”` : "this account"} just now. Kanbo will try again.`;
 }

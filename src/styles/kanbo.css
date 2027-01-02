@@ -936,6 +936,7 @@ textarea.kfield { height: auto; min-height: 80px; padding: 6px 10px; resize: ver
 .kmenu-item:disabled { opacity: 0.45; cursor: not-allowed; }
 .kmenu-label { padding: 8px 8px 4px; font: 500 12px/16px var(--font-ui); color: var(--ink-3); }
 .kmenu-sep { height: 1px; margin: 4px -4px; border: 0; background: var(--hairline); }
+.kmenu-sep:first-child { display: none; }
 
 /* ---- Row: a list row. No stripes, no borders between rows. ---- */
 .krow {

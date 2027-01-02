@@ -32,6 +32,7 @@ import { usesApple } from "../auth/apple";
 import { useAppleState } from "../auth/AppleButton";
 import { useNamesGo } from "../lib/leaving";
 import { AlsoMine, KeptForTeam } from "./Leaving";
+import { NewAccountNote } from "./NewAccountNote";
 import { usesGoogle } from "../auth/googleSignIn";
 import { supabase } from "../lib/supabase";
 import { ACCENTS, type Appearance, type Density, type TextSize } from "../lib/appearance";
@@ -98,6 +99,8 @@ type CalendarSettings = {
   loadCalendars?: (connectionId: string) => Promise<ExtCalendar[]>;
   /** show these calendars from an account */
   onSelect?: (connectionId: string, calendarIds: string[]) => Promise<void>;
+  /** sign in to this account again, to let Kanbo change what's in it (it keeps its place and its chosen calendars) */
+  onAllow?: (account: CalendarConnection) => void;
   /** 0061: add a Gmail mailbox (hint: straight to that address); shows Settings › Mail accounts */
   onConnectMail?: (hint?: string) => void;
   /** add this address's Google calendar (from a mailbox row) */
@@ -154,7 +157,7 @@ const M_KEYS = SECTIONS.findIndex((s) => s.id === "tags") + 1;
 /** where an uncontrolled sheet opens: the preferences people reach for most
  *  (the avatar in the sidebar can ask for "profile" instead) */
 const DEFAULT_SECTION: SettingsSection = "appearance";
-const SHORTCUT_GROUPS: Shortcut["group"][] = ["General", "Create", "Navigate", "Lists", "Today", "Inbox", "Mail", "Docs"];
+const SHORTCUT_GROUPS: Shortcut["group"][] = ["General", "Create", "Navigate", "Lists", "Today", "Inbox", "Mail", "Calendar", "Docs"];
 
 const DELETE_WORD = "DELETE";
 // Set in user_metadata once a Google-only account adds a password: Supabase
@@ -916,7 +919,8 @@ export function SettingsModal({ open, onClose, leaveRef, initial, email, color, 
     <>
       <CalendarAccountsPanel connections={calendar.connections} syncing={calendar.syncing} warnings={calendar.warnings}
         onConnect={calendar.onConnect} onDisconnect={calendar.onDisconnect} loadCalendars={calendar.loadCalendars} onSelect={calendar.onSelect}
-        onSignInAgain={(c) => (c.provider === "google" && calendar.onAddCalendarFor && c.accountEmail.includes("@") ? calendar.onAddCalendarFor(c.accountEmail) : calendar.onConnect(c.provider))} />
+        onAllow={calendar.onAllow}
+        onSignInAgain={(c) => (calendar.onAllow && c.canWrite !== undefined ? calendar.onAllow(c) : c.provider === "google" && calendar.onAddCalendarFor && c.accountEmail.includes("@") ? calendar.onAddCalendarFor(c.accountEmail) : calendar.onConnect(c.provider))} />
       {calendar.onConnectMail && (
         <Suspense fallback={sectionLoading("Mail accounts")}>
           <MailAccountsPanel onConnect={calendar.onConnectMail} onAddCalendar={calendar.onAddCalendarFor}
@@ -999,6 +1003,7 @@ export function SettingsModal({ open, onClose, leaveRef, initial, email, color, 
 
   const accountSection = () => (
     <>
+      <NewAccountNote name={`${initial.firstName} ${initial.lastName}`.trim()} email={email} />
       <Group title="Password & sign-in">
         <div>
           <Row label="Password" desc={hasPassword === false ? `You sign in with ${signsInWith}. Add a password to sign in with your email too.` : "Change the password you use to sign in."}>

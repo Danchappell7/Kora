@@ -2,7 +2,7 @@
    The palette and Team › Pulse are stood in for, so the tests can hand App the
    changes Ask proposes and see exactly what Pulse is given. */
 import { describe, it, expect, vi, afterEach, beforeAll } from "vitest";
-import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, act, within } from "@testing-library/react";
 import App from "./App";
 import { loadAllChunks } from "./lib/lazyLoad";
 import { AuthProvider } from "./auth/AuthProvider";
@@ -59,6 +59,29 @@ const key = (k: string) => fireEvent.keyDown(document.body, { key: k });
 const ask = (actions: AskAction[]) => act(() => { seen.palette!.onApplyAsk!(actions); });
 const seenTask = (id: string) => seen.palette!.tasks!.find((t) => t.id === id)!;
 const myPlan = () => JSON.parse(localStorage.getItem("kanbo-plan-overlay:m-self") || "{}")[today] ?? {};
+
+describe("App: something new, added on Today", () => {
+  const tomorrow = toLocalISO(new Date(KANBO_TODAY.getFullYear(), KANBO_TODAY.getMonth(), KANBO_TODAY.getDate() + 1));
+  const made = () => { const s = vi.spyOn(store, "createTask"); spies.push(s); return s; };
+
+  it.each([["Ring Leo tomorrow", { title: "Ring Leo", dueDate: tomorrow, planToday: false }], ["Ring Ada", { title: "Ring Ada", planToday: true }], ["Ring Ben today", { title: "Ring Ben", dueDate: today, planToday: true }]])(
+    "the plus: %s", async (words, task) => {
+      const create = made(); window.history.replaceState(null, "", "/today?new=1"); await boot();
+      const box = await screen.findByRole("dialog", { name: "Quick capture" }), field = within(box).getByLabelText("Quick capture a task");
+      fireEvent.change(field, { target: { value: words } }); fireEvent.keyDown(field, { key: "Enter" });
+      await waitFor(() => expect(create).toHaveBeenCalled()); expect(create.mock.calls[0][0]).toMatchObject(task);
+    });
+
+  it.each([["Ring Leo tomorrow", { title: "Ring Leo", dueDate: tomorrow, planToday: false }], ["Ring Ada", { title: "Ring Ada", planToday: true }]])(
+    "the full form: %s", async (words, task) => {
+      const create = made(); window.history.replaceState(null, "", "/today"); await boot();
+      fireEvent.click(screen.getAllByRole("button", { name: /^New task/ })[0]);
+      const form = await screen.findByRole("dialog", { name: "New task" });
+      fireEvent.change(within(form).getByRole("textbox", { name: "Task title" }), { target: { value: words } });
+      fireEvent.click(within(form).getByRole("button", { name: "Create task" }));
+      await waitFor(() => expect(create).toHaveBeenCalled()); expect(create.mock.calls[0][0]).toMatchObject(task);
+    });
+});
 
 describe("App: your plan and theirs", () => {
   it("your own surfaces show your plan on a teammate's task; Team › Pulse shows theirs", async () => {

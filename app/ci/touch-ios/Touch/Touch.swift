@@ -80,29 +80,43 @@ final class Touch: XCTestCase {
         sleep(2); say("swipe from the edge  ->  \(see())")
     }
     func type(_ words: String) { app.typeText(words); sleep(1); say("type \"\(words)\"  ->  \(see())") }
-    /// A long press on Kanbo's icon, and one of the things it offers.
-    func fromIcon(_ what: String, _ name: String) {
+    /// A long press on Kanbo's icon: one of the things it offers, or nothing when that isn't among them.
+    func onIcon(_ what: String, _ name: String) -> XCUIElement? {
         let icon = home.icons["Kanbo"].firstMatch
         XCUIDevice.shared.press(.home); sleep(2)
         for _ in 1...3 where !(icon.exists && icon.isHittable) { home.swipeLeft(); sleep(2) }
-        guard icon.exists, icon.isHittable else { say("KANBO'S ICON ISN'T THERE"); photo(name); return }
+        guard icon.exists, icon.isHittable else { say("KANBO'S ICON ISN'T THERE"); photo(name); return nil }
         icon.press(forDuration: 1.4); let line = home.buttons[what].firstMatch, there = line.waitForExistence(timeout: 6); sleep(1); photo(name)
-        guard there else { say("THE ICON DOESN'T OFFER: \(what)"); XCUIDevice.shared.press(.home); return }
+        guard there else { say("THE ICON DOESN'T OFFER: \(what)"); XCUIDevice.shared.press(.home); return nil }
+        return line
+    }
+    /// …and pressed.
+    func fromIcon(_ what: String, _ name: String) {
+        guard let line = onIcon(what, name) else { return }
         line.tap(); _ = app.wait(for: .runningForeground, timeout: 40)
+    }
+    /// "Scan a card" leads into the CRM: it's among them only while one is open to somebody who's signed in (src/lib/scanOffer.ts). The menu itself is
+    /// there either way: "New task" is in it. (The phone is left on its Home Screen.)
+    func cardOnIcon(_ when: String, _ wanted: Bool, _ name: String) {
+        guard onIcon("New task", name) != nil else { return }
+        let there = home.buttons["Scan a card"].firstMatch.exists
+        say("\u{201c}Scan a card\u{201d} on the icon, \(when)  ->  \(there == wanted ? (there ? "there" : "not there") : there ? "IT'S STILL THERE" : "NOT THERE")")
+        XCUIDevice.shared.press(.home); sleep(1)
     }
 
     // MARK: The CRM in somebody's hand
 
-    /// "Scan a card" has been tapped. A simulator has no camera, so Kanbo asks for a picture (Cards.swift): the newest is the card (pictures-ios.sh).
+    /// "Scan a card" has been tapped. A simulator has no camera, so Kanbo asks for a picture (Cards.swift): the newest is the card, or the one after
+    /// those that came later (pictures-ios.sh).
     /// True once the form is there, filled in.
-    func scanned(_ name: String) -> Bool {
+    func scanned(_ name: String, nth: Int = 0) -> Bool {
         let form = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'Check the details'")).firstMatch
         let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
         for i in 1...4 {
             guard photos.firstMatch.waitForExistence(timeout: 20) else { say("NO PHOTOS TO CHOOSE FROM  ->  \(labels(app, 260))"); photo("\(name)-none"); return false }
             sleep(2); photo("\(name)-photos-\(i)")
-            // (which end the newest is at has changed between systems: the last, the first, and then their neighbours)
-            let all = photos.allElementsBoundByIndex, at = [all.count - 1, 0, all.count - 2, 1][i - 1]
+            // (which end the newest is at has changed between systems: where it should be from the first, then from the last, and then their neighbours)
+            let all = photos.allElementsBoundByIndex, at = [nth, all.count - 1 - nth, nth == 0 ? 1 : 0, all.count - 2][i - 1]
             guard all.indices.contains(at) else { break }
             say("photo \(at + 1) of \(all.count): \(all[at].label)")
             all[at].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -119,7 +133,7 @@ final class Touch: XCTestCase {
     /// A card becomes a person, the person is rung, the call is logged, and they go among the phone's contacts.
     func hand() {
         tap("=Create"); photo("in-26-menu"); tap("=Scan a card", wait: 1)
-        guard scanned("in-26-card") else { if thing("=Cancel").exists { tap("=Cancel") }; if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(2) }; return }
+        guard scanned("in-26-card", nth: 2) else { if thing("=Cancel").exists { tap("=Cancel") }; if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(2) }; return }
         say("the card: \(fields())  |  the company: \(says("Harbour & Vale") ? "yes" : "NO")  |  the fax beside it: \(says("020 7946 0299") ? "yes" : "NO")")
         tap("=Save", wait: 3); photo("in-26-saved")
         // (they're still on the company's page, where the way to the lists is back: a record has no menu of its own)
@@ -404,6 +418,7 @@ final class Touch: XCTestCase {
         app.activate(); sleep(3); if !thing("Open menu").isHittable { tap("Close"); sleep(1) }   // (New task, opened by the widget's +, closes with "Close", not "Cancel")
         picture("Hang the picture"); picture("Read this one", long: true)
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
+        cardOnIcon("signed out", false, "in-12-icon")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")
         // Apple's own sheet. This phone has no Apple Account, so nobody gets in: what the phone says to that, and what Kanbo says after it
@@ -414,6 +429,7 @@ final class Touch: XCTestCase {
             photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
         } else { say("NO BUTTON FOR APPLE") }
         invitation()
+        cardOnIcon("signed in again", true, "in-25-icon")
         comment()
         pull()
         whenAndWhere()
@@ -557,7 +573,9 @@ final class Touch: XCTestCase {
         add("Ring Leo tomorrow at 10"); tap("=Today", wait: 3)
         let yes = thing("=Continue"); let there = yes.waitForExistence(timeout: 40); sleep(1); photo("in-26-offer")
         say("its card: \(says("Know when something needs you") ? "it's there" : "NOT THERE"), and \(thing("Not now").exists ? "A WAY ROUND IT" : "one button")")
-        guard there else { return }
+        // (the day's plan above it can leave its button under the bar at the bottom)
+        for _ in 1...5 where there && !yes.isHittable { app.swipeUp(velocity: .slow); sleep(2) }
+        guard there, yes.isHittable else { say("ITS BUTTON CAN'T BE PRESSED  ->  \(see())"); return }
         yes.tap(); sleep(5); say("…and pressed: \(says("Know when something needs you") ? "THE CARD IS STILL THERE" : "it has gone")  ->  \(see())"); photo("in-26-on")
     }
     /// How long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and with nobody answering.
@@ -636,9 +654,10 @@ final class Touch: XCTestCase {
         let pages = [app, XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")].map { $0.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Ada Park'")).firstMatch }
         for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
         sleep(1)
-        let welcome = thing("Skip for now")
-        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) { break } }
-        XCTAssertTrue(welcome.exists, "nobody is signed in")
+        // (somebody who has answered the first questions long ago, as in the store's week, isn't asked them: then the way in has gone, and that's all)
+        let welcome = thing("Skip for now"), door = thing("Continue with Google")
+        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) || !door.exists { break } }
+        XCTAssertTrue(welcome.exists || !door.exists, "nobody is signed in")
         for _ in 1...6 { guard let no = ["Skip for now", "Not now", "Later"].first(where: { thing("=" + $0).waitForExistence(timeout: 3) }) else { break }; press(no) }
         say("signed in  ->  \(see())")
     }
@@ -673,8 +692,12 @@ final class Touch: XCTestCase {
         let came = sheet.waitForExistence(timeout: 10); say(came ? "the window for sharing is open" : "NO WINDOW FOR SHARING  ->  \(labels(app, 300))"); shot("ipad-6-share")
         XCTAssertEqual(app.state, .runningForeground, "sharing closed the app")
         let outside = app.otherElements["PopoverDismissRegion"].firstMatch, close = app.buttons["Close"].firstMatch
-        if outside.exists { outside.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap() } else if close.exists, close.isHittable { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap() }
-        sleep(2); say("the window for sharing is \(sheet.exists ? "STILL THERE" : "closed")  ->  \(see())")
+        // (beside the window, at the very top: halfway down the left side a press that comes late lands on the sidebar, and another page opens)
+        for _ in 0..<2 where sheet.exists {
+            if close.exists, close.isHittable { close.tap() } else { (outside.exists ? outside : app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.008)).tap() }
+            sleep(2)
+        }
+        say("the window for sharing is \(sheet.exists ? "STILL THERE" : "closed")  ->  \(see())")
         press("Close task"); stands("the task closed"); shot("ipad-7-lying")
 
         // another app beside it: Kanbo takes the left half with the keys for that (Globe, Control and the left arrow), if this iPad has windows

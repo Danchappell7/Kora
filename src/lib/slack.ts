@@ -24,6 +24,7 @@
    here throws except the three owner/admin actions, whose Error messages
    are sentences ready to show.
    ============================================================ */
+import { notYet } from "./newPeople";
 import type { SlackFailure, SlackPostKind, SlackPostResult, SlackStatus, StatusKind } from "../data/types";
 import { supabase } from "./supabase";
 import { fmtDay, SLACK_LIMITS, SLACK_URL_MAX, SLACK_WEBHOOK_RE, isSlackWebhookUrl as isWebhook } from "../../supabase/functions/_shared/slack.ts";
@@ -175,6 +176,8 @@ function actionError(e: unknown): Error {
   const msg = errText(e).toLowerCase();
   if (isMissingSchema(e)) { schemaMissing = true; return new Error(SLACK_COPY.unavailable); }
   if (isNetworkError(e)) return new Error(SLACK_COPY.offline);
+  const closed = notYet(e);
+  if (closed) return new Error(closed);
   if (msg.includes("not allowed")) return new Error(SLACK_COPY.notAllowed);
   if (msg.includes("invalid webhook url")) return new Error(SLACK_COPY.invalidUrl);
   if (msg.includes("invalid time")) return new Error(SLACK_COPY.invalidTime);

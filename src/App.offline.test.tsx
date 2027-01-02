@@ -8,6 +8,12 @@ import { ToastProvider } from "./components/Toast";
 import { store, type Bootstrap } from "./data/store";
 import type { Task } from "./data/types";
 import { offlineQueue } from "./lib/offlineQueue";
+import { __resetAiThereForTests } from "./lib/aiThere";
+
+/** Whether Kanbo has only just been opened (lib/justOpened): the tests say so themselves. */
+const started = vi.hoisted(() => ({ justNow: false }));
+vi.mock("./lib/justOpened", () => ({ justOpened: () => started.justNow }));
+vi.mock("./lib/agreements", async (original) => ({ ...(await original<typeof import("./lib/agreements")>()), aiMayAsk: async () => true }));
 
 type How = { again?: boolean; meanwhile?: (copy: Bootstrap) => void; noAnswer?: () => void };
 const real = store.bootstrap.bind(store), wasConfigured = store.configured;
@@ -230,6 +236,20 @@ describe("the phone app, whose copy is up before Kanbo has answered", () => {
     await answer({ ...full, ...me });
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(screen.queryByRole("dialog", { name: "Welcome to Kanbo" })).toBeNull();
+  });
+
+  it.each([["nothing touched meanwhile", false], ["something begun meanwhile", true]] as const)("in the app, a slow start is still a start: the AI's question comes with the answer (%s)", async (_what, begun) => {
+    const w = window as { Capacitor?: unknown }; w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android" };
+    localStorage.setItem("kanbo-photo-later:m-self", String(Date.now())); vi.stubEnv("VITE_SUPABASE_URL", "https://kanbo.example");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, ai: true })))); __resetAiThereForTests(); started.justNow = true;
+    const question = () => screen.queryByRole("dialog", { name: "Use Kanbo’s AI?" }), a_while = () => act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+    try {
+      const { noAnswer, answer } = await opening("/my-tasks");
+      await noAnswer(); await a_while(); expect(question()).toBeNull();        // (not while nobody answers)
+      if (begun) started.justNow = false;
+      await answer(full); await a_while();
+      if (begun) expect(question()).toBeNull(); else await waitFor(() => expect(question()).toBeInTheDocument());
+    } finally { delete w.Capacitor; vi.unstubAllGlobals(); vi.unstubAllEnvs(); started.justNow = false; }
   });
 
   it("an error from the server instead of the answer: it's asked again, and again, with what's on the screen left as it is", async () => {

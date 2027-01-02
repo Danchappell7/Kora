@@ -12,6 +12,12 @@ describe("scrubCapabilityUrls", () => {
     expect(scrubCapabilityUrls("/f/Ab3_x-9QwErTyUiOpAsDfGhJ?utm=1")).toBe("/f/:token?utm=1");
   });
 
+  it("replaces a booking link's code and a booking's own token", () => {
+    expect(scrubCapabilityUrls("https://www.kanbo.co.uk/booking/ab3k9 and /book/ada-hello?x=1")).toBe("https://www.kanbo.co.uk/booking/:token and /book/:token?x=1");
+    expect(scrubText("https://x.supabase.co/functions/v1/book?code=ada-hello&from=1")).not.toContain("ada-hello");
+    expect([routeName("/book/ada-hello"), routeName("https://www.kanbo.co.uk/booking/ab3")]).toEqual(["/book/:token", "/booking/:token"]);
+  });
+
   it("replaces ?t= tokens on form and calendar-feed requests, keeping the other parameters", () => {
     expect(scrubCapabilityUrls("https://x.supabase.co/functions/v1/public-form?t=Ab3_x-9QwErTyUiOp"))
       .toBe("https://x.supabase.co/functions/v1/public-form?t=:token");

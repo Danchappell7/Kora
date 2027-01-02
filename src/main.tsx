@@ -7,14 +7,14 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FullLoader } from "./components/FullLoader";
 import { initMonitoring } from "./lib/monitoring";
 import { listenForInstallPrompt } from "./lib/install";
-import { applyPublicTheme, publicFormTokenFromPath } from "./lib/publicPage";
+import { applyPublicTheme, bookingFromPath, publicFormTokenFromPath } from "./lib/publicPage";
 import { publicPageOf } from "./lib/publicPages";
 import { prefetch } from "./lib/lazyLoad";
 import { isSupabaseConfigured } from "./lib/backend";
 import { applyAppearance, loadAppearance } from "./lib/appearance";
 import {
-  Root, LegalPage, PublicFormPage, UnsubscribePage, likelySignedIn, crmArea, isCrmPath, tidyCrmAddress,
-  rootChunk, appChunk, signInChunk, adminChunk, legalChunk, publicFormChunk, unsubscribeChunk,
+  Root, LegalPage, PublicFormPage, BookPage, UnsubscribePage, likelySignedIn, crmArea, isCrmPath, tidyCrmAddress,
+  rootChunk, appChunk, signInChunk, adminChunk, legalChunk, publicFormChunk, bookChunk, unsubscribeChunk,
 } from "./entryChunks";
 import "./styles/fonts";
 import "./styles/globalSheets";
@@ -38,16 +38,19 @@ const legal = publicPageOf(path);
 // Public request forms: /f/<token> is a standalone page for people without an
 // account — no auth, no app shell (f9 owns this route and src/public/).
 const publicFormToken = publicFormTokenFromPath(path);
+// Booking links (/book/<code>, /booking/<token>): for people without an account too.
+const booking = bookingFromPath(path);
 // The link at the foot of a CRM email: a standalone page too, for whoever got the email.
 const isUnsubscribe = path === "/unsubscribe";
 // Paper unless the visitor's system is dark (never the app's saved theme), set
 // before the first paint so the page doesn't flash Navy while its code loads
-if (publicFormToken !== null || isUnsubscribe) applyPublicTheme();
+if (publicFormToken !== null || booking || isUnsubscribe) applyPublicTheme();
 
 // Each page is its own chunk (see entryChunks): ask for this one's now, all at
 // once, rather than one after another as React reaches them. Root (the session)
 // always; then the app for someone who's signed in, the sign-in site for anyone else.
 if (publicFormToken !== null) prefetch(publicFormChunk);
+else if (booking) prefetch(bookChunk);
 else if (isUnsubscribe) prefetch(unsubscribeChunk);
 else if (legal) prefetch(legalChunk);
 else {
@@ -76,6 +79,8 @@ function renderApp(): void {
         <ToastProvider>
           {publicFormToken !== null ? (
             <Suspense fallback={null}><PublicFormPage token={publicFormToken} /></Suspense>
+          ) : booking ? (
+            <Suspense fallback={null}><BookPage at={booking} /></Suspense>
           ) : isUnsubscribe ? (
             <Suspense fallback={null}><UnsubscribePage /></Suspense>
           ) : legal ? (
@@ -95,7 +100,7 @@ renderApp();
 // open overnight shows the right "Today", overdue flags and date presets the
 // next morning. Minute-level updates (Plan's now-line) go only to components
 // that call useNowMin(). (Loaded with the app's code: public pages never need it.)
-if (!legal && publicFormToken === null && !isUnsubscribe) {
+if (!legal && publicFormToken === null && !booking && !isUnsubscribe) {
   import("./lib/liveClock").then(({ startLiveClock }) => startLiveClock(renderApp), () => { /* the app's own load reports it */ });
 }
 

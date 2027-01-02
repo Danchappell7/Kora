@@ -271,7 +271,7 @@ const server = createServer(async (q, r) => {
   if (at === "/functions/v1/crm" && url.searchParams.get("action") === "ping" && asks()) return answer(200, { ok: true, ai: true });
   // the website's file with the lowest version that still works
   if (at === "/app-version.json") { const low = away && existsSync(beside("lowest")) ? readFileSync(beside("lowest"), "utf8").trim() : null; if (low) say(`asked for the lowest version: ${low}`); return low ? answer(200, { ios: low, android: low }) : answer(404, { message: "no such file" }); }
-  if (meets && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, selectedCalendars: null }] });
+  if (meets && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, canWrite: true, selectedCalendars: [{ id: "ada", name: "Ada's calendar", color: "#3f7de0", primary: true, canWrite: true }] }] });
   if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself

@@ -15,6 +15,7 @@
    Until migration 0050 and the mcp function are live, list and prepare say so
    (McpNotReady), and the rest of the app carries on as before.
    ============================================================ */
+import { notYet } from "./newPeople";
 import { authorizeRedirect, type AuthorizeRequest } from "../../supabase/functions/_shared/mcp/oauthCore.ts";
 import { MCP_ISSUER, MCP_RESOURCE } from "../../supabase/functions/_shared/mcp/metadata.ts";
 import type { PreparedClient } from "../../supabase/functions/_shared/mcp/oauth.ts";
@@ -126,6 +127,8 @@ const APPROVE_MESSAGES: Record<ApproveFailure, string> = {
 };
 
 export function approveFailure(e: unknown): ApproveError {
+  const closed = notYet(e);
+  if (closed) return new ApproveError("not_allowed", closed);
   const msg = String((e as { message?: unknown })?.message ?? e ?? "");
   const code = String((e as { code?: unknown })?.code ?? "");
   const kind: ApproveFailure =

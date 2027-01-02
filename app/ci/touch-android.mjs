@@ -77,12 +77,12 @@ const answers = async () => {
   say("ANDROID SAYS KANBO ISN'T RESPONDING"); photo("not-responding");
   const wait = spot("Wait"); if (wait) sh("input", "tap", ...wait); await nap(5000);
 };
-/** A long press on Kanbo's icon among the phone's apps, and one of the things it offers (a phone shows the longer words where they fit). */
-async function fromIcon(what, name) {
+/** A long press on Kanbo's icon among the phone's apps: where one of the things it offers is (a phone shows the longer words where they fit). */
+async function onIcon(what, name, tries = 4) {
   // (every phone's home screen opens its list of apps in its own way, and one that has just been switched on is still moving its icons about)
   const up = ["swipe", "540", "1900", "540", "500", "250"];
   let seen = false;
-  for (const way of [up, ["keyevent", "284"], ["swipe", "540", "1500", "540", "200", "120"], up]) {
+  for (const way of [up, ["keyevent", "284"], ["swipe", "540", "1500", "540", "200", "120"], up].slice(0, tries)) {
     sh("input", "keyevent", "3"); await nap(1500); sh("input", ...way); await nap(2000);
     const icon = spot("Kanbo"); if (!icon) continue;
     seen = true; sh("input", "swipe", ...icon, ...icon, "1200"); await nap(1500);
@@ -91,10 +91,19 @@ async function fromIcon(what, name) {
     const fold = line ? null : spot("Shortcuts");
     if (fold) { photo(`${name}-folded`); for (const x of ["893", fold[0]]) if (!line) { sh("input", "tap", x, fold[1]); await nap(1200); line = spot(what); } }
     photo(name);
-    if (line) { sh("input", "tap", ...line); await nap(1000); return; }
+    if (line) return line;
     say(`(the icon was pressed at ${icon.join(",")}, and its menu says: ${words()})`);
   }
   say(seen ? `THE ICON DOESN'T OFFER: ${what}` : "KANBO'S ICON ISN'T AMONG THE APPS");
+  return null;
+}
+/** …and pressed. */
+async function fromIcon(what, name) { const line = await onIcon(what, name); if (line) { sh("input", "tap", ...line); await nap(1000); } }
+/** "Scan a card" leads into the CRM: it's among them only while one is open to somebody who's signed in (src/lib/scanOffer.ts). The menu itself is there either way: "New task" is in it. */
+async function cardOnIcon(when, wanted, name) {
+  if (!(await onIcon("(?:Add a new|New) task", name, 2))) return;
+  const there = /text="Scan a (?:business )?card"/.test(sh("cat", "/sdcard/window.xml"));
+  say(`“Scan a card” on the icon, ${when}  ->  ${there === wanted ? (there ? "there" : "not there") : there ? "IT'S STILL THERE" : `NOT THERE: ${words()}`}`);
 }
 /** Kanbo has been left (by a Back too many, say): opened again, and said, so that what follows still tells something. */
 const inFront = async () => { await answers(); if (front()) return; sh("am", "start", "-n", `${id}/.MainActivity`); await nap(1500); say(`KANBO HAD BEEN LEFT: opened again  ->  ${await see()}`); };
@@ -276,11 +285,13 @@ if (signin) {
     await open(); let line = ""; for (let i = 0; i < 40 && !/Read this one/.test(line = came()); i++) await nap(500); const last = line.split("  |  ").slice(-2).join("  |  "); say(`Kanbo opened  ->  ${/1080 x 12000, no place/.test(last) ? "as wide as it was" : "NOT AS IT SHOULD BE"}: ${last}`);
   }
   await leaves(); await menu(); await tap("Ada Park"); await tap("Sign out", 4000); photo("in-11-out"); await wayIn("signed out");
+  await cardOnIcon("signed out", false, "in-20-icon");
   sh("input", "keyevent", "3"); await nap(1000); sh("cmd", "statusbar", "expand-settings"); await nap(3000); sh("cmd", "statusbar", "click-tile", tile); await nap(4000); say(`the tile, signed out  ->  ${window()}`); photo("in-20-signed-out"); sh("input", "keyevent", "4"); await nap(1000); spot("Today"); say(`the Home Screen, signed out  ->  ${words()}`); photo("in-23-home");
   await comes("due"); say(`signed out, one for the person before  ->  ${/pkg=uk\.co\.kanbo\.app/.test(sh("dumpsys", "notification")) ? "IT IS SHOWN" : "not shown"}`);
   await open(); say("opened after signing out  ->  " + await heading(/Continue with Google/)); await nap(2500); photo("in-24-apple");
   // …and in again, with Apple: its page in the phone's own window, and back
   await tap("Continue with Apple", 7000); photo("in-24-page"); sh("input", "tap", "540", "1300"); await nap(6000); say(`back from Apple's page, its window has gone: ${front()}  ->  ` + await heading(/Today|My tasks/)); photo("in-24-in");
+  await cardOnIcon("signed in again", true, "in-24-icon");
   // an invitation that went to another address of hers, opened on this phone: she's asked, and joins with the account she's in
   sh("am", "start", "-a", "android.intent.action.VIEW", "-d", `https://www.kanbo.co.uk/?claim=${"I".repeat(43)}`, "-n", `${id}/.MainActivity`); await nap(3000);
   say("an invitation opened  ->  " + await until(/over it: Join Rillbrook/)); await nap(800); photo("in-25-asks");
@@ -303,7 +314,8 @@ if (signin) {
   sh("input", "keyevent", "3"); await nap(1500); await clean(); await comes("comment"); await shade("in-26-list", "Leo Grant commented");
   if (await press("Leo Grant commented")) { let now = ""; for (let i = 0; i < 30 && !/view/.test(now); i++) { now = String(await one()); await nap(300); } say(`a notice about a comment  ->  ${now}  ->  ${front() ? await see() : "KANBO DIDN'T OPEN"}`); photo("in-26-comment"); await nap(5000); say(`a moment later  ->  ${await one()}`); await back(); }
   // the same once the phone has shut Kanbo with another task open: what's pressed comes before where they were (App.tsx, openPath)
-  await tap("My tasks", 2500); await tap("Ring Leo", 2500); say(`another task  ->  ${await see()}`); sh("input", "keyevent", "3"); await nap(8000); sh("am", "kill", id); await nap(1000);
+  // (the notice has taken them back to the first team: the task made there, not Rillbrook's)
+  await tap("My tasks", 2500); await tap("Call the printer", 2500); say(`another task  ->  ${await see()}`); sh("input", "keyevent", "3"); await nap(8000); sh("am", "kill", id); await nap(1000);
   try { sh("pidof", id); say("THE PHONE DIDN'T CLOSE IT"); } catch { say("the phone closed it"); }
   await clean(); await comes("comment"); await shade("in-26-shut-list", "Leo Grant commented");
   if (await press("Leo Grant commented")) { await attach(); let now = ""; for (let i = 0; i < 60 && !/view/.test(now); i++) { now = String(await one()); await nap(400); } say(`its notice, with Kanbo shut  ->  ${now}  ->  ${await see()}`); photo("in-26-shut"); await back(); }

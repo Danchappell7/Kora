@@ -34,12 +34,14 @@ const FAQS: { q: string; a: string }[] = [
 
 const sectionPad: React.CSSProperties = { maxWidth: 1080, margin: "0 auto", padding: "0 24px" };
 
-export function Landing({ onGetStarted, onSignIn, signupDisabled }: {
+export function Landing({ onGetStarted, onSignIn, signupDisabled, doorOpen }: {
   onGetStarted: () => void;
   onSignIn: () => void;
   signupDisabled?: boolean;
+  /** a new account starts at once (0068): nobody has to ask first */
+  doorOpen?: boolean;
 }) {
-  const primaryLabel = signupDisabled ? "Sign in" : "Request early access";
+  const primaryLabel = signupDisabled ? "Sign in" : doorOpen ? "Create an account" : "Request early access";
   const onPrimary = signupDisabled ? onSignIn : onGetStarted;
   // the smallest phones can't fit the wordmark and both nav buttons
   const tiny = useMediaQuery("(max-width: 379px)");
@@ -62,7 +64,7 @@ export function Landing({ onGetStarted, onSignIn, signupDisabled }: {
             ) : (
               <>
                 <button className="btn btn-ghost" onClick={onSignIn} style={{ padding: "9px clamp(11px, 3vw, 16px)", whiteSpace: "nowrap" }}>Sign in</button>
-                <button className="btn btn-accent" onClick={onPrimary} style={{ padding: "9px clamp(11px, 3vw, 16px)", whiteSpace: "nowrap" }}>Request access</button>
+                <button className="btn btn-accent" onClick={onPrimary} style={{ padding: "9px clamp(11px, 3vw, 16px)", whiteSpace: "nowrap" }}>{doorOpen ? "Create an account" : "Request access"}</button>
               </>
             )}
           </div>

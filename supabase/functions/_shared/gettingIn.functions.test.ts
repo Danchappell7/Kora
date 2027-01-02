@@ -4,7 +4,7 @@
    two addresses, and that no code, token, name or address reaches a log; that an account is deleted whatever Apple
    says; and that an invitation goes out as it always did when 0066 isn't there. */
 import { generateKeyPairSync } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_IDS } from "./appIds.ts";
 import { forgetPhonePush } from "./phonepush.ts";
 
@@ -13,7 +13,7 @@ const ENV: Record<string, string | undefined> = {};
 const BASE = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", APP_URL: "https://www.kanbo.example/", APPLE_SIGNIN_KEY: `KEYID67890.${Buffer.from(pem).toString("base64")}`,
   RESEND_API_KEY: "re_x", REMINDER_FROM: "Kanbo <no-reply@kanbo.example>" };
 type Row = Record<string, any>;
-let DB: Record<string, Row[]>, missing: Set<string>, caller: Row | null, deleteFails = false, account: Row | null, role = "owner", orphans: Row[] = [];
+let DB: Record<string, Row[]>, missing: Set<string>, caller: Row | null, deleteFails = false, account: Row | null, role = "owner", orphans: Row[] = [], door: Record<string, Row> = {};
 
 function table(name: string) {
   let op = "select", payload: Row = {}, opts: Row = {}; const is: Array<(r: Row) => boolean> = [];
@@ -42,7 +42,7 @@ function table(name: string) {
   return q;
 }
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: () => ({
-  from: table, rpc: async (fn: string) => (/^(storage_cleanup|leaving_)/.test(fn) ? { data: null, error: null } : fn !== "apple_orphans" ? { data: role, error: null } : missing.has(fn) ? { data: null, error: { code: "PGRST202", message: "Could not find the function" } } : { data: orphans, error: null }), storage: { from: () => ({ list: async () => ({ data: [], error: null }) }) },
+  from: table, rpc: async (fn: string) => (/^(storage_cleanup|leaving_)/.test(fn) ? { data: null, error: null } : fn.startsWith("door_") ? door[fn] ?? { data: null, error: { code: "PGRST202" } } : fn !== "apple_orphans" ? { data: role, error: null } : missing.has(fn) ? { data: null, error: { code: "PGRST202", message: "Could not find the function" } } : { data: orphans, error: null }), storage: { from: () => ({ list: async () => ({ data: [], error: null }) }) },
   auth: {
     getUser: async () => ({ data: { user: caller }, error: null }),
     admin: {
@@ -286,5 +286,78 @@ describe("invite-member", () => {
     role = "member"; expect((await go()).status).toBe(403);
     role = "admin"; DB.workspace_members[0].status = "active"; expect((await go()).status).toBe(409);
     expect(DB.invite_claims).toBeUndefined(); expect(asked).toEqual([]);
+  });
+
+  describe("with 0068", () => {
+    const yes = { data: null, error: null }, requests = () => (DB.access_requests ?? []).map((r) => r.status);
+    beforeEach(() => { door = { door_invite_mail: yes, door_invite_known: { data: true, error: null } }; });
+    afterEach(() => { door = {}; });
+
+    it("an invitation the database won't have emailed isn't: its own sentence comes back, and it can be tried again", async () => {
+      door.door_invite_mail = { data: "You can send ten of these a day.", error: null };
+      for (let i = 0; i < 2; i++) {
+        const r = await go();
+        expect([r.status, await r.json()]).toEqual([429, { ok: false, sent: false, reason: "inviter_limit", error: "You can send ten of these a day." }]);
+      }
+      door.door_invite_mail = { data: null, error: { code: "57014" } };
+      expect((await go()).status).toBe(429);
+      expect([asked, requests(), DB.invite_claims]).toEqual([[], [], undefined]);
+      door.door_invite_mail = yes;
+      expect((await go()).status).toBe(200);
+      expect(asked).toHaveLength(1);
+    });
+
+    it("from somebody nobody has approved, it approves nobody", async () => {
+      hasAccount(true); DB.profiles[1].approved = false;
+      door.door_invite_known = { data: false, error: null };
+      expect((await go()).status).toBe(200);
+      expect([DB.profiles[1].approved, requests()]).toEqual([false, []]);
+      DB.rate_limits = []; door.door_invite_known = { data: true, error: null };
+      expect((await go()).status).toBe(200);
+      expect([DB.profiles[1].approved, requests()]).toEqual([true, ["approved"]]);
+    });
+
+    it("from somebody nobody has approved to somebody who uses Kanbo: the email says to use the button and say yes, and never goes without the way in", async () => {
+      hasAccount(true); door.door_invite_known = { data: false, error: null };
+      expect(await (await go()).json()).toEqual({ ok: true, sent: true });
+      expect(mail().text).toContain("Use the button below, sign in as ana@acme.example, and say yes to joining Northwind Studio. You won’t be in it until you do.");
+      expect(mail().text).not.toContain("workspace switcher");
+      expect(mail().text).toMatch(/Open Kanbo: https:\/\/www\.kanbo\.example\/\?claim=[\w-]{43}/);
+      const sent = asked.length;
+      DB.rate_limits = []; missing.add("invite_claims");
+      expect((await go()).status).toBe(502);
+      expect(asked).toHaveLength(sent);
+      // (somebody new doesn't need it)
+      DB.rate_limits = []; DB.profiles.pop(); account = null;
+      expect(await (await go()).json()).toEqual({ ok: true, sent: true });
+    });
+
+    it("whoever waits is told to use the button too, and what may follow; never signed in or brand new, the set-up link says the same", async () => {
+      door.door_invite_known = { data: false, error: null };
+      const MAY = "Kanbo may then ask you to say yes to joining Northwind Studio, or to wait until we’ve approved your account.";
+      expect(await (await go()).json()).toEqual({ ok: true, sent: true });                       // (nobody has that address yet)
+      expect(mail().text).toContain(`Accept the invite and choose a password. ${MAY}`); expect(mail().text).not.toContain("go straight into"); expect(mail().text).toContain("Forgot password?");
+      for (const signedIn of [false, true]) {
+        DB.rate_limits = []; DB.profiles.length = 1; hasAccount(signedIn); DB.profiles[1].approved = false;
+        expect(await (await go()).json()).toEqual({ ok: true, sent: true });
+        expect(mail().text).toContain(signedIn ? `You already have a Kanbo account. Use the button below and sign in as ana@acme.example. ${MAY}` : `Accept the invite and choose a password. ${MAY}`);
+        for (const not of ["workspace switcher", "go straight into", "Forgot password?"]) expect(mail().text).not.toContain(not);
+        if (!signedIn) expect(mail().text).toContain("If it has expired, ask Olive to send the invitation again.");
+        expect(mail().text).toMatch(/[?&]claim=[\w-]{43}/);
+        // without the secret nothing would let them in
+        DB.rate_limits = []; missing.add("invite_claims"); expect((await go()).status).toBe(502); missing.clear();
+      }
+    });
+
+    it("the email of somebody the admin knows is today's, to the letter", async () => {
+      hasAccount(true); await go(); const now = words(mail());
+      door = {}; DB.rate_limits = []; DB.invite_claims = [];
+      await go(); expect(words(mail())).toEqual(now);
+    });
+
+    it("says it knows about new people, when /admin asks", async () => {
+      const r = await handlers.invite(new Request("https://project.supabase.co/functions/v1/invite-member", { method: "POST", body: JSON.stringify({ ping: "door" }) }));
+      expect(await r.json()).toEqual({ ok: true, door: 1 });
+    });
   });
 });

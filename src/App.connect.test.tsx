@@ -9,6 +9,7 @@ import { setCalendarTrip } from "./crm/views/email/calendarTrip";
 import { endTrip, howItWent, setOff } from "./crm/views/email/parts";
 import { store } from "./data/store";
 import { loadAllChunks } from "./lib/lazyLoad";
+import { CALENDAR_CHANGED } from "./lib/calendars";
 import { noteConnectFrom } from "./lib/mail/connectFrom";
 import { MailError, mailApi } from "./lib/mail/mailApi";
 
@@ -96,5 +97,22 @@ describe("having set off from Kanbo's own Mail or Calendar", () => {
     cleanup(); await back("?calendar=error"); expect(await screen.findByText("Couldn't connect that calendar. Please try again.")).toBeInTheDocument(); expect(window.location.pathname).toBe("/calendar");
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); }); expect(went).not.toHaveBeenCalled();
     expect(howItWent("mail", WS)).toBeUndefined(); expect(howItWent("calendar", "box-1")).toBeUndefined();
+  }, 40_000);
+});
+
+describe("a calendar Kanbo may change", () => {
+  it("the box for it left unticked at Google: connected, and it says that Kanbo can only read it", async () => {
+    vi.spyOn(mailApi, "accounts").mockRejectedValue(new Error("off"));
+    const done = vi.spyOn(store, "finishCalendarConnect").mockResolvedValue({ provider: "google", accountEmail: "ada@people.example", canWrite: false });
+    await back("?calendar=finish&calendar_state=s&calendar_code=c");
+    expect(await screen.findByText(/Kanbo can only read this account, because the box for changing events was left unticked/)).toBeInTheDocument();
+    cleanup(); done.mockResolvedValue({ provider: "google", accountEmail: "ada@people.example", canWrite: true });
+    await back("?calendar=finish&calendar_state=s&calendar_code=c");
+    expect(await screen.findByText("Google calendar connected (ada@people.example)")).toBeInTheDocument(); expect(screen.queryByText(/can only read this account/)).toBeNull();
+  }, 40_000);
+  it("Calendar changed something: Today's events are read again, once for several changes", async () => {
+    await back(""); const read = vi.spyOn(store, "calendarEvents"); await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); read.mockClear();
+    for (let i = 0; i < 3; i++) window.dispatchEvent(new Event(CALENDAR_CHANGED));
+    await waitFor(() => expect(read).toHaveBeenCalled(), { timeout: 5_000 }); expect(read).toHaveBeenCalledTimes(1);
   }, 40_000);
 });

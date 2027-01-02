@@ -31,7 +31,8 @@ plutil -extract UIDeviceFamily json -o - "$signs/Info.plist"; echo
 use() { # <test> <name for its files> [STORE=1]
   env ${3:+"$3"} node "$(dirname "$0")/pretend.mjs" 9977 "$out/$2-service.txt" & service=$!
   xcrun simctl uninstall "$u" "$id"; xcrun simctl install "$u" "$signs"
-  TEST_RUNNER_OUT="$out" xcodebuild test -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch "-only-testing:Touch/Touch/$1" CODE_SIGN_IDENTITY=- 2>&1 | tail -60 > "$out/$2-build.txt"
+  TEST_RUNNER_OUT="$out" xcodebuild test -project app/ci/touch-ios/Touch.xcodeproj -scheme Touch -destination "id=$u" -derivedDataPath build-touch "-only-testing:Touch/Touch/$1" CODE_SIGN_IDENTITY=- > "$out/whole.txt" 2>&1
+  { grep -a "error: " "$out/whole.txt" | head -20; tail -60 "$out/whole.txt"; } > "$out/$2-build.txt"; rm "$out/whole.txt"
   kill $service; wait $service 2> /dev/null
   grep -E "error|passed|failed" "$out/$2-build.txt" | tail -8
 }

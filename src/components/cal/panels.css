@@ -1,0 +1,225 @@
+/* ============================================================
+   KANBO — Calendar: the bar, the panels beside the days, and the
+   forms. Quiet: what can be changed looks like words until it's
+   pointed at. Hairlines and greys; purple for what's on.
+   ============================================================ */
+
+/* ---- the bar ---- */
+.kcp-bar { display: flex; align-items: center; gap: 6px; flex-shrink: 0; height: 48px; padding: 0 12px; border-bottom: 1px solid var(--line); min-width: 0; container: kcp-bar / inline-size; }
+.kcp-missing { flex-shrink: 0; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); font: 400 12px/18px var(--font-ui); color: var(--ink-2); }
+.kcp-bar h2 { flex-shrink: 0; max-width: 55cqw; margin: 0 6px 0 2px; font: 600 16px/24px var(--font-ui); letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kcp-way { display: flex; align-items: center; gap: 2px; }
+.kcp-gap { flex: 1 1 0; min-width: 0; }
+.kcp-busy { display: inline-flex; color: var(--icon-quiet); }
+.kcp-seglist { display: none; }
+.kcp-join { display: inline-flex; align-items: center; gap: 6px; min-width: 52px; max-width: 260px; height: 28px; padding: 0 10px; border-radius: var(--r-sm); background: var(--accent-tint); color: var(--accent-text); font: 600 12px/16px var(--font-ui); text-decoration: none; white-space: nowrap; }
+.kcp-join > span { overflow: hidden; text-overflow: ellipsis; }
+.kcp-join b { font-weight: 600; } .kcp-join small { font: inherit; font-variant-numeric: tabular-nums; }
+.kcp-join > svg { flex-shrink: 0; }
+@media (hover: hover) { .kcp-join:hover { background: var(--accent-glow); } }
+/* (what there's room for depends on the panels beside it, not on the window) */
+@container kcp-bar (max-width: 940px) { .kcp-join { flex-shrink: 0; } .kcp-join b, .kcp-join small { display: none; } }
+@container kcp-bar (max-width: 600px) { .kcp-join { min-width: 0; } .kcp-join > span { display: none; } }
+@container kcp-bar (max-width: 700px) { .kcp-seg { display: none; } .kcp-seglist { display: inline-flex; } }
+.kcp-bar[data-narrow] { gap: 4px; padding: 0 calc(var(--gutter) - 6px); height: 52px; }
+@container kcp-bar (max-width: 520px) { .kcp-new { width: 28px; padding: 0; } .kcp-new .kbtn-label { display: none; } }
+.kcp-bar[data-narrow] .kcp-seglist { display: inline-flex; }
+.kcp-bar[data-narrow] h2 { margin: 0; flex-shrink: 1; }
+.kcp-bar[data-narrow] > .kbtn { padding-inline: 6px; }
+/* (the longest month, and "Wed 29 Sep", whole on a phone 360 wide, and the narrowest say the month in three letters. A container's width is without its padding: 20px less than the phone's) */
+@container kcp-bar (max-width: 352px) { .kcp-bar[data-narrow] h2 { font-size: 15px; } .kcp-bar[data-narrow] > .kcp-busy { display: none; } }
+@container kcp-bar (max-width: 320px) { .kcp-bar[data-narrow] h2[data-least] { display: flex; align-items: center; font-size: 0; } .kcp-bar[data-narrow] h2[data-least]::after { content: attr(data-least) / ""; font-size: 15px; } }
+.kcp-bar[data-narrow] .kcp-pick { white-space: nowrap; padding-inline: 6px; } .kcp-bar[data-narrow] .kcp-join { gap: 0; min-width: 0; padding: 0 9px; }
+.kcp-bar[data-narrow] .kcp-join b, .kcp-bar[data-narrow] .kcp-join small { display: none; }
+
+/* ---- a word that opens a menu, and menus ---- */
+.kcp-pick { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; padding: 3px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink); font: 500 13px/20px var(--font-ui); text-align: left; cursor: pointer; }
+.kcp-pick[data-quiet] { color: var(--ink-2); }
+.kcp-pick[data-still] { cursor: default; padding-inline: 0; }
+.kcp-pick > svg { flex-shrink: 0; color: var(--icon-quiet); }
+.kcp-picktext { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kcp-pick:focus-visible, .kcp-pick[aria-expanded="true"] { background: var(--fill-1); }
+@media (hover: hover) { button.kcp-pick:hover { background: var(--fill-1); } }
+.kcp-itemtext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcp-itemnote { flex-shrink: 0; margin-left: auto; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.kmenu-item .kcp-itemtext { display: flex; align-items: center; gap: 8px; }
+.kcp-itemtime { min-width: 56px; margin-left: 0; text-align: right; }
+.kmenu-item[data-at="true"] { background: var(--fill-1); }
+.kcp-timeopt { font-variant-numeric: tabular-nums; }
+.kcp-timeopt[aria-selected="true"] { color: var(--accent-text); font-weight: 600; background: var(--bg-selected); }
+.kcp-menuhint { max-width: 220px; margin: 0; padding: 4px 8px 8px; font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
+.kcp-zones { max-height: 300px; margin-top: 4px; overflow: auto; overscroll-behavior: contain; }
+.kcp-none { margin: 0; padding: 12px 8px; font: 400 13px/20px var(--font-ui); color: var(--ink-3); }
+.kcp-find { width: 100%; }
+.kcp-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+
+/* ---- how it's shown ---- */
+.kcp-view { display: flex; flex-direction: column; gap: 2px; width: 288px; max-width: 100%; padding: 4px; }
+.kcp-viewrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 4px 0 8px; font: 500 13px/20px var(--font-ui); color: var(--ink); }
+.kcp-viewtall { min-height: 40px; }
+.kcp-viewsub { padding-left: 16px; color: var(--ink-2); }
+.kcp-view .ktoggle { min-height: 32px; padding: 0 4px 0 8px; }
+.kcp-step { display: inline-flex; align-items: center; } .kcp-step output { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.kcp-addzone { color: var(--ink-2); }
+.kcp-swatches { display: flex; flex-wrap: wrap; gap: 6px; width: 196px; padding: 6px 8px 8px; }
+.kcp-swatch { position: relative; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: var(--c); color: oklch(1 0 0); cursor: pointer; }
+.kcp-swatchnone { width: 100%; min-height: 28px; padding: 0 2px; border: 0; background: none; font: 500 12px/16px var(--font-ui); color: var(--ink-2); text-align: left; cursor: pointer; }
+.kcp-swatch:focus-visible, .kcp-swatchnone:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- the left panel ---- */
+.kcp-side { padding: 10px 8px 24px; box-sizing: border-box; }
+.kcp-side ul, .kcp-sheet ul { list-style: none; margin: 0; padding: 0; }
+.kcp-veil { position: absolute; inset: 48px 0 0; z-index: calc(var(--z-header) + 2); background: color-mix(in oklch, var(--ink) 12%, transparent); }
+.kcp-mini { padding: 0 4px 10px; }
+.kcp-minihead { display: flex; align-items: center; } .kcp-minihead h3 { flex: 1; margin: 0; padding-left: 6px; font: 600 13px/20px var(--font-ui); color: var(--ink); }
+.kcp-minigrid > [role="row"] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.kcp-mini[data-weeks] .kcp-minigrid > [role="row"] { grid-template-columns: 20px repeat(7, minmax(0, 1fr)); }
+.kcp-minigrid [role="columnheader"] { display: grid; place-items: center; height: 24px; font: 500 11px/16px var(--font-ui); color: var(--ink-3); }
+.kcp-miniweek { display: grid; place-items: center; font: 500 10px/16px var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink-4); }
+.kcp-minigrid [role="gridcell"] { position: relative; display: grid; place-items: center; padding: 1px 0; }
+.kcp-minigrid [role="gridcell"][data-on]::before { content: ""; position: absolute; inset: 2px 0; background: var(--fill-2); }
+.kcp-minigrid [role="gridcell"][data-first]::before { border-radius: 7px 0 0 7px; } .kcp-minigrid [role="gridcell"][data-last]::before { border-radius: 0 7px 7px 0; } .kcp-minigrid [role="gridcell"][data-first][data-last]::before { border-radius: 7px; }
+.kcp-minigrid button { position: relative; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 12px/16px var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; }
+.kcp-minigrid button[data-out] { color: var(--ink-4); }
+.kcp-minigrid button[data-today] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.kcp-minigrid button i { position: absolute; bottom: 2px; width: 3px; height: 3px; border-radius: 50%; background: var(--icon-quiet); }
+.kcp-minigrid button[data-today] i { background: var(--on-accent); }
+@media (hover: hover) { .kcp-minigrid button:not([data-today]):hover { background: var(--fill-2); } }
+.kcp-fold { padding-top: 6px; }
+.kcp-foldhead { display: flex; align-items: center; min-height: 28px; }
+.kcp-foldhead h3 { flex: 1; min-width: 0; margin: 0; }
+.kcp-foldhead button { display: flex; align-items: center; gap: 4px; max-width: 100%; height: 28px; padding: 0 4px; border: 0; background: none; font: 600 12px/16px var(--font-ui); color: var(--ink-3); cursor: pointer; border-radius: var(--r-xs); }
+.kcp-foldhead button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kcp-foldhead button svg { flex-shrink: 0; }
+.kcp-foldhead small { margin-left: 6px; font: inherit; font-weight: 500; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.kcp-cal, .kcp-mate { display: flex; align-items: center; border-radius: var(--r-sm); min-width: 0; }
+.kcp-mate { flex-wrap: wrap; }
+.kcp-matename { -webkit-user-select: none; user-select: none; }
+.kcp-calname, .kcp-matename { display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; height: 28px; padding: 0 4px 0 8px; border: 0; background: none; font: 500 13px/20px var(--font-ui); color: var(--ink); text-align: left; }
+.kcp-calname { cursor: pointer; } .kcp-calname > svg { flex-shrink: 0; color: var(--icon-quiet); }
+.kcp-cal[data-off] .kcp-calname { color: var(--ink-4); } .kcp-cal[data-off] .kcp-dot { background: none; box-shadow: inset 0 0 0 1.5px var(--c); }
+.kcp-caltag { flex-shrink: 0; font: 500 11px/16px var(--font-ui); color: var(--ink-4); }
+.kcp-mate > .kibtn[aria-pressed="false"] { color: var(--icon-quiet); }
+.kcp-mate > .kcp-hint { flex-basis: 100%; padding: 0 8px 6px 26px; }
+@media (hover: hover) {
+  .kcp-cal:hover, .kcp-mate:hover, .kcp-task:hover { background: var(--fill-1); }
+  .kcp-calmore, .kcp-taskput { opacity: 0; }
+  :is(.kcp-cal, .kcp-task):hover :is(.kcp-calmore, .kcp-taskput), :is(.kcp-calmore, .kcp-taskput):is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }
+  .kcp-cal:hover .kcp-caltag { display: none; }
+}
+.kcp-hint { margin: 0; padding: 2px 4px; font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
+.kcp-side .kcp-fold > .kcp-hint { padding: 4px 8px 6px; }
+.kcp-link { padding: 0; border: 0; background: none; font: 500 12px/16px var(--font-ui); color: var(--accent-text); text-decoration: none; cursor: pointer; border-radius: 3px; }
+@media (hover: hover) { .kcp-link:hover { text-decoration: underline; } }
+.kcp-quiet { display: flex; align-items: center; gap: 8px; height: 28px; margin-top: 2px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; font: 500 12px/16px var(--font-ui); color: var(--ink-3); cursor: pointer; }
+.kcp-quiet > svg { color: var(--icon-quiet); }
+@media (hover: hover) { .kcp-quiet:hover { background: var(--fill-1); color: var(--ink); } }
+.kcp-card, .kcp-may, .kcp-warn { margin: 6px 4px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
+.kcp-card h3 { margin: 0 0 4px; font: 600 13px/20px var(--font-ui); color: var(--ink); }
+:is(.kcp-card, .kcp-may, .kcp-warn) p { margin: 0 0 10px; font: 400 12px/18px var(--font-ui); color: var(--ink-3); }
+:is(.kcp-may, .kcp-warn) { padding: 10px; } .kcp-warn p { color: var(--ink-2); } .kcp-warn p:last-child { margin: 0; }
+.kcp-side :is(.kcp-may, .kcp-card) .kbtn { max-width: 100%; height: auto; min-height: var(--h-sm); white-space: normal; text-align: left; }
+.kcp-side :is(.kcp-may, .kcp-card) .kbtn-label { white-space: normal; line-height: 16px; padding-block: 4px; }
+.kcp-fold h4 { margin: 0; padding: 8px 8px 2px; font: 500 11px/16px var(--font-ui); color: var(--ink-4); } .kcp-fold h4[data-late] { color: var(--signal); }
+.kcp-task { display: flex; align-items: flex-start; gap: 8px; padding: 5px 2px 5px 8px; border-radius: var(--r-sm); min-width: 0; }
+.kcp-task > .kcheck { margin-top: 2px; } .kcp-task[data-kdnd-dragging] { opacity: 0.45; }
+.kcp-taskname { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; text-align: left; font: 500 13px/18px var(--font-ui); color: var(--ink); cursor: pointer; }
+.kcp-taskname > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.kcp-taskname small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 11px/16px var(--font-ui); color: var(--ink-3); } .kcp-taskname small i { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 2px; vertical-align: 1px; }
+.kcp-taskput { margin: -3px 0; }
+.kcp-who { position: relative; } .kcp-side .kcp-who { padding: 2px 4px 4px; } .kcp-who > .kcp-found { position: static; margin: 4px 0 0; }
+.kcp-found { position: absolute; z-index: 3; top: 100%; left: 0; right: 0; max-height: 264px; margin-top: 2px; padding: 4px; overflow: auto; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--e2); }
+
+/* ---- the right panel ---- */
+.kcp-panel { display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
+.kcp-detail { flex: 1; min-height: 0; } .kcp-panel > .kcp-detail { overflow: auto; padding: 0 14px 20px; scrollbar-width: thin; }
+.kcp-detail ul { list-style: none; margin: 0; padding: 0; }
+.kcp-head { display: flex; align-items: center; gap: 2px; min-height: 48px; margin-right: -6px; font: 500 12px/16px var(--font-ui); color: var(--ink-3); } .kcp-head > span:first-child { flex: 1; min-width: 0; } .kcp-head b { font-weight: 600; color: var(--ink); } .kcp-head .kcp-now { color: var(--accent-text); }
+.kcp-head > .kcp-gap { flex: 1; }
+.kcp-title { display: block; box-sizing: border-box; width: calc(100% + 16px); margin: 0 -8px 8px; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--ink); font: 600 17px/24px var(--font-ui); letter-spacing: -0.012em; resize: none; overflow: hidden; overflow-wrap: anywhere; }
+textarea.kcp-title::placeholder { color: var(--ink-4); font-weight: 500; opacity: 1; }
+textarea.kcp-title:is(:focus, :focus-visible) { outline: none !important; box-shadow: none; border-color: var(--accent); background: var(--field-bg); }
+@media (hover: hover) { textarea.kcp-title:hover:not(:focus) { background: var(--fill-1); } }
+.kcp-read { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font: 500 12px/16px var(--font-ui); color: var(--ink-2); font-variant-numeric: tabular-nums; } .kcp-read > svg { color: var(--accent-text); flex-shrink: 0; } .kcp-read .kcp-link { margin-left: auto; white-space: nowrap; }
+.kcp-fields { display: flex; flex-direction: column; gap: 4px; }
+.kcp-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 32px; } .kcp-row[data-top] { align-items: start; } .kcp-row[data-top] > svg { margin-top: 8px; }
+.kcp-row > svg { color: var(--icon-quiet); }
+.kcp-row > div { min-width: 0; } .kcp-row .kcp-pick:not([data-still]), .kcp-row .kdate { margin-left: -2px; }
+.kcp-row > div > .kcp-pick:not([data-still]), .kcp-row .kcp-when > .kcp-pick:not([data-still]):first-child { margin-left: -8px; } .kcp-row .kcp-when > .kdate-wrap:first-child { margin-left: -5px; }
+.kcp-still { margin: 0; padding: 6px 0; font: 500 13px/20px var(--font-ui); color: var(--ink); font-variant-numeric: tabular-nums; } .kcp-still small, .kcp-when small { font: 400 12px/16px var(--font-ui); color: var(--ink-3); } .kcp-still small { display: inline-block; }
+.kcp-clip { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; font-weight: 400; color: var(--ink-2); }
+.kcp-when { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; min-height: 32px; font-variant-numeric: tabular-nums; color: var(--ink-3); } .kcp-when .kdate { font-size: 13px; color: var(--ink); height: 28px; }
+.kcp-time { width: 50px; padding: 0 6px; text-align: center; font-variant-numeric: tabular-nums; border-color: transparent; background: transparent; color: var(--ink); } .kcp-time.kfield[data-size="sm"] { font-size: 13px; padding: 0 4px; }
+.kcp-time.kfield[aria-invalid="true"] { border-color: var(--signal); } .kcp-timebad { order: 1; flex-basis: 100%; padding: 0 0 4px; font: 400 12px/16px var(--font-ui); color: var(--signal); }
+.kcp-time[type="time"] { width: auto; min-width: 92px; border-color: var(--field-border); }
+@media (hover: hover) { .kcp-time:hover:not(:focus) { background: var(--fill-1); border-color: transparent; } .kcp-bare:hover:not(:focus) { background: var(--fill-1); } }
+.kcp-to { padding: 0 4px 0 2px; font: 400 13px/20px var(--font-ui); }
+.kcp-allday { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; margin-right: 8px; font: 500 13px/20px var(--font-ui); color: var(--ink-2); cursor: pointer; }
+:is(.kcp-allday, .kcp-asks) input[type="checkbox"], .kcp-asks input[type="radio"] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.kcp-row .kcp-hint { padding: 0 0 4px; } .kcp-indent { padding: 4px 0 4px 26px; }
+.kcp-bare { width: calc(100% + 8px); margin-left: -8px; padding: 0 7px; border-color: transparent; background: transparent; } textarea.kcp-bare { display: block; padding: 5px 7px; min-height: 32px; font: 400 13px/20px var(--font-ui); resize: none; }
+.kcp-pair { display: flex; align-items: center; gap: 8px; min-width: 0; } .kcp-pair > .kcp-bare { flex: 1; } .kcp-pair > .kcp-link { white-space: nowrap; }
+.kcp-go { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--r-xs); color: var(--ink-3); } .kcp-place { display: inline-block; padding: 6px 0; font: 500 13px/20px var(--font-ui); color: var(--accent-text); text-decoration: none; overflow-wrap: anywhere; }
+@media (hover: hover) { .kcp-go:hover { background: var(--fill-1); color: var(--ink); } .kcp-place:hover { text-decoration: underline; } }
+.kcp-call { display: flex; align-items: center; gap: 6px; margin: 2px 0 10px; } .kcp-call .kbtn { flex: 1; text-decoration: none; }
+.kcp-answers { display: flex; align-items: center; gap: 6px; } .kcp-answers > .kcp-link { margin-left: 4px; } .kcp-answer { display: grid; gap: 6px; padding: 2px 0 4px; }
+.kcp-answers .kbtn[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.kcp-kanbo, .kcp-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0; } .kcp-acts { padding-top: 12px; }
+.kcp-people { padding: 0; } .kcp-peoplesum { display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 8px 0 4px; font: 500 12px/16px var(--font-ui); color: var(--ink-3); } .kcp-peoplesum .kcp-link { flex-shrink: 0; }
+.kcp-row .kcp-people li > :is(.kcp-pick:not(#x), .kcp-person) { width: calc(100% + 8px); max-width: none; margin-left: -8px; padding: 3px 8px; box-sizing: border-box; } .kcp-people .kcp-pick > svg:last-child { display: none; }
+.kcp-person { display: flex; align-items: center; gap: 8px; min-height: 28px; font: 500 13px/20px var(--font-ui); color: var(--ink); } .kcp-people .kcp-picktext { flex: 1; color: var(--ink); }
+.kcp-people small { flex-shrink: 0; font: 400 11px/16px var(--font-ui); color: var(--ink-4); } .kcp-people [data-no] { color: var(--ink-3); text-decoration: line-through; } .kcp-people li > .kcp-hint { padding: 0 0 4px 28px; }
+.kcp-said { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; font: 500 11px/16px var(--font-ui); color: var(--ink-3); } .kcp-said[data-said="yes"] { color: var(--ok); }
+.kcp-ask { display: inline-flex; align-items: center; gap: 5px; height: 26px; margin: 2px 6px 4px 0; padding: 0 9px; border: 1px dashed var(--line-strong); border-radius: 999px; background: none; font: 500 12px/16px var(--font-ui); color: var(--ink-2); cursor: pointer; }
+.kcp-notes { position: relative; padding: 6px 0; font: 400 13px/20px var(--font-ui); color: var(--ink); overflow-wrap: anywhere; } .kcp-notes[data-cut] { overflow: hidden; padding-bottom: 28px; box-sizing: border-box; }
+.kcp-notes a { color: var(--accent-text); } .kcp-notes > div + div { margin-top: 2px; } .kcp-detail .kcp-notes :is(ul, ol) { margin: 2px 0; padding-left: 18px; list-style: disc; } .kcp-detail .kcp-notes ol { list-style: decimal; } .kcp-notes blockquote { margin: 4px 0; padding-left: 10px; border-left: 2px solid var(--line-strong); color: var(--ink-2); } .kcp-notes code { font: 500 12px/18px var(--font-mono); }
+.kcp-notes[data-cut] > .kcp-notesmore { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 0; background: var(--bg); text-align: left; }
+.kcp-noted > .kcp-link { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; color: var(--ink-3); }
+.kcp-own { display: grid; gap: 8px; margin: 4px 0 8px; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); } .kcp-ownrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font: 500 13px/20px var(--font-ui); color: var(--ink-2); } .kcp-num { width: 56px; text-align: center; }
+.kcp-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; } .kcp-weekdays button { height: 28px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: none; font: 500 12px/16px var(--font-ui); color: var(--ink-2); cursor: pointer; } .kcp-weekdays button[aria-pressed="true"] { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.kcp-own > .kcp-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; }
+.kcp-foot { flex-shrink: 0; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--bg); } .kcp-save { display: grid; gap: 8px; width: 100%; } .kcp-save p { margin: 0; font: 500 12px/16px var(--font-ui); color: var(--ink-2); } .kcp-save small { font: inherit; font-weight: 400; color: var(--ink-3); } .kcp-save > div { display: flex; justify-content: flex-end; gap: 8px; }
+.kcp-strip { position: absolute; z-index: calc(var(--z-header) + 4); left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 8px; max-width: min(560px, calc(100% - 24px)); padding: 8px 8px 8px 14px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--e2); font: 500 13px/20px var(--font-ui); color: var(--ink); } .kcp-strip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kcp-tasktitle { display: flex; gap: 3px; } .kcp-tasktitle > .kcheck { margin-top: 8px; } .kcp-tasktitle > div { flex: 1; min-width: 0; } .kcp-tasktitle .kcp-title { width: 100%; margin-left: 0; margin-right: 0; }
+
+/* ---- what's next ---- */
+.kcp-next { padding-bottom: 14px; border-bottom: 1px solid var(--line); } .kcp-next > p:first-child { margin: 0 0 2px; font: 600 12px/16px var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; } .kcp-next > p[data-now] { color: var(--accent-text); }
+.kcp-next h3 { margin: 0; } .kcp-next h3 button { padding: 0; border: 0; background: none; font: 600 17px/24px var(--font-ui); letter-spacing: -0.012em; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; } .kcp-next .kcp-still { padding: 2px 0 6px; color: var(--ink-2); } .kcp-next .kbtn { margin-top: 10px; text-decoration: none; }
+.kcp-rest h4 { margin: 0; padding: 14px 0 4px; font: 600 12px/16px var(--font-ui); color: var(--ink-3); }
+.kcp-line { display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); margin: 0 -8px; min-height: 30px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: none; font: 500 13px/20px var(--font-ui); color: var(--ink); text-align: left; cursor: pointer; } .kcp-line time { flex-shrink: 0; min-width: 44px; font-size: 12px; font-weight: 400; color: var(--ink-3); font-variant-numeric: tabular-nums; } .kcp-line i { flex-shrink: 0; width: 3px; height: 16px; border-radius: 2px; background: var(--c); } .kcp-line i[data-kind="task"] { width: 9px; height: 9px; border-radius: 50%; margin: 0 -3px; background: none; box-shadow: inset 0 0 0 1.5px var(--c); }
+@media (hover: hover) { .kcp-line:hover { background: var(--fill-1); } }
+.kcp-few { display: grid; gap: 2px; margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--line); } .kcp-few > div { display: flex; align-items: center; justify-content: space-between; min-height: 26px; font: 400 12px/16px var(--font-ui); color: var(--ink-3); } .kcp-few dd { margin: 0; }
+@media (hover: none) { .kcp-few { display: none; } }
+.kcp-quietday { padding: 28px 0; text-align: center; } .kcp-quietday p { margin: 0 0 6px; font: 500 14px/20px var(--font-ui); color: var(--ink-2); } .kcp-quietday small { font: 400 12px/16px var(--font-ui); color: var(--ink-3); }
+.kcp-chosen { border-bottom: 1px solid var(--line); } .kcp-detail .kcp-chosen { padding-bottom: 12px; } .kcp-chosen li { display: flex; align-items: center; gap: 8px; min-height: 26px; font: 500 13px/20px var(--font-ui); color: var(--ink); }
+
+/* ---- asked before a change, and the list of keys ---- */
+/* (they have the focus so that no button of theirs does: nothing to see) */
+:is(.kcp-sheet, .kcp-asks, .kcp-panel):is(:focus, :focus-visible) { outline: none !important; }
+.kcp-asks { display: grid; gap: 12px; } .kcp-asks p { margin: 0 0 6px; font: 400 13px/20px var(--font-ui); color: var(--ink-3); } .kcp-asks label { display: flex; align-items: center; gap: 10px; min-height: 32px; font: 500 14px/20px var(--font-ui); color: var(--ink); cursor: pointer; } .kcp-asks .kfield { width: 100%; }
+.kcp-keys { display: grid; margin: 0; } .kcp-keys > div { display: flex; align-items: center; justify-content: space-between; min-height: 30px; font: 500 13px/20px var(--font-ui); color: var(--ink); } .kcp-keys dd { display: flex; gap: 4px; margin: 0; }
+
+/* (a panel cuts off what sticks out of it: words on a button open inwards, and downwards at the top) */
+:is(.kcp-side, .kcp-panel) [data-tip]::after { left: auto; right: 0; max-width: 200px; transform: translate(0, 2px); }
+:is(.kcp-side, .kcp-panel) [data-tip]:hover::after { transform: none; }
+:is(.kcp-minihead, .kcp-side .kcp-head, .kcp-panel .kcp-head) [data-tip]::after { top: calc(100% + 4px); bottom: auto; }
+
+/* ---- from below, on a phone; and a finger anywhere ---- */
+.kcp-sheet { padding-bottom: 8px; } .kcp-sheet .kcp-head { min-height: 40px; margin: -4px 0 6px; }
+@media (pointer: coarse) {
+  :is(.kcp-calname, .kcp-matename, .kcp-quiet, .kcp-foldhead button, .kcp-line, .kcp-allday, .kcp-pick, .kcp-person, .kcp-asks label) { min-height: 40px; }
+  :is(.kcp-calname, .kcp-matename, .kcp-quiet, .kcp-foldhead button) { height: 40px; }
+  .kcp-row { min-height: 40px; } .kcp-row[data-top] > svg { margin-top: 12px; }
+  /* (the first line of a row stands beside its icon) */
+  .kcp-row[data-top] > div > :is(.kcp-still, .kcp-place, .kcp-notes, .kcp-noted > .kcp-notes) { padding-top: 10px; } .kcp-row[data-top] .kcp-answer { padding-top: 6px; } .kcp-row[data-top] .kcp-peoplesum { padding-top: 12px; }
+  .kcp-task { padding-block: 9px; } .kcp-minigrid button { width: 34px; height: 34px; }
+  .kcp-link, .kcp-ask, .kcp-swatch { position: relative; }
+  :is(.kcp-link, .kcp-ask, .kcp-swatch, .kcp-go)::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); translate: -50% -50%; }
+  .kcp-swatches { gap: 14px; width: 216px; padding: 12px; } .kcp-swatch { width: 26px; height: 26px; }
+  .kcp-time, .kcp-bare, .kcp-weekdays button { min-height: 40px; } .kcp-time.kfield[data-size="sm"] { width: 66px; }
+  .kcp-when .kdate { height: 40px; } .kcp-join { height: 32px; position: relative; }
+  .kcp-join::before { content: ""; position: absolute; inset: -5px 0; }
+}
+/* (a message from the change before this one would lie on the last question) */
+@media (max-width: 799px) { body:has(.ktoast) .kcp-asks { padding-bottom: 64px; } }
+/* (a phone zooms in on a field with smaller words than this) */
+@media (max-width: 799px) { .kcp-sheet :is(input:not([type="checkbox"]), textarea:not(.kcp-title)), .kcp-find { font-size: 16px; } .kcp-sheet .kcp-title { font-size: 19px; } .kcp-sheet :is(.kcp-when .kdate, .kcp-pick, .kcp-still, .kcp-person, .kcp-notes, .kcp-place, .kcp-allday, .kcp-calname, .kcp-matename, .kcp-taskname, .kcp-line) { font-size: 15px; } .kcp-sheet .kcp-peoplesum, .kcp-sheet .kcp-link { font-size: 13px; } .kcp-view { width: auto; } }

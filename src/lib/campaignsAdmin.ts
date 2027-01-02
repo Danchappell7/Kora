@@ -8,6 +8,7 @@
    ============================================================ */
 import type { AdminState, AdminStatus, AdminWorkspace } from "../../supabase/functions/_shared/campaigns/types";
 import { WORKSPACES } from "../data/data";
+import { notYet as closedToNew } from "./newPeople";
 import { notYet } from "./rolloutApi";
 import { errText } from "./rowUtils";
 import { supabase } from "./supabase";
@@ -18,7 +19,7 @@ const LOST = "Kanbo couldn’t be reached. Check your connection, then try again
 /** What the database said, in its own words when it wrote some for people (crm_fail: "CRM_INVALID Say where…"). */
 function said(e: unknown, otherwise: string): Error {
   const text = errText(e), own = /^CRM_[A-Z_]+ ([\s\S]+)$/.exec(text);
-  return new Error(own ? own[1]! : offline() || /failed to fetch|load failed|networkerror/i.test(text) ? LOST : otherwise);
+  return new Error(closedToNew(e) ?? (own ? own[1]! : offline() || /failed to fetch|load failed|networkerror/i.test(text) ? LOST : otherwise));
 }
 async function rpc<T>(name: string, args: object | undefined, otherwise: string): Promise<T> {
   let got: { data: unknown; error: unknown };

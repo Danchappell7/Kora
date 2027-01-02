@@ -4,3 +4,4 @@ export { ProvisionBusiness } from "./ProvisionBusiness";
 export { AdoptionPanel } from "./AdoptionPanel";
 export { CampaignsPanel } from "./CampaignsPanel";
 export { ReportsPanel } from "./ReportsPanel";
+export { NewPeoplePanel } from "./NewPeoplePanel";

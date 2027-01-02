@@ -33,6 +33,7 @@ import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
 import { keepZone } from "./lib/deviceZone";
 import { isNative } from "./lib/native";
 import { keepPhone, leftElsewhere, quietRing } from "./lib/phoneNotices";
+import { offerScan } from "./lib/scanOffer";
 import { keepAgreements } from "./lib/agreements";
 import { useTooOld, watchVersion } from "./lib/appVersion";
 import { endAsk, keepSafety, useSafety, useSafetyAsk } from "./lib/safety";
@@ -110,6 +111,7 @@ export function Gate() {
     if (e) rememberEmailConfirm(e);
     void quietRing();                // (a block that runs is theirs, not the next person's: nor is its end)
     void leftElsewhere();            // (and the phone's own window doesn't name their projects any more)
+    offerScan(false);                // (nor does its icon lead into their CRM)
     rememberSettingsLink();          // (0064: the email about a report opens Settings › Reports)
   }, [signedOut]);
   // 0050: an AI app's "connect to Kanbo" (/oauth/authorize?…): kept through signing in, out of the

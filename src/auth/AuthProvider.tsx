@@ -23,6 +23,8 @@ import { clearTaskDrafts } from "../lib/taskDrafts";
 import { clearCrmData } from "../lib/crmLocal";
 import { disablePush, watchPushSession } from "../lib/push";
 import { leavePhone } from "../lib/phoneNotices";
+import { offerScan } from "../lib/scanOffer";
+import { finishCalendar } from "../lib/cal/atSignOut";
 import { forgetBrought, sendBroughtNow, waitsHere } from "../lib/brought";
 import { googleQueryParams, oauthRedirectTo } from "./googleSignIn";
 import { appleBack, arriveWithApple, askApple, keepCode, settleApple } from "./apple";
@@ -246,10 +248,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // their own id, and are sent the next time they sign in here. `gone`: their account is, so the phone keeps nothing they wrote either.
   const finishSignOut = useCallback(async (discard: string | null, gone = false) => {
     if (supabase) {
+      // (an event just deleted waits a few seconds, and nobody could send it after this)
+      if (!gone) await finishCalendar();
       // this device's push row goes while the session can still delete it (never
       // throws; ~6 s at worst, usually milliseconds). Every sign-out comes through here.
       await disablePush();
       await leavePhone();
+      offerScan(false); // (the app's icon doesn't lead the next person into this one's CRM)
       if (discard) await forgetBrought(discard, gone);
       // (before another tab hears of the sign-out: it would set what still waits aside for their return)
       if (discard) discardUnsynced(discard);

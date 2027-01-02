@@ -1,7 +1,8 @@
 /* Demo mode's connected calendars: two accounts, several calendars, distinct colours,
    a believable month, and the store's demo stand-ins for choosing and disconnecting. */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { DEMO_CAL, DEMO_CAL_ACCOUNT_IDS, demoCalendarAccounts, demoCalendarEvents, demoDayCalendar } from "./demoCalendars";
+import { DEMO_CAL, DEMO_CAL_ACCOUNT_IDS, demoCalendarAccounts, demoDayCalendar } from "./demoCalendars";
+import { demoCalendarEvents } from "./demoBook";
 import { EVENTS, KANBO_TODAY } from "./data";
 
 const monthOf = (today: Date) => {

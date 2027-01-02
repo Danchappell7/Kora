@@ -84,6 +84,17 @@ describe("Get set up ticks itself when it's done here", () => {
     expect(tickedAt(list, "pick_pack", { workspaceId: "ws-new" })).toBeTruthy();
     expect(tickedAt(list, "invite_pilot", { workspaceId: "ws-new" })).toBeTruthy();
   });
+  it("a new account's limit on invitations: who went, who didn't and the server's words, and it isn't asked again for the rest", async () => {
+    const words = "A new account can invite 5 people a day. Carry on tomorrow.", to = ["a", "b", "c", "d"].map((x) => `${x}@northwind.example`);
+    const refusal = (code?: string) => Object.assign(new Error(words), { code });
+    const go = async (inviteMember: RolloutAppHost["inviteMember"]) => { let r: unknown; const { result } = renderHook(() => useRollout(hostOf({ inviteMember, firstRunOpen: true, freshFirstRun: true }))); await act(async () => { r = await result.current.teamStart!.invite("ws-new", to); }); return r; };
+    const full = vi.fn(async (_ws: string, e: string) => { if (e[0] > "a") throw refusal("KB068"); });
+    expect(await go(full)).toEqual({ invited: 1, failed: to.slice(1), why: words });
+    expect(full).toHaveBeenCalledTimes(2);
+    // one address that's refused for a reason of its own doesn't stop the others, and isn't explained by it
+    const one = vi.fn(async (_ws: string, e: string) => { if (e[0] === "b") throw refusal("P0001"); });
+    expect(await go(one)).toEqual({ invited: 3, failed: [to[1]], why: undefined });
+  });
   it("in a workspace that's only just been made, New project's packs set it up with its update day ticked", () => {
     const packs: PackHost = { context: { mode: "project", today: NOW, goalsV2: true, canSetGoals: true, canSetUpdateDay: true }, apply: vi.fn(), undo: vi.fn(), printPoster: vi.fn() };
     const empty = renderHook(() => useRollout(hostOf()));
