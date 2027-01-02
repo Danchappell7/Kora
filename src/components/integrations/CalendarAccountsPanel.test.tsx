@@ -75,7 +75,7 @@ describe("CalendarAccountsPanel", () => {
     fireEvent.click(within(list).getByRole("checkbox", { name: /Launch team/ }));
     // in the account's own order, the whole choice at once
     await waitFor(() => expect(p.onSelect).toHaveBeenCalledWith("c-work", ["ada@acme.co.uk", "team"]));
-    expect(await screen.findByText("Saved. Today and Month now show these calendars.")).toBeInTheDocument();
+    expect(await screen.findByText("Saved. Today and Calendar now show these calendars.")).toBeInTheDocument();
     fireEvent.click(within(list).getByRole("checkbox", { name: /Work/ }));
     await waitFor(() => expect(p.onSelect).toHaveBeenLastCalledWith("c-work", ["team"]));
   });
@@ -117,7 +117,7 @@ describe("CalendarAccountsPanel", () => {
     release();
     await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(2));
     expect(calls).toEqual([["ada@acme.co.uk", "team"], ["ada@acme.co.uk", "hol", "team"]]);
-    expect(await screen.findByText("Saved. Today and Month now show these calendars.")).toBeInTheDocument();
+    expect(await screen.findByText("Saved. Today and Calendar now show these calendars.")).toBeInTheDocument();
     expect(list).not.toHaveAttribute("aria-busy");
     expect(onSelect).toHaveBeenCalledTimes(2);
   });
@@ -164,7 +164,7 @@ describe("CalendarAccountsPanel", () => {
     // unticking one frees a place
     fireEvent.click(screen.getByRole("checkbox", { name: "Calendar 3" }));
     expect(extra).toBeEnabled();
-    expect(await screen.findByText("Saved. Today and Month now show these calendars.")).toBeInTheDocument();
+    expect(await screen.findByText("Saved. Today and Calendar now show these calendars.")).toBeInTheDocument();
   });
 
   it("says when an account needs reconnecting, or a calendar couldn't load", () => {
@@ -192,5 +192,32 @@ describe("CalendarAccountsPanel", () => {
     expect(screen.queryByRole("button", { name: /Choose calendars/ })).toBeNull();
     expect(screen.getByText(/adding a second account of the same kind replaces the first/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Google account" })).toBeInTheDocument();
+  });
+
+  it("says what Kanbo may do with each account, with the button to allow changes where it only reads", () => {
+    const onAllow = vi.fn(), home = { ...HOME, canWrite: false };
+    setup({ onAllow, connections: [{ ...WORK, canWrite: true }, home] });
+    expect(screen.getByText("Kanbo can add and change events here.")).toBeInTheDocument();
+    expect(screen.getByText("Kanbo can only read this account.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Let Kanbo change this calendar/ }));
+    expect(onAllow.mock.calls).toEqual([[home]]);
+    expect(screen.getByText(/adds, changes and deletes events when you ask it to/)).toBeInTheDocument();
+  });
+
+  it("with a calendar function from before writing it says Kanbo only reads, and offers nothing it can't do", () => {
+    setup({ onAllow: vi.fn() });
+    expect(screen.queryByRole("button", { name: /Let Kanbo change/ })).toBeNull();
+    expect(screen.getByText(/Nothing is written back to your calendars/)).toBeInTheDocument();
+  });
+
+  it("an account that has to be signed in to again offers that first", () => {
+    setup({ onAllow: vi.fn(), onSignInAgain: vi.fn(), connections: [{ ...WORK, canWrite: false }], warnings: [{ connectionId: "c-work", provider: "google", accountEmail: "ada@acme.co.uk", reason: "reconnect" }] });
+    expect(screen.getByRole("button", { name: /Sign in again/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Let Kanbo change/ })).toBeNull();
+  });
+
+  it("a calendar with more events than could be loaded says so", () => {
+    setup({ warnings: [{ connectionId: "c-work", provider: "google", accountEmail: "ada@acme.co.uk", calendarName: "Team", reason: "unavailable", cut: true }] });
+    expect(screen.getByText(/“Team” has more events in a month than Kanbo can load/)).toBeInTheDocument();
   });
 });

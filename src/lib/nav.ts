@@ -367,7 +367,7 @@ export const GO_TARGETS: GoTarget[] = [
 /** One row of Settings › Shortcuts. `keys`: keys pressed in turn are separated
  *  by a space ("G D"); a chord is one token ("⌘K", "⇧J"); alternatives are
  *  joined with " / " ("J / K"). ⌘ reads as Ctrl on Windows and Linux. */
-export interface Shortcut { keys: string; label: string; group: "Navigate" | "Create" | "Lists" | "Today" | "Inbox" | "Mail" | "Docs" | "General" }
+export interface Shortcut { keys: string; label: string; group: "Navigate" | "Create" | "Lists" | "Today" | "Inbox" | "Mail" | "Calendar" | "Docs" | "General" }
 
 export const SHORTCUTS: Shortcut[] = [
   { keys: "⌘K", label: "Search or ask Kanbo", group: "General" },
@@ -435,6 +435,13 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "R / A", label: "Reply / reply all", group: "Mail" },
   { keys: "C", label: "Write an email", group: "Mail" },
   { keys: "/", label: "Search mail", group: "Mail" },
+  { keys: "T", label: "Today", group: "Calendar" },
+  { keys: "← / →", label: "Back, on (K and J too)", group: "Calendar" },
+  { keys: "D", label: "Day", group: "Calendar" },
+  { keys: "W", label: "Week", group: "Calendar" },
+  { keys: "M", label: "Month", group: "Calendar" },
+  { keys: "C", label: "New event or task", group: "Calendar" },
+  { keys: "?", label: "All of the calendar's keys", group: "Calendar" },
 ];
 
 /** The page's name, for the header and the tab title. A project's page is

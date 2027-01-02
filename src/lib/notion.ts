@@ -33,6 +33,7 @@
    seeded tasks t-1 / t-4. Every failure is a NotionError: `reason` for the
    code and a sentence (British English) to show as `message`.
    ============================================================ */
+import { notYet } from "./newPeople";
 import type {
   NotionDatabaseSchema, NotionDatabaseSummary, NotionFailure, NotionImportRequest, NotionImportResult, NotionLink,
   NotionPageMeta, NotionPreviewRow, NotionStatus, NotionSync, NotionSyncDirection, NotionSyncStats,
@@ -215,7 +216,7 @@ function rpcError(e: unknown): NotionError {
   if (e instanceof NotionError) return e;
   if (isMissing(e)) { schemaMissing = true; return new NotionError("unavailable", NOTION_COPY.unavailable); }
   if (isNetworkError(e)) return new NotionError("network", isOffline() ? NOTION_COPY.offline : NOTION_COPY.network);
-  const closed = notionClosedText(e);
+  const closed = notYet(e) ?? notionClosedText(e);
   if (closed) return new NotionError("invalid", closed);
   const reason = notionFailure(e);
   const msg = errText(e).toLowerCase();

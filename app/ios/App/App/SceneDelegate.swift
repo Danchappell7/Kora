@@ -2,7 +2,7 @@ import Capacitor
 import UIKit
 import WidgetKit
 
-/// SwiftUI owns the window. This has only what SwiftUI doesn't hand on: a long press on Kanbo's icon (what it offers is in Info.plist).
+/// SwiftUI owns the window. This has only what SwiftUI doesn't hand on: a long press on Kanbo's icon (what it offers is in Info.plist, and "Scan a card" in KanboPlugin.swift).
 /// Never scene(_:openURLContexts:) here: it would take links away from App.swift's .onOpenURL.
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// Kanbo wasn't running…

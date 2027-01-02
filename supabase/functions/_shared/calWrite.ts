@@ -1,0 +1,117 @@
+// KANBO — adding, changing and answering events in Google Calendar and
+// Outlook, said once for both. Everything here is pure apart from `fetch`,
+// which can be handed in for tests. What's asked for is checked first
+// (calEvent.ts); calGoogle.ts and calGraph.ts know each provider.
+import type { Account } from "./calAccounts.ts";
+import { checkEvent, firstDay, LIMITS, shownAddress, wrong, WriteError, type Copy, type EventInput, type How, type Wanted, type When, type Written } from "./calEvent.ts";
+import { writeRule } from "./calRepeat.ts";
+import * as google from "./calGoogle.ts";
+import * as graph from "./calGraph.ts";
+import { details, notesOf, startOf, type Raw } from "./calRead.ts";
+
+export { WriteError, type EventInput, type How, type Which, type Written } from "./calEvent.ts";
+
+const DAY = 86_400_000;
+const by = (a: Account) => {
+  if (!a.writes) throw new WriteError("reconnect", "Kanbo may only read this account. Let it change your calendars in Settings › Calendar.");
+  return a.provider === "google" ? google : graph;
+};
+export function written(a: Account, e: Raw): Written {
+  const d = details(a.provider, e, { writes: true, email: a.email });
+  return { ref: d.ref, ...(d.series ? { series: d.series } : {}), ...(d.etag ? { etag: d.etag } : {}), ...startOf(a.provider, e), ...(d.link ? { link: d.link } : {}), ...(d.join ? { join: d.join } : {}) };
+}
+
+/* ---- as the provider has it afterwards (the `calendar` function reads the rest of an event from that) ---- */
+export const createRaw = async (a: Account, calendarId: string, e: EventInput, how: How = {}): Promise<Raw> => by(a).create(a, calendarId, checkEvent(e, true) as Wanted & { when: When }, how);
+export async function changeRaw(a: Account, calendarId: string, ref: string, patch: Partial<EventInput>, how: How = {}): Promise<Raw> {
+  const w = checkEvent(patch, false);
+  return Object.keys(w).length ? by(a).change(a, calendarId, ref, w, how) : by(a).read(a, calendarId, ref, how);
+}
+export const answerRaw = async (a: Account, calendarId: string, ref: string, said: "yes" | "no" | "maybe", how: How = {}): Promise<Raw> =>
+  how.which === "following" ? wrong("Answer this one, or all of them.") : by(a).answer(a, calendarId, ref, said, how);
+/** One event, with how its series repeats. */
+export async function readRaw(a: Account, calendarId: string, ref: string, how: Pick<How, "fetch"> = {}): Promise<{ event: Raw; repeat: string | null }> {
+  const p = a.provider === "google" ? google : graph, event = await p.read(a, calendarId, ref, how), master = event.recurringEventId ?? event.seriesMasterId;
+  const from = master ? await p.read(a, calendarId, master, how).catch(() => null) : event;
+  return { event, repeat: from ? ruleOf(a, from) : null };
+}
+function ruleOf(a: Account, e: Raw): string | null {
+  if (a.provider === "google") return (Array.isArray(e.recurrence) ? e.recurrence as string[] : []).find((l) => /^RRULE:/i.test(l))?.slice(6) ?? null;
+  const s = graph.seriesOf(e);
+  return s.rule ? writeRule(s.rule, { allDay: s.first.allDay, tz: s.first.allDay ? "UTC" : s.first.tz }) : null;
+}
+
+/** Whom a copy has to ask, all of them (the page is shown fifty), or why there can't be one: what would be left behind is gone with the old one. */
+function takenAlong(a: Account, e: Raw): { email: string; name: string; optional: boolean }[] {
+  const google_ = a.provider === "google", who = google_ ? "Google Calendar" : "Outlook", all = (Array.isArray(e.attendees) ? e.attendees : []) as Raw[];
+  const no = (why: string): never => { throw new WriteError("no", why); }, mail = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+  if (all.some((p) => (google_ ? p.resource === true : p.type === "resource"))) return no(`A room is booked for this event, and Kanbo can't take it along. Take the room off in ${who} first.`);
+  const own = new Set(google_ ? [] : [mail(a.email), mail(e.organizer?.emailAddress?.address)]), out = new Map<string, { email: string; name: string; optional: boolean }>();
+  for (const p of all) {
+    const email = mail(google_ ? p.email : p.emailAddress?.address); if (google_ ? p.self || p.organizer : own.has(email)) continue;
+    if (!shownAddress(email)) return no(`Kanbo can't see the address of one of the guests, so they'd be left out. Move it in ${who}.`);
+    if (!out.has(email)) out.set(email, { email, name: String((google_ ? p.displayName : p.emailAddress?.name) ?? ""), optional: google_ ? p.optional === true : p.type === "optional" });
+  }
+  return e.attendeesOmitted ? no(`Kanbo can't see the address of one of the guests, so they'd be left out. Move it in ${who}.`) : [...out.values()];
+}
+/** …and what else goes with it. Guests who couldn't see each other still can't, in the other one's words if need be. */
+function keptAlong(a: Account, e: Raw, to: Account): Raw {
+  const google_ = a.provider === "google", same = to.provider === a.provider, hidden = google_ ? e.guestsCanSeeOtherGuests === false : e.hideAttendees === true, files = google_ ? e.attachments?.length > 0 : e.hasAttachments === true;
+  if (files && !(same && google_)) throw new WriteError("no", `This event has files with it, and Kanbo can't take them along. Take them off in ${google_ ? "Google Calendar" : "Outlook"} first.`);
+  if (same) return google_ ? Object.fromEntries(["guestsCanSeeOtherGuests", "guestsCanInviteOthers", "guestsCanModify", "attachments"].filter((k) => e[k] !== undefined).map((k) => [k, e[k]])) : graph.keptOf(e);
+  return !hidden ? {} : google_ ? { hideAttendees: true } : { guestsCanSeeOtherGuests: false };
+}
+
+/** To another calendar: in one account Google moves it; otherwise it's made there and then taken away here, and the guests (who are asked
+ *  again) have to have been yours to ask. */
+export async function moveRaw(a: Account, calendarId: string, ref: string, to: { account: Account; calendarId: string }, how: How = {}): Promise<Raw> {
+  const from = by(a), into = by(to.account), which = how.which ?? "this";
+  if (which === "following") return wrong("Move this one, or all of them.");
+  if (to.account.connectionId === a.connectionId) {
+    if (to.calendarId === calendarId) return wrong("It's already in that calendar.");
+    const moved = a.provider === "google" ? await google.move(a, calendarId, ref, to.calendarId, how) : null;
+    if (moved) return moved;
+  }
+  const one = await from.read(a, calendarId, ref, how), master = one.recurringEventId ?? one.seriesMasterId;
+  const e = which === "all" && master ? await from.read(a, calendarId, master, { fetch: how.fetch }) : one;
+  const d = details(a.provider, e, { writes: true, email: a.email, all: true });
+  if (d.mine || !d.canEdit) throw new WriteError("no", "Only whoever made this event can move it to another calendar.");
+  const p = a.provider === "google" ? google : graph, when = p.whenOf(e), s = (e.recurrence ? p.seriesOf(e) : null);
+  if (s && !s.rule) throw new WriteError("no", "This repeats in a way Kanbo can't copy. Move it in its own calendar.");
+  const guests = takenAlong(a, e), description = notesOf(a.provider, e), copy: Copy = { more: keptAlong(a, e, to.account) };
+  if (a.provider !== "google" && to.account.provider === "google" && description.length > LIMITS.description) throw new WriteError("no", "Its notes are longer than Google Calendar takes. Make them shorter first.");
+  if (s) copy.gone = await p.goneDays(a, calendarId, e, s, firstDay(s.first), how);
+  const same = to.account.provider === a.provider, call = !!(e.hangoutLink || e.conferenceData || e.isOnlineMeeting);
+  const made = await into.create(to.account, to.calendarId, {
+    title: e.summary ?? e.subject ?? "", when, location: d.location ?? "", description, ...(guests.length ? { people: guests } : {}),
+    ...(s ? { repeat: s.rule } : {}), ...(d.free ? { free: true } : {}), ...(d.privacy ? { privacy: d.privacy } : {}), ...(d.kind === "focus" || d.kind === "away" ? { kind: d.kind } : {}), ...(call ? { meet: true } : {}),
+    ...(d.reminders && (to.account.provider === "google" || d.reminders.length < 2) ? { reminders: d.reminders } : {}), ...(same && d.ownColor && d.color ? { color: d.color } : {}),
+  }, how, copy);
+  try { await from.remove(a, calendarId, String(e.id), { ...how, which: "this", etag: undefined, note: undefined }); }
+  catch (x) {
+    // two of it would be worse than one in the old place
+    await into.remove(to.account, to.calendarId, String(made.recurringEventId ?? made.seriesMasterId ?? made.id), { fetch: how.fetch, tell: how.tell }).catch(() => {});
+    throw x;
+  }
+  return made;
+}
+
+/* ---- for a function that only wants to know what came of it ---- */
+export const createEvent = async (a: Account, calendarId: string, e: EventInput, how: How = {}): Promise<Written> => written(a, await createRaw(a, calendarId, e, how));
+export const changeEvent = async (a: Account, calendarId: string, ref: string, patch: Partial<EventInput>, how: How = {}): Promise<Written> => written(a, await changeRaw(a, calendarId, ref, patch, how));
+/** One that's gone already counts as taken away. */
+export const removeEvent = async (a: Account, calendarId: string, ref: string, how: How = {}): Promise<void> => by(a).remove(a, calendarId, ref, how);
+
+/** When calendars (ids of this account's own, or other people's addresses) are busy. shown false: it isn't shown to this account. `tz`: whose
+ *  midnight a whole day in Outlook begins at. (title: as far as somebody shows it, and only from Outlook.) */
+export async function busyTimes(a: Account, who: string[], from: string, to: string, how: Pick<How, "fetch"> & { tz?: string } = {}): Promise<{ id: string; shown: boolean; busy: { start: number; end: number; title?: string }[] }[]> {
+  const s = Date.parse(from), e = Date.parse(to);
+  if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return wrong("Those aren't days Kanbo can look at.");
+  const all = [...new Set(who)], got = new Map<string, { start: number; end: number; title?: string }[] | null>(), p = a.provider === "google" ? google : graph;
+  // (Outlook answers for less than 62 days at a time)
+  if (all.length) for (let t = s; t < e; t += 60 * DAY) {
+    const some = await p.busy(a, all, new Date(t).toISOString(), new Date(Math.min(e, t + 60 * DAY)).toISOString(), how);
+    for (const id of all) { const had = got.get(id), now = some.get(id) ?? null; got.set(id, had === null || !now ? null : [...had ?? [], ...now]); }
+  }
+  return who.map((id) => { const busy = got.get(id) ?? null; return { id, shown: busy !== null, busy: busy ?? [] }; });
+}

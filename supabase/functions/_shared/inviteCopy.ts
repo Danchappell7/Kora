@@ -21,5 +21,16 @@ export function guestNote(role: string, workspaceName: string, projectAccess = f
   return `As a guest you can see every project in ${workspaceName} and comment on its tasks, but you can't change anything.`;
 }
 
+/** What follows when somebody who came by themselves invites (0068). Whether they're asked goes by which was there first,
+ *  their account or the invitation; whether they wait, by the switch on the day they press the button. HTML: escaped by the caller. */
+export const mayAskNote = (workspaceName: string) =>
+  `Kanbo may then ask you to say yes to joining ${workspaceName}, or to wait until we’ve approved your account.`;
+
+/** For somebody who has an account already and is invited by somebody who came by themselves (0068): they join by the button
+ *  and a yes, never by signing in alone. HTML, like the line it stands in for: both are escaped by the caller. */
+export const askedNote = (email: string, workspaceName: string, approved: boolean) =>
+  approved ? `You already have a Kanbo account. Use the button below, sign in as <strong>${email}</strong>, and say yes to joining ${workspaceName}. You won’t be in it until you do.`
+    : `You already have a Kanbo account. Use the button below and sign in as <strong>${email}</strong>. ${mayAskNote(workspaceName)}`;
+
 /** For somebody who has an account at the invited address: the link works in another account too (0066). */
 export const otherAccountNote = "Would you rather join with another Kanbo account? Open this link while you're signed in there.";

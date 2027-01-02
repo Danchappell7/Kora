@@ -1,0 +1,91 @@
+/* ============================================================
+   KANBO — Calendar: booking links: the list beside the calendar
+   (.kdesk-side), and the form one is made in (.kdesk), which takes
+   the right column while it's open.
+   ============================================================ */
+.kdesk-side { display: grid; gap: 6px; padding: 2px 4px 4px; }
+.kcp-fold .kdesk-side > h4 { padding: 4px 4px 0; }
+.kdesk-make { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.kdesk-empty { display: grid; justify-items: start; gap: 8px; padding: 0 4px; }
+.kdesk-empty > p, .kdesk-hint { margin: 0; font: 400 12px/18px var(--font-ui); color: var(--ink-3); text-wrap: pretty; }
+.kdesk-links, .kdesk-booked { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.kdesk-links > li, .kdesk-booked > li { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; border-radius: var(--r-sm); }
+.kdesk-links > li > button:first-child, .kdesk-booked > li > button:first-child { flex: 1; display: grid; min-width: 0; padding: 5px 4px; border: 0; border-radius: var(--r-sm); background: none; text-align: left; color: inherit; cursor: pointer; }
+.kdesk-links strong, .kdesk-booked strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/18px var(--font-ui); color: var(--ink); }
+.kdesk-links span, .kdesk-booked span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.kdesk-links > li:not([data-standing="on"], [data-standing="trouble"]) strong { color: var(--ink-3); }
+.kdesk-links > li > p { flex-basis: 100%; margin: 0; padding: 0 4px 6px; font: 400 12px/17px var(--font-ui); color: var(--signal); text-wrap: pretty; }
+
+.kdesk { grid-column: 3; display: flex; flex-direction: column; width: 372px; min-height: 0; border-left: 1px solid var(--line); background: var(--bg); }
+/* (one thing at a time in that column. What's next waits until this is done; something that's opened, or new, lies over this, with the days where
+   they were, and this is there again afterwards) */
+.kcal:has(> .kdesk) .kcp-toright, .kcal:not([data-open]):has(> .kdesk) > .kcal-detail { display: none; }
+.kcal[data-open]:has(> .kdesk) > .kcal-detail { grid-column: 1 / -1; position: absolute; z-index: calc(var(--z-header) + 1); inset: 0 0 0 auto; width: 372px; box-sizing: border-box; border: 0; border-left: 1px solid var(--line); background: var(--bg); box-shadow: none; }
+.kcal[data-open] > .kdesk { visibility: hidden; }
+.kdesk-head { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); }
+.kdesk-head > h2 { margin: 0; font: 600 15px/20px var(--font-ui); }
+.kdesk-body { flex: 1; min-height: 0; padding: 16px; overflow: auto; scrollbar-width: thin; }
+.kdesk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; box-sizing: border-box; }
+.kdesk > .kdesk-foot { padding: 12px 16px; border-top: 1px solid var(--line); }
+.kdesk-told { flex: 1 1 100%; margin: 0; font: 500 13px/19px var(--font-ui); color: var(--ink); text-wrap: pretty; }
+
+.kdesk-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.kdesk-form > p { margin: 0; font: 400 14px/21px var(--font-ui); color: var(--ink-2); text-wrap: pretty; }
+.kdesk-field, .kdesk-part { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; }
+.kdesk-field > span:first-child, .kdesk-part > h3 { margin: 0; font: 600 13px/18px var(--font-ui); color: var(--ink); }
+.kdesk-field .kfield, .kdesk-part > .kfield, .kdesk-form > .kfield { width: 100%; box-sizing: border-box; }
+.kdesk-form > div > .kbtn[data-variant="ghost"] { margin-left: -14px; }
+.kdesk-err { margin: 0; font: 500 12px/18px var(--font-ui); color: var(--signal); }
+.kdesk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kdesk-chips > button { height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); font: 500 13px/1 var(--font-ui); color: var(--ink-2); cursor: pointer; }
+.kdesk-chips > button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dim); color: var(--accent-text); }
+.kdesk-chips > button:disabled { opacity: 0.45; cursor: default; }
+.kdesk-own { display: inline-flex; gap: 6px; } .kdesk-own > .kfield { width: 96px; }
+.kdesk-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.kdesk-times { display: grid; gap: 10px; width: 100%; }
+.kdesk-times > ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.kdesk-times li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kdesk-times li[data-past] { opacity: 0.55; }
+.kdesk-times input[type="date"] { flex: 1 1 112px; width: 112px; min-width: 0; }
+.kdesk-fromto { display: inline-flex; align-items: center; gap: 6px; font: 400 12px/18px var(--font-ui); color: var(--ink-3); }
+.kdesk-fromto > .kfield { width: 78px; padding: 0 6px; }
+.kdesk :is(input[type="time"], input[type="date"])::-webkit-calendar-picker-indicator { margin: 0; padding: 0; opacity: 0.5; }
+.kdesk-fromto > .kfield::-webkit-calendar-picker-indicator { display: none; }
+.kdesk-form .kfield { font-variant-numeric: tabular-nums; }
+.kdesk-hours { display: grid; gap: 4px; width: 100%; }
+.kdesk-day { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: start; gap: 8px; }
+.kdesk-day > label, .kdesk-cals > label { display: flex; align-items: center; gap: 8px; min-height: 32px; font: 500 13px/18px var(--font-ui); color: var(--ink); cursor: pointer; }
+.kdesk-day > div { display: grid; gap: 4px; }
+.kdesk-stretch { display: flex; align-items: center; gap: 4px; }
+.kdesk-no { font: 400 13px/32px var(--font-ui); color: var(--ink-4); }
+.kdesk-form input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.kdesk-cals { display: grid; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.kdesk-cals > legend { padding: 0 0 2px; font: 400 13px/18px var(--font-ui); color: var(--ink-2); }
+.kdesk-cals > label > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kdesk-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.kdesk-row { display: grid; grid-template-columns: minmax(0, 1fr) 168px; align-items: center; gap: 12px; width: 100%; font: 400 13px/18px var(--font-ui); color: var(--ink-2); }
+.kdesk-row > .kfield { width: 100%; min-width: 0; box-sizing: border-box; }
+.kdesk-part .ktoggle { width: 100%; }
+.kdesk-code { display: flex; align-items: center; gap: 4px; width: 100%; font: 400 13px/18px var(--font-ui); color: var(--ink-3); } .kdesk-code > span { flex: none; } .kdesk-code > .kfield { flex: 1; min-width: 0; }
+.kdesk-text { width: 100%; max-height: 220px; margin: 0; padding: 10px 12px; box-sizing: border-box; overflow: auto; border-radius: var(--r-md); background: var(--surface-2); font: 400 13px/20px var(--font-ui); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.kdesk-about { display: grid; gap: 2px; margin: 0; font: 400 14px/21px var(--font-ui); }
+.kdesk-about > dt { margin-top: 8px; font: 500 12px/18px var(--font-ui); color: var(--ink-3); }
+.kdesk-about > dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .kdesk-about a { color: var(--accent-text); }
+/* stepped aside, while times are chosen on the days */
+.kdesk-bar { position: absolute; left: var(--gutter, 16px); right: var(--gutter, 16px); bottom: 12px; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--e2); font: 500 14px/20px var(--font-ui); font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) { .kdesk-links > li:hover, .kdesk-booked > li:hover, .kdesk-chips > button:not([aria-pressed="true"], :disabled):hover { background: var(--fill-1); } }
+@media (pointer: coarse) {
+  .kdesk-chips > button, .kdesk-form .kfield:not(textarea) { height: 40px; }
+  .kdesk-links > li > button:first-child, .kdesk-booked > li > button:first-child, .kdesk-day > label, .kdesk-cals > label { min-height: 40px; }
+  :is(.kdesk-form, .kdesk-side, .kdesk-foot) .kbtn { min-height: 40px; } :is(.kdesk-form, .kdesk-side, .kdesk-head) .kibtn { width: 40px; height: 40px; }
+  .kdesk-no { line-height: 40px; }
+  .kdesk-hours .kdesk-fromto > .kfield { width: 92px; }
+}
+@media (max-width: 799px) {
+  .kdesk-form .kfield { font-size: 16px; }
+  .kdesk-times li { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .kdesk-times input[type="date"] { width: auto; } .kdesk-times .kdesk-fromto { grid-row: 2; grid-column: 1 / -1; } .kdesk-times .kdesk-fromto > .kfield { flex: 1; width: auto; }
+  /* (over the bar of places) */
+  .kdesk-bar { position: fixed; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+}

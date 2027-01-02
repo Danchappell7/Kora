@@ -21,6 +21,7 @@ import type { Route } from "../../app-types";
 import { getMember, setReferenceData } from "../../data/data";
 import { store, type InviteEmailResult } from "../../data/store";
 import { reportError } from "../../lib/monitoring";
+import { notYet } from "../../lib/newPeople";
 import type { AskForUpdate } from "../../lib/updateAsks";
 import type { GoalRead } from "../../lib/goalFlow";
 import { quarterOf } from "../../lib/goalPeriods";
@@ -149,12 +150,14 @@ export function useRollout(h: RolloutAppHost) {
       cur.openImport();
     },
     invite: async (workspaceId: string, emails: string[]) => {
-      let invited = 0; const failed: string[] = [];
+      let invited = 0, why: string | undefined; const failed: string[] = [];
       for (const e of emails) {
-        try { await ref.current.inviteMember(workspaceId, e, "member"); invited++; } catch { failed.push(e); }
+        // (a new account's limit, 0068: the rest would be refused as well)
+        if (why) { failed.push(e); continue; }
+        try { await ref.current.inviteMember(workspaceId, e, "member"); invited++; } catch (err) { failed.push(e); why = notYet(err) ?? undefined; }
       }
       if (invited) { setProgress((p) => ({ ...p, invited: (p.invited ?? 0) + invited })); tick(workspaceId, "invite_pilot"); }
-      return { invited, failed };
+      return { invited, failed, why };
     },
     progress,
   }), [progress, openPackGallery, tick]);

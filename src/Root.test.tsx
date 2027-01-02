@@ -40,10 +40,10 @@ describe("Root's gate", () => {
 
   it("in the phone app, signed out from elsewhere: the phone hears of it, and not while that isn't certain", async () => {
     const told: string[] = []; let key: string | undefined = JSON.stringify({ key: "kanbo_dk_1", user: "u1", api: "", id: "d1", made: 1, on: false, details: true });
-    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async (p: string, m: string, o: { key?: string }) => { if (o.key === "kanbo-phone" && m === "forget") key = undefined; if (m === "kept") return o.key === "kanbo-phone" && key ? { value: key } : {}; told.push(`${p}.${m}`); return {}; } };
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async (p: string, m: string, o: { key?: string; open?: boolean }) => { if (o.key === "kanbo-phone" && m === "forget") key = undefined; if (m === "kept") return o.key === "kanbo-phone" && key ? { value: key } : {}; told.push(m === "scan" ? `scan ${o.open}` : `${p}.${m}`); return {}; } };
     try {
-      h.auth.loading = true; const { rerender } = render(<Gate />); await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); expect(key).toBeDefined();
-      h.auth = { ...h.auth, loading: false }; rerender(<Gate />); await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); expect(key).toBeUndefined(); expect(told).toContain("Kanbo.leave");
+      h.auth.loading = true; const { rerender } = render(<Gate />); await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); expect(key).toBeDefined(); expect(told).not.toContain("scan false");
+      h.auth = { ...h.auth, loading: false }; rerender(<Gate />); await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); expect(key).toBeUndefined(); expect(told).toContain("Kanbo.leave"); expect(told).toContain("scan false");
     } finally { delete (window as { Capacitor?: unknown }).Capacitor; }
   });
 

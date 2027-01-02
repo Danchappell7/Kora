@@ -14,7 +14,7 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
         CAPPluginMethod(#selector(signIn(_:))), CAPPluginMethod(#selector(apple(_:))), CAPPluginMethod(#selector(look(_:))),
         CAPPluginMethod(#selector(keep(_:))), CAPPluginMethod(#selector(kept(_:))), CAPPluginMethod(#selector(forget(_:))),
         CAPPluginMethod(#selector(notices(_:))), CAPPluginMethod(#selector(address(_:))), CAPPluginMethod(#selector(unread(_:))), CAPPluginMethod(#selector(leave(_:))), CAPPluginMethod(#selector(noticeSettings(_:))),
-        CAPPluginMethod(#selector(offers(_:)))
+        CAPPluginMethod(#selector(offers(_:))), CAPPluginMethod(#selector(scan(_:)))
     ]
 
     /// The Keychain outlives the app: somebody who deletes Kanbo and installs it again starts signed out.
@@ -155,6 +155,16 @@ final class KanboPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresent
     @objc func offers(_ call: CAPPluginCall) {
         WidgetCenter.shared.getCurrentConfigurations { found in
             call.resolve(["there": ((try? found.get()) ?? []).contains { [.systemSmall, .systemMedium, .systemLarge].contains($0.family) }])
+        }
+    }
+
+    /// "Scan a card" leads into the CRM, which not every team has: it's under Kanbo's icon only once the page has said so (src/lib/scanOffer.ts).
+    /// iOS keeps it while Kanbo is closed, and shows it after those of Info.plist: four in all is as many as it shows.
+    @objc func scan(_ call: CAPPluginCall) {
+        let open = call.getBool("open") == true
+        DispatchQueue.main.async {
+            UIApplication.shared.shortcutItems = open ? [UIApplicationShortcutItem(type: "/crm?scan=1", localizedTitle: "Scan a card", localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "person.text.rectangle"))] : []
+            call.resolve([:])
         }
     }
 

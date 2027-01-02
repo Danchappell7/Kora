@@ -1,7 +1,8 @@
 /* The privacy page. People decide by it whether to connect something, and Canva reads it before it lets Kanbo in. */
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LegalPage, PrivacyPolicy } from "./Legal";
+import { resetCalendarWrites } from "../lib/calendarWrites";
 import { resetLeaving } from "../lib/leaving";
 import { PUBLIC_PAGES, publicPageOf } from "../lib/publicPages";
 
@@ -39,6 +40,33 @@ describe("what isn’t allowed, and what becomes of a report", () => {
     const { container } = render(<LegalPage page="/privacy" />);
     expect(container.textContent!.includes("Reports and blocks: when you report something, we keep what it said at that moment, the reason you chose, anything you added, and your name.")).toBe(now);
     expect(container.textContent!.includes("Only you can see who you’ve blocked.")).toBe(now);
+  });
+});
+
+// (what the owner read and said yes to on 2 January 2027, word for word)
+describe("what Kanbo does with a calendar", () => {
+  afterEach(() => { resetCalendarWrites(true); });
+  const READS = "Calendar data (only if you connect it): we request read-only access to your Google or Microsoft calendar so Kanbo can plan around your meetings. We never edit or delete calendar events.";
+  const WRITES = "Calendar data (only if you connect it): Kanbo reads your Google or Microsoft calendars to show your meetings and plan around them. If you allow it, Kanbo also adds, changes, answers and deletes events when you ask it to, and sees when people you look up are busy, as far as they share it.";
+  it.each([["can only read them", false, READS, WRITES], ["can be allowed to change them", true, WRITES, READS]] as const)("says so while the calendar function %s, and not the other", (_, can, says, not) => {
+    resetCalendarWrites(can);
+    const { container } = render(<LegalPage page="/privacy" />);
+    expect(container.textContent).toContain(says); expect(container.textContent).not.toContain(not);
+  });
+  it("asks the calendar function what it can do, as nobody, and promises what was always so until there’s an answer", async () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://x.supabase.co/"); resetCalendarWrites(null);
+    const f = vi.fn(async (url: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify(String(url).includes("/calendar?") ? { ok: true, writes: true } : {}))); vi.stubGlobal("fetch", f);
+    try {
+      const { container } = render(<LegalPage page="/privacy" />); expect(container.textContent).toContain(READS);
+      await waitFor(() => expect(container.textContent).toContain(WRITES));
+      const asked = f.mock.calls.filter(([u]) => String(u).includes("/calendar"));
+      expect(asked).toEqual([["https://x.supabase.co/functions/v1/calendar?action=about", { signal: expect.any(AbortSignal), credentials: "omit" }]]);
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+  });
+  it.each([["the one that only reads, which wants to know who’s asking", 401, { error: "unauthorized" }], ["one that says it can’t", 200, { ok: true, writes: false }], ["one that’s ill", 500, "oops"]])("stays with reading after the answer of %s", async (_, status, body) => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://x.supabase.co"); resetCalendarWrites(null);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status })));
+    try { const { container } = render(<LegalPage page="/privacy" />); await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); expect(container.textContent).toContain(READS); } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
   });
 });
 

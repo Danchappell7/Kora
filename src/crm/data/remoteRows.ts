@@ -108,6 +108,7 @@ export function toError(e: unknown, status?: number): CrmError {
     // (an attribute's id or slug on its own isn't a sentence)
     return new CrmError(m[1], /\s/.test(text) ? text : PLAIN[m[1]], detail);
   }
+  if (x.code === "KB068") return new CrmError("CRM_LIMIT", message);      // (0068: a new account's limit, in the database's own words)
   if (x.code && MISSING.has(x.code)) return new CrmError("NOT_READY", NOT_READY_TEXT);
   if (status === 404 && !x.code) return new CrmError("NOT_READY", NOT_READY_TEXT);
   if (offline() || (!x.code && /fetch|network|load failed|connection/i.test(message))) return cantReach();

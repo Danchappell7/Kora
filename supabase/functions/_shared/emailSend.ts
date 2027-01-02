@@ -49,6 +49,8 @@ type PgErr = { message?: string; detail?: string; code?: string };
 /** 0060's "email: <code>" refusals → the contract's answers. */
 function refusal(e: unknown, field = "to"): Response | null {
   const err = e as PgErr;
+  // 0068's own sentence, for somebody who came by themselves and isn't approved yet
+  if (err?.code === "KB068") return fail(422, "invalid", { fields: { [field]: String(err.message ?? "") } });
   const m = /^email: ([a-z_]+)$/.exec(String(err?.message ?? ""));
   if (!m) return null;
   const code = m[1];

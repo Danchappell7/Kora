@@ -5,6 +5,8 @@
    whatever opens by itself, works where they'd only be waiting for approval,
    and Kanbo then opens knowing the answer. Sent to their own address, or a
    database without the function: nothing is asked, and they join as always.
+   Unless they have to say yes first (0068): an invitation from somebody who
+   came by themselves, or whom they've blocked.
    ============================================================ */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FullLoader } from "../components/FullLoader";
@@ -19,7 +21,7 @@ import { SNAPSHOT_KEY } from "./localData";
 
 /** What the two functions answer. */
 interface Answer { status?: string; workspace?: string; workspace_id?: string; email?: string; mine?: boolean }
-type Say = { kind: "ask"; to: string; name: string } | { kind: "say"; text: string } | { kind: "failed"; joining: boolean };
+type Say = { kind: "ask"; to: string | null; name: string } | { kind: "say"; text: string } | { kind: "failed"; joining: boolean };
 
 /** One rpc's answer. "none": the database hasn't got it (0066 not run). null: couldn't ask. */
 async function call(fn: "invite_claim_info" | "claim_invite", token: string): Promise<Answer | "none" | null> {
@@ -72,6 +74,12 @@ function Ask({ token, uid, me, onDone }: { token: string; uid: string; me: strin
     if (a === "none") return finish();
     const name = (a && a.workspace) || "the workspace";
     if (a?.status === "joined") return enter(a.workspace_id, `You’ve joined ${name}.`);
+    if (a?.mine && a.status === "open") {
+      // their own: they join by it here and now, as they would when Kanbo opens. What's open still wants a yes
+      const tried = await supabase!.rpc("claim_invites").then((r) => !r.error, () => false);
+      const now = tried ? await call("invite_claim_info", token) : null;
+      return now && now !== "none" && now.status === "open" ? setSay({ kind: "ask", to: null, name }) : finish();
+    }
     if (a?.mine) return finish();
     if (a?.status === "member") return enter(a.workspace_id, `You’re already in ${name}.`);
     if (a?.status === "open") return setSay({ kind: "ask", to: a.email ?? "another address", name });
@@ -83,7 +91,7 @@ function Ask({ token, uid, me, onDone }: { token: string; uid: string; me: strin
     if (a?.status === "unconfirmed") return setSay({ kind: "say", text: "Confirm your own email address first, then open the link in your invitation again." });
     if (a?.status === "blocked") return setSay({ kind: "say", text: "Your account is suspended, so it can’t join a workspace. Contact your workspace admin." });
     setSay({ kind: "failed", joining });
-  }, [enter, finish]);
+  }, [enter, finish, token]);
 
   const look = useCallback(() => { setSay(null); return call("invite_claim_info", token); }, [token]);
   useEffect(() => {
@@ -113,7 +121,8 @@ function Ask({ token, uid, me, onDone }: { token: string; uid: string; me: strin
           <Button variant="primary" loading={busy} onClick={() => { void (say.joining ? join() : look().then((a) => answer(a, false))); }}>Try again</Button>
         </> : <Button variant="primary" onClick={close}>Open Kanbo</Button>}>
         <p ref={words} tabIndex={-1} data-focus-ring="none" style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ink-2)", overflowWrap: "anywhere" }}>
-          {say?.kind === "ask" ? <>This invitation was sent to <strong style={{ fontWeight: 600 }}>{say.to}</strong>. You’re signed in as <strong style={{ fontWeight: 600 }}>{me}</strong>. Join {say.name} with this account?</>
+          {say?.kind === "ask" && say.to === null ? <>You’ve been invited to join {say.name}. You’re signed in as <strong style={{ fontWeight: 600 }}>{me}</strong>. Join it with this account?</>
+            : say?.kind === "ask" ? <>This invitation was sent to <strong style={{ fontWeight: 600 }}>{say.to}</strong>. You’re signed in as <strong style={{ fontWeight: 600 }}>{me}</strong>. Join {say.name} with this account?</>
             : say?.kind === "say" ? say.text
               : "Kanbo couldn’t check your invitation. Check your connection and try again."}
         </p>

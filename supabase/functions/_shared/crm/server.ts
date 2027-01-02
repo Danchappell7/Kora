@@ -3,8 +3,9 @@
 // the network and the settings. index.ts makes the real ones; tests pass
 // fakes. Nothing here reads the environment itself.
 // ============================================================
+import { closedFor } from "../door.ts";
 import { countAiCall, dayIn } from "../limits.ts";
-import type { AiPorts } from "./ai.ts";
+import { AiError, type AiPorts } from "./ai.ts";
 import type { SafeNet } from "./net.ts";
 import { CrmFail, forbidden, levelOf, loadModel, writer, type Model, type Sb, type Writer } from "./serverDb.ts";
 import type { CrmObject, CrmRecord, Id, Level, Member } from "./types.ts";
@@ -109,7 +110,12 @@ export function aiFor(d: Deps, userId: Id, ms = ANSWER_MS): AiPorts {
   return {
     msLeft: () => until - d.now().getTime(),
     fetch: d.fetch, key: d.env.ai.key, model: d.env.ai.model,
-    async spend() { return (await countAiCall(d.admin, userId, dayIn("Europe/London", d.now()), d.env.ai.dailyLimit)).allowed; },
+    async spend() {
+      // (somebody who came by themselves, until they're approved: 0068)
+      const closed = await closedFor(d.admin, userId, "ai");
+      if (closed) throw new AiError("closed", "", closed);
+      return (await countAiCall(d.admin, userId, dayIn("Europe/London", d.now()), d.env.ai.dailyLimit)).allowed;
+    },
   };
 }
 

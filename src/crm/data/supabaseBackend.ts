@@ -17,6 +17,7 @@ import { remoteCampaigns, SENDING_NOT_READY } from "./remoteCampaigns";
 import { remoteWave3 } from "./remoteWave3";
 import type { Everything } from "./wave3";
 import { recordsNamed, withBody, withNames } from "./noteText";
+import { fileError } from "../../lib/newPeople";
 import { pageGoing } from "../../lib/pageGoing";
 
 const PAGE = 1000;
@@ -667,6 +668,8 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
         if (/fetch|network/i.test(e.message ?? "")) throw toError({ message: e.message });
         if (/exceeded|too large/i.test(e.message ?? "")) throw new CrmError("CRM_LIMIT", `${file.name} is too big to upload.`);
         if (/bucket not found/i.test(e.message ?? "")) throw new CrmError("NOT_READY", "Files switch on once setup is finished.");
+        const full = await fileError(e);
+        if (full instanceof Error && full !== e) throw new CrmError("CRM_LIMIT", full.message);
         throw new CrmError(/security|unauthorized/i.test(e.message ?? "") ? "CRM_FORBIDDEN" : "UNKNOWN", /security|unauthorized/i.test(e.message ?? "") ? "You can look at this record but not add files to it." : `${file.name} didn't upload. Try again.`);
       }
       try {

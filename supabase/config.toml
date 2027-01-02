@@ -92,6 +92,12 @@ verify_jwt = false
 [functions.public-form]
 verify_jwt = false
 
+# 0070: booking links (/book/<code>, /booking/<token>): signed-out visitors pick a
+# time and get a link of their own; the limits are in the database and rate_limits.
+# Its one signed-in action (the owner cancelling) checks the person's token inside
+[functions.book]
+verify_jwt = false
+
 # 0046: the public REST API (/functions/v1/api/v1/…). Callers send a Kanbo
 # API key (Authorization: Bearer kanbo_sk_… / kanbo_pk_…), not a Supabase
 # JWT; the function verifies the key and runs every query as its owner (RLS)

@@ -80,15 +80,28 @@ final class Touch: XCTestCase {
         sleep(2); say("swipe from the edge  ->  \(see())")
     }
     func type(_ words: String) { app.typeText(words); sleep(1); say("type \"\(words)\"  ->  \(see())") }
-    /// A long press on Kanbo's icon, and one of the things it offers.
-    func fromIcon(_ what: String, _ name: String) {
+    /// A long press on Kanbo's icon: one of the things it offers, or nothing when that isn't among them.
+    func onIcon(_ what: String, _ name: String) -> XCUIElement? {
         let icon = home.icons["Kanbo"].firstMatch
         XCUIDevice.shared.press(.home); sleep(2)
         for _ in 1...3 where !(icon.exists && icon.isHittable) { home.swipeLeft(); sleep(2) }
-        guard icon.exists, icon.isHittable else { say("KANBO'S ICON ISN'T THERE"); photo(name); return }
+        guard icon.exists, icon.isHittable else { say("KANBO'S ICON ISN'T THERE"); photo(name); return nil }
         icon.press(forDuration: 1.4); let line = home.buttons[what].firstMatch, there = line.waitForExistence(timeout: 6); sleep(1); photo(name)
-        guard there else { say("THE ICON DOESN'T OFFER: \(what)"); XCUIDevice.shared.press(.home); return }
+        guard there else { say("THE ICON DOESN'T OFFER: \(what)"); XCUIDevice.shared.press(.home); return nil }
+        return line
+    }
+    /// …and pressed.
+    func fromIcon(_ what: String, _ name: String) {
+        guard let line = onIcon(what, name) else { return }
         line.tap(); _ = app.wait(for: .runningForeground, timeout: 40)
+    }
+    /// "Scan a card" leads into the CRM: it's among them only while one is open to somebody who's signed in (src/lib/scanOffer.ts). The menu itself is
+    /// there either way: "New task" is in it. (The phone is left on its Home Screen.)
+    func cardOnIcon(_ when: String, _ wanted: Bool, _ name: String) {
+        guard onIcon("New task", name) != nil else { return }
+        let there = home.buttons["Scan a card"].firstMatch.exists
+        say("\u{201c}Scan a card\u{201d} on the icon, \(when)  ->  \(there == wanted ? (there ? "there" : "not there") : there ? "IT'S STILL THERE" : "NOT THERE")")
+        XCUIDevice.shared.press(.home); sleep(1)
     }
 
     // MARK: The CRM in somebody's hand
@@ -406,6 +419,7 @@ final class Touch: XCTestCase {
         app.activate(); sleep(3); if !thing("Open menu").isHittable { tap("Close"); sleep(1) }   // (New task, opened by the widget's +, closes with "Close", not "Cancel")
         picture("Hang the picture"); picture("Read this one", long: true)
         tap("Open menu"); tap("Ada Park"); tap("Sign out", wait: 4); photo("in-12-out")
+        cardOnIcon("signed out", false, "in-12-icon")
         app.terminate(); open()
         say("opened after signing out, asked to sign in: \(thing("Continue with Google").waitForExistence(timeout: 30))  ->  \(see())")
         // Apple's own sheet. This phone has no Apple Account, so nobody gets in: what the phone says to that, and what Kanbo says after it
@@ -416,6 +430,7 @@ final class Touch: XCTestCase {
             photo("in-24-after"); say("\u{2026}and closed  ->  \(see())")
         } else { say("NO BUTTON FOR APPLE") }
         invitation()
+        cardOnIcon("signed in again", true, "in-25-icon")
         comment()
         pull()
         whenAndWhere()
@@ -649,6 +664,11 @@ final class Touch: XCTestCase {
             if welcome.exists || !door.exists { break }
             say("no way in after press \(turn)  ->  \(see())"); shot("ipad-0-no-way-in-\(turn)")
         }
+        for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
+        sleep(1)
+        // (somebody who has answered the first questions long ago, as in the store's week, isn't asked them: then the way in has gone, and that's all)
+        let welcome = thing("Skip for now"), door = thing("Continue with Google")
+        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) || !door.exists { break } }
         XCTAssertTrue(welcome.exists || !door.exists, "nobody is signed in")
         for _ in 1...6 { guard let no = ["Skip for now", "Not now", "Later"].first(where: { thing("=" + $0).waitForExistence(timeout: 3) }) else { break }; press(no) }
         say("signed in  ->  \(see())")

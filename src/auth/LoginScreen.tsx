@@ -9,6 +9,8 @@ import { Landing } from "../components/Landing";
 import { Agreement, PrivacyLink } from "../components/LegalLinks";
 import { useAuth } from "./AuthProvider";
 import { store } from "../data/store";
+import { doorHeard, knock, useDoorOpen } from "../lib/newPeople";
+import { supabase } from "../lib/supabase";
 import { FULL_HEIGHT } from "../lib/viewport";
 import { TextField, PasswordField } from "./AuthFields";
 import { friendlyAuthError, linkNeedsPassword, type LinkError, type LinkType } from "./authLinks";
@@ -108,6 +110,7 @@ export function PublicSite() {
   // goes straight to signing in too: Root keeps its token or its request; so does an invitation)
   const [view, setView] = useState<"landing" | "auth" | "request">(() => (linkError || isSlackLinkPath(window.location.pathname) || isOAuthAuthorizePath(window.location.pathname) || pendingOAuthRequest() !== null || pendingClaim() !== null || isNative() ? "auth" : "landing"));
   const [startMode, setStartMode] = useState<Mode>("signin");
+  const doorOpen = useDoorOpen();
   // while the stored session is read, show the backdrop only — a signed-in
   // user shouldn't see the marketing page flash before their workspace
   if (loading) return <div style={{ position: "relative", height: FULL_HEIGHT }}><AppBg /></div>;
@@ -115,7 +118,8 @@ export function PublicSite() {
     return (
       <Landing
         signupDisabled={SIGNUP_DISABLED}
-        onGetStarted={() => setView("request")}
+        doorOpen={doorOpen}
+        onGetStarted={() => { if (doorOpen) { setStartMode("signup"); setView("auth"); } else setView("request"); }}
         onSignIn={() => { setStartMode("signin"); setView("auth"); }}
       />
     );
@@ -481,12 +485,15 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
   const [status, setStatus] = useState<string | null>(null);
   const [released, setReleased] = useState(false);
   const inFlight = useRef(false);
+  // with the door open nobody waits (0068): ask before drawing this page, unless this browser has just heard it's shut
+  const [knocking, setKnocking] = useState(() => !!supabase && !suspended && doorHeard() !== false);
 
   const check = useCallback(async (manual: boolean) => {
     if (!user || inFlight.current) return;
     inFlight.current = true;
     if (manual) { setChecking(true); setStatus(null); }
     try {
+      if (!suspended && await knock()) { window.location.reload(); return; }
       const p = await store.getProfile(user.id);
       if (p && p.suspended !== true && p.approved !== false) {
         setReleased(true);
@@ -502,6 +509,14 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
       if (manual) setChecking(false);
     }
   }, [user, suspended]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (suspended || !supabase || !userId) { setKnocking(false); return; }
+    let alive = true;
+    void knock().then((letIn) => { if (!alive) return; if (letIn) window.location.reload(); else setKnocking(false); });
+    return () => { alive = false; };
+  }, [suspended, userId]);
 
   useEffect(() => {
     const tick = () => { if (document.visibilityState === "visible") check(false); };
@@ -526,6 +541,7 @@ export function PendingApproval({ email, onSignOut, suspended }: { email?: strin
     return () => { alive = false; };
   }, [suspended, hidden]);
 
+  if (knocking) return <div role="status" aria-label="Loading" style={{ position: "relative", height: FULL_HEIGHT }}><AppBg /></div>;
   return (
     <AuthPage width={420} center label={suspended ? "Account suspended" : "Waiting for approval"}>
       <span style={{ display: "inline-grid", placeItems: "center", width: 50, height: 50, borderRadius: 15, background: released ? "color-mix(in oklch, var(--st-done) 16%, transparent)" : suspended ? "color-mix(in oklch, var(--prio-urgent) 16%, transparent)" : "var(--accent-dim)", color: released ? "var(--st-done)" : suspended ? "var(--prio-urgent)" : "var(--accent)", marginBottom: 16 }}>

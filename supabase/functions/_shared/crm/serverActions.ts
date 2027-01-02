@@ -194,6 +194,7 @@ export function problem(e: unknown): { status: number; body: { error: ErrorCode;
     const status: Partial<Record<ErrorCode, number>> = { UNAUTHORIZED: 401, CRM_FORBIDDEN: 403, CRM_NOT_FOUND: 404, CRM_LIMIT: 429, LIMIT: 429, NOT_READY: 503, UNAVAILABLE: 503, UNKNOWN: 500 };
     return say(status[e.code] ?? 400, e.code, e.message, e.detail, e.code === "UNKNOWN");
   }
+  if (e instanceof AiError && e.reason === "closed") return say(403, "CRM_FORBIDDEN", e.message);
   if (e instanceof AiError) return say(e.reason === "daily_limit" ? 429 : e.reason === "no_key" ? 503 : 502, e.reason === "daily_limit" ? "LIMIT" : e.reason === "no_key" ? "NOT_READY" : "UNAVAILABLE", e.message);
   if (e instanceof ProviderError) return e.reason === "reconnect" ? say(409, "RECONNECT", "Kanbo lost its connection to this mailbox. Connect it again in Mail.") : say(503, "UNAVAILABLE", "Google didn't answer. Try again in a moment.");
   if (e instanceof NetError) return say(502, "UNAVAILABLE", e.message);

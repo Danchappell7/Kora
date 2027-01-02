@@ -58,14 +58,6 @@
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>person.text.rectangle</string>
-			<key>UIApplicationShortcutItemTitle</key>
-			<string>Scan a card</string>
-			<key>UIApplicationShortcutItemType</key>
-			<string>/crm?scan=1</string>
-		</dict>
-		<dict>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>tray</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>Inbox</string>

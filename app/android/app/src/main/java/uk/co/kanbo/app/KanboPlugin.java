@@ -181,6 +181,13 @@ public class KanboPlugin extends Plugin {
         );
     }
 
+    /** Is there a CRM for whoever is in? Then "Scan a card" is under Kanbo's icon, also while Kanbo is closed (src/lib/scanOffer.ts). */
+    @PluginMethod
+    public void scan(PluginCall call) {
+        if (MainActivity.offer(getContext().getApplicationContext(), Boolean.TRUE.equals(call.getBoolean("open", false)))) call.resolve();
+        else call.reject("The phone didn't take it");
+    }
+
     /** Offers to put "Add a task" among the quick settings: the phone asks the person. Answers whether it's there now. */
     @PluginMethod
     public void tile(PluginCall call) {

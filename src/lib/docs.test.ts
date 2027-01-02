@@ -168,6 +168,7 @@ describe("words", () => {
     for (const k of Object.keys(DOC_COPY)) expect(DOC_COPY[k as keyof typeof DOC_COPY].length).toBeGreaterThan(10);
     expect(docErrorText(new Error("too many docs"))).toMatch(/200 docs/);
     expect(docErrorText(new TypeError("Failed to fetch"))).toMatch(/offline/);
+    expect(docErrorText({ code: "KB068", message: "That’s as much as a new account can add in a day." })).toBe("That’s as much as a new account can add in a day.");
     expect(docErrorText({ code: "PGRST202", message: "Could not find the function public.save_project_doc" })).toMatch(/switched on/);
   });
 });

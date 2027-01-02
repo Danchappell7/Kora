@@ -16,3 +16,21 @@ it.skipIf(!existsSync(pglitePath()))("the four updates in one paste: all true, a
   }
   await pg.close();
 }, 120_000);
+
+it.skipIf(!existsSync(pglitePath()))("new people (Step 31): all true, twice, and undone with its own paste; before Step 30 it stops and says so", async () => {
+  const paste = readFileSync(new URL("../../deploy/0068-0068_one_paste.sql", import.meta.url), "utf8"), undo = readFileSync(new URL("../../rollback/0068_new_people_undo.sql", import.meta.url), "utf8");
+  const early = await freshDatabase(migrationFiles().filter((f) => f.slice(0, 4) <= "0050" || /^006[12]/.test(f)));
+  await early.exec("begin"); await expect(early.exec(paste)).rejects.toThrow(/^Do Step 30 first\. Nothing has changed\.$/); await early.exec("rollback");
+  expect((await early.query("select 1 from public.schema_migrations where version = '0068' union all select 1 from pg_class where relname like 'door%'")).rows).toEqual([]);
+  await early.close();
+  for (const has of [/^006[124567]/, /./]) {
+    const pg = await freshDatabase(migrationFiles().filter((f) => !f.startsWith("0068") && (f.slice(0, 4) <= "0050" || has.test(f))));
+    for (let i = 0; i < 2; i++) {
+      await pg.exec("begin"); const all = await pg.exec(paste) as { rows: Record<string, unknown>[] }[]; await pg.exec("commit");
+      expect(all[all.length - 1].rows).toEqual([{ "0068": true, "not true": "none" }]);
+    }
+    await pg.exec(undo);
+    expect((await pg.query("select 1 from public.schema_migrations where version = '0068'")).rows).toEqual([]);
+    await pg.close();
+  }
+}, 120_000);

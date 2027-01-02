@@ -17,6 +17,9 @@
 //   • account that has never signed in → a set-password (recovery) link
 //   • account that already signs in → a plain "Open Kanbo" link; the invite is
 //     claimed automatically on their next load (claim_invites)
+// From somebody nobody has approved (0068), whoever had an account before the
+// invite is asked first, approved or not: the link's secret is what lets them
+// in, after a yes, so the email says so and doesn't go without it.
 // Every link also carries a secret of its own (&claim=…, 0066): opened while
 // signed in with another account, it lets that account join instead. Sending
 // again makes a new one, and the last one stops working. Before 0066 the
@@ -44,10 +47,11 @@
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { appUrlFrom, esc, isEmail, isUuid, oneLine, renderEmail, sendEmail, tokenLink, whereEmail } from "../_shared/email.ts";
+import { inviteApproves, inviteMailStop } from "../_shared/door.ts";
 import { hit, KEY_PREFIX, release, sweep } from "../_shared/limits.ts";
 import { findUserByEmail } from "../_shared/users.ts";
 import { newClaim, withClaim } from "../_shared/inviteClaim.ts";
-import { guestNote, otherAccountNote, roleLine } from "../_shared/inviteCopy.ts";
+import { askedNote, guestNote, mayAskNote, otherAccountNote, roleLine } from "../_shared/inviteCopy.ts";
 import { workspaceAccessOn } from "../_shared/projectAccess.ts";
 
 const CORS = {
@@ -76,6 +80,8 @@ Deno.serve(async (req) => {
     if (!me) return json({ error: "sign in required" }, 401);
 
     const body = await req.json().catch(() => ({}));
+    // (/admin asks before it opens the door: does the server's code know about 0068?)
+    if (body?.ping === "door") return json({ ok: true, door: 1 });
     const memberId = String(body?.memberId ?? "");
     if (!isUuid(memberId)) return json({ error: "bad memberId" }, 400);
 
@@ -105,6 +111,12 @@ Deno.serve(async (req) => {
       await release(admin, inviteKey);
       return json({ ok: false, sent: false, reason: "inviter_limit", error: "You've sent a lot of invites this hour. They're saved; resend the emails a little later.", retryAfter: perInviter.retryAfter }, 429);
     }
+    // somebody who came by themselves: a few a day, and never the same address again and again (0068)
+    const stop = await inviteMailStop(admin, me.id, memberId);
+    if (stop) {
+      await release(admin, inviteKey);
+      return json({ ok: false, sent: false, reason: "inviter_limit", error: stop }, 429);
+    }
     await sweep(admin);
 
     // ---- names for the email, from the database ----
@@ -116,8 +128,9 @@ Deno.serve(async (req) => {
     const inviter = oneLine(`${prof?.first_name ?? ""} ${prof?.last_name ?? ""}`.trim() || me.email || "A teammate", 60);
     const inviteeFirst = oneLine(String(m.name ?? "").trim().split(/\s+/)[0] ?? "", 40);
 
-    // ---- an invite counts as approval ----
-    await recordApproval(admin, email, String(m.name ?? ""), `Invited to ${wsName} by ${inviter}`);
+    // ---- an invite counts as approval, unless it's from somebody nobody has approved (0068) ----
+    const approves = await inviteApproves(admin, memberId);
+    if (approves) await recordApproval(admin, email, String(m.name ?? ""), `Invited to ${wsName} by ${inviter}`);
 
     // ---- the right way in for this person ----
     let mode: "setup" | "signin" = "setup";
@@ -129,13 +142,14 @@ Deno.serve(async (req) => {
     };
 
     const existing = await findUserByEmail(admin, email);
+    let had = !!existing;
     if (existing?.suspended) {
       console.warn("invite-member: not emailing a suspended account");
       await release(admin, inviteKey);
       return json({ ok: true, sent: false, reason: "not_sent" });
     }
     if (existing) {
-      if (existing.approved === false) await admin.from("profiles").update({ approved: true }).eq("id", existing.id);
+      if (approves && existing.approved === false) await admin.from("profiles").update({ approved: true }).eq("id", existing.id);
       if (existing.hasSignedIn) {
         mode = "signin";
       } else {
@@ -150,9 +164,10 @@ Deno.serve(async (req) => {
         link = tokenLink(appUrl, r.data.properties.hashed_token, "invite");
       } else if (r.error && /already|registered|exists/i.test(r.error.message)) {
         // an account with no profile row yet — fall back to a set-password link
+        had = true;
         const rr = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: appUrl } });
         const uid = rr.data?.user?.id;
-        if (uid) await admin.from("profiles").update({ approved: true }).eq("id", uid).eq("approved", false).eq("suspended", false);
+        if (uid && approves) await admin.from("profiles").update({ approved: true }).eq("id", uid).eq("approved", false).eq("suspended", false);
         if (rr.data?.user?.last_sign_in_at) mode = "signin";
         else if (!rr.error && rr.data?.properties?.hashed_token) link = tokenLink(appUrl, rr.data.properties.hashed_token, "recovery");
         else return await fail("recovery link (fallback)", rr.error?.message);
@@ -163,6 +178,8 @@ Deno.serve(async (req) => {
 
     // ---- joining with another account (0066) ----
     const claim = await saveClaim(admin, memberId);
+    const asked = !approves && had;
+    if (asked && !claim) return await fail("no claim, and nothing else would let them in");
 
     // ---- the email ----
     const host = appUrl.replace(/^https?:\/\//, "");
@@ -175,13 +192,16 @@ Deno.serve(async (req) => {
         // a guest is told what they'll see: every project, or (Project access on) only the ones they're added to
         ...(roleNote ? [esc(roleNote)] : []),
         mode === "setup"
-          ? "Accept the invite, choose a password and you'll go straight into the workspace."
+          ? approves ? "Accept the invite, choose a password and you'll go straight into the workspace." : `Accept the invite and choose a password. ${mayAskNote(esc(wsName))}`
+          : asked
+          ? `${askedNote(esc(email), esc(wsName), existing?.approved === true)} ${otherAccountNote}`
           : `You already have a Kanbo account, so just sign in as <strong>${esc(email)}</strong> — you'll find ${esc(wsName)} in your workspace switcher.${claim ? ` ${otherAccountNote}` : ""}`,
       ],
       cta: mode === "setup" ? { label: "Accept invite & set password", href: withClaim(link, claim) } : { label: "Open Kanbo", href: withClaim(appUrl, claim) },
       footnotes: [
         ...(mode === "setup"
-          ? [`For your security the button works once and expires. If it has expired, go to <a href="${esc(appUrl)}" style="color:#71717a">${esc(host)}</a>, choose <strong>Sign in → Forgot password?</strong> and enter ${esc(email)}.`]
+          ? [`For your security the button works once and expires. If it has expired, ${asked ? `ask ${esc(inviter)} to send the invitation again.`
+            : `go to <a href="${esc(appUrl)}" style="color:#71717a">${esc(host)}</a>, choose <strong>Sign in → Forgot password?</strong> and enter ${esc(email)}.`}`]
           : []),
         `This invitation was sent to ${esc(email)}. If you weren't expecting it, you can safely ignore this email.`,
       ],

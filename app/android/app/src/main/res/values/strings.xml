@@ -10,6 +10,8 @@
     <string name="offer_new_long">Add a new task</string>
     <string name="offer_scan">Scan a card</string>
     <string name="offer_scan_long">Scan a business card</string>
+    <!-- said by the phone when somebody presses the one they put on their Home Screen -->
+    <string name="offer_scan_gone">Scanning a card needs the CRM. It works again once you’re signed in to Kanbo and your team has it.</string>
     <string name="offer_search">Search</string>
     <string name="offer_search_long">Search Kanbo</string>
     <string name="offer_inbox">Inbox</string>

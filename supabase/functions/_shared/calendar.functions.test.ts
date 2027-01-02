@@ -29,6 +29,8 @@ type Row = Record<string, any>;
 let DB: { calendar_connections: Row[]; oauth_states: Row[] };
 let PRE_0045 = false;      // selected_calendars missing, unique (user_id, provider)
 let CALLER = ANA;
+/* what 0068 says when it's asked whether this person may connect (null: go ahead) */
+let CLOSED: { data: string | null; error: { code: string } | null };
 let seq = 0;
 const uuid = () => `cccccccc-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
 
@@ -88,9 +90,11 @@ function table(name: "calendar_connections" | "oauth_states") {
   };
   return q;
 }
+vi.mock("./calWrites.ts", () => ({ CAL_WRITES: true }));
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({
   createClient: () => ({
     from: (t: "calendar_connections" | "oauth_states") => table(t),
+    rpc: async () => CLOSED,
     auth: { getUser: async () => ({ data: { user: { id: CALLER } }, error: null }) },
   }),
 }));
@@ -197,6 +201,7 @@ beforeEach(() => {
   for (const k of Object.keys(ID_TOKENS)) delete ID_TOKENS[k];
   for (const k of Object.keys(REFRESH_ID_TOKENS)) delete REFRESH_ID_TOKENS[k];
   listDown.clear();
+  CLOSED = { data: null, error: { code: "PGRST202" } };      // (0068 hasn't run)
   DB = {
     oauth_states: [],
     calendar_connections: [
@@ -229,17 +234,43 @@ async function addAccount(provider: "google" | "microsoft", code: string) {
   return read(await get(`action=finish&state=${encodeURIComponent(state)}&code=${code}`));
 }
 
+describe("about", () => {
+  // (the privacy policy's sentence about calendars hangs on this answer: src/lib/calendarWrites.ts)
+  it("says to anybody that it can be allowed to change events, without asking who it is or touching anything", async () => {
+    const before = JSON.stringify(DB), r = await handler(new Request("https://fn.test/calendar?action=about"));
+    expect(r.status).toBe(200); expect(await r.json()).toEqual({ ok: true, writes: true }); expect(r.headers.get("access-control-allow-origin")).toBe("*");
+    expect(JSON.stringify(DB)).toBe(before); expect(fetchLog).toEqual([]);
+    // (everything else wants to know, this word sent in another way too)
+    expect((await handler(new Request("https://fn.test/calendar?action=list"))).status).toBe(401);
+    expect((await handler(new Request("https://fn.test/calendar?action=about", { method: "POST", body: "{}" }))).status).toBe(401);
+  });
+});
+
 describe("connect", () => {
-  it("always asks which account (so a second one of the same provider can be added), with read-only scopes", async () => {
+  it("always asks which account (so a second one of the same provider can be added), to read calendars and to change what's in them", async () => {
     const g = new URL((await read(await get("action=connect&provider=google&finish=app"))).body.url);
     expect(g.searchParams.get("prompt")).toBe("select_account consent");
     expect(g.searchParams.get("access_type")).toBe("offline");
-    expect(g.searchParams.get("scope")).toBe("openid email https://www.googleapis.com/auth/calendar.readonly");
+    expect(g.searchParams.get("scope")).toBe("openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events");
     const m = new URL((await read(await get("action=connect&provider=microsoft&finish=app"))).body.url);
     expect(m.searchParams.get("prompt")).toBe("select_account");
     // (User.Read, already in the Azure app's permissions, lets /me name the account;
     // profile puts the sign-in name in the id_token)
-    expect(m.searchParams.get("scope")).toBe("openid email profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Calendars.Read");
+    expect(m.searchParams.get("scope")).toBe("openid email profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Calendars.ReadWrite");
+  });
+
+  it("somebody who came by themselves never gets as far as Google or Outlook, and is told why (0068)", async () => {
+    for (const provider of ["google", "microsoft"]) {
+      CLOSED = { data: "You can connect a calendar once we’ve said hello.", error: null };
+      expect(await read(await get(`action=connect&provider=${provider}&finish=app`))).toMatchObject({ status: 403, body: { error: CLOSED.data, reason: "not_yet" } });
+      // not knowing isn't a yes
+      CLOSED = { data: null, error: { code: "57014" } };
+      const r = await read(await get(`action=connect&provider=${provider}&finish=app`));
+      expect(r.status).toBe(403); expect(r.body.error).toMatch(/Try again in a moment/); expect(r.body.url).toBeUndefined();
+      CLOSED = { data: null, error: null };
+      expect((await read(await get(`action=connect&provider=${provider}&finish=app`))).status).toBe(200);
+    }
+    expect(DB.oauth_states).toHaveLength(2);
   });
 });
 

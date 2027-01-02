@@ -28,6 +28,7 @@
    supabase-js. The address and theme helpers main.tsx needs before
    anything else live in ./publicPage.
    ============================================================ */
+import { notYet } from "./newPeople";
 import type { PublicFormFailure, PublicFormLoad, PublicFormResult, PublicFormSchema, PublicFormSubmission } from "../data/types";
 import {
   checkSubmission, FAILURE_MESSAGES, isPublicToken, parsePublicSchema, PUBLIC_LIMITS, RATE_LIMIT_MESSAGES,
@@ -253,6 +254,8 @@ export function isMissingFeature(e: unknown): boolean {
 
 function linkError(e: unknown): PublicLinkError {
   if (e instanceof PublicLinkError) return e;
+  const closed = notYet(e);
+  if (closed) return new PublicLinkError("forbidden", closed);
   if (isMissingFeature(e)) return new PublicLinkError("unavailable", LINK_MESSAGES.unavailable);
   const msg = String((e as { message?: string } | null)?.message ?? "");
   if (/form not found|not authori[sz]ed|permission denied|row-level security|42501/i.test(msg) || (e as { code?: string })?.code === "42501") {

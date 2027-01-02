@@ -2091,6 +2091,145 @@ already? Then this does no harm: what's there already stays as it is.
 4. **Look at it.** Reload <https://www.kanbo.co.uk>. Under somebody else's comment it
    now says **Report**, and **Settings › Account › Delete account** has a tick box.
 
+### Step 31: New people can start straight away (database update 0068)
+
+**Do Step 30 first:** without it this update stops with "Do Step 30 first. Nothing has changed."
+
+Today a new account waits until you approve it. Apple doesn't take an app that ends
+there. This step puts in a switch under **/admin › New people**: **I approve each one**,
+as now, or **Start straight away**. It arrives on **I approve each one**, and until you
+turn it nothing changes for anybody you've approved.
+
+Three things hold from the start, with the switch off too. Somebody you suspended can't come
+back by deleting their account and making it again, also when their company's domain or an
+old request is approved. An account that waits, or that you've suspended, can only write its
+own name, its request and its yes to the Terms, and keeps at most 200 MB of files. And a
+name is at most 120 characters.
+
+With **Start straight away**:
+
+- The website says **Create an account** where it says **Request access** now, and
+  nobody sees the waiting page. Whoever makes an account and confirms their email
+  address, or comes with Google or Apple, has a space of their own at once. People who
+  are waiting already come in when they next open Kanbo.
+- Until you approve them, what costs money or reaches other people stays closed, and
+  Kanbo says so: the AI, campaigns, connecting Google or Outlook, sending email, Slack,
+  Notion, API keys and webhooks, and public links to forms. They can invite five people
+  a day, and keep 200 MB of files. What they do sends at most 30 emails a day, and five
+  to any one person, and at most 30 notices a day to one person's phone; after that it's
+  only in the Inbox. They can add 5,000 things or 50 MB a day, with nothing over 200 KB in
+  one place: bringing in 2,000 tasks works.
+- Nobody who had an account before a new person invited them is put in that person's team,
+  whether you've approved them or they're still waiting: they get the email, and join by
+  its button when they say yes. The same goes for anybody you've approved, whenever they
+  made their account. Anybody else who makes an account after the invitation joins at once,
+  as long as the switch is on and you haven't suspended whoever invited them. If the
+  invitation's email made their account, or the day was full already, they can't invite
+  others until you approve them.
+- **Make owner** doesn't work for somebody new until you've approved them. (When an owner
+  deletes their account, the team passes to the next person in it, as today.)
+- Google lets 100 people in all connect to Kanbo until it has reviewed it, so those
+  places stay yours to give.
+- People you or your teams invite come in as they do today, with nothing closed.
+- Whoever you suspended stays out, with a second account on the same address too, until
+  you press **Approve**. So does somebody you turned down, if they had an account when you
+  did: a request with somebody else's address in it shuts nobody out. An invitation from a team you know also lets
+  them back in; one from somebody you haven't approved doesn't. (Somebody who hides their
+  address with Apple can't be recognised.)
+- To keep somebody out, suspend them: a deleted address can sign up again.
+- **A brake:** after 100 new accounts in a day, new people wait for you again until
+  midnight, and /admin says so. You can set another number. One mailbox counts once a day,
+  and its second account waits until you've approved the first. One company's domain can use
+  up a quarter of the number; more people from it wait. Somebody with four domains of their
+  own can still use up a day: suspend them, and raise the number.
+
+1. **Run the database update.** Paste this into Terminal. It fetches the new files and
+   copies the update, and it shows nothing when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0068-0068_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0068` **true**, `not true` **none**. (If it stops with an
+   error, nothing has changed: wait a minute and run it again, or send me what it says. If
+   `not true` says **0068 every_upload**, the rest is in, but the 200 MB can be got round:
+   send me that, and leave the switch where it is.)
+2. **Renew five functions.** Paste this into Terminal, press Enter, paste a Supabase
+   token when it asks (Step 30, number 2, says how to get one) and press Enter again:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh ai-assist calendar mail crm invite-member
+   ```
+
+   It ends with **All 5 are in.** If it stops before that, run it again. The switch
+   can't be turned on before this.
+3. **Let the confirmation emails through.** Open
+   <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/auth/rate-limits>. The
+   **emails per hour** start at 30, and after that nobody gets the email that lets them
+   in. Put in **100** and save.
+4. **Turn it on, when you want it.** Open <https://www.kanbo.co.uk/admin>. Under **New
+   people**, press **Start straight away**. Then open the website in a private window:
+   the button at the top says **Create an account**.
+5. **Look in now and then.** The same place lists who came by themselves, those who
+   asked for approval first. **Approve** opens everything to them, and to whoever they
+   invited: it says how many. **Suspend** closes the account.
+
+**To turn it off:** press **I approve each one**. Whoever is in stays in, and new people
+wait again.
+
+If you ever run 0026, 0041 or 0042 again, nothing of this needs to be run again. If you
+switch on email from tasks (0060) or campaigns (0063) later, open /admin once
+afterwards: that closes them to new people too.
+
+**To undo:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0068_new_people_undo.sql`,
+paste, **Run**. The switch goes, everything is as before, and whoever came by themselves
+and wasn't approved waits again. The five functions can stay as they are.
+
+### Step 32: Booking links (database update 0070)
+
+In the Calendar, everybody can make a link where somebody else picks a time that's free:
+**Share times**, for times drawn on the calendar once, or a **Booking link**, for the same
+hours every week. Whoever gets the link needs no account. What they pick goes into the
+calendar, they get the invitation from Google or Outlook, and the Inbox says so. Until
+this step is done, Kanbo shows nothing of it.
+
+1. **Run the database update.** Paste this into Terminal. It fetches the new files and
+   copies the update, and it shows nothing when it has worked:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0070-0070_one_paste.sql
+   ```
+
+   Open <https://supabase.com/dashboard/project/htnchiljplrnjkwimgla/sql/new>, paste,
+   press **Run**. If Supabase asks "Potential issue detected", press **Run this
+   query**. You get one row: `0070` **true**, `not true` **none**. (If it stops with an
+   error, nothing has changed: send me what it says.)
+2. **Put three functions in.** Paste this into Terminal, press Enter, paste a Supabase
+   token when it asks (Step 30, number 2, says how to get one) and press Enter again:
+
+   ```bash
+   cd ~/Downloads/kora-app && git pull -q && bash scripts/renew-functions.sh calendar book daily-reminders
+   ```
+
+   It ends with **All 3 are in.** If it stops before that, run it again.
+3. **Try it.** Open <https://www.kanbo.co.uk/calendar>. Under **Booking links**, press
+   **Booking link**, then **Make the link** and **See the page**. Book a time with another
+   email address of yours: it's in your calendar, and the invitation has a link to move or
+   cancel it. (Does it say **Let Kanbo change this calendar**? Press that first: Google or
+   Outlook asks you once for each account.)
+
+Somebody who waits for your approval, or came by themselves and hasn't been approved
+yet (Step 31), can't make one. One email address can book three times a day and gets at
+most six emails a day from booking or moving, a booking can be moved three times, and
+one link takes fifty bookings a day. Move or delete a booked meeting in Google or
+Outlook itself, and Kanbo follows. Half a year after a meeting, Kanbo forgets who booked
+it, in the Inbox too: `daily-reminders` sees to that every morning.
+
+**To undo:** `pbcopy < ~/Downloads/kora-app/supabase/rollback/0070_booking_undo.sql`,
+paste, **Run**. The links stop working and go. What was booked stays in the calendars.
+
 ---
 
 ## Reference
@@ -2112,6 +2251,7 @@ This matches `supabase/config.toml`. Deploy the "no" rows with
 | `delete-account` | no | the signed-in app: deleting checks the person's own token itself. The public pages ask it what a deletion does (`?action=about`) before anybody is signed in |
 | `ics-feed` | no | calendar apps, with the person's private feed token |
 | `public-form` | no | signed-out visitors to a public request form (token, honeypot and limits) |
+| `book` | no | whoever has a booking link: the free times, and booking, moving or cancelling one (limits for each network, address and link; a guest's own link is checked against its SHA-256). Cancelling from the app checks the person's own token (needs 0070) |
 | `calendar` | no | Google/Microsoft redirect back without a JWT. Every other action checks the user itself |
 | `crm` | no | the signed-in app (it checks the person's own token and that they're on the workspace's team), pg_cron every minute with `x-cron-secret`, webhook addresses with a secret in them, and unsubscribe links (needs 0062) |
 | `campaigns` | no | the signed-in app and `/admin` (it checks the person's own token and what they may do there), pg_cron every minute with `x-cron-secret`, Canva's redirect back without a JWT, and another system that brings people in, with a key of its own (`kmk_…`, checked against its SHA-256) (needs 0063) |
@@ -2219,6 +2359,14 @@ change is needed. Outlook now also asks for `User.Read`, which the Azure app's
 API permissions already list (CALENDAR_SETUP.md), and the standard sign-in
 scope `profile`. Details, and what happens in between, are in
 [calendar-accounts.md](docs/integrations/calendar-accounts.md).
+
+**Changing events from Kanbo.** The Calendar page needs the updated `calendar` function and
+one more permission from each account (Google's `calendar.events`, Microsoft's
+`Calendars.ReadWrite`). The order, and where to press, are in `CALENDAR_SETUP.md` under
+"Changing events from Kanbo". There's no database update. The site and the function can go
+out in either order: an older function is read from as before, and the page offers nothing
+it can't do. To go back, deploy the older function: accounts that were allowed to write go
+on being read.
 
 ### Local development
 

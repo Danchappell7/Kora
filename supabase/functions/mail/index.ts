@@ -36,6 +36,7 @@
 // that account's calendar in Kanbo.
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { closedFor } from "../_shared/door.ts";
 import { cleanIdentity, idTokenIdentity, isUuid, mapLimit, sameEmail, TimeoutError, withTimeout } from "../_shared/calendars.ts";
 import { homeOf, phoneMark } from "../_shared/phoneApp.ts";
 import {
@@ -234,6 +235,9 @@ Deno.serve(async (req) => {
       if (provider === "microsoft") return json({ error: "Outlook mail is coming next. Gmail works now." }, 400);
       if (provider !== "google") return json({ error: "unknown provider" }, 400);
       if (!GOOGLE.clientId()) return json({ error: "Gmail isn't set up in Kanbo yet." }, 400);
+      // before Google's page: it lets a hundred people in all do this until it has looked at Kanbo (0068)
+      const closed = await closedFor(admin, user.id, "mailbox");
+      if (closed) return json({ error: closed, reason: "not_yet" }, 403);
       const hint = String(param("hint") ?? "").trim().toLowerCase();
       const state = STATE_PREFIX + phoneMark(param("from")) + crypto.randomUUID();
       await admin.from("oauth_states").delete().lt("created_at", new Date(Date.now() - STATE_TTL_MS).toISOString());

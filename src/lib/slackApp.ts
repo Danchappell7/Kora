@@ -37,6 +37,7 @@
    admin there); any token previews as that Slack workspace. Every failure is a SlackAppError with a
    sentence (British English) as its message.
    ============================================================ */
+import { notYet } from "./newPeople";
 import { supabase } from "./supabase";
 import { SLACK_LINK_TOKEN_RE } from "./slackLinkToken";
 import { isSlackPermalink, slackPermalinkOf, SLACK_PERMALINK_RE } from "../../supabase/functions/_shared/slackPermalink.ts";
@@ -167,6 +168,8 @@ export function slackAppFailure(e: unknown): SlackAppError {
   const err = (e ?? {}) as { message?: string; code?: string };
   const msg = String(err.message ?? e ?? "");
   const code = String(err.code ?? "");
+  const closed = notYet(e);
+  if (closed) return new SlackAppError("not_allowed", closed);
   if (/link already used/i.test(msg)) return new SlackAppError("used", SLACK_APP_COPY.used);
   if (/link expired/i.test(msg)) return new SlackAppError("expired", SLACK_APP_COPY.expired);
   if (/invalid link/i.test(msg)) return new SlackAppError("invalid_link", SLACK_APP_COPY.invalidLink);

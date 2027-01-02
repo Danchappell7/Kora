@@ -258,18 +258,21 @@ export function eventId(p: ProviderKey, connectionId: string, calendarId: string
   return `${p === "google" ? "g" : "m"}-${connectionId.slice(0, 8)}-${shortHash(calendarId)}-${rawId}`;
 }
 
+/** Which copy of a meeting to show, the highest: in somebody's own main calendar, one they made, then one they may change, then an invitation
+ *  they can answer; then one they may change in another calendar. (Not every copy that may be changed: in a colleague's calendar it's theirs,
+ *  and the invitation would be gone.) */
+export function copyRank(e: { canEdit?: boolean; mine?: unknown }, its: { main: boolean; writes: boolean }): number {
+  if (its.main && e.canEdit) return e.mine ? 3 : 4;
+  return its.main && its.writes && e.mine ? 2 : e.canEdit ? 1 : 0;
+}
 /** One meeting in two chosen calendars (a work invite copied to a personal
- *  calendar, a shared team calendar) shows once: the first copy wins, so
- *  order the input primary-first. Events without an iCal UID are kept. */
-export function dedupeEvents<T extends { uid?: string | null; start: string }>(events: T[]): T[] {
-  const seen = new Set<string>();
-  return events.filter((e) => {
-    if (!e.uid) return true;
-    const k = `${e.uid}|${new Date(e.start).getTime() || e.start}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+ *  calendar, a shared team calendar) shows once: the copy of the highest
+ *  rank, and the first of those, so order the input primary-first. Events
+ *  without an iCal UID are kept. */
+export function dedupeEvents<T extends { uid?: string | null; start: string }>(events: T[], rank: (e: T) => number = () => 0): T[] {
+  const best = new Map<string, T>(), key = (e: T) => `${e.uid}|${new Date(e.start).getTime() || e.start}`;
+  for (const e of events) if (e.uid) { const k = key(e), had = best.get(k); if (!had || rank(e) > rank(had)) best.set(k, e); }
+  return events.filter((e) => !e.uid || best.get(key(e)) === e);
 }
 
 export class TimeoutError extends Error {

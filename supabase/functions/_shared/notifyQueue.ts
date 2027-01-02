@@ -171,6 +171,7 @@ export async function deliverNotice(n: Notice, d: DeliverDeps): Promise<{ result
     return { result: await safeSend(() => d.send({ recorded: false })), plan };
   }
   const r = await d.store.enqueue(n, d.now, { claimed: true, now: d.now }).catch((e) => ({ status: "unavailable" as const, error: String(e) }));
+  // (also what the database answers when it won't have this one: somebody they blocked, 0064, or past a new account's number for the day, 0068)
   if (r.status === "duplicate") return { result: "duplicate", plan };
   const out = await safeSend(() => d.send({ recorded: r.status === "queued" }));
   if (r.status === "queued") {

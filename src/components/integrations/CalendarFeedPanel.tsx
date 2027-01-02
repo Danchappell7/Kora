@@ -216,7 +216,7 @@ export function CalendarFeedPanel({ onReset }: CalendarFeedPanelProps) {
       error: { label: "Your calendar link didn't load", desc: load.state === "error" ? load.message : "" },
     }[load.state];
     return (
-      <div className="kcal" data-state={load.state}>
+      <div className="kcal-feed" data-state={load.state}>
         <SetGroup title={TITLE}>
           <SetRow label={copyFor.label} desc={copyFor.desc}>
             {load.state === "error" && (
@@ -242,7 +242,7 @@ export function CalendarFeedPanel({ onReset }: CalendarFeedPanelProps) {
   const confirmId = `kcal-${ids}-c`;
 
   return (
-    <div className="kcal" data-state={loading ? "loading" : load.state}>
+    <div className="kcal-feed" data-state={loading ? "loading" : load.state}>
       <SetGroup title={TITLE} action={demo ? <Pill tone="neutral" icon="eye">Example</Pill> : live ? <Pill tone="neutral" icon="lock">Private</Pill> : undefined}>
         {/* the link */}
         <div className="kset-row kcal-link" aria-busy={loading || undefined}>

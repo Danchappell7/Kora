@@ -8,6 +8,7 @@ import { KanboLogo, AppBg } from "./primitives";
 import { FULL_HEIGHT } from "../lib/viewport";
 import type { PublicPage } from "../lib/publicPages";
 import { googleSignInEnabled } from "../auth/googleSignIn";
+import { useCalendarWrites } from "../lib/calendarWrites";
 import { ALSO_MINE, useNamesGo } from "../lib/leaving";
 
 const UPDATED = "1 January 2027";
@@ -57,7 +58,7 @@ function Shell({ title, dated, children }: { title: string; dated?: boolean; chi
 }
 
 export function PrivacyPolicy() {
-  const namesGo = useNamesGo();
+  const namesGo = useNamesGo(), calendarWrites = useCalendarWrites();
   return (
     <Shell title="Privacy Policy" dated>
       <P>Kanbo (“we”, “us”) is a productivity app that turns your tasks into a planned day. This policy explains what we collect, why, and the choices you have. We aim to collect as little as possible.</P>
@@ -69,7 +70,10 @@ export function PrivacyPolicy() {
       <ul style={{ paddingLeft: 20, margin: "0 0 12px" }}>
         <LI><strong>Account details:</strong> your name and email address, and a photo if you add one, so your account is more than an anonymous login and teammates can recognise you.</LI>
         <LI><strong>Your content:</strong> the tasks, projects, comments, files and settings you create in Kanbo.</LI>
-        <LI><strong>Calendar data (only if you connect it):</strong> we request <strong>read-only</strong> access to your Google or Microsoft calendar so Kanbo can plan around your meetings. We never edit or delete calendar events.</LI>
+        {/* (said from the moment Kanbo can: lib/calendarWrites. The second is word for word what the owner said yes to) */}
+        <LI><strong>Calendar data (only if you connect it):</strong> {calendarWrites
+          ? "Kanbo reads your Google or Microsoft calendars to show your meetings and plan around them. If you allow it, Kanbo also adds, changes, answers and deletes events when you ask it to, and sees when people you look up are busy, as far as they share it."
+          : <>we request <strong>read-only</strong> access to your Google or Microsoft calendar so Kanbo can plan around your meetings. We never edit or delete calendar events.</>}</LI>
         <LI><strong>Email (only if you connect Gmail):</strong> Kanbo shows your mail inside the app, sends what you write, and makes the changes you ask for, such as archiving. Messages are read from Google when you open them. We don’t keep a copy of their text.</LI>
         <LI><strong>The CRM (only if your team uses it):</strong> the companies, people, deals, notes, files and calls you and your team add or import. You decide what to keep about other people, and need a good reason to keep it; we store it on your behalf. If you add your mailbox or calendar to the CRM, Kanbo also keeps who you were in touch with, when, and the subject or meeting title, so there’s a history for each contact. It never stores what an email you’ve received says. An email you write to go later, and any files attached to it, wait with us only until it’s sent. You choose whether teammates see only who and when, the subject too, or can open the email itself, and you can take a mailbox and its history out at any time.</LI>
         <LI><strong>Canva (only if you connect it):</strong> we request <strong>read-only</strong> access, so you can bring your own designs into a campaign. Kanbo reads the name on your Canva account, the list of your designs, and the design you choose. We keep which account it is, the permission Canva gives us, and what you bring in. We don’t keep the list, and we can’t change anything in your Canva. You can disconnect it at any time in the settings of Campaigns. We then delete the permission and the name of the account; what you’ve brought in stays in your campaigns.</LI>
