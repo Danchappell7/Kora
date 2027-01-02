@@ -16,6 +16,7 @@ import {
   Root, LegalPage, PublicFormPage, BookPage, UnsubscribePage, likelySignedIn, crmArea, isCrmPath, tidyCrmAddress,
   rootChunk, appChunk, signInChunk, adminChunk, legalChunk, publicFormChunk, bookChunk, unsubscribeChunk,
 } from "./entryChunks";
+import "./styles/arrived";
 import "./styles/fonts";
 import "./styles/globalSheets";
 import "./styles/kanbo.css";

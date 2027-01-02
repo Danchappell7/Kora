@@ -33,6 +33,11 @@ const MAY_BE = import.meta.env.DEV || import.meta.env.VITE_NATIVE === "1";
 export const isNative = (): boolean => MAY_BE && shell()?.isNativePlatform?.() === true;
 export const platform = (): "ios" | "android" | "web" => (isNative() ? (shell()!.getPlatform?.() === "ios" ? "ios" : "android") : "web");
 
+/* Android's shell notes where a page's answers go only after it has passed on that page's first message. When the phone answered quicker than that, the
+   answer went to the page before, and whoever had asked waited for ever: signed out, the fresh page stayed grey, now and then. So the first message of a
+   page asks nothing. (Said as this file is read: lib/supabase asks for the sign-in as soon as it is.) */
+if (platform() === "android") try { (globalThis as { androidBridge?: { postMessage(words: string): void } }).androidBridge?.postMessage('{"type":"kanbo"}'); } catch { /* an older web view: its answers can't go astray */ }
+
 /** The iPad has the iPhone's app. (Should its page ever be given a computer's name, as Safari's are there, that's an iPad as well.) */
 export const isIPad = (): boolean => platform() === "ios" && /iPad|Macintosh/.test(navigator.userAgent);
 /** What to call what somebody holds: "still on this phone". */
@@ -163,9 +168,15 @@ export async function leaveFor(url: string): Promise<boolean> {
 /** …and says so to the server, which then sends them back to the app instead of the website. */
 export const fromPhone = (): { from?: "phone" } => (isNative() ? { from: "phone" } : {});
 
+/** Without this answer there's no page at all, so it's asked for once more when none has come. */
+const ASK_AGAIN_MS = 4000;
+const surely = (ask: () => Promise<Data>): Promise<Data> => new Promise((done, fail) => {
+  const again = setTimeout(() => { ask().then(done, fail); }, ASK_AGAIN_MS), then = <T,>(f: (x: T) => void) => (x: T) => { clearTimeout(again); f(x); };
+  ask().then(then(done), then(fail));
+});
 /** The phone's own safe, for the sign-in: a web view's storage may be cleared when the phone runs low, and is copied into backups. */
 export const safe = {
-  getItem: async (key: string): Promise<string | null> => { try { const { value } = await phone("Kanbo", "kept", { key }); return typeof value === "string" ? value : null; } catch { return null; } },
+  getItem: async (key: string): Promise<string | null> => { try { const { value } = await surely(() => phone("Kanbo", "kept", { key })); return typeof value === "string" ? value : null; } catch { return null; } },
   setItem: async (key: string, value: string): Promise<void> => { try { await phone("Kanbo", "keep", { key, value }); } catch { /* signed in until the app is closed */ } },
   removeItem: async (key: string): Promise<void> => { try { await phone("Kanbo", "forget", { key }); } catch { /* it wasn't there */ } },
 };

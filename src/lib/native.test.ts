@@ -45,6 +45,31 @@ afterEach(() => {
   __resetNativeForTests(); vi.unstubAllGlobals();
 });
 
+describe("the phone's answers", () => {
+  const shell = globalThis as { androidBridge?: { postMessage(words: string): void } };
+  afterEach(() => { delete shell.androidBridge; vi.useRealTimers(); vi.resetModules(); });
+  /** Android's shell on a quick day: the answer to a page's very first message goes to the page before. */
+  function quick() {
+    let first = true; const asked: string[] = [], lost = () => { const was = first; first = false; return was; };
+    shell.androidBridge = { postMessage: (words) => { lost(); asked.push(words); } };
+    g.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", nativePromise: (_: string, method: string) => { asked.push(method); return lost() ? new Promise(() => {}) : Promise.resolve({ value: "a sign-in" }); } };
+    return asked;
+  }
+  it("about the sign-in comes, though Android loses the answer to a page's first message", async () => {
+    const asked = quick(); vi.resetModules(); const { safe: fresh } = await import("./native");
+    expect(await Promise.race([fresh.getItem("k"), new Promise((r) => setTimeout(r, 500, "no answer"))])).toBe("a sign-in");
+    expect(asked).toEqual(['{"type":"kanbo"}', "kept"]);   // (the page's first message asks nothing, and the question is asked once)
+  });
+  it("about the sign-in is asked for once more when none comes, and the first one counts", async () => {
+    vi.useFakeTimers(); let asked = 0; inApp("ios"); (g.Capacitor as { nativePromise: unknown }).nativePromise = () => (++asked === 1 ? new Promise(() => {}) : Promise.resolve({ value: "a sign-in" }));
+    let got: unknown = "nothing yet"; void safe.getItem("k").then((v) => { got = v; });
+    await vi.advanceTimersByTimeAsync(3900); expect([got, asked]).toEqual(["nothing yet", 1]);
+    await vi.advanceTimersByTimeAsync(200); expect([got, asked]).toEqual(["a sign-in", 2]);
+    inApp("ios", () => ({ value: "at once" })); expect(await safe.getItem("k")).toBe("at once"); await vi.advanceTimersByTimeAsync(20_000); expect(calls).toHaveLength(1);
+    inApp("ios", () => { throw new Error("no safe here"); }); expect(await safe.getItem("k")).toBeNull(); await vi.advanceTimersByTimeAsync(20_000); expect(calls).toHaveLength(2);
+  });
+});
+
 describe("on the website", () => {
   it("nothing here does anything", async () => {
     const open = window.open;
