@@ -167,6 +167,7 @@ let free = 0, calm = 0; for (let i = 0; i < 40 && calm < 2; i++) { free = await 
 const heading = async (wanted) => { for (let i = 0; i < 80; i++) { const now = String(await ask(`(document.querySelector("h1")?.innerText ?? "") + " | " + document.body?.innerText.replace(/\\s+/g, " ").slice(0, 90)`)); if (wanted.test(now)) return now; await nap(400); } return `NEVER CAME: ${wanted}  |  ${await see()}`; };
   // signed out: a fresh page, and on it the way in. If it isn't there soon, what this one is waiting for (round 35: it stood empty until Kanbo was started again); then started again, so that the rest is seen
   let born = 0;
+  const open = async () => { sh("am", "force-stop", id); sh("am", "start", "-n", `${id}/.MainActivity`); await attach(); };
   const wayIn = async (what) => {
     for (let i = 0; i < 40; i++) { if (/Continue with Google/.test(String(await ask(`document.body?.innerText ?? ""`)))) { const now = Number(await ask("performance.timeOrigin")); say(`${what}  ->  the way in, on ${now > born ? "a fresh page" : "THE SAME PAGE"}`); return; } await nap(500); }
     say(`${what}  ->  NO WAY IN AFTER 20 s  |  ${await ask(`(async () => JSON.stringify({ born: performance.timeOrigin > ${born} ? "a fresh page" : "the same page", ready: document.readyState, seen: document.visibilityState, state: history.state, steps: history.length, page: document.getElementById("root")?.innerHTML.length ?? "no root",
@@ -175,7 +176,6 @@ const heading = async (wanted) => { for (let i = 0; i < 80; i++) { const now = S
   };
   const leaves = async () => { born = Number(await ask("performance.timeOrigin")); };
 if (signin) {
-  const open = async () => { sh("am", "force-stop", id); sh("am", "start", "-n", `${id}/.MainActivity`); await attach(); };
   await open(); say("opened  ->  " + await heading(/Continue with Google/)); at0 = await corner() ?? at0; say(`the page starts at ${at0.join(",")}`); photo("in-1-first");
   await tap("Continue with Google", 7000);
   for (let i = 0; i < 2 && front(); i++) { say(`NO WINDOW OPENED (what has the focus: ${await ask("document.activeElement?.outerHTML.slice(0, 90)")}): pressed again`); photo(`in-2-nothing-${i + 1}`); await tap("Continue with Google", 7000); }
@@ -365,6 +365,13 @@ if (signin) {
   // and an app that's too old for Kanbo's server (UpdateNeeded.tsx)
   writeFileSync(`${out}/lowest`, "99"); await open(); say("a version that's too old  ->  " + await heading(/Time to update Kanbo/)); await drawn(); photo("in-28-too-old");
   rmSync(`${out}/lowest`, { force: true }); await open(); say("the number put right  ->  " + await heading(/^(My tasks|Today)/)); rmSync(`${out}/asks`, { force: true });
+  // how often the answer to a fresh page's first question goes to the page before (src/lib/native.ts), on a page with nothing of Kanbo's on it and a phone that's busy: asked at once, and after the message that asks nothing
+  const astray = async (before) => { let lost = 0, odd = ""; for (let i = 0; i < 60; i++) {
+    const at = `?${before.length}-${i}`; await ask(`location.replace("/old-phone.html${at}")`, 1500); for (let k = 0; k < 60 && (await ask(`location.search + document.readyState`, 700)) !== `${at}complete`; k++) await nap(40);
+    const got = await ask(`(() => { ${before} return Promise.race([Capacitor.nativePromise("Kanbo", "kept", { key: "nothing" }).then(() => "came", String), new Promise((r) => setTimeout(r, 1200, "lost"))]); })()`, 4000); if (got === "lost") lost++; else if (got !== "came") odd = `, and ${got}`; }
+    return `${lost} of 60${odd}`; };
+  sh("for i in 1 2 3 4 5 6; do (timeout 200 yes > /dev/null 2>&1 &); done"); say(`the answer to a fresh page's first question goes astray  ->  ${await astray("")} asked at once, ${await astray(`androidBridge.postMessage('{"type":"kanbo"}');`)} after the message that asks nothing`);
+  try { sh("pkill", "yes"); } catch { /* they had ended */ } await open(); await heading(/Today|My tasks/);
   // a focus block (Ring.java): since she signed in again Kanbo's notices are off, so the page says once that the phone stays silent, with the way to change that
   const focusing = () => ask(`(document.querySelector(".kfocus-time")?.innerText ?? "NO FOCUS PAGE") + " " + (document.querySelector(".kfocus-state")?.innerText ?? "") + " | " + (document.querySelector(".kfocus-silent")?.innerText.replace(/\\s+/g, " ") ?? "no line")`);
   const listed = (tag) => new RegExp(`NotificationRecord\\([^)]*tag=${tag}\\b`).test(sh("dumpsys", "notification"));
