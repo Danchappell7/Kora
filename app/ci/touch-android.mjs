@@ -397,7 +397,9 @@ if (signin) {
     sh("cmd", "appops", "set", id, "SCHEDULE_EXACT_ALARM", "allow"); await nap(1500); sh("am", "start", "-n", `${id}/.MainActivity`); await nap(3000); say(`allowed, and back in Kanbo  ->  ${(await late()) ? "IT STILL SAYS SO" : "the sentence has gone"}  |  ${allowed()}`);
   } else say(`nothing is said about it coming late  |  ${allowed()}`);
   await tap("Close settings");
-  say(`the phone is to wake Kanbo for it: ${/uk\.co\.kanbo[\w.]*\/(uk\.co\.kanbo\.app)?\.Meeting/.test(sh("dumpsys", "alarm")) ? "yes" : "NOT FOUND AMONG ITS ALARMS"}`); sh("input", "keyevent", "3"); await nap(1500);
+  // (an alarm is listed under what its intent does, not under its class: "tag=*walarm*:exact", a line below "Alarm{… uk.co.kanbo.app}")
+  const clocks = sh("dumpsys", "alarm").split("\n").map((l) => l.trim()), ours = clocks.flatMap((l, i) => (l.includes(`${id}}`) ? [clocks.slice(i, i + 3).join(" ")] : [])), by = (w) => ours.some((l) => l.includes(`walarm*:${w}`));
+  say(`the phone is to wake Kanbo for it: ${by("exact") ? "yes, to the minute" : by("still") ? "ONLY ROUGHLY" : `NOT FOUND AMONG ITS ALARMS: ${ours.join(" / ").slice(0, 300) || "none of Kanbo's"}`}`); sh("input", "keyevent", "3"); await nap(1500);
   const met = () => /NotificationRecord\([^)]*tag=m0@/.test(sh("dumpsys", "notification")), due = starts - 300_000; let heard = 0; for (; !heard && Date.now() < starts + 60_000; await nap(1000)) if (met()) heard = Date.now();
   say(`before a meeting  ->  ${heard ? `said ${((heard - due) / 1000).toFixed(0)} s after it was due` : "NOT SAID"}  |  ${sh("logcat", "-d", "-s", "kanbo-meeting").split("\n").filter((l) => l.includes("woken")).map((l) => l.slice(l.indexOf("woken"))).join(", ").trim() || "nothing woke it"}`); photo("in-40-meeting");
   if (heard) {
