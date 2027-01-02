@@ -63,7 +63,10 @@ describe("until Kanbo changes calendars at all", () => {
     for (const action of ["create", "change", "move", "delete", "answer", "event", "busy"]) expect(await post({ action, ...ref, event, answer: "yes", emails: ["kit@work.example"] }), action).toEqual({ status: 400, body: { error: "unknown action" } });
     expect(asked).toEqual([]);
     const { body } = await get("action=list");
-    expect([body.writes, ...body.connections.flatMap((c: Row) => [c.canWrite, ...c.selectedCalendars.map((s: Row) => s.canWrite)])].every((x) => x === undefined)).toBe(true); expect(body.connections).toHaveLength(2); expect(asked).toEqual([]);
+    expect([body.writes, ...body.connections.flatMap((c: Row) => [c.canWrite, ...c.selectedCalendars.map((s: Row) => s.canWrite)])].every((x) => x === undefined)).toBe(true); expect(body.connections).toHaveLength(2);
+    // (each account has been asked whose calendars these are, once: what a phone reminds of goes by it. Nothing else, and never again)
+    expect(asked.map((a) => [a.method, `${a.url.origin}${a.url.pathname}`])).toEqual([["GET", "https://www.googleapis.com/calendar/v3/users/me/calendarList"], ["GET", "https://www.googleapis.com/calendar/v3/users/me/calendarList"]]);
+    asked.length = 0; await get("action=list"); expect(asked).toEqual([]);
     expect((await get(`action=calendars&connection=${WORK}`)).body.calendars.map((c: Row) => [c.id, c.canWrite])).toEqual([["ada@work.example", undefined], ["holidays@g", undefined], ["team@g", undefined]]);
     const month = (await get("action=events&start=2027-07-01T00:00:00Z&end=2027-08-01T00:00:00Z")).body.events; expect(month.length).toBeGreaterThan(0);
     expect(month.every((e: Row) => !e.canEdit && !e.canInvite)).toBe(true);
@@ -149,7 +152,8 @@ describe("what an account may do", () => {
     const { body } = await get("action=list");
     expect(body.writes).toBe(true);
     expect(body.connections.map((c: Row) => [c.accountEmail, c.canWrite, c.selectedCalendars.map((s: Row) => s.canWrite)])).toEqual([["ada@work.example", true, [true, false]], ["ada@home.example", false, [false, false]]]);
-    expect(asked).toHaveLength(1);   // (one that only reads isn't asked about)
+    // (the first time each account is asked once whose calendars these are, and that's kept; after that only what may be written to, of the one that writes)
+    expect(asked).toHaveLength(3); asked.length = 0; await get("action=list"); expect(asked).toHaveLength(1);
     answer = () => new Response("", { status: 503 });
     expect((await get("action=list")).body.connections[0].selectedCalendars.map((s: Row) => s.canWrite)).toEqual([true, false]);
     answer = null;
