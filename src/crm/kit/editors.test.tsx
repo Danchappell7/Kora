@@ -537,6 +537,13 @@ describe("what's wrong is read out with its box", () => {
 });
 
 describe("ValueView", () => {
+  it("a meeting that has begun isn't shown as the next one any more", async () => {
+    const t = makeTestCrm(), attr = t.attr("people", "next_interaction"), person = (await t.backend.records(t.object("people").id))[0], HOUR = 3_600_000;
+    const on = (from: number) => ({ record: { ...person, comms: { next: { at: new Date(Date.now() + from).toISOString(), userId: null, kind: "meeting" as const } } }, entry: null });
+    const { container, rerender } = render(<p><ValueView col={{ attr: attr.id }} row={on(-HOUR)} /></p>, { wrapper: t.Wrapper }); await waitFor(() => expect(container.querySelector("p")).toBeTruthy());
+    rerender(<p><ValueView col={{ attr: attr.id }} row={on(26 * HOUR)} /></p>); await waitFor(() => expect(container.querySelector("p")!.textContent).toMatch(/tomorrow|in \d/i));
+    rerender(<p><ValueView col={{ attr: attr.id }} row={on(-HOUR)} /></p>); await waitFor(() => expect(container.querySelector("p")!.textContent).toBe(""));
+  });
   it("copies an email, and links it", async () => {
     const t = makeTestCrm();
     const writeText = vi.fn().mockResolvedValue(undefined);

@@ -5,11 +5,20 @@
 // is safe to save. Errors are sentences for people.
 // ============================================================
 import { STRENGTH_LABELS } from "./types.ts";
-import type { Attribute, AttrConfig, AttrOption, ColumnFormat, Id, IsoDate, LocationValue, NameValue, Value } from "./types.ts";
+import type { Attribute, AttrConfig, AttrOption, ColumnFormat, Comms, CommsPoint, Id, IsoDate, LocationValue, NameValue, Value } from "./types.ts";
 import type { EvalCtx, NormalizeCtx, Normalized } from "./evalTypes.ts";
 import { addDays, addMonths, ago, formatDateTime, formatDay, isDay, localDay, parseWhen, shiftDay, startOfBucket, validDay, zonedTime } from "./time.ts";
 
 export type { EvalCtx, NormalizeCtx, Normalized };
+
+// ---------- communications ----------
+/** The first, last or next time of a record. What was planned and has begun isn't next any more: the server moves it to "last" when
+ *  somebody opens the CRM (passTime, serverSync.ts), and until then, or on a page that's been open since, it isn't shown as to come. */
+export function commsPoint(comms: Comms | null | undefined, key: NonNullable<AttrConfig["comms"]>, now: Date): CommsPoint | null {
+  const p = comms?.[key];
+  if (!p || typeof p !== "object") return null;
+  return (key === "next" || key === "nextMeeting") && Date.parse(p.at) < now.getTime() ? null : p;
+}
 
 // ---------- empty ----------
 /** Missing, null, "", [], and a name or place with nothing in it. False and 0 are values. */

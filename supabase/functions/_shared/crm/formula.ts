@@ -13,9 +13,9 @@
 // Dates: adding a number adds days; one date minus another is days.
 // Formulas may use other formulas, three deep, and never in a circle.
 // ============================================================
-import type { AttrConfig, Attribute, CommsPoint, Id, LocationValue, NameValue, Row, Value } from "./types.ts";
+import type { AttrConfig, Attribute, Id, LocationValue, NameValue, Row, Value } from "./types.ts";
 import type { EvalCtx } from "./evalTypes.ts";
-import { fold, formatLocation, formatMoney, formatNumber, parseNumber, sortText } from "./values.ts";
+import { commsPoint, fold, formatLocation, formatMoney, formatNumber, parseNumber, sortText } from "./values.ts";
 import { addDays, addTime, dayNumber, dayStart, formatDateTime, formatDay, isDay, localDay, localTime, parseWhen, shiftDay, startOfBucket, timeUnit, weekday } from "./time.ts";
 import type { Bucket, TimeUnit } from "./time.ts";
 
@@ -459,7 +459,7 @@ function readAttribute(attr: Attribute): { t: T; list: boolean; cur?: string; ev
     case "record": return many("text", (s, c) => c.record(s)?.name ?? null);
     case "name": return { t: "text", list: false, ev: (e) => { const v = raw(e) as NameValue | null; return v?.full || null; } };
     case "location": return { t: "text", list: false, ev: (e) => { const v = raw(e) as LocationValue | null; return v && typeof v === "object" ? formatLocation(v) || null : null; } };
-    case "interaction": { const k = attr.config.comms ?? "last"; return { t: "timestamp", list: false, ev: (e) => (e.row.record.comms?.[k] as CommsPoint | undefined)?.at ?? null }; }
+    case "interaction": { const k = attr.config.comms ?? "last"; return { t: "timestamp", list: false, ev: (e) => commsPoint(e.row.record.comms, k, e.ctx.now)?.at ?? null }; }
     case "strength": return attr.config.comms === "strongest" ? { t: "text", list: false, ev: (e) => { const u = e.row.record.comms?.strongest; return u ? e.ctx.memberName(u) ?? null : null; } } : { t: "number", list: false, ev: (e) => e.row.record.comms?.strength ?? null };
   }
   return many("text", (s) => s);

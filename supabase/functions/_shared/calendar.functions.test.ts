@@ -145,6 +145,7 @@ const jwt = (claims: Row) => `${b64url(JSON.stringify({ alg: "RS256", typ: "JWT"
 let userinfoDown = false;  // Google's userinfo answers 503
 let meStatus = 200;        // Microsoft's /me (403: the token has no User.Read)
 const listDown = new Set<string>(); // tokens whose calendar list answers 503
+let listHangs = false, listPage = 0;  // …or never answers; how many calendars one page of it has (0: all)
 let slowHang = false;
 const fetchLog: string[] = [];
 /** the pages that were asked for (by where each begins), the token each went with, and how a long calendar misbehaves */
@@ -171,8 +172,9 @@ function fakeFetch(input: string | URL, init: RequestInit = {}) {
   if (u.host === "graph.microsoft.com" && u.pathname === "/v1.0/me") return meStatus === 200 ? ok({ mail: "ana@outlook.example" }) : no(meStatus);
   if (u.pathname === "/calendar/v3/users/me/calendarList") {
     if (listDown.has(auth)) return no(503);
-    const items = GOOGLE_LISTS[auth] ?? GOOGLE_LISTS["at-personal"];
-    return ok({ items });
+    if (listHangs) return new Promise<Response>((_, reject) => { init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))); });
+    const items = (GOOGLE_LISTS[auth] ?? GOOGLE_LISTS["at-personal"]).filter((c) => !c.hidden || u.searchParams.get("showHidden") === "true"), from = Number(u.searchParams.get("pageToken") ?? 0), size = listPage || items.length;
+    return ok({ items: items.slice(from, from + size), ...(from + size < items.length ? { nextPageToken: String(from + size) } : {}) });
   }
   const m = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(u.pathname);
   if (m) {
@@ -216,7 +218,7 @@ beforeEach(() => {
   seq = 0; PRE_0045 = false; CALLER = ANA; slowHang = false; userinfoDown = false; meStatus = 200; fetchLog.length = 0; logged.length = 0;
   for (const k of Object.keys(ID_TOKENS)) delete ID_TOKENS[k];
   for (const k of Object.keys(REFRESH_ID_TOKENS)) delete REFRESH_ID_TOKENS[k];
-  listDown.clear(); pages.length = 0; tokensSent.length = 0; pageDown = false; outlookMany = 0; nextLink = null;
+  listDown.clear(); listHangs = false; listPage = 0; pages.length = 0; tokensSent.length = 0; pageDown = false; outlookMany = 0; nextLink = null;
   CLOSED = { data: null, error: { code: "PGRST202" } };      // (0068 hasn't run)
   DB = {
     oauth_states: [],
@@ -517,7 +519,7 @@ describe("events", () => {
     DB.calendar_connections.push({ id: "44444444-0000-4000-8000-000000000004", user_id: ANA, provider: "microsoft", account_email: "ana@outlook.example", access_token: "at-ms", expires_at: SOON(), created_at: "2026-03-01T00:00:00Z", selected_calendars: null });
     const r = await read(await get("action=events&start=2026-10-01T00:00:00Z&end=2026-11-01T00:00:00Z"));
     expect(r.status).toBe(200);
-    expect(r.body.warnings).toEqual([]);
+    expect(r.body.warnings).toEqual([]); expect(r.body.reminds).toBe(true);   // (it knows which to remind of: the website says nothing without this)
     const titles = r.body.events.map((e: Row) => e.title);
     expect(titles).toEqual(["Standup", "Launch sync", "Dentist"]);     // the team copy of the standup is dropped
     const standup = r.body.events[0];
@@ -613,6 +615,26 @@ describe("events", () => {
     });
   });
 
+  it("…a calendar of their own that they've hidden in Google, or one far down a long list, is still their own; what isn't offered to choose stays so", async () => {
+    const row = DB.calendar_connections[0], side = "side@group.calendar.google.com", far = "far@group.calendar.google.com", list = GOOGLE_LISTS["at-work"], n = list.length;
+    row.selected_calendars = [{ id: side, name: "Side", color: "#2e9d6a", primary: false }, { id: far, name: "Far", color: "#3f7fe0", primary: false }];
+    list.push({ id: side, summary: "Side", accessRole: "owner", dataOwner: "ana@work.example", hidden: true }, { id: far, summary: "Far", accessRole: "owner", dataOwner: "ana@work.example" }); listPage = 2;
+    try {
+      await get("action=list"); expect(row.selected_calendars.map((c: Row) => c.own)).toEqual([true, true]);
+      listPage = 0; const offered = await read(await get(`action=calendars&connection=${WORK}`)); expect(offered.body.calendars.map((c: Row) => c.id).sort()).toEqual(list.filter((c) => !c.hidden).map((c) => c.id).sort());
+    } finally { list.splice(n); }
+  });
+
+  it("…and where the server goes on once it has answered, nobody waits for the provider: the list is there at once, and it's learnt after", async () => {
+    const row = DB.calendar_connections[0], team = "team@group.calendar.google.com", later: Promise<unknown>[] = []; row.selected_calendars = [{ id: team, name: "Launch team", color: "#2e9d6a", primary: false }];
+    vi.stubGlobal("EdgeRuntime", { waitUntil: (p: Promise<unknown>) => { later.push(p); } }); listHangs = true;
+    try {
+      const began = Date.now(), list = await read(await get("action=list")); expect(list.status).toBe(200); expect(Date.now() - began).toBeLessThan(1000); expect(list.body.connections[0].selectedCalendars).toHaveLength(1);
+      expect(later).toHaveLength(1); expect(row.selected_calendars[0]).not.toHaveProperty("own");
+      listHangs = false; await get("action=list"); expect(later).toHaveLength(2); await later[1]; expect(row.selected_calendars[0]).toMatchObject({ id: team, own: false });
+    } finally { vi.stubGlobal("EdgeRuntime", undefined); }
+  });
+
   it("a choice that's made while an older one is being read again stands", async () => {
     const row = DB.calendar_connections[0]; row.updated_at = "2026-02-01T00:00:00Z"; row.selected_calendars = [{ id: "team@group.calendar.google.com", name: "Launch team", color: "#2e9d6a", primary: false }];
     const real = globalThis.fetch; vi.stubGlobal("fetch", vi.fn(async (...a: Parameters<typeof fetch>) => { if (String(a[0]).includes("calendarList")) { row.selected_calendars = []; row.updated_at = "2026-02-02T00:00:00Z"; } return real(...a); }));
@@ -683,7 +705,7 @@ describe("events", () => {
   it("an account that chose no calendars reads nothing", async () => {
     DB.calendar_connections[0].selected_calendars = [];
     const r = await read(await get("action=events"));
-    expect(r.body).toEqual({ events: [], warnings: [] });
+    expect(r.body).toEqual({ events: [], warnings: [], reminds: true });
     expect(fetchLog.filter((x) => x.includes("/events"))).toHaveLength(0);
   });
 });

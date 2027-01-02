@@ -113,6 +113,30 @@ describe("sw.js notificationclick", () => {
   });
 });
 
+describe("sw.js: the word before a meeting", () => {
+  const press = (action: string, join?: unknown) => ({ action, notification: { data: { url: "/calendar?event=e1&day=2027-01-05", kind: "meeting", join }, close: vi.fn() } });
+  it("Join opens that meeting's link, and nothing of Kanbo's is moved", async () => {
+    const w = win(`${O}/today`, { answers: true }), { listeners, openWindow } = boot({ wins: [w] }), e = press("join", "https://meet.example/abc");
+    await fire(listeners.notificationclick, e);
+    expect(openWindow).toHaveBeenCalledWith("https://meet.example/abc"); expect(e.notification.close).toHaveBeenCalled(); expect(w.focus).not.toHaveBeenCalled();
+  });
+  it("the notice itself goes to the event in the Calendar, link or no link", async () => {
+    const w = win(`${O}/today`, { answers: true }), { listeners, openWindow } = boot({ wins: [w] });
+    await fire(listeners.notificationclick, press("", "https://meet.example/abc"));
+    expect(w.postMessage).toHaveBeenCalledWith({ type: "kanbo:navigate", url: "/calendar?event=e1&day=2027-01-05" }, expect.any(Array)); expect(openWindow).not.toHaveBeenCalled();
+  });
+  it("opens nothing but https: anything else is the event in Kanbo", async () => {
+    for (const join of ["http://meet.example/abc", "javascript:alert(1)", "//meet.example", "https://ada@meet.example/", 42, undefined]) {
+      const { listeners, openWindow } = boot(); await fire(listeners.notificationclick, press("join", join));
+      expect(openWindow.mock.calls, String(join)).toEqual([[`${O}/calendar?event=e1&day=2027-01-05`]]);
+    }
+  });
+  it("a push can't bring such a link with it", async () => {
+    const { listeners, showNotification } = boot(); await fire(listeners.push, { data: pushData({ title: "x", url: "/", join: "https://evil.io/", data: { join: "https://evil.io/" } }) });
+    expect(JSON.stringify(showNotification.mock.calls)).not.toContain("evil.io");
+  });
+});
+
 describe("sw.js modes", () => {
   it("the dev push-only worker never touches fetches", () => {
     const { listeners } = boot({ search: "?push-only=1" });

@@ -56,7 +56,7 @@ export interface FocusTrapOptions {
  *   else the first focusable element (on a phone, where a field with the focus
  *   opens the keyboard, not a field nobody asked for) — unless a child already took focus
  *   (autoFocus), or a dialog that opened on top in the same render owns it.
- * - Tab / Shift+Tab wrap; focus that escapes (screen-reader navigation, a
+ * - Tab / Shift+Tab wrap (by way of [data-trap-stop], the card that lies over every dialog); focus that escapes (screen-reader navigation, a
  *   click on the page behind) is pulled back while this is the top trap. When
  *   focus is parked on the dialog itself, Tab carries on from the control you
  *   were last in rather than jumping back to the top.
@@ -147,6 +147,13 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onEscape?: 
       if (lastInside && lastInside.isConnected && el.contains(lastInside)) focusEl(lastInside); else focusStart();
     });
 
+    // the card before a meeting (SoonCard.tsx) lies over every dialog: for Tab it comes after the last control, and then it's the first again
+    const over = (end: boolean) => Array.from(document.querySelectorAll<HTMLElement>("[data-trap-stop] :is(a, button)")).slice(end ? -1 : 0)[0];
+    const onOver = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !isTop() || document.activeElement !== over(!e.shiftKey)) return;
+      const to = focusable().slice(e.shiftKey ? -1 : 0)[0];
+      if (to) { e.preventDefault(); focusEl(to); }
+    };
     const onTab = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return;
       const items = focusable();
@@ -162,8 +169,8 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onEscape?: 
         focusEl(next);
         return;
       }
-      if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+      if (e.shiftKey && cur === first) { e.preventDefault(); (over(true) ?? last).focus(); }
+      else if (!e.shiftKey && cur === last) { e.preventDefault(); (over(false) ?? first).focus(); }
     };
     // every open modal is one of ours (or inside one) — none of App's own overlays
     const onlyTrapsOpen = () =>
@@ -192,10 +199,12 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onEscape?: 
       if (back) focusEl(back); else focusContainer();
     };
     el.addEventListener("keydown", onTab);
+    document.addEventListener("keydown", onOver);
     document.addEventListener("keydown", onEsc);
     document.addEventListener("focusin", onFocusIn);
     return () => {
       el.removeEventListener("keydown", onTab);
+      document.removeEventListener("keydown", onOver);
       document.removeEventListener("keydown", onEsc);
       document.removeEventListener("focusin", onFocusIn);
       reentry.delete(el);

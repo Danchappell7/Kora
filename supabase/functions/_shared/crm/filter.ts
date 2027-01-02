@@ -18,9 +18,9 @@
 //  · text ignores case and accents. Days are the person's own.
 // ============================================================
 import { OPTION_COLORS, STRENGTH_LABELS, sinceOf } from "./types.ts";
-import type { AttrConfig, Attribute, AttrType, Calc, ColumnFormat, ColumnRef, CommsPoint, Condition, FilterGroup, FilterOp, Id, IsoDate, LocationValue, NameValue, PseudoAttr, RelativeRange, Row, Sort, Value } from "./types.ts";
+import type { AttrConfig, Attribute, AttrType, Calc, ColumnFormat, ColumnRef, Condition, FilterGroup, FilterOp, Id, IsoDate, LocationValue, NameValue, PseudoAttr, RelativeRange, Row, Sort, Value } from "./types.ts";
 import type { ColumnInfo, ColumnType, EvalCtx, RowGroup } from "./evalTypes.ts";
-import { countryCode, findOption, fold, formatLocation, formatNumber, formatValue, isEmpty, normalizeValue, parseDomain, parseEmail, parseNumber, parsePhone, readWhen, sortKey, sortText, withFormat } from "./values.ts";
+import { commsPoint, countryCode, findOption, fold, formatLocation, formatNumber, formatValue, isEmpty, normalizeValue, parseDomain, parseEmail, parseNumber, parsePhone, readWhen, sortKey, sortText, withFormat } from "./values.ts";
 import { addDays, bucketLabel, dayNumber, dayStart, formatDay, isDay, localDay, rangeDays, startOfBucket, validDay } from "./time.ts";
 import type { AnyRange } from "./time.ts";
 import { evaluateFormula, formulaOutput } from "./formula.ts";
@@ -112,7 +112,7 @@ function leafReader(attr: Attribute, ctx: EvalCtx): (row: Row) => Value | null {
   }
   switch (attr.type) {
     case "formula": return (r) => evaluateFormula(attr, r, ctx);
-    case "interaction": { const k = attr.config.comms ?? "last"; return (r) => (r.record.comms?.[k] as CommsPoint | undefined)?.at ?? null; }
+    case "interaction": { const k = attr.config.comms ?? "last"; return (r) => commsPoint(r.record.comms, k, ctx.now)?.at ?? null; }
     case "strength": return attr.config.comms === "strongest" ? (r) => r.record.comms?.strongest ?? null : (r) => r.record.comms?.strength ?? null;
   }
   return attr.listId ? (r) => r.entry?.values[id] ?? null : (r) => r.record.values[id] ?? null;

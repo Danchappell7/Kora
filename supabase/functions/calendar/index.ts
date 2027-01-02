@@ -178,13 +178,20 @@ async function providerGet(url: URL | string, token: string, headers: Record<str
   return await r.json();
 }
 
-/** Every calendar in a connected account. */
-async function listProviderCalendars(conn: Conn, token: string): Promise<ProviderCalendar[]> {
+/** Every calendar in a connected account. `all`: also those the person has hidden in Google, and however many there are (they aren't offered, but
+ *  one may have been chosen here before). */
+async function listProviderCalendars(conn: Conn, token: string, all = false): Promise<ProviderCalendar[]> {
   if (conn.provider === "google") {
-    const u = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+    const u = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList"), items: unknown[] = [];
     u.searchParams.set("maxResults", "250");
-    const data = await providerGet(u, token);
-    return normaliseGoogleCalendars(data.items, String(conn.account_email ?? ""));
+    if (all) u.searchParams.set("showHidden", "true");
+    for (let n = 0; n < (all ? 4 : 1); n++) {
+      const data = await providerGet(u, token);
+      if (Array.isArray(data.items)) items.push(...data.items);
+      if (typeof data.nextPageToken !== "string") break;
+      u.searchParams.set("pageToken", data.nextPageToken);
+    }
+    return normaliseGoogleCalendars(items, String(conn.account_email ?? ""));
   }
   const u = new URL("https://graph.microsoft.com/v1.0/me/calendars");
   u.searchParams.set("$top", "100");
@@ -473,12 +480,13 @@ async function adoptPrimaries(userId: string, rows: Conn[], opts: { only?: strin
 }
 
 /** A choice saved before whose calendar each one is was kept (`own`) learns it, once: the account's calendars are read again. Bounded and best
- *  effort, like adoptPrimaries; until it has worked, only the primary counts as the person's own. */
+ *  effort, like adoptPrimaries; until it has worked, only the primary counts as the person's own. What the page is told of its calendars doesn't
+ *  depend on it, so nobody waits for it (afterwards). */
 async function learnOwners(userId: string, rows: Conn[]): Promise<void> {
   const unknown = rows.filter((r) => PROVIDERS[r.provider] && ownersMissing(parseSelected(r.selected_calendars)));
   await mapLimit(unknown, PARALLEL, async (conn) => {
     try {
-      const list = await withTimeout(async () => listProviderCalendars(conn, await freshToken(conn)), ADOPT_MS);
+      const list = await withTimeout(async () => listProviderCalendars(conn, await freshToken(conn), true), ADOPT_MS);
       // (read again just before: a choice that was made meanwhile, in another tab, stands)
       const mine = () => admin.from("calendar_connections").select("selected_calendars, updated_at").eq("id", conn.id).eq("user_id", userId).maybeSingle();
       const now = (await mine()).data as { selected_calendars?: unknown; updated_at?: string } | null, saved = parseSelected(now?.selected_calendars);
@@ -489,6 +497,13 @@ async function learnOwners(userId: string, rows: Conn[]): Promise<void> {
       conn.selected_calendars = Array.isArray(data) && data.length ? known : now.selected_calendars;
     } catch (e) { console.warn("calendar: couldn't read whose an account's calendars are yet", conn.id, whyFailed(e)); }
   });
+}
+
+/** Done once the answer is on its way, where the server goes on running for it; elsewhere it's waited for. */
+function afterwards(work: Promise<unknown>): Promise<unknown> | undefined {
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  if (!rt?.waitUntil) return work;
+  rt.waitUntil(work);
 }
 
 const WRITER = new Set(["owner", "writer"]);
@@ -615,7 +630,7 @@ Deno.serve(async (req) => {
     if (action === "list") {
       // (tokens are read only to save a not-yet-saved account's primary; they're never sent)
       const { rows, multi } = await loadConnections(user.id, "id, provider, account_email, created_at, access_token, refresh_token, expires_at, scope");
-      if (multi) await Promise.all([adoptPrimaries(user.id, rows), learnOwners(user.id, rows)]);   // (an account is in one of the two at most)
+      if (multi) await Promise.all([adoptPrimaries(user.id, rows), afterwards(learnOwners(user.id, rows))]);   // (an account is in one of the two at most)
       const open = await openCalendars(rows);
       return json({
         multi, ...(CAL_WRITES ? { writes: true } : {}),
@@ -738,7 +753,9 @@ Deno.serve(async (req) => {
       const shared = shareAnswers(all), place = new Map(shared.map((e, i) => [e, rank.get(all[i]) ?? 0]));
       const events = dedupeEvents(shared, (e) => place.get(e) ?? 0).map(({ uid: _uid, answer: _answer, own: _own, meeting: _meeting, joinUrl, ...e }) => (joinUrl ? { ...e, joinUrl } : e))
         .sort((a, b) => (Date.parse(a.start) || 0) - (Date.parse(b.start) || 0));
-      return json({ events, warnings });
+      // (`reminds`: it knows which of them to remind of. A page that reminds by itself says nothing without that: an older version of this couldn't tell
+      //  a declined meeting from the others)
+      return json({ events, warnings, reminds: true });
     }
 
     return json({ error: "unknown action" }, 400);

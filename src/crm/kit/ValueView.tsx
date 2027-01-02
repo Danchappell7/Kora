@@ -7,7 +7,7 @@
 import { useContext, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import { cellText, columnAttribute, columnInfo, resolve } from "../../../supabase/functions/_shared/crm/filter";
 import { ago, formatDuration, isDay, localDay } from "../../../supabase/functions/_shared/crm/time";
-import { countryName, flagOf, formatLocation, formatPhone, formatValue, isEmpty, withFormat } from "../../../supabase/functions/_shared/crm/values";
+import { commsPoint, countryName, flagOf, formatLocation, formatPhone, formatValue, isEmpty, withFormat } from "../../../supabase/functions/_shared/crm/values";
 import { sinceOf } from "../../../supabase/functions/_shared/crm/types";
 import type { Attribute, ColumnFormat, ColumnRef, CommsPoint, Id, LocationValue, Row, Source, Strength, Value } from "../../../supabase/functions/_shared/crm/types";
 import type { ColumnInfo, Crm } from "../contracts";
@@ -266,8 +266,8 @@ export function ValueView({ col, row, compact, onOpenRecord, format }: ValueView
     return row.record && col.attr === "$created_by" ? <span className="kck-text" data-quiet="">{SOURCE_LABELS[row.record.createdSource]}</span> : null;
   }
   if (direct && info.type === "interaction" && info.attr?.config.comms) {
-    const point = row.record.comms?.[info.attr.config.comms];
-    if (point && typeof point === "object") return <CommsView point={point} attr={styled(attr) ? attr : undefined} />;
+    const point = commsPoint(row.record.comms, info.attr.config.comms, ctx.now);
+    if (point) return <CommsView point={point} attr={styled(attr) ? attr : undefined} />;
   }
   // through a link it's the soonest of several records' tasks, and which one that is isn't known here
   if (direct && info.type === "tasks" && typeof value === "string") return <Due value={value} title={ctx.nextTaskOf?.(row.record.id)?.title} />;

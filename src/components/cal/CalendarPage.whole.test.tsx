@@ -12,11 +12,12 @@ import { sizes, spot } from "./grid/bench.testkit";
 vi.hoisted(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-04T09:53:00") }); });
 const { store } = await import("../../data/store"), { forgetCalendar } = await import("../../lib/cal/useCalendar"), { ToastProvider } = await import("../Toast"), { CalendarPage } = await import("./CalendarPage"), { CALENDAR_CHANGED } = await import("../../lib/calendars");
 
-const nothing = () => undefined, patched = vi.fn(), task = (id: string, title: string, o: Partial<Task>) => ({ id, title, status: "todo", assigneeId: "me", focusMin: 30, ...o }) as Task;
-function Page({ first, guest = false }: { first: Task[]; guest?: boolean }) {
+const nothing = () => undefined, patched = vi.fn(), heard = vi.fn(), task = (id: string, title: string, o: Partial<Task>) => ({ id, title, status: "todo", assigneeId: "me", focusMin: 30, ...o }) as Task;
+interface At { event: string; day: string | null }
+function Page({ first, guest = false, at = null }: { first: Task[]; guest?: boolean; at?: At | null }) {
   const [connections, setConnections] = useState<CalendarConnection[]>([]), [tasks, setTasks] = useState(first);
   useEffect(() => { const read = () => { void store.listCalendarConnections().then(setConnections); }; read(); window.addEventListener(CALENDAR_CHANGED, read); return () => window.removeEventListener(CALENDAR_CHANGED, read); }, []);
-  return <ToastProvider><CalendarPage tasks={tasks} projects={[]} people={[]} me="me" connections={connections} scope="mine" onScope={nothing} readOnly={guest} onOpenTask={nothing} onToggleTask={nothing} onCreateTask={nothing} onOpenSettings={nothing}
+  return <ToastProvider><CalendarPage tasks={tasks} projects={[]} people={[]} me="me" connections={connections} scope="mine" onScope={nothing} at={at} onAt={heard} readOnly={guest} onOpenTask={nothing} onToggleTask={nothing} onCreateTask={nothing} onOpenSettings={nothing}
     onPatchTask={(id, p) => { patched(id, p); setTasks((l) => l.map((t) => (t.id === id ? { ...t, ...p } : t))); }} /></ToastProvider>;
 }
 const show = async (tasks: Task[] = []) => { render(<Page first={tasks} />); await waitFor(() => expect(blocks(/^Team standup/).length).toBe(5), { timeout: 4000 }); };
@@ -45,6 +46,26 @@ let wide: ReturnType<typeof screenOf>;
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); wide = screenOf(1600); forgetCalendar(); patched.mockClear(); });
 afterEach(() => { cleanup(); wide.back(); });
 afterAll(() => { vi.useRealTimers(); });
+
+describe("an event it's asked for (?event=)", () => {
+  const list = async (from: string, to: string) => (await store.calendarEvents(new Date(from).toISOString(), new Date(to).toISOString())).events, find = async (day: string) => (await list(`${day}T00:00`, `${day}T23:59`)).find((e) => !e.allDay)!;
+  const open = () => document.querySelector(".kcal-detail");
+  it("is there on its day, chosen and open, as soon as it's been read; and the page has said that it heard", async () => {
+    const e = await find("2027-01-12"); render(<Page first={[]} at={{ event: e.id, day: "2027-01-12" }} />); expect(heard).toHaveBeenCalled();
+    await waitFor(() => expect(document.querySelector(`[data-block="${e.id}"][data-sel]`)).toBeTruthy(), { timeout: 4000 }); expect(within(open() as HTMLElement).getAllByText(e.title).length + within(open() as HTMLElement).queryAllByDisplayValue(e.title).length).toBeGreaterThan(0);
+  });
+  it("without its day it's found where they are; and over one that's open already", async () => {
+    const e = await find("2027-01-06"), { rerender } = render(<Page first={[]} />); await waitFor(() => expect(blocks(/^Team standup/).length).toBe(5), { timeout: 4000 }); await choose(blocks(/^Team standup/)[0]);
+    rerender(<Page first={[]} at={{ event: e.id, day: null }} />); await waitFor(() => expect([...document.querySelectorAll("[data-block][data-sel]")].map((b) => b.getAttribute("data-block"))).toEqual([e.id]));
+  });
+  it("in a week without its weekend, Saturday's is shown by itself", async () => {
+    localStorage.setItem("kanbo-cal-prefs:me", JSON.stringify({ weekends: false })); const e = (await list("2027-01-09T00:00", "2027-01-10T23:59")).find((x) => !x.allDay)!; expect(e).toBeTruthy();
+    render(<Page first={[]} at={{ event: e.id, day: e.start.slice(0, 10) }} />); await waitFor(() => expect(document.querySelector(`[data-block="${e.id}"][data-sel]`)).toBeTruthy(), { timeout: 4000 });
+  });
+  it("one that isn't there any more: its day, and nothing else", async () => {
+    render(<Page first={[]} at={{ event: "gone", day: "2027-01-20" }} />); await waitFor(() => expect(blocks(/20 January/).length).toBeGreaterThan(0), { timeout: 4000 }); expect(document.querySelector("[data-sel]")).toBeNull(); expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
 
 describe("somebody else's event", () => {
   it("dragged or deleted, it stays, and the page says why, once", async () => {

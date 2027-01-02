@@ -174,6 +174,24 @@ describe.skipIf(!hasPglite)("the CRM's API", () => {
       expect(names(await ann("GET", `/crm/objects/companies/records${query({ q: "filt co" })}`))).toEqual(["Filter Co"]);
     });
 
+    it("a meeting that was to come and has begun isn't the next one any more: not in the answer, a filter or a sort", async () => {
+      const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString(), made: Record<string, { id: string }> = {};
+      for (const [name, next, last] of [["Began Ltd", -1, -3], ["Soon Ltd", 2, -2], ["Later Ltd", 9, null], ["Never Ltd", null, null]] as const) {
+        made[name] = await make("companies", { name, domains: [`${name.slice(0, 5).trim().toLowerCase()}.next.example`] });
+        const point = (d: number | null) => (d === null ? null : { at: at(d), kind: "meeting", userId: t.people.bob });
+        await pg.query("update public.crm_records set comms = $2::jsonb where id = $1::uuid", [made[name].id, JSON.stringify(Object.fromEntries(Object.entries({ next: point(next), nextMeeting: point(next), last: point(last) }).filter(([, x]) => x)))]);
+      }
+      const f = async (filter: Record<string, unknown>, sort?: string) => names(await ann("GET", `/crm/objects/companies/records${query({ filter: { $name: { contains: " Ltd" }, ...filter }, ...(sort ? { sort } : {}) })}`)).filter((n) => n in made);
+      const values = (await ann("GET", `/crm/records/${made["Began Ltd"].id}`)).body.values;
+      expect([values.next_interaction, values.next_meeting]).toEqual([null, null]); expect(values.last_interaction).toMatchObject({ kind: "meeting", person: { id: t.people.bob } });
+      expect((await ann("GET", `/crm/records/${made["Soon Ltd"].id}`)).body.values.next_meeting).toMatchObject({ kind: "meeting" });
+      expect((await f({ next_meeting: null })).sort()).toEqual(["Began Ltd", "Never Ltd"]);
+      expect((await f({ next_interaction: { empty: false } })).sort()).toEqual(["Later Ltd", "Soon Ltd"]);
+      expect(await f({ next_meeting: { lt: at(5) } })).toEqual(["Soon Ltd"]);
+      expect((await f({ last_interaction: { lt: at(0) } })).sort()).toEqual(["Began Ltd", "Soon Ltd"]);   // (what has been stays as it was)
+      expect((await f({}, "next_meeting")).slice(0, 2)).toEqual(["Soon Ltd", "Later Ltd"]);
+    });
+
     it("says what's wrong with a filter or a sort", async () => {
       const bad = async (o: Record<string, unknown>) => { const r = await deals(o); expect(r.status).toBe(400); return fields(r); };
       expect((await bad({ filter: { stage: "Nope" } }))["filter.stage"]).toContain("Use one of: Lead, In progress, Won, Lost.");

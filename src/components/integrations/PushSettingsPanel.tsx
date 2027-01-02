@@ -11,7 +11,8 @@
    In the phone app the focus timer's notice can be on by itself (lib/ring.ts):
    then it has a row here, also where the rest has nothing to offer yet. So
    has the phone's word before a meeting (lib/beforeMeeting.ts), for who has
-   a calendar in Kanbo.
+   a calendar in Kanbo. On the website that one is a group of its own
+   (SoonRow.tsx), there with or without push.
    Mount (integrator): in SettingsModal's notifications section, under the
    In-app / Email table, with the same notifyPrefs / onSaveNotifyPrefs.
    ============================================================ */
@@ -29,6 +30,7 @@ import { phonePush } from "../../lib/phoneNotices";
 import { timedReminders } from "../../lib/deviceZone";
 import { dueLeadOf } from "../../../supabase/functions/_shared/notifyTiming.ts";
 import type { NotifyPrefs, PushAvailability } from "../../data/types";
+import { SoonRow } from "./SoonRow";
 import "./push.css";
 
 export interface PushSettingsPanelProps {
@@ -132,7 +134,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
       <div className="kset-row-text">
         <label htmlFor={`${descId}-meet`} className="kset-row-label">Before a meeting</label>
         <span id={`${descId}-meet-d`} className="kset-row-desc">
-          {meet.allowed === "off" ? phonePush.denied() : "Also when Kanbo is closed, for a week after you last opened it. A meeting made, moved or cancelled since then isn't known yet."}
+          {meet.allowed === "off" ? phonePush.denied() : "Also in quiet hours and when Kanbo is closed, for a week after you last opened it. A meeting made, moved or cancelled since then isn't known yet."}
         </span>
       </div>
       <div className="kset-row-ctl">
@@ -159,7 +161,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
   );
 
   if (!demo && avail === "unconfigured") {
-    return app && (ringRow || meetingRow) ? <div className="kpush-panel"><SetGroup title="Push notifications">{ringRow}{meetingRow}{said}{namesRow}</SetGroup><span className="sr-only" role="status" aria-live="polite">{live}</span></div> : null;
+    return app && (ringRow || meetingRow) ? <div className="kpush-panel"><SetGroup title="Push notifications">{ringRow}{meetingRow}{said}{namesRow}</SetGroup><span className="sr-only" role="status" aria-live="polite">{live}</span></div> : <SoonRow alone />;
   }
 
   const toggleDevice = async () => {
@@ -289,6 +291,7 @@ export function PushSettingsPanel({ notifyPrefs, onSaveNotifyPrefs }: PushSettin
           ? "This is the demo: nothing leaves your browser."
           : "These choices apply on every device where push is on. Email has its own settings."}
       </SetNote>
+      <SoonRow />
       <span className="sr-only" role="status" aria-live="polite">{live}</span>
     </div>
   );

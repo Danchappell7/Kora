@@ -658,6 +658,8 @@ export interface CalendarWarning {
   /** it was read, and has more in these days than could be fetched */
   cut?: true;
 }
+/** What the calendars had in them when they were read. `reminds`: the server has said which of the events are to be reminded of (an older one can't). */
+export interface CalendarRead { events: ExternalEvent[]; warnings: CalendarWarning[]; reminds?: true }
 
 export interface StatusMeta {
   label: string;

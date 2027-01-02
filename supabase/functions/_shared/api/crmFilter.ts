@@ -81,6 +81,11 @@ class Bad extends Error {}
 const raw = (q: Sql, f: Field) => `(${f.from} -> ${q.p(f.attr!.id)}::text)`;
 const txt = (q: Sql, f: Field) => `(${f.from} ->> ${q.p(f.attr!.id)}::text)`;
 const inComms = (q: Sql, f: Field) => `(r.comms -> ${q.p(f.attr!.config.comms ?? "")}::text)`;
+/** When a first, last or next one was. What was planned and has begun isn't next any more, as in the app (commsPoint, ../crm/values.ts). */
+function commsAt(q: Sql, f: Field): string {
+  const at = `(${inComms(q, f)} ->> 'at')`, key = f.attr!.config.comms;
+  return key === "next" || key === "nextMeeting" ? `(case when ${at} collate "C" >= ${q.p(new Date().toISOString())}::text then ${at} end)` : at;
+}
 
 function textOf(q: Sql, f: Field): string {
   if (f.expr) return f.expr;
@@ -94,7 +99,7 @@ function numberOf(q: Sql, f: Field): string {
 /** ISO times are stored as UTC text to the millisecond, so they compare as text; the row's own are timestamptz. */
 function timeOf(q: Sql, f: Field): { sql: string; bind: (iso: string) => string } {
   if (f.expr) return { sql: f.expr, bind: (iso) => `${q.p(iso)}::text::timestamptz` };
-  const sql = f.attr!.type === "interaction" ? `(${inComms(q, f)} ->> 'at')` : txt(q, f);
+  const sql = f.attr!.type === "interaction" ? commsAt(q, f) : txt(q, f);
   return { sql: `(${sql} collate "C")`, bind: (iso) => `${q.p(iso)}::text` };
 }
 const placeOf = (q: Sql, f: Field) => {
@@ -103,7 +108,7 @@ const placeOf = (q: Sql, f: Field) => {
 };
 function emptySql(q: Sql, f: Field): string {
   if (f.attr?.type === "strength") return `coalesce(${numberOf(q, f)}, 0) = 0`;
-  if (f.attr?.type === "interaction") return `(${inComms(q, f)} ->> 'at') is null`;
+  if (f.attr?.type === "interaction") return `${commsAt(q, f)} is null`;
   if (f.expr) return f.kind === "text" ? `coalesce(${f.expr}, '') = ''` : `${f.expr} is null`;
   return `coalesce(${raw(q, f)}, 'null'::jsonb) in ('null'::jsonb, '[]'::jsonb, '""'::jsonb)`;
 }

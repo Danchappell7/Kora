@@ -13,8 +13,9 @@
    Nobody is asked for anything until they choose it there.
    ============================================================ */
 import { isNative, phone, platform } from "./native";
+import { calendarsRead } from "./soon";
 import { chooseMeet, isLeaving, meetChosen, MEETINGS, PHONE_KEPT, phoneHere, phonePush, type MeetChoice, type PhoneState } from "./phoneNotices";
-import type { CalendarWarning, ExternalEvent } from "../data/types";
+import type { CalendarRead, ExternalEvent } from "../data/types";
 
 /** Minutes before; 0 is never. */
 export const LEADS = [0, 5, 10, 15];
@@ -43,10 +44,11 @@ export function meetingsIn(events: ExternalEvent[], now: number): Meeting[] {
   return once(all);
 }
 /** One meeting in two calendars that don't know they're the same: the time, the name, and no two different links. */
+export const sameMeeting = (a: Meeting, b: Meeting): boolean => a.starts === b.starts && a.title.toLowerCase() === b.title.toLowerCase() && (!a.join || !b.join || a.join === b.join);
 function once(all: Meeting[]): Meeting[] {
   const out: Meeting[] = [];
   for (const m of [...all].sort((a, b) => a.starts - b.starts)) {
-    const at = out.findIndex((o) => o.starts === m.starts && o.title.toLowerCase() === m.title.toLowerCase() && (!o.join || !m.join || o.join === m.join));
+    const at = out.findIndex((o) => sameMeeting(o, m));
     if (at < 0) out.push(m); else if (!out[at].join && m.join) out[at] = m;
   }
   return out;
@@ -67,8 +69,9 @@ const keep = (uid: string, k: Kept | null): void => { try { if (k) localStorage.
 const mine = (uid: string): boolean => owner === uid && !isLeaving();
 
 /** The calendars have been read, for this person. null: they have none any more. What a calendar that couldn't be read had in it before still counts. */
-export function meetingsRead(uid: string | null, got: { events: ExternalEvent[]; warnings: CalendarWarning[] } | null): void {
-  if (!uid || !isNative() || !mine(uid)) return;
+export function meetingsRead(uid: string | null, got: CalendarRead | null): void {
+  if (!isNative()) { calendarsRead(uid, got); return; }   // (the website's own way)
+  if (!uid || !mine(uid)) return;
   const was = keptOf(uid);
   if (!got) { if (was) { keep(uid, null); if (was.set) inLine(() => phone("Meeting", "clear")); } return; }
   // (one that was read only so far is no such calendar: what comes next is what's read first)

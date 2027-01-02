@@ -49,6 +49,14 @@ describe("reading columns", () => {
     expect(resolve(rows[3], c("$name"), ctx)).toBeNull();
     expect(resolve(ana, { attr: "gone" }, ctx)).toBeNull();
   });
+  it("what was planned and has begun isn't next any more: not shown, sorted or found as to come", () => {
+    const next = A("people", "next", "interaction", { comms: "next" }), meeting = A("people", "nextMeeting", "interaction", { comms: "nextMeeting" }), last = A("people", "last", "interaction", { comms: "last" });
+    const x: EvalCtx = { ...ctx, attrs: new Map([...ctx.attrs, ...[next, meeting, last].map((a) => [a.id, a] as const)]) };
+    const on = (["2026-12-26T19:59:00Z", "2026-12-26T20:30:00Z", "2026-12-28T09:00:00Z"]).map((iso, i): Row => ({ record: { ...people[i], comms: { next: at(iso), nextMeeting: at(iso), last: at(iso) } }, entry: null }));
+    expect(on.map((r) => [resolve(r, { attr: next.id }, x), resolve(r, { attr: meeting.id }, x)])).toEqual([[null, null], ["2026-12-26T20:30:00Z", "2026-12-26T20:30:00Z"], ["2026-12-28T09:00:00Z", "2026-12-28T09:00:00Z"]]);
+    expect(resolve(on[0], { attr: last.id }, x)).toBe("2026-12-26T19:59:00Z");                       // (the others stay as they are)
+    expect([hits(cond({ attr: next.id }, "empty"), on, x), hits(cond({ attr: next.id }, "not_empty"), on, x)]).toEqual(["ana", "bo cy"]);
+  });
   it("follows relationships and gathers what several records hold", () => {
     expect(resolve(rows[0], c("companies.domains", ["people.company"]), ctx)).toEqual(["acme.com", "acme.co.uk"]);
     expect(resolve(companies[0], c("deals.value", ["companies.deals"]), ctx)).toBe(300.3);

@@ -13,7 +13,7 @@
 // Everything that needs the database (people, other records) comes through
 // the two small interfaces below. Pure: crmValues.test.ts runs it as it is.
 // ============================================================
-import { normalizeValue, isEmpty } from "../crm/values.ts";
+import { commsPoint, normalizeValue, isEmpty } from "../crm/values.ts";
 import type { Attribute, AttrType, Comms, LocationValue, NameValue, Value } from "../crm/types.ts";
 import { cleanText, isUuid, parseTimestamp, isRealDate, type FieldErrors } from "./validate.ts";
 
@@ -53,7 +53,7 @@ const optionOut = (a: Attribute, id: string) => ({ id, title: a.config.options?.
 export function valueOut(a: Attribute, stored: unknown, comms: Comms | null, names: Names, cap = LINKS_ONE): unknown {
   if (a.type === "formula") return names.formula?.(a) ?? null;
   if (a.type === "interaction") {
-    const p = a.config.comms ? (comms as Record<string, unknown> | null)?.[a.config.comms] as { at?: string; userId?: string | null; kind?: string } | undefined : undefined;
+    const p = a.config.comms ? commsPoint(comms, a.config.comms, new Date()) : null;   // (what was planned and has begun isn't next any more)
     return p?.at ? { at: p.at, kind: p.kind ?? "other", person: personOut(p.userId, names) } : null;
   }
   if (a.type === "strength") {

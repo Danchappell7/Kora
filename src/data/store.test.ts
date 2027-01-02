@@ -1701,6 +1701,9 @@ describe("store (supabase) — integration wiring", () => {
     expect((await s.listExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")).map((e) => e.title)).toEqual(["Standup", "Odd"]);
     respond = () => ({ status: 500, body: { error: "boom" } });
     expect(await s.loadExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")).toEqual({ events: [], warnings: [] });
+    // whether the server could say which to remind of is handed on, and only when it did
+    for (const [told, kept] of [[true, { reminds: true }], ["yes", {}], [undefined, {}]] as const) { respond = () => ({ body: { events: [], warnings: [], reminds: told } }); expect(await s.loadExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")).toEqual({ events: [], warnings: [], ...kept }); }
+    respond = () => ({ status: 500, body: { error: "boom" } });
     // (…and whoever asks is told that it's one: the phone's reminders stay as they were)
     const missed = vi.fn(); expect(await s.listCalendarConnections(missed)).toEqual([]); await s.loadExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z", missed); expect(missed).toHaveBeenCalledTimes(2);
     // every call carried the session token as a bearer, never in the address

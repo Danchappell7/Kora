@@ -48,6 +48,8 @@ import "./cal.css";
 export interface CalendarPageProps {
   tasks: Task[]; projects: Project[]; people: CalPerson[]; me: string;
   connections: CalendarConnection[];
+  /** the event it's asked for (lib/settingsLink), and that it has heard */
+  at?: { event: string; day: string | null } | null; onAt?(): void;
   scope: "mine" | "team"; onScope(s: "mine" | "team"): void;
   readOnly: boolean;
   onOpenTask(id: string): void; onPatchTask(id: string, p: Partial<Task>): void; onToggleTask(id: string): void;
@@ -270,6 +272,26 @@ export function CalendarPage(p: CalendarPageProps) {
     fit: seen, mates, onMake: readOnly && !firstCal ? undefined : onMake, onPlace: readOnly ? undefined : onDropTasks, onExtract: p.onExtract, meeting: p.meeting,
     onChoose: (id) => { const b = blocks.find((x) => x.id === id), on = b && blockDays(b, zone); if (!on || on.last < days[0] || on.first > days[days.length - 1]) { const e = data.events.find((x) => x.id === id), t = tasks.find((x) => x.id === id); if (e || t) go(e ? (e.allDay ? e.start.slice(0, 10) : dayAt(Date.parse(e.start), zone)) : t!.dueDate?.slice(0, 10) ?? today); } leave(); setSelected(new Set([id])); },
   };
+  /* ---- an event it was asked for: its day, and the event as soon as it's known ---- */
+  const { at, onAt } = p, asked = useRef<{ event: string; till: number; over: unknown[] } | null>(null);
+  useEffect(() => {
+    if (!at) return;
+    asked.current = { event: at.event, till: Date.now() + 20_000, over: [selected, draft] };
+    clear(); if (at.day) go(at.day);
+    onAt?.();
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const a = asked.current; if (!a) return;
+    // (not any more: they've gone on to something else, or it isn't there)
+    if (Date.now() > a.till || (selected.size && selected !== a.over[0]) || (draft && draft !== a.over[1])) { asked.current = null; return; }
+    if (selected.size || draft) return;   // (what was open when it was asked for is just closing)
+    const e = data.events.find((x) => x.id === a.event); if (!e) return;
+    asked.current = null;
+    const day = dayAt(Date.parse(e.start), zone);
+    if (prefs.view === "days" && !prefs.weekends && isWeekend(day)) { go(day); onPrefs({ days: 1 }); }   // (a week without its weekend hasn't got it)
+    panel.onChoose?.(e.id);
+    requestAnimationFrame(() => document.querySelector(`[data-block="${CSS.escape(e.id)}"]`)?.scrollIntoView?.({ block: "center", inline: "nearest" }));
+  }); // (every time: what's read arrives in its own time)
   const detail = { ...panel, onClose: clear, onChange: (e: ExternalEvent, patch: Partial<EventInput>) => change(e, patch), onRemove, onMove, onAnswer: edits.answer, onMoveTo: edits.moveTo, onCopy: (b: Block) => onMove([b.id], { days: 0, minutes: 0, copy: true }) };
   const menuOn = menu && blocks.find((b) => b.id === menu.id);
   return (

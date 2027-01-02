@@ -24,7 +24,8 @@
      intercepted. /oauth/authorize is the app itself.
    - web push (0043): shows each push as a notification; a click focuses an
      open Kanbo window and takes it to the push's link (same origin only),
-     or opens one. Registered as /sw.js?push-only=1 by lib/push in a dev
+     or opens one. "Join" on the word before a meeting opens that meeting's
+     own https link. Registered as /sw.js?push-only=1 by lib/push in a dev
      build: then it does push and nothing else (no caching under Vite).
    Bump CACHE to invalidate.
    ============================================================ */
@@ -287,9 +288,19 @@ async function openFromNotification(path) {
   if (self.clients.openWindow) await self.clients.openWindow(href);
 }
 
+/** The link to join a meeting by, from a notice the page itself has shown (lib/soonClock.ts; a push never carries one). https and nothing else. */
+function joinLink(raw) {
+  try {
+    const u = new URL(typeof raw === "string" ? raw : "");
+    return u.protocol === "https:" && !u.username && !u.password ? u.href : null;
+  } catch (err) { return null; }
+}
+
 self.addEventListener("notificationclick", (e) => {
   const data = (e.notification && e.notification.data) || {};
   e.notification.close();
+  const join = e.action === "join" ? joinLink(data.join) : null;
+  if (join && self.clients.openWindow) { e.waitUntil(self.clients.openWindow(join)); return; }
   e.waitUntil(openFromNotification(safePath(data.url)));
 });
 
