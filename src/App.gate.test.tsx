@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { Profile } from "./data/types";
 
@@ -17,6 +17,7 @@ import App from "./App";
 import { loadAllChunks } from "./lib/lazyLoad";
 import { ToastProvider } from "./components/Toast";
 import { store } from "./data/store";
+import { __resetScanOfferForTests } from "./lib/scanOffer";
 
 // the app's screens are code-split (lazyViews.ts): load them all first, so every
 // screen renders as synchronously as it did unsplit
@@ -34,6 +35,27 @@ const withProfile = (p: Partial<Profile>) => {
 };
 const isAdmin = (v: boolean) => { const s = vi.spyOn(store, "amIAdmin").mockResolvedValue(v); spies.push(s); return s; };
 const renderApp = () => render(<ToastProvider><App /></ToastProvider>);
+
+describe("“Scan a card” on the phone app's icon", () => {
+  const w = window as { Capacitor?: unknown }; let said: boolean[];
+  beforeEach(() => { said = []; __resetScanOfferForTests(); w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", nativePromise: async (_: string, m: string, o: { open: boolean }) => { if (m === "scan") said.push(o.open); return {}; } }; });
+  afterEach(() => { delete w.Capacitor; });
+  const only = (mine: boolean) => { const real = store.bootstrap.bind(store); spies.push(vi.spyOn(store, "bootstrap").mockImplementation(async (u) => {
+    const b = await real(u), at = b.members.filter((m) => m.userId === b.currentUserId && m.role === "guest").map((m) => m.workspaceId);
+    return { ...b, workspaces: b.workspaces.filter((x) => !x.id || at.includes(x.id) !== mine) };
+  })); };
+
+  it("is offered to somebody in a team of their own, once Kanbo has been read", async () => {
+    only(true); renderApp(); expect(said).toEqual([]); await waitFor(() => expect(said).toEqual([true]));
+  });
+  it("isn't to somebody who's only a guest: the CRM is never theirs", async () => {
+    only(false); renderApp(); await waitFor(() => expect(said).toEqual([false]));
+  });
+  it("nor to somebody who's still waiting to be let in", async () => {
+    withProfile({ approved: false }); isAdmin(false); renderApp();
+    expect(await screen.findByRole("button", { name: "Delete my account" })).toBeInTheDocument(); expect(said).toEqual([false]);
+  });
+});
 
 describe("early-access gate", () => {
   it("keeps an unapproved account in the waiting room (which leaves the address alone)", async () => {

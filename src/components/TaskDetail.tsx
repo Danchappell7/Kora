@@ -26,6 +26,7 @@ import { TagPicker } from "./TagPicker";
 import { useToast } from "./Toast";
 import { isNetworkError, store } from "../data/store";
 import { offlineQueue } from "../lib/offlineQueue";
+import { FILES_FULL } from "../lib/newPeople";
 import { renderRich } from "../lib/richtext";
 import { saveTemplate } from "../lib/templates";
 import { reportError } from "../lib/monitoring";
@@ -1608,7 +1609,7 @@ function TaskPanel({ task, panelRef, liveTasksRef, returnTo, isMobile, docked, t
         const a = await store.uploadAttachment(forTask, f, currentUserId);
         // the panel may have moved on to another task while this uploaded
         if (alive.current && a.taskId === forTask) setFiles((xs) => xs.some((x) => x.id === a.id) ? xs : [...xs, a]);
-      } catch (e) { reportError(e, { op: "uploadAttachment" }); window.alert((e as { plain?: true }).plain ? (e as Error).message : "Couldn't upload " + f.name); }
+      } catch (e) { reportError(e, { op: "uploadAttachment" }); const why = (e as Error)?.message; window.alert((e as { plain?: true } | null)?.plain || why === FILES_FULL ? why : "Couldn't upload " + f.name); }
     }
     if (!alive.current) return;
     setUploading(false);

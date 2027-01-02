@@ -36,6 +36,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { NO_YES, withoutYes } from "../_shared/aiYes.ts";
 import { countAiCall, dayIn } from "../_shared/limits.ts";
+import { closedFor } from "../_shared/door.ts";
 import { cleanTasks, str } from "./tasks.ts";
 import { firstJsonObject, modeRequest } from "./prompts.ts";
 import { PLAN_MODE, planRequest } from "./plan.ts";
@@ -73,6 +74,9 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: prof } = await admin.from("profiles").select("approved,suspended").eq("id", user.id).maybeSingle();
   if (prof && (prof.suspended || prof.approved === false)) return json({ error: "not_allowed" }, 403);
+  // somebody who came by themselves, until they're approved (0068)
+  const closed = await closedFor(admin, user.id, "ai");
+  if (closed) return json({ error: "not_allowed", detail: closed }, 403);
 
   try {
     if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ error: "payload_too_large" }, 413);

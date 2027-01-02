@@ -136,6 +136,26 @@ describe("an invitation to another address", () => {
   });
 });
 
+describe("an invitation to their own address that waits for a yes (0068: from somebody who came by themselves, or whom they've blocked)", () => {
+  beforeEach(() => { answers.invite_claim_info = says({ ...OPEN, email: ME.email, mine: true }); });
+  it("is asked about, and joining opens that workspace", async () => {
+    await show();
+    expect(screen.queryByText("Kanbo")).toBeNull();
+    expect(screen.getByRole("dialog")).toHaveTextContent("You’ve been invited to join Northwind Studio. You’re signed in as ada@people.example. Join it with this account?");
+    expect(asked()).toEqual(["invite_claim_info", "claim_invites", "invite_claim_info"]);
+    await press("Join Northwind Studio");
+    expect(h.rpc).toHaveBeenLastCalledWith("claim_invite", { p_token: T });
+    expect(screen.getByText("You’ve joined Northwind Studio.")).toBeInTheDocument();
+    expect(localStorage.getItem("kanbo-last-ws:u1")).toBe("ws-9");
+  });
+  it("Not now: they aren't in it, and Kanbo opens", async () => {
+    await show();
+    await press("Not now");
+    expect(screen.getByText("Kanbo")).toBeInTheDocument();
+    expect(asked()).not.toContain("claim_invite");
+  });
+});
+
 describe("nobody who gets in as always sees anything of it", () => {
   const silent = async () => {
     await show();
@@ -146,12 +166,19 @@ describe("nobody who gets in as always sees anything of it", () => {
   };
   it("sent to their own address, before they're in and after", async () => {
     answers.invite_claim_info = says({ ...OPEN, mine: true });
+    answers.claim_invites = () => { answers.invite_claim_info = says({ status: "member", workspace_id: "ws-9", workspace: "Northwind Studio", mine: true }); return { data: 1, error: null }; };
     await silent();
     expect(asked()).not.toContain("claim_invite");
     document.body.innerHTML = "";
     sessionStorage.setItem("kanbo-claim", JSON.stringify({ t: T, at: Date.now() }));
     answers.invite_claim_info = says({ status: "member", workspace_id: "ws-9", workspace: "Northwind Studio", mine: true });
     await silent();
+  });
+  it("their own, and the database can't be asked whether they're in: Kanbo opens, and tries again itself", async () => {
+    answers.invite_claim_info = says({ ...OPEN, mine: true });
+    answers.claim_invites = () => ({ data: null, error: { code: "57014", message: "x" } });
+    await silent();
+    expect(asked()).toEqual(["invite_claim_info", "claim_invites"]);
   });
   it("a database without it", async () => {
     for (const code of ["PGRST202", "42883"]) {

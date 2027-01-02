@@ -8,6 +8,7 @@ import type { ActivityKind } from "./data/types";
 import { arrive, __resetNativeForTests } from "./lib/native";
 import { backFromAway, forgetLastHere, keepWhileAway } from "./lib/whileAway";
 import { resetDemoSnoozes } from "./lib/notifyPrefs";
+import { __resetScanOfferForTests } from "./lib/scanOffer";
 import { ToastProvider } from "./components/Toast";
 import { loadAllChunks } from "./lib/lazyLoad";
 
@@ -135,6 +136,12 @@ describe("Kanbo in the app", () => {
 
   it("“Scan a card” on the icon is the CRM's: it goes over there", async () => {
     await boot(); act(() => arrive("https://www.kanbo.co.uk/crm?scan=1")); await waitFor(() => expect(address()).toBe("/crm?scan=1"));
+  }, 30_000);
+
+  it("…and the phone is told that it may offer it, once, when Kanbo has been read", async () => {
+    const said: unknown[] = []; __resetScanOfferForTests();
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", nativePromise: async (p: string, m: string, o: unknown) => { if (p === "Kanbo" && m === "scan") said.push(o); return {}; } };
+    await boot(); await beat(300); expect(said).toEqual([{ open: true }]);
   }, 30_000);
 
   // (it's in Settings that somebody switches notifications on, and sends themselves one to try)

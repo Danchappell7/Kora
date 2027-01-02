@@ -349,6 +349,15 @@ describe("sign-out on a shared device", () => {
     expect(h.disablePush.mock.invocationCallOrder[0]).toBeLessThan(h.auth.signOut.mock.invocationCallOrder[0]);
   });
 
+  it("in the phone app “Scan a card” goes from the icon before they're signed out", async () => {
+    const said: string[] = []; h.auth.signOut.mockImplementationOnce(async () => { said.push("signed out"); return { error: null }; });
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", nativePromise: async (_: string, m: string, o: { open?: boolean }) => { if (m === "scan") said.push(`scan ${o.open}`); return {}; } };
+    try {
+      signedIn(); await boot("/"); await waitFor(() => expect(text("user")).toBe("u1")); expect(said).toEqual([]);
+      fireEvent.click(screen.getByText("sign out")); await waitFor(() => expect(said).toEqual(["scan false", "signed out"]));
+    } finally { delete (window as { Capacitor?: unknown }).Capacitor; }
+  });
+
   it("signs out of this device only, and forgets unsent comments and unsaved task text", async () => {
     signedIn();
     const { nav } = await boot("/");

@@ -13,6 +13,7 @@ import { needs, offlineQueue, LEGACY_QUEUE_KEY, type About, type ChecklistItem, 
 import { movesOf, onto, type Moves } from "../lib/moves";
 import { reportError } from "../lib/monitoring";
 import { ContentKept, isContentKept } from "../lib/leaving";
+import { fileError } from "../lib/newPeople";
 import { parseActivityMeta } from "../lib/activityMeta";
 import { parseBoardSettings, parseOnboardingState } from "../lib/profileState";
 import { noteRhythmSchema, parseRhythm, rhythmOn, rhythmRow, type UpdateRhythm } from "../lib/updateRhythm";
@@ -29,10 +30,11 @@ import {
   DEMO_ACTIVITY, DEMO_ACTIVITY_ELSEWHERE, DEMO_UPDATE_ACTIVITY, DEMO_GOALS, DEMO_GOAL_CHECKINS, DEMO_GOAL_LINKS, DEMO_PORTFOLIOS, DEMO_STATUS_UPDATES, DEMO_TASK_EVENTS, DEMO_RULES, DEMO_FORMS,
   EVENTS, KANBO_TODAY,
 } from "./data";
-import { demoCalendarAccounts, demoCalendarEvents, type DemoCalendarAccount } from "./demoCalendars";
+import { demoCalendarAccounts, type DemoCalendarAccount } from "./demoCalendars";
+import type { DemoBook } from "./demoBook";
 import { parseSections, sectionsAsText } from "../lib/updateSections";
 import { noteUpdateColumns } from "../lib/updateSchema";
-import type { Task, Member, Project, Workspace, WorkspaceMember, Subtask, TagDef, Comment, Activity, ActivityKind, Attachment, Subscription, Plan, SubStatus, Status, Priority, EnergyKind, Recurrence, Role, Profile, AccessRequest, CalProvider, CalendarConnection, ExternalEvent, EventPerson, ExtCalendar, CalendarWarning, CustomValue, CustomFieldDef, Section, SavedSearch, Goal, GoalStatus, GoalCheckin, GoalExtras, GoalLink, GoalLinkKind, GoalPatch, Portfolio, StatusUpdate, StatusKind, UpdateSections, AutomationRule, AutomationAction, FormDef, FormFieldKey, WorkspaceEvent, TaskUserState, TaskUserStatePatch, NotifyPrefs, BoardSettings, RolloutPlan, ProjectMember, ProjectRole, ProjectVisibility, ProjectAccessSettings, NotionBlocker } from "./types";
+import type { Task, Member, Project, Workspace, WorkspaceMember, Subtask, TagDef, Comment, Activity, ActivityKind, Attachment, Subscription, Plan, SubStatus, Status, Priority, EnergyKind, Recurrence, Role, Profile, AccessRequest, CalProvider, CalendarConnection, ExternalEvent, EventPerson, EventAnswer, ExtCalendar, CalendarWarning, CustomValue, CustomFieldDef, Section, SavedSearch, Goal, GoalStatus, GoalCheckin, GoalExtras, GoalLink, GoalLinkKind, GoalPatch, Portfolio, StatusUpdate, StatusKind, UpdateSections, AutomationRule, AutomationAction, FormDef, FormFieldKey, WorkspaceEvent, TaskUserState, TaskUserStatePatch, NotifyPrefs, BoardSettings, RolloutPlan, ProjectMember, ProjectRole, ProjectVisibility, ProjectAccessSettings, NotionBlocker } from "./types";
 import type { AiOutcome, AskAction, AskContext, AskResult, ExtractedTask } from "../lib/askTypes";
 import type { TemplateApplyDeps } from "../lib/templates";
 import type { Note } from "./taskCopy";
@@ -415,15 +417,20 @@ const CALENDAR_FN = (import.meta.env.VITE_SUPABASE_URL || "") + "/functions/v1/c
 export class CalendarError extends Error {
   constructor(message: string, public status = 0, public reason?: string) { super(message); this.name = "CalendarError"; }
 }
-async function callCalendarFn(qs: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> {
+type CalendarCall = (qs: string, body?: Record<string, unknown>, leaving?: boolean) => Promise<Record<string, unknown>>;
+/** Signed in and ready: what it gives back asks at once, also while the page is being closed (when there's no time left to look up a token). */
+async function calendarCaller(): Promise<CalendarCall> {
   if (!supabase) throw new CalendarError("Calendar sync needs the live backend.");
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new CalendarError("Not signed in.");
   const headers: Record<string, string> = { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || "", Authorization: `Bearer ${token}` };
-  const res = await fetch(`${CALENDAR_FN}${qs}`, body
-    ? { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) }
-    : { headers });
+  return async (qs, body, leaving) => calendarAnswer(await fetch(`${CALENDAR_FN}${qs}`, body
+    ? { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body), ...(leaving ? { keepalive: true } : {}) }
+    : { headers }));
+}
+const callCalendarFn: CalendarCall = async (qs, body) => (await calendarCaller())(qs, body);
+async function calendarAnswer(res: Response): Promise<Record<string, unknown>> {
   const out = await res.json().catch(() => ({})) as { error?: string; reason?: string };
   if (!res.ok) throw new CalendarError(out.error || `Calendar request failed (${res.status})`, res.status, out.reason);
   return out as Record<string, unknown>;
@@ -436,6 +443,7 @@ const asCalendarError = (e: unknown): Error =>
     : e instanceof Error ? e : new Error("Couldn't reach your calendar.");
 
 const CAL_HEX = /^#[0-9a-f]{6}$/i;
+const RSVP = new Set<EventAnswer>(["yes", "no", "maybe", "asked"]);
 /** A meeting's attendees from the server, made safe to show. */
 export function cleanAttendees(raw: unknown[]): EventPerson[] {
   const out: EventPerson[] = [];
@@ -443,9 +451,23 @@ export function cleanAttendees(raw: unknown[]): EventPerson[] {
     const a = r as Record<string, unknown> | null;
     const email = typeof a?.email === "string" ? a.email.trim().toLowerCase().slice(0, 254) : "";
     if (!email.includes("@")) continue;
-    out.push({ email, name: typeof a!.name === "string" ? a!.name.slice(0, 120) : "", ...(a!.organizer === true ? { organizer: true as const } : {}), ...(a!.declined === true ? { declined: true as const } : {}) });
+    out.push({ email, name: typeof a!.name === "string" ? a!.name.slice(0, 120) : "", ...(a!.organizer === true ? { organizer: true as const } : {}), ...(a!.declined === true ? { declined: true as const } : {}),
+      ...(RSVP.has(a!.rsvp as EventAnswer) ? { rsvp: a!.rsvp as EventAnswer } : {}), ...(a!.optional === true ? { optional: true as const } : {}), ...(a!.self === true ? { self: true as const } : {}),
+      ...(typeof a!.note === "string" && a!.note ? { note: a!.note.slice(0, 1000) } : {}) });
   }
   return out;
+}
+/** An event from the server, made safe to show: a plain colour, https links only, and its people cleaned. */
+export function cleanEvent(e: ExternalEvent): ExternalEvent {
+  if (e.color && !CAL_HEX.test(e.color)) delete e.color;
+  // who's in it: plain strings only, at most 50
+  if (Array.isArray(e.attendees)) e.attendees = cleanAttendees(e.attendees);
+  else delete e.attendees;
+  const https = (u: unknown) => typeof u === "string" && /^https:\/\//i.test(u);
+  if (e.link && !https(e.link)) delete e.link;
+  if (e.join && !https(e.join.url)) delete e.join;
+  if (!https(e.joinUrl)) delete e.joinUrl;
+  return e;
 }
 /** A calendar from the server, made safe to show (strings only, a plain hex colour). */
 function toExtCalendar(raw: unknown): ExtCalendar | null {
@@ -457,6 +479,7 @@ function toExtCalendar(raw: unknown): ExtCalendar | null {
     primary: c.primary === true,
     ...(typeof c.accessRole === "string" ? { accessRole: c.accessRole } : {}),
     ...(typeof c.selected === "boolean" ? { selected: c.selected } : {}),
+    ...(typeof c.canWrite === "boolean" ? { canWrite: c.canWrite } : {}),
   };
 }
 const toExtCalendars = (raw: unknown): ExtCalendar[] => (Array.isArray(raw) ? raw.map(toExtCalendar).filter((c): c is ExtCalendar => !!c) : []);
@@ -472,14 +495,17 @@ function toConnection(raw: unknown, multi: boolean): CalendarConnection | null {
     selectedCalendars: Array.isArray(c!.selectedCalendars) ? toExtCalendars(c!.selectedCalendars) : null,
     createdAt: (c!.createdAt ?? c!.created_at) as string | undefined,
     canChoose: multi && id !== provider,
+    ...(typeof c!.canWrite === "boolean" ? { canWrite: c!.canWrite } : {}),
   };
 }
 
 /* demo calendars: two accounts, several calendars each (session-only, like the rest of demo mode) */
-let demoCal: DemoCalendarAccount[] | null = null;
+let demoCal: DemoCalendarAccount[] | null = null, demoBook: DemoBook | null = null;
 const demoCalAccounts = () => (demoCal ??= demoCalendarAccounts());
+/** what's in them, and what's been done to it in this visit */
+const demoCalBook = async () => { const { DemoBook: Book } = await import("./demoBook"); return (demoBook ??= new Book(demoCalAccounts, KANBO_TODAY, EVENTS)); };
 const demoConnection = (a: DemoCalendarAccount): CalendarConnection => ({
-  id: a.id, provider: a.provider, accountEmail: a.accountEmail, canChoose: true,
+  id: a.id, provider: a.provider, accountEmail: a.accountEmail, canChoose: true, canWrite: a.canWrite,
   selectedCalendars: a.selected === null ? null : a.calendars.filter((c) => a.selected!.includes(c.id)).map(({ selected: _s, ...c }) => ({ ...c })),
 });
 
@@ -1388,7 +1414,7 @@ async function noteAiRefusal(error: unknown): Promise<"limit" | "not_allowed" | 
   }
   if (body.error === "ai_consent" && typeof body.detail === "string") { aiNoticeText = body.detail; aiRefused(); return "not_allowed"; }
   if (body.error === "not_allowed") {
-    aiNoticeText = "Your account is still awaiting approval, so AI isn't available yet.";
+    aiNoticeText = typeof body.detail === "string" && body.detail ? body.detail : "Your account is still awaiting approval, so AI isn't available yet.";
     return "not_allowed";
   }
   return null;
@@ -2385,7 +2411,7 @@ export const store = {
     const ext = (file.name.split(".").pop() || "png").replace(/[^a-z0-9]/gi, "").toLowerCase();
     const path = `${uid}/wslogo-${workspaceId}-${Date.now()}.${ext}`;
     const { error } = await supabase.storage.from(AVATAR_BUCKET).upload(path, file, { upsert: true, contentType: file.type });
-    if (error) throw error;
+    if (error) throw await fileError(error);
     return supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl;
   },
 
@@ -2425,7 +2451,8 @@ export const store = {
     const { data, error } = await supabase.rpc("invite_member", { p_ws: workspaceId, p_email: email.trim().toLowerCase(), p_name: name, p_role: role });
     // a real Error carrying the server's reason ("already a member …"), so the
     // UI can show it rather than a generic failure
-    if (error) throw new Error(inviteErrorMessage(error.message));
+    // (with its code: 0068's refusals are told from the rest by it, newPeople.ts)
+    if (error) throw Object.assign(new Error(inviteErrorMessage(error.message)), { code: error.code });
     if (!data) throw new Error("Couldn't create the invite. Please try again.");
     const member = rowToWsMember(data as MemberRow);
     // email the invitation. The invite already exists (it's claimed on the
@@ -3415,7 +3442,7 @@ export const store = {
     const safe = file.name.replace(/[^\w.\-]+/g, "_");
     const path = `${uid}/${taskId}/${newId()}_${safe}`;
     const { error: upErr } = await supabase.storage.from(ATTACH_BUCKET).upload(path, file, { contentType: file.type || "application/octet-stream" });
-    if (upErr) throw upErr;
+    if (upErr) throw await fileError(upErr);
     const { data, error } = await supabase.from("attachments")
       .insert({ task_id: taskId, user_id: uid, name: file.name, size: file.size, mime: file.type, path })
       .select("*").single();
@@ -4107,7 +4134,7 @@ export const store = {
     const ext = IMAGE_EXT[file.type] ?? ((file.name.split(".").pop() || "png").replace(/[^a-z0-9]/gi, "").toLowerCase() || "png");
     const path = `${uid}/avatar-${Date.now()}.${ext}`;
     const { error } = await supabase.storage.from(AVATAR_BUCKET).upload(path, file, { upsert: true, contentType: file.type });
-    if (error) throw error;
+    if (error) throw await fileError(error);
     const { data } = supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path);
     return data.publicUrl;
   },
@@ -4182,13 +4209,15 @@ export const store = {
    *  Opt-in on purpose: without that handler the connection never completes.
    *  Switch it on in the same change that adds the handler, and only then
    *  treat the app as ready for CALENDAR_APP_FINISH_ONLY (DEPLOYMENT.md). */
-  async getCalendarAuthUrl(provider: CalProvider, opts: { finishInApp?: boolean; hint?: string } = {}): Promise<string> {
+  async getCalendarAuthUrl(provider: CalProvider, opts: { finishInApp?: boolean; hint?: string; upgrade?: string } = {}): Promise<string> {
     if (!supabase) throw new CalendarError("The demo shows example calendars. Sign in to Kanbo to connect your own.");
     const qs = new URLSearchParams({ action: "connect", provider });
     if (opts.finishInApp) qs.set("finish", "app");
     if (isNative()) qs.set("from", "phone");
     // 0061: straight to this account (adding its calendar after its mail)
     if (opts.hint) qs.set("hint", opts.hint);
+    // this connected account again, to let Kanbo do more with it: it keeps its place and its chosen calendars
+    if (opts.upgrade) qs.set("upgrade", opts.upgrade);
     const b = await callCalendarFn(`?${qs}`);
     if (!b.url) throw new Error((b.error as string) || "Couldn't start the connection.");
     return b.url as string;
@@ -4197,12 +4226,14 @@ export const store = {
   /** Finish a connection started with finishInApp, as whoever is signed in
    *  here (the server refuses a handshake started by another account).
    *  Throws with the server's message, e.g. an expired link. */
-  async finishCalendarConnect(state: string, code: string): Promise<{ provider?: CalProvider; accountEmail?: string; replaced?: boolean }> {
+  async finishCalendarConnect(state: string, code: string): Promise<{ provider?: CalProvider; accountEmail?: string; replaced?: boolean; canWrite?: boolean }> {
     const b = await callCalendarFn(`?action=finish&state=${encodeURIComponent(state)}&code=${encodeURIComponent(code)}`);
     return {
       provider: b.provider as CalProvider | undefined, accountEmail: b.accountEmail as string | undefined,
       // (a server before 0045 keeps one account per provider: the new one replaced the old)
       ...(b.replaced === true ? { replaced: true } : {}),
+      // (false: they left the box for it unticked, and Kanbo may only read)
+      ...(typeof b.canWrite === "boolean" ? { canWrite: b.canWrite } : {}),
     };
   },
 
@@ -4211,19 +4242,25 @@ export const store = {
    *  (one failing never hides the others). Demo: the example accounts' month. Nothing could
    *  be read at all: `missed` is called. */
   async loadExternalEvents(startISO: string, endISO: string, missed?: () => void): Promise<{ events: ExternalEvent[]; warnings: CalendarWarning[] }> {
-    if (!supabase) return { events: demoCalendarEvents(startISO, endISO, demoCalAccounts(), KANBO_TODAY, EVENTS), warnings: [] };
-    try {
-      const b = await callCalendarFn(`?action=events&start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`);
-      const events = (Array.isArray(b.events) ? b.events : []) as ExternalEvent[];
-      for (const e of events) {
-        if (e.color && !CAL_HEX.test(e.color)) delete e.color;
-        // who's in it: plain strings only, at most 50
-        if (Array.isArray(e.attendees)) e.attendees = cleanAttendees(e.attendees);
-        else delete e.attendees;
-        if (typeof e.joinUrl !== "string" || !/^https:\/\//i.test(e.joinUrl)) delete e.joinUrl;
-      }
-      return { events, warnings: (Array.isArray(b.warnings) ? b.warnings : []) as CalendarWarning[] };
-    } catch { missed?.(); return { events: [], warnings: [] }; }
+    try { return await store.calendarEvents(startISO, endISO); } catch { missed?.(); return { events: [], warnings: [] }; }
+  },
+  /** The same, for a page that keeps what it had when they can't be read: it throws then. */
+  async calendarEvents(startISO: string, endISO: string): Promise<{ events: ExternalEvent[]; warnings: CalendarWarning[] }> {
+    if (!supabase) return { events: (await demoCalBook()).read(startISO, endISO), warnings: [] };
+    const b = await callCalendarFn(`?action=events&start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`);
+    return { events: ((Array.isArray(b.events) ? b.events : []) as ExternalEvent[]).map(cleanEvent), warnings: (Array.isArray(b.warnings) ? b.warnings : []) as CalendarWarning[] };
+  },
+  /** Ready to change calendars (src/lib/cal/api.ts says what can be asked): what comes back sends one action, at once. */
+  async calendarSender(): Promise<(action: string, body: Record<string, unknown>, leaving?: boolean) => Promise<Record<string, unknown>>> {
+    if (!supabase) return async (action, body) => { try { return (await demoCalBook()).act(action, body); } catch (e) { throw new CalendarError(e instanceof Error ? e.message : "Couldn't save that. Please try again.", 400, "wrong"); } };
+    const call = await calendarCaller();
+    return (action, body, leaving) => call("", { action, ...body }, leaving);
+  },
+  /** The demo's accounts let Kanbo change them without a trip to Google. */
+  allowDemoCalendar(connectionId: string): boolean {
+    const a = supabase ? undefined : demoCalAccounts().find((x) => x.id === connectionId);
+    if (a) a.canWrite = true;
+    return !!a;
   },
 
   // merged upcoming events across all connected calendars in a window

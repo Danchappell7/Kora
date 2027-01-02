@@ -1,0 +1,19 @@
+/* KANBO — /admin › New people (components/admin/NewPeoplePanel) */
+.kdoor { margin-bottom: 18px; padding: 16px 20px; border-radius: 16px; }
+.kdoor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.kdoor-head h2 { margin: 0; font: 600 15px/20px var(--font-ui); color: var(--ink); }
+.kdoor-p { margin: 8px 0; font: 400 13px/20px var(--font-ui); color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere; }
+.kdoor-quiet { font: 400 13px/20px var(--font-ui); color: var(--ink-3); }
+.kdoor-full { display: flex; gap: 8px; margin: 12px 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in oklch, var(--warn) 10%, transparent); font: 400 13px/20px var(--font-ui); color: var(--ink); }
+.kdoor-full svg { flex-shrink: 0; margin-top: 2px; color: var(--warn); }
+.kdoor-limit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.kdoor-limit label { font: 500 13px/20px var(--font-ui); color: var(--ink); }
+.kdoor-n { box-sizing: border-box; width: 88px; height: 28px; padding: 0 8px; border: 1px solid var(--hairline-strong); border-radius: 8px; background: var(--surface); font: 400 13px/20px var(--font-ui); color: var(--ink); }
+.kdoor-err { margin: 8px 0; font: 400 13px/20px var(--font-ui); color: var(--signal); }
+.kdoor-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.kdoor-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--hairline); }
+.kdoor-who { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.kdoor-who b { display: block; font: 500 14px/20px var(--font-ui); color: var(--ink); }
+.kdoor-who span { font: 400 12px/18px var(--font-ui); color: var(--ink-3); }
+.kdoor-acts { display: flex; gap: 8px; margin-left: auto; }
+@media (pointer: coarse) { .kdoor-n { height: 32px; font-size: 16px; } }

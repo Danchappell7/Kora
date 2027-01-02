@@ -16,6 +16,7 @@
      everything still works the old way;
    - tokens never reach a response (or the logs). */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { SCOPES } from "./calAccounts.ts";
 
 const ANA = "aaaaaaaa-0000-4000-8000-000000000001";
 const BOB = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -29,6 +30,8 @@ type Row = Record<string, any>;
 let DB: { calendar_connections: Row[]; oauth_states: Row[] };
 let PRE_0045 = false;      // selected_calendars missing, unique (user_id, provider)
 let CALLER = ANA;
+/* what 0068 says when it's asked whether this person may connect (null: go ahead) */
+let CLOSED: { data: string | null; error: { code: string } | null };
 let seq = 0;
 const uuid = () => `cccccccc-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
 
@@ -88,9 +91,11 @@ function table(name: "calendar_connections" | "oauth_states") {
   };
   return q;
 }
+vi.mock("./calWrites.ts", () => ({ CAL_WRITES: true }));
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({
   createClient: () => ({
     from: (t: "calendar_connections" | "oauth_states") => table(t),
+    rpc: async () => CLOSED,
     auth: { getUser: async () => ({ data: { user: { id: CALLER } }, error: null }) },
   }),
 }));
@@ -212,6 +217,7 @@ beforeEach(() => {
   for (const k of Object.keys(ID_TOKENS)) delete ID_TOKENS[k];
   for (const k of Object.keys(REFRESH_ID_TOKENS)) delete REFRESH_ID_TOKENS[k];
   listDown.clear(); pages.length = 0; tokensSent.length = 0; pageDown = false; outlookMany = 0; nextLink = null;
+  CLOSED = { data: null, error: { code: "PGRST202" } };      // (0068 hasn't run)
   DB = {
     oauth_states: [],
     calendar_connections: [
@@ -244,17 +250,43 @@ async function addAccount(provider: "google" | "microsoft", code: string) {
   return read(await get(`action=finish&state=${encodeURIComponent(state)}&code=${code}`));
 }
 
+describe("about", () => {
+  // (the privacy policy's sentence about calendars hangs on this answer: src/lib/calendarWrites.ts)
+  it("says to anybody that it can be allowed to change events, without asking who it is or touching anything", async () => {
+    const before = JSON.stringify(DB), r = await handler(new Request("https://fn.test/calendar?action=about"));
+    expect(r.status).toBe(200); expect(await r.json()).toEqual({ ok: true, writes: true }); expect(r.headers.get("access-control-allow-origin")).toBe("*");
+    expect(JSON.stringify(DB)).toBe(before); expect(fetchLog).toEqual([]);
+    // (everything else wants to know, this word sent in another way too)
+    expect((await handler(new Request("https://fn.test/calendar?action=list"))).status).toBe(401);
+    expect((await handler(new Request("https://fn.test/calendar?action=about", { method: "POST", body: "{}" }))).status).toBe(401);
+  });
+});
+
 describe("connect", () => {
-  it("always asks which account (so a second one of the same provider can be added), with read-only scopes", async () => {
+  it("always asks which account (so a second one of the same provider can be added), to read calendars and to change what's in them", async () => {
     const g = new URL((await read(await get("action=connect&provider=google&finish=app"))).body.url);
     expect(g.searchParams.get("prompt")).toBe("select_account consent");
     expect(g.searchParams.get("access_type")).toBe("offline");
-    expect(g.searchParams.get("scope")).toBe("openid email https://www.googleapis.com/auth/calendar.readonly");
+    expect(g.searchParams.get("scope")).toBe("openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events");
     const m = new URL((await read(await get("action=connect&provider=microsoft&finish=app"))).body.url);
     expect(m.searchParams.get("prompt")).toBe("select_account");
     // (User.Read, already in the Azure app's permissions, lets /me name the account;
     // profile puts the sign-in name in the id_token)
-    expect(m.searchParams.get("scope")).toBe("openid email profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Calendars.Read");
+    expect(m.searchParams.get("scope")).toBe("openid email profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Calendars.ReadWrite");
+  });
+
+  it("somebody who came by themselves never gets as far as Google or Outlook, and is told why (0068)", async () => {
+    for (const provider of ["google", "microsoft"]) {
+      CLOSED = { data: "You can connect a calendar once we’ve said hello.", error: null };
+      expect(await read(await get(`action=connect&provider=${provider}&finish=app`))).toMatchObject({ status: 403, body: { error: CLOSED.data, reason: "not_yet" } });
+      // not knowing isn't a yes
+      CLOSED = { data: null, error: { code: "57014" } };
+      const r = await read(await get(`action=connect&provider=${provider}&finish=app`));
+      expect(r.status).toBe(403); expect(r.body.error).toMatch(/Try again in a moment/); expect(r.body.url).toBeUndefined();
+      CLOSED = { data: null, error: null };
+      expect((await read(await get(`action=connect&provider=${provider}&finish=app`))).status).toBe(200);
+    }
+    expect(DB.oauth_states).toHaveLength(2);
   });
 });
 
@@ -500,6 +532,22 @@ describe("events", () => {
     expect(noSecrets(r.text)).toBe(true);
   });
 
+  it("one meeting in two of somebody's own accounts shows as the copy they may change, and keeps what the other knows of it", async () => {
+    const scope = SCOPES.google, was = { work: GOOGLE_EVENTS["ana@work.example"], own: GOOGLE_EVENTS["ana@gmail.example"] };
+    DB.calendar_connections[0].scope = scope;
+    DB.calendar_connections.push({ id: "33333333-0000-4000-8000-000000000003", user_id: ANA, provider: "google", account_email: "ana@gmail.example", access_token: "at-personal", expires_at: SOON(), created_at: "2026-02-01T00:00:00Z", scope,
+      selected_calendars: [{ id: "ana@gmail.example", name: "Personal", color: "#a35bc4", primary: true }] });
+    DB.calendar_connections[0].selected_calendars = [{ id: "ana@work.example", name: "Work", color: "#3f7fe0", primary: true }];
+    const meal = (more: Row) => ev("m1", "Team meal", "2026-10-07T18:00:00Z", "2026-10-07T20:00:00Z", { iCalUID: "meal@home", ...more });
+    GOOGLE_EVENTS["ana@work.example"] = [meal({ organizer: { email: "ana@gmail.example" }, attendees: [{ email: "ana@work.example", self: true, responseStatus: "accepted" }], hangoutLink: "https://meet.google.com/abc-defg-hij" })];
+    GOOGLE_EVENTS["ana@gmail.example"] = [meal({ organizer: { email: "ana@gmail.example", self: true }, attendees: [{ email: "ana@work.example", responseStatus: "accepted" }] })];
+    try {
+      const r = await read(await get("action=events&start=2026-10-07T00:00:00Z&end=2026-10-08T00:00:00Z"));
+      expect(r.body.events).toHaveLength(1);                                                  // (the work account is read first: its copy is an invitation, to be answered and no more)
+      expect(r.body.events[0]).toMatchObject({ calendarId: "ana@gmail.example", canEdit: true, joinUrl: "https://meet.google.com/abc-defg-hij" });
+    } finally { GOOGLE_EVENTS["ana@work.example"] = was.work; GOOGLE_EVENTS["ana@gmail.example"] = was.own; }
+  });
+
   it("the link to join, by the CRM's own rule, and what the phone needn't remind of: declined, or no meeting at all", async () => {
     const team = "team@group.calendar.google.com", at = (id: string, h: number, o: Row = {}) => ev(id, id, `2026-10-06T${String(h).padStart(2, "0")}:00:00Z`, `2026-10-06T${String(h).padStart(2, "0")}:30:00Z`, { iCalUID: `${id}@work`, ...o });
     const me = (responseStatus: string) => ({ attendees: [{ email: "ana@work.example", self: true, responseStatus }] }), leo = (responseStatus: string) => ({ attendees: [{ email: "leo@work.example", self: true, responseStatus }] });
@@ -585,7 +633,7 @@ describe("events", () => {
     DB.calendar_connections[0].provider = "microsoft"; pages.length = 0; outlookMany = 600; expect((await read(await get("action=events"))).body.events).toHaveLength(600); expect(pages).toEqual([0, 250, 500]); expect(new Set(tokensSent)).toEqual(new Set(["at-work"]));
   });
   it("…a next page that can't be had leaves what was read, and the account's key goes to no address but the service's own", async () => {
-    pageDown = true; await withEvents({ primary: many(600) }, async () => { const r = await read(await get("action=events")); expect(r.body.events).toHaveLength(250); expect(r.body.warnings).toEqual([]); });
+    pageDown = true; await withEvents({ primary: many(600) }, async () => { const r = await read(await get("action=events")); expect(r.body.events).toHaveLength(250); expect(r.body.warnings).toEqual([expect.objectContaining({ connectionId: WORK, calendarId: "primary", reason: "unavailable", cut: true })]); });
     DB.calendar_connections[0].provider = "microsoft"; outlookMany = 600; nextLink = "https://evil.example/v1.0/me/calendarview?$skip=250"; expect((await read(await get("action=events"))).body.events).toHaveLength(250); expect(fetchLog.some((x) => x.includes("evil"))).toBe(false);
   });
   it("…and however many long calendars there are, one reading has an end", async () => {

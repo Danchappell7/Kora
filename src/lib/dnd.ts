@@ -60,6 +60,8 @@
      • a target's `hint` (e.g. the time a drop would land at) is what the
        ghost says while it's under the pointer; unlike `label` it may change
        on every move, as it isn't part of the registry menus list.
+     • a scroller with [data-kdnd-self] sees to its own edges while a task
+       is held over it (the calendar's hours): the kit leaves it alone.
      • payload.meta.edge (a CSS colour) tints the ghost's edge.
    ============================================================ */
 import { createElement, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -433,6 +435,7 @@ function autoScroll() {
   const root = document.scrollingElement;
   for (; el && !moved; el = el.parentElement) {
     // the page itself only when the app lets it scroll (Kanbo's shell doesn't: its panes do)
+    if (el.hasAttribute("data-kdnd-self")) continue;
     const o = el === root ? (scrollable(document.body).y || /auto|scroll/.test(window.getComputedStyle(el).overflowY) ? { y: true, x: false } : { y: false, x: false }) : scrollable(el);
     if (!o.y && !o.x) continue;
     const r = el === root ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight } : el.getBoundingClientRect();

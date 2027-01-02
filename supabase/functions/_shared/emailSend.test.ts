@@ -100,6 +100,14 @@ describe("email-send", () => {
       expect([x.status, (await x.json()).error]).toEqual([status, error]);
     }
   });
+  it("somebody who came by themselves reads the database's own sentence, and nothing is sent (0068)", async () => {
+    const closed = () => { throw Object.assign(new Error("Not yet."), { code: "KB068" }); };
+    for (const [body, field] of [[sendBody, "to"], [{ action: "verify_sender", address: "alt@x.com" }, "address"]] as const) {
+      const w = world(closed), r = await handleSend(req(body), w.deps);
+      expect([r.status, (await r.json()).fields]).toEqual([422, { [field]: "Not yet." }]);
+      expect(w.send).not.toHaveBeenCalled();
+    }
+  });
   it("fetch_attachments: 404 unless pending and yours to decide; 202 and copied in the background", async () => {
     expect((await handleSend(req({ action: "fetch_attachments", messageId: M }), world(() => null).deps)).status).toBe(404);
     const w = world(() => null, { pending: { resendId: "e1", taskId: T, uploaderId: U, conversationId: R } });

@@ -59,6 +59,7 @@ describe("rows", () => {
 describe("what errors say", () => {
   const says = (e: unknown, status?: number) => { const x = toError(e, status); return [x.code, x.message]; };
   it("the database's own refusals come through whole", () => {
+    expect(says({ code: "KB068", message: "That’s as much as a new account can add in a day." }, 400)).toEqual(["CRM_LIMIT", "That’s as much as a new account can add in a day."]);
     const e = toError({ code: "P0001", message: "CRM_UNIQUE Domains “acorn.example” is already on Acorn.", details: `{"attributeId":"${ATTR}","recordId":"${REC}"}` });
     expect(e).toMatchObject({ code: "CRM_UNIQUE", message: "Domains “acorn.example” is already on Acorn.", detail: { attributeId: ATTR, recordId: REC } });
   });

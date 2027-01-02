@@ -463,9 +463,10 @@ export interface Attachment {
  *  "email" … "email_dropped": Email in Kanbo (0060): a reply by email on a task (detail = who), an email waiting on a
  *    task (detail = its sender's address), your emailed reply to confirm, an email of yours that couldn't be sent
  *    (detail = to whom; meta.failure), and an email to Kanbo that wasn't added (detail = meta.reason; maybe no task)
- *  "report": something was reported in a workspace you run (0064; no task — meta.workspaceId; the title says what, detail why) */
+ *  "report": something was reported in a workspace you run (0064; no task — meta.workspaceId; the title says what, detail why)
+ *  "booking": somebody booked, moved or cancelled a time with one of your booking links (0070; no task — detail says it whole, the title is the link's) */
 export type ActivityKind = "created" | "status" | "completed" | "reopened" | "comment" | "deleted" | "assigned" | "mention" | "integration" | "approval" | "doc_mention" | "kudos" | "update" | "meeting"
-  | "email" | "email_held" | "email_reply_held" | "email_failed" | "email_dropped" | "report";
+  | "email" | "email_held" | "email_reply_held" | "email_failed" | "email_dropped" | "report" | "booking";
 
 /** activity.meta (0047): what an Inbox item points at beyond its task. Parsed by lib/activityMeta. */
 export interface ActivityMeta {
@@ -535,7 +536,17 @@ export interface WorkspaceEvent {
 }
 
 /** Someone in a calendar meeting (the calendar function's attendees): teammates show as faces. */
-export interface EventPerson { email: string; name: string; organizer?: true; declined?: true }
+export interface EventPerson {
+  email: string; name: string; organizer?: true; declined?: true;
+  /** their answer, once the calendar function sends it: asked = hasn't said */
+  rsvp?: EventAnswer;
+  optional?: true;
+  /** whoever's calendar this is */
+  self?: true;
+  /** what they wrote with their answer */
+  note?: string;
+}
+export type EventAnswer = "yes" | "no" | "maybe" | "asked";
 
 export interface CalEvent {
   id: string;
@@ -569,6 +580,8 @@ export interface ExtCalendar {
   accessRole?: string;
   /** shown in Kanbo (on an account's calendar list) */
   selected?: boolean;
+  /** events may be added, moved and changed in it (the person may, and the account has let Kanbo) */
+  canWrite?: boolean;
 }
 
 /** A connected calendar account. Never carries tokens: those stay on the server. */
@@ -582,6 +595,8 @@ export interface CalendarConnection {
   createdAt?: string;
   /** the server can list and choose this account's calendars (and add more accounts of a kind) */
   canChoose?: boolean;
+  /** the account has let Kanbo add, move and change events. false: it can be asked to. Absent: a server that only reads */
+  canWrite?: boolean;
 }
 
 export interface ExternalEvent {
@@ -601,6 +616,34 @@ export interface ExternalEvent {
   /** to join it by video (https), and false: declined, or no meeting at all. For the phone app's reminder (lib/beforeMeeting.ts); absent from a calendar function before that */
   joinUrl?: string;
   remind?: false;
+
+  /* ---- from here on: only from a calendar function that can write (Calendar, src/lib/cal) ---- */
+  /** the provider's own id of this one (what a change names), the series it belongs to, and its version */
+  ref?: string; series?: string; etag?: string;
+  location?: string;
+  /** as the provider keeps it: HTML from both. Cleaned before it's shown, always */
+  description?: string;
+  /** opens it in Google Calendar or Outlook */
+  link?: string;
+  /** the meeting's own link: Meet, Teams, or a Zoom (and the like) found in the place or the description */
+  join?: { url: string; name: string };
+  /** your own answer. Absent: nobody asked you (it's yours, or has no guests) */
+  mine?: EventAnswer;
+  tentative?: true;
+  /** it leaves you free */
+  free?: true;
+  privacy?: "public" | "private";
+  kind?: "focus" | "away" | "birthday" | "place";
+  /** it may be changed here; guests may be added to it */
+  canEdit?: boolean; canInvite?: boolean;
+  /** minutes before; null = the calendar's own */
+  reminders?: number[] | null;
+  /** the zone it was made in */
+  tz?: string;
+  /** how it repeats, as an RRULE (only on an event asked for by itself) */
+  repeat?: string | null;
+  /** its own colour, where it has one: `color` is this then, and this says so */
+  ownColor?: true;
 }
 
 /** One account or calendar the last sync couldn't read (the rest still came through). */
@@ -612,6 +655,8 @@ export interface CalendarWarning {
   calendarName?: string;
   /** reconnect: the account's access was withdrawn; the others are usually passing */
   reason: "reconnect" | "unavailable" | "timeout";
+  /** it was read, and has more in these days than could be fetched */
+  cut?: true;
 }
 
 export interface StatusMeta {
@@ -641,7 +686,8 @@ export type IconName =
   | "trendingUp" | "check" | "message" | "folder" | "dot" | "settings" | "circle"
   | "grid" | "arrowRight" | "arrowLeft" | "refresh" | "calendarPlus" | "layers" | "trash" | "menu" | "archive"
   | "pulse" | "radar" | "projects" | "kanbo" | "undo" | "keyboard" | "copy" | "send" | "share" | "sliders" | "hourglass" | "sunset" | "notes"
-  | "palette" | "eye" | "alert" | "coffee" | "mail" | "star" | "paperclip" | "reply" | "pen" | "branch" | "phone" | "megaphone" | "camera" | "card";
+  | "palette" | "eye" | "alert" | "coffee" | "mail" | "star" | "paperclip" | "reply" | "pen" | "branch" | "phone" | "megaphone" | "camera" | "card"
+  | "video" | "mapPin" | "globe" | "repeat" | "eyeOff" | "panelLeft" | "panelRight";
 
 /* ============================================================
    0043 — integrations, push, public request forms, plans that follow you.

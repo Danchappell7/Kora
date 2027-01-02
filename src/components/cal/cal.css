@@ -1,0 +1,43 @@
+/* ============================================================
+   KANBO — Calendar: the page's three columns, and nothing else.
+   What's in them is styled by each part (grid.css, panels.css).
+   As tall as the window under the page's header, so the hours
+   scroll and the days' names stay.
+   ============================================================ */
+/* (Settings' calendar link has classes that begin like these: kcal-feed and its parts, in calendarFeed.css) */
+.kcal {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  height: calc(100dvh - 57px); min-height: 480px;
+  font-family: var(--font-ui, var(--font-display)); color: var(--ink);
+}
+.kcal-main { display: flex; flex-direction: column; grid-column: 2; min-width: 0; min-height: 0; overflow: hidden; }
+.kcal-body { flex: 1; min-height: 0; overflow: auto; }
+.kcal-side { grid-column: 1; width: 232px; min-height: 0; overflow: auto; border-right: 1px solid var(--line); scrollbar-width: thin; }
+.kcal-detail { grid-column: 3; width: 320px; min-height: 0; overflow: auto; border-left: 1px solid var(--line); scrollbar-width: thin; }
+/* (what's drawn over what within the days is theirs: a panel lies over all of it) */
+.kcal-body { isolation: isolate; }
+/* (on a smaller screen a panel lies over the days: panel/fit) */
+/* (a column of its own would be the box it is placed in) */
+.kcal-side[data-over], .kcal-detail[data-over] { grid-column: 1 / -1; position: absolute; z-index: calc(var(--z-header) + 1); top: 48px; bottom: 0; background: var(--bg); box-shadow: var(--e3); }
+.kcal-side[data-over] { left: 0; z-index: calc(var(--z-header) + 3); }
+.kcal-detail[data-over] { right: 0; }
+.kcal-detail[data-left] { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--line); }
+/* (what's chosen takes the left panel's place where there's no room for three: both are as wide, and no day moves. What's under it is kept as it was) */
+.kcal-side[data-wide], .kcal-detail[data-instead] { width: 280px; box-sizing: border-box; }
+.kcal-side, .kcal-main, .kcal-detail[data-instead] { grid-row: 1; }
+.kcal-detail[data-instead] { grid-column: 1; border-left: 0; border-right: 1px solid var(--line); }
+.kcal-side[data-under] { visibility: hidden; }
+/* (on a tablet held upright: never more than half of the days) */
+.kcal-detail[data-over] { width: min(320px, 48%); }
+/* Kanbo's messages come up beside the column at the left, whichever it is, and never on its lower buttons: one stays ten seconds, and as long
+   as the mouse is where Save was. (--kcal-left: how wide that column is; primitives: Toast) */
+@media (min-width: 800px) {
+  body:has(aside.ksb):has(.kcal-side) .ktoasts { --kcal-left: 232px; left: calc(var(--sidebar-w, 232px) + var(--kcal-left) + 24px); max-width: calc(100vw - var(--sidebar-w, 232px) - var(--kcal-left) - 48px); }
+  body:has(aside.ksb):has(.kcal-side[data-wide], .kcal-detail[data-instead]) .ktoasts { --kcal-left: 280px; }
+  /* (above the line about changes that aren't saved, not over it) */
+  body:has(.kcp-strip) .ktoasts { bottom: 76px; }
+  body:has(aside.ksb):has(.kcal-detail[data-left]) .ktoasts { --kcal-left: min(320px, (100vw - var(--sidebar-w, 232px)) * 0.48); left: calc(var(--sidebar-w, 232px) + var(--kcal-left) + 24px); max-width: calc(100vw - var(--sidebar-w, 232px) - var(--kcal-left) - 48px); }
+}
+/* (a phone: one column between the header and the bar at the bottom; panels come up as sheets) */
+.kcal[data-narrow] { grid-template-columns: minmax(0, 1fr); min-height: 0; height: calc(100dvh - 108px - env(safe-area-inset-bottom, 0px)); }
+.kcal[data-narrow] .kcal-main { grid-column: 1; }

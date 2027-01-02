@@ -18,9 +18,11 @@ const READ = "https://www.googleapis.com/auth/calendar.readonly";
 type Row = Record<string, any>;
 let DB: Record<string, Row[]>;
 let seq = 0;
+vi.mock("../_shared/calWrites.ts", () => ({ CAL_WRITES: true }));
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({
   createClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: ANA } }, error: null }) },
+    rpc: async () => ({ data: null, error: { code: "PGRST202" } }),      // (0068 hasn't run)
     from: (name: string) => {
       let op = "select", payload: Row = {};
       const filters: Array<(r: Row) => boolean> = [];
@@ -84,7 +86,7 @@ describe("what Google was allowed", () => {
     // (only an exact permission counts: one that starts the same reads nothing of a calendar)
     for (const scope of [EMAIL, "", `${EMAIL} https://www.googleapis.com/auth/calendar.app.created`, `${EMAIL} https://www.googleapis.com/auth/gmail.modify`]) {
       SCOPE = scope; called.length = 0;
-      expect(await connect(), scope).toEqual({ status: 400, body: { error: "Kanbo needs permission to read your calendar. Connect again and tick the Calendar box on Google's screen.", reason: "scope" } });
+      expect(await connect(), scope).toEqual({ status: 400, body: { error: "Kanbo needs permission to see your calendars. Connect again and tick the calendar boxes on Google's screen.", reason: "scope" } });
       expect(DB, scope).toEqual({ calendar_connections: [], oauth_states: [] });
       expect(called, scope).toEqual(["oauth2.googleapis.com/token"]);
     }
@@ -107,7 +109,7 @@ describe("what Google was allowed", () => {
   it("one that names no permissions was given all we asked for", async () => {
     SCOPE = undefined;
     expect((await connect()).status).toBe(200);
-    expect(DB.calendar_connections).toMatchObject([{ scope: `openid email ${READ}` }]);
+    expect(DB.calendar_connections).toMatchObject([{ scope: `openid email ${READ} https://www.googleapis.com/auth/calendar.events` }]);
   });
 
   it("Outlook, which has no such box, connects as before", async () => {

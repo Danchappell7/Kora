@@ -16,6 +16,7 @@
    ============================================================ */
 import { useSyncExternalStore } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { notYet } from "./newPeople";
 import { supabase } from "./supabase";
 import {
   EMAIL_CONFIRM_PARAM, EMAIL_CONFIRM_TOKEN_RE, EMAIL_CONVERSATION_COLUMNS, EMAIL_LIMITS, EMAIL_RPC_ERRORS,
@@ -98,6 +99,8 @@ const networkError = () => new EmailError("network", isOffline() ? EMAIL_COPY.of
 /** An RPC's error → EmailError (by the exact texts 0060 raises). */
 export function emailRpcError(e: unknown): EmailError {
   if (e instanceof EmailError) return e;
+  const closed = notYet(e);
+  if (closed) return new EmailError("not_allowed", closed);
   const msg = errText(e).trim().toLowerCase();
   const hit = RPC_TEXTS.find((t) => msg === t) ?? RPC_TEXTS.find((t) => msg.startsWith(t) || msg.endsWith(t));
   if (hit) return new EmailError(hit, RPC_COPY[hit]);

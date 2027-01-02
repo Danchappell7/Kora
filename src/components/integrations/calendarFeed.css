@@ -2,17 +2,17 @@
    KANBO — "Add Kanbo to your calendar" (CalendarFeedPanel).   [f7-calendar]
    Lives inside Settings, so the group/row/toggle look comes from
    SettingsModal's kset-* styles; this file only styles the panel's own
-   parts (kcal-*). Paper & Navy tokens with fallbacks, three control
+   parts (kcal-*; the Calendar page itself is .kcal). Paper & Navy tokens with fallbacks, three control
    heights, no gradient, reduced motion respected.
    ============================================================ */
 
 /* the same gap as between Settings groups, when it follows the Calendars group or a note */
-.kcal:not(:first-child) { margin-top: 28px; }
-.kcal + .kset-group { margin-top: 28px; }
+.kcal-feed:not(:first-child) { margin-top: 28px; }
+.kcal-feed + .kset-group { margin-top: 28px; }
 
 /* ---- the link row: text on top, the field full width beneath ---- */
-.kcal .kcal-link { flex-direction: column; align-items: stretch; gap: 10px; }
-.kcal .kcal-link > .kset-row-text { flex: 0 0 auto; }
+.kcal-feed .kcal-link { flex-direction: column; align-items: stretch; gap: 10px; }
+.kcal-feed .kcal-link > .kset-row-text { flex: 0 0 auto; }
 .kcal-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .kcal-field > .kbtn { flex-shrink: 0; }
 .kcal-input-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
@@ -27,7 +27,7 @@
 .kcal-input:hover:not(:focus) { border-color: var(--field-border-hover, var(--hairline-strong)); }
 .kcal-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .kcal-input[data-masked] { cursor: default; letter-spacing: 0.02em; }
-.kcal[data-state="demo"] .kcal-input { padding-right: 10px; color: var(--ink-3); }
+.kcal-feed[data-state="demo"] .kcal-input { padding-right: 10px; color: var(--ink-3); }
 .kcal-reveal {
   position: absolute; right: 2px; top: 2px; height: calc(var(--h-md, 32px) - 4px); padding: 0 10px;
   border: 0; border-radius: calc(var(--r-sm, 6px) - 2px); background: transparent; cursor: pointer;
@@ -53,7 +53,7 @@
 .kcal-pair { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---- "Apple Calendar, Outlook for Windows and other apps" ---- */
-.kcal .kset-card > .kcal-more-row { display: block; min-height: 0; padding: 0; }
+.kcal-feed .kset-card > .kcal-more-row { display: block; min-height: 0; padding: 0; }
 .kcal-more-sum {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 12px 16px; cursor: pointer; list-style: none;
   border-radius: var(--r-lg, 12px); -webkit-tap-highlight-color: transparent;
@@ -74,7 +74,7 @@
 .kcal-more-note { font: 500 12px/16px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 
 /* ---- "Reset your calendar link?" (inline, in the reset row's place) ---- */
-.kcal .kset-card > .kcal-confirm {
+.kcal-feed .kset-card > .kcal-confirm {
   display: grid; gap: 12px; margin: 0 16px 16px; padding: 16px; border-radius: var(--r-md, 8px);
   background: var(--signal-tint, color-mix(in oklch, var(--prio-urgent) 8%, transparent));
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--signal, var(--prio-urgent)) 24%, transparent);
@@ -105,14 +105,14 @@
   .kcal-reveal { height: calc(var(--h-lg, 40px) - 4px); }
   .kcal-skel { height: var(--h-lg, 40px); }
   .kcal-more-body { padding-left: 16px; }
-  .kcal .kset-card > .kcal-confirm { margin: 0 12px 12px; padding: 12px; }
+  .kcal-feed .kset-card > .kcal-confirm { margin: 0 12px 12px; padding: 12px; }
   .kcal-confirm-acts > .kbtn { flex: 1 1 auto; }
 }
 @media (pointer: coarse) {
   .kcal-reveal::before { content: ""; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; translate: -50% -50%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kcal-more-body, .kcal .kset-card > .kcal-confirm { animation: none !important; }
+  .kcal-more-body, .kcal-feed .kset-card > .kcal-confirm { animation: none !important; }
   .kcal-field[data-fresh] .kcal-input { animation: none !important; border-color: var(--accent-line, var(--accent)); }
   .kcal-more-sum > svg, .kcal-input, .kcal-reveal { transition: none; }
 }

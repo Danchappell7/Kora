@@ -16,6 +16,7 @@
 // Publishing checks that too, but a graph can name things in ways only a run
 // sees (a link followed, a value from a webhook), and access changes later.
 // ============================================================
+import { closedFor, type Closed } from "../door.ts";
 import { esc, isEmail, renderEmail } from "../email.ts";
 import { hit } from "../limits.ts";
 import { resendApi } from "../resendApi.ts";
@@ -621,6 +622,9 @@ export function performer(d: Deps, model: Model, who: { by: Id; depth: number; r
   let paid: string | null = null;
   const aiOnce = (key: string) => { const ai = aiFor(d, who.by, 100_000); return { ...ai, about: aboutTeam(model), async spend() { if (paid !== key && !(await ai.spend())) return false; paid = key; return true; } }; };
 
+  /** not while whoever published it came by themselves and isn't approved yet (0068) */
+  const mayReach = async (what: Closed) => { const closed = await closedFor(d.admin, who.by, what); if (closed) throw new WorkflowError(closed); };
+
   const recordOf = async (v: unknown, what = "There's no record here."): Promise<CrmRecord> => {
     const ref = v as RecordRef | EntryRef | null;
     const r = ref ? await read((c) => c.record(ref.$record)) : undefined;
@@ -851,6 +855,7 @@ export function performer(d: Deps, model: Model, who: { by: Id; depth: number; r
         const people = team(c.userIds).filter((m) => isEmail(m.email)).slice(0, 20), subject = String(c.subject ?? "").replace(/\s+/g, " ").trim().slice(0, 180), body = String(c.body ?? "").trim().slice(0, 20_000);
         if (!people.length) throw new WorkflowError("There's nobody to email. Choose who gets this.");
         if (!subject) throw new WorkflowError("The email has no subject.");
+        await mayReach("send");
         if (!d.env.mail?.key) throw new WorkflowError("Kanbo's own email isn't set up here, so it can't write to the team.");
         if (!(await hit(d.admin as never, `crm-team-email:${ws}`, { windowSec: 86_400, max: TEAM_EMAILS_A_DAY, now: d.now().getTime() })).allowed) throw new WorkflowError(`Workflows have emailed the team ${TEAM_EMAILS_A_DAY} times today, which is as many as they may. Try again tomorrow.`);
         const mail = renderEmail({
@@ -950,6 +955,7 @@ export function performer(d: Deps, model: Model, who: { by: Id; depth: number; r
         return { user: m.id, name: m.name };
       }
       case "http_request": {
+        await mayReach("apps");
         const given = (Array.isArray(c.headers) ? c.headers : []) as { key?: unknown; value?: unknown; secret?: unknown }[];
         // values kept out of the workflow, each for the address it was typed for and no other
         const url = String(c.url ?? "").trim(), hidden = given.some((h) => h?.secret === true) ? await run<{ name: string; value: string; host: string }[]>(d.admin.from("crm_workflow_secrets").select("name,value,host").eq("workflow_id", meta.workflowId).eq("block", b.id)) ?? [] : [];

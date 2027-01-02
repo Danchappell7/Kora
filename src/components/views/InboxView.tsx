@@ -70,6 +70,7 @@ const KIND_META: Record<ActivityKind, { icon: IconName; verb: string }> = {
   email_failed:     { icon: "alert", verb: "" },
   email_dropped:    { icon: "mail", verb: "" },
   report:           { icon: "flag", verb: "" },                     // 0064: "A comment was reported"
+  booking:          { icon: "calendar", verb: "" },                 // 0070: "Gus Lee booked Tue 7 Jul, 10:00"
 };
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -353,6 +354,8 @@ export interface InboxViewProps {
   onOpenMeeting?: (a: Activity) => void;
   /** 0064: something reported opens Settings › Reports */
   onOpenReport?: (a: Activity) => void;
+  /** 0070: a time booked with one of your links opens the Calendar */
+  onOpenBooking?: (a: Activity) => void;
   /** 0048 thread snoozes (notification_snoozes, your own rows). Absent: the Inbox reads
    *  and writes them itself through lib/notifyPrefs (demo: in memory). Pass App's copy
    *  with onSnooze / onUnsnooze to share it. */
@@ -373,7 +376,7 @@ export interface InboxViewProps {
 export function InboxView({
   activity, tasks, onOpen, onOpenComment, onArchive, onClearAll,
   currentUserId, members, onReply, canComment, onAcceptToday, onSchedule, onComplete, readOnly, archived, onUnarchive,
-  loading, loadError, onRetry, onNewCount, onOpenIntegration, approvals, onOpenDoc, onOpenUpdate, onOpenMeeting, onOpenReport,
+  loading, loadError, onRetry, onNewCount, onOpenIntegration, approvals, onOpenDoc, onOpenUpdate, onOpenMeeting, onOpenReport, onOpenBooking,
   snoozes: snoozesProp, onSnooze, onUnsnooze, notifyPrefs, onOpenNotificationSettings, onOpenEmailSettings,
 }: InboxViewProps) {
   const emailShown = emailOn(useEmailGate());
@@ -667,6 +670,12 @@ export function InboxView({
       onOpenReport(a);
       return;
     }
+    if (a.kind === "booking") {
+      if (!onOpenBooking) return;
+      forget(row.items);
+      onOpenBooking(a);
+      return;
+    }
     if (a.kind === "email_dropped" && !a.taskId) {
       if (!onOpenEmailSettings || !emailShown) return;
       forget(row.items);
@@ -950,7 +959,7 @@ export function InboxView({
     // 0060: an email to Kanbo that wasn't added has no task (it's a note, never "gone")
     const emailNote = a.kind === "email_dropped" && !a.taskId;
     const openable = !!task || (integ && !!onOpenIntegration) || (!!docRoute && !!onOpenDoc) || (isUpdate && !!onOpenUpdate && !!updateItemRoute(a))
-      || (isMeeting && !!onOpenMeeting && !!a.meta?.meetingId) || (a.kind === "report" && !!onOpenReport) || (emailNote && !!onOpenEmailSettings && emailShown);
+      || (isMeeting && !!onOpenMeeting && !!a.meta?.meetingId) || (a.kind === "report" && !!onOpenReport) || (a.kind === "booking" && !!onOpenBooking) || (emailNote && !!onOpenEmailSettings && emailShown);
     const apv = a.kind === "approval" ? approvalInboxLine(a) : null;
     const kudosNote = a.kind === "kudos" && !b ? (a.meta?.note?.trim() || null) : null;
     const excerpt = b ? null : kudosNote ? `“${kudosNote}”` : apv?.quote ? `“${apv.quote}”`
@@ -1037,6 +1046,8 @@ export function InboxView({
         ? <><strong>{actor}</strong> {ACTOR_VERB.meeting} <strong>{a.taskTitle || "a meeting"}</strong></>
         : a.kind === "report"
         ? <><strong>{a.taskTitle || "Something"}</strong> was reported</>
+        : a.kind === "booking"
+        ? <><strong>{a.detail}</strong> ({a.taskTitle})</>
         : isEmailKind(a.kind)
         ? emailSay(a)
         : a.kind === "kudos" && actor
@@ -1047,7 +1058,7 @@ export function InboxView({
     const style = { "--acts-w": `${Math.max(64, acts.length * 30)}px` } as CSSProperties;
     return (
       <RowFrame key={row.id} role={asItem ? "listitem" : undefined} className="kinbox-row" data-unread={isUnread || undefined} data-cursor={isCursor || undefined}
-        data-open={composing ? true : undefined} data-gone={task || integ || emailNote || ((isDoc || isUpdate || isMeeting) && openable) ? undefined : true}
+        data-open={composing ? true : undefined} data-gone={task || integ || emailNote || ((isDoc || isUpdate || isMeeting || a.kind === "booking") && openable) ? undefined : true}
         data-child={row.parent ? true : undefined} data-bundle={b ? true : undefined} style={style}
         rowRef={(el) => { if (el) rowEls.current.set(row.id, el); else rowEls.current.delete(row.id); }}
         dragTaskId={task && task.status !== "done" ? task.id : null} dragOrigin={a.id} dragDisabled={!!readOnly || guestRow(task)} dragLabel={title}
@@ -1138,6 +1149,7 @@ export function InboxView({
     else if (a.kind === "doc_mention" && onOpenDoc && docMentionRoute(a)) items.push({ key: "open", icon: "arrowUpRight", label: "Open doc", kbd: "↵", fn: () => openRow(row) });
     else if (a.kind === "meeting" && onOpenMeeting && a.meta?.meetingId) items.push({ key: "open", icon: "arrowUpRight", label: "Open recap", kbd: "↵", fn: () => openRow(row) });
     else if (a.kind === "report" && onOpenReport) items.push({ key: "open", icon: "arrowUpRight", label: "Open the report", kbd: "↵", fn: () => openRow(row) });
+    else if (a.kind === "booking" && onOpenBooking) items.push({ key: "open", icon: "arrowUpRight", label: "Open the calendar", kbd: "↵", fn: () => openRow(row) });
     if (row.bundle) {
       const open = expanded.has(row.id);
       items.push({ key: "expand", icon: open ? "chevronDown" : "chevronRight", label: open ? "Hide the updates" : `Show all ${row.bundle.items.length}`, kbd: open ? "←" : "→", fn: () => toggleExpand(row.id) });

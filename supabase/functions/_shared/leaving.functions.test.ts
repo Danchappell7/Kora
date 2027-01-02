@@ -34,6 +34,7 @@ const rpc = async (fn: string, a: Row = {}) => {
   if (fn === "leaving_names_next") return { data: --parts > 0, error: null };
   if (fn === "storage_cleanup_next") return { data: files.splice(0, a.p_limit), error: null };
   if (fn === "leaving_reports") { steps.push("old reports"); return { data: 0, error: null }; }
+  if (fn === "book_forget") { steps.push("old bookings"); return { data: 0, error: null }; }
   if (fn === "storage_cleanup_done") { doneWith.push(a); return { data: given, error: null }; }
   return { data: null, error: null };
 };
@@ -195,8 +196,8 @@ describe("the parts", () => {
   it("in the morning, after the reminders; without 0067 they answer as they always did", async () => {
     const morning = async () => (await handlers.daily(new Request("https://project.supabase.co/functions/v1/daily-reminders", { method: "POST", headers: { Authorization: "Bearer service" }, body: "{}" }))).json();
     files = [{ bucket: "task-files", path: "x" }]; parts = 2;
-    expect(await morning()).toEqual({ sent: 0, note: "nothing due" }); expect(removed).toEqual([["task-files", "x"]]); expect(parts).toBe(0); expect(steps).toContain("old reports");
+    expect(await morning()).toEqual({ sent: 0, note: "nothing due" }); expect(removed).toEqual([["task-files", "x"]]); expect(parts).toBe(0); expect(steps).toEqual(expect.arrayContaining(["old reports", "old bookings"]));
     storageSays = async () => { throw new Error("x"); }; files = [{ bucket: "task-files", path: "x" }]; expect(await morning()).toEqual({ sent: 0, note: "nothing due" });
-    missing = new Set(["storage_cleanup_next", "leaving_names_next", "leaving_reports"]); logs.length = 0; expect(await morning()).toEqual({ sent: 0, note: "nothing due" }); expect(logs.join()).not.toContain("leaving");
+    missing = new Set(["storage_cleanup_next", "leaving_names_next", "leaving_reports", "book_forget"]); logs.length = 0; expect(await morning()).toEqual({ sent: 0, note: "nothing due" }); expect(logs.join()).not.toMatch(/leaving|book/);
   });
 });

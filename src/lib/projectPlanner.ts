@@ -759,7 +759,11 @@ async function invokeFailure(error: unknown): Promise<PlannerError> {
   }
   if (code === "ai_consent") { aiRefused(); return new PlannerError("ai_unavailable", PLANNER_COPY.off); }
   if (code === "no_api_key" || code === "anthropic_error" || status === 404) return new PlannerError("ai_unavailable", PLANNER_COPY.unavailable);
-  if (code === "not_allowed" || code === "unauthorized" || status === 401 || status === 403) return new PlannerError("not_allowed", PLANNER_COPY.notAllowed);
+  if (code === "not_allowed" || code === "unauthorized" || status === 401 || status === 403) {
+    // (0068: the server says why, and what to do)
+    const detail = typeof body.detail === "string" && body.detail.trim() ? body.detail.trim().slice(0, 300) : undefined;
+    return new PlannerError("not_allowed", detail ?? PLANNER_COPY.notAllowed, detail);
+  }
   if (code === "bad_output") return new PlannerError("bad_output", PLANNER_COPY.badOutput);
   return new PlannerError("error", PLANNER_COPY.error);
 }

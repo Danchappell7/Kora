@@ -11,7 +11,7 @@ import type { AccessRequest } from "../../data/types";
 import { reportError } from "../../lib/monitoring";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { downloadAccountsCsv } from "../../admin/accountsCsv";
-import { AdoptionPanel, CampaignsPanel, ProvisionBusiness, ReportsPanel, SystemStatus } from "../admin";
+import { AdoptionPanel, CampaignsPanel, NewPeoplePanel, ProvisionBusiness, ReportsPanel, SystemStatus } from "../admin";
 import { MEMBERS } from "../../data/data";
 
 /* Early-access requests — review, approve (with email), decline. */
@@ -204,7 +204,7 @@ function ApprovedDomainsPanel() {
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>Auto-approved company domains</h2>
       </div>
       <p style={{ fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5, margin: "0 0 12px" }}>
-        Anyone who signs up with an email on one of these domains gets in straight away — no request to approve. Everyone else still waits for you.
+        Anyone who signs up with an email on one of these domains gets in straight away — no request to approve. Everyone else waits for you, unless new people start straight away.
       </p>
       <form onSubmit={(e) => { e.preventDefault(); add(); }} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
         <input value={draft} onChange={(e) => { setDraft(e.target.value); setNote(null); }} placeholder="yourcompany.com" aria-label="Company email domain" aria-invalid={invalid || isPublic}
@@ -217,7 +217,7 @@ function ApprovedDomainsPanel() {
         </div>
       )}
       {domains === null ? <span style={{ fontSize: 13, color: "var(--ink-4)" }}>Loading…</span> : domains.length === 0 ? (
-        <p style={{ fontSize: 13, color: "var(--ink-4)", margin: "4px 2px" }}>No domains yet — every new sign-up needs your approval.</p>
+        <p style={{ fontSize: 13, color: "var(--ink-4)", margin: "4px 2px" }}>No domains yet, so nobody is approved by their address alone.</p>
       ) : (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {domains.map((x) => (
@@ -533,6 +533,7 @@ function AccountDrawer({ account, currentEmail, onClose, onReload }: {
                 <Icon name="trash" size={15} /> {busy === "delete" ? "Deleting…" : "Delete account"}
               </button>
             )}
+            {!isSelf && <p style={{ margin: 0, fontSize: 12.5, color: "var(--ink-3)" }}>To keep somebody out, suspend them: a deleted address can sign up again.</p>}
           </div>
         </div>
       </div>
@@ -954,6 +955,9 @@ export function AdminView({ currentEmail, currentUser }: { currentEmail?: string
 
       {/* 0063: marketing email for customers who pay for it; asks for nothing until it's opened */}
       <CampaignsPanel />
+
+      {/* 0068: whether new people wait or start at once, and who came by themselves (nothing until 0068 has run) */}
+      <NewPeoplePanel onChanged={() => { void reloadAccounts(); }} />
 
       <AccessRequestsPanel />
 

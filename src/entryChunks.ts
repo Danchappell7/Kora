@@ -5,6 +5,8 @@
      /privacy, /terms,         Legal
      /support, /delete-account
      /f/<token>                the public request form
+     /book/<code>,             somebody's booking link, and one
+     /booking/<token>          booking for whoever made it
      /unsubscribe              the CRM's unsubscribe page
      everything else           Root: the session, then the sign-in
                                site (signed out), the app (signed in),
@@ -22,6 +24,7 @@ export const signInChunk = chunk(() => import("./auth/LoginScreen"));
 export const adminChunk = chunk(() => import("./admin/AdminApp"));
 export const legalChunk = chunk(() => import("./components/Legal"));
 export const publicFormChunk = chunk(() => import("./public/PublicFormPage"));
+export const bookChunk = chunk(() => import("./components/book/BookPage"));
 export const unsubscribeChunk = chunk(() => import("./public/UnsubscribePage"));
 export const oauthConsentChunk = chunk(() => import("./components/oauth/OAuthConsentPage"));
 export const safetyChunk = chunk(() => import("./components/safety/SafetyWindow"));
@@ -34,6 +37,7 @@ export const PendingApproval = lazyComponent(signInChunk, (m) => m.PendingApprov
 export const AdminApp = lazyComponent(adminChunk, (m) => m.AdminApp, "AdminApp");
 export const LegalPage = lazyComponent(legalChunk, (m) => m.LegalPage, "LegalPage");
 export const PublicFormPage = lazyComponent(publicFormChunk, (m) => m.default, "PublicFormPage");
+export const BookPage = lazyComponent(bookChunk, (m) => m.default, "BookPage");
 export const UnsubscribePage = lazyComponent(unsubscribeChunk, (m) => m.default, "UnsubscribePage");
 export const OAuthConsentPage = lazyComponent(oauthConsentChunk, (m) => m.OAuthConsentPage, "OAuthConsentPage");
 /** Report and Block: over Kanbo and over the CRM */

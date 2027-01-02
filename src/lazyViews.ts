@@ -23,7 +23,7 @@ const screen = <M>(load: () => Promise<M>): Chunk<M> => { const c = chunk(load);
 
 /* ---------- places ---------- */
 const myWeek = screen(() => import("./components/views/MyWeekView"));
-const otherViews = screen(() => import("./components/tasks/OtherViews"));      // Month (and the project views' board, timeline…)
+const calendar = screen(() => import("./components/cal/CalendarPage"));
 const home = screen(() => import("./components/views/HomeView"));
 const inbox = screen(() => import("./components/views/InboxView"));
 const mail = screen(() => import("./components/mail/MailView"));
@@ -43,7 +43,7 @@ const reports = screen(() => import("./components/views/ReportsView"));
 const docs = screen(() => import("./components/docs/DocsTab"));
 
 export const MyWeekView = lazyComponent(myWeek, (m) => m.MyWeekView, "MyWeekView");
-export const CalendarView = lazyComponent(otherViews, (m) => m.CalendarView, "CalendarView");
+export const CalendarPage = lazyComponent(calendar, (m) => m.CalendarPage, "CalendarPage");
 export const HomeView = lazyComponent(home, (m) => m.HomeView, "HomeView");
 export const InboxView = lazyComponent(inbox, (m) => m.InboxView, "InboxView");
 export const MailView = lazyComponent(mail, (m) => m.MailView, "MailView");
@@ -151,7 +151,7 @@ export function prefetchQuickAdd(): void {
 
 /* ---------- which chunks a route needs ---------- */
 const VIEW_CHUNKS: Record<ViewId, Chunk[]> = {
-  plan: [], myweek: [myWeek], calendar: [otherViews], home: [home],
+  plan: [], myweek: [myWeek], calendar: [calendar], home: [home],
   inbox: [inbox], mail: [mail],
   tasks: [tasksPage], search: [search],
   projects: [projectsView], portfolios: [goals], goals: [goals], group: [group], automations: [rules], forms: [rules],

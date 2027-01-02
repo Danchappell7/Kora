@@ -21,6 +21,7 @@
    that create / revoke work against, so Settings › Developers can be
    tried end to end. resetDemoApiKeys() puts them back (tests).
    ============================================================ */
+import { notYet } from "./newPeople";
 import type { ApiKey, ApiKeyAccess, ApiKeyFailure, ApiKeyStatus, CreatedApiKey, NewApiKeyInput } from "../data/types";
 import { API_KEY_RE, API_RATE } from "../../supabase/functions/_shared/api/auth.ts";
 import { supabase } from "./supabase";
@@ -144,6 +145,8 @@ export async function revokeApiKey(id: string): Promise<ApiKey> {
 
 /** The sentence to show for a failure. */
 export function apiKeyMessage(e: unknown): string {
+  const closed = notYet(e);
+  if (closed) return closed;
   switch (apiKeyFailure(e)) {
     case "not_allowed": return API_KEY_COPY.notAllowed;
     case "too_many": return API_KEY_COPY.tooMany;

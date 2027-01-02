@@ -91,6 +91,7 @@ export function routeName(pathOrUrl: string): string {
   const seg = path.split("/").filter(Boolean);
   if (!seg.length) return "/";
   if (seg[0] === "f") return "/f/:token";
+  if (seg[0] === "book" || seg[0] === "booking") return `/${seg[0]}/:token`;
   const out = seg.map((s, i) => {
     if (seg[0] === "p" && i === 1) return ":id";
     if (seg[0] === "p" && seg[2] === "docs" && i === 3) return ":docId";
@@ -104,13 +105,14 @@ export function routeName(pathOrUrl: string): string {
 
 /**
  * Capability links never reach Sentry: a public request form's address
- * (/f/<token>), the token on a form or calendar-feed request (?t=<token>) and
+ * (/f/<token>), a booking link (/book/<code>, /booking/<token>), the token on a form or calendar-feed request (?t=<token>) and
  * the one in an email's unsubscribe link (?t= and ?m=) work for anyone who has
  * them, so page URLs, breadcrumbs and spans carry placeholders instead.
  */
 export function scrubCapabilityUrls(text: string): string {
   return text
     .replace(/\/f\/[A-Za-z0-9_-]+/g, "/f/:token")
+    .replace(/\/(book|booking)\/[A-Za-z0-9-]+/g, "/$1/:token")
     .replace(/([?&][tm]=)[^&#\s"'\\]+/g, "$1:token")
     // what Apple sent back (auth/apple.ts), with the person's name
     .replace(/#apple=1&[^\s"'\\]*/g, "#apple=1&:redacted");

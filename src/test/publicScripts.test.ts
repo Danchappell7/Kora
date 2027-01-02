@@ -72,7 +72,7 @@ describe("public/theme-init.js", () => {
   it("has a new number in index.html whenever it changes: sw.js answers once more with its old copy, which would paint the old look first", () => {
     const code = src.slice(src.indexOf("(function")), sum = [...code].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 7);
     // changed the file? Raise the number in index.html, and put both here
-    expect([/theme-init\.js\?(\d+)"/.exec(indexHtml)?.[1], sum]).toEqual(["2", 3573818298]);
+    expect([/theme-init\.js\?(\d+)"/.exec(indexHtml)?.[1], sum]).toEqual(["3", 3679958288]);
   });
 });
 

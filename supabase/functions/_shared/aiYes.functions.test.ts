@@ -10,7 +10,7 @@ const ENV: Record<string, string> = { SUPABASE_URL: "https://project.supabase.co
 let rows: { user_id: string; what: string; version: string }[], there: boolean, read: string[], asked: Any[], counted: number;
 const database = (key: string) => ({
   auth: { getUser: async () => ({ data: { user: { id: "ada" } } }) },
-  rpc: async () => { counted++; return { data: null, error: { code: "PGRST202", message: "x" } }; },
+  rpc: async (what: string) => { if (what !== "door_stop") counted++; return { data: null, error: { code: "PGRST202", message: "x" } }; },
   from: (table: string) => {
     const is: [string, unknown][] = [], q: Any = { select: () => q, eq: (c: string, v: unknown) => { is.push([c, v]); return q; }, maybeSingle: async () => ({ data: table === "profiles" ? { approved: true, suspended: false } : null, error: null }),
       limit: async () => { read.push(`${table} as ${key}`); return there ? { data: rows.filter((r: Any) => is.every(([c, v]) => r[c] === v)), error: null } : { data: null, error: { code: "PGRST205" } }; } };

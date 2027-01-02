@@ -14,7 +14,7 @@ import { dataJson, firstJsonObject } from "../../ai-assist/prompts.ts";
 import type { Attribute, Value } from "./types.ts";
 import { normalizeValue, type NormalizeCtx } from "./values.ts";
 
-export type AiFailure = "no_key" | "daily_limit" | "refused" | "too_long" | "bad_output" | "unavailable";
+export type AiFailure = "no_key" | "daily_limit" | "refused" | "too_long" | "bad_output" | "unavailable" | "closed";
 const SAID: Record<AiFailure, string> = {
   no_key: "AI isn't set up for this workspace yet. Kanbo needs an Anthropic key first.",
   daily_limit: "You've used today's AI allowance. It starts again at midnight.",
@@ -22,9 +22,10 @@ const SAID: Record<AiFailure, string> = {
   too_long: "That was too much for one answer. Try asking for less.",
   bad_output: "The AI's answer couldn't be used. Try again.",
   unavailable: "The AI isn't answering right now. Try again in a minute.",
+  closed: "The AI isn't open to your account yet.",
 };
 export class AiError extends Error {
-  constructor(readonly reason: AiFailure, detail = "") { super(SAID[reason]); this.name = "AiError"; this.detail = detail; }
+  constructor(readonly reason: AiFailure, detail = "", said = SAID[reason]) { super(said); this.name = "AiError"; this.detail = detail; }
   readonly detail: string;
 }
 

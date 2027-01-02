@@ -13,18 +13,18 @@ const EMAIL = /^[^\s@<>()",;:\\[\]]+@[^\s@<>()",;:\\[\]]+\.[^\s@<>()",;:\\[\]]+$
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max) : "");
 const addr = (v: unknown) => { const e = clean(v, 254).toLowerCase(); return EMAIL.test(e) ? e : ""; };
 
-function finish(list: Attendee[]): Attendee[] {
+function finish(list: Attendee[], max: number): Attendee[] {
   const seen = new Map<string, Attendee>();
   for (const a of list) {
     const had = seen.get(a.email);
     if (!had) seen.set(a.email, a);
     else seen.set(a.email, { ...had, ...(a.name && !had.name ? { name: a.name } : {}), ...(a.organizer ? { organizer: true } : {}) });
   }
-  return [...seen.values()].sort((x, y) => Number(!!y.organizer) - Number(!!x.organizer)).slice(0, MAX);
+  return [...seen.values()].sort((x, y) => Number(!!y.organizer) - Number(!!x.organizer)).slice(0, max);
 }
 
-/** Google Calendar event → attendees (organiser added when the list leaves them out). */
-export function googleAttendees(e: Record<string, unknown>): Attendee[] {
+/** Google Calendar event → attendees (organiser added when the list leaves them out). `max`: how many at most. */
+export function googleAttendees(e: Record<string, unknown>, max = MAX): Attendee[] {
   const out: Attendee[] = [];
   for (const raw of Array.isArray(e.attendees) ? e.attendees as Record<string, unknown>[] : []) {
     if (!raw || raw.resource === true) continue;
@@ -40,11 +40,11 @@ export function googleAttendees(e: Record<string, unknown>): Attendee[] {
   const orgEmail = addr(org?.email);
   // (a calendar's own address, e.g. a group calendar, isn't a person)
   if (orgEmail && !/@group\.calendar\.google\.com$/.test(orgEmail)) out.push({ email: orgEmail, name: clean(org?.displayName, 120), organizer: true });
-  return finish(out);
+  return finish(out, max);
 }
 
 /** Outlook (Microsoft Graph) event → attendees. */
-export function microsoftAttendees(e: Record<string, unknown>): Attendee[] {
+export function microsoftAttendees(e: Record<string, unknown>, max = MAX): Attendee[] {
   const out: Attendee[] = [];
   for (const raw of Array.isArray(e.attendees) ? e.attendees as Record<string, unknown>[] : []) {
     if (!raw || raw.type === "resource") continue;
@@ -57,5 +57,5 @@ export function microsoftAttendees(e: Record<string, unknown>): Attendee[] {
   const org = (e.organizer as Record<string, unknown> | undefined)?.emailAddress as Record<string, unknown> | undefined;
   const orgEmail = addr(org?.address);
   if (orgEmail) out.push({ email: orgEmail, name: clean(org?.name, 120), organizer: true });
-  return finish(out);
+  return finish(out, max);
 }

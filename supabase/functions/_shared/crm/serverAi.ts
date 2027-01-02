@@ -220,7 +220,7 @@ export async function fillAttribute(d: Deps, c: Caller, attributeId: unknown, ta
         done += full.length;
       }
     } catch (e) {
-      if (e instanceof AiError && (e.reason === "no_key" || e.reason === "daily_limit" || e.reason === "unavailable")) {
+      if (e instanceof AiError && (e.reason === "no_key" || e.reason === "daily_limit" || e.reason === "closed" || e.reason === "unavailable")) {
         left += batch.length;
         if (e.reason === "unavailable") why ??= d.now() >= deadline ? "time" : "busy"; else { stop = e; why = "allowance"; }
         return;

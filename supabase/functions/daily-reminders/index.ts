@@ -133,6 +133,7 @@ Deno.serve(async (req) => {
     await retryAppleOrphans(supa, appleKeysFromEnv((k) => Deno.env.get(k)));   // 0066: sign-ins with Apple whose account is gone; nothing without it
     await tidyAfterLeaving(supa);   // 0067: stored files nobody can reach any more, 500 a day; nothing without it
     await oldReports(supa);         // …and reports that were dealt with a year ago
+    await forgetBookings(supa);     // 0070: who booked a meeting that was half a year ago; nothing without it
     return done;
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500);
@@ -141,6 +142,14 @@ Deno.serve(async (req) => {
 
 // deno-lint-ignore no-explicit-any
 type Supa = any;
+
+/** Never stops the rest. */
+async function forgetBookings(supa: Supa): Promise<void> {
+  try {
+    const { error } = await supa.rpc("book_forget", {});
+    if (error && !/^(42883|PGRST202)$/.test(error.code ?? "")) console.warn("[due] old bookings:", error.code ?? "error");
+  } catch { console.warn("[due] old bookings: no answer"); }
+}
 
 /* ---------------------------- due (daily) ---------------------------- */
 

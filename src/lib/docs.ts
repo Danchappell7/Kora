@@ -40,6 +40,7 @@
 import type {
   Activity, DocBlock, DocBlockType, DocFailure, DocSaveInput, DocSaveResult, DocSpan, DocTemplateId, ProjectDoc, ProjectDocListItem, ProjectDocVersion,
 } from "../data/types";
+import { notYet } from "./newPeople";
 import { supabase } from "./supabase";
 import { getMember, MEMBERS } from "../data/data";
 import { bodyBytes, longDate, newBlockId } from "./docBlocks";
@@ -190,7 +191,7 @@ export const DOC_COPY: Readonly<Record<DocFailure, string>> = {
 
 /** The sentence for any error the calls below throw. */
 export function docErrorText(e: unknown): string {
-  return DOC_COPY[docFailure(e)];
+  return notYet(e) ?? DOC_COPY[docFailure(e)];
 }
 
 /** "just now" · "5 minutes ago" · "3 hours ago" · "yesterday" · "4 days ago" · "6 Oct" · "6 Oct 2025". */

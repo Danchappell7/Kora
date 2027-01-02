@@ -29,6 +29,7 @@
    (or, in demo mode, an in-memory fake with realistic endpoints and
    deliveries); parsers and constants are the architect's, final.
    ============================================================ */
+import { notYet } from "./newPeople";
 import type { CreatedWebhook, NewWebhookInput, Webhook, WebhookDelivery, WebhookDeliveryEvent, WebhookDeliveryState, WebhookEvent, WebhookFailure, WebhookPatch } from "../data/types";
 import {
   isWebhookUrlShapeOk, maskWebhookUrl, MAX_CONSECUTIVE_FAILURES, REDELIVERIES_PER_MINUTE, RETRY_SCHEDULE_MIN, TESTS_PER_MINUTE, WEBHOOK_EVENT_INFO, WEBHOOK_EVENTS,
@@ -141,6 +142,8 @@ export const WEBHOOK_COPY: Readonly<Record<WebhookFailure, string>> = {
 
 /** The sentence for any error the calls below throw. */
 export function webhookErrorText(e: unknown): string {
+  const closed = notYet(e);
+  if (closed) return closed;
   const msg = String((e as { message?: unknown })?.message ?? "");
   if (/invalid description/i.test(msg)) return `Keep the description to ${WEBHOOK_LIMITS.description} characters.`;
   if (/already delivered/i.test(msg)) return "That delivery already arrived.";

@@ -14,6 +14,9 @@ import reports from "../../supabase/deploy/0064-0064_one_paste.sql?raw";
 import phones from "../../supabase/deploy/0065-0065_one_paste.sql?raw";
 import gettingIn from "../../supabase/deploy/0066-0066_one_paste.sql?raw";
 import leaving from "../../supabase/deploy/0067-0067_one_paste.sql?raw";
+import booking from "../../supabase/deploy/0070-0070_one_paste.sql?raw";
+import newPeople from "../../supabase/deploy/0068-0068_one_paste.sql?raw";
+import adminView from "../components/views/AdminView.tsx?raw";
 import allFour from "../../supabase/deploy/0064-0067_one_paste.sql?raw";
 import renew from "../../scripts/renew-functions.sh?raw";
 import clock from "../../supabase/schedules/campaigns.sql?raw";
@@ -183,6 +186,42 @@ describe("supabase/deploy one-paste bundles", () => {
     expect(step).toContain('echo "Both are in"; unset SUPABASE_ACCESS_TOKEN');
     // wherever else it's deployed, it's deployed the same way: with the check on, nobody could ask it anything before signing in
     for (const m of doc.matchAll(/supabase functions deploy delete-account( --no-verify-jwt)?/g)) expect(m[1]).toBe(" --no-verify-jwt");
+  });
+
+  it("new people: the paste is 0068 alone, made from today's file; the functions come after it, and the switch after them", () => {
+    expect(newPeople === bundle("0068", "0068"), "run: node scripts/bundle-migrations.mjs 0068 0068").toBe(true);
+    expect(newPeople).toContain("-- >>>>>>>>>> 0068_new_people.sql");
+    expect(newPeople.trimEnd().endsWith(`) m) as "not true";`)).toBe(true);
+    expect(/^\s*(begin|commit|rollback)\s*;/im.test(newPeople)).toBe(false);
+    const step = /\n### Step 31: New people can start straight away[\s\S]*?(?=\n### Step |\n## )/.exec(doc)?.[0] ?? "";
+    const paste = "cd ~/Downloads/kora-app && git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0068-0068_one_paste.sql";
+    expect(step).toContain(paste);
+    // (the first thing it says is what the paste itself says where Step 30 isn't done; and what the brake doesn't do)
+    expect(step.split("\n").filter(Boolean)[1]).toBe('**Do Step 30 first:** without it this update stops with "Do Step 30 first. Nothing has changed."'); expect(newPeople).toContain("raise exception 'Do Step 30 first. Nothing has changed.'");
+    expect(step.replace(/\s+/g, " ")).toContain("Somebody with four domains of their own can still use up a day");
+    // (who is asked first: what door_before_joined does, newPeople.db.test.ts)
+    expect(step.replace(/\s+/g, " ")).toContain("Nobody who had an account before a new person invited them is put in that person's team, whether you've approved them or they're still waiting");
+    expect(step).toContain("pbcopy < ~/Downloads/kora-app/supabase/rollback/0068_new_people_undo.sql");
+    // what the guide names if the files' table ever takes no trigger is what the paste would answer; and both places where
+    // somebody would think of deleting a person say that it keeps nobody out
+    expect(step).toContain("**0068 every_upload**"); expect(newPeople).toContain("as every_upload,"); expect(newPeople).toContain("select '0068 ' || e.key as k");
+    expect(step).toContain("To keep somebody out, suspend them: a deleted address can sign up again.");
+    expect(adminView).toContain("To keep somebody out, suspend them: a deleted address can sign up again.");
+    const names = /bash scripts\/renew-functions\.sh ([a-z -]+)\n/.exec(step)?.[1]?.split(" ") ?? [];
+    // (/admin asks invite-member whether the new code is in, so it goes last: once it's there, so are the others)
+    expect(names).toEqual(["ai-assist", "calendar", "mail", "crm", "invite-member"]);
+    expect(step).toContain(`**All ${names.length} are in.**`);
+    const order = [paste, "renew-functions.sh", "auth/rate-limits", "press **Start straight away**"].map((x) => step.indexOf(x));
+    expect(order).toEqual([...order].sort((x, y) => x - y)); expect(order[0]).toBeGreaterThan(0);
+  });
+
+  it("booking links: the paste is 0070 alone, made from today's file, and the functions come after it", () => {
+    expect(booking === bundle("0070", "0070"), "run: node scripts/bundle-migrations.mjs 0070 0070").toBe(true);
+    expect(booking.trimEnd().endsWith(`) m) as "not true";`)).toBe(true); expect(/^\s*(begin|commit|rollback)\s*;/im.test(booking)).toBe(false);
+    const step = /\n### Step 32: Booking links[\s\S]*?(?=\n### Step |\n---|\n## )/.exec(doc)?.[0] ?? "";
+    const paste = "git pull -q && pbcopy < ~/Downloads/kora-app/supabase/deploy/0070-0070_one_paste.sql", names = "renew-functions.sh calendar book daily-reminders\n";
+    expect(step.indexOf(paste)).toBeGreaterThan(0); expect(step.indexOf(names)).toBeGreaterThan(step.indexOf(paste)); expect(step).toContain("**All 3 are in.**");
+    expect(step).toContain("supabase/rollback/0070_booking_undo.sql");
   });
 
   it("a VERIFY select ends at its semicolon, so notes written after it (as in 0058) don't break the final check", () => {

@@ -5,7 +5,7 @@
    including on /privacy and /terms, which never mount the app.
    It also keeps <meta name="theme-color"> (the mobile status bar and
    browser chrome) in step with the theme, including later in-app toggles.
-   A public request form (/f/<token>) and the CRM's /unsubscribe page are
+   A public request form (/f/<token>), a booking link (/book/, /booking/) and the CRM's /unsubscribe page are
    for people outside Kanbo: they follow their system (Paper unless it's dark), never a saved app theme.
    Kanbo and its CRM (/crm) each have a choice of their own (light, dark or this device's), and open
    light until somebody picks: the same two rules as src/lib/crmTheme.ts, which says why "kanbo-theme" hardly counts.
@@ -18,7 +18,7 @@
   var mq = null;
   try { mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null; } catch (e) { /* ignore */ }
   var publicForm = false;
-  try { publicForm = /^\/(f\/|unsubscribe\/?$)/.test(window.location.pathname); } catch (e) { /* ignore */ }
+  try { publicForm = /^\/(f\/|book(ing)?\/|unsubscribe\/?$)/.test(window.location.pathname); } catch (e) { /* ignore */ }
 
   function read(key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }

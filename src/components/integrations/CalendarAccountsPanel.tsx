@@ -9,7 +9,8 @@
    off the box just pressed): a tick made meanwhile is kept and saved
    straight after, the latest choice winning. Only the cap disables
    (unticked boxes once 25 are shown). "Disconnect" removes that account
-   only. "Add Google account" / "Add Outlook account" are always there:
+   only. An account Kanbo may only read says so, with the way to let it
+   change events. "Add Google account" / "Add Outlook account" are always there:
    the provider asks which account, so a second one of a kind is easy.
    Older server (before 0045 / the updated function): each account's
    main calendar, and a note that adding another of the same kind
@@ -32,6 +33,8 @@ export interface CalendarAccountsPanelProps {
   onConnect: (provider: CalProvider) => void;
   /** sign in to an account again when its sign-in has run out (it keeps its place and its chosen calendars) */
   onSignInAgain?: (account: CalendarConnection) => void;
+  /** let Kanbo change the events of an account it may only read so far */
+  onAllow?: (account: CalendarConnection) => void;
   /** disconnect one account, by its id */
   onDisconnect: (connectionId: string) => void;
   /** an account's calendars (from the provider); throws with a message to show */
@@ -46,8 +49,8 @@ const SAVED_MS = 2000;
 
 const swatch = (color: string) => ({ background: projectPaint(color || "#6b7a90").solid });
 
-export function CalendarAccountsPanel({ connections, syncing, warnings = [], onConnect, onSignInAgain, onDisconnect, loadCalendars, onSelect }: CalendarAccountsPanelProps) {
-  const legacy = connections.some((c) => !c.canChoose);
+export function CalendarAccountsPanel({ connections, syncing, warnings = [], onConnect, onSignInAgain, onAllow, onDisconnect, loadCalendars, onSelect }: CalendarAccountsPanelProps) {
+  const legacy = connections.some((c) => !c.canChoose), writes = connections.some((c) => c.canWrite !== undefined);
   return (
     <>
       <SetGroup title="Connected calendars"
@@ -57,13 +60,13 @@ export function CalendarAccountsPanel({ connections, syncing, warnings = [], onC
             <span className="kset-row-icon"><Icon name="calendar" size={16} sw={1.75} /></span>
             <div className="kset-row-text">
               <span className="kset-row-label">No calendars connected yet</span>
-              <span className="kset-row-desc">Add a Google or Outlook account to see your meetings on Today and Month. You can add several.</span>
+              <span className="kset-row-desc">Add a Google or Outlook account to see your meetings on Today and Calendar. You can add several.</span>
             </div>
           </div>
         )}
         {connections.map((c) => (
           <AccountRow key={c.id} conn={c} warnings={warnings.filter((w) => w.connectionId === c.id)}
-            onSignInAgain={onSignInAgain} onDisconnect={onDisconnect} loadCalendars={c.canChoose ? loadCalendars : undefined} onSelect={c.canChoose ? onSelect : undefined} />
+            onSignInAgain={onSignInAgain} onAllow={onAllow} onDisconnect={onDisconnect} loadCalendars={c.canChoose ? loadCalendars : undefined} onSelect={c.canChoose ? onSelect : undefined} />
         ))}
         <div className="kset-row kacct-add">
           <Button size="sm" variant={connections.length ? "secondary" : "primary"} icon="plus" onClick={() => onConnect("google")}>Add Google account</Button>
@@ -71,7 +74,8 @@ export function CalendarAccountsPanel({ connections, syncing, warnings = [], onC
         </div>
       </SetGroup>
       <SetNote>
-        Kanbo only reads your events, to show your meetings on Today and Month and to plan around them. Nothing is written back to your calendars.
+        {writes ? "Kanbo shows your meetings on Today and Calendar. In an account that allows it, Kanbo adds, changes and deletes events when you ask it to."
+          : "Kanbo only reads your events, to show your meetings on Today and Calendar and to plan around them. Nothing is written back to your calendars."}
         {legacy && connections.length > 0 && " For now Kanbo shows each account's main calendar, and adding a second account of the same kind replaces the first."}
       </SetNote>
     </>
@@ -80,10 +84,11 @@ export function CalendarAccountsPanel({ connections, syncing, warnings = [], onC
 
 type Load = { state: "idle" } | { state: "loading" } | { state: "ready"; calendars: ExtCalendar[] } | { state: "error"; message: string };
 
-function AccountRow({ conn, warnings, onSignInAgain, onDisconnect, loadCalendars, onSelect }: {
+function AccountRow({ conn, warnings, onSignInAgain, onAllow, onDisconnect, loadCalendars, onSelect }: {
   conn: CalendarConnection;
   warnings: CalendarWarning[];
   onSignInAgain?: (account: CalendarConnection) => void;
+  onAllow?: (account: CalendarConnection) => void;
   onDisconnect: (id: string) => void;
   loadCalendars?: (id: string) => Promise<ExtCalendar[]>;
   onSelect?: (id: string, ids: string[]) => Promise<void>;
@@ -206,6 +211,8 @@ function AccountRow({ conn, warnings, onSignInAgain, onDisconnect, loadCalendars
             )}
             <span>{PROVIDER_LABEL[conn.provider]} · {shownSummary(conn)}</span>
           </span>
+          {conn.canWrite !== undefined && !reconnect && <span className="kset-row-desc">{conn.canWrite ? "Kanbo can add and change events here." : "Kanbo can only read this account."}</span>}
+          {conn.canWrite === false && !reconnect && onAllow && <Button size="sm" className="kacct-allow" onClick={() => onAllow(conn)} aria-label={`Let Kanbo change this calendar: ${who}`}>Let Kanbo change this calendar</Button>}
           {reconnect && <span className="kacct-warn" role="note"><Icon name="alert" size={12} sw={2} />{warningText(reconnect)}</span>}
           {!reconnect && warnings.map((w) => (
             <span key={`${w.calendarId ?? "all"}-${w.reason}`} className="kacct-warn" role="note"><Icon name="alert" size={12} sw={2} />{warningText(w)}</span>
@@ -262,7 +269,7 @@ function AccountRow({ conn, warnings, onSignInAgain, onDisconnect, loadCalendars
               <p id={`${panelId}-foot`} className="kacct-foot" aria-live="polite">
                 {problem ? <span className="kacct-problem">{problem}</span>
                   : saving ? "Saving…"
-                  : saved ? "Saved. Today and Month now show these calendars."
+                  : saved ? "Saved. Today and Calendar now show these calendars."
                   : atCap ? `Up to ${MAX_CALENDARS} calendars per account.`
                   : `${chosen.size} of ${count} shown. Changes save straight away.`}
               </p>

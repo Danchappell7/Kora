@@ -22,8 +22,8 @@ Editor (same paste-and-Run as before). Creates the `calendar_connections` and
 1. <https://console.cloud.google.com> → create a project (e.g. "Kanbo").
 2. **APIs & Services → Library** → enable **Google Calendar API**.
 3. **APIs & Services → OAuth consent screen**: User type **External**, fill app
-   name/support email. Add scopes: `.../auth/calendar.readonly`, `openid`,
-   `email`. Add yourself + testers under **Test users** (testing mode allows up
+   name/support email. Add scopes: `.../auth/calendar.readonly`,
+   `.../auth/calendar.events`, `openid`, `email`. Add yourself + testers under **Test users** (testing mode allows up
    to 100 users; they'll see an "unverified app" notice they can click past —
    removing it needs Google's verification review later).
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
@@ -37,7 +37,7 @@ Editor (same paste-and-Run as before). Creates the `calendar_connections` and
 2. Supported account types: "Accounts in any org directory and personal Microsoft accounts".
 3. **Redirect URI**: platform **Web**, value = the callback URL above.
 4. **API permissions → Add → Microsoft Graph → Delegated**: add
-   `Calendars.Read`, `offline_access`, `openid`, `email`, `User.Read`.
+   `Calendars.ReadWrite`, `offline_access`, `openid`, `email`, `User.Read`.
 5. **Certificates & secrets → New client secret** → copy the **Value** (not the ID).
 6. From **Overview** copy the **Application (client) ID**.
 
@@ -74,3 +74,29 @@ the function first). The client ids and redirect URL above don't change. The
 function now also asks Microsoft for `User.Read`, which step 3.4 already adds,
 and `profile` (a standard sign-in scope, nothing to add), so it can tell
 Outlook accounts apart. See `docs/integrations/calendar-accounts.md`.
+
+## Changing events from Kanbo
+
+The Calendar page can add, move, change, answer and delete events. For that Kanbo asks for
+one more permission than it did at first:
+
+| | To see your calendars | To change what's in them |
+|---|---|---|
+| Google | `calendar.readonly` | `calendar.events` |
+| Microsoft | `Calendars.ReadWrite` covers both | |
+
+There's no database update. To switch it on where calendars were set up before this:
+
+1. **Google:** open <https://console.cloud.google.com/auth/scopes>, press **Add or remove
+   scopes**, tick `.../auth/calendar.events`, press **Update**, then **Save**. Until Google has
+   looked at the new permission it may show people its "Google hasn't verified this app"
+   screen again.
+2. **Microsoft:** open the app in <https://portal.azure.com> under **App registrations**, then
+   **API permissions → Add a permission → Microsoft Graph → Delegated permissions**, tick
+   `Calendars.ReadWrite` and press **Add permissions**. `Calendars.Read` can go.
+3. Deploy the function (step 4's `supabase functions deploy calendar --no-verify-jwt`).
+4. In Kanbo, open **Settings › Calendar & integrations** and press **Let Kanbo change this
+   calendar** once for each account. On Google's screen, tick every box.
+
+Accounts connected before this go on being read, and say "Kanbo can only read this account."
+until step 4. Somebody who leaves Google's box for changing events unticked gets the same.

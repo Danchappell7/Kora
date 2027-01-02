@@ -45,6 +45,8 @@ class Query implements PromiseLike<{ data: Any; error: Any }> {
   neq(c: string, v: unknown) { return this.cond(c, "neq", v); }
   lt(c: string, v: unknown) { return this.cond(c, "lt", v); }
   lte(c: string, v: unknown) { return this.cond(c, "lte", v); }
+  like(c: string, v: string) { this.wheres.push(`${column(c)} like ${lit(v)}`); return this; }
+  ilike(c: string, v: string) { this.wheres.push(`${column(c)} ilike ${lit(v)}`); return this; }
   gt(c: string, v: unknown) { return this.cond(c, "gt", v); }
   gte(c: string, v: unknown) { return this.cond(c, "gte", v); }
   in(c: string, vs: unknown[]) { this.address.append(c, `in.(${vs.map((v) => (/[,()]/.test(String(v)) ? `"${v}"` : v)).join(",")})`); this.wheres.push(vs.length ? `${column(c)} in (${vs.map(lit).join(",")})` : "false"); return this; }

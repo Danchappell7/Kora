@@ -247,3 +247,13 @@ export function clientIp(headers: Headers): string {
   const ip = headers.get("cf-connecting-ip")?.trim() || headers.get("x-real-ip")?.trim() || hops[hops.length - 1] || "";
   return /^[0-9a-f:.]{3,45}$/i.test(ip) ? ip : "";
 }
+
+/** The network an address is in. With IPv6 a line has the first half of it, so the other half, which its owner sets as they like, says
+ *  nothing; and a company or a server often has 65,536 such lines (`block`). Null where there's nothing wider to count. */
+export function network(ip: string): { line: string; block: string | null } {
+  const four = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip)?.[1];
+  if (four || !ip.includes(":")) return { line: four ?? ip, block: null };
+  const [a, b] = ip.toLowerCase().split("::"), left = a ? a.split(":") : [], right = b ? b.split(":") : [];
+  const all = b === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right], h = all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, ""));
+  return { line: `${h.join(":")}::/64`, block: `${h.slice(0, 3).join(":")}::/48` };
+}

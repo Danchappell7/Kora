@@ -25,6 +25,7 @@ import { useKnown } from "./hooks/useKnown";
 import { sinceLine, useSnoozed } from "./lib/sinceAway";
 import { backDown, useLastHere } from "./lib/whileAway";
 import { onIcon } from "./lib/phoneNotices";
+import { offerScan } from "./lib/scanOffer";
 import { tellPlaces } from "./lib/places";
 import type { ImportRow } from "./components/ImportTasksModal";
 import { TAG_COLORS, resolveTagId } from "./lib/tags";
@@ -36,7 +37,7 @@ import { PublicSite, UpdatePasswordScreen, PendingApproval, isCrmPath, switchAre
 // chunk: fetched on first use (behind a skeleton), on hover/focus of a link to
 // it, or while the browser is idle (lazyViews.ts)
 import {
-  MyWeekView, CalendarView, HomeView, InboxView, MailView, TasksPage, ProjectTitleAddon, ProjectActions, ProjectPanels, ProjectNotice,
+  MyWeekView, CalendarPage, HomeView, InboxView, MailView, TasksPage, ProjectTitleAddon, ProjectActions, ProjectPanels, ProjectNotice,
   SearchView, ProjectsView, GoalsView, PortfoliosView, PortfolioPage, AutomationsView, FormsView, RecycleBin, TeamPulse, TeamView,
   WorkspaceSettingsPanel, WorkloadView, AnalyticsView, ReportsView, DocsTab,
   TaskDetail, CommandPalette, SettingsModal, NewTaskModal, NewProjectModal, NewWorkspaceModal, DeleteProjectModal,
@@ -65,11 +66,13 @@ import {
   useEmailGate, withoutEmailConfirm,
 } from "./lib/emailInKanbo";
 import { crmHeard } from "./lib/crmLocal";
+import { CALENDAR_CHANGED } from "./lib/calendars";
 import type { CrmsHere } from "./lib/crmInKanbo";
 import { canPrefetchAhead, prefetchWhenIdle, whenIdle } from "./lib/lazyLoad";
 import { useAuth } from "./auth/AuthProvider";
 import { useToast } from "./components/Toast";
 import { reportError } from "./lib/monitoring";
+import { notYet } from "./lib/newPeople";
 import { useFocusRing } from "./hooks/useFocusRing";
 import { meetingsRead } from "./lib/beforeMeeting";
 import { useFocusTimer } from "./hooks/useFocusTimer";
@@ -279,6 +282,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const dayMeta = (d: Date) => `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 
 /** 16:00 until the working day ends (18:00): when Today's header offers Shut down. */
+/** this month and the next: what Today looks at */
+const calendarWindow = (): [string, string] => { const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0); const end = new Date(start); end.setMonth(end.getMonth() + 2); return [start.toISOString(), end.toISOString()]; };
 const isLateDay = () => { const h = new Date().getHours(); return h >= 16 && h < 18; };
 
 export default function App() {
@@ -598,7 +603,7 @@ export default function App() {
   const saveFailed = useCallback((op: string, msg = "Couldn't save that change — please try again.") => (e: unknown) => {
     reportError(e, { op });
     const now = Date.now();
-    if (now - lastErrToastRef.current > 2500) { lastErrToastRef.current = now; toastError(msg); }
+    if (now - lastErrToastRef.current > 2500) { lastErrToastRef.current = now; toastError(notYet(e) ?? msg); }
   }, [toastError]);
 
   // single source of truth for projects/tags: React state (drives re-renders) +
@@ -1606,9 +1611,7 @@ export default function App() {
       const conns = await store.listCalendarConnections(missed);
       setCalConnections(conns);
       if (conns.length) {
-        const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
-        const end = new Date(start); end.setMonth(end.getMonth() + 2);
-        const { events, warnings } = await store.loadExternalEvents(start.toISOString(), end.toISOString(), missed);
+        const { events, warnings } = await store.loadExternalEvents(...calendarWindow(), missed);
         setCalEvents(events);
         setCalWarnings(warnings);
         if (read) meetingsRead(authUserId, { events, warnings });
@@ -1622,6 +1625,14 @@ export default function App() {
   }, [authUserId]);
   // the demo's example accounts (a signed-in account loads its own below, on sign-in)
   useEffect(() => { if (!store.configured) void refreshCalendar(); }, [refreshCalendar]);
+  // Calendar has changed an event: Today reads its own again (several changes in a row are one reading, and what can't be read stays as it is)
+  useEffect(() => {
+    let t = 0;
+    const read = async () => { const [from, to] = calendarWindow(); try { setCalEvents((await store.calendarEvents(from, to)).events); } catch { /* the next refresh has it */ } };
+    const changed = () => { window.clearTimeout(t); t = window.setTimeout(() => void (store.configured ? read() : refreshCalendar()), 800); };
+    window.addEventListener(CALENDAR_CHANGED, changed);
+    return () => { window.clearTimeout(t); window.removeEventListener(CALENDAR_CHANGED, changed); };
+  }, [refreshCalendar]);
 
   const connectCalendar = useCallback(async (provider: CalProvider) => {
     takeConnectFrom(undefined, "calendar"); // this trip starts here, not in the CRM
@@ -1663,6 +1674,13 @@ export default function App() {
     try { await leaveFor(await store.getCalendarAuthUrl("google", { finishInApp: true, hint: email })); }
     catch (e) { reportError(e); toastError(e instanceof Error ? e.message : "Couldn't start the connection."); }
   }, [toastError]);
+  /** Let Kanbo change this account's calendars (or sign in to it again): the same account, in the same place. */
+  const allowCalendar = useCallback(async (c: CalendarConnection) => {
+    if (store.allowDemoCalendar(c.id)) { void refreshCalendar(); return; }
+    takeConnectFrom(undefined, "calendar");
+    try { await leaveFor(await store.getCalendarAuthUrl(c.provider, { finishInApp: true, upgrade: c.id, hint: c.accountEmail.includes("@") ? c.accountEmail : undefined })); }
+    catch (e) { reportError(e); toastError(e instanceof Error ? e.message : "Couldn't start the connection."); }
+  }, [refreshCalendar, toastError]);
   const sameAddress = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase() && a.trim() !== "";
 
   /** Disconnect one account (by its id); its calendars leave Today and Month. */
@@ -1789,10 +1807,12 @@ export default function App() {
     const from = cal ? takeConnectFrom(undefined, "calendar") : null; // set off from the CRM? that's where they go back to
     if (cal === "finish") {
       if (!state || !code) { if (!backToCrm(from, "calendar", notConnected("calendar"))) toastError("Couldn't connect that calendar. Please try again."); }
-      else store.finishCalendarConnect(state, code).then(({ provider, accountEmail, replaced }) => {
+      else store.finishCalendarConnect(state, code).then(({ provider, accountEmail, replaced, canWrite }) => {
         if (backToCrm(from, "calendar")) return;
         const kind = provider === "microsoft" ? "Outlook" : "Google";
         toastSuccess(`${kind} calendar connected${accountEmail ? ` (${accountEmail})` : ""}`);
+        // (Google lets people leave a box unticked: it's connected all the same, and only reads)
+        if (canWrite === false) toastInfoRef.current(`Kanbo can only read this account, because the box for changing events was left unticked. You can allow it in Settings, under Calendar.`);
         // (a server before Kanbo's calendar update keeps one account of each kind)
         if (replaced) toastInfoRef.current(`It replaced your other ${kind} account. Several accounts of one kind arrive with Kanbo's next calendar update.`);
         setRoute({ view: "calendar" }, { replace: true });
@@ -1952,10 +1972,12 @@ export default function App() {
     };
     // (0058's containment rule: a Notion-linked task refused a Members only or Private project. Retrying
     // won't change that, so the toast says why instead)
+    // (a new account's limit for the day, 0068: the same)
     let notionRefusal: string | null = null;
     return Promise.all(entries.map(([id, p]) => writeTask(id, p, prevById.get(id)).then((sid) => { tell(id, p, sid); return true; }, (e) => {
       reportError(e, { op: opts.op ?? "updateTask" });
       if (!notionRefusal && /notion closed project/i.test(String((e as { message?: unknown })?.message ?? ""))) notionRefusal = notionContainmentText(e);
+      notionRefusal ??= notYet(e);
       return false;
     })))
       .then((oks) => {
@@ -2013,7 +2035,7 @@ export default function App() {
       const p = rows.length === 1 ? projectsRef.current.find((x) => x.id === rows[0].projectId) : undefined;
       why = `that person can't see ${p?.name ?? "its project"}. Give it to someone on it, then Retry`;
     }
-    toastAction(rows.length === 1 ? `Couldn't save “${rows[0].title}”${why ? ` — ${why}` : ""}` : `Couldn't save ${plural(rows.length, "task")}`, "Retry", () => retryUnsavedRef.current(), UNDO_MS);
+    toastAction(rows.length === 1 ? `Couldn't save “${rows[0].title}”${why ? ` — ${why}` : ""}` : `Couldn't save ${plural(rows.length, "task")}${notYet(e) ? ` — ${notYet(e)}` : ""}`, "Retry", () => retryUnsavedRef.current(), UNDO_MS);
   }, [toastAction]);
 
   /** A create resolved: keep the row through reloads for 30s more, and adopt a server-assigned id. */
@@ -2867,7 +2889,7 @@ export default function App() {
       return c;
     } catch (e) {
       reportError(e, { op: "addComment" });
-      toastError("Couldn't post the comment.");
+      toastError(notYet(e) ?? "Couldn't post the comment.");
       return null;
     }
   }, [toastError, noteWrite, roleIn, writeTask, accessNow]);
@@ -2993,11 +3015,12 @@ export default function App() {
   ), []);
 
   // inline quick-add + quick capture
-  const quickAddTask = useCallback((partial: Partial<Task> & { title: string }) => {
+  const quickAddTask = useCallback((partial: Partial<Task> & { title: string }): string | null => {
     const t = unplanIfTheirs(applyAutomation(buildNewTask(partial)));
-    if (denyEdit([t.projectId])) return;
+    if (denyEdit([t.projectId])) return null;
     persistTask(t);
     noteElsewhere([t.projectId]);
+    return t.id;
   }, [applyAutomation, buildNewTask, denyEdit, persistTask, noteElsewhere, unplanIfTheirs]);
 
   // genuine "new task" entry points (modal, forms) run automation rules;
@@ -3960,7 +3983,7 @@ export default function App() {
       if (inviteEmail?.reason === "already_active") refreshWorkspaceMembers();
       return res;
     }, (e) => {
-      if (!/already a member|not authori[sz]ed|only the (workspace )?owner|only workspace owners|valid email|invalid role|choose a role/i.test(String(e?.message))) reportError(e, { op: "inviteMember" });
+      if (!notYet(e) && !/already a member|not authori[sz]ed|only the (workspace )?owner|only workspace owners|valid email|invalid role|choose a role/i.test(String(e?.message))) reportError(e, { op: "inviteMember" });
       throw e;
     }), [refreshWorkspaceMembers]);
   // "Resend invite" only re-sends the email (the invite itself stands)
@@ -4473,6 +4496,9 @@ export default function App() {
   }, [gated, adminByFlag, authUserId]);
   const adminChecked = adminCheck?.uid === authUserId;
   const letAdminIn = adminByFlag || (adminChecked && adminCheck!.admin);
+  // "Scan a card" on the app's icon leads into the CRM: the phone hears whether one is open to them, once Kanbo has been read
+  const read = tasks !== null, crmHere = crmOn && crmPlaces !== "" && (!gated || letAdminIn);
+  useEffect(() => { if (read) offerScan(crmHere); }, [read, crmHere]);
 
   // "today" moved on (a tab left open overnight): day-based counts are recomputed
   const [dayKey, setDayKey] = useState(() => toLocalISO(KANBO_TODAY));
@@ -4912,6 +4938,8 @@ export default function App() {
     const me = getMember(currentUserId);
     return [me ?? { id: currentUserId, name: "You", email: "", type: "self", color: SELF_COLOR }];
   })();
+  // whom the calendar can invite, or look beside: this workspace's people, with an address
+  const calPeople = wsPeople.filter((p) => !!p.email).map((p) => ({ id: p.id, name: p.name, email: p.email }));
   // the people whose faces go on calendar meetings: you, and your teammates in every workspace
   const facePeople: FacePerson[] = (() => {
     const out = new Map<string, FacePerson>();
@@ -5337,12 +5365,16 @@ export default function App() {
         onOpenMeeting={(a) => { if (a.meta?.meetingId) requestMeetingOpen(a.meta.meetingId); }}
         // 0064: something reported opens Settings › Reports, in its workspace
         onOpenReport={(a) => { const ws = a.meta?.workspaceId; if (ws && ws !== workspace) setWorkspace(ws); openSettings("reports"); }}
+        // 0070: a time booked with one of your links: it's in the calendar
+        onOpenBooking={() => setRoute({ view: "calendar" })}
         // 0048: bundles and the quiet-hours line follow your prefs ("Change" opens them); snoozes look after themselves
         notifyPrefs={profile?.notifyPrefs} onOpenNotificationSettings={() => openSettings("notifications")}
         onOpenEmailSettings={() => openSettings("email")} />;
-      // Month: yours by default, the whole workspace's on "Team". Calendars are connected in Settings.
-      case "calendar": return <CalendarView tasks={calScope === "team" ? allTasks : myTasks} onOpen={setDetailId} onPatch={guardedPatch} connections={calConnections} externalEvents={calEvents} warnings={calWarnings} syncing={calSyncing} readOnly={activeReadOnly}
-        scope={calScope} onScopeChange={setCalScope} onOpenSettings={() => openSettings("calendar")} />;
+      // Calendar: your calendars and your tasks with their hours; the whole workspace's tasks on "Team". Calendars are connected in Settings.
+      case "calendar": return <CalendarPage tasks={calScope === "team" ? allTasks : myTasks} projects={wsProjects} people={calPeople} me={currentUserId} connections={calConnections}
+        scope={calScope} onScope={setCalScope} readOnly={activeReadOnly} onOpenTask={setDetailId} onPatchTask={guardedPatch} onToggleTask={toggleTask} onCreateTask={quickAddTask} onTakeBack={discardCreated}
+        onOpenSettings={() => openSettings("calendar")} onExtract={activeReadOnly ? undefined : (title) => openExtract(undefined, title)}
+        meeting={workspace && !personal && !activeReadOnly ? { workspaceId: workspace, preset: "team", canLead: isAdmin } : null} />;
       // (Radar is the team's reporting: a guest's directory has no Risks column or At risk count from it)
       case "projects": return <ProjectsView projects={wsProjects} tasks={allTasks} statusUpdates={statusUpdates} members={assignees} currentUserId={currentUserId}
         canCreate={!activeReadOnly} onOpenProject={(pid) => setRoute({ view: "project", projectId: pid })} onNewProject={() => setNewProjectOpen(true)}
@@ -5797,6 +5829,7 @@ export default function App() {
           onDisconnect: (connectionId) => { void disconnectCalendar(connectionId); },
           loadCalendars: (connectionId) => store.listAccountCalendars(connectionId),
           onSelect: selectCalendars,
+          onAllow: (account) => { void allowCalendar(account); },
           onConnectMail: (hint) => { void connectMail(hint); },
           onAddCalendarFor: store.configured ? (email) => { void connectCalendarFor(email); } : undefined,
         }}

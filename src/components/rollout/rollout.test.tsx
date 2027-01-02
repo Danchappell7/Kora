@@ -358,5 +358,21 @@ describe("the first run, more", () => {
     expect(box.value).toBe("alex");
     expect(screen.getByText(/Couldn't read “alex”: add the full address\./)).toBeInTheDocument();
   });
+  it.each([
+    ["the addresses, when nothing else is known", undefined, "Couldn't invite jo@northwind.example. Check the addresses and try again."],
+    ["a new account's limit, in the server's words", "A new account can invite 5 people a day. Carry on tomorrow.", "Couldn't invite jo@northwind.example. A new account can invite 5 people a day. Carry on tomorrow."],
+  ])("who couldn't be invited stays in the box, with why: %s", async (_w, why, says) => {
+    const h = host({ invite: vi.fn(async () => ({ invited: 1, failed: ["jo@northwind.example"], why })) });
+    render(<OnboardingModal {...base} profile={profile("Sam")} team={h} />);
+    fireEvent.click(screen.getByRole("button", { name: /Get started/ }));
+    fireEvent.click(screen.getByRole("button", { name: /A whole business/ }));
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Northwind Studio" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create workspace" })); });
+    const box = screen.getByLabelText(/pilot/i) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "sam@northwind.example, jo@northwind.example" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^Invite 2/ })); });
+    expect(box.value).toBe("jo@northwind.example");
+    expect(screen.getByText(says)).toBeInTheDocument();
+  });
 });
 

@@ -557,6 +557,9 @@ describe("store (supabase) — inbox, invites, schema drift", () => {
     const err = await s.inviteMember("ws-1", "sam@acme.com").then(() => null, (e) => e);
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toMatch(/already a member/i);
+    // a new account's limit (0068) keeps its words and its code: that's how the pages know it isn't about the address
+    fake.setHandler((c) => (c.table === "rpc:invite_member" ? { error: { code: "KB068", message: "A new account can invite 5 people a day." } } : undefined));
+    expect(await s.inviteMember("ws-1", "sam@acme.com").then(() => null, (e) => e)).toMatchObject({ code: "KB068", message: "A new account can invite 5 people a day." });
     fake.setHandler((c) => (c.table === "rpc:invite_member" ? { data: { id: "mem-1", workspace_id: "ws-1", user_id: null, email: "sam@acme.com", name: "", role: "member", status: "invited" } } : undefined));
     const m = await s.inviteMember("ws-1", "Sam@Acme.com ");
     expect(m.id).toBe("mem-1");
@@ -1702,6 +1705,37 @@ describe("store (supabase) — integration wiring", () => {
     const missed = vi.fn(); expect(await s.listCalendarConnections(missed)).toEqual([]); await s.loadExternalEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z", missed); expect(missed).toHaveBeenCalledTimes(2);
     // every call carried the session token as a bearer, never in the address
     expect(calls.every((c) => !c.url.includes("tok") && String((c.init?.headers as Record<string, string>)?.Authorization) === "Bearer tok")).toBe(true);
+  });
+
+  it("calendar: what may be changed, and changes, with the events' own fields made safe", async () => {
+    const fake = makeFake();
+    fake.client.auth.getSession = async () => ({ data: { session: { user: { id: "user-a" }, access_token: "tok" } as never }, error: null });
+    const calls: { url: string; init?: RequestInit }[] = [];
+    let respond: () => { status?: number; body: unknown } = () => ({ body: {} });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { calls.push({ url, init }); const r = respond(); return { ok: (r.status ?? 200) < 400, status: r.status ?? 200, json: async () => r.body }; }));
+    const { store: s } = await loadStore(fake);
+    respond = () => ({ body: { multi: true, writes: true, connections: [{ id: "c1", provider: "google", accountEmail: "ada@work.example", canWrite: true, selectedCalendars: [{ id: "w", name: "Work", color: "#3f7fe0", primary: true, canWrite: false }] }] } });
+    expect((await s.listCalendarConnections())[0]).toMatchObject({ canWrite: true, selectedCalendars: [{ id: "w", canWrite: false }] });
+    respond = () => ({ body: { events: [{ id: "g", title: "Plan", start: "2026-10-05T09:00:00Z", end: "2026-10-05T09:30:00Z", allDay: false, provider: "google", mine: "maybe", link: "javascript:alert(1)", join: { url: "http://x.example", name: "Zoom" },
+      attendees: [{ email: "Ada@people.example", name: "Ada", self: true, rsvp: "maybe", note: "Running late" }, { email: "sol@people.example", rsvp: "certainly", optional: true }] }] } });
+    const { events } = await s.calendarEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z");
+    expect(events[0]).toEqual({ id: "g", title: "Plan", start: "2026-10-05T09:00:00Z", end: "2026-10-05T09:30:00Z", allDay: false, provider: "google", mine: "maybe",
+      attendees: [{ email: "ada@people.example", name: "Ada", self: true, rsvp: "maybe", note: "Running late" }, { email: "sol@people.example", name: "", optional: true }] });
+    respond = () => ({ status: 500, body: { error: "boom" } });
+    await expect(s.calendarEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")).rejects.toThrow("boom");
+    // a change; and one sent while the page closes, which needs no other question first
+    const send = await s.calendarSender(), n = calls.length;
+    respond = () => ({ body: { ok: true } });
+    const going = send("delete", { connection: "c1", ref: "g" }, true);
+    expect(calls).toHaveLength(n + 1); expect(calls[n].init).toMatchObject({ method: "POST", keepalive: true }); expect(JSON.parse(String(calls[n].init!.body))).toEqual({ action: "delete", connection: "c1", ref: "g" });
+    await going; await send("change", {}); expect(calls[n + 1].init!.keepalive).toBeUndefined();
+    respond = () => ({ status: 409, body: { error: "Somebody changed it.", reason: "changed" } });
+    await expect(send("change", {})).rejects.toMatchObject({ message: "Somebody changed it.", reason: "changed", status: 409 });
+    respond = () => ({ body: { url: "https://accounts.example/consent" } });
+    await s.getCalendarAuthUrl("google", { finishInApp: true, upgrade: "c1" }); expect(calls[calls.length - 1].url).toMatch(/finish=app&upgrade=c1$/);
+    respond = () => ({ body: { ok: true, provider: "google", accountEmail: "ada@work.example", canWrite: false } });
+    expect(await s.finishCalendarConnect("app:x", "c")).toMatchObject({ canWrite: false });
+    expect(s.allowDemoCalendar("demo-cal-google-work")).toBe(false);
   });
 
   it("AI: says why when the daily limit is reached or the account isn't approved", async () => {
