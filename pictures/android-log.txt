@@ -1,0 +1,250 @@
+01-02 00:46:11.291   667  1051 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=204, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10237 RequestorUid: 10237 RequestorPkg: uk.co.kanbo.app UnderlyingNetworks: Null] ]
+01-02 00:46:11.291   667  1051 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=204, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10237 RequestorUid: 10237 RequestorPkg: uk.co.kanbo.app UnderlyingNetworks: Null] ]
+01-02 00:46:11.308  8791  8791 D Capacitor: Starting BridgeActivity
+01-02 00:46:11.320  8791  8791 D Capacitor: Registering plugin instance: CapacitorCookies
+01-02 00:46:11.321  8791  8791 D Capacitor: Registering plugin instance: WebView
+01-02 00:46:11.322  8791  8791 D Capacitor: Registering plugin instance: CapacitorHttp
+01-02 00:46:11.323  8791  8791 D Capacitor: Registering plugin instance: SystemBars
+01-02 00:46:11.324  8791  8791 D Capacitor: Registering plugin instance: Kanbo
+01-02 00:46:11.326  8791  8791 D Capacitor: Registering plugin instance: Brought
+01-02 00:46:11.327  8791  8791 D Capacitor: Registering plugin instance: KanboCards
+01-02 00:46:11.328  8791  8791 D Capacitor: Registering plugin instance: Places
+01-02 00:46:11.329  8791  8791 D Capacitor: Registering plugin instance: Ring
+01-02 00:46:11.329  8791  8791 D Capacitor: Registering plugin instance: App
+01-02 00:46:11.330  8791  8791 D Capacitor: Registering plugin instance: Filesystem
+01-02 00:46:11.331  8791  8791 D Capacitor: Registering plugin instance: Haptics
+01-02 00:46:11.332  8791  8791 D Capacitor: Registering plugin instance: Keyboard
+01-02 00:46:11.332  8791  8791 D Capacitor: Registering plugin instance: Share
+01-02 00:46:11.333  8791  8791 D Capacitor: Registering plugin instance: SplashScreen
+01-02 00:46:11.350  8791  8791 W Capacitor: Unable to read file at path public/plugins
+01-02 00:46:11.360  8791  8791 D Capacitor: Loading app at https://localhost
+01-02 00:46:11.373  8791  8791 V Capacitor/AppPlugin: Notifying listeners for event appUrlOpen
+01-02 00:46:11.373  8791  8791 D Capacitor/AppPlugin: No listeners found for event appUrlOpen
+01-02 00:46:11.381  8791  8821 D Capacitor: Handling local request: https://localhost/
+01-02 00:46:11.388  8826  8849 W chromium: [WARNING:content/child/runtime_features.cc:544] Fenced frames cannot be enabled in this configuration. Use --enable-features=FencedFrames instead.
+01-02 00:46:11.389  8826  8849 W chromium: [WARNING:content/child/runtime_features.cc:569] Topics cannot be enabled in this configuration. Use --enable-features=BrowsingTopics in addition.
+01-02 00:46:11.389  8826  8849 W chromium: [WARNING:content/child/runtime_features.cc:590] SharedStorage cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI in addition.
+01-02 00:46:11.389  8826  8860 I chromium: [INFO:third_party/skia/src/ports/SkFontMgr_android_parser.cpp:724] [SkFontMgr Android Parser] '/product/etc/fonts_customization.xml' could not be opened
+01-02 00:46:11.389  8826  8860 I chromium: 
+01-02 00:46:11.390  8791  8791 D Capacitor: App started
+01-02 00:46:11.392  8791  8791 D Capacitor/AppPlugin: Firing change: true
+01-02 00:46:11.392  8791  8791 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+01-02 00:46:11.392  8791  8791 D Capacitor/AppPlugin: No listeners found for event appStateChange
+01-02 00:46:11.392  8791  8791 D Capacitor: App resumed
+01-02 00:46:11.401  8791  8852 D vulkan  : searching for layers in '/data/app/~~GrWGQM35FaOBXW8ozBvsbQ==/uk.co.kanbo.app-1KiP7pIR8_dwoKVqWuBwJw==/lib/x86_64'
+01-02 00:46:11.401  8791  8852 D vulkan  : searching for layers in '/data/app/~~GrWGQM35FaOBXW8ozBvsbQ==/uk.co.kanbo.app-1KiP7pIR8_dwoKVqWuBwJw==/base.apk!/lib/x86_64'
+01-02 00:46:11.507  8791  8822 D Capacitor: Handling local request: https://localhost/theme-init.js?2
+01-02 00:46:11.522   667   683 D CoreBackPreview: Window{8e5d9f3 u0 uk.co.kanbo.app/uk.co.kanbo.app.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@4e3d3f, mPriority=0, mIsAnimationCallback=true, mOverrideBehavior=0}
+01-02 00:46:11.522   667  2209 D CoreBackPreview: Window{8e5d9f3 u0 uk.co.kanbo.app/uk.co.kanbo.app.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@5b3760c, mPriority=0, mIsAnimationCallback=true, mOverrideBehavior=0}
+01-02 00:46:11.533   667  2209 D WindowManager: setClientSurface Surface(name=VRI-uk.co.kanbo.app/uk.co.kanbo.app.MainActivity#373)/@0xb12b96a for 8e5d9f3 uk.co.kanbo.app/uk.co.kanbo.app.MainActivity
+01-02 00:46:11.563   667   700 I ActivityManager: Process PhantomProcessRecord {ef09537 8868:8826:uk.co.kanbo.app:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedPr/u0a89005i5} died
+01-02 00:46:11.586  8791  8791 I uk.co.kanbo.app: hiddenapi: Accessing hidden field Landroid/graphics/Bitmap;->mNativePtr:J (runtime_flags=0, domain=platform, api=unsupported) from Lcom/android/webview/chromium/WebViewChromium; (domain=app, TargetSdkVersion=37) using JNI: allowed
+01-02 00:46:11.591  8791  8791 D WindowLayoutComponentImpl: Register WindowLayoutInfoListener on Context=uk.co.kanbo.app.MainActivity@ffa0912, of which baseContext=androidx.appcompat.view.ContextThemeWrapper@aabbd89, of which baseContext=android.app.ContextImpl@fd5a18e
+01-02 00:46:11.641  8791  8821 D Capacitor: Handling local request: https://localhost/fonts/inter.css
+01-02 00:46:11.641  8791  8823 D Capacitor: Handling local request: https://localhost/assets/react-DdgGs7Sa.js
+01-02 00:46:11.642  8791  8823 D Capacitor: Handling local request: https://localhost/assets/supabase-CVkrZrL3.js
+01-02 00:46:11.642  8791  8823 D Capacitor: Handling local request: https://localhost/assets/index-Cvn35s5y.css
+01-02 00:46:11.647  8791  8822 D Capacitor: Handling local request: https://localhost/assets/index-CWVCz_J4.js
+01-02 00:46:11.687  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.687  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.688  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.688  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.688  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.688  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.688  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.689  8791  8836 D Capacitor: Handling local request: https://localhost/assets/beforeLeaving-BuiX7LLs.js
+01-02 00:46:11.689  8791  8837 D Capacitor: Handling local request: https://localhost/assets/offlineQueue-BQ-Drt9j.js
+01-02 00:46:11.689  8791  8836 D Capacitor: Handling local request: https://localhost/assets/googleSignIn-CmftPgzd.js
+01-02 00:46:11.690  8791  8839 D Capacitor: Handling local request: https://localhost/assets/Root-WnUMGT0L.js
+01-02 00:46:11.690  8791  8822 D Capacitor: Handling local request: https://localhost/assets/taskOps-BXWZbIP9.js
+01-02 00:46:11.691  8791  8823 D Capacitor: Handling local request: https://localhost/assets/LegalLinks-nfdcfpSu.js
+01-02 00:46:11.693  8791  8821 D Capacitor: Handling local request: https://localhost/assets/oauthRequest-Cc6IP3JZ.js
+01-02 00:46:11.693  8791  8837 D Capacitor: Handling local request: https://localhost/assets/slackLinkToken-DlPj5Nwf.js
+01-02 00:46:11.694  8791  8837 D Capacitor: Handling local request: https://localhost/assets/deviceZone-DtPefaS0.js
+01-02 00:46:11.694  8791  8821 D Capacitor: Handling local request: https://localhost/assets/App-BC-gDLqU.js
+01-02 00:46:11.695  8791  8822 D Capacitor: Handling local request: https://localhost/assets/places-Czz4bA6R.js
+01-02 00:46:11.695  8791  8822 D Capacitor: Handling local request: https://localhost/assets/rollout-YnDVakPB.js
+01-02 00:46:11.696  8791  8822 D Capacitor: Handling local request: https://localhost/assets/liveClock-Cd5cPpyh.js
+01-02 00:46:11.696  8791  8822 D Capacitor: Handling local request: https://localhost/assets/wordFilter-BU2j_gdH.js
+01-02 00:46:11.696  8791  8836 D Capacitor: Handling local request: https://localhost/assets/shared-udljoYCd.js
+01-02 00:46:11.696  8791  8836 D Capacitor: Handling local request: https://localhost/assets/searchQuery-BrRSK7ZN.js
+01-02 00:46:11.697  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018157, pluginId: SystemBars, methodName: setStyle
+01-02 00:46:11.697  8791  8791 V Capacitor: callback: 79018157, pluginId: SystemBars, methodName: setStyle, methodData: {"style":"LIGHT"}
+01-02 00:46:11.697  8791  8822 D Capacitor: Handling local request: https://localhost/assets/connectFrom-W8zWhXFB.js
+01-02 00:46:11.698  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018158, pluginId: Kanbo, methodName: look
+01-02 00:46:11.698  8791  8791 V Capacitor: callback: 79018158, pluginId: Kanbo, methodName: look, methodData: {"theme":"light","paper":"#ffffff"}
+01-02 00:46:11.698  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018159, pluginId: Keyboard, methodName: addListener
+01-02 00:46:11.698  8791  8791 V Capacitor: callback: 79018159, pluginId: Keyboard, methodName: addListener, methodData: {"eventName":"keyboardWillShow"}
+01-02 00:46:11.698  8791  8836 D Capacitor: Handling local request: https://localhost/assets/App-KNcsGqx_.css
+01-02 00:46:11.699  8791  8839 D Capacitor: Handling local request: https://localhost/assets/useMediaQuery-B5Pjh4t9.js
+01-02 00:46:11.699  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018160, pluginId: Keyboard, methodName: addListener
+01-02 00:46:11.700  8791  8791 V Capacitor: callback: 79018160, pluginId: Keyboard, methodName: addListener, methodData: {"eventName":"keyboardWillHide"}
+01-02 00:46:11.700  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018161, pluginId: SystemBars, methodName: addListener
+01-02 00:46:11.700  8791  8791 V Capacitor: callback: 79018161, pluginId: SystemBars, methodName: addListener, methodData: {"eventName":"statusTap"}
+01-02 00:46:11.700  8791  8821 D Capacitor: Handling local request: https://localhost/assets/docMentions-DVJkaGUv.js
+01-02 00:46:11.700  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018162, pluginId: App, methodName: addListener
+01-02 00:46:11.700  8791  8791 V Capacitor: callback: 79018162, pluginId: App, methodName: addListener, methodData: {"eventName":"appUrlOpen"}
+01-02 00:46:11.700  8791  8851 V Capacitor/AppPlugin: Notifying listeners for event appUrlOpen
+01-02 00:46:11.700  8791  8823 D Capacitor: Handling local request: https://localhost/assets/pullToRefresh-NvPAfh2n.js
+01-02 00:46:11.701  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018163, pluginId: App, methodName: addListener
+01-02 00:46:11.701  8791  8791 V Capacitor: callback: 79018163, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+01-02 00:46:11.727  8791  8822 D Capacitor: Handling local request: https://localhost/fonts/inter-latin-opsz-normal.woff2
+01-02 00:46:11.728  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: {"url":"uk.co.kanbo.app://open/inbox"}
+01-02 00:46:11.728  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.730  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 00:46:11.731  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 00:46:11.739  8791  8822 D Capacitor: Handling local request: https://localhost/assets/taskCopy-CoOO1OdR.js
+01-02 00:46:11.740  8791  8821 D Capacitor: Handling local request: https://localhost/assets/copyShelf--_1WJKsc.js
+01-02 00:46:11.744  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018164, pluginId: Kanbo, methodName: kept
+01-02 00:46:11.744  8791  8791 V Capacitor: callback: 79018164, pluginId: Kanbo, methodName: kept, methodData: {"key":"kanbo-unsent"}
+01-02 00:46:11.746  8791  8821 D Capacitor: Handling local request: https://localhost/favicon.svg?2
+01-02 00:46:11.747  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: {}
+01-02 00:46:11.749  8791  8821 D Capacitor: Handling local request: https://localhost/favicon-32.png?2
+01-02 00:46:11.777  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.778  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.779  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.779  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.780  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.782  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.783  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.783  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.795  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018165, pluginId: Kanbo, methodName: offers
+01-02 00:46:11.795  8791  8791 V Capacitor: callback: 79018165, pluginId: Kanbo, methodName: offers, methodData: {}
+01-02 00:46:11.796  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018166, pluginId: Brought, methodName: list
+01-02 00:46:11.796  8791  8791 V Capacitor: callback: 79018166, pluginId: Brought, methodName: list, methodData: {"user":"m-self"}
+01-02 00:46:11.796  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018167, pluginId: Brought, methodName: addListener
+01-02 00:46:11.796  8791  8791 V Capacitor: callback: 79018167, pluginId: Brought, methodName: addListener, methodData: {"eventName":"ready"}
+01-02 00:46:11.796  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018168, pluginId: Places, methodName: said
+01-02 00:46:11.796  8791  8791 V Capacitor: callback: 79018168, pluginId: Places, methodName: said, methodData: {"user":"m-self"}
+01-02 00:46:11.796  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018169, pluginId: Places, methodName: addListener
+01-02 00:46:11.796  8791  8791 V Capacitor: callback: 79018169, pluginId: Places, methodName: addListener, methodData: {"eventName":"said"}
+01-02 00:46:11.797  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018170, pluginId: SystemBars, methodName: setStyle
+01-02 00:46:11.797  8791  8791 V Capacitor: callback: 79018170, pluginId: SystemBars, methodName: setStyle, methodData: {"style":"LIGHT"}
+01-02 00:46:11.797  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018171, pluginId: Kanbo, methodName: look
+01-02 00:46:11.797  8791  8791 V Capacitor: callback: 79018171, pluginId: Kanbo, methodName: look, methodData: {"theme":"light","paper":"#ffffff"}
+01-02 00:46:11.797  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018172, pluginId: Kanbo, methodName: kept
+01-02 00:46:11.797  8791  8791 V Capacitor: callback: 79018172, pluginId: Kanbo, methodName: kept, methodData: {"key":"kanbo-phone"}
+01-02 00:46:11.811  8791  8822 D Capacitor: Handling local request: https://localhost/assets/glyphs-KgPr4IHe.js
+01-02 00:46:11.813  8791  8822 D Capacitor: Handling local request: https://localhost/assets/InboxView-DrhnVhc2.js
+01-02 00:46:11.813  8791  8836 D Capacitor: Handling local request: https://localhost/assets/parts-BEIKX7VY.js
+01-02 00:46:11.813  8791  8839 D Capacitor: Handling local request: https://localhost/assets/docs-iIQpCi0I.js
+01-02 00:46:11.813  8791  8837 D Capacitor: Handling local request: https://localhost/assets/docBlocks-C94Tlfx2.js
+01-02 00:46:11.813  8791  8836 D Capacitor: Handling local request: https://localhost/assets/notifyPrefs-ByIG_jEa.js
+01-02 00:46:11.814  8791  8836 D Capacitor: Handling local request: https://localhost/assets/useThreadSnoozes-BEVvmYIa.js
+01-02 00:46:11.814  8791  8823 D Capacitor: Handling local request: https://localhost/assets/useEntrance-3ewizfuc.js
+01-02 00:46:11.815  8791  8821 D Capacitor: Handling local request: https://localhost/assets/HelpMenu-BowrQ5dP.js
+01-02 00:46:11.815  8791  8837 D Capacitor: Handling local request: https://localhost/assets/InboxView-Bk1aLorv.css
+01-02 00:46:11.839  8826  8866 E chromium: [ERROR:cc/tiles/tile_manager.cc:1008] WARNING: tile memory limits exceeded, some content may not draw
+01-02 00:46:11.840  8826  8866 E chromium: [ERROR:cc/tiles/tile_manager.cc:1008] WARNING: tile memory limits exceeded, some content may not draw
+01-02 00:46:11.842  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: {"widget":true,"tile":true,"there":false}
+01-02 00:46:11.842  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: {"items":[],"tasks":0}
+01-02 00:46:11.842  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: {"all":[]}
+01-02 00:46:11.843  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: {}
+01-02 00:46:11.843  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.843  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 00:46:11.843  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 00:46:11.844  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018173, pluginId: Kanbo, methodName: notices
+01-02 00:46:11.845  8791  8791 V Capacitor: callback: 79018173, pluginId: Kanbo, methodName: notices, methodData: {}
+01-02 00:46:11.846  8791  8821 D Capacitor: Handling local request: https://localhost/assets/SidebarViews-DWlSJF_z.js
+01-02 00:46:11.848  8791  8822 D Capacitor: Handling local request: https://localhost/assets/counts-BMaAq4Ww.js
+01-02 00:46:11.848  8791  8823 D Capacitor: Handling local request: https://localhost/assets/savedViews-LC4FWSqO.js
+01-02 00:46:11.848  8791  8823 D Capacitor: Handling local request: https://localhost/assets/savedViews-OhaLemKW.css
+01-02 00:46:11.849  8791  8839 D Capacitor: Handling local request: https://localhost/assets/viewRows-DLbCylTK.js
+01-02 00:46:11.849  8791  8822 D Capacitor: Handling local request: https://localhost/assets/searchFilters-B8DW-7N0.js
+01-02 00:46:11.849  8791  8822 D Capacitor: Handling local request: https://localhost/assets/crmReady-D2Fty7io.js
+01-02 00:46:11.850  8791  8821 D Capacitor: Handling local request: https://localhost/assets/remote-DtOLZLOW.js
+01-02 00:46:11.850  8791  8821 D Capacitor: Handling local request: https://localhost/assets/slack-DIHkZVwR.js
+01-02 00:46:11.853  8791  8839 D Capacitor: Handling local request: https://localhost/assets/crmInKanbo-DgFP6Hiu.js
+01-02 00:46:11.862  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.870  8791  8821 D Capacitor: Handling local request: https://localhost/favicon.svg?2
+01-02 00:46:11.875  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: {"state":"ask"}
+01-02 00:46:11.875  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:11.877  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018174, pluginId: SplashScreen, methodName: hide
+01-02 00:46:11.878  8826  8866 E chromium: [ERROR:cc/tiles/tile_manager.cc:1008] WARNING: tile memory limits exceeded, some content may not draw
+01-02 00:46:11.878  8826  8866 E chromium: [ERROR:cc/tiles/tile_manager.cc:1008] WARNING: tile memory limits exceeded, some content may not draw
+01-02 00:46:11.878  8791  8791 V Capacitor: callback: 79018174, pluginId: SplashScreen, methodName: hide, methodData: {"fadeOutDuration":200}
+01-02 00:46:11.878  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018175, pluginId: Ring, methodName: clear
+01-02 00:46:11.879  8791  8791 V Capacitor: callback: 79018175, pluginId: Ring, methodName: clear, methodData: {}
+01-02 00:46:11.880  8791  8821 D Capacitor: Handling local request: https://localhost/favicon-32.png?2
+01-02 00:46:11.994  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 00:46:11.995  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: {"on":false,"said":0}
+01-02 00:46:12.004   667   689 I ActivityTaskManager: Displayed uk.co.kanbo.app/.MainActivity for user 0: +1s296ms
+01-02 00:46:12.055   667   800 I ImeTracker: uk.co.kanbo.app:45a6ae68: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false userId 0 displayId 0
+01-02 00:46:12.063  1991  1991 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1532 onStartInput(EditorInfo{EditorInfo{packageName=uk.co.kanbo.app, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+01-02 00:46:12.067   667   683 W PackageConfigPersister: App-specific configuration not found for packageName: uk.co.kanbo.app and userId: 0
+01-02 00:46:12.126  8791  8795 I uk.co.kanbo.app: Compiler allocated 4514KB to compile void android.view.ViewRootImpl.performTraversals(long)
+01-02 00:46:13.782  8791  8822 D Capacitor: Handling local request: https://localhost/assets/SafetyWindow-BmGHWDXt.js
+01-02 00:46:13.783  8791  8823 D Capacitor: Handling local request: https://localhost/assets/safety-B7XL4sEr.css
+01-02 00:46:13.792  8791  8791 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 00:46:13.804  8791  8822 D Capacitor: Handling local request: https://localhost/favicon.svg?2
+01-02 00:46:13.804  8791  8821 D Capacitor: Handling local request: https://localhost/favicon-32.png?2
+01-02 00:46:13.851  8791  8822 D Capacitor: Handling local request: https://localhost/assets/TaskDetail-B7HqJWji.js
+01-02 00:46:13.865  8791  8836 D Capacitor: Handling local request: https://localhost/assets/useGrow-ChPRqc-x.js
+01-02 00:46:13.869  8791  8836 D Capacitor: Handling local request: https://localhost/assets/TagPicker-BRwQb59c.js
+01-02 00:46:13.869  8791  8836 D Capacitor: Handling local request: https://localhost/assets/richtext-C56ST5zk.js
+01-02 00:46:13.869  8791  8836 D Capacitor: Handling local request: https://localhost/assets/templates-CIuQdUju.js
+01-02 00:46:13.870  8791  8836 D Capacitor: Handling local request: https://localhost/assets/boardDemo-KhEQZaNo.js
+01-02 00:46:13.870  8791  8823 D Capacitor: Handling local request: https://localhost/assets/templatePlan-D8m6-_MT.js
+01-02 00:46:13.870  8791  8823 D Capacitor: Handling local request: https://localhost/assets/Folded-BeidaiQ3.js
+01-02 00:46:13.870  8791  8836 D Capacitor: Handling local request: https://localhost/assets/PresenceAvatars-CmL9y2_8.js
+01-02 00:46:13.870  8791  8823 D Capacitor: Handling local request: https://localhost/assets/core-q2esslPr.js
+01-02 00:46:13.870  8791  8823 D Capacitor: Handling local request: https://localhost/assets/PresenceAvatars-B_rfTiOR.css
+01-02 00:46:13.870  8791  8823 D Capacitor: Handling local request: https://localhost/assets/OffChip-MGlTXZOG.js
+01-02 00:46:13.871  8791  8823 D Capacitor: Handling local request: https://localhost/assets/availability-u4W9IJLX.css
+01-02 00:46:13.871  8791  8823 D Capacitor: Handling local request: https://localhost/assets/EmojiPicker-ExMH2CJA.js
+01-02 00:46:13.871  8791  8836 D Capacitor: Handling local request: https://localhost/assets/TakePhoto-DxLhdl3O.js
+01-02 00:46:13.871  8791  8837 D Capacitor: Handling local request: https://localhost/assets/slackApp-DuTsc3DM.css
+01-02 00:46:13.875  8791  8823 D Capacitor: Handling local request: https://localhost/assets/TaskDetail-CaYPOdz2.css
+01-02 00:46:13.983  8791  8791 I ImeTracker: uk.co.kanbo.app:45a6ae68: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+01-02 00:46:13.984  8791  8791 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 79018176, pluginId: Kanbo, methodName: unread
+01-02 00:46:13.984  8791  8791 V Capacitor: callback: 79018176, pluginId: Kanbo, methodName: unread, methodData: {"count":4}
+01-02 00:46:13.991  8791  8821 D Capacitor: Handling local request: https://localhost/assets/PlanMenus-D_6GHPDp.js
+01-02 00:46:13.992  8791  8821 D Capacitor: Handling local request: https://localhost/assets/weekSlots-BsKe3ZBk.js
+01-02 00:46:13.994  8791  8822 D Capacitor: Handling local request: https://localhost/assets/dropMoves-BBdtmN21.js
+01-02 00:46:14.484  8791  8791 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 00:46:14.488  8791  8821 D Capacitor: Handling local request: https://localhost/assets/searchSpec-CFeuIkJI.js
+01-02 00:46:14.489  8791  8821 D Capacitor: Handling local request: https://localhost/assets/QuickCapture-IrrzE7nj.js
+01-02 00:46:14.489  8791  8821 D Capacitor: Handling local request: https://localhost/assets/TemplatePicker-CDUE89Xi.js
+01-02 00:46:14.489  8791  8822 D Capacitor: Handling local request: https://localhost/assets/importTasks-h-E1X0QD.js
+01-02 00:46:14.489  8791  8821 D Capacitor: Handling local request: https://localhost/assets/templates-BX2v6ufl.js
+01-02 00:46:14.489  8791  8822 D Capacitor: Handling local request: https://localhost/assets/templates-D8pdt62S.css
+01-02 00:46:14.489  8791  8821 D Capacitor: Handling local request: https://localhost/assets/useLibraryTemplates-7LIszujG.js
+01-02 00:46:16.783  8791  8920 D ProfileInstaller: Installing profile for uk.co.kanbo.app
+01-02 00:46:16.845  8791  8821 D Capacitor: Handling local request: https://localhost/assets/TasksPage-DTvXLzQS.js
+01-02 00:46:16.845  8791  8837 D Capacitor: Handling local request: https://localhost/assets/OtherViews-D0MLh-J2.js
+01-02 00:46:16.845  8791  8822 D Capacitor: Handling local request: https://localhost/assets/calendars-BXB4NuST.js
+01-02 00:46:16.845  8791  8836 D Capacitor: Handling local request: https://localhost/assets/useListKeyboard-CFYtYOWo.js
+01-02 00:46:16.846  8791  8839 D Capacitor: Handling local request: https://localhost/assets/OtherViews-eHPdKAGx.css
+01-02 00:46:16.846  8791  8823 D Capacitor: Handling local request: https://localhost/assets/SavedViewEditor-Ki6KtDWM.js
+01-02 00:46:16.862  8791  8821 D Capacitor: Handling local request: https://localhost/assets/chips-DTBGRFx0.js
+01-02 00:46:16.862  8791  8823 D Capacitor: Handling local request: https://localhost/assets/CommandPalette-DjYhQ3pF.js
+01-02 00:46:16.862  8791  8822 D Capacitor: Handling local request: https://localhost/assets/demoCorpus-B4n0PMYf.js
+01-02 00:46:16.877  8791  8821 D Capacitor: Handling local request: https://localhost/assets/NewTaskModal-B_eDW0gj.js
+01-02 00:46:16.894  8791  8822 D Capacitor: Handling local request: https://localhost/assets/ProjectsView-CrHcv7HF.js
+01-02 00:46:16.894  8791  8823 D Capacitor: Handling local request: https://localhost/assets/ProjectHeader-NTO0gSWI.js
+01-02 00:46:16.894  8791  8837 D Capacitor: Handling local request: https://localhost/assets/GoalsPortfolios-D99RrT30.js
+01-02 00:46:16.895  8791  8822 D Capacitor: Handling local request: https://localhost/assets/GoalPanel-BZ0GiAzT.js
+01-02 00:46:16.895  8791  8836 D Capacitor: Handling local request: https://localhost/assets/DraftInput-CtmSfEMj.js
+01-02 00:46:16.895  8791  8823 D Capacitor: Handling local request: https://localhost/assets/IdentityPicker-wNUY4Ofs.js
+01-02 00:46:16.896  8791  8823 D Capacitor: Handling local request: https://localhost/assets/honestStatus-CCQ56oTz.js
+01-02 00:46:16.896  8791  8823 D Capacitor: Handling local request: https://localhost/assets/AskForUpdate-BsFVw85Q.js
+01-02 00:46:16.896  8791  8839 D Capacitor: Handling local request: https://localhost/assets/StatusComposer-DQSXRGBH.js
+01-02 00:46:16.896  8791  8823 D Capacitor: Handling local request: https://localhost/assets/StatusComposer-DH-kulnv.css
+01-02 00:46:16.896  8791  8837 D Capacitor: Handling local request: https://localhost/assets/RulesForms-GdE_oWP7.js
+01-02 00:46:16.896  8791  8821 D Capacitor: Handling local request: https://localhost/assets/packPoster-Bu7Bg3AB.js
+01-02 00:46:16.897  8791  8821 D Capacitor: Handling local request: https://localhost/assets/publicForms-BdAVexa9.js
+01-02 00:46:16.897  8791  8821 D Capacitor: Handling local request: https://localhost/assets/ProjectHeader-Kfk-zesi.css
+01-02 00:46:16.897  8791  8822 D Capacitor: Handling local request: https://localhost/assets/publicForm-Bp1MgTLd.js
+01-02 00:46:16.898  8791  8837 D Capacitor: Handling local request: https://localhost/assets/SlackPostButton-DhfQCEgD.js
+01-02 00:46:16.898  8791  8836 D Capacitor: Handling local request: https://localhost/assets/useSlackStatus-C2tG5NFg.js
+01-02 00:46:22.220   667   690 D DifferentDisplayCheck: Focus lost for Task Task{68636e2 #13 type=standard A=10237:uk.co.kanbo.app} on display 0
+01-02 00:46:22.225  8791  8791 V Capacitor/AppPlugin: Notifying listeners for event pause
+01-02 00:46:22.225  8791  8791 D Capacitor/AppPlugin: No listeners found for event pause
+01-02 00:46:22.225  8791  8791 D Capacitor: App paused
+01-02 00:46:22.279   667   689 V WindowManager:         {WCT{RemoteToken{13d5d78 Task{68636e2 #13 type=standard A=10237:uk.co.kanbo.app}}} m=TO_BACK f=FLAG_CHANGED_INTERACTIVE leash=Surface(name=Task=13#364)/@0x566848c sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) epz=Point(1080, 2400) d=0 taskParent=-1 winMode=1 userId=0},
+01-02 00:46:22.332  8791  8791 D Capacitor/AppPlugin: Firing change: false
+01-02 00:46:22.332  8791  8791 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+01-02 00:46:22.332  8791  8791 D Capacitor/AppPlugin: No listeners found for event appStateChange
+01-02 00:46:22.333  8791  8791 D Capacitor: App stopped
+01-02 00:46:22.341   667  2209 D CoreBackPreview: Window{8e5d9f3 u0 uk.co.kanbo.app/uk.co.kanbo.app.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c73dcf0, mPriority=-1, mIsAnimationCallback=false, mOverrideBehavior=0}
+01-02 00:46:22.345  8791  8791 D Capacitor: Saving instance state!

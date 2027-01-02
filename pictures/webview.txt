@@ -1,0 +1,2 @@
+    versionName=149.0.7827.5
+Chrome versionName=149.0.7827.5
