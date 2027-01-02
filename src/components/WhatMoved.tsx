@@ -25,7 +25,7 @@ const B = ({ children }: { children: ReactNode }) => <strong style={{ fontWeight
 
 const lines = (touch: boolean): { icon: IconName; text: ReactNode }[] => [
   { icon: "sun", text: <>Home and Plan my day are now <B>Today</B>.</> },
-  { icon: "calendar", text: <>My week and Calendar live in <B>Today › Week</B> and <B>Month</B>.</> },
+  { icon: "calendar", text: <>My week is now <B>Today › Week</B>. <B>Calendar</B> has a page of its own.</> },
   { icon: "projects", text: <>Goals, Portfolios, Rules and Requests are under <B>Projects</B>.</> },
   { icon: "users", text: <>Workload and Insights are under <B>Team</B>.</> },
   touch
@@ -67,7 +67,7 @@ export function WhatMoved({ onShowMe, onDismiss, isMobile = false, hidden = fals
         <IconButton icon="x" label="Dismiss" size="sm" onClick={close} style={{ marginRight: -8 }} />
       </div>
       <p style={{ margin: "2px 0 12px", fontSize: "var(--t-meta, 12px)", lineHeight: "var(--lh-meta, 16px)", color: "var(--ink-3)" }}>
-        Five places instead of nineteen. Everything you used is still here.
+        Fewer places, and everything you used is still here.
       </p>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
         {lines(isMobile).map((l, i) => (

@@ -16,6 +16,7 @@
    ============================================================ */
 import { leaveFresh } from "../lib/backSteps";
 import { clearCrmData } from "../lib/crmLocal";
+import { forgetSoon } from "../lib/soon";
 import { forgetLastHere } from "../lib/whileAway";
 import { offlineQueue, type QueuedMutation } from "../lib/offlineQueue";
 import { reportError } from "../lib/monitoring";
@@ -203,6 +204,7 @@ export function clearLocalUserData(discard?: string | null): void {
   forgetClaim();
   forgetApple();
   forgetLastHere();
+  forgetSoon();
 }
 
 /** supabase-js's persisted session keys (default `sb-<ref>-auth-token`, plus

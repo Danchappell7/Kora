@@ -49,7 +49,7 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
   const trapRef = useFocusTrap<HTMLDivElement>(true, onStay);
   const [changes, setCount] = useState(() => offlineQueue.size());
   const files = useSyncExternalStore(onBrought, waitingFiles, waitingFiles), stays = useSyncExternalStore(onBrought, keptTasks, keptTasks);
-  const count = changes + files.length + stays.wait + stays.refused;
+  const count = changes + files.length + stays.wait + stays.refused + stays.replies;
   const lost = useSyncExternalStore(onBrought, lostFiles, lostFiles), gone = lost.flatMap((l) => l.item.files), able = files.filter((f) => !gone.some((g) => g.id === f.id)), hope = changes + able.length;
   const online0 = typeof navigator === "undefined" || navigator.onLine !== false;
   const [online, setOnline] = useState(online0);
@@ -100,7 +100,7 @@ export function UnsyncedSignOutDialog({ onSync, onStay, onSignOut }: {
   // (all of it is in: there's nothing more to say, and they're signed out with this same step)
   if (count === 0) return null;
   const showSyncing = online && syncing && hope + stays.wait > 0;
-  const one = hope === 1, tasks = stays.wait || stays.refused, called1 = tasks === 1 ? "task" : "tasks";
+  const one = hope === 1, tasks = stays.wait || stays.refused || stays.replies, only = !stays.wait && !stays.refused, called1 = tasks === 1 ? only ? "reply" : "task" : only ? "replies" : "tasks";
   const n = [changes && (changes === 1 ? "1 change" : `${changes} changes`), able.length && `${able.length} ${called(able)}`].filter(Boolean).join(" and ");
   const title = showSyncing ? `Syncing your ${changes ? "changes" : able.length ? called(able) : called1}…` : changes ? "You have unsynced changes" : able.length ? `Your ${called(able)} ${one ? "isn’t" : "aren’t"} in Kanbo yet`
     : !lost.length ? `Your ${called1} ${tasks === 1 ? "isn’t" : "aren’t"} in Kanbo${stays.wait ? " yet" : ""}`

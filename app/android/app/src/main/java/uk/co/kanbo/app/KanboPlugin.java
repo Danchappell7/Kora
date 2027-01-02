@@ -152,6 +152,7 @@ public class KanboPlugin extends Plugin {
     public void leave(PluginCall call) {
         NotificationManagerCompat.from(getContext()).cancelAll();
         Press.forget(getContext());
+        Meeting.set(getContext(), null);
         photos(getContext(), Long.MAX_VALUE);
         try {
             FirebaseMessaging.getInstance().deleteToken();

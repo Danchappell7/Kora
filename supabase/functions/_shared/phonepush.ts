@@ -38,6 +38,7 @@ export interface PhoneRow {
   handle_env: "production" | "sandbox";
   /** false: no names or titles on this phone's lock screen */ details: boolean;
   seen_at: string; /** the number on the icon */ badge: number;
+  /** its app knows the newer buttons (webpush.ts) */ press?: boolean;
 }
 /** dead: this address will never work again. later: busy, or no answer. settings: our keys or ids are wrong. refused: our mistake in the message. off: that kind of phone isn't set up. */
 export type PhoneOutcome = "sent" | "dead" | "later" | "settings" | "refused" | "off";
@@ -160,13 +161,21 @@ function fitted<T>(words: { title: string; body: string }, make: (w: { title: st
 }
 const cutBytes = (s: string, most: number): string => { let t = s; while (enc.encode(t).length > most) t = t.slice(0, -1); return t; };
 const count = (n: unknown) => Math.max(0, Math.min(999, Math.floor(Number(n) || 0)));
+/**
+ * The buttons under it, and what they need. The newer ones only where the app knows them; an older one gets what it always got.
+ * "Approve" never where names and titles are switched off: nobody approves what they can't see.
+ */
+const pressOf = (row: PhoneRow, m: PushMessage): { buttons?: string; needs: Record<string, string> } =>
+  row.press && m.approval && row.details ? { buttons: "approve", needs: { approval: m.approval.id, asked: m.approval.asked } }
+    : row.press && m.crm ? { buttons: "answer", needs: { crm: m.crm } }
+    : { buttons: row.press && m.buttons === "given" ? "today" : m.buttons, needs: {} };
 /** `user`: whose notice it is. A phone that somebody else has signed in on since shows nothing. */
 const about = (userId: string, m: PushMessage): Record<string, string> => ({
   url: safePushPath(m.url), user: userId, ...(m.kind ? { kind: m.kind } : {}), ...(m.task ? { task: m.task } : {}), ...(m.comment ? { comment: m.comment } : {}),
 });
 
 export function apnsRequest(row: PhoneRow, userId: string, m: PushMessage, topic: string, o: SendOptions = {}): { url: string; headers: Record<string, string>; body: string } {
-  const now = Math.floor((o.now ?? Date.now()) / 1000), ttl = Math.max(0, Math.floor(o.ttl ?? 86_400));
+  const now = Math.floor((o.now ?? Date.now()) / 1000), ttl = Math.max(0, Math.floor(o.ttl ?? 86_400)), { buttons, needs } = pressOf(row, m);
   return {
     url: `https://${row.handle_env === "sandbox" ? "api.sandbox" : "api"}.push.apple.com/3/device/${encodeURIComponent(row.handle)}`,
     headers: {
@@ -174,18 +183,19 @@ export function apnsRequest(row: PhoneRow, userId: string, m: PushMessage, topic
       ...(m.tag ? { "apns-collapse-id": cutBytes(m.tag.replace(/[^\x21-\x7e]/g, ""), 64) } : {}),
     },
     body: fitted(phoneWords(m, row.details), (alert) => ({
-      aps: { alert, badge: count(row.badge), sound: "default", "thread-id": pileOf(m), ...(m.buttons ? { category: m.buttons } : {}), ...(m.buttons === "due" ? { "interruption-level": "time-sensitive" } : {}) },
-      ...about(userId, m),
+      aps: { alert, badge: count(row.badge), sound: "default", "thread-id": pileOf(m), ...(buttons ? { category: buttons } : {}), ...(buttons === "due" ? { "interruption-level": "time-sensitive" } : {}) },
+      ...about(userId, m), ...needs,
     })),
   };
 }
 /** Data only, whatever the kind: the app draws it (FirebaseMessagingService), so it can have buttons, stay off a locked screen, and be silent where somebody else has signed in. */
 export function fcmRequest(row: PhoneRow, userId: string, m: PushMessage, projectId: string, o: SendOptions = {}): { url: string; body: string } {
+  const { buttons, needs } = pressOf(row, m);
   return {
     url: `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
     body: fitted(phoneWords(m, row.details), (w) => ({ message: {
       [row.handle_kind === "fid" ? "fid" : "token"]: row.handle,
-      data: { ...w, ...about(userId, m), tag: oneLine(m.tag ?? "kanbo", 120), pile: pileOf(m), channel: channelOf(m), count: String(Math.max(1, count(row.badge))), ...(m.buttons ? { buttons: m.buttons } : {}) },
+      data: { ...w, ...about(userId, m), ...needs, tag: oneLine(m.tag ?? "kanbo", 120), pile: pileOf(m), channel: channelOf(m), count: String(Math.max(1, count(row.badge))), ...(buttons ? { buttons } : {}) },
       android: { priority: o.urgency === "low" || o.urgency === "very-low" ? "NORMAL" : "HIGH", ttl: `${Math.max(0, Math.floor(o.ttl ?? 86_400))}s` },
     } })),
   };

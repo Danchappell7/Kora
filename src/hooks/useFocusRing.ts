@@ -15,7 +15,7 @@ export interface FocusRing { silent: boolean; switchOn(): void }
  */
 export function useFocusRing(focus: FocusTimer, on: { uid: string | undefined; /** the task's, for the notice */ title: string; /** is the focus page open */ open: boolean;
   /** anything that may have changed what the phone should say (Settings closed) */ again?: unknown; /** the page's own words, when the focus page isn't there to show it */ say(words: string): void }): FocusRing {
-  const { endsAt = null, phase, pomodoro, notice } = focus, { uid, title, open, again } = on;
+  const { endsAt = null, phase, pomodoro, notice, running, seconds, targetMin } = focus, { uid, title, open, again } = on;
   const say = useRef(on.say), openNow = useRef(open); say.current = on.say; openNow.current = open;
   const [rung, setRung] = useState<Rung | null>(null), [line, setLine] = useState(false), [look, setLook] = useState(0);
   const since = useRef(Date.now()), dealt = useRef(0), chosen = useRef(false);   // in front since when; the last end that has been dealt with; what they want has just been kept
@@ -29,11 +29,14 @@ export function useFocusRing(focus: FocusTimer, on: { uid: string | undefined; /
     return () => { document.removeEventListener("visibilitychange", seen); window.removeEventListener(PHONE_KEPT, kept); };
   }, []);
 
+  const spent = running ? 0 : seconds;   // (while it runs the clock does it: the phone isn't told every second)
+
   useEffect(() => {
     if (!isNative()) return;
-    const run = endsAt === null ? null : { endsAt, phase, pomodoro, title }, now = chosen.current;
+    const length = targetMin * 60_000, held = endsAt === null && spent > 0 ? { left: Math.max(0, length - spent * 1000), length, phase, title } : null;
+    const run = endsAt === null ? null : { endsAt, length, phase, pomodoro, title }, now = chosen.current;
     chosen.current = false;
-    if (document.visibilityState === "hidden") { if (now && run && run.endsAt > Date.now()) void tellRing(run, uid); return; }
+    if (document.visibilityState === "hidden") { if (now && (run ? run.endsAt > Date.now() : held)) void tellRing(run, uid, held); return; }
     let gone = false;
     const ended = notice?.ended ?? 0, here = () => {
       dealt.current = ended;
@@ -43,7 +46,7 @@ export function useFocusRing(focus: FocusTimer, on: { uid: string | undefined; /
       if (!openNow.current) say.current(notice.kind === "breakOver" ? BREAK_OVER : FOCUS_OVER);
     };
     if (ended && ended !== dealt.current && since.current <= ended) here();
-    void tellRing(run, uid).then((r) => {
+    void tellRing(run, uid, held).then((r) => {
       if (gone || !r) return;
       setRung(r);
       if (!ended || ended === dealt.current) return;
@@ -51,7 +54,7 @@ export function useFocusRing(focus: FocusTimer, on: { uid: string | undefined; /
     });
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endsAt, phase, pomodoro, title, notice?.ended, uid, again, look]);
+  }, [endsAt, spent, targetMin, phase, pomodoro, title, notice?.ended, uid, again, look]);
 
   useEffect(() => {
     if (!open) setLine(false);

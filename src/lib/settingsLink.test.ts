@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { rememberSettingsLink, takeNewWorkspaceLink, takeSettingsLink } from "./settingsLink";
+import { rememberSettingsLink, takeEventLink, takeNewWorkspaceLink, takeSettingsLink } from "./settingsLink";
 
 const at = (path: string) => window.history.replaceState(null, "", path);
 afterEach(() => { at("/"); sessionStorage.clear(); });
@@ -17,6 +17,16 @@ describe("takeSettingsLink", () => {
     expect(window.location.search).toBe("");
     at("/today");
     expect(takeSettingsLink()).toBeNull();
+  });
+});
+
+describe("the word before a meeting, pressed", () => {
+  it("names the event and its day, once, and the address is the Calendar's again", () => {
+    at("/calendar?event=google%3Ac1%3Ae1&day=2027-01-05"); expect(takeEventLink()).toEqual({ event: "google:c1:e1", day: "2027-01-05" }); expect(window.location.pathname + window.location.search).toBe("/calendar"); expect(takeEventLink()).toBeNull();
+  });
+  it("a day that isn't one is left out; on another page it's nobody's", () => {
+    at("/calendar?event=e1&day=tomorrow"); expect(takeEventLink()).toEqual({ event: "e1", day: null }); expect(window.location.search).toBe("");
+    at("/today?event=e1"); expect(takeEventLink()).toBeNull(); expect(window.location.search).toBe("?event=e1");
   });
 });
 

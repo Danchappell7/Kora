@@ -74,6 +74,8 @@ import { useToast } from "./components/Toast";
 import { reportError } from "./lib/monitoring";
 import { notYet } from "./lib/newPeople";
 import { useFocusRing } from "./hooks/useFocusRing";
+import { meetingsRead } from "./lib/beforeMeeting";
+import { calendarsRead, opensSoon } from "./lib/soon";
 import { useFocusTimer } from "./hooks/useFocusTimer";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { PHONE } from "./lib/breakpoints";
@@ -97,7 +99,7 @@ import type { AskAction, AskContext } from "./lib/askTypes";
 import { usePullToRefresh, type Read } from "./lib/pullToRefresh";
 import { isPushOnHere, listenForPushMessages } from "./lib/push";
 import { installState, isStandalone, promptInstall, takeNewTaskShortcut } from "./lib/install";
-import { takeFocusLink, takeNewWorkspaceLink, takeSettingsLink } from "./lib/settingsLink";
+import { eventLinkOf, takeEventLink, takeFocusLink, takeNewWorkspaceLink, takeSettingsLink, type EventLink } from "./lib/settingsLink";
 import { mayBeSaid, NOT_ALLOWED } from "./lib/wordFilter";
 // 0048 (the UX wave): drag to plan, the guided first run, shared views, drops on projects and people, quick add
 import { DragLayer } from "./lib/dnd";
@@ -1605,30 +1607,33 @@ export default function App() {
   // (demo mode: two example accounts from the store)
   const refreshCalendar = useCallback(async () => {
     setCalSyncing(true);
+    let read = true; const missed = () => { read = false; };   // (nobody answered: that's not a calendar without meetings)
     try {
-      const conns = await store.listCalendarConnections();
+      const conns = await store.listCalendarConnections(missed);
       setCalConnections(conns);
       if (conns.length) {
-        const { events, warnings } = await store.loadExternalEvents(...calendarWindow());
-        setCalEvents(events);
-        setCalWarnings(warnings);
+        const got = await store.loadExternalEvents(...calendarWindow(), missed);
+        setCalEvents(got.events);
+        setCalWarnings(got.warnings);
+        if (read) meetingsRead(authUserId, got);
       } else {
         setCalEvents([]);
         setCalWarnings([]);
+        if (read) meetingsRead(authUserId, null);
       }
     } catch (e) { reportError(e); }
     finally { setCalSyncing(false); }
-  }, []);
+  }, [authUserId]);
   // the demo's example accounts (a signed-in account loads its own below, on sign-in)
   useEffect(() => { if (!store.configured) void refreshCalendar(); }, [refreshCalendar]);
   // Calendar has changed an event: Today reads its own again (several changes in a row are one reading, and what can't be read stays as it is)
   useEffect(() => {
     let t = 0;
-    const read = async () => { const [from, to] = calendarWindow(); try { setCalEvents((await store.calendarEvents(from, to)).events); } catch { /* the next refresh has it */ } };
+    const read = async () => { const [from, to] = calendarWindow(); try { const got = await store.calendarEvents(from, to); setCalEvents(got.events); calendarsRead(authUserId, got); } catch { /* the next refresh has it */ } };
     const changed = () => { window.clearTimeout(t); t = window.setTimeout(() => void (store.configured ? read() : refreshCalendar()), 800); };
     window.addEventListener(CALENDAR_CHANGED, changed);
     return () => { window.clearTimeout(t); window.removeEventListener(CALENDAR_CHANGED, changed); };
-  }, [refreshCalendar]);
+  }, [refreshCalendar, authUserId]);
 
   const connectCalendar = useCallback(async (provider: CalProvider) => {
     takeConnectFrom(undefined, "calendar"); // this trip starts here, not in the CRM
@@ -1756,8 +1761,11 @@ export default function App() {
     if (link) openSettingsRef.current(link.section);
     if (takeNewWorkspaceLink()) setNewWorkspaceOpen("crm");
     if (takeFocusLink() || bootUrlRef.current?.focus) setFocusOpen(true);
+    const at = takeEventLink(); if (at) setCalAt(at);
   }, [tasks, early]);
 
+  /** the event the Calendar is asked for (?event=), until it has it */
+  const [calAt, setCalAt] = useState<EventLink | null>(null), calArrived = useCallback(() => setCalAt(null), []);
   /** Settings while it's open: how to leave it, with its question about what isn't saved. */
   const leaveSettings = useRef<((then?: () => void) => void) | null>(null);
   // a push notification clicked while Kanbo is open routes here, in place: a task opens
@@ -1774,6 +1782,7 @@ export default function App() {
     setQuickAddOpen(false); setCmdOpen(false);
     const on = () => {
       if (u.searchParams.get("focus") === "1") { setFocusOpen(true); return; } // (it covers the page, which stays where it was)
+      const at = eventLinkOf(u.pathname, u.searchParams); if (at) setCalAt(at);
       const tid = u.searchParams.get("task"), comment = u.searchParams.get("comment");
       if (!tid) { goRef.current(routeOf(u.pathname, u.search) ?? { view: "plan" }); return; }
       const t = (tasksRef.current ?? []).find((x) => x.id === tid);
@@ -1786,6 +1795,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => listenForPushMessages(openPath), [openPath]);
+  useEffect(() => opensSoon(openPath), [openPath]);
 
   // load connected calendars on sign-in, and handle the OAuth round-trip return
   useEffect(() => {
@@ -5367,7 +5377,7 @@ export default function App() {
         notifyPrefs={profile?.notifyPrefs} onOpenNotificationSettings={() => openSettings("notifications")}
         onOpenEmailSettings={() => openSettings("email")} />;
       // Calendar: your calendars and your tasks with their hours; the whole workspace's tasks on "Team". Calendars are connected in Settings.
-      case "calendar": return <CalendarPage tasks={calScope === "team" ? allTasks : myTasks} projects={wsProjects} people={calPeople} me={currentUserId} connections={calConnections}
+      case "calendar": return <CalendarPage tasks={calScope === "team" ? allTasks : myTasks} projects={wsProjects} people={calPeople} me={currentUserId} connections={calConnections} at={calAt} onAt={calArrived}
         scope={calScope} onScope={setCalScope} readOnly={activeReadOnly} onOpenTask={setDetailId} onPatchTask={guardedPatch} onToggleTask={toggleTask} onCreateTask={quickAddTask} onTakeBack={discardCreated}
         onOpenSettings={() => openSettings("calendar")} onExtract={activeReadOnly ? undefined : (title) => openExtract(undefined, title)}
         meeting={workspace && !personal && !activeReadOnly ? { workspaceId: workspace, preset: "team", canLead: isAdmin } : null} />;

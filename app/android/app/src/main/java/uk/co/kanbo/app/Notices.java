@@ -71,12 +71,18 @@ final class Notices {
         } catch (NumberFormatException none) {
             // then without a number
         }
-        if (task != null) {
-            Bundle all = new Bundle();
-            for (Map.Entry<String, String> one : said.entrySet()) all.putString(one.getKey(), one.getValue());
-            String buttons = or(said.get("buttons"), "");
+        String buttons = or(said.get("buttons"), "");
+        Bundle all = new Bundle();
+        for (Map.Entry<String, String> one : said.entrySet()) all.putString(one.getKey(), one.getValue());
+        if ("approve".equals(buttons)) {
+            // (it can't be taken back, so the phone has to be unlocked first. Before Android 12 it can't be asked for that: there the notice only opens the task)
+            if (Build.VERSION.SDK_INT >= 31 && said.get("approval") != null && said.get("asked") != null) notice.addAction(button(context, all, tag, "approve", R.string.notices_approve, true));
+        } else if ("answer".equals(buttons)) {
+            if (said.get("crm") != null) notice.addAction(button(context, all, tag, "reply", R.string.notices_reply, true));
+        } else if (task != null) {
             if ("due".equals(buttons)) notice.addAction(button(context, all, tag, "done", R.string.notices_done, false));
             if ("talk".equals(buttons)) notice.addAction(button(context, all, tag, "reply", R.string.notices_reply, true));
+            if ("today".equals(buttons)) notice.addAction(button(context, all, tag, "today", R.string.notices_add_today, false));
             if (!buttons.isEmpty()) notice.addAction(button(context, all, tag, "hour", R.string.notices_hour, false));
             if ("due".equals(buttons)) notice.addAction(button(context, all, tag, "move", R.string.notices_move, true));
         }
@@ -88,12 +94,12 @@ final class Notices {
         post(context, tag, plain(context, "people", title, words, page, tag).setSilent(quietly));
     }
 
-    /** With nothing unread any more, what was about the Inbox goes from the phone's list; what's due stays, and so does a focus block's (Ring). */
+    /** With nothing unread any more, what was about the Inbox goes from the phone's list; what's due stays, and so do a focus block's (Ring) and a meeting's. */
     static void read(Context context) {
         NotificationManager phone = context.getSystemService(NotificationManager.class);
         for (StatusBarNotification one : phone.getActiveNotifications()) {
             String kind = or(one.getNotification().getChannelId(), "");
-            if (!"today".equals(kind) && !kind.startsWith(Ring.KIND)) phone.cancel(one.getTag(), one.getId());
+            if (!"today".equals(kind) && !kind.startsWith(Ring.KIND) && !Meeting.KIND.equals(kind)) phone.cancel(one.getTag(), one.getId());
         }
     }
 

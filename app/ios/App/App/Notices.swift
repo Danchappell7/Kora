@@ -16,11 +16,20 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         let hour = UNNotificationAction(identifier: "hour", title: "In 1 Hour")
         let move = UNNotificationAction(identifier: "move", title: "Move to Tomorrow", options: .authenticationRequired)
         let reply = UNTextInputNotificationAction(identifier: "reply", title: "Reply", options: .authenticationRequired, textInputButtonTitle: "Send", textInputPlaceholder: "Write a reply")
+        // (only an app that's in front may open another, so this one brings Kanbo there first)
+        let join = UNNotificationAction(identifier: Meeting.join, title: "Join", options: .foreground)
+        let today = UNNotificationAction(identifier: "today", title: "Add to Today")
+        // (it can't be taken back. "destructive", so that a double tap of the fingers on an Apple Watch doesn't press it: that takes the first button that isn't)
+        let approve = UNNotificationAction(identifier: "approve", title: "Approve", options: [.authenticationRequired, .destructive])
         func kind(_ name: String, _ buttons: [UNNotificationAction], hidden: String = "Something new in your Inbox") -> UNNotificationCategory {
-            UNNotificationCategory(identifier: name, actions: buttons, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden)
+            // (when somebody clears the end of a focus block, Kanbo is woken and takes the block off the Lock Screen as well)
+            UNNotificationCategory(identifier: name, actions: buttons, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden, options: name == Ring.group ? .customDismissAction : [])
         }
         center.delegate = self
-        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour]), kind(Ring.group, [], hidden: "The time is up")])
+        center.setNotificationCategories([kind("due", [done, hour, move], hidden: "A task is due"), kind("talk", [reply, hour]), kind("given", [hour]),
+            // (the server sends these to an app that says it knows them: src/lib/phoneNotices.ts)
+            kind("today", [today, hour]), kind("approve", [approve]), kind("answer", [reply], hidden: "Something new in your CRM"), kind(Ring.group, [], hidden: "The time is up"),
+            kind(Meeting.joined, [join], hidden: "A meeting is coming up"), kind(Meeting.plain, [], hidden: "A meeting is coming up")])
     }
 
     // MARK: May Kanbo show any?
@@ -68,6 +77,8 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     /// Seen, not heard; and not at all when that task is on the screen.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notice: UNNotification, withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void) {
         if let how = Ring.shown(notice, over: page?()) { return show(how) }
+        // (one that's in the list already and has only lost its name: Meeting.nameless)
+        if notice.request.content.interruptionLevel == .passive { return show(.list) }
         let task = notice.request.content.userInfo["task"] as? String ?? ""
         show(!task.isEmpty && (page?()?.absoluteString.contains("task=\(task)") ?? false) ? [] : [.banner, .list, .badge])
     }
@@ -93,13 +104,25 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive press: UNNotificationResponse, withCompletionHandler ended: @escaping () -> Void) {
         let notice = press.notification.request, said = notice.content.userInfo
         mark("a notice was pressed")
+        let tidied = FocusCard.tidy()
+        if press.actionIdentifier == UNNotificationDismissActionIdentifier {
+            Task { @MainActor in await tidied.value; ended() }
+            return
+        }
         if press.actionIdentifier == UNNotificationDefaultActionIdentifier {
             open(said["url"] as? String ?? "/inbox")
             return ended()
         }
+        if press.actionIdentifier == Meeting.join {
+            Meeting.open(said["join"] as? String)
+            return ended()
+        }
         // for whoever is signed in here, and nobody before them
-        guard let task = said["task"] as? String, UUID(uuidString: task) != nil, let me = Me.kept, me.user == said["user"] as? String else { return ended() }
-        var wish = Wish(path: "/task/\(task)/", body: [:], title: notice.content.title, page: said["url"] as? String ?? "/", user: me.user)
+        guard let me = Me.kept, me.user == said["user"] as? String else { return ended() }
+        func id(_ of: String) -> String? { (said[of] as? String).flatMap { UUID(uuidString: $0) == nil ? nil : $0 } }
+        // what the button is about: the request itself, a comment in the CRM, or the task
+        guard let way = press.actionIdentifier == "approve" ? id("approval").map({ "/approval/\($0)/" }) : id("crm").map({ "/crm/\($0)/" }) ?? id("task").map({ "/task/\($0)/" }) else { return ended() }
+        var wish = Wish(path: way, body: [:], title: notice.content.title, page: said["url"] as? String ?? "/", user: me.user)
         var again: UNNotificationRequest?
         switch press.actionIdentifier {
         case "done": wish.path += "done"
@@ -108,13 +131,22 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
             again = notice
         case "move":
             wish.path += "move"
-            wish.body = ["date": tomorrow()]
+            wish.body = ["date": day(1)]
+        case "today":
+            // (the day it's pressed: one that gets through tomorrow is told so, and isn't put on tomorrow)
+            wish.path += "today"
+            wish.body = ["date": day(0), "timezone": TimeZone.current.identifier]
+        case "approve":
+            // (as it was when the notice was written: once that has changed Kanbo says so, and approves nothing)
+            guard let asked = said["asked"] as? String else { return ended() }
+            wish.path += "approve"
+            wish.body = ["asked": asked]
         case "reply":
             let words = ((press as? UNTextInputNotificationResponse)?.userText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if words.isEmpty { return ended() }
             wish.path += "reply"
             wish.body = ["body": words]
-            if let to = said["comment"] as? String { wish.body["to"] = to }
+            if let to = said["comment"] as? String, id("crm") == nil { wish.body["to"] = to }
         default: return ended()
         }
         let more = UIApplication.shared.beginBackgroundTask(withName: "A button on a notice")
@@ -138,12 +170,13 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         SceneDelegateProxy.shared.handle(openURL: page)
     }
 
-    private func tomorrow() -> String {
+    /// 0: today, 1: tomorrow
+    private func day(_ ahead: Int) -> String {
         let day = DateFormatter()
         day.calendar = Calendar(identifier: .gregorian)
         day.locale = Locale(identifier: "en_US_POSIX")
         day.dateFormat = "yyyy-MM-dd"
-        return day.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date())
+        return day.string(from: Calendar.current.date(byAdding: .day, value: ahead, to: Date()) ?? Date())
     }
 
     // MARK: Asking Kanbo for it
@@ -167,9 +200,12 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
                 if status == 0 { return ended(.nobody) }
                 if status == 401 {
                     // (the page may have been given a new key a moment ago)
-                    if let now = Me.kept, now.user == me.user, now.key != me.key { return self.send(wish, now, ended) }
+                    if let now = Me.kept, now.key != me.key {
+                        // (somebody else is signed in by now: nothing of theirs goes)
+                        return now.user == me.user ? self.send(wish, now, ended) : ended(.out)
+                    }
                     self.shut = me.key
-                    Places.forget()
+                    self.signedOut()
                     return ended(.out)
                 }
                 let said = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:], task = said["id"] as? String
@@ -179,13 +215,13 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
                     return ended(.over)
                 }
                 guard Door.isNo(status, said) else { return ended(.later) }
-                // (a task is kept until Kanbo's page has shown it. Without room for that, or when they've just signed out, it stays as it is and is asked again)
-                if wish.path == "/task" {
+                // (a task or a reply is kept until Kanbo's page has shown it: a notice shows only the beginning of a long one. Without room for that, or when they've just signed out, it stays as it is and is asked again)
+                if wish.path == "/task" || wish.path.hasSuffix("/reply") {
                     let why = said["message"] as? String ?? "That didn't work."
                     guard Me.kept?.user == wish.user, Brought.refused(wish, why) else { return ended(.later) }
                     return self.say("no", wish, why + " Open Kanbo to copy what you wrote.") { ended(.over) }
                 }
-                self.say("no", wish, wish.body["body"].map { "Your reply wasn't sent: “\($0)”" } ?? said["message"] as? String ?? "That didn't work. Open Kanbo to try again.") { ended(.over) }
+                self.say("no", wish, said["message"] as? String ?? "That didn't work. Open Kanbo to try again.") { ended(.over) }
             }
         }.resume()
     }
@@ -228,13 +264,24 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
     /// Tasks that are in Kanbo, which didn't say under what id: their pictures ask again the next time it starts.
     private var unsure: Set<String> = []
 
+    /// Kanbo doesn't know this phone's key any more: they've signed out on another device, because this one is lost perhaps. What would go on saying
+    /// what they work on and whom they meet goes at once; the rest goes with Kanbo's page, when it's next open (leave).
+    func signedOut() {
+        Places.forget()
+        Meeting.set([])
+        _ = Ring.set([])
+        FocusCard.show(nil)
+    }
+
     /// Signed out: nothing here is for the next person. (A task or a reply they've written stays theirs, as pictures do: it goes once they're signed in here again)
     func leave() {
         Waiting.keep(Waiting.all.filter { $0.path == "/task" || $0.body["body"] != nil })
         Places.forget()
         Told.forget()
+        FocusCard.show(nil)
         center.removeAllDeliveredNotifications()
         center.removeAllPendingNotificationRequests()
+        Meeting.set([])   // (nor one that's being planned at this very moment)
         center.setBadgeCount(0)
         DispatchQueue.main.async { UIApplication.shared.unregisterForRemoteNotifications() }
     }

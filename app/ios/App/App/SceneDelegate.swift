@@ -10,8 +10,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let asked = connectionOptions.shortcutItem { open(asked) }
     }
 
-    /// What was pressed on a notice while there was no connection.
-    func sceneDidBecomeActive(_ scene: UIScene) { Notices.shared.sendWaiting() }
+    /// What was pressed on a notice while there was no connection. And a focus block that's over goes from the Lock Screen.
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        Notices.shared.sendWaiting()
+        FocusCard.tidy()
+    }
 
     /// What was changed here is in the widgets as soon as somebody sees them.
     func sceneDidEnterBackground(_ scene: UIScene) { WidgetCenter.shared.reloadAllTimelines() }

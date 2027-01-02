@@ -14,7 +14,8 @@
 
    A task of nothing but words the phone adds by itself. One that Kanbo
    wouldn't have is shown here as well, with its words, and how many still
-   wait is said as somebody signs out.
+   wait is said as somebody signs out. A reply to a notice that Kanbo wouldn't
+   have is shown in the same way.
 
    They belong to whoever shared them: the phone tells nobody else of
    them, and signing out asks first, as for unsent changes. What's given
@@ -25,9 +26,9 @@
 import { inHand, isNative, onPhone, phone } from "./native";
 
 export interface BroughtFile { id: string; name: string; mime: string; size: number }
-/** One task's. `task`: its id, once Kanbo has answered; `no`: it wouldn't have it (then also what they wrote, and what Kanbo said, and there may be no files). `sent`: how many are on it by now. */
-export interface Brought { id: string; title: string; task?: string; no?: boolean; sent: number; files: BroughtFile[]; words?: string; note?: string; why?: string }
-/** What can't go where it was meant to. "gone": the task, or their way to change it; "refused": the task was never added; "file": Kanbo won't have these. */
+/** One task's. `task`: its id, once Kanbo has answered; `no`: it wouldn't have it (then also what they wrote, and what Kanbo said, and there may be no files); `reply`: it wasn't a task, but an answer to the notice called `title`. `sent`: how many are on it by now. */
+export interface Brought { id: string; title: string; task?: string; no?: boolean; reply?: boolean; sent: number; files: BroughtFile[]; words?: string; note?: string; why?: string }
+/** What can't go where it was meant to. "gone": the task, or their way to change it; "refused": the task was never added, or the reply never sent; "file": Kanbo won't have these. */
 export interface Stuck { item: Brought; why: "gone" | "refused" | "file" }
 
 /** They've reached a task: whoever has it open looks again. */
@@ -58,16 +59,16 @@ export const onBrought = (f: () => void): (() => void) => { listening.add(f); re
 export const stuckNow = (): Stuck | null => stuck;
 /** What still waits on this phone, for whoever is asked about. */
 export const waitingFiles = (): BroughtFile[] => flat;
-let flat: BroughtFile[] = [], lost: Stuck[] = [], kept = { wait: 0, refused: 0 };
-/** Tasks that aren't in Kanbo and stay here when they sign out. `wait`: added once they can be, with pictures or without; `refused`: words that Kanbo wouldn't have. */
-export const keptTasks = (): { wait: number; refused: number } => kept;
+let flat: BroughtFile[] = [], lost: Stuck[] = [], kept = { wait: 0, refused: 0, replies: 0 };
+/** Tasks that aren't in Kanbo and stay here when they sign out. `wait`: added once they can be, with pictures or without; `refused`: words that Kanbo wouldn't have; `replies`: the same, of answers to a notice. */
+export const keptTasks = (): { wait: number; refused: number; replies: number } => kept;
 /** …and what of it can't go, whether they've been asked about it or not. */
 export const lostFiles = (): Stuck[] => lost;
 function sort(): void { lost = here.flatMap((item): Stuck[] => { const no = cant.get(item.id); return item.no ? (item.files.length ? [{ item, why: "refused" }] : []) : no ? [{ item: { ...item, title: no.title }, why: no.why }] : []; }); }
 function show(items: Brought[], wait = kept.wait): void {
   here = items; sort();
-  const now = items.flatMap((i) => i.files), refused = items.filter((i) => i.no && !i.files.length).length, other = wait !== kept.wait || refused !== kept.refused;
-  if (other) kept = { wait, refused };
+  const now = items.flatMap((i) => i.files), words = items.filter((i) => i.no && !i.files.length), replies = words.filter((i) => i.reply).length, refused = words.length - replies, other = wait !== kept.wait || refused !== kept.refused || replies !== kept.replies;
+  if (other) kept = { wait, refused, replies };
   if (now.length || flat.length || other) { flat = now; changed(); }
 }
 
@@ -79,18 +80,20 @@ const name = (title: string): string => { const all = [...title]; return all.len
 /** What happened to them, and where they are now. */
 export function aboutStuck({ item: it, why }: Stuck): { title: string; text: string } {
   const item = { ...it, title: name(it.title) };
+  if (why === "refused" && item.reply) return { title: "Your reply wasn’t sent", text: `It was your answer to “${item.title}”. ${item.why || "Kanbo couldn’t take it."} What you wrote is still on this ${inHand()}.` };
   if (why === "refused" && !item.files.length) return { title: `“${item.title}” isn’t in Kanbo`, text: `${item.why || "Kanbo couldn’t add the task you wrote, or it has been deleted since."} What you wrote is still on this ${inHand()}.` };
   const n = item.files.length, still = `still on this ${inHand()}.`, its = `Its ${n === 1 ? "" : `${n} `}${called(item.files)} ${n === 1 ? "is" : "are"} ${still}`;
   if (why === "refused") return { title: `“${item.title}” isn’t in Kanbo`, text: `${item.why || "Kanbo couldn’t add the task you shared, or it has been deleted since."} ${its}` };
   if (why === "gone") return { title: `Your ${called(item.files)} couldn’t be added`, text: `“${item.title}” isn’t there any more, or you can’t change it. ${its}` };
   return { title: `Your ${called(item.files)} couldn’t be added`, text: `Kanbo couldn’t take ${n === 1 ? `“${item.files[0].name}”` : `${n} ${called(item.files)}`} for “${item.title}”, so ${n === 1 ? "it’s" : "they’re"} ${still}` };
 }
-/** What becomes of the tasks that stay here when they sign out. */
-export function aboutKept({ wait, refused }: { wait: number; refused: number }): string {
+/** What becomes of the tasks and replies that stay here when they sign out. */
+export function aboutKept({ wait, refused, replies }: { wait: number; refused: number; replies: number }): string {
   const many = (n: number) => (n === 1 ? "1 task" : `${n} tasks`);
   return [
     wait && `${many(wait)} you added here ${wait === 1 ? "hasn’t" : "haven’t"} reached Kanbo yet. If you sign out, ${wait === 1 ? "it stays" : "they stay"} on this ${inHand()}, and ${wait === 1 ? "it’s" : "they’re"} added when you sign in here again.`,
     refused && `Kanbo couldn’t add ${many(refused)} you wrote. ${refused === 1 ? "It stays" : "They stay"} on this ${inHand()}, and you’re asked about ${refused === 1 ? "it" : "them"} when you sign in here again.`,
+    replies && `${replies === 1 ? "A reply" : `${replies} replies`} you wrote couldn’t be sent. ${replies === 1 ? "It stays" : "They stay"} on this ${inHand()}, and you’re asked about ${replies === 1 ? "it" : "them"} when you sign in here again.`,
   ].filter(Boolean).join(" ");
 }
 /** All that they wrote, to be pasted somewhere else. */
@@ -111,7 +114,7 @@ export async function lookForBrought(uid: string): Promise<BroughtFile[]> {
   return flat;
 }
 /** Is there anything to ask about before they sign out? */
-export async function waitsHere(uid: string): Promise<boolean> { await lookForBrought(uid); return flat.length + kept.wait + kept.refused > 0; }
+export async function waitsHere(uid: string): Promise<boolean> { await lookForBrought(uid); return flat.length + kept.wait + kept.refused + kept.replies > 0; }
 
 async function read(item: string, f: BroughtFile): Promise<File> {
   const parts: BlobPart[] = [];
@@ -248,4 +251,4 @@ export async function forgetBrought(uid: string, all = false): Promise<void> {
   show([], 0);
 }
 
-export function __resetBroughtForTests(): void { owner = null; tell = null; here = []; flat = []; kept = { wait: 0, refused: 0 }; stuck = null; going = null; again = false; pressed = false; held = 0; lost = []; rest.clear(); cant.clear(); wontGo.clear(); leftAlone.clear(); toldOf.clear(); ready.clear(); listening.clear(); }
+export function __resetBroughtForTests(): void { owner = null; tell = null; here = []; flat = []; kept = { wait: 0, refused: 0, replies: 0 }; stuck = null; going = null; again = false; pressed = false; held = 0; lost = []; rest.clear(); cant.clear(); wontGo.clear(); leftAlone.clear(); toldOf.clear(); ready.clear(); listening.clear(); }

@@ -1,0 +1,36 @@
+/* KANBO — before a meeting: the card (SoonCard.tsx). A raised strip like a message, in the corner nothing else uses; the exceptions are at the end. */
+.ksoon {
+  position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 16px; z-index: 1200;   /* (with the messages: over every layer) */
+  display: flex; align-items: flex-start; gap: 4px; box-sizing: border-box; width: 340px; max-width: calc(100vw - 32px); padding: 10px 6px 10px 14px;
+  border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--e2); color: var(--ink);
+  font: 500 13px/20px var(--font-ui); animation: ksoonIn var(--d-2) var(--ease);
+}
+@keyframes ksoonIn { from { opacity: 0.35; translate: 0 -6px; } }
+.ksoon ul { flex: 1; min-width: 0; display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ksoon li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ksoon li + li { padding-top: 10px; border-top: 1px solid var(--hairline); }
+.ksoon-text { flex: 1; min-width: 0; display: grid; }
+.ksoon-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ksoon-text b { font-weight: 600; }
+.ksoon-text span { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ksoon-text em { font-style: normal; color: var(--ink); }
+.ksoon .ksoon-place { color: var(--ink-3); }
+.ksoon a.kbtn { text-decoration: none; }
+@media (max-width: 799px) { .ksoon { left: 16px; right: 16px; width: auto; } }
+@media (min-width: 600px) and (max-width: 799px) { .ksoon { left: auto; width: 360px; } }
+/* where the page has a second bar up there it's under that: a list of tasks; and the Calendar, under the days' names as well, and beside an event that's open */
+@media (min-width: 800px) {
+  body:has(.ktv-bar) .ksoon { top: calc(112px + env(safe-area-inset-top, 0px)); }
+  body:has(.kcal) .ksoon { top: calc(152px + env(safe-area-inset-top, 0px)); }
+  body:has(.kcal > .kcal-detail:not([data-left])) .ksoon { right: 336px; }
+  /* a window in the middle has its × just there, and room above it; Settings is taller, and has nothing in that corner at its foot */
+  body:has(.ksheet-layer[data-side="center"]) .ksoon { top: calc(16px + env(safe-area-inset-top, 0px)); }
+  body:has(.kset-layer) .ksoon { top: auto; bottom: 16px; }
+}
+/* a menu opens over it, never under it (as with the messages) */
+body:has([data-kpop]) .ksoon { z-index: 1099; }
+/* on a phone the page's tabs and buttons are up there too: over the bar at the bottom; and higher where a message, a button or a sheet's own buttons are just above it */
+@media (max-width: 799px) {
+  body:has(.kmnav) .ksoon { top: auto; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.kmnav):has(.ktoast, .kmail-fab, .kdesk-bar, [aria-modal="true"]) .ksoon { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+}

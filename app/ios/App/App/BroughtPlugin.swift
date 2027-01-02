@@ -25,7 +25,8 @@ final class BroughtPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["tasks": tasks.count, "items": here.filter { $0.no || !$0.files.isEmpty }.map { it in
             var said: [String: Any] = ["id": it.wish.id, "title": it.wish.title, "no": it.no, "sent": it.sent, "files": it.files.map { ["id": $0.id, "name": $0.name, "mime": $0.mime, "size": $0.size] as [String: Any] }]
             said["task"] = it.task
-            if it.no { (said["words"], said["note"], said["why"]) = (it.wish.body["text"] ?? it.wish.body["title"], it.wish.body["note"], it.why) }
+            if it.no { (said["words"], said["note"], said["why"]) = (it.wish.body["text"] ?? it.wish.body["title"] ?? it.wish.body["body"], it.wish.body["note"], it.why) }
+            said["reply"] = it.wish.path.hasSuffix("/reply")
             return said
         }])
     }

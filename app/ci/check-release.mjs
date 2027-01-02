@@ -130,8 +130,9 @@ export function pagesOf(elf) {
 }
 /** Classes that are called by name, and got another one. (R8 writes "old -> new:" for each it touched.) */
 export const renamed = (mapping, names) => names.filter((n) => { const m = mapping.match(new RegExp(`^${n.replace(/[.$]/g, "\\$&")} -> (.+):$`, "m")); return m && m[1] !== n; });
-/** Nothing of ours asks for these, and each would have to be explained to Google. */
-const NEVER = /(AD_ID|LOCATION|CONTACTS|CALL_LOG|CALL_PHONE|PHONE_STATE|SMS|RECORD_AUDIO|CAMERA|READ_MEDIA_\w+|EXTERNAL_STORAGE|QUERY_ALL_PACKAGES|EXACT_ALARM|SYSTEM_ALERT_WINDOW|REQUEST_INSTALL_PACKAGES|BLUETOOTH\w*)$/;
+/** Nothing of ours asks for these, and each would have to be explained to Google. (SCHEDULE_EXACT_ALARM does nothing until somebody allows it,
+ *  for meetings on the minute: app/README.md. USE_EXACT_ALARM, which comes with the app, is for clocks and calendars only.) */
+const NEVER = /(AD_ID|LOCATION|CONTACTS|CALL_LOG|CALL_PHONE|PHONE_STATE|SMS|RECORD_AUDIO|CAMERA|READ_MEDIA_\w+|EXTERNAL_STORAGE|QUERY_ALL_PACKAGES|(?<!SCHEDULE_)EXACT_ALARM|SYSTEM_ALERT_WINDOW|REQUEST_INSTALL_PACKAGES|BLUETOOTH\w*)$/;
 
 /** `badging` and `tree`: what aapt2 says of the app; `files` and `bundle`: what's in the two; `mapping`: R8's list; `plugins`: Capacitor's list of plug-ins; `libs`: [{ at, page }]; `server`: as above. */
 export function androidTrouble({ badging, tree, files, bundle, mapping, plugins, libs = [], pretend = [], server = true }, want) {

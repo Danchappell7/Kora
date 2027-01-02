@@ -240,7 +240,7 @@ describe("sign-out on a shared device", () => {
   });
 
   describe("in the phone app, with pictures that aren't on their task yet", () => {
-    type Item = { id: string; user: string; title: string; task?: string; no?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[]; words?: string };
+    type Item = { id: string; user: string; title: string; task?: string; no?: boolean; reply?: boolean; sent: number; files: { id: string; name: string; mime: string; size: number }[]; words?: string };
     let kept: Item[], asked: string[], share: () => unknown; const w = window as { Capacitor?: unknown };
     const pictures = (many: number): Item => ({ id: "w1", user: "u1", title: "Call the printer", task: "t1", sent: 0, files: Array.from({ length: many }, (_, i) => ({ id: `f${i}`, name: `Picture ${i + 1}.jpg`, mime: "image/jpeg", size: 1 })) });
     beforeEach(() => { asked = []; share = () => ({ activityType: "" }); h.attach.mockImplementation(async () => ({ title: "Call the printer" })); w.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", addListener: () => {}, nativePromise: async (p: string, m: string, o: { user?: string; file?: string; all?: boolean }) => {
@@ -304,6 +304,12 @@ describe("sign-out on a shared device", () => {
       fireEvent.click(screen.getByRole("button", { name: "Stay signed in" })); await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull()); expect(h.auth.signOut).not.toHaveBeenCalled();
       kept.push({ ...pictures(0), id: "w9", task: undefined, no: true, words: "Order the sign" }); fireEvent.click(screen.getByText("sign out")); expect(await screen.findByRole("alertdialog")).toHaveTextContent("Kanbo couldn’t add 1 task you wrote. It stays on this phone, and you’re asked about it when you sign in here again.");
       fireEvent.click(screen.getByRole("button", { name: "Sign out" })); await waitFor(() => expect(nav.restart).toHaveBeenCalled()); expect(kept).toHaveLength(4); expect(asked).not.toContain("Brought.forget"); off.mockRestore();
+    });
+    it("a reply that Kanbo wouldn't have, and nothing else: it's called a reply, and stays", async () => {
+      signedIn(); kept = [{ ...pictures(0), id: "w1", task: undefined, no: true, reply: true, words: "The large one" }]; const { nav } = await inKanbo();
+      fireEvent.click(screen.getByText("sign out")); const ask = await screen.findByRole("alertdialog", { name: "Your reply isn’t in Kanbo" }, { timeout: 3000 });
+      expect(ask).toHaveTextContent("A reply you wrote couldn’t be sent. It stays on this phone, and you’re asked about it when you sign in here again."); expect(ask).not.toHaveTextContent(/task|discard/);
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" })); await waitFor(() => expect(nav.restart).toHaveBeenCalled()); expect(kept).toHaveLength(1); expect(asked).not.toContain("Brought.forget");
     });
     it("a picture whose task waits as well: the picture goes when they say so, the task stays, and both are said", async () => {
       signedIn(); kept = [{ ...pictures(1), task: undefined }]; const { nav } = await inKanbo(); const off = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);

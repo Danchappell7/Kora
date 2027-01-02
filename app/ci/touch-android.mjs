@@ -394,6 +394,79 @@ if (signin) {
   await press("Add"); await nap(2000); await connect(); await nap(18_000); await open(); say(`words that Kanbo won't have  ->  ${await shows("isn’t in Kanbo")}`); await nap(800); photo("in-33-refused");
   const block = () => ask(`document.querySelector('[aria-label="What you wrote"]')?.innerText.replace(/\\s+/g, " ") ?? "NOTHING"`); say(`what was written  ->  ${await block()}`); await tap("=Copy", 1500); say(`copied  ->  ${await shows("Copied.")}`); photo("in-33-copied");
   await tap("=Delete it", 2000); await open(); await heading(/Today|My tasks|Rillbrook/); await nap(3000); say(`deleted, and opened again  ->  ${(await block()) === "NOTHING" ? "it has gone" : "IT'S STILL ASKED ABOUT"}`);
+  // before a meeting (Meeting.java): her calendar is there from here on (pretend.mjs), with one in about seven minutes and one she declined. Told five minutes before, with Join;
+  // a press on that opens the link outside Kanbo, and a press on the notice itself opens Today
+  const starts = (Math.ceil(Date.now() / 60_000) + 7) * 60_000; writeFileSync(`${out}/meeting`, String(starts));
+  await open(); await heading(/Today|My tasks|Rillbrook/); await nap(7000); await menu(); await tap("=Settings", 2500); await tap("Notifications", 3000);
+  const before = (min) => ask(`(() => { const l = [...document.querySelectorAll("label")].find((x) => x.textContent === "Before a meeting"), s = l && document.getElementById(l.htmlFor); if (!s) return "NO SUCH ROW"; const was = s.value; s.scrollIntoView({ block: "center" }); s.value = "${min}"; s.dispatchEvent(new Event("change", { bubbles: true })); return new Promise((r) => setTimeout(() => r(was + " -> " + s.value), 2500)); })()`);
+  const names = `document.getElementById([...document.querySelectorAll(".ktoggle-label")].find((x) => x.textContent === "Show names and titles")?.htmlFor)?.getAttribute("aria-checked")`;
+  say(`"Before a meeting", minutes  ->  ${await before(5)}`); if (await ask(names) !== "true") await turn("Show names and titles"); photo("in-40-meeting-settings");
+  // (to be on time it needs the phone's own "Alarms & reminders": the row says so and opens that page. Allowed there, and back in Kanbo, the sentence has gone)
+  const late = () => ask(`document.body.innerText.includes("Android may bring it late")`), allowed = () => sh("cmd", "appops", "get", id, "SCHEDULE_EXACT_ALARM").trim().replace(/\s+/g, " ").slice(0, 120);
+  if (await late()) {
+    say(`it may come late, and the row says so  |  ${allowed()}`); await tap("Alarms & reminders", 3000); say(`its button  ->  ${front() ? "STILL KANBO" : words().slice(0, 160)}`); photo("in-40-meeting-allow");
+    sh("cmd", "appops", "set", id, "SCHEDULE_EXACT_ALARM", "allow"); await nap(1500); sh("am", "start", "-n", `${id}/.MainActivity`); await nap(3000); say(`allowed, and back in Kanbo  ->  ${(await late()) ? "IT STILL SAYS SO" : "the sentence has gone"}  |  ${allowed()}`);
+  } else say(`nothing is said about it coming late  |  ${allowed()}`);
+  await tap("Close settings");
+  // (an alarm is listed under what its intent does, not under its class: "tag=*walarm*:exact", a line below "Alarm{… uk.co.kanbo.app}")
+  const clocks = sh("dumpsys", "alarm").split("\n").map((l) => l.trim()), ours = clocks.flatMap((l, i) => (l.includes(`${id}}`) ? [clocks.slice(i, i + 3).join(" ")] : [])), by = (w) => ours.some((l) => l.includes(`walarm*:${w}`));
+  say(`the phone is to wake Kanbo for it: ${by("exact") ? "yes, to the minute" : by("still") ? "ONLY ROUGHLY" : `NOT FOUND AMONG ITS ALARMS: ${ours.join(" / ").slice(0, 300) || "none of Kanbo's"}`}`); sh("input", "keyevent", "3"); await nap(1500);
+  const met = () => /NotificationRecord\([^)]*tag=m0@/.test(sh("dumpsys", "notification")), due = starts - 300_000; let heard = 0; for (; !heard && Date.now() < starts + 60_000; await nap(1000)) if (met()) heard = Date.now();
+  say(`before a meeting  ->  ${heard ? `said ${((heard - due) / 1000).toFixed(0)} s after it was due` : "NOT SAID"}  |  ${sh("logcat", "-d", "-s", "kanbo-meeting").split("\n").filter((l) => l.includes("woken")).map((l) => l.slice(l.indexOf("woken"))).join(", ").trim() || "nothing woke it"}`); photo("in-40-meeting");
+  if (heard) {
+    await shade("in-40-meeting-list", "Join"); const list = words(); say(`what it says  ->  ${list.match(/Design review.{0,80}/)?.[0] ?? `NO DESIGN REVIEW: ${list.slice(0, 200)}`}${/declined/.test(list) ? "  |  THE ONE SHE DECLINED IS THERE TOO" : ""}`);
+    if (await press("Join")) { await nap(5000); say(`Join  ->  ${front() ? "KANBO IS IN FRONT" : `opened outside Kanbo: ${sh("dumpsys", "activity", "activities").match(/topResumedActivity=.*? (\S+\/\S+)/)?.[1] ?? "?"}`}`); photo("in-40-meeting-join"); }
+    sh("input", "keyevent", "3"); await nap(1000); await shade("in-40-meeting-again", "Design review"); if (await press("Design review")) { await nap(4000); say(`a press on the notice itself  ->  ${front() ? await see() : "KANBO DIDN'T OPEN"}  |  the notice: ${met() ? "STILL THERE" : "gone"}`); photo("in-40-meeting-today"); }
+  }
+  sh("cmd", "statusbar", "collapse"); rmSync(`${out}/meeting`, { force: true });
+  // the countdown as a Live Update (Ring.java), from Android 16: on the lock screen, and at the top of the home screen. What the phone made of it stands in its own list
+  const kind = () => { const one = sh("dumpsys", "notification").split("NotificationRecord(").find((r) => /^[^)]*tag=focus-countdown\b/.test(r)); return one ? /flags=(?:0x)?[\w|]+/.exec(one)?.[0] ?? "NO FLAGS" : "NO COUNTDOWN"; };
+  const level = Number(sh("getprop", "ro.build.version.sdk")), live = () => { const k = kind(); return `${k}${/^NO/.test(k) ? "" : `  ->  ${/PROMOTED_ONGOING/.test(k) ? "a Live Update" : level < 36 ? "as it always was" : "NOT A LIVE UPDATE"}`}`; };
+  await tap("My tasks"); await add("Mend the gate 30m 2026-01-02"); if (/over it/.test(await see())) await tap("=Close"); await tap("Mend the gate"); await tap("Start 30m focus", 3500); say(`a focus block on Android's level ${level}  ->  ${await focusing()}  |  ${live()}`);
+  sh("input", "keyevent", "3"); await nap(2500); photo("in-41-lock-home"); sh("input", "keyevent", "26"); await nap(2000); sh("input", "keyevent", "224"); await nap(2500); spot("Focus"); say(`the lock screen: ${words().slice(0, 260)}`); photo("in-41-lock");
+  sh("wm", "dismiss-keyguard"); await nap(2000); sh("am", "start", "-n", `${id}/.MainActivity`); await nap(2500); await tap("Pause focus timer"); await nap(1000); say(`paused  ->  ${kind()}`);
+  await tap("Resume focus timer"); await nap(1000); say(`going on  ->  ${live()}`); await tap("Reset timer"); await nap(1000); say(`stopped  ->  ${listed("focus-countdown") ? "THE COUNTDOWN IS STILL THERE" : "the countdown has gone"}`); await tap("Exit");
+  // the newer buttons: an approval, one that has changed since, a task for today, and an answer in the CRM. "Approve" is there from Android 12: before that
+  // a phone can't be told to unlock first. And from a locked phone, which asks for its PIN before anything is approved
+  const since = async (from) => { await nap(4000); return asked().slice(from).replace(/^\s*\|\s*/, "") || "nothing"; }, sdk = +sh("getprop", "ro.build.version.sdk");
+  sh("input", "keyevent", "3"); await nap(1200); await clean(); let so = asked().length; await comes("approve"); await shade("in-42-press-approve", "Approve");
+  if (sdk < 31) { say(`Android ${sdk}, before 12: ${spot("Approve") ? "APPROVE IS THERE" : "no Approve, and the notice is there"}  ->  ${words().slice(0, 200)}`); }
+  else {
+    await press("Approve"); say(`Approve  ->  asked: ${await since(so)}`); await clean(); so = asked().length; await comes("changed"); await shade("in-42-press-changed", "Approve"); await press("Approve");
+    say(`one that has changed  ->  asked: ${await since(so)}`); await shade("in-42-press-changed-told", "It has changed"); say(`and told: ${/It has changed since you were asked/.test((spot("It has changed"), words())) ? "yes" : `NO  |  ${words()}`}`);
+  }
+  await clean(); so = asked().length; await comes("today"); await shade("in-42-press-today", "Add to Today"); await press("Add to Today"); say(`Add to Today  ->  asked: ${await since(so)}`);
+  await clean(); so = asked().length; await comes("answer"); await shade("in-42-press-crm", "Reply");
+  if (await press("Reply")) { sh("input", "text", "I%swill%sring%sthem"); await nap(1000); photo("in-42-press-crm-reply"); await press("Send", named); say(`a reply in the CRM  ->  asked: ${await since(so)}`); }
+  if (sdk >= 31) {
+    await clean(); so = asked().length; sh("locksettings", "set-pin", "1234"); sh("input", "keyevent", "223"); await nap(2500); await comes("approve"); sh("input", "keyevent", "224"); await nap(1500); await shade("in-42-press-locked", "Approve");
+    if (await press("Approve")) { const before = await since(so); photo("in-42-press-locked-pin"); sh("input", "text", "1234"); sh("input", "keyevent", "66"); say(`Approve on a locked phone  ->  before the PIN: ${before}  |  after it: ${await since(so)}`); photo("in-42-press-locked-after"); }
+    say(`the PIN is off again: ${sh("locksettings", "clear", "--old", "1234").trim() || "nothing said"}`); sh("input", "keyevent", "224"); sh("wm", "dismiss-keyguard"); await nap(1500);
+  }
+  await clean();
+  // the Calendar page under a real finger, with her week in it (pretend.mjs, "calendar"). A swipe moves the hours or brings the next days, and makes nothing; a finger that's held makes
+  // something at that hour, and carries it to another one; it's in the month and the list as well, and there without a connection
+  writeFileSync(`${out}/calendar`, ""); await open(); await heading(/Today|My tasks|Rillbrook/); await nap(6000); await menu(); await tap("=Calendar", 5000);
+  const columns = `[...document.querySelectorAll(".kcg-day")].filter((e) => { const r = e.getBoundingClientRect(); return r.x >= 30 && r.x < innerWidth - 10; })`, hours = `document.querySelector(".kcg-canvas")`;
+  const diary = () => ask(`(() => { const c = document.querySelector(".kcal"), s = document.querySelector(".kcg-scroll"); if (!c) return "NO CALENDAR"; return c.dataset.view + (s ? ": " + ${columns}.map((e) => e.getAttribute("aria-label")).join(", ") + ", from " + (s.scrollTop / ${hours}.offsetHeight * 24).toFixed(1) + " h" : "") + (document.querySelector("[role=dialog]:not([aria-hidden])") ? "  over it: A WINDOW" : ""); })()`);
+  const lies = (what) => ask(`[...new Set([...document.querySelectorAll(".kcal-body [aria-label]")].map((e) => e.getAttribute("aria-label")).filter((x) => x.startsWith(${JSON.stringify(what)})))].join("  /  ") || "NOT THERE"`);
+  const hour = async (col, minute) => { const at = await ask(`(() => { const d = ${columns}[${col}]?.getBoundingClientRect(), h = ${hours}?.getBoundingClientRect(); return d && h ? [(d.x + d.width / 2) * devicePixelRatio, (h.y + ${minute} / 1440 * h.height) * devicePixelRatio] : null; })()`); return Array.isArray(at) ? [Math.round(at[0] + at0[0]), Math.round(at[1] + at0[1])] : [540, 1200]; };
+  const toasted = () => ask(`[...document.querySelectorAll(".ktoast")].map((e) => e.innerText.replace(/\\s+/g, " ").trim()).join(" / ") || "nothing said"`);
+  const held = async (from, to, name) => { const step = (k) => from.map((v, i) => Math.round(v + ((to[i] - v) * k) / 8)).join(" "); sh(`input motionevent DOWN ${from.join(" ")}; sleep 0.9; ${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `input motionevent MOVE ${step(k)}`).join("; ")}; sleep 0.5`); if (name) photo(name); sh(`input motionevent UP ${to.join(" ")}`); await nap(1800); };
+  say(`the Calendar page  ->  ${await diary()}  |  ${await lies("Team catch-up")}`); await drawn(); photo("in-43-calendar");
+  for (let i = 0; i < 6; i++) { const y = (await hour(1, 15 * 60))[1]; if (y > 900 && y < 1500) break; const by = Math.max(-700, Math.min(700, 1200 - y)); sh("input", "swipe", "540", String(1200 - by / 2), "540", String(1200 + by / 2), "700"); await nap(1200); }
+  say(`the hours moved with a finger  ->  ${await diary()}`);
+  sh("input", "swipe", "900", "1250", "200", "1250", "250"); await nap(1800); say(`a swipe to the side  ->  ${await diary()}`); sh("input", "swipe", "200", "1250", "900", "1250", "250"); await nap(1800); say(`and back  ->  ${await diary()}`);
+  const three = await hour(1, 15 * 60 + 5); await held(three, three); say(`a finger held at 15:00 tomorrow  ->  ${await see()}`); photo("in-43-held");
+  await tap("Title", 1200); await type("Measure the shelf"); photo("in-43-typed"); if (/keyboard$/.test(await see())) { sh("input", "keyevent", "4"); await nap(1200); } await tap("Add task", 2500); say(`added there  ->  ${await lies("Measure the shelf")}  |  ${await toasted()}`); await drawn(); photo("in-43-added");
+  const quiet = async () => { for (let i = 0; i < 15 && (await toasted()) !== "nothing said"; i++) await nap(1000); };   // (so that "Undo" is the one of what comes next)
+  await quiet(); const five = await hour(1, 17 * 60 + 5); await held(await hour(1, 15 * 60 + 5), five, "in-43-carried"); say(`held, and carried two hours down  ->  ${await lies("Measure the shelf")}  |  ${await toasted()}`); photo("in-43-moved");
+  await tap("=Undo", 2000); say(`Undo  ->  ${await lies("Measure the shelf")}`); await quiet();
+  const on = await hour(1, 15 * 60 + 5); sh("input", "tap", ...on.map(String)); await nap(2500); say(`a tap on it  ->  ${await see()}`); photo("in-43-open"); await back(); say(`and Back  ->  ${await diary()}`);
+  const view = async (name) => { await tap("Shown", 1500); await tap(`=${name}`, 2500); await drawn(); say(`${name}  ->  ${await diary()}  |  ${await lies("Measure the shelf")}  |  ${await lies("Harbour & Vale")}`); photo(`in-43-${name.replace(/\W/g, "").toLowerCase()}`); };
+  await view("Month"); await view("List"); await view("3 days");
+  await cutOff(); await open(); await heading(/Calendar|Today|My tasks|Rillbrook/); await nap(4000); if (!/^3 days|days/.test(String(await diary()))) { await menu(); await tap("=Calendar", 4000); } await drawn(); say(`without a connection  ->  ${await page()}  |  ${await diary()}  |  ${await lies("Measure the shelf")}  |  ${await lies("Harbour & Vale")}`); photo("in-43-flight");
+  await connect(); rmSync(`${out}/calendar`, { force: true }); await nap(4000); await tap("=Today", 2500);
   // how long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and in flight mode
   const LAST = "The last of 20000 shelves", shelf = () => ask(`new Promise((done) => { const q = indexedDB.open("kanbo-crm-copy"); q.onerror = () => done("no shelf"); q.onsuccess = () => { try { const g = q.result.transaction("rows").objectStore("rows").getAll(IDBKeyRange.bound("kanbo|", "kanbo|\\uffff"));
     g.onsuccess = () => { q.result.close(); done(g.result.reduce((n, r) => n + (r.tasks?.length ?? 0), 0) + " tasks on the phone's shelf, and " + (localStorage.getItem("kanbo-offline-snapshot")?.length ?? 0) + " letters about them in the page's own storage"); }; } catch (e) { done(String(e)); } }; })`, 20_000);
@@ -402,6 +475,8 @@ if (signin) {
     let now = ""; while (Date.now() - from < most * 1000 && !(now = String(await ask(`document.body?.innerText.toLowerCase().includes(${JSON.stringify(words.toLowerCase())}) ? "there " + Math.round(performance.now()) + " ms after its page began" : ""`, 700))).startsWith("there")) await nap(100);
     say(`${what}  ->  ${now.startsWith("there") ? `after ${((Date.now() - from) / 1000).toFixed(1)} s (${now})` : `NOT THERE WITHIN ${most} s`}  |  ${await see()}`);
   };
+  // (Kanbo opens where somebody was last, and what's measured here is Today)
+  await open(); await heading(/Today|My tasks|Rillbrook/); if (!(await see()).startsWith("/today")) await tap("=Today", 2500);
   await started("one more start: Today", "Today"); writeFileSync(`${out}/many`, "20000"); await nap(5000);
   await started("20,000 tasks, read for the first time", LAST, 150); await nap(20_000); say(await shelf()); photo("in-32-many");
   await nap(50_000); await started("opened again, with a sign-in that has run out", LAST); photo("in-32-again"); await nap(10_000);

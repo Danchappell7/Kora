@@ -32,6 +32,8 @@ import { rememberSettingsLink } from "./lib/settingsLink";
 import { crmTheme, kanboTheme, paintTheme } from "./lib/crmTheme";
 import { keepZone } from "./lib/deviceZone";
 import { isNative } from "./lib/native";
+import { keepMeetings } from "./lib/beforeMeeting";
+import { forgetSoon, keepSoon, soonChunk, useSoon } from "./lib/soon";
 import { keepPhone, leftElsewhere, quietRing } from "./lib/phoneNotices";
 import { offerScan } from "./lib/scanOffer";
 import { keepAgreements } from "./lib/agreements";
@@ -45,7 +47,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 export default function Root({ admin = false }: { admin?: boolean }) {
   return (
     <AuthProvider>
-      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <Current><TermsFirst><InviteQuestion><Gate /></InviteQuestion></TermsFirst><AppleConnected /><Safety /><Zone /></Current>}
+      {admin ? <Suspense fallback={null}><AdminApp /></Suspense> : <Current><TermsFirst><InviteQuestion><Gate /></InviteQuestion></TermsFirst><AppleConnected /><Safety /><Zone /><Soon /></Current>}
     </AuthProvider>
   );
 }
@@ -82,8 +84,16 @@ function Zone() {
   const { user } = useAuth(), uid = user?.id ?? null;
   useEffect(() => keepZone(uid), [uid]);
   useEffect(() => keepPhone(uid), [uid]);
+  useEffect(() => keepMeetings(uid), [uid]);
   useEffect(() => keepAgreements(uid), [uid]);
   return isNative() ? <><Brought key={uid ?? "nobody"} uid={uid} /><Placed uid={uid} /></> : null;
+}
+
+/** Before a meeting, on the website: in a corner of whichever area is open. */
+function Soon() {
+  const { user } = useAuth(), uid = user?.id ?? null, { cards, now } = useSoon(), Card = soonChunk.loaded?.SoonCard;
+  useEffect(() => keepSoon(uid), [uid]);
+  return Card && cards.length ? <Card cards={cards} now={now} /> : null;
 }
 
 /** Kanbo or its CRM, by the address: Back and Forward cross between them too. */
@@ -111,6 +121,7 @@ export function Gate() {
     if (e) rememberEmailConfirm(e);
     void quietRing();                // (a block that runs is theirs, not the next person's: nor is its end)
     void leftElsewhere();            // (and the phone's own window doesn't name their projects any more)
+    forgetSoon();                    // (on the website: what their meetings are called, and the notices of them)
     offerScan(false);                // (nor does its icon lead into their CRM)
     rememberSettingsLink();          // (0064: the email about a report opens Settings › Reports)
   }, [signedOut]);

@@ -18,6 +18,7 @@ import type { Task, Project, Member, Workspace, Subscription, IconName, SavedSea
 import type { Route } from "../app-types";
 import { CRM_LINK, navItems, placeOf, type NavItem } from "../lib/nav";
 import { crmArea, switchArea } from "../entryChunks";
+import { useSoonLine } from "../lib/soon";
 import { accessOn } from "../lib/projectAccess";
 import { isViewActive, useViewerMarks, viewRoute } from "../lib/views";
 import { useProjectDropTarget } from "../lib/dropActions";
@@ -362,6 +363,14 @@ function readRecent(userId: string): string[] {
     const v = JSON.parse(localStorage.getItem(recentKey(userId)) || "[]");
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   } catch { return []; }
+}
+
+/* ---------------- what's next ---------------- */
+
+/** Beside Calendar: when the next meeting is, from half an hour before. It's read out as part of the link's name. */
+function NextMeeting() {
+  const line = useSoonLine();
+  return line && <span className="knav-count"><span className="sr-only">, next meeting </span>{line}</span>;
 }
 
 /* ---------------- Focus pill ---------------- */
@@ -714,7 +723,7 @@ export function Sidebar({ route, setRoute, workspace, setWorkspace, workspaces, 
     } else if (n.id === "team" && !ctx.personal && teamBadge && teamBadge > 0) {
       trailing = <span className="knav-count" data-tone="signal" aria-hidden="true">{teamBadge}</span>;
       name = `${n.label}, ${teamBadge} at risk`;
-    }
+    } else if (n.id === "calendar") trailing = <NextMeeting />;
     return (
       <button key={n.id} type="button" className="knav" data-active={active || undefined} aria-current={active ? "page" : undefined}
         aria-label={name} onClick={() => setRoute(n.route)} {...prefetchProps(n.route)}

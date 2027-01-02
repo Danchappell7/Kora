@@ -228,7 +228,7 @@ describe("sending to one phone", () => {
 });
 
 /** push_subscriptions and app_devices, as far as pushToUser uses them. */
-function rows(o: { phones?: PhoneRow[]; browsers?: Record<string, unknown>[]; phoneError?: unknown; webError?: unknown }) {
+function rows(o: { phones?: PhoneRow[]; versions?: { id: string; app_version: string | null }[] | Error; browsers?: Record<string, unknown>[]; phoneError?: unknown; webError?: unknown }) {
   const changed: { id: unknown; handle: unknown; patch: Record<string, unknown> }[] = [], asked: string[] = [];
   const from = (t: string) => {
     const f: Record<string, unknown> = {}; let patch: Record<string, unknown> | null = null;
@@ -236,6 +236,7 @@ function rows(o: { phones?: PhoneRow[]; browsers?: Record<string, unknown>[]; ph
       then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) => {
         asked.push(patch ? `change ${t}` : t);
         if (patch) changed.push({ id: f.id, handle: f.handle, patch });
+        else if (t === "app_devices") return (o.versions instanceof Error ? Promise.reject(o.versions) : Promise.resolve({ data: o.versions ?? [], error: null })).then(ok, no);
         return Promise.resolve(patch ? { data: null, error: null } : { data: o.webError ? null : o.browsers ?? [], error: o.webError ?? null }).then(ok, no);
       } };
     return q;
@@ -286,6 +287,26 @@ describe("to everything a person has (pushToUser)", () => {
     expect(await go({ phoneError: { code: "PGRST202", message: "Could not find the function public.app_devices_to_push(p_user) in the schema cache" } })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0 });
     expect(said()).toBe("");
     expect(await go({ phoneError: { code: "57014", message: "canceling statement due to statement timeout" } })).toEqual({ total: 0, sent: 0, failed: 0, pruned: 0, readFailed: true });
+  });
+  it("the newer buttons go only to an app that says it knows them; any other, and one that can't be asked about, gets the notice as it always was", async () => {
+    const asksIt: PushMessage = { title: "Ana asked for your approval", body: "Order the sign", url: "/?task=t-1", tag: "approval-a", kind: "approval", task: "t-1", approval: { id: "a-1", asked: "f".repeat(32) } };
+    const given = taskEventPush("assigned", "Ana", "Order the sign", "t-1"), crm: PushMessage = { title: "Ana mentioned you", body: "", url: "/crm/o/x/y/comments", tag: "crm-n", crm: "c-1" };
+    const got = async (m: PushMessage, versions: Parameters<typeof rows>[0]["versions"], more: Partial<PhoneRow> = {}) => {
+      const d = rows({ phones: [phone(more), droid(more)], versions }), n = net(() => new Response("{}", { status: 200 }));
+      await pushToUser(d.db, U, m, only(), { fetch: n.fetch, now: NOW });
+      const of = (host: string) => JSON.parse(n.asked.find((a) => a.url.includes(host))!.body); const apple = of("apple"), google = of("fcm").message.data;
+      const { category } = apple.aps; expect(category).toBe(google.buttons); for (const k of ["approval", "asked", "crm"]) expect(apple[k]).toBe(google[k]);
+      return [category, apple.approval, apple.asked, apple.crm, d.asked.filter((x) => x === "app_devices").length];
+    };
+    const both = (v: string | null) => ["p1", "p2"].map((id) => ({ id, app_version: v })), none = undefined;
+    expect(await got(asksIt, both("1.1+press"))).toEqual(["approve", "a-1", "f".repeat(32), none, 1]);
+    expect(await got(asksIt, both("1.1+press"), { details: false })).toEqual([none, none, none, none, 1]);   // (nobody approves what they can't see)
+    expect(await got(given, both("1.1+press"))).toEqual(["today", none, none, none, 1]); expect(await got(crm, both("1.1+other+press"))).toEqual(["answer", none, none, "c-1", 1]);
+    for (const v of [both("1.1"), both(null), both("1.1+pressing"), [], new Error("no answer")]) {
+      expect(await got(asksIt, v)).toEqual([none, none, none, none, 1]); expect((await got(given, v))[0]).toBe("given"); expect((await got(crm, v)).slice(0, 4)).toEqual([none, none, none, none]);
+    }
+    expect((await got(taskEventPush("comment", "Ana", "B", "t-1"), both("1.1+press")))).toEqual(["talk", none, none, none, 0]);   // (a notice that has none of them costs nothing more)
+    expect(new TextDecoder().decode(encodePushMessage({ ...asksIt, crm: "c-1" }))).not.toMatch(/a-1|c-1|fff/);                      // (a browser is never sent any of it)
   });
   it("with nothing for phones set up, nobody asks the database about them", async () => {
     const d = rows({ phones: [phone()] });

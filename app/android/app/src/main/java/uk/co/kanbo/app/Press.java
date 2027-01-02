@@ -1,11 +1,14 @@
 package uk.co.kanbo.app;
 
+import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.core.app.RemoteInput;
 import androidx.work.BackoffPolicy;
@@ -25,6 +28,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -53,9 +57,50 @@ public class Press extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent press) {
+        // "Approve" is for an unlocked phone. The phone sees to that itself (setAuthenticationRequired), but a watch may press it from afar. Just after
+        // it was unlocked it can still say that it's locked, so it's asked twice
+        if (!"approve".equals(press.getStringExtra("what")) || !locked(context)) {
+            take(context, press);
+            return;
+        }
+        PendingResult held = goAsync();
+        new Handler(Looper.getMainLooper()).postDelayed(
+            () -> {
+                Bundle said = press.getBundleExtra("said");
+                if (!locked(context)) take(context, press);
+                else if (said != null && Notices.isFor(context, said.getString("user"))) Notices.say(
+                    context,
+                    Notices.or(said.getString("title"), "Kanbo"),
+                    context.getString(R.string.notices_locked),
+                    Notices.or(said.getString("url"), "/inbox"),
+                    Notices.or(said.getString("tag"), "kanbo"),
+                    true
+                );
+                held.finish();
+            },
+            1500
+        );
+    }
+
+    private static boolean locked(Context context) {
+        return context.getSystemService(KeyguardManager.class).isDeviceLocked();
+    }
+
+    private static String id(Bundle said, String of) {
+        String id = said.getString(of);
+        return id != null && id.matches("[0-9a-fA-F-]{36}") ? id : null;
+    }
+
+    private static void take(Context context, Intent press) {
         Bundle said = press.getBundleExtra("said");
-        String what = Notices.or(press.getStringExtra("what"), ""), task = said == null ? null : said.getString("task");
-        if (task == null || !task.matches("[0-9a-fA-F-]{36}")) return;
+        String what = Notices.or(press.getStringExtra("what"), "");
+        if (said == null) return;
+        // what it's about: the request itself, a comment in the CRM, or the task
+        String approval = id(said, "approval"), crm = id(said, "crm"), task = id(said, "task"), about = null;
+        if ("approve".equals(what)) about = approval == null ? null : "/approval/" + approval + "/";
+        else if (crm != null) about = "/crm/" + crm + "/";
+        else if (task != null) about = "/task/" + task + "/";
+        if (about == null) return;
         String tag = Notices.or(said.getString("tag"), "kanbo");
         // for whoever is signed in here, and nobody before them
         if (!Notices.isFor(context, said.getString("user"))) {
@@ -74,22 +119,27 @@ public class Press extends BroadcastReceiver {
                     return;
                 }
             } else if ("move".equals(what)) body.put("date", LocalDate.now().plusDays(1).toString());
+            // (the day it's pressed: one that gets through tomorrow is told so, and isn't put on tomorrow)
+            else if ("today".equals(what)) body.put("date", LocalDate.now().toString()).put("timezone", ZoneId.systemDefault().getId());
+            // (as it was when the notice was written: once that has changed Kanbo says so, and approves nothing)
+            else if ("approve".equals(what)) body.put("asked", Notices.or(said.getString("asked"), ""));
             else if ("reply".equals(what)) {
                 Bundle typed = RemoteInput.getResultsFromIntent(press);
                 CharSequence words = typed == null ? null : typed.getCharSequence("words");
                 if (words == null || words.toString().trim().isEmpty()) return;
                 body.put("body", words.toString().trim());
-                if (said.getString("comment") != null) body.put("to", said.getString("comment"));
+                if (crm == null && said.getString("comment") != null) body.put("to", said.getString("comment"));
                 // Android shows a reply as being sent until the notice is told something: that it's here
                 Notices.say(context, Notices.or(said.getString("title"), "Kanbo"), context.getString(R.string.notices_sending), Notices.or(said.getString("url"), "/inbox"), tag, true);
             } else if (!"done".equals(what)) return;
         } catch (JSONException never) {
             return;
         }
-        if (!send(context, "/task/" + task + "/" + way, body.toString(), UUID.randomUUID().toString(), said.getString("title"), said.getString("url"), said.getString("user"), tag)) {
-            // (only words that are very long are too much for it: then they're told back)
-            String why = "reply".equals(what) ? context.getString(R.string.notices_no_reply, body.optString("body")) : context.getString(R.string.notices_no);
-            Notices.say(context, Notices.or(said.getString("title"), "Kanbo"), why, Notices.or(said.getString("url"), "/inbox"), tag, false);
+        if (!send(context, about + way, body.toString(), UUID.randomUUID().toString(), said.getString("title"), said.getString("url"), said.getString("user"), tag)) {
+            // (only words that are very long are too much for it: then Kanbo's page shows them, and without room for that they're told back)
+            String title = Notices.or(said.getString("title"), "Kanbo"), why = "reply".equals(what) ? context.getString(R.string.notices_no_reply, body.optString("body")) : context.getString(R.string.notices_no);
+            if ("reply".equals(what) && Brought.refused(context, UUID.randomUUID().toString(), said.getString("user"), title, body.optString("body"), context.getString(R.string.notices_long))) why = context.getString(R.string.notices_no_task, context.getString(R.string.notices_long));
+            Notices.say(context, title, why, Notices.or(said.getString("url"), "/inbox"), tag, false);
             return;
         }
         if (!"reply".equals(what)) Notices.clear(context, tag);
@@ -106,7 +156,10 @@ public class Press extends BroadcastReceiver {
         JSONObject now = Notices.me(context);
         if (now != null && !now.optString("key").equals(me.optString("key"))) return false;
         shut = me.optString("key");
-        Places.only(context, ""); // (signed out on another device: the names of their projects aren't shown here any more)
+        // (signed out on another device: the names of their projects, their meetings and what they're working on aren't shown here any more)
+        Places.only(context, "");
+        Meeting.set(context, null);
+        Ring.set(context, null);
         return true;
     }
 
@@ -300,8 +353,13 @@ public class Press extends BroadcastReceiver {
                 if (getRunAttemptCount() < 20) return Result.retry();
                 if (kept != null) return later(kept, id, false);
             }
-            String why = reply ? context.getString(R.string.notices_no_reply, in(body, "body")) : in(answer.words, "message");
-            if (kept != null) {
+            String why = in(answer.words, "message");
+            if (reply) {
+                // (a notice shows only the beginning of a long one: Kanbo's page shows all of it. Without room for that it's told back here)
+                why = Notices.or(why, context.getString(R.string.notices_away));
+                boolean here = Brought.refused(context, id, getInputData().getString("user"), Notices.or(title, "Kanbo"), in(body, "body"), why);
+                why = here ? context.getString(R.string.notices_no_task, why) : context.getString(R.string.notices_no_reply, in(body, "body"));
+            } else if (kept != null) {
                 Brought.answered(context, id, null, why);
                 if (!why.isEmpty()) why = context.getString(R.string.notices_no_task, why);
             }

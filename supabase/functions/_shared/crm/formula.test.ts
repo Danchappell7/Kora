@@ -34,6 +34,14 @@ const run = (expr: string, o: { on?: string; output?: AttrConfig["output"]; more
 const check = (expr: string, extra: Attribute[] = [], self?: string) => checkFormula(expr, [...base, ...extra].filter((a) => a.objectId === "deals"), ctxOf(extra), self);
 const wrong = (expr: string, extra: Attribute[] = [], self?: string) => { const c = check(expr, extra, self); if (c.ok) throw new Error(`${expr} passed`); return c; };
 
+describe("the next time with somebody", () => {
+  it("is nothing once it has begun, as in the column", () => {
+    const next = A("companies", "next", "interaction", { comms: "next" }), f = A("companies", "f", "formula", { expr: "{next}", output: "timestamp" }), ctx = ctxOf([next, f]);
+    const on = (iso: string) => evaluateFormula(f, { record: { ...records.find((r) => r.id === "c1")!, comms: { next: { at: iso, userId: "u1", kind: "meeting" } } }, entry: null }, ctx);
+    expect([on("2026-12-26T19:59:00Z"), on("2026-12-26T20:30:00Z")]).toEqual([null, "2026-12-26T20:30:00.000Z"]);
+  });
+});
+
 describe("reading the language", () => {
   it.each<[string, Value | null]>([
     ["1 + 2 * 3", 7], ["(1 + 2) * 3", 9], ["2 ^ 3 ^ 2", 512], ["-2 ^ 2", -4], ["2 ^ -1", 0.5], ["10 - 4 - 3", 3], ["100 / 10 / 2", 5], ["0.1 + 0.2", 0.3], ["20% * 50", 10], ["5 × 4 ÷ 2 − 1", 9], ["--3", 3], ["1 - -1", 2],

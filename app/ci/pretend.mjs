@@ -103,11 +103,15 @@ function device(q, at, body, answer) {
     const on = (date, some) => ({ date, left: some.length, overdue: 0, items: some.map(line) });
     return answer(200, { v: 1, unread: 3, days: [on(day(0), open.filter((t) => !t.due_date || t.due_date <= day(0))), on(day(1), open.filter((t) => t.due_date === day(1)))] });
   }
+  // an approval, and an answer in the CRM: "asked" is what the notice was about, as it was when it was written
+  if (at === `/approval/${APPROVAL}/approve`) return body?.asked === ASKED ? answer(200, { id: APPROVAL }) : answer(422, { error: "refused", message: "It has changed since you were asked, so it wasn't approved. Open Kanbo to look at it again." });
+  if (at === `/crm/${CRM_SAID}/reply`) return answer(201, { id: randomUUID() });
   const task = tables.tasks?.find((t) => at.includes(t.id));
   if (!task) return answer(404, { error: "gone", message: "That task isn't there any more." });
   if (at.endsWith("/done")) { task.status = "done"; task.completed_at = new Date().toISOString(); }
   if (at.endsWith("/reopen")) { task.status = "todo"; task.completed_at = null; }
   if (at.endsWith("/move")) task.due_date = body?.date;
+  if (at.endsWith("/today")) task.plan_today = true;
   if (at.endsWith("/reply")) (tables.comments ??= []).push({ id: randomUUID(), task_id: task.id, user_id: ada.id, author_name: "Ada Park", body: body?.body, mentions: [], created_at: new Date().toISOString() });
   answer(at.endsWith("/reply") ? 201 : 200, { id: task.id, title: task.title, date: task.due_date ?? null, time: null });
 }
@@ -120,8 +124,18 @@ function longTalk(task) {
 }
 /** A task a teammate has just given her. Nothing tells the page (there's no live line here), so it's seen once the page is read again. */
 function given(title) { const like = tables.tasks?.[0]; if (!like) return; tables.tasks.push({ ...like, id: randomUUID(), title, description: null, status: "todo", completed_at: null, due_date: null, due_time: null, created_at: new Date().toISOString() }); say(`a task from Leo: "${title}"`); }
-/** A notice for Ada's phone, with everything Kanbo's server sends (phonepush.ts). `buttons`: due, talk or given; or "comment", about one of many. */
+const APPROVAL = "0a0a0a0a-0000-4000-8000-0000000000e1", CRM_SAID = "0a0a0a0a-0000-4000-8000-0000000000e2", ASKED = "a5".repeat(16);
+/** A notice for Ada's phone, with everything Kanbo's server sends (phonepush.ts). `buttons`: due, talk, given, today, approve or answer; "comment", about one of
+ *  many; or "changed", an approval that's no longer what it was. */
 function noticeFor(buttons, title) {
+  if (buttons === "answer") {
+    const r = tables.crm_records[0];
+    return { title: `Leo Grant mentioned you on ${r.name}`, body: "Open the CRM to see it.", url: `/crm/o/companies/${r.id}/comments#${CRM_SAID}`, user: ada.id, tag: "crm-e2", count: "3", channel: "people", buttons, crm: CRM_SAID };
+  }
+  if (buttons === "approve" || buttons === "changed") {
+    const task = tables.tasks?.find((t) => t.title === title) ?? tables.tasks?.at(-1) ?? { id: randomUUID(), title: "Order more chairs" };
+    return { title: "Leo Grant asked for your approval", body: task.title, url: `/?task=${task.id}`, user: ada.id, kind: "approval", task: task.id, tag: `approval-${buttons}`, count: "3", channel: "people", buttons: "approve", approval: APPROVAL, asked: buttons === "approve" ? ASKED : "0".repeat(32) };
+  }
   if (buttons === "comment") {
     const task = tables.tasks?.find((t) => t.title === title) ?? tables.tasks?.[0], one = task && longTalk(task);
     if (one) return { title: "Leo Grant commented", body: task.title, url: `/?task=${task.id}&comment=${one.id}`, user: ada.id, kind: "comment", task: task.id, tag: `task-${task.id}`, count: "4", channel: "tasks", buttons: "talk", comment: one.id };
@@ -271,7 +285,13 @@ const server = createServer(async (q, r) => {
   if (at === "/functions/v1/crm" && url.searchParams.get("action") === "ping" && asks()) return answer(200, { ok: true, ai: true });
   // the website's file with the lowest version that still works
   if (at === "/app-version.json") { const low = away && existsSync(beside("lowest")) ? readFileSync(beside("lowest"), "utf8").trim() : null; if (low) say(`asked for the lowest version: ${low}`); return low ? answer(200, { ios: low, android: low }) : answer(404, { message: "no such file" }); }
-  if (meets && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, canWrite: true, selectedCalendars: [{ id: "ada", name: "Ada's calendar", color: "#3f7de0", primary: true, canWrite: true }] }] });
+  // (Ada's calendar: the store pictures have one from the start, the phones' test only once it has written when her meeting begins. Beside it lies one she declined)
+  const starts = away && existsSync(beside("meeting")) ? +readFileSync(beside("meeting"), "utf8") : 0;
+  const due = starts ? ["Design review", "A meeting she declined"].map((title, i) => ({ id: `m${i}`, title, start: new Date(starts).toISOString(), end: new Date(starts + 1_800_000).toISOString(), allDay: false, provider: "google", connectionId: "c1", calendarId: "w", ...(i ? { remind: false } : { joinUrl: "https://meet.example/design-review" }) })) : null;
+  // (…and a week of it for the Calendar page, while the file "calendar" is there. Only to be read: that's all Kanbo does with it yet, supabase/functions/_shared/calWrites.ts)
+  const week = !due && away && existsSync(beside("calendar")) ? herWeek() : null;
+  if (week && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: week, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, selectedCalendars: [{ id: "ada", name: "Ada's calendar", color: "#3f7de0", primary: true }] }] });
+  if ((due ?? meets) && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: due ?? meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, canWrite: true, selectedCalendars: [{ id: "ada", name: "Ada's calendar", color: "#3f7de0", primary: true, canWrite: true }] }] });
   if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
   // what Kanbo's server would send this phone: Android's test hands it over itself
@@ -296,6 +316,11 @@ if (away) setInterval(() => {
   gone = !gone; say(gone ? `nobody answers from here on (sign-ins renewed so far: ${renewed})` : "it answers again");
   if (gone) { server.close(); server.closeAllConnections(); } else server.listen(+port);
 }, 200);
+/** Ada's meetings from today on, some of them with Leo. */
+const herWeek = () => [[0, 10, 30, "Team catch-up", leo], [0, 14, 45, "Launch plan"], [1, 9, 60, "Harbour & Vale, first ideas", leo], [2, 11, 45, "New website, how it looks"]].map(([n, hour, long, title, with_], i) => {
+  const time = (minute) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
+  return { id: `w${i}`, title, start: time(0), end: time(long), allDay: false, provider: "google", connectionId: "c1", calendarId: "ada", calendarName: "Ada's calendar", color: "#3f7de0", attendees: [{ email: ada.email, name: "Ada Park", organizer: true }, ...(with_ ? [{ email: with_.email, name: with_.name }] : [])] };
+});
 // a great many tasks, asked for with a file as well ("20000"): a team's, in the workspace that came last. The last of them is Ada's, and due today
 const many = away ? beside("many") : null;
 if (many) setInterval(() => {

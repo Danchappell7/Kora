@@ -32,9 +32,11 @@ struct TodayView: View {
         }
         .foregroundStyle(Look.ink(dark))
         .widgetURL(Look.page("/today"))
-        // a tick is there at once: without this the phone fades slowly from one list to the next
+        // a tick is there at once: without this the phone fades slowly from one list to the next. (Words have a fade of their own, the last line: on the test
+        // phone it stood still half-way, a full ring beside words that weren't struck through yet)
         .animation(nil, value: now.day)
         .animation(nil, value: now.note)
+        .contentTransition(.identity)
     }
 
     // MARK: Small: how many, and what's next

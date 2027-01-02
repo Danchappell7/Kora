@@ -26,6 +26,9 @@ interface Address { handle: string; kind: string; env: string }
 export interface PhoneState { /** the phone's own yes: "ask" before anybody was asked */ allowed: "on" | "off" | "ask"; on: boolean; details: boolean; id: string }
 
 const MINE = "kanbo-phone", LEFT = "kanbo-phone-left", INSTALL = "kanbo-install";
+/** Said behind the app's version: its own code has "Approve", "Add to Today" and a reply in the CRM (Notices.swift, Notices.java), so the server may send
+ *  notices that have them (webpush.ts). An app that doesn't say it gets the buttons there always were. */
+const KNOWS = "+press";
 const AGAIN_MS = 12 * 3_600_000, NEW_KEY_MS = 30 * 86_400_000;
 
 const read = async <T>(name: string): Promise<T | null> => { try { return JSON.parse((await safe.getItem(name)) || "null") as T | null; } catch { return null; } };
@@ -70,7 +73,7 @@ async function register(uid: string, change: Partial<Pick<Mine, "on" | "details"
   // the last one it had is better than none: Apple and Google aren't always there
   if (on && (await allowed()) === "on") at = (await within(15_000, phone("Kanbo", "address") as Promise<unknown> as Promise<Address>)) ?? was?.at ?? null;
   const { data: id, error } = await supabase.rpc("save_app_device", { p_install: await install(), p_platform: platform(), p_name: named(),
-    p_version: (await ask<{ version?: string }>("App", "getInfo"))?.version ?? null, p_handle: at?.handle ?? null, p_handle_kind: at?.kind ?? null, p_handle_env: at?.env ?? null, p_details: details });
+    p_version: `${(await ask<{ version?: string }>("App", "getInfo"))?.version ?? "?"}${KNOWS}`, p_handle: at?.handle ?? null, p_handle_kind: at?.kind ?? null, p_handle_env: at?.env ?? null, p_details: details });
   if (!error && id === null && was && owner === uid) await clear();   // (suspended: they may have no phone here any more)
   if (error || typeof id !== "string" || owner !== uid) return null;
   let key = was?.id === id && Date.now() - was.made < NEW_KEY_MS ? was.key : "", made = was?.made ?? 0;
@@ -149,6 +152,19 @@ export function chooseRing(uid: string | undefined, yes: boolean): void { try { 
 function forgetRing(): void {
   try { for (const k of Object.keys(localStorage)) { if (k.startsWith(RING)) localStorage.removeItem(RING_SEEN + k.slice(RING.length)); if (k.startsWith(RING) || k.startsWith(NAMELESS)) localStorage.removeItem(k); } } catch { /* nothing was kept either */ }
 }
+/** …and the phone's word before a meeting (lib/beforeMeeting.ts): how long before, 0 for never, and whether it's on by itself (`own`), with the rest of Kanbo's
+ *  notices off. Beside it the meetings it's planned from. */
+export interface MeetChoice { min: number; own: boolean }
+export const MEET = "kanbo-before-meeting:", MEETINGS = "kanbo-meetings-ahead:";
+export function meetChosen(uid: string): MeetChoice | null { try { const c = JSON.parse(localStorage.getItem(MEET + uid) ?? "null") as MeetChoice | null; return typeof c?.min === "number" ? c : null; } catch { return null; } }
+export function chooseMeet(uid: string, c: MeetChoice): void { try { localStorage.setItem(MEET + uid, JSON.stringify(c)); } catch { /* as above */ } }
+/** Kanbo's notices go off, and this one with them. How long before is remembered for when they're on again. */
+function meetWithTheRest(uid: string): void { const c = meetChosen(uid); if (c?.own) chooseMeet(uid, { ...c, own: false }); }
+/** What their meetings are called, when they are and how to join goes, whoever's they are. */
+function forgetMeetings(): void {
+  try { for (const k of Object.keys(localStorage)) { if (k.startsWith(MEET)) meetWithTheRest(k.slice(MEET.length)); if (k.startsWith(MEETINGS)) localStorage.removeItem(k); } } catch { /* nothing was kept either */ }
+}
+const quietMeetings = async (): Promise<void> => { if (isNative()) await ask("Meeting", "clear"); };
 /** They're signing out. Their page stands there for some seconds yet, and nothing is set on the phone for them any more. */
 export const isLeaving = (): boolean => leaving;
 /** As it stands on this phone, with nobody asked and nobody told: for that notice. */
@@ -164,12 +180,14 @@ async function clear(): Promise<Mine | null> {
   const was = await read<Mine>(MINE);
   await safe.removeItem(MINE);
   forgetRing();
+  forgetMeetings();
   await ask("Kanbo", "leave");
   await quietRing();
+  await quietMeetings();
   return was;
 }
 /** Signed out without the button: on another device ("Sign out of all devices", when this phone is lost), or their sign-in ran out. */
-export async function leftElsewhere(): Promise<void> { if (!isNative()) return; if (await read<Mine>(MINE)) await leavePhone(); else forgetRing(); }
+export async function leftElsewhere(): Promise<void> { if (!isNative()) return; if (await read<Mine>(MINE)) await leavePhone(); else { forgetRing(); forgetMeetings(); await quietRing(); await quietMeetings(); } }
 
 /** Signing out. While the session can still say it, and never holding anybody up: without a connection the key says it later. */
 export async function leavePhone(): Promise<void> {
@@ -231,7 +249,7 @@ export const phonePush = {
     if (s?.on && !(await mine(owner ?? ""))?.at) { await setPhone({ on: false }); return { ok: false, reason: "failed", message: `This ${inHand()} couldn't be set up for notifications. Try again in a moment.` }; }
     return s?.on ? { ok: true } : { ok: false, reason: "failed", message: NOT_NOW };
   },
-  disable: async (): Promise<void> => { chooseRing(owner ?? undefined, false); await setPhone({ on: false }); icon = null; await quietRing(); await ask("Kanbo", "unread", { count: 0 }); },
+  disable: async (): Promise<void> => { chooseRing(owner ?? undefined, false); if (owner) meetWithTheRest(owner); await setPhone({ on: false }); icon = null; await quietRing(); await quietMeetings(); await ask("Kanbo", "unread", { count: 0 }); },
   /** What they chose with the switch in Settings is their answer: a no there is for good as well, and Today doesn't ask (lib/phoneOffers.ts). */
   chose: (on: boolean): void => { if (owner) offered(owner, "notices", { visit: 0, answer: on ? "yes" : "no" }); },
   test: async (): Promise<{ ok: boolean; message: string }> => {

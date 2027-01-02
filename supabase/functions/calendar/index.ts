@@ -73,9 +73,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   clampWindow, cleanIdentity, copyRank, dedupeEvents, eventId, fetchTargets, idTokenIdentity, isUuid, mapLimit, missingSelectionColumn,
-  normaliseGoogleCalendars, normaliseMicrosoftCalendars, paintCalendars, PALETTE, parseSelected, primarySelection, sameEmail,
-  selectionFrom, TimeoutError, unsavedPrimaryColours, validateSelection, withTimeout,
-  type FetchTarget, type ProviderCalendar, type ProviderKey, type SelectedCalendar,
+  normaliseGoogleCalendars, normaliseMicrosoftCalendars, ownersMissing, paintCalendars, PALETTE, parseSelected, primarySelection, sameEmail,
+  selectionFrom, shareAnswers, TimeoutError, toldSelected, unsavedPrimaryColours, validateSelection, withOwners, withTimeout,
+  type FetchTarget, type ProviderCalendar, type ProviderKey, type Said, type SelectedCalendar,
 } from "../_shared/calendars.ts";
 import { closedFor } from "../_shared/door.ts";
 import { ACTIONS, calendarAction } from "../_shared/calActions.ts";
@@ -83,6 +83,7 @@ import { CAL_WRITES } from "../_shared/calWrites.ts";
 import { AccountError, exchangeToken, freshToken as renewed, mayRead, mayWrite as gave, READS, SCOPES, type Conn, type TokenResponse } from "../_shared/calAccounts.ts";
 import { details, GOOGLE_FIELDS, GRAPH_SELECT, type Details } from "../_shared/calRead.ts";
 import { homeOf, phoneMark } from "../_shared/phoneApp.ts";
+import { googleEvent, microsoftEvent } from "../_shared/crm/sync.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -111,7 +112,7 @@ const MAX_TARGETS = 60;
 const PAGE = 250, PAGES = 4;
 /** …but in one request no more than this many pages after the first ones, and none that would begin this late: somebody's waiting for the page */
 const MORE_PAGES = 12, MORE_MS = 6_000;
-/** reading one not-yet-saved account's calendars while listing accounts (adoptPrimaries) */
+/** reading one account's calendars while listing accounts (adoptPrimaries, learnOwners) */
 const ADOPT_MS = 5_000;
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY);
@@ -177,13 +178,20 @@ async function providerGet(url: URL | string, token: string, headers: Record<str
   return await r.json();
 }
 
-/** Every calendar in a connected account. */
-async function listProviderCalendars(conn: Conn, token: string): Promise<ProviderCalendar[]> {
+/** Every calendar in a connected account. `all`: also those the person has hidden in Google, and however many there are (they aren't offered, but
+ *  one may have been chosen here before). */
+async function listProviderCalendars(conn: Conn, token: string, all = false): Promise<ProviderCalendar[]> {
   if (conn.provider === "google") {
-    const u = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+    const u = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList"), items: unknown[] = [];
     u.searchParams.set("maxResults", "250");
-    const data = await providerGet(u, token);
-    return normaliseGoogleCalendars(data.items);
+    if (all) u.searchParams.set("showHidden", "true");
+    for (let n = 0; n < (all ? 4 : 1); n++) {
+      const data = await providerGet(u, token);
+      if (Array.isArray(data.items)) items.push(...data.items);
+      if (typeof data.nextPageToken !== "string") break;
+      u.searchParams.set("pageToken", data.nextPageToken);
+    }
+    return normaliseGoogleCalendars(items, String(conn.account_email ?? ""));
   }
   const u = new URL("https://graph.microsoft.com/v1.0/me/calendars");
   u.searchParams.set("$top", "100");
@@ -198,6 +206,17 @@ interface ExtEvent extends Partial<Details> {
   connectionId: string; calendarId: string; calendarName: string; color: string;
   /** the iCal UID, for de-duplication (not sent to the app) */
   uid?: string | null;
+  /** to join it by video, as the CRM's Join button has it; and false: nothing to be reminded of (shareAnswers). For the phone app's reminder */
+  joinUrl?: string | null; remind?: false;
+  /** …which those two come from (not sent to the app) */
+  answer?: Said["answer"]; own?: boolean; meeting?: boolean;
+}
+
+/** What the phone's reminder wants to know of one (lib/beforeMeeting.ts in the app). An event that can't be read that way is still an event. */
+function forReminder(e: Record<string, any>, read: typeof googleEvent, answer: unknown, own: boolean): Pick<ExtEvent, "joinUrl" | "answer" | "own" | "meeting"> {
+  let m: ReturnType<typeof googleEvent> = null;
+  try { m = read(e); } catch { /* a time nobody can read */ }
+  return { joinUrl: m?.joinUrl ?? null, meeting: !!m, own, ...(answer === "declined" ? { answer: "no" as const } : answer && answer !== "none" ? { answer: "yes" as const } : {}) };
 }
 
 /** One reading of every chosen calendar: when it began, and the pages it may still read after each calendar's first. */
@@ -224,6 +243,7 @@ function graphNext(data: Record<string, unknown>): URL | null {
 /** One calendar's events in [startISO, endISO), tagged with where they came from. */
 async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, startISO: string, endISO: string, reading: Reading): Promise<{ events: ExtEvent[]; cut: boolean }> {
   const tag = { connectionId: conn.id, calendarId: cal.id, calendarName: cal.name, color: cal.color }, seen = { writes: mayWrite(conn.provider, conn.scope), email: conn.account_email ?? "" };
+  const own = cal.primary || cal.own === true || sameEmail(cal.id, conn.account_email);
   if (conn.provider === "google") {
     const u = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events`);
     u.searchParams.set("timeMin", startISO); u.searchParams.set("timeMax", endISO);
@@ -236,6 +256,7 @@ async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, 
       start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
       allDay: !e.start?.dateTime, provider: "google", uid: e.iCalUID ?? null, ...tag,
       ...details("google", e, { ...seen, role }),
+      ...forReminder(e, googleEvent, (Array.isArray(e.attendees) ? e.attendees as Record<string, any>[] : []).find((a) => a?.self === true)?.responseStatus, own),
     })).filter((e) => e.start && e.end) };
   }
   const u = new URL(cal.id === "primary"
@@ -250,6 +271,7 @@ async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, 
     end: e.end?.dateTime ? `${e.end.dateTime}Z`.replace("ZZ", "Z") : "",
     allDay: !!e.isAllDay, provider: "microsoft", uid: e.iCalUId ?? null, ...tag,
     ...details("microsoft", e, seen),
+    ...forReminder(e, microsoftEvent, e.responseStatus?.response, own),
   })).filter((e) => e.start && e.end) };
 }
 
@@ -457,6 +479,33 @@ async function adoptPrimaries(userId: string, rows: Conn[], opts: { only?: strin
   return rows;
 }
 
+/** A choice saved before whose calendar each one is was kept (`own`) learns it, once: the account's calendars are read again. Bounded and best
+ *  effort, like adoptPrimaries; until it has worked, only the primary counts as the person's own. What the page is told of its calendars doesn't
+ *  depend on it, so nobody waits for it (afterwards). */
+async function learnOwners(userId: string, rows: Conn[]): Promise<void> {
+  const unknown = rows.filter((r) => PROVIDERS[r.provider] && ownersMissing(parseSelected(r.selected_calendars)));
+  await mapLimit(unknown, PARALLEL, async (conn) => {
+    try {
+      const list = await withTimeout(async () => listProviderCalendars(conn, await freshToken(conn), true), ADOPT_MS);
+      // (read again just before: a choice that was made meanwhile, in another tab, stands)
+      const mine = () => admin.from("calendar_connections").select("selected_calendars, updated_at").eq("id", conn.id).eq("user_id", userId).maybeSingle();
+      const now = (await mine()).data as { selected_calendars?: unknown; updated_at?: string } | null, saved = parseSelected(now?.selected_calendars);
+      if (!now || !saved) return;
+      const known = withOwners(saved, list);
+      const { data } = await admin.from("calendar_connections").update({ selected_calendars: known })
+        .eq("id", conn.id).eq("user_id", userId).eq("updated_at", now.updated_at).select("id");
+      conn.selected_calendars = Array.isArray(data) && data.length ? known : now.selected_calendars;
+    } catch (e) { console.warn("calendar: couldn't read whose an account's calendars are yet", conn.id, whyFailed(e)); }
+  });
+}
+
+/** Done once the answer is on its way, where the server goes on running for it; elsewhere it's waited for. */
+function afterwards(work: Promise<unknown>): Promise<unknown> | undefined {
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  if (!rt?.waitUntil) return work;
+  rt.waitUntil(work);
+}
+
 const WRITER = new Set(["owner", "writer"]);
 /** Which calendars of each account that lets Kanbo write are its owner's to write in: asked each time, since whoever shares one can change
  *  that. Bounded: when it can't be asked, the main one is. */
@@ -581,13 +630,13 @@ Deno.serve(async (req) => {
     if (action === "list") {
       // (tokens are read only to save a not-yet-saved account's primary; they're never sent)
       const { rows, multi } = await loadConnections(user.id, "id, provider, account_email, created_at, access_token, refresh_token, expires_at, scope");
-      if (multi) await adoptPrimaries(user.id, rows);
+      if (multi) await Promise.all([adoptPrimaries(user.id, rows), afterwards(learnOwners(user.id, rows))]);   // (an account is in one of the two at most)
       const open = await openCalendars(rows);
       return json({
         multi, ...(CAL_WRITES ? { writes: true } : {}),
         connections: rows.map((r) => ({
           id: r.id, provider: r.provider, accountEmail: r.account_email ?? "",
-          selectedCalendars: multi ? parseSelected(r.selected_calendars)?.map((c) => ({ ...c, ...told(open.get(r.id)?.(c) ?? false) })) ?? null : null,
+          selectedCalendars: multi ? toldSelected(parseSelected(r.selected_calendars))?.map((c) => ({ ...c, ...told(open.get(r.id)?.(c) ?? false) })) ?? null : null,
           ...told(mayWrite(r.provider, r.scope)), createdAt: r.created_at,
           // (the names apps from before 0045 read)
           account_email: r.account_email ?? "", created_at: r.created_at,
@@ -611,8 +660,8 @@ Deno.serve(async (req) => {
       const chosen = new Set((selected ?? []).map((s) => s.id));
       return json({
         multi,
-        selectedCalendars: selected,
-        calendars: painted.map((c) => ({ ...c, selected: selected === null ? c.primary : chosen.has(c.id), ...told(mayWrite(conn.provider, conn.scope) && WRITER.has(c.accessRole)) })),
+        selectedCalendars: toldSelected(selected),
+        calendars: painted.map(({ own: _own, ...c }) => ({ ...c, selected: selected === null ? c.primary : chosen.has(c.id), ...told(mayWrite(conn.provider, conn.scope) && WRITER.has(c.accessRole)) })),
       });
     }
 
@@ -637,7 +686,7 @@ Deno.serve(async (req) => {
         if (missingSelectionColumn(error)) return json({ error: "Choosing calendars needs Kanbo's calendar update (database 0045).", reason: "needs_migration" }, 409);
         throw new Error(error.message);
       }
-      return json({ ok: true, selectedCalendars: selection });
+      return json({ ok: true, selectedCalendars: toldSelected(selection) });
     }
 
     if (action === "disconnect") {
@@ -700,9 +749,13 @@ Deno.serve(async (req) => {
         }
         warnings.push({ connectionId: conn.id, provider: conn.provider, accountEmail: conn.account_email ?? "", calendarId: cal.id, calendarName: cal.name, reason });
       });
-      const events = dedupeEvents(all, (e) => rank.get(e) ?? 0).map(({ uid: _uid, ...e }) => e)
+      // (shareAnswers hands back copies, in the same order: each keeps its place among the copies of one meeting)
+      const shared = shareAnswers(all), place = new Map(shared.map((e, i) => [e, rank.get(all[i]) ?? 0]));
+      const events = dedupeEvents(shared, (e) => place.get(e) ?? 0).map(({ uid: _uid, answer: _answer, own: _own, meeting: _meeting, joinUrl, ...e }) => (joinUrl ? { ...e, joinUrl } : e))
         .sort((a, b) => (Date.parse(a.start) || 0) - (Date.parse(b.start) || 0));
-      return json({ events, warnings });
+      // (`reminds`: it knows which of them to remind of. A page that reminds by itself says nothing without that: an older version of this couldn't tell
+      //  a declined meeting from the others)
+      return json({ events, warnings, reminds: true });
     }
 
     return json({ error: "unknown action" }, 400);

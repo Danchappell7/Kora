@@ -8,6 +8,8 @@ import { store, type Bootstrap } from "./data/store";
 import type { Task } from "./data/types";
 import { loadAllChunks } from "./lib/lazyLoad";
 import { arrive, __resetNativeForTests } from "./lib/native";
+import { goSoon } from "./lib/soonClock";
+import { pathOf } from "./lib/soonRules";
 import { backFromAway } from "./lib/whileAway";
 
 const real = store.bootstrap.bind(store), wasConfigured = store.configured, w = window as { Capacitor?: unknown }, media = window.matchMedia;
@@ -134,4 +136,11 @@ it("pulled down while the list is being read, and something has changed since: i
   how = async () => full; await act(async () => { first(full); });
   expect(await screen.findByText("Updated just now", undefined, { timeout: 3000 })).toBeInTheDocument(); expect(screen.queryByText(/Can.t reach Kanbo/)).toBeNull();
   expect(vi.mocked(store.bootstrap).mock.calls.length).toBeGreaterThan(n);
+}, 20_000);
+
+it("the word before a meeting, pressed: the Calendar, with its event open, and its own address again; in a page that's open and in one that isn't", async () => {
+  const from = new Date(), e = (await store.calendarEvents(new Date(+from - 864e5).toISOString(), new Date(+from + 7 * 864e5).toISOString())).events.find((x) => !x.allDay && new Date(x.start).getDay() % 6)!, chosen = () => [...document.querySelectorAll("[data-block][data-sel]")].map((b) => b.getAttribute("data-block"));
+  const path = pathOf({ id: "", ids: [], event: e.id, title: "", calendar: "", starts: Date.parse(e.start), ends: 0 }, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  window.history.replaceState(null, "", "/today"); const { unmount } = open(); await nav(); await beat(200); act(() => goSoon(path)); await waitFor(() => expect(chosen()).toEqual([e.id]), { timeout: 5000 }); expect(address()).toBe("/calendar"); unmount();
+  window.history.replaceState(null, "", path); open(); await nav(); await waitFor(() => expect(chosen()).toEqual([e.id]), { timeout: 5000 }); expect(address()).toBe("/calendar");
 }, 20_000);

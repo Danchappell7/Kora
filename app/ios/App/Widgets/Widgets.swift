@@ -7,6 +7,7 @@ struct KanboWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         AddControl()
+        FocusLive()
     }
 }
 

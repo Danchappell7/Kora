@@ -102,8 +102,13 @@ final class Places {
         Press.Answer answer = Press.ask(me, "/places?first=" + first.replaceAll("[^0-9a-zA-Z-]", ""), null, null, 12_000);
         // nobody there: what was known stays
         if (answer.status == 0 || answer.status == 429 || answer.status >= 500) return true;
+        // (a key that has ended: nothing to choose from, and nothing else of theirs is shown)
+        if (answer.status == 401) {
+            Press.shut(context, me);
+            return false;
+        }
         JSONArray all = new JSONArray();
-        // (a function that doesn't know the question yet, or a key that has ended: nothing to choose from)
+        // (a function that doesn't know the question yet: nothing to choose from either)
         boolean said = answer.status >= 200 && answer.status < 300;
         try {
             JSONArray found = said ? new JSONObject(answer.words).optJSONArray("projects") : null;

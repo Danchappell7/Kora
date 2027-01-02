@@ -1,9 +1,10 @@
 /* The workspace switcher's signals: each workspace's unread count and a needs-you dot, and a dot on the
    switcher itself while another workspace has something for you. */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { Sidebar } from "./Sidebar";
 import { ToastProvider } from "./Toast";
+import { show } from "../lib/soon";
 import type { FocusTimer } from "../hooks/useFocusTimer";
 import type { Workspace } from "../data/types";
 
@@ -20,6 +21,14 @@ const renderSidebar = (signals?: Map<string, { unread: number; attention: number
       onUpgrade={() => {}} onManageBilling={() => {}} myRole="owner" wsSignals={signals} />
   </ToastProvider>,
 );
+
+describe("Sidebar · what's next", () => {
+  it("beside Calendar, and in the link's name; gone when there's nothing", () => {
+    renderSidebar(); expect(screen.getByRole("button", { name: "Calendar" })).toBeInTheDocument();
+    act(() => show({ line: "in 12 min", cards: [], now: 0 })); const b = screen.getByRole("button", { name: /^Calendar ?, next meeting in 12 min$/ }); expect(within(b).getByText("in 12 min")).toHaveClass("knav-count");
+    act(() => show(null)); expect(screen.getByRole("button", { name: "Calendar" })).toBeInTheDocument();
+  });
+});
 
 describe("Sidebar · the switcher's signals", () => {
   it("each workspace says what's unread and what needs you; the switcher says another workspace has something", () => {

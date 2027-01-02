@@ -137,7 +137,7 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 }
 
 /** Notification.requestPermission, promise or (old Safari) callback style. */
-function requestPermission(): Promise<NotificationPermission> {
+export function requestPermission(): Promise<NotificationPermission> {
   return new Promise((resolve) => {
     try {
       const p = Notification.requestPermission((r) => resolve(r));
@@ -207,6 +207,8 @@ const remember = (owner: string | null, endpoint: string | null) => {
 const recalled = (): { owner: string | null; endpoint: string | null } => {
   try { return { owner: localStorage.getItem(OWNER_KEY), endpoint: localStorage.getItem(ENDPOINT_KEY) }; } catch { return { owner: null, endpoint: null }; }
 };
+/** Kanbo's notifications are on in this browser, for this person, as far as it knows by itself. */
+export const pushIsFor = (uid: string): boolean => recalled().owner === uid;
 async function myId(): Promise<string | null> {
   try { const { data } = await supabase!.auth.getSession(); return data.session?.user?.id ?? null; } catch { return null; }
 }

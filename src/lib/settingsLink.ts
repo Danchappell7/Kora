@@ -49,3 +49,15 @@ export function takeSettingsLink(): { section: SettingsSection; workspace: strin
 export const takeNewWorkspaceLink = (): boolean => take("workspace") === "new";
 /** /?focus=1: the phone's notice that the focus time is over, pressed. The focus page. */
 export const takeFocusLink = (): boolean => take("focus") === "1";
+
+/** /calendar?event=<id>&day=2027-01-05: the word before a meeting, pressed. The Calendar at that event (at that day, if it isn't there any more). */
+export interface EventLink { event: string; day: string | null }
+export function eventLinkOf(pathname: string, q: URLSearchParams): EventLink | null {
+  const event = q.get("event"), day = q.get("day");
+  return event && /^\/calendar\/?$/.test(pathname) ? { event, day: day && /^\d{4}-\d\d-\d\d$/.test(day) ? day : null } : null;
+}
+export function takeEventLink(): EventLink | null {
+  const asked = typeof window === "undefined" ? null : eventLinkOf(window.location.pathname, new URLSearchParams(window.location.search));
+  if (asked) { take("event"); take("day"); }
+  return asked;
+}

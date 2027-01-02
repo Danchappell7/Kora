@@ -34,7 +34,7 @@ import { demoCalendarAccounts, type DemoCalendarAccount } from "./demoCalendars"
 import type { DemoBook } from "./demoBook";
 import { parseSections, sectionsAsText } from "../lib/updateSections";
 import { noteUpdateColumns } from "../lib/updateSchema";
-import type { Task, Member, Project, Workspace, WorkspaceMember, Subtask, TagDef, Comment, Activity, ActivityKind, Attachment, Subscription, Plan, SubStatus, Status, Priority, EnergyKind, Recurrence, Role, Profile, AccessRequest, CalProvider, CalendarConnection, ExternalEvent, EventPerson, EventAnswer, ExtCalendar, CalendarWarning, CustomValue, CustomFieldDef, Section, SavedSearch, Goal, GoalStatus, GoalCheckin, GoalExtras, GoalLink, GoalLinkKind, GoalPatch, Portfolio, StatusUpdate, StatusKind, UpdateSections, AutomationRule, AutomationAction, FormDef, FormFieldKey, WorkspaceEvent, TaskUserState, TaskUserStatePatch, NotifyPrefs, BoardSettings, RolloutPlan, ProjectMember, ProjectRole, ProjectVisibility, ProjectAccessSettings, NotionBlocker } from "./types";
+import type { Task, Member, Project, Workspace, WorkspaceMember, Subtask, TagDef, Comment, Activity, ActivityKind, Attachment, Subscription, Plan, SubStatus, Status, Priority, EnergyKind, Recurrence, Role, Profile, AccessRequest, CalProvider, CalendarConnection, ExternalEvent, EventPerson, EventAnswer, ExtCalendar, CalendarRead, CalendarWarning, CustomValue, CustomFieldDef, Section, SavedSearch, Goal, GoalStatus, GoalCheckin, GoalExtras, GoalLink, GoalLinkKind, GoalPatch, Portfolio, StatusUpdate, StatusKind, UpdateSections, AutomationRule, AutomationAction, FormDef, FormFieldKey, WorkspaceEvent, TaskUserState, TaskUserStatePatch, NotifyPrefs, BoardSettings, RolloutPlan, ProjectMember, ProjectRole, ProjectVisibility, ProjectAccessSettings, NotionBlocker } from "./types";
 import type { AiOutcome, AskAction, AskContext, AskResult, ExtractedTask } from "../lib/askTypes";
 import type { TemplateApplyDeps } from "../lib/templates";
 import type { Note } from "./taskCopy";
@@ -466,6 +466,7 @@ export function cleanEvent(e: ExternalEvent): ExternalEvent {
   const https = (u: unknown) => typeof u === "string" && /^https:\/\//i.test(u);
   if (e.link && !https(e.link)) delete e.link;
   if (e.join && !https(e.join.url)) delete e.join;
+  if (!https(e.joinUrl)) delete e.joinUrl;
   return e;
 }
 /** A calendar from the server, made safe to show (strings only, a plain hex colour). */
@@ -4162,14 +4163,14 @@ export const store = {
   /* ---------- external calendars (Google / Microsoft) ---------- */
   /** The calendar accounts the user has connected: id, provider, account email and which
    *  calendars Kanbo shows from each (no tokens — those stay server-side). Demo: two
-   *  example accounts. [] when the function can't be reached. */
-  async listCalendarConnections(): Promise<CalendarConnection[]> {
+   *  example accounts. [] when the function can't be reached (then `missed` is called). */
+  async listCalendarConnections(missed?: () => void): Promise<CalendarConnection[]> {
     if (!supabase) return demoCalAccounts().map(demoConnection);
     try {
       const b = await callCalendarFn("?action=list");
       return (Array.isArray(b.connections) ? b.connections : [])
         .map((c) => toConnection(c, b.multi === true)).filter((c): c is CalendarConnection => !!c);
-    } catch { return []; }
+    } catch { missed?.(); return []; }
   },
 
   /** Every calendar in one connected account, as the provider lists them, with Kanbo's
@@ -4238,15 +4239,16 @@ export const store = {
 
   /** Events in a window from every calendar shown, across all accounts, each tagged with its
    *  account, calendar, name and colour; plus the accounts/calendars that couldn't be read
-   *  (one failing never hides the others). Demo: the example accounts' month. */
-  async loadExternalEvents(startISO: string, endISO: string): Promise<{ events: ExternalEvent[]; warnings: CalendarWarning[] }> {
-    try { return await store.calendarEvents(startISO, endISO); } catch { return { events: [], warnings: [] }; }
+   *  (one failing never hides the others). Demo: the example accounts' month. Nothing could
+   *  be read at all: `missed` is called. */
+  async loadExternalEvents(startISO: string, endISO: string, missed?: () => void): Promise<CalendarRead> {
+    try { return await store.calendarEvents(startISO, endISO); } catch { missed?.(); return { events: [], warnings: [] }; }
   },
   /** The same, for a page that keeps what it had when they can't be read: it throws then. */
-  async calendarEvents(startISO: string, endISO: string): Promise<{ events: ExternalEvent[]; warnings: CalendarWarning[] }> {
-    if (!supabase) return { events: (await demoCalBook()).read(startISO, endISO), warnings: [] };
+  async calendarEvents(startISO: string, endISO: string): Promise<CalendarRead> {
+    if (!supabase) return { events: (await demoCalBook()).read(startISO, endISO), warnings: [], reminds: true };
     const b = await callCalendarFn(`?action=events&start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`);
-    return { events: ((Array.isArray(b.events) ? b.events : []) as ExternalEvent[]).map(cleanEvent), warnings: (Array.isArray(b.warnings) ? b.warnings : []) as CalendarWarning[] };
+    return { events: ((Array.isArray(b.events) ? b.events : []) as ExternalEvent[]).map(cleanEvent), warnings: (Array.isArray(b.warnings) ? b.warnings : []) as CalendarWarning[], ...(b.reminds === true ? { reminds: true } : {}) };
   },
   /** Ready to change calendars (src/lib/cal/api.ts says what can be asked): what comes back sends one action, at once. */
   async calendarSender(): Promise<(action: string, body: Record<string, unknown>, leaving?: boolean) => Promise<Record<string, unknown>>> {

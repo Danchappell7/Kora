@@ -71,6 +71,22 @@ describe("useFocusTrap", () => {
     }
   });
 
+  it("the card that lies over every dialog is the stop after the last control, and the focus may stay there", () => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return (this as HTMLElement).parentElement; } });
+    try {
+      const onEsc = vi.fn(), card = <section data-trap-stop="" data-focus-trap-ignore=""><button>Open</button><button>Close</button></section>, tab = (shiftKey = false) => { fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey }); return document.activeElement?.textContent || document.activeElement?.getAttribute("aria-label"); };
+      const { rerender } = render(<><Harness onEsc={onEsc} />{card}</>);
+      act(() => screen.getByText("Inside").focus()); expect(tab()).toBe("Open");
+      expect(tab()).toBe("Open");   // (from one to the next in it is the browser's own)
+      act(() => screen.getByText("Close").focus()); expect(document.activeElement).toBe(screen.getByText("Close")); expect(tab()).toBe("Name");
+      expect(tab(true)).toBe("Close"); act(() => screen.getByText("Open").focus()); expect(tab(true)).toBe("Inside"); expect(onEsc).not.toHaveBeenCalled();
+      rerender(<Harness onEsc={onEsc} />); act(() => screen.getByText("Inside").focus()); expect(tab()).toBe("Name");
+    } finally {
+      if (desc) Object.defineProperty(HTMLElement.prototype, "offsetParent", desc);
+    }
+  });
+
   it("closes on Escape from a button or checkbox", () => {
     const onEsc = vi.fn();
     render(<Harness onEsc={onEsc} />);

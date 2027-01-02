@@ -2,6 +2,7 @@ apply plugin: 'com.android.application'
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def androidxCoreVersion = rootProject.ext.androidxCoreVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 
 // the version stands in one place for both phones: app/version.xcconfig (Xcode's own kind of file, which reads like any list of names and values).
@@ -36,6 +37,9 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.browser:browser:$androidxBrowserVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    // (named here although the others bring it: without this line our own code is compiled against the oldest one they ask for, 1.13,
+    // while the newest goes into the app, and a call that only the newer one has isn't found)
+    implementation "androidx.core:core:$androidxCoreVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     // notices: what Google brings, and what a button under one asks for, sent when there's a connection
     implementation "androidx.work:work-runtime:$androidxWorkVersion"

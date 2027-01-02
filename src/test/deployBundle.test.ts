@@ -77,7 +77,7 @@ describe("supabase/deploy one-paste bundles", () => {
     };
     const names = Object.keys(code).map((f) => /functions\/([a-z-]+)\/index\.ts$/.exec(f)?.[1]).filter((f): f is string => !!f);
     const knows = names.filter((f) => [...parts(`../../supabase/functions/${f}/index.ts`)].some((p) => /\bcrm_/.test(code[p])))
-      .filter((f) => !/^(email|campaign|device$)/.test(f));         // (Email in Kanbo's two, Campaigns' two and the phone's are first deployed by steps of their own)
+      .filter((f) => !/^(email|campaign|device$|calendar$)/.test(f));   // (Email in Kanbo's two, Campaigns' two and the phone's are first deployed by steps of their own, and the calendar only borrows the CRM's way of reading an event: it touches none of its tables)
     expect(knows.length).toBeGreaterThan(5);
     const step = doc.slice(doc.indexOf("\n### Step 24:")).split("\n---")[0], done = [...step.matchAll(/supabase functions deploy ([a-z-]+)( --no-verify-jwt)?/g)];
     expect(done.map((m) => m[1]).sort()).toEqual(knows.sort());

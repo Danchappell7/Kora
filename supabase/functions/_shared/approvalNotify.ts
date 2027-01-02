@@ -121,11 +121,12 @@ export function approvalEmail(plan: ApprovalNoticePlan, actorName: string, taskT
   return { subject: text.subject, html };
 }
 
-/** The push: who did what as the title, the task as the body; one per request on the lock screen. */
-export function approvalPush(plan: Pick<ApprovalNoticePlan, "event" | "status" | "rule">, actorName: string, taskTitle: string, taskId: string, approvalId: string): PushMessage {
+/** The push: who did what as the title, the task as the body; one per request on the lock screen. `asked`: a phone's "Approve" works while it's still that (approvalAsked.ts). */
+export function approvalPush(plan: Pick<ApprovalNoticePlan, "event" | "status" | "rule">, actorName: string, taskTitle: string, taskId: string, approvalId: string, asked: string | null = null): PushMessage {
   const who = oneLine(actorName, 60) || "Someone";
   const title = plan.event === "requested" ? `${who} asked for your approval`
     : plan.event === "approved" ? (plan.status === "approved" ? `${who} approved it` : `${who} approved, others still to decide`)
     : `${who} asked for changes`;
-  return { title, body: oneLine(taskTitle, 200) || "A task", url: `/?task=${encodeURIComponent(taskId)}`, tag: `approval-${approvalId}`, kind: "approval", task: taskId };
+  return { title, body: oneLine(taskTitle, 200) || "A task", url: `/?task=${encodeURIComponent(taskId)}`, tag: `approval-${approvalId}`, kind: "approval", task: taskId,
+    ...(plan.event === "requested" && asked ? { approval: { id: approvalId, asked } } : {}) };
 }
