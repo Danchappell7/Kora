@@ -140,8 +140,9 @@ final class Touch: XCTestCase {
         let there = sheet.exists || close.exists
         say("the phone's window for the contact: \(there)  ->  \(sheet.exists ? sheet.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map { $0.label }.filter { !$0.isEmpty }.joined(separator: " / ") : labels(home, 260))")
         if close.exists { close.tap() } else if there { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap() }
-        sleep(2); say("\u{2026}and closed  ->  \(see())")
-        tap("People", wait: 3); tap("Open menu"); tap("Companies", wait: 3); tap("Harbour & Vale", wait: 3)   // (where the next step begins)
+        sleep(2); if sheet.exists || close.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.155)).tap(); sleep(2) }   // (the first press can come while it's still on its way up)
+        say("\u{2026}and closed: \(!sheet.exists && !close.exists)  ->  \(see())")
+        tap("People", wait: 3); if says("Call +44") { tap("People", wait: 3) }; tap("Open menu"); tap("Companies", wait: 3); tap("Harbour & Vale", wait: 3)   // (where the next step begins)
     }
 
     // MARK: Notices
@@ -571,6 +572,7 @@ final class Touch: XCTestCase {
             var there = false; while !there, Date().timeIntervalSince(from) < most { there = says(words); if !there { usleep(200_000) } }
             say("\(what)  ->  " + (there ? String(format: "there after %.1f s", Date().timeIntervalSince(from)) : "NOT THERE WITHIN \(Int(most)) s") + "  |  \(see())")
         }
+        tap("=Today", wait: 3)   // (Kanbo opens where it was left: My tasks would only have one team's, and these are another's)
         started("one more start: Today", "Today")
         try? "20000".write(toFile: out + "/many", atomically: true, encoding: .utf8); sleep(5)
         started("20,000 tasks, read for the first time", last, 150); sleep(20); photo("in-28-many")
