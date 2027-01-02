@@ -255,7 +255,7 @@ export interface DigestThread {
   said?: string;
 }
 
-const DIGEST_ORDER = ["mention", "doc_mention", "approval", "assigned", "comment", "kudos", "update", "meeting", "integration"];
+const DIGEST_ORDER = ["mention", "doc_mention", "approval", "assigned", "comment", "kudos", "update", "meeting", "booking", "integration"];
 const digestRank = (k: string) => { const i = DIGEST_ORDER.indexOf(k); return i < 0 ? 99 : i; };
 
 /** The thread an item belongs to: its task; a project update's, its project (a portfolio update's, its portfolio);
@@ -306,13 +306,15 @@ export function digestThreads(items: readonly DigestItem[]): DigestThread[] {
       }
       // 0064: something was reported in a workspace they run
       else if (kind === "report") lines.push(xs.length === 1 ? `was reported: ${oneLine(xs[0].detail, 80)}` : `reported ${xs.length} times`);
+      // 0070: somebody booked, moved or cancelled a time (a thread each): said whole, and a long reason cut
+      else if (kind === "booking") lines.push(oneLine(xs[0].detail, 220));
       else if (kind === "integration") lines.push(oneLine(xs[0].detail || "An integration needs you", 120));
       else lines.push(plural(xs.length, "update"));
     }
     const said = [...list].reverse(), first = said.find((x) => x.kind === "mention") ?? said.find((x) => x.kind === "comment");
     out.push({
       ...(first && list[0].task_id ? { said: first.created_at } : {}),
-      taskId: list[0].task_id, title: oneLine(list[0].task_title, 140) || (list[0].kind === "integration" ? "Integrations" : list[0].kind === "meeting" ? "A meeting" : "A task"),
+      taskId: list[0].task_id, title: oneLine(list[0].task_title, 140) || (list[0].kind === "integration" ? "Integrations" : list[0].kind === "meeting" || list[0].kind === "booking" ? "A meeting" : "A task"),
       lines, mention: list.some((x) => x.kind === "mention" || x.kind === "doc_mention"), latest: list[0].created_at,
     });
   }

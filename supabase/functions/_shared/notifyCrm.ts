@@ -172,9 +172,17 @@ export async function crmTasksKeptFrom(db: RpcDb, userId: string, tasks: readonl
   return new Set(((await crmTasksFor(db, [userId], tasks)) ?? []).filter((x) => x.kept).map((x) => x.task));
 }
 
+/** Of these tasks, those of a team whose CRM is closed. Before 0069 every team has it; any other trouble throws. */
+async function shutTasks(db: RpcDb, tasks: readonly string[]): Promise<Set<string>> {
+  const { data, error } = await db.rpc("paid_crm_shut", { p_tasks: tasks });
+  if (error && noCrm(error, "paid_crm_shut")) return new Set();
+  if (error || !Array.isArray(data)) throw new AccessLookupFailed("paid_crm_shut", error ?? "no answer");
+  return new Set(data.map((id) => str(id).toLowerCase()));
+}
+
 /** project access as Kanbo's emails and pushes ask it, plus the CRM's own rule on its tasks. */
 export interface NoticeAccess extends ProjectAccess {
-  /** of these tasks they can see, the CRM's own: they open in the CRM */
+  /** of these tasks they can see, the CRM's own: they open in the CRM. Not while their team's CRM is closed (0069): then they open in Kanbo */
   crmTasks(userId: string, ids: readonly string[]): Promise<Set<string>>;
 }
 
@@ -212,6 +220,12 @@ export function noticeAccess(db: RpcDb): NoticeAccess {
     projectIsOpen: base.projectIsOpen,
     projectRank: base.projectRank,
     // (only for where a link goes, so not knowing means Kanbo's own page)
-    crmTasks: async (userId, ids) => new Set((await rows([userId], ids).catch(() => [])).filter((x) => !x.kept).map((x) => x.task)),
+    crmTasks: async (userId, ids) => {
+      try {
+        const own = (await rows([userId], ids)).filter((x) => !x.kept).map((x) => x.task);
+        const shut = own.length ? await shutTasks(db, own) : new Set<string>();
+        return new Set(own.filter((id) => !shut.has(id)));
+      } catch { return new Set<string>(); }
+    },
   };
 }

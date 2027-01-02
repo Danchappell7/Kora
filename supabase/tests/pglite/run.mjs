@@ -47,6 +47,7 @@ await build({
   target: "node20",
   outfile: out,
   logLevel: "warning",
+  define: { "import.meta.env": "{}" },      // (Vite's, which src/lib/native.ts reads)
   alias: { "npm:postgres@3.4.5": postgresEntry() },
   banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
 });

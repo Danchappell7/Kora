@@ -26,6 +26,7 @@ const blocks = (name: RegExp) => screen.queryAllByRole("button", { name }).filte
 const only = (name: RegExp) => { const l = blocks(name); expect(l, String(name)).toHaveLength(1); return l[0]; };
 const key = async (k: string, o: KeyboardEventInit = {}, at: Element = document.body) => { await act(async () => { fireEvent.keyDown(at, { key: k, ...o }); }); };
 const press = async (name: string | RegExp, at: { getAllByRole: typeof screen.getAllByRole } = screen) => { await act(async () => { fireEvent.click(at.getAllByRole("button", { name }).slice(-1)[0]); }); };
+const nap = (ms: number) => act(async () => { await new Promise((ok) => setTimeout(ok, ms)); });
 const choose = async (el: Element, o: MouseEventInit = {}) => { await act(async () => { fireEvent.click(el, o); }); };
 /** carried with the keys, and let go */
 const carry = async (el: HTMLElement, k: string, n = 1) => { act(() => el.focus()); for (let i = 0; i < n; i++) await key(k, { shiftKey: true }, el); await act(async () => { fireEvent.keyUp(el, { key: "Shift" }); }); };
@@ -119,6 +120,23 @@ describe("what's open", () => {
 });
 
 describe("the booking form", () => {
+  it("“Add a time” is the next hour that's free, and one that's put over a meeting says which", async () => {
+    await show(); await press("Share times"); const put = (at: RegExp, value: string) => fireEvent.change(screen.getAllByLabelText(at).slice(-1)[0], { target: { value } }), is = () => screen.getAllByLabelText(/^Mon 4 Jan, from$/).slice(-1)[0] as HTMLInputElement;
+    await press(/^Add a time/); expect(is().value).toBe("10:00"); expect(document.querySelector(".kdesk-then")).toBeNull();   // (it's 9:53)
+    put(/, from$/, "11:15"); expect(document.querySelector(".kdesk-then")?.textContent).toBe("Launch sync is then"); put(/, from$/, "12:00"); expect(document.querySelector(".kdesk-then")).toBeNull();
+    await press(/^Add a time/); expect(screen.getAllByLabelText(/^Mon 4 Jan, from$/).map((x) => (x as HTMLInputElement).value)).toEqual(["12:00", "14:00"]);
+    await press("Cancel"); await press("Leave");
+  });
+  it("the days a time is offered on are looked at, however far off; until then it doesn't say that it's free", async () => {
+    const real = store.calendarEvents.bind(store), asked: string[] = []; let open_ = () => undefined as void; const wait = new Promise<void>((ok) => { open_ = ok; });
+    const spy = vi.spyOn(store, "calendarEvents").mockImplementation(async (a, b) => { asked.push(a.slice(0, 7)); if (a >= "2027-03-31") throw new Error("offline"); if (a > "2027-02-2") await wait; return real(a, b); });
+    try {
+      await show(); await press("Share times"); await press(/^Add a time/); const day = (value: string) => fireEvent.change(document.querySelector(".kdesk-times input[type=date]")!, { target: { value } }), then = () => document.querySelector(".kdesk-then")?.textContent, set = (at: RegExp, value: string) => fireEvent.change(screen.getAllByLabelText(at).slice(-1)[0], { target: { value } });
+      set(/, from$/, "15:00"); set(/, to$/, "16:00"); const before = asked.length; day("2027-03-11"); expect(then()).toBe("Kanbo hasn't looked at that day"); await waitFor(() => expect(asked.length).toBe(before + 1)); expect(asked[before]).toBe("2027-03"); expect(then()).toBe("Kanbo hasn't looked at that day");
+      await act(async () => { open_(); await wait; }); await waitFor(() => expect(then()).toBe("Interview: product designer is then")); day("2027-03-12"); await nap(400); expect(asked.length).toBe(before + 1); expect(then()).toBeUndefined();
+      day("2027-04-15"); await waitFor(() => expect(asked.length).toBeGreaterThan(before + 1)); await nap(50); expect(then()).toBe("Kanbo hasn't looked at that day"); await press("Cancel"); await press("Leave");
+    } finally { spy.mockRestore(); }
+  });
   const form = () => document.querySelector(".kdesk"), covered = () => document.querySelector(".kcal")!.hasAttribute("data-open");
   it("something new, or something that's opened, lies over it, and Esc gives it back with what was filled in; Esc again closes it", async () => {
     await show(); await press("Booking link"); fireEvent.change(within(form() as HTMLElement).getByDisplayValue("Meeting"), { target: { value: "A first look" } });
@@ -178,7 +196,8 @@ describe("the grid's hand, on the page", () => {
   const bring = async (a: object, z: object) => { down(draft(), a); move(z); const shown = [...document.querySelectorAll(".kcb-open")].map((e) => e.getAttribute("aria-label")).filter((l) => l?.startsWith("Oak samples")); await up(z); return shown; };
 
   it("Delete is for the block it's pressed on; for all that are chosen when it's one of them", async () => {
-    await show(); await make("Glue samples 3pm"); await make("Varnish 5pm"); const glue = only(/^Glue samples/); act(() => glue.focus()); await key("Delete", {}, glue);
+    await show(); await make("Glue samples 3pm"); await make("Varnish 5pm"); await key("Escape"); const glue = only(/^Glue samples/);   // (the new one was open)
+    act(() => glue.focus()); await key("Delete", {}, glue);
     await waitFor(() => expect(blocks(/^Glue samples/)).toHaveLength(0)); expect(blocks(/^Varnish/)).toHaveLength(1);
     await make("Oak samples 1pm"); await choose(only(/^Varnish/)); await choose(only(/^Oak samples/), { shiftKey: true }); const oak = only(/^Oak samples/); act(() => oak.focus()); await key("Backspace", {}, oak);
     await waitFor(() => expect(blocks(/^(Varnish|Oak samples)/)).toHaveLength(0));

@@ -32,6 +32,18 @@ export function namedIn<P extends Known>(title: string, all: P[], not: string[])
   });
 }
 
+/** A name typed and not picked: whoever it can only mean, by the whole of it or by one whole name of theirs. Null where that's nobody or several
+ *  ("Ma", or "Ada" where there are two): an invitation isn't sent on a guess. */
+export function onlyMeans<P extends Known>(typed: string, all: P[]): P[] | null {
+  const out: P[] = [];
+  for (const who of typed.split(/\s*(?:[,;&]|\band\b)\s*/i).filter((w) => w.trim())) {
+    const w = plain(who.trim()), full = all.filter((p) => plain(p.name) === w || p.email.toLowerCase() === w), hits = full.length ? full : all.filter((p) => plain(p.name).split(/\s+/).includes(w));
+    if (hits.length !== 1) return null;
+    out.push(hits[0]);
+  }
+  return out;
+}
+
 const ORDER = { yes: 0, maybe: 1, asked: 2, no: 3 };
 /** whoever asked first, then you, then by their answer */
 export function peopleOf(e: Pick<ExternalEvent, "attendees">): EventPerson[] {
@@ -52,8 +64,8 @@ export const writeTo = (emails: string[], subject: string): string => `mailto:${
 /** nobody else made it: to a calendar of another account, where it's made again and taken away here, only one's own can go */
 export const isYours = (e: ExternalEvent): boolean => { const o = e.attendees?.find((a) => a.organizer); return !o || !!o.self; };
 /** why an event stays as it is, said to somebody who tries to move or delete it */
-export function staysWords(e: ExternalEvent, o: { writes: boolean; mayAsk?: boolean; people?: { name: string; email?: string }[] }): string {
+export function staysWords(e: ExternalEvent, o: { writes: boolean; mayAsk?: boolean; /** it's the one that's open, with that button in it */ open?: boolean; people?: { name: string; email?: string }[] }): string {
   const who = (e.attendees ?? []).find((a) => a.organizer), mate = who && o.people?.find((x) => sameEmail(x.email ?? "", who.email));
   return !o.writes ? `Kanbo only reads your calendars for now. To change this, open ${e.provider === "microsoft" ? "Outlook" : "Google Calendar"}.`
-    : o.mayAsk ? "Kanbo can only read this account. Open the event to let Kanbo change it." : who && !who.self ? `Only ${mate?.name || nameOf(who)} can change this.` : "This calendar can only be read.";
+    : o.mayAsk ? `Kanbo can only read this account. ${o.open ? "Press “Let Kanbo change this calendar” first." : "Open the event to let Kanbo change it."}` : who && !who.self ? `Only ${mate?.name || nameOf(who)} can change this.` : "This calendar can only be read.";
 }

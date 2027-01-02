@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExternalEvent } from "../../data/types";
-import { answersWords, findPeople, isEmail, namedIn, othersIn, peopleOf, readPeople, staysWords, writeTo } from "./people";
+import { answersWords, findPeople, isEmail, namedIn, onlyMeans, othersIn, peopleOf, readPeople, staysWords, writeTo } from "./people";
 
 const team = [{ id: "1", name: "Ada Park", email: "ada@people.example" }, { id: "2", name: "Ben Osei", email: "ben@people.example" }, { id: "3", name: "Adam Roe", email: "adam@people.example" }];
 
@@ -27,7 +27,7 @@ it("somebody named in a title, when there's only one they can be", () => {
 it("why an event stays as it is", () => {
   const by = (provider: string, self?: true) => ({ provider, attendees: [{ email: "ada@people.example", name: "Ada Park", organizer: true, self }] }) as unknown as ExternalEvent;
   expect(staysWords(by("google"), { writes: false })).toBe("Kanbo only reads your calendars for now. To change this, open Google Calendar."); expect(staysWords(by("microsoft"), { writes: false })).toMatch(/open Outlook\.$/);
-  expect(staysWords(by("google"), { writes: true, mayAsk: true })).toMatch(/let Kanbo change it/); expect(staysWords(by("google"), { writes: true })).toBe("Only Ada Park can change this."); expect(staysWords(by("google"), { writes: true, people: [{ name: "Ada", email: "Ada@People.example" }] })).toBe("Only Ada can change this."); expect(staysWords(by("google", true), { writes: true })).toBe("This calendar can only be read.");
+  expect(staysWords(by("google"), { writes: true, mayAsk: true })).toMatch(/let Kanbo change it/); expect(staysWords(by("google"), { writes: true, mayAsk: true, open: true })).toBe("Kanbo can only read this account. Press “Let Kanbo change this calendar” first."); expect(staysWords(by("google"), { writes: true })).toBe("Only Ada Park can change this."); expect(staysWords(by("google"), { writes: true, people: [{ name: "Ada", email: "Ada@People.example" }] })).toBe("Only Ada can change this."); expect(staysWords(by("google", true), { writes: true })).toBe("This calendar can only be read.");
 });
 
 describe("who's in an event", () => {
@@ -38,4 +38,10 @@ describe("who's in an event", () => {
   it("the others: who would hear of a change", () => { expect(othersIn(e).length).toBe(3); expect(othersIn({} as ExternalEvent)).toEqual([]); expect(othersIn({ attendees: [{ email: "a@x.example", name: "", self: true }] } as unknown as ExternalEvent)).toEqual([]); });
   it("writing to them: an address is put in as itself, whatever is in it", () => expect(writeTo(["a&b@x.example", "c@x.example"], "Q&A?")).toBe("mailto:a%26b@x.example,c@x.example?subject=Q%26A%3F"));
   it("half an emoji in a title, left where it was cut, doesn't stop it", () => expect(writeTo(["c@x.example"], "Tea \ud83d \ud83c\udf75")).toBe("mailto:c@x.example?subject=Tea%20%20%F0%9F%8D%B5"));
+});
+
+describe("a name that was typed and not picked", () => {
+  const all = [{ id: "1", name: "Ada Park", email: "ada@people.example" }, { id: "2", name: "Ben Osei", email: "ben@people.example" }, { id: "3", name: "Maya Osei", email: "maya@people.example" }, { id: "4", name: "Ben", email: "ben@gantry.example" }], who = (t: string) => onlyMeans(t, all)?.map((p) => p.email) ?? null;
+  it("is whoever it can only mean", () => { expect(who("ada")).toEqual(["ada@people.example"]); expect(who("ada park")).toEqual(["ada@people.example"]); expect(who("Ada and maya")).toEqual(["ada@people.example", "maya@people.example"]); expect(who("Ben")).toEqual(["ben@gantry.example"]); });
+  it("and nobody, where it's part of a name, two people's, or nobody's", () => { expect(who("ad")).toBeNull(); expect(who("osei")).toBeNull(); expect(who("Sam")).toBeNull(); expect(who("Ada, Sam")).toBeNull(); });
 });

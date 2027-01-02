@@ -9,7 +9,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type
 import type { CanvaDesign, CanvaJob, CanvaPlace } from "../../../../supabase/functions/_shared/campaigns/types";
 import type { IsoTime } from "../../../../supabase/functions/_shared/crm/types";
 import { CrmError, type CrmBackend } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { RelTime, Skeleton } from "../../kit";
 import { useDebounced } from "../../kit/base";
 import { errorText } from "../email/lib";
@@ -103,7 +103,7 @@ type Step =
 export function CanvaPicker(props: CanvaPickerProps): JSX.Element {
   const { only, instead, files, latest, byFile, onClose } = props, host = useRef(props), /** a newer one of a whole email */ whole = !only && (!!byFile || !!latest); host.current = props;
   const { backend } = useCrm(), canva = useCanva(), { connected, data } = canva, demo = backend.kind === "demo";
-  const [step, setStep] = useState<Step>(files ? { at: "work", name: "Your design", words: "Opening the file…" } : { at: "choose", file: byFile }), [on, setOn] = useState<number[]>([]), [ended, setEnded] = useState<string | null>(null);
+  const [step, setStep] = useWrong<Step>(files ? { at: "work", name: "Your design", words: "Opening the file…" } : { at: "choose", file: byFile }, "That didn’t work. Try again."), [on, setOn] = useState<number[]>([]), [ended, setEnded] = useState<string | null>(null);
   // what's to be done as soon as it can be, and what's being done now
   const next = useRef<Work | null | undefined>(undefined), doing = useRef<Work | null>(null), stop = useRef<AbortController | null>(null);
   if (next.current === undefined) next.current = files ? work({ files }) : latest ? work({ design: { id: latest.id, title: latest.title, pages: latest.page ? [latest.page] : [] } }) : null;
@@ -290,7 +290,7 @@ const WHAT: Record<Kinds, string> = { all: "designs", email: "emails", picture: 
 };
 function Designs({ only, demo, onPick, onLost }: { only?: "pictures"; demo: boolean; onPick(d: CanvaDesign): void; /** they didn't come: Canva may have ended it */ onLost(words: string): void }) {
   const { backend } = useCrm(), narrow = useNarrow(), why = useId(), [find, setFind] = useState(""), asked = useDebounced(find.trim(), 300), [kind, setKind] = useState<Kinds>("all");
-  const [got, setGot] = useState<{ rows: CanvaDesign[]; next: string | null; find: string } | null>(null), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false), [looks] = useLooks();
+  const [got, setGot] = useState<{ rows: CanvaDesign[]; next: string | null; find: string } | null>(null), [error, setError] = useWrong(null, "That didn’t load. Try again."), [busy, setBusy] = useState(false), [looks] = useLooks();
   const turn = useRef(0), list = useRef<HTMLUListElement>(null), fresh = useRef(-1), lost = useRef(onLost); lost.current = onLost;
   const load = useCallback(async (after: string | null, quiet = false) => {
     const mine = ++turn.current;

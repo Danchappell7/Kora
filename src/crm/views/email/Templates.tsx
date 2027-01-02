@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { CrmRecord, EmailTemplate, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { useToast } from "../../../components/Toast";
-import { useCrm, useRecord, useRecordNames, useSide } from "../../data/store";
+import { useCrm, useRecord, useRecordNames, useSide, useWrong } from "../../data/store";
 import { MemberChip, Menu, RecordPicker, RelTime, Skeleton, TokenField, useConfirm } from "../../kit";
 import { useOverlays } from "../../shell/overlays";
 import { emailsOf, errorText } from "./lib";
@@ -106,7 +106,7 @@ function TemplateEditor({ template, onClose, onSaved }: { template: Partial<Emai
   const [t, setT] = useState(() => partsOf(template));
   const was = useRef(t);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const start = useRef(JSON.stringify(t));
   const person = usePreviewPerson();
   const texts = [t.subject, t.body];

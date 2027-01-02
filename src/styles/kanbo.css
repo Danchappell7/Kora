@@ -1398,7 +1398,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
   body:has([data-kpop]) .ktoasts { z-index: 1099; }
 }
 @media (min-width: 600px) and (max-width: 799px) { .ktoasts { left: calc((100vw - 560px) / 2); right: calc((100vw - 560px) / 2); } }
-@media (hover: none), (pointer: coarse) { .ktoast .kkbd, .kbtn .kkbd, .kmenu-item > .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
+@media (hover: none), (pointer: coarse) { .ktoast .kkbd, .ktoast .ktoast-keys, .kbtn .kkbd, .kmenu-item > .kkbd { display: none; } }   /* no keyboard, no shortcut hint */
 
 /* ---- forced colours (Windows high contrast) ----
    Backgrounds and shadows are taken away there, and a switch, the chosen half of a segmented control, the tab

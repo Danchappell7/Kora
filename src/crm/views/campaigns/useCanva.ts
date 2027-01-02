@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { useToast } from "../../../components/Toast";
 import type { CanvaState } from "../../../../supabase/functions/_shared/campaigns/types";
 import { CrmError } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { useConfirm } from "../../kit";
 import { errorText } from "../email/lib";
 import { useLooks } from "../email/parts";
@@ -29,7 +29,7 @@ const NOTE = "kanbo-canva", FROM = "kanbo-canva-from";
 export function useCanva() {
   const { backend, workspaceId: ws } = useCrm(), toast = useToast(), confirm = useConfirm();
   const { data, state, error: lost, reload, set } = useAgain<CanvaState>("mkt-canva", (b) => b.mktCanva());
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [since, setSince] = useState(0), [looks] = useLooks();
+  const [busy, setBusy] = useState(false), [error, setError] = useWrong(), [since, setSince] = useState(0), [looks] = useLooks();
   const connected = !!data?.connected;
   useEffect(() => {
     if (!looks || connected) return;

@@ -35,8 +35,15 @@
   body:has(aside.ksb):has(.kcal-side) .ktoasts { --kcal-left: 232px; left: calc(var(--sidebar-w, 232px) + var(--kcal-left) + 24px); max-width: calc(100vw - var(--sidebar-w, 232px) - var(--kcal-left) - 48px); }
   body:has(aside.ksb):has(.kcal-side[data-wide], .kcal-detail[data-instead]) .ktoasts { --kcal-left: 280px; }
   /* (above the line about changes that aren't saved, not over it) */
-  body:has(.kcp-strip) .ktoasts { bottom: 76px; }
+  body:has(.kcp-strip) .ktoasts { bottom: calc(24px + var(--kcp-strip, 52px)); }
   body:has(aside.ksb):has(.kcal-detail[data-left]) .ktoasts { --kcal-left: min(320px, (100vw - var(--sidebar-w, 232px)) * 0.48); left: calc(var(--sidebar-w, 232px) + var(--kcal-left) + 24px); max-width: calc(100vw - var(--sidebar-w, 232px) - var(--kcal-left) - 48px); }
+}
+/* (on a phone, with something opened from below: panel/clear.ts says where there's room, above its buttons or at the top) */
+:root { --kcp-notch: env(safe-area-inset-top, 0px); }
+@media (max-width: 799px) {
+  body:has(.kcp-strip) .ktoasts { bottom: calc(80px + var(--kcp-strip, 52px) + env(safe-area-inset-bottom, 0px)); }
+  :root[data-kcp-said] .ktoasts { bottom: var(--kcp-said); }
+  :root[data-kcp-said="up"] .ktoasts { top: var(--kcp-said); bottom: auto; }
 }
 /* (a phone: one column between the header and the bar at the bottom; panels come up as sheets) */
 .kcal[data-narrow] { grid-template-columns: minmax(0, 1fr); min-height: 0; height: calc(100dvh - 108px - env(safe-area-inset-bottom, 0px)); }

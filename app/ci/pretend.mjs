@@ -1,7 +1,8 @@
 // A pretend Supabase for the test phones, so they can really sign in with nobody's data: it answers what Kanbo asks when somebody
 // signs in with Google, keeps what it's given in memory, and writes each step down. The app itself never holds any of this.
 //   node app/ci/pretend.mjs <port> <log file> [a file: while it's there, nobody answers, as with no signal]
-// Beside that last one, a file "asks" makes it a Kanbo that asks about the Terms and the AI, and "lowest" (with a number in it) one that wants newer apps.
+// Beside that last one, a file "asks" makes it a Kanbo that asks about the Terms and the AI, and "lowest" (with a number in it) one that wants newer apps;
+// with "paid" there the CRM is the paid part (0069), and only the teams named in it, a line each, have it.
 // With LASTS=60 a sign-in lasts a minute instead of an hour, so every time the app is opened it has run out.
 import { createHash, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -65,6 +66,13 @@ const beside = (name) => away && join(dirname(away), name), asks = () => !!away 
 let agreed = [{ user_id: ada.id, what: "terms", version: "9999-12-31" }], asksNow = false;
 const hers = () => { if (asks() && !asksNow) { asksNow = true; agreed = []; } return agreed; };
 Object.assign(CRM, { agree_to: ({ p_what, p_version }) => { agreed = hers().filter((a) => a.what !== p_what); if (p_version) agreed.push({ user_id: ada.id, what: p_what, version: p_version }); say(`Ada ${p_version ? `agreed to the ${p_what}, ${p_version}` : `took back her yes to the ${p_what}`}`); return new Date().toISOString(); } });
+/** Which of her teams have the CRM (0069), and that nobody new comes in by themselves (0068): as it was before either, unless a test makes a file "paid". */
+const askedOn = new Map();
+Object.assign(CRM, {
+  my_crm: () => { const paid = !!away && existsSync(beside("paid")), open = paid ? readFileSync(beside("paid"), "utf8").split("\n").map((l) => l.trim()) : []; return { paid, teams: tables.workspaces.map((w) => ({ id: w.id, open: !paid || open.includes(w.name), until: null, asked: askedOn.get(w.id) ?? null })) }; },
+  crm_ask: ({ p_ws, p_words }) => { const asked = new Date().toISOString().slice(0, 10); askedOn.set(p_ws, asked); say(`asked for the CRM: "${p_words}"`); return { ok: true, asked }; },
+  door_open: () => false, door_knock: () => false, my_door: () => ({ new: false, asked: false }),
+});
 /** The tasks that were made under a phone's number: asked again with it, it's that task, or gone once it has been deleted. Never a second one. */
 const wishes = new Map();
 /** What its widget and the buttons on its notices ask for (supabase/functions/device). */

@@ -4,7 +4,7 @@ import type { ActivityKind, KindAttr, KindAttrType, OptionColor } from "../../..
 import { Button, EmptyState, Icon, IconButton, Pill, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { MenuItem } from "../../contracts";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { AttrIcon, IconPicker, Menu, ObjectIcon, Skeleton, useConfirm } from "../../kit";
 import { slugify } from "../../../../supabase/functions/_shared/crm/values";
 import { Block, Check, Field, Grip, Note, SortList, count, escapeTo, lower, moved, useInPlace, type SortHandle } from "./bits";
@@ -106,7 +106,7 @@ function EditKind({ kind: k, taken, onClose, onSaved }: { kind: Partial<Activity
   const confirm = useConfirm();
   const [first] = useState<Draft>(() => ({ name: k.name ?? "", icon: k.icon ?? "check", color: k.color ?? "blue", attributes: (k.attributes ?? []).map((a) => ({ ...a, ...(a.options ? { text: a.options.map((o) => o.title).join(", ") } : {}) })) }));
   const [d, setD] = useState(first);
-  const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useWrong();
   const field = useRef<HTMLInputElement>(null), form = useRef<HTMLFormElement>(null), uid = useId();
   const isNew = !k.id, dirty = JSON.stringify(d) !== JSON.stringify(first);
   const had = new Set((k.id ? k.attributes ?? [] : []).map((a) => a.id));

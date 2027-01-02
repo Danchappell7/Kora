@@ -16,6 +16,7 @@ import { ContentKept, isContentKept } from "../lib/leaving";
 import { fileError } from "../lib/newPeople";
 import { parseActivityMeta } from "../lib/activityMeta";
 import { parseBoardSettings, parseOnboardingState } from "../lib/profileState";
+import { noteMore } from "../lib/mail/connectFrom";
 import { noteRhythmSchema, parseRhythm, rhythmOn, rhythmRow, type UpdateRhythm } from "../lib/updateRhythm";
 import { noteRolloutSchema, parseRollout, rolloutRow } from "../lib/rolloutPlan";
 import { accessOn, accessSchema, canManagePeople, canSetVisibility, keepsEdit, mayMakePrivate, noteAccessSchema, projectRank, roleOf, taskRank, visibilityOf, type AccessCtx } from "../lib/projectAccess";
@@ -415,7 +416,8 @@ const storedFiles = new Set<string>();
 // the function's message (and its `reason`, e.g. "needs_migration") on non-2xx.
 const CALENDAR_FN = (import.meta.env.VITE_SUPABASE_URL || "") + "/functions/v1/calendar";
 export class CalendarError extends Error {
-  constructor(message: string, public status = 0, public reason?: string) { super(message); this.name = "CalendarError"; }
+  /** maybe: nobody can tell whether it was done */
+  constructor(message: string, public status = 0, public reason?: string, public maybe = false) { super(message); this.name = "CalendarError"; }
 }
 type CalendarCall = (qs: string, body?: Record<string, unknown>, leaving?: boolean) => Promise<Record<string, unknown>>;
 /** Signed in and ready: what it gives back asks at once, also while the page is being closed (when there's no time left to look up a token). */
@@ -430,9 +432,12 @@ async function calendarCaller(): Promise<CalendarCall> {
     : { headers }));
 }
 const callCalendarFn: CalendarCall = async (qs, body) => (await calendarCaller())(qs, body);
+/** Which way of changing events this page knows. The function says what may be changed only to one it holds to be good enough (calendar/index.ts,
+ *  PAGE_FROM): a page that was opened before a repair goes on reading until it's loaded again. To be raised here and there together. */
+const CAL_PAGE = 2;
 async function calendarAnswer(res: Response): Promise<Record<string, unknown>> {
-  const out = await res.json().catch(() => ({})) as { error?: string; reason?: string };
-  if (!res.ok) throw new CalendarError(out.error || `Calendar request failed (${res.status})`, res.status, out.reason);
+  const out = await res.json().catch(() => ({})) as { error?: string; reason?: string; maybe?: boolean };
+  if (!res.ok) throw new CalendarError(out.error || `Calendar request failed (${res.status})`, res.status, out.reason, out.maybe === true);
   return out as Record<string, unknown>;
 }
 
@@ -463,6 +468,7 @@ export function cleanEvent(e: ExternalEvent): ExternalEvent {
   // who's in it: plain strings only, at most 50
   if (Array.isArray(e.attendees)) e.attendees = cleanAttendees(e.attendees);
   else delete e.attendees;
+  if (e.also) { const also = Array.isArray(e.also) ? e.also.filter((k) => typeof k === "string").slice(0, 50) : []; if (also.length) e.also = also; else delete e.also; }
   const https = (u: unknown) => typeof u === "string" && /^https:\/\//i.test(u);
   if (e.link && !https(e.link)) delete e.link;
   if (e.join && !https(e.join.url)) delete e.join;
@@ -4167,7 +4173,7 @@ export const store = {
   async listCalendarConnections(missed?: () => void): Promise<CalendarConnection[]> {
     if (!supabase) return demoCalAccounts().map(demoConnection);
     try {
-      const b = await callCalendarFn("?action=list");
+      const b = await callCalendarFn(`?action=list&page=${CAL_PAGE}`);
       return (Array.isArray(b.connections) ? b.connections : [])
         .map((c) => toConnection(c, b.multi === true)).filter((c): c is CalendarConnection => !!c);
     } catch { missed?.(); return []; }
@@ -4209,7 +4215,7 @@ export const store = {
    *  Opt-in on purpose: without that handler the connection never completes.
    *  Switch it on in the same change that adds the handler, and only then
    *  treat the app as ready for CALENDAR_APP_FINISH_ONLY (DEPLOYMENT.md). */
-  async getCalendarAuthUrl(provider: CalProvider, opts: { finishInApp?: boolean; hint?: string; upgrade?: string } = {}): Promise<string> {
+  async getCalendarAuthUrl(provider: CalProvider, opts: { finishInApp?: boolean; hint?: string; upgrade?: string; /** to change what's in it, not only to sign in again */ more?: boolean } = {}): Promise<string> {
     if (!supabase) throw new CalendarError("The demo shows example calendars. Sign in to Kanbo to connect your own.");
     const qs = new URLSearchParams({ action: "connect", provider });
     if (opts.finishInApp) qs.set("finish", "app");
@@ -4220,16 +4226,18 @@ export const store = {
     if (opts.upgrade) qs.set("upgrade", opts.upgrade);
     const b = await callCalendarFn(`?${qs}`);
     if (!b.url) throw new Error((b.error as string) || "Couldn't start the connection.");
+    noteMore(opts.more ? opts.upgrade : undefined);
     return b.url as string;
   },
 
   /** Finish a connection started with finishInApp, as whoever is signed in
    *  here (the server refuses a handshake started by another account).
    *  Throws with the server's message, e.g. an expired link. */
-  async finishCalendarConnect(state: string, code: string): Promise<{ provider?: CalProvider; accountEmail?: string; replaced?: boolean; canWrite?: boolean }> {
+  async finishCalendarConnect(state: string, code: string): Promise<{ provider?: CalProvider; accountEmail?: string; connectionId?: string; replaced?: boolean; canWrite?: boolean }> {
     const b = await callCalendarFn(`?action=finish&state=${encodeURIComponent(state)}&code=${encodeURIComponent(code)}`);
     return {
       provider: b.provider as CalProvider | undefined, accountEmail: b.accountEmail as string | undefined,
+      ...(typeof b.connectionId === "string" ? { connectionId: b.connectionId } : {}),
       // (a server before 0045 keeps one account per provider: the new one replaced the old)
       ...(b.replaced === true ? { replaced: true } : {}),
       // (false: they left the box for it unticked, and Kanbo may only read)
@@ -4252,7 +4260,7 @@ export const store = {
   },
   /** Ready to change calendars (src/lib/cal/api.ts says what can be asked): what comes back sends one action, at once. */
   async calendarSender(): Promise<(action: string, body: Record<string, unknown>, leaving?: boolean) => Promise<Record<string, unknown>>> {
-    if (!supabase) return async (action, body) => { try { return (await demoCalBook()).act(action, body); } catch (e) { throw new CalendarError(e instanceof Error ? e.message : "Couldn't save that. Please try again.", 400, "wrong"); } };
+    if (!supabase) return async (action, body) => { try { return (await demoCalBook()).act(action, body); } catch (e) { throw new CalendarError(e instanceof Error ? e.message : "Couldn't save that. Please try again.", 400, (e as { reason?: string }).reason ?? "wrong"); } };
     const call = await calendarCaller();
     return (action, body, leaving) => call("", { action, ...body }, leaving);
   },

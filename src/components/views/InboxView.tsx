@@ -46,6 +46,8 @@ import { emailSay, isEmailKind, HeldReplyCard } from "../email/emailInbox";
 import { emailOn, useEmailGate } from "../../lib/emailInKanbo";
 import { mayBeSaid, NOT_ALLOWED } from "../../lib/wordFilter";
 import { isFormer } from "../../lib/formerMember";
+import { bookingSay } from "../../lib/bookingNotice";
+import { homeZone } from "../../lib/cal/prefs";
 
 const KIND_META: Record<ActivityKind, { icon: IconName; verb: string }> = {
   created:   { icon: "plus",    verb: "created" },
@@ -1047,7 +1049,7 @@ export function InboxView({
         : a.kind === "report"
         ? <><strong>{a.taskTitle || "Something"}</strong> was reported</>
         : a.kind === "booking"
-        ? <><strong>{a.detail}</strong> ({a.taskTitle})</>
+        ? <><strong>{a.meta?.booking ? bookingSay(a.meta.booking, homeZone(currentUserId)) : a.detail}</strong> ({a.taskTitle})</>
         : isEmailKind(a.kind)
         ? emailSay(a)
         : a.kind === "kudos" && actor

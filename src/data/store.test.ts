@@ -1719,6 +1719,8 @@ describe("store (supabase) — integration wiring", () => {
     const { store: s } = await loadStore(fake);
     respond = () => ({ body: { multi: true, writes: true, connections: [{ id: "c1", provider: "google", accountEmail: "ada@work.example", canWrite: true, selectedCalendars: [{ id: "w", name: "Work", color: "#3f7fe0", primary: true, canWrite: false }] }] } });
     expect((await s.listCalendarConnections())[0]).toMatchObject({ canWrite: true, selectedCalendars: [{ id: "w", canWrite: false }] });
+    // (the function only says so to a page that knows this way of changing events)
+    expect(calls[calls.length - 1].url).toMatch(/\/calendar\?action=list&page=2$/);
     respond = () => ({ body: { events: [{ id: "g", title: "Plan", start: "2026-10-05T09:00:00Z", end: "2026-10-05T09:30:00Z", allDay: false, provider: "google", mine: "maybe", link: "javascript:alert(1)", join: { url: "http://x.example", name: "Zoom" },
       attendees: [{ email: "Ada@people.example", name: "Ada", self: true, rsvp: "maybe", note: "Running late" }, { email: "sol@people.example", rsvp: "certainly", optional: true }] }] } });
     const { events } = await s.calendarEvents("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z");
@@ -1733,11 +1735,17 @@ describe("store (supabase) — integration wiring", () => {
     expect(calls).toHaveLength(n + 1); expect(calls[n].init).toMatchObject({ method: "POST", keepalive: true }); expect(JSON.parse(String(calls[n].init!.body))).toEqual({ action: "delete", connection: "c1", ref: "g" });
     await going; await send("change", {}); expect(calls[n + 1].init!.keepalive).toBeUndefined();
     respond = () => ({ status: 409, body: { error: "Somebody changed it.", reason: "changed" } });
-    await expect(send("change", {})).rejects.toMatchObject({ message: "Somebody changed it.", reason: "changed", status: 409 });
+    await expect(send("change", {})).rejects.toMatchObject({ message: "Somebody changed it.", reason: "changed", status: 409, maybe: false });
+    respond = () => ({ status: 502, body: { error: "Nobody can tell.", reason: "unavailable", maybe: true } });
+    await expect(send("change", {})).rejects.toMatchObject({ reason: "unavailable", maybe: true });
     respond = () => ({ body: { url: "https://accounts.example/consent" } });
     await s.getCalendarAuthUrl("google", { finishInApp: true, upgrade: "c1" }); expect(calls[calls.length - 1].url).toMatch(/finish=app&upgrade=c1$/);
-    respond = () => ({ body: { ok: true, provider: "google", accountEmail: "ada@work.example", canWrite: false } });
-    expect(await s.finishCalendarConnect("app:x", "c")).toMatchObject({ canWrite: false });
+    // for more than reading: noted for the way back, until another trip begins or this one can't
+    const { takeMore } = await import("../lib/mail/connectFrom"); expect(takeMore()).toBeNull();
+    await s.getCalendarAuthUrl("google", { finishInApp: true, upgrade: "c1", more: true }); expect(calls[calls.length - 1].url).toMatch(/finish=app&upgrade=c1$/); expect(takeMore()).toBe("c1"); expect(takeMore()).toBeNull();
+    await s.getCalendarAuthUrl("google", { finishInApp: true, upgrade: "c1", more: true }); await s.getCalendarAuthUrl("google", { finishInApp: true }); expect(takeMore()).toBeNull();
+    respond = () => ({ body: { ok: true, provider: "google", accountEmail: "ada@work.example", connectionId: "c1", canWrite: false } });
+    expect(await s.finishCalendarConnect("app:x", "c")).toMatchObject({ connectionId: "c1", canWrite: false });
     expect(s.allowDemoCalendar("demo-cal-google-work")).toBe(false);
   });
 

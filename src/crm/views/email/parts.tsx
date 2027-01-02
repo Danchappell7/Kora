@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { Button, Icon, IconButton, Meter } from "../../../components/primitives";
 import type { CrmMailbox, CrmObject, CrmRecord, Id, MailFile, ShareLevel } from "../../../../supabase/functions/_shared/crm/types";
 import type { Crm } from "../../contracts";
-import { useCrm, useRows, useSide } from "../../data/store";
+import { useCrm, useRows, useSide, useWrong } from "../../data/store";
 import { RecordAvatar } from "../../kit";
 import { CrmLink } from "../../router";
 import { setCalendarTrip } from "./calendarTrip";
@@ -280,7 +280,7 @@ export function useLooks(): [number, () => void] {
  *  `again`: the mailbox that's being connected again. Without: `had` is what's connected already, so the one they choose can be told from the rest. */
 export function useGmail(again?: Id): { open(address?: string, had?: readonly Id[]): Promise<void>; busy: boolean; /** it didn't open, or it didn't go well there */ error: string | null; /** it's open in the other tab */ waiting: boolean } {
   const ws = useCrm().workspaceId, pressed = again ?? ws;
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [waiting, setWaiting] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useWrong(), [waiting, setWaiting] = useState(false);
   useLooks(); // (how it went is noted in the tab Google came back to)
   const open = async (address?: string, had?: readonly Id[]) => {
     if (busy) return;

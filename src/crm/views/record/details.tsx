@@ -12,7 +12,7 @@ import { fold, formatValue, isEmpty } from "../../../../supabase/functions/_shar
 import { Button, Icon, IconButton } from "../../../components/primitives";
 import { Popover } from "../../../components/primitives/Popover";
 import type { Crm } from "../../contracts";
-import { useCrm, useEntriesOf, useRecord } from "../../data/store";
+import { useCrm, useEntriesOf, useRecord, useWrong } from "../../data/store";
 import { MemberChip, Menu, ObjectIcon, RelTime, Skeleton, ValueField } from "../../kit";
 import { CrmLink } from "../../router";
 import { useOverlays } from "../../shell/overlays";
@@ -28,7 +28,7 @@ const READ_ONLY = new Set(["formula", "interaction", "strength"]);
 /** Edits to one row, each with its own message if the database said no. */
 export function useRowEdits(row: Row) {
   const setValue = useSetValue();
-  const [errors, setErrors] = useState<Record<Id, string>>({});
+  const [errors, setErrors] = useWrong<Record<Id, string>>({});
   const latest = useRef(row); latest.current = row;
   const edit = useCallback((attrId: Id, v: Value | null) => {
     setErrors((e) => { if (!e[attrId]) return e; const n = { ...e }; delete n[attrId]; return n; });

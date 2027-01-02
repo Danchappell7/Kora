@@ -4,7 +4,8 @@
    listbox, announced to screen readers.
 
    Typing shows, in order: Ask Kanbo · Tasks · Projects · Docs ·
-   Comments · People · Go to · Actions. Search (0048, package u2): the
+   Events · Comments · People · Go to · Actions (Events first, when it
+   was opened on the Calendar: cal/command.ts). Search (0048, package u2): the
    words are read like the Search page reads them ("Maya's overdue
    tasks", "docs mentioning pricing"), and what they were read as is on
    show — tinted in the field and listed as removable chips under it
@@ -25,8 +26,9 @@
    Actions; opened `askFirst` (an "Ask Kanbo" button), the examples
    lead and the Ask row is always the pick.
    ============================================================ */
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { AiMark, Avatar, Icon, IconButton, Kbd, ProjectLock, ProjectTile, StatusGlyph } from "./primitives";
+import { DeskAsk, mayMake, useMenuCalendar, wishOf, type EventRow, type MenuCalendar } from "./cal/command";
 import { AskKanbo, type AskKanboHandle, type AskSummary, type AskView, type AskVia } from "./AskKanbo";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { getProject, getMember, MEMBERS, PROJECTS, STATUS_META, todayISO } from "../data/data";
@@ -93,6 +95,8 @@ const WRITES = new Set(["new-task", "quick-capture", "from-template", "paste-not
 
 /** Words that make the text read as a question or an instruction for Kanbo. */
 const ASK_VERBS = /^(move|assign|plan|what|who|when|which|show|list|summarise|summarize|mark|set|reschedule|push|how)\b/i;
+/** how long Enter waits for the calendars */
+const WAIT_MS = 2000, LOOKING = "Looking in your calendars…", ONLY_HERE = "Of your events, Kanbo could only look through those it has here already.";
 /** Should Enter ask Kanbo rather than open the first result? */
 export function looksLikeAsk(text: string): boolean {
   const t = text.trim();
@@ -130,9 +134,13 @@ type Item =
   | { kind: "search"; label: string }
   /* universal search (0048): a comment, a doc or a person found by the words */
   | { kind: "comment" | "doc" | "person"; hit: SearchHit; label: string; where?: string }
+  /* the Calendar's: an event by its words, more of them, a day by its name */
+  | { kind: "event"; row: EventRow; label: string }
+  | { kind: "events"; label: string }
+  | { kind: "day"; day: string; month?: true; label: string }
   | { kind: "action"; s: Suggestion }
   | { kind: "go"; target: GoTarget; crumb?: string; project?: { id: string; name: string; color: string; emoji?: string } };
-interface Group { key: string; heading?: string; items: Item[] }
+interface Group { key: string; heading?: string; items: Item[]; /** a quiet line under them */ note?: string | null }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 /** a row's identity across renders (so the highlight can follow it when rows are added above) */
@@ -142,6 +150,8 @@ const itemKey = (it: Item): string => {
     case "comment": case "doc": case "person": return `${it.kind}:${it.hit.id}`;
     case "ask": return `ask:${it.example ? "x" : ""}${it.text}`;
     case "search": return "search";
+    case "event": return `event:${it.row.f.e.id}`;
+    case "events": case "day": return it.kind;
     case "action": return `action:${it.s.id}`;
     case "go": return `go:${it.target.id}`;
   }
@@ -221,6 +231,14 @@ const PALETTE_CSS = `
 /* search matches: a tint of the accent, the ink unchanged */
 .kcmd mark.kcmd-hl { color: inherit; background: var(--accent-tint, var(--accent-dim)); border-radius: 3px; box-shadow: 0 0 0 1px var(--accent-tint, var(--accent-dim)); font-weight: 600; }
 .kcmd-ico .kcmd-emoji { font-size: 13px; line-height: 16px; }
+/* the Calendar's: a dot in the calendar's colour, and when it is */
+.kcmd-dot { width: 10px; height: 10px; border-radius: 3px; }
+.kcmd-when { flex-shrink: 0; font: 500 12px/16px var(--font-ui, var(--font-display)); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+/* (on a phone its name matters more than who it's with) */
+@media (max-width: 599px) { .kcmd-opt[data-kind="event"] .kcmd-label { flex: 0 1 auto; margin-right: auto; } .kcmd-opt[data-kind="event"] .kcmd-meta { flex-shrink: 20; }
+  /* (who it's with leaves no room for what it is and when; its spoken name has it) */
+  .kcmd-opt [data-with] { display: none; } }
+.kcmd-opt[data-no] .kcmd-label { color: var(--ink-3); text-decoration: line-through; }
 .kcmd-note { margin-left: auto; font: 500 11px/16px var(--font-ui, var(--font-display)); color: var(--ink-4); white-space: nowrap; }
 
 /* footer: the keys, and today's AI use */
@@ -246,7 +264,7 @@ const PALETTE_CSS = `
 export function CommandPalette({
   open, onClose, onAction, onNavigate, tasks = [], onOpenTask, projects, onOpenProject, workspaces, onSearchAll, canCreateProject = true, canSeeGroup = false, mailOn, crmOn,
   ai, askContext, onApplyAsk, canAct, onGo, recent, recentTaskIds, initialQuery, personal, askFirst = false,
-  comments, docs, onOpenDoc, onOpenPerson, onOpenComment, serverSearch, demoCorpus, goals, onOpenGoal,
+  comments, docs, onOpenDoc, onOpenPerson, onOpenComment, serverSearch, demoCorpus, goals, onOpenGoal, calendar,
 }: {
   open: boolean;
   onClose: () => void;
@@ -309,6 +327,8 @@ export function CommandPalette({
   /** 0052: the goals you can see, and opening one (the goal panel); without the handler, no Goals group */
   goals?: Goal[];
   onOpenGoal?: (id: string) => void;
+  /** the Calendar's events, days and commands; left out, there are none */
+  calendar?: MenuCalendar;
 }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
@@ -321,6 +341,10 @@ export function CommandPalette({
   const remember = (id: string) => setOpenedHere((ids) => [id, ...ids.filter((x) => x !== id)].slice(0, 10));
   // the query the selection was last defaulted for (see below)
   const [selFor, setSelFor] = useState<string | null>(null);
+  // somebody has moved the highlight since the last letter: from then on it's theirs
+  const moved = useRef(false);
+  // Enter was pressed on these words while the calendars were still being asked
+  const [waiting, setWaiting] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const answerRef = useRef<HTMLDivElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -364,6 +388,7 @@ export function CommandPalette({
     active: open && !ask && resolved.active, text: resolved.text, filters: resolved.filters, limit: SEARCH_PALETTE_LIMIT, debounceMs: SEARCH_DEBOUNCE_MS,
     server: serverSearch, local: { tasks, projects: projects ?? [], members: people, comments: searchComments, docs: searchDocs, currentUserId: ctx.me, goals: onOpenGoal ? goals : undefined },
   });
+  const cal = useMenuCalendar(calendar, { open, active: open && !ask, text: q, me: ctx.me, people });
   // one ranked list per kind, capped after ranking: the device's rows keep their order when the server's answer
   // arrives (nothing jumps under the cursor), its own rows slot in by how well their titles match, and its
   // snippets (stems, whole bodies) win for rows both found
@@ -421,7 +446,8 @@ export function CommandPalette({
       const due = t.dueDate && t.status !== "done" ? fmtDay(t.dueDate, today) : undefined;
       return { kind: "task", id: t.id, label: t.title, status: t.status, where, due, overdue: !!t.dueDate && t.dueDate < today && t.status !== "done" };
     };
-    const actions = ACTIONS.filter((a) => !((a.id === "new-project" || a.id === "plan-project") && !canCreateProject) && !(guest && WRITES.has(a.id)));
+    const own = ACTIONS.filter((a) => !((a.id === "new-project" || a.id === "plan-project") && !canCreateProject) && !(guest && WRITES.has(a.id)));
+    const actions = calendar?.onPage ? [...cal.commands, ...own] : [...own, ...cal.commands];
     const targets = GO_TARGETS.filter((g) => !(guest && hiddenFromGuest(g.route.view)) && !(!canSeeGroup && g.route.view === "group") && !(mailOn === false && g.route.view === "mail"));
     const crumbOf = (g: GoTarget): string | undefined => { const place = titleOf(g.route); return place !== g.label ? place : undefined; };
 
@@ -528,6 +554,8 @@ export function CommandPalette({
       nameScore(g.keywords, query, false),
       fuzzy(g.label, query) ? 0.5 : 0,
     ), 6).map((g) => ({ kind: "go", target: g, crumb: crumbOf(g) }));
+    // a day by its name, beside what the same words find among the tasks
+    if (cal.day) goItems.unshift({ kind: "day", day: cal.day.day, month: cal.day.month, label: cal.day.label });
     const crmScore = guest || crmOn === false ? 0 : Math.max(nameScore(CRM.label, query, false) * 2, nameScore(CRM_WORDS, query, false));
     if (crmScore) goItems.splice(crmScore >= 6 ? 0 : goItems.length, 0, { kind: "action", s: CRM });
     const go: Group = { key: "go", heading: "Go to", items: goItems };
@@ -536,48 +564,63 @@ export function CommandPalette({
     const actionItems: Item[] = ranked(actions, (a) => Math.max(nameScore(a.label, query), fuzzy(a.label, query) ? 0.5 : 0), 8)
       .map((s) => ({ kind: "action", s }));
 
+    const events: Group = { key: "events", heading: "Events", note: cal.note, items: [...cal.events.map((row): Item => ({ kind: "event", row, label: row.f.e.title })), ...(cal.rest > 0 ? [{ kind: "events" as const, label: "More events" }] : [])] };
+
     return [
       { key: "ask", items: [{ kind: "ask", text: q.trim() }] },
+      ...(calendar?.onPage ? [events] : []),
       ...(crmNamed ? [go] : []),
       // "See all results" follows the tasks; with none, it stands alone where they'd be
       { key: "tasks", heading: taskItems.length ? "Tasks" : undefined, items: [...taskItems, ...searchItems] },
       { key: "projects", heading: "Projects", items: projectItems },
       { key: "goals", heading: "Goals", items: goalItems },
       { key: "docs", heading: "Docs", items: docItems },
+      ...(calendar?.onPage ? [] : [events]),
       { key: "comments", heading: "Comments", items: commentItems },
       { key: "people", heading: "People", items: personItems },
       ...(crmNamed ? [] : [go]),
       { key: "actions", heading: "Actions", items: actionItems },
     ];
   }, [open, query, q, tasks, projects, workspaces, onOpenProject, onSearchAll, canCreateProject, canSeeGroup, guest, canApply, recent, recentTaskIds, openedHere, personal, askFirst, ctx.today,
-    hits, literal, onOpenDoc, onOpenPerson, onOpenComment, onOpenTask, onGo, goals, onOpenGoal, blocked]);
+    hits, literal, onOpenDoc, onOpenPerson, onOpenComment, onOpenTask, onGo, goals, onOpenGoal, blocked, calendar?.onPage, cal.events, cal.rest, cal.note, cal.day, cal.commands]);
 
   const items = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   // real matches: tasks, projects, places and actions (not the Ask row, and not "See all results")
   const firstResult = query ? items.findIndex((it) => it.kind !== "ask" && it.kind !== "search") : -1;
   const hasResults = firstResult > 0;
-  const resultCount = hasResults ? items.filter((it) => it.kind !== "ask" && it.kind !== "search").length : 0;
+  const resultCount = hasResults ? items.filter((it) => it.kind !== "ask" && it.kind !== "search" && it.kind !== "events").length : 0;
   // where Tab goes from the Ask row: the first match, else "See all results"
   const tabTo = hasResults ? firstResult : query && items.length > 1 ? 1 : -1;
+  // words that could be a question go to Kanbo; any others are looked for first
+  const search = !!query && !askFirst && !looksLikeAsk(q);
   // a new query picks its own default (decided while rendering, so the old
   // highlight never flashes): the Ask row when it reads like a question or an
   // instruction, when nothing matches, or when the palette was opened to ask;
   // otherwise the first match
   if (open && selFor !== q) {
-    setSelFor(q);
-    setSel(hasResults && !askFirst && !looksLikeAsk(q) ? firstResult : 0);
+    setSelFor(q); setWaiting(null); moved.current = false;
+    setSel(hasResults && search ? firstResult : 0);
   }
-  // the same words, more rows (the server's answer, the demo docs): the highlight stays on the row it was on
+  // the same words, more rows (the server's answer, the calendars', the demo docs): the highlight stays on the row it was on;
+  // but from the Ask row, where it only was for want of a match, it goes to the first one
   const prevItems = useRef<Item[]>(items);
   if (prevItems.current !== items) {
     const before = prevItems.current;
     prevItems.current = items;
-    if (open && selFor === q && before[sel]) {
+    if (open && selFor === q && sel === 0 && hasResults && search && !moved.current) setSel(firstResult);
+    else if (open && selFor === q && before[sel]) {
       const k = itemKey(before[sel]);
       const j = items.findIndex((x) => itemKey(x) === k);
       if (j >= 0 && j !== sel) setSel(j);
     }
   }
+
+  cal.hold(items[sel]?.kind === "event" ? itemKey(items[sel]).slice(6) : null);
+
+  // Enter on words that aren't a question, before the calendars have answered: it's for what they find. Two seconds at most, then it does what it did
+  const waits = open && !ask && waiting === q, settle = useRef<() => void>(() => undefined);
+  useEffect(() => { if (!waits) return; const t = window.setTimeout(() => settle.current(), WAIT_MS); return () => clearTimeout(t); }, [waits]);
+  useEffect(() => { if (waits && !cal.asking) settle.current(); }, [waits, cal.asking]);
 
   // on a phone, asking puts the keyboard away so the answer has the screen
   // (focus moves to the answer, still inside the palette; tap the field to ask again)
@@ -644,6 +687,8 @@ export function CommandPalette({
       startAsk(it.text);
       return;
     }
+    // (in place: the first of the new ones is where this row was, and has the highlight)
+    if (it.kind === "events") { cal.onRest(); return; }
     if (it.kind === "task") { remember(it.id); onOpenTask?.(it.id); }
     else if (it.kind === "comment") {
       const h = it.hit;
@@ -657,10 +702,16 @@ export function CommandPalette({
     else if (it.kind === "project") onOpenProject?.(it.id);
     else if (it.kind === "goal") onOpenGoal?.(it.id);
     else if (it.kind === "search") onSearchAll?.(q.trim());
+    else if (it.kind === "event") calendar?.onEvent(it.row.link);
+    else if (it.kind === "day") calendar?.onWish({ do: "day", day: it.day, ...(it.month ? { month: true as const } : {}) });
+    else if (it.kind === "action" && wishOf(it.s.id)) calendar?.onWish(wishOf(it.s.id)!);
     else if (it.kind === "action") { if (it.s === CRM) switchArea(CRM_LINK.path); else onAction(it.s); }
     else if (it.kind === "go") go(it.target.route);
     close();
   };
+
+  settle.current = () => { setWaiting(null); if (items[sel]) activate(items[sel]); };
+  const move = (to: (s: number) => number) => { moved.current = true; setWaiting(null); setSel(to); };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
@@ -673,13 +724,16 @@ export function CommandPalette({
       }
       return;
     }
-    if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => items.length ? (s + 1) % items.length : 0); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => items.length ? (s - 1 + items.length) % items.length : 0); }
-    else if (e.key === "Enter") { e.preventDefault(); if (!e.repeat && items[sel]) activate(items[sel]); }
+    if (e.key === "ArrowDown") { e.preventDefault(); move((s) => items.length ? (s + 1) % items.length : 0); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move((s) => items.length ? (s - 1 + items.length) % items.length : 0); }
+    else if (e.key === "Enter") {
+      e.preventDefault(); const it = items[sel]; if (e.repeat || !it) return;
+      if (it.kind === "ask" && search && cal.asking && !moved.current) setWaiting(q); else activate(it);
+    }
     // Shift+Tab: to the filters the words were read as (each one removable)
     else if (e.key === "Tab" && e.shiftKey && chips.length > 0 && firstChipRef.current) { e.preventDefault(); firstChipRef.current.focus(); }
     // Tab swaps between the Ask row and the first result
-    else if (e.key === "Tab" && tabTo > 0) { e.preventDefault(); setSel((s) => (s === 0 ? tabTo : 0)); }
+    else if (e.key === "Tab" && tabTo > 0) { e.preventDefault(); move((s) => (s === 0 ? tabTo : 0)); }
   };
   // Escape: cancels a question in flight (back to the list), otherwise closes —
   // one press, as the Esc hint says, wherever focus is in the palette
@@ -694,14 +748,14 @@ export function CommandPalette({
   const keys = (hint: string) => (
     <span className="kcmd-keys" aria-hidden="true">{hint.split(" ").map((k, i) => <Kbd key={i}>{k}</Kbd>)}</span>
   );
-  const row = (it: Item, content: ReactNode, opts: { icon: ReactNode; hint?: string; kind?: string; example?: boolean; name?: string }) => {
+  const row = (it: Item, content: ReactNode, opts: { icon: ReactNode; hint?: string; kind?: string; example?: boolean; name?: string; no?: boolean }) => {
     idx += 1; const i = idx; const isActive = i === sel;
     const hint = opts.hint || (isActive ? "⏎" : "");
     return (
       // a row with marked words carries its name whole (marks would split it into pieces for some readers)
       <div key={`${it.kind}-${i}`} id={optId(i)} role="option" aria-selected={isActive} className="kcmd-opt" aria-label={opts.name}
-        data-kind={opts.kind} data-example={opts.example || undefined}
-        onMouseMove={() => { if (sel !== i) setSel(i); }}
+        data-kind={opts.kind} data-example={opts.example || undefined} data-no={opts.no || undefined}
+        onMouseMove={() => { if (sel !== i) move(() => i); }}
         onMouseDown={(e) => e.preventDefault() /* keep focus in the input */}
         onClick={() => activate(it)}>
         <span className="kcmd-ico" aria-hidden="true">{opts.icon}</span>
@@ -779,6 +833,18 @@ export function CommandPalette({
           icon: getMember(it.hit.id) ? <Avatar id={it.hit.id} size={16} /> : <Icon name="user" size={16} sw={1.75} />,
           name: `${it.label}, person${it.where ? `, ${it.where}` : ""}`,
         });
+      case "event": {
+        const { f, when } = it.row;
+        return row(it, <>
+          <span className="kcmd-label">{marked(it.label)}</span>
+          {f.no ? <span className="kcmd-meta">You said no{f.who && <span data-with="">{` · with ${f.who}`}</span>}</span> : f.who && <span className="kcmd-meta" data-with="">{`With ${f.who}`}</span>}
+          <span className="kcmd-when">{when}</span>
+        </>, { icon: <span className="kcmd-dot" style={{ background: f.color }} />, kind: "event", no: f.no, name: [it.label, "event", when, f.who && `with ${f.who}`, f.no && "you said no"].filter(Boolean).join(", ") });
+      }
+      case "events":
+        return row(it, <span className="kcmd-label">{it.label}</span>, { icon: <Icon name="chevronDown" size={16} sw={1.75} /> });
+      case "day":
+        return row(it, <span className="kcmd-label">{it.label}</span>, { icon: <Icon name="calendar" size={16} sw={1.75} /> });
       case "action":
         return row(it, <span className="kcmd-label">{it.s.label}</span>, {
           icon: it.s.ai ? <AiMark size={16} /> : <Icon name={it.s.icon} size={16} sw={1.75} />,
@@ -796,7 +862,7 @@ export function CommandPalette({
   const active = ask ? -1 : items[sel] ? sel : -1;
   const onlyAsk = !!query && !hasResults;
   const activeItem = items[sel];
-  const enterVerb = !activeItem ? "" : activeItem.kind === "ask" ? "ask" : activeItem.kind === "action" ? "run" : "open";
+  const enterVerb = !activeItem ? "" : activeItem.kind === "ask" ? "ask" : activeItem.kind === "action" ? "run" : activeItem.kind === "events" ? "show" : "open";
   const inAsk = !!ask;
   // what the answer on screen would do, as AskKanbo counted it (after its checks and the person's edits)
   const sum = ask?.phase === "done" && summary?.seq === ask.seq ? summary : null;
@@ -811,7 +877,8 @@ export function CommandPalette({
             : sum.follow ? enterTo(sum.follow).trim() : "",
           sum.leftOut ? `Kanbo left out ${sum.leftOut} ${plural(sum.leftOut, "change", "changes")}.` : "",
         ].filter(Boolean).join(" ")
-    : query ? (hasResults ? `${resultCount} ${plural(resultCount, "result", "results")}.${readAs}` : `No results.${readAs} Press Enter to ask Kanbo.`) : "";
+    : waits ? LOOKING
+    : query ? (hasResults ? `${resultCount} ${plural(resultCount, "result", "results")}.${readAs}` : cal.asking ? `Nothing yet.${readAs} Looking in your calendars.` : `No results.${readAs}${cal.reach === "here" ? ` ${ONLY_HERE}` : ""} Press Enter to ask Kanbo.`) + (cal.note ? ` ${cal.note}` : "") : "";
   const askVerb = !sum ? "" : sum.selected ? "apply" : !sum.changes && sum.follow ? "open" : "";
 
   return (
@@ -820,6 +887,7 @@ export function CommandPalette({
       onMouseDown={(e) => { downOnScrim.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (downOnScrim.current && e.target === e.currentTarget) close(); downOnScrim.current = false; }}>
       <style>{PALETTE_CSS}</style>
+      {calendar && mayMake(calendar.connections) && <Suspense fallback={null}><DeskAsk me={ctx.me} onReady={cal.onDesk} /></Suspense>}
       <div ref={trapRef} role="dialog" aria-modal="true" aria-label="Command palette" className="kcmd"
         onKeyDown={onDialogKeyDown}>
         <div className="kcmd-bar">
@@ -885,18 +953,20 @@ export function CommandPalette({
           </div>
         ) : (
           <div id={LIST_ID} className="kcmd-list" role="listbox" aria-label="Results">
-            {groups.map((g) => g.items.length > 0 && (g.heading ? (
+            {groups.map((g) => (g.items.length > 0 || g.note) && (g.heading ? (
               <div key={g.key} className="kcmd-group" role="group" aria-labelledby={`kcmd-h-${g.key}`}>
                 <div id={`kcmd-h-${g.key}`} role="presentation" className="kcmd-heading">{g.heading}</div>
                 {g.items.map(renderItem)}
+                {g.note && <p role="presentation" className="kcmd-empty">{g.note}</p>}
               </div>
             ) : (
               <div key={g.key} role="presentation">
                 {g.items.map(renderItem)}
                 {/* nothing matches: say so under the Ask row, which Enter will use */}
-                {g.key === "ask" && onlyAsk && <p role="presentation" className="kcmd-empty">{chips.length
+                {g.key === "ask" && (onlyAsk || waits) && <p role="presentation" className="kcmd-empty">{waits ? LOOKING : chips.length
                   ? "Nothing matches with these filters. Remove one above, or press Enter to ask Kanbo."
-                  : <>No tasks, projects or pages match “{q.trim()}”. Press Enter to ask Kanbo.</>}</p>}
+                  : cal.asking ? <>No tasks, projects or pages match “{q.trim()}”. {LOOKING}</>
+                  : <>No tasks, projects{cal.reach === "all" ? ", events" : ""} or pages match “{q.trim()}”. {cal.reach === "here" && `${ONLY_HERE} `}Press Enter to ask Kanbo.</>}</p>}
               </div>
             )))}
           </div>

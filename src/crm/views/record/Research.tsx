@@ -10,7 +10,7 @@ import { AiFlag, AiMark, Button, EmptyState, Icon, Sheet, Toggle } from "../../.
 import { useToast } from "../../../components/Toast";
 import { markdownToBlocks } from "../../../lib/docs";
 import { aiOff } from "../../data/backend";
-import { useCrm, useRecord } from "../../data/store";
+import { useCrm, useRecord, useWrong } from "../../data/store";
 import { Skeleton } from "../../kit";
 import { go } from "../../router";
 import { Markdown } from "../ask/markdown";
@@ -35,7 +35,7 @@ export function Research({ record: given, canWrite, onClose }: { record: CrmReco
   const [question, setQuestion] = useState("");
   const [fill, setFill] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const [reply, setReply] = useState<(ResearchReply & { asked: string }) | null>(null);
   const [ticks, setTicks] = useState<Set<Id>>(new Set());
   const [noted, setNoted] = useState(false);

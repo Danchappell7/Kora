@@ -26,7 +26,7 @@ function Row({ c, p }: { c: Cal; p: PanelProps }) {
   return (
     <li className="kcp-cal" data-off={off || undefined}>
       <button type="button" className="kcp-calname" aria-pressed={!off} aria-label={`${c.name}, ${off ? "hidden" : "shown"}`} onClick={() => onHide(c.key)}>
-        <span className="kcp-dot" style={{ "--c": c.color } as React.CSSProperties} aria-hidden="true" /><span className="kcp-itemtext">{c.name}</span>{off && <Icon name="eyeOff" size={14} sw={1.75} />}
+        <span className="kcp-dot" style={{ "--c": c.color } as React.CSSProperties} aria-hidden="true" /><span className="kcp-itemtext" dir="auto">{c.name}</span>{off && <Icon name="eyeOff" size={14} sw={1.75} />}
       </button>
       {prefs.defaultCal === c.key && c.canWrite && <span className="kcp-caltag">New events</span>}
       <IconButton ref={ref} icon="more" size="sm" className="kcp-calmore" label={`More about ${c.name}`} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(true)} />

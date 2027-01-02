@@ -14,7 +14,7 @@
 //   domain or the email itself. When it could be either, the same email goes
 //   to an address of Amazon's that always works, and that settles it.
 // ============================================================
-import { by } from "../crm/server.ts";
+import { by, openFrom } from "../crm/server.ts";
 import { loadMembers } from "../crm/serverDb.ts";
 import { adminRecipients, esc, isEmail, type Layout } from "../email.ts";
 import { ask, askAgain, kanboEmail, mailer, nameOf, rationed, when, worker, type CampaignDeps, type Worker } from "./deps.ts";
@@ -333,7 +333,7 @@ export async function tick(all: CampaignDeps, o: { ms?: number; most?: number } 
 }
 /** The same while somebody watches, between two of the clock's minutes. It never says that the clock has been: when that stops, the pages have to show it. */
 export async function pump(all: CampaignDeps, o: { ms?: number; most?: number } = {}): Promise<Ran> {
-  const d = rationed(all), due = await ask<{ id: number }[]>(d.admin.from("mkt_campaigns").select("id").eq("status", "scheduled").lte("send_at", d.now().toISOString()).order("send_at").limit(20));
+  const d = rationed(all), due = await ask<{ id: number }[]>(d.admin.from(await openFrom(d, "mkt_campaigns")).select("id").eq("status", "scheduled").lte("send_at", d.now().toISOString()).order("send_at").limit(20));
   await prepare(d, (due ?? []).map((c) => c.id));
   return await sendRun(d, o);
 }

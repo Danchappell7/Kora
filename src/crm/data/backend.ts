@@ -23,6 +23,11 @@ export class CrmError extends Error {
   }
 }
 
+/** Refused because the team's CRM has closed since it was opened here (0069), and not for anything about this person. */
+export class CrmShut extends CrmError {
+  constructor(team: string) { super("CRM_FORBIDDEN", `${team} doesn’t have the CRM any more.`); }
+}
+
 /** Nothing was saved: the note has changed since the copy these words were written on (saveNote's `basedOn`). `note` is how it is now. */
 export class NoteChanged extends CrmError {
   constructor(public note: CrmNote) { super("UNKNOWN", "Someone else changed this note too. Try again."); }
@@ -91,7 +96,8 @@ export type LiveEvent =
   | { type: "record_side"; recordIds: Id[]; what: "notes" | "comments" | "tasks" | "files" | "interactions" | "calls" }
   | { type: "notice"; notice: CrmNotice }
   | { type: "unread"; unread: number }                   // read, put back or removed, here or in another tab: how many are unread now
-  | { type: "automation" };
+  | { type: "automation" }
+  | { type: "doubt"; refused?: CrmError };               // nobody asked, but Kanbo said no, or found nothing where something was: has the team's CRM closed (closing.ts)?
 
 export interface ThreadMessage { id: string; from: { name: string; email: string }; to: { name: string; email: string }[]; cc: { name: string; email: string }[]; at: string; subject: string; html: string | null; text: string; attachments: { id: string; name: string; mime: string; size: number }[] }
 export interface OutgoingEmail { mailboxId: Id; to: string[]; cc?: string[]; bcc?: string[]; subject: string; body: string; threadId?: string | null; recordId?: Id | null; sendAt?: string | null; /** the same with formatting (cleaned again by the server) */ html?: string | null; attachments?: MailFile[]; /** one of the mailbox's send-as addresses */ fromAddress?: string | null; /** which of the mailbox's signatures goes with it ("" for none; missing: its usual one) */ signatureId?: string | null; /** time to take it back in, counted by the server's clock (instead of sendAt; at most a minute) */ holdMs?: number }

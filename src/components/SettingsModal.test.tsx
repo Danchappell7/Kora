@@ -388,8 +388,8 @@ describe("Settings sheet", () => {
     renderSettings({ slack: { workspaceId: null, workspaceName: "Personal", role: null } });
     goTo("Calendar");
     const panel = screen.getByRole("tabpanel", { name: /Calendar/ });
-    // no calendar connections prop: the Month hint, and the feed is still offered
-    expect(within(panel).getByText("Connect a calendar from Month")).toBeInTheDocument();
+    // no calendar connections prop: where it's done, and the feed is still offered
+    expect(within(panel).getByText("Connect a calendar")).toBeInTheDocument(); expect(within(panel).getByText(/^Open Calendar and choose Connect a calendar/)).toBeInTheDocument(); expect(panel.textContent).not.toMatch(/Month/);
     expect(within(panel).getByRole("heading", { name: "Add Kanbo to your calendar" })).toBeInTheDocument();
     // Personal: Slack explains it's for team workspaces
     expect(within(panel).getByText("Slack is for team workspaces")).toBeInTheDocument();

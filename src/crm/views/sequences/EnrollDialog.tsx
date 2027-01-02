@@ -8,7 +8,7 @@ import type { Enrollment, Id } from "../../../../supabase/functions/_shared/crm/
 import { enrollSkip, previewSchedule } from "../../../../supabase/functions/_shared/crm/sequence";
 import { senderVars } from "../../../../supabase/functions/_shared/crm/tokens";
 import { useToast } from "../../../components/Toast";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { RecordAvatar, RecordPicker, Skeleton } from "../../kit";
 import { go } from "../../router";
 import { footerLine } from "../email/Composer";
@@ -35,7 +35,7 @@ export function EnrollDialog({ recordIds, sequenceId, onClose }: EnrollDialogPro
   const [left, setLeft] = useState<Set<Id>>(new Set());
   const [person, setPerson] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const [done, setDone] = useState<{ added: number; skipped: { recordId: Id; reason: string }[] } | null>(null);
   const adder = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState(recordIds.length === 0);

@@ -4,7 +4,7 @@ import { localDay } from "../../../../supabase/functions/_shared/crm/time";
 import { Button, Icon, Meter } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { Src } from "../../contracts";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { ObjectIcon } from "../../kit";
 import { CrmLink } from "../../router";
 import { download } from "../../lib/csv";
@@ -48,7 +48,7 @@ function Backup() {
   const toast = useToast();
   const [around, setAround] = useState(true);
   const [at, setAt] = useState<BackupProgress | null>(null);
-  const [end, setEnd] = useState<{ tone: "info" | "warn" | "error"; text: string } | null>(null);
+  const [end, setEnd] = useWrong<{ tone: "info" | "warn" | "error"; text: string } | null>(null);
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
   const run = async () => {

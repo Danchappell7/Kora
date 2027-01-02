@@ -11,7 +11,7 @@ import { useToast } from "../../../components/Toast";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { ONE_PANE } from "../../../lib/breakpoints";
 import type { Crm, CrmRoute, MenuItem } from "../../contracts";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { CrmPage, MemberChip, Menu, RelTime, Skeleton, useConfirm } from "../../kit";
 import { crmPath, CrmLink, go } from "../../router";
 import { onMailChange } from "../email/drafts";
@@ -175,7 +175,7 @@ function useWork(s: Sequence, readOnly: boolean) {
   const crm = useCrm(), toast = useToast();
   const [work, setWork] = useState<Work>(() => workOf(s));
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong(null, "Your changes didn’t save.");
   /** what we both changed, in words, until one of the two is chosen */
   const [clash, setClash] = useState<string | null>(null);
   const [more, setMore] = useState(0);
@@ -356,7 +356,7 @@ function PublishDialog({ s, work, changes, inside, flush, onClose, onFill }: { s
   const crm = useCrm();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const first = !s.published, blanks = blanksIn(work.steps);
   // someone else's name is on the people they added: the new wording waits until they've seen it
   const part = inside.filter((e) => e.status === "active" || e.status === "paused"), yours = part.filter((e) => e.userId === crm.me.id).length;

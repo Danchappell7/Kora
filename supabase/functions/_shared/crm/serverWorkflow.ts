@@ -30,7 +30,7 @@ import {
 import { aboutTeam, callerRecords, enrichOne, recordFacts, researchFor } from "./serverAi.ts";
 import { addressList, mailboxById, NO_OPT_OUT, queueEmails, refuseReason, withOptOut } from "./serverSend.ts";
 import { activeEnrollments, endEnrollment, enrollRecords, sequenceById } from "./serverSequences.ts";
-import { aiFor, asKanbo, base64Url, levelOn, sha256Hex, sign, type Caller, type Deps } from "./server.ts";
+import { aiFor, asKanbo, base64Url, everybodys, isOpen, levelOn, sha256Hex, sign, within, type Caller, type Deps } from "./server.ts";
 import { wallToUtc } from "./sequence.ts";
 import { addDays, addMove, localDay } from "./time.ts";
 import { entryRef, plainText, recordRef, isEntryRef, type EntryRef, type RecordRef, type TokenCtx } from "./tokens.ts";
@@ -208,7 +208,7 @@ export async function pumpEvents(d: Deps, ws: Id | null, models: Models, deadlin
   const fifths = new Set<Id>();          // runs that have said they were stopped
   let started = 0;
   while (d.now() < deadline) {
-    const found = await dueInTurn<{ id: number; workspace_id: Id }>(ws, [(only) => only(d.admin.from("crm_events").select("id,workspace_id").or(free)).order("id")]);
+    const found = await dueInTurn<{ id: number; workspace_id: Id }>(ws, [(only) => only(everybodys(d, "crm_events").select("id,workspace_id").or(free)).order("id")]);
     let taken = 0;
     // a workspace's few side by side, so they share one look at its records. Who's first is chance: with more than one minute's work about, it's a
     // different workspace each time
@@ -308,10 +308,9 @@ export async function pumpSchedules(d: Deps, ws: Id | null, models: Models, dead
   const PAGE = 500, now = d.now();
   let started = 0;
   for (let last: Id | null = null; d.now() < deadline;) {
-    let q = d.admin.from("crm_workflows").select("id,updated_at,published->trigger->config").eq("enabled", true).eq("published->trigger->>type", "schedule").order("id").limit(PAGE);
-    if (ws) q = q.eq("workspace_id", ws);
+    let q = within(d, ws, "crm_workflows", "id,workspace_id,updated_at,published->trigger->config").eq("enabled", true).eq("published->trigger->>type", "schedule").order("id").limit(PAGE);
     if (last) q = q.gt("id", last);
-    const page: { id: Id; updated_at: string; config: Schedule | null }[] = await run(q) ?? [];
+    const page: { id: Id; workspace_id: Id; updated_at: string; config: Schedule | null }[] = await run(q) ?? [];
     const due: { run: Id; flow: Id; at: string }[] = [];
     for (const w of page) {
       const c = (w.config ?? {}) as Schedule, back = c.every === "hour" ? 55 * MIN : 3 * HOUR;          // late is better than not at all, when the clock has been away; never so far back that it comes round twice
@@ -465,6 +464,8 @@ export async function receiveHook(d: Deps, secret: string, q: { body: string; ty
   if (!w) return { status: 404, message: "There's no webhook at this address." };
   const lim = await hit(d.admin as never, `crm-hook:${w.id}`, { windowSec: 60, max: 60, now: d.now().getTime() });
   if (!lim.allowed) return { status: 429, message: "Too many requests. This address takes 60 a minute.", retryAfter: lim.retryAfter };
+  // (a team whose CRM is closed: nothing runs and nothing of it is kept, and whoever sends it is told)
+  if (!(await isOpen(d, w.workspaceId))) return { status: 409, message: "This workflow isn't switched on." };
   const live = w.enabled && w.published?.trigger.type === "webhook";
   if (!live && w.draft?.trigger?.type !== "webhook") return { status: 409, message: "This workflow isn't switched on." };
   if (live && !(await publisherOf(d, await loadModel(d.admin, w.workspaceId), w))) return { status: 409, message: "This workflow isn't switched on." };
@@ -490,7 +491,7 @@ export async function receiveHook(d: Deps, secret: string, q: { body: string; ty
 // ---------- running ----------
 /** Carry out the runs that are due, until there are none or the time's up. */
 export async function pumpRuns(d: Deps, ws: Id | null, models: Models, deadline: Date): Promise<number> {
-  const runs = () => d.admin.from("crm_workflow_runs").select("id,status,workspace_id");
+  const runs = () => everybodys(d, "crm_workflow_runs").select("id,status,workspace_id");
   let ran = 0;
   const flows = new Map<Id, Promise<WorkflowRow | null>>(), flow = (id: Id) => { let w = flows.get(id); if (!w) flows.set(id, w = workflowById(d, id)); return w; };
   while (d.now() < deadline) {

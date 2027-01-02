@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { OptOut } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, EmptyState, IconButton, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { RelTime, Skeleton, useConfirm } from "../../kit";
 import { addressesIn } from "../../lib/addresses";
 import { CrmLink } from "../../router";
@@ -19,7 +19,7 @@ export function OptOuts() {
   const confirm = useConfirm();
   const [q, setQ] = useState(""), [adding, setAdding] = useState(false);
   const [got, setGot] = useState<{ q: string; rows: OptOut[]; /** there may be older ones */ more: boolean } | null>(null);
-  const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false), [round, setRound] = useState(0);
+  const [error, setError] = useWrong(null, "That didn’t load. Try again."), [busy, setBusy] = useState(false), [round, setRound] = useState(0);
   const run = useRef(0);
   const text = q.trim().toLowerCase();
   useEffect(() => {
@@ -81,7 +81,7 @@ export function OptOuts() {
 function AddOptOuts({ onClose, onAdded }: { onClose(): void; onAdded(): void }) {
   const crm = useCrm();
   const toast = useToast();
-  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [done, setDone] = useState(0);
+  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useWrong(), [done, setDone] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
   const { good, bad } = addressesIn(text);
   const add = async () => {

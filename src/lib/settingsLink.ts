@@ -51,7 +51,10 @@ export const takeNewWorkspaceLink = (): boolean => take("workspace") === "new";
 export const takeFocusLink = (): boolean => take("focus") === "1";
 
 /** /calendar?event=<id>&day=2027-01-05: the word before a meeting, pressed. The Calendar at that event (at that day, if it isn't there any more). */
-export interface EventLink { event: string; day: string | null }
+export interface EventLink { event: string; day: string | null; /** its name, where it's known: for when it isn't there any more */ title?: string }
+/** What the Calendar is asked to open, from anywhere in Kanbo (the command menu): something new, its field for a date, times to share, a booking
+ *  link, a teammate's times, or just a day. */
+export type CalWish = { do: "new" | "date" | "share" | "link" | "mates" } | { do: "day"; day: string; /** the whole month was meant: this is its first day */ month?: true };
 export function eventLinkOf(pathname: string, q: URLSearchParams): EventLink | null {
   const event = q.get("event"), day = q.get("day");
   return event && /^\/calendar\/?$/.test(pathname) ? { event, day: day && /^\d{4}-\d\d-\d\d$/.test(day) ? day : null } : null;

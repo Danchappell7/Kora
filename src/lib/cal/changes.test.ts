@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExternalEvent } from "../../data/types";
-import { answering, changing, movingTo, newEvent, removing, shownAs } from "./changes";
+import { answering, asAsked, changing, movingTo, newEvent, removing, shownAs } from "./changes";
 import type { Cal } from "./types";
 
 const Z = "Europe/London";
@@ -35,6 +35,11 @@ describe("what a change does to the events on the page", () => {
     const by5 = { start: "2027-10-25T08:00:00Z", end: "2027-10-25T09:00:00Z", tz: Z };
     expect(starts(changing(week[0], { when: by5 }, "all", Z)(week)).slice(0, 3)).toEqual(["2027-10-25T08:00:00Z", "2027-11-01T09:00:00Z", "2027-11-08T09:00:00Z"]);
   });
+  it("one at a time of its own, moved with the others: they go as far as it did, over the change of the clocks too", () => {
+    const at = (d: string, h: string) => `2027-${d}T${h}:00Z`, own = ev("m", at("10-28", "11:00"), at("10-28", "12:30"), { series: "r", moved: true }), all = [ev("p", at("10-20", "08:00"), at("10-20", "09:00"), { series: "r" }), own, ev("n", at("11-03", "09:00"), at("11-03", "10:00"), { series: "r" })];
+    const out = changing(own, { when: { start: at("10-28", "11:30"), end: at("10-28", "13:30"), tz: Z } }, "all", Z)(all);   // (half an hour later, and half an hour longer)
+    expect([out[0], out[2]].map((e) => [Date.parse(e.start), Date.parse(e.end)])).toEqual([[at("10-20", "08:30"), at("10-20", "10:00")], [at("11-03", "09:30"), at("11-03", "11:00")]].map((x) => x.map((t) => Date.parse(t))));
+  });
   it("on several days a week, only the day that was moved goes to another, and all of them to the new time", () => {
     const tt = ["2027-07-06", "2027-07-08", "2027-07-13", "2027-07-15"].map((d) => ev(d, `${d}T08:00:00Z`, `${d}T09:00:00Z`, { series: "S" })), to = { start: "2027-07-09T09:00:00Z", end: "2027-07-09T10:00:00Z", tz: Z };
     expect(starts(changing(tt[1], { when: to }, "all", Z)(tt))).toEqual(["2027-07-06T09:00:00Z", "2027-07-09T09:00:00Z", "2027-07-13T09:00:00Z", "2027-07-16T09:00:00Z"]);
@@ -43,6 +48,13 @@ describe("what a change does to the events on the page", () => {
     const left = (w?: "this" | "following" | "all") => removing(week[1], w)(week).map((e) => e.id);
     expect([left(), left("following"), left("all")]).toEqual([["m0", "m2", "other"], ["m0", "other"], ["other"]]);
     expect(removing(week[3], "all")(week).map((e) => e.id)).toEqual(["m0", "m1", "m2"]);   // (one that doesn't repeat is only itself)
+  });
+  it("a series asked for once more goes to the time it was asked to, though the day it was asked with went to another by itself meanwhile, answered or still on its way", () => {
+    const d = ev("m", "2027-07-05T10:00:00Z", "2027-07-05T10:30:00Z", { series: "S" }), to = { start: "2027-07-05T10:30:00Z", end: "2027-07-05T11:00:00Z", tz: Z }, own = { when: { start: "2027-07-05T10:45:00Z", end: "2027-07-05T11:15:00Z", tz: Z } };
+    const [going] = changing(d, own, "this", Z)([d]); expect(going.moved).toBe(true); expect(asAsked(d, going, to, Z)).toEqual({ start: "2027-07-05T11:15:00.000Z", end: "2027-07-05T11:45:00.000Z", tz: Z });
+    // (all of them went meanwhile: then it's simply there that they're to go, and so it is where nothing happened)
+    const [all] = changing(d, own, "all", Z)([d]); expect(all.moved).toBeUndefined(); expect(asAsked(d, all, to, Z)).toBe(to); expect(asAsked(d, d, to, Z)).toBe(to);
+    expect(changing(d, { title: "x" }, "this", Z)([d])[0].moved).toBeUndefined(); expect(changing({ ...d, series: undefined }, own, undefined, Z)([{ ...d, series: undefined }])[0].moved).toBeUndefined();
   });
   it("your answer is yours and in the list of guests", () => {
     const e = ev("a", "2027-07-05T08:00:00Z", "2027-07-05T09:00:00Z", { mine: "no", attendees: [{ email: "ada@people.example", name: "", organizer: true }, { email: "me@people.example", name: "", self: true, rsvp: "no", declined: true }] });

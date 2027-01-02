@@ -25,9 +25,11 @@ import type { Crm, CrmRoute } from "../contracts";
 import { aiShown } from "../data/backend";
 import { copyPageTurned, copyShown, onCopyShown } from "../data/copy";
 import { useCrm, useRecordNames, useRefresh } from "../data/store";
+import { columnInfo } from "../../../supabase/functions/_shared/crm/filter";
 import { Menu, Skeleton } from "../kit";
 import { CrmLink, crmPath, go, mayLeave, useCrmRoute } from "../router";
 import { calendarTrip, OFFER } from "../views/email/calendarTrip";
+import { displayText } from "../views/table/cellText";
 import { useFinishDeletes } from "../views/record/around";
 import { FromPhone } from "./FromPhone";
 import { Handed } from "./Handed";
@@ -48,7 +50,7 @@ import "./shell.css";
 const CalendarGuide = lazyComponent(chunk(() => import("../views/email/calendar").catch(() => ({ CalendarGuide: () => null }))), (m) => m.CalendarGuide, "CalendarGuide");
 const NewMailbox = lazyComponent(chunk(() => import("../views/email/connect").catch(() => ({ NewMailbox: () => null }))), (m) => m.NewMailbox, "NewMailbox");
 
-export function Shell({ access, theme }: { access: Pick<Access, "workspaces" | "workspace" | "choose">; theme: Pick<ReturnType<typeof useCrmTheme>, "theme" | "flip"> & Partial<ReturnType<typeof useCrmTheme>> }) {
+export function Shell({ access, theme, shut, lost }: { shut?: ShellInfo["shut"]; lost?: ShellInfo["lost"]; access: Pick<Access, "workspaces" | "workspace" | "choose">; theme: Pick<ReturnType<typeof useCrmTheme>, "theme" | "flip"> & Partial<ReturnType<typeof useCrmTheme>> }) {
   const sidebar = useSidebarPrefs();
   const phone = useMediaQuery(PHONE);
   useLayoutEffect(() => { backCloses(phone); return () => backCloses(false); }, [phone]);
@@ -68,8 +70,8 @@ export function Shell({ access, theme }: { access: Pick<Access, "workspaces" | "
   const { choice = theme.theme, choose: chooseTheme = theme.flip } = theme;
   const info = useMemo<ShellInfo>(() => ({
     workspaces: access.workspaces, workspace, switchWorkspace,
-    theme: theme.theme, flipTheme: theme.flip, themeChoice: choice, chooseTheme, signOut, sidebar, toggleSidebar, rail, phone, leave: () => leaveForKanbo(),
-  }), [access.workspaces, workspace, switchWorkspace, theme.theme, theme.flip, choice, chooseTheme, signOut, sidebar, toggleSidebar, rail, phone]);
+    theme: theme.theme, flipTheme: theme.flip, themeChoice: choice, chooseTheme, signOut, sidebar, toggleSidebar, rail, phone, leave: () => leaveForKanbo(), shut, lost,
+  }), [shut, lost, access.workspaces, workspace, switchWorkspace, theme.theme, theme.flip, choice, chooseTheme, signOut, sidebar, toggleSidebar, rail, phone]);
   return (
     <ShellContext.Provider value={info}>
       <OverlaysProvider><Frame onTight={onTight} /></OverlaysProvider>
@@ -152,6 +154,7 @@ function Frame({ onTight }: { onTight(on: boolean): void }) {
       )}
       <div className="kcs-body">
         <Offline />
+        <HasClosed />
         <SetupLeft />
         <div className="kcs-stage">
           <main id="main" ref={main} className="kcs-main" tabIndex={-1} data-focus-ring="none">
@@ -295,6 +298,36 @@ export function Offline() {
   return (
     <p className="kcs-offline" role="status"><Icon name="alert" size={14} sw={1.75} />{from === null ? "You're offline. You can keep reading; changes can't be saved until you're back."
       : `${off ? "You're offline." : "Can't reach Kanbo just now."} This is how it was ${keptAt(from, new Date())}. Changes need a connection.`}</p>
+  );
+}
+/** The team's CRM closed (0069) while they were in the middle of something: what's here stays until they've taken their words with them. What was
+ *  refused, and has gone from its place, can be copied here; also once the CRM is open again. */
+const MOST_LOST = 50;
+function HasClosed() {
+  const { workspace, shut, lost } = useShell(), crm = useCrm(), toast = useToast();
+  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast.success("Copied."); } catch { toast.error("Your browser didn’t let us copy that. Select it and copy it yourself."); } };
+  const said = (lost?.cells ?? []).flatMap(({ attributeId, row }) => {
+    const col = { attr: attributeId }, attr = crm.attr(attributeId), ctx = crm.evalCtx();
+    return attr ? [{ what: row.record.name ? `${attr.title} of ${row.record.name}` : attr.title, text: displayText(row, col, columnInfo(col, ctx), ctx) }] : [];
+  });
+  if (!shut && !said.length) return null;
+  return (
+    <>
+      <div className="kcs-offline kcs-setup" role="alert">
+        <Icon name="alert" size={14} sw={1.75} />
+        <span>{shut ? `${workspace.name} doesn’t have the CRM any more, so nothing you write here is saved now. Copy what you still need first.` : `${workspace.name} has the CRM again. What wasn’t saved is still here to copy.`}</span>
+        <button type="button" onClick={shut ?? lost?.done}>{shut ? "Close the CRM" : "Done"}</button>
+      </div>
+      {said.length > 0 && (
+        <div className="kcs-lost" role="status">
+          <span>Not saved:</span>
+          <ul tabIndex={said.length > 3 ? 0 : undefined} aria-label="What wasn’t saved">
+            {said.slice(0, MOST_LOST).map(({ what, text }, i) => <li key={i}><span>{what}: {text ? <b>{text}</b> : "emptied"}</span>{text && <button type="button" aria-label={`Copy ${what}`} onClick={() => void copy(text)}>Copy</button>}</li>)}
+            {said.length > MOST_LOST && <li>and {(said.length - MOST_LOST).toLocaleString("en-GB")} more</li>}
+          </ul>
+        </div>
+      )}
+    </>
   );
 }
 /** "at 14:05" · "yesterday at 14:05" · "on 12 December at 14:05" */

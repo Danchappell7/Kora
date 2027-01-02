@@ -28,7 +28,7 @@ export function pausedWords(why: PausedWhy | null, c: Pick<CampaignRow, "totals"
     case null: case undefined: case "":
       return { title: "Paused", body: "Somebody pressed Pause. Nobody else gets it until you carry on.", needs: "send", go: "Carry on" };
     case "LATE":
-      return { title: "It didn’t go out on time", body: "It should have left more than two hours ago and couldn’t, so it’s waiting for you. Is it still worth sending now?", needs: "send", go: "Send it now" };
+      return { title: "It didn’t go out on time", body: "It couldn’t go when it should have, so it’s waiting for you. Is it still worth sending now?", needs: "send", go: "Send it now" };
     case "AUDIENCE":
       return { title: "Who it goes to has changed", body: "An audience, a field or a campaign it depends on isn’t here any more. Take it back to a draft and choose again who gets it.", needs: "send", go: "Try again" };
     case "NOBODY":

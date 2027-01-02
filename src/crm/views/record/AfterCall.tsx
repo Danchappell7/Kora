@@ -9,7 +9,7 @@ import type { Id } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { callToAsk, forgetCall, holdCall, onRang } from "../../../lib/rang";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { useConfirm } from "../../kit";
 import { go } from "../../router";
 import { loggedAlready, pageOfCall, poke, sayError } from "./around";
@@ -24,7 +24,7 @@ const long = (m: number): string => [[Math.floor(m / 60), "hour"], [m % 60, "min
 export function AfterCall({ recordId, name, at, minutes, onClose }: AfterCallProps): JSX.Element {
   const crm = useCrm(), toast = useToast(), confirm = useConfirm();
   const [outcome, setOutcome] = useState<string | null>(null), [away, setAway] = useState(minutes), [length, setLength] = useState(filled(minutes)), [about, setAbout] = useState("");
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useWrong();
   // once the call itself is in (and as what), a second press only finishes what's left
   const logged = useRef<{ id: Id; as: string } | null>(null), unsure = useRef(false);
   // they went straight back to the call: it's as long as that. Nothing moves once they've touched any of this

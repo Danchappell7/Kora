@@ -37,7 +37,7 @@ import { seenBottom } from "../../../lib/seen";
 import { useGrow } from "../../../hooks/useGrow";
 import { NoteChanged } from "../../data/backend";
 import { A_RECORD } from "../../data/noteText";
-import { useCrm, useRecordNames } from "../../data/store";
+import { useCrm, useRecordNames, useWrong } from "../../data/store";
 import { MemberChip, RecordChip } from "../../kit";
 import { useOverlays } from "../../shell/overlays";
 import "../../../components/docs/docs.css";
@@ -147,7 +147,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
   const contentRef = useRef(content);
   const [restored, setRestored] = useState(start.restored);
   const [both, setBoth] = useState(start.both);
-  const [failure, setFailure] = useState<{ text: string; lost?: NoteLost } | null>(null);
+  const [failure, setFailure] = useWrong<{ text: string; lost?: NoteLost } | null>(null, "Your last changes didn’t save.");
   const [notice, setNotice] = useState("");
   const [menu, setMenu] = useState<MenuState | null>(null);
   const menuRef = useRef(menu); menuRef.current = menu;

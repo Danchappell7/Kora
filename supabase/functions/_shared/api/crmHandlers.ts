@@ -30,6 +30,8 @@ import { cleanText, cursorKeySql, decodeCursor, encodeCursor, type FieldErrors, 
 type Row = Record<string, unknown>;
 export const CRM_OFF = "The CRM isn't switched on.";
 export const CRM_GUESTS = "The CRM is for the team's owners, admins and members, so there's nothing in it for guests.";
+/** (the phone app says this too, so nothing in it about paying) */
+export const CRM_CLOSED = "The CRM isn't switched on for this workspace.";
 export const CRM_NOT_STARTED = "The CRM isn't set up in this workspace yet. Open CRM in Kanbo once and it's ready.";
 
 export const s = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
@@ -310,6 +312,13 @@ export async function crmOn(tx: Tx): Promise<boolean> {
 /** What a request says about where: a workspace, or something that lives in one. */
 type Where = { workspace?: string } | { table: "crm_records" | "crm_entries" | "crm_lists" | "crm_objects" | "crm_notes" | "crm_comments" | "crm_attributes"; id: string; what: string };
 
+/** Why there's no CRM here for somebody: they're a guest, or theirs is closed (0069; my_crm names the teams they're on). `ws` null: in any of theirs. */
+async function noCrm(tx: Tx, ws: string | null): Promise<ApiFail> {
+  if (!(await tx.query<{ there: boolean }>("select to_regprocedure('public.my_crm()') is not null as there"))[0]?.there) return forbidden(CRM_GUESTS);
+  const [r] = await tx.query<{ shut: boolean }>("select exists (select 1 from jsonb_array_elements(public.my_crm() -> 'teams') t where t ->> 'open' = 'false' and ($1::text is null or t ->> 'id' = $1::text)) as shut", [ws]);
+  return forbidden(r?.shut ? CRM_CLOSED : CRM_GUESTS);
+}
+
 async function resolve(ctx: RouteContext, tx: Tx, at: Where): Promise<string> {
   const pinned = keyWorkspace(ctx.principal);
   const mine = (await tx.query(`select w.id::text as id, w.name from public.crm_my_workspaces() m(id) join public.workspaces w on w.id = m.id order by w.created_at, w.id`)).map((r) => ({ id: String(r.id), name: String(r.name ?? "") }));
@@ -317,7 +326,7 @@ async function resolve(ctx: RouteContext, tx: Tx, at: Where): Promise<string> {
     // RLS says whether the person can see it; the name of the table is one of the seven above
     const [r] = await tx.query(`select x.workspace_id::text as ws from public.${at.table} x where x.id = $1::uuid and ($2::uuid is null or x.workspace_id = $2::uuid)`, [at.id, pinned]);
     if (r && mine.some((w) => w.id === r.ws)) return String(r.ws);
-    throw mine.length ? notFound(at.what) : forbidden(CRM_GUESTS);
+    throw mine.length ? notFound(at.what) : await noCrm(tx, pinned);
   }
   const given = at.workspace?.trim().toLowerCase();
   if (given !== undefined && given !== "" && !isUuid(given)) throw badQuery({ workspace: "Use a workspace id (GET /workspaces lists them)." });
@@ -326,9 +335,9 @@ async function resolve(ctx: RouteContext, tx: Tx, at: Where): Promise<string> {
   if (want) {
     if (mine.some((w) => w.id === want)) return want;
     const seen = await tx.query(`select 1 from public.workspaces w where w.id = $1::uuid`, [want]);
-    throw seen.length ? forbidden(CRM_GUESTS) : notFound("Workspace");
+    throw seen.length ? await noCrm(tx, want) : notFound("Workspace");
   }
-  if (!mine.length) throw forbidden(CRM_GUESTS);
+  if (!mine.length) throw await noCrm(tx, null);
   if (mine.length === 1) return mine[0].id;
   const started = (await tx.query(`select distinct o.workspace_id::text as ws from public.crm_objects o`)).map((r) => String(r.ws));
   const live = mine.filter((w) => started.includes(w.id));

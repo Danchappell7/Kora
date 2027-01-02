@@ -20,12 +20,12 @@ export function Teammates(p: PanelProps) {
         <input className="kfield kcp-find" data-size="sm" data-variant="search" role="combobox" aria-expanded={on && found.length > 0} aria-controls="kcp-who" aria-activedescendant={on && found.length ? `kcp-who-${keys.at}` : undefined} aria-label="See when somebody is busy" placeholder="Name or email" value={q} onFocus={() => setOn(true)} onChange={(e) => { setQ(e.target.value); setOn(true); keys.setAt(0); }}
           onKeyDown={(e) => { if (e.key === "Escape" && (q || on)) { e.stopPropagation(); setQ(""); setOn(false); } else keys.onKey(e); }} />
         {on && found.length > 0 && <div ref={list} className="kcp-found" id="kcp-who" role="listbox" aria-label="People">{found.map((x, i) => (
-          <button key={x.email} id={`kcp-who-${i}`} type="button" role="option" aria-selected={i === keys.at} tabIndex={-1} className="kmenu-item" data-at={i === keys.at} onMouseDown={(e) => e.preventDefault()} onClick={() => take(x)}><PersonFace id={x.id} name={x.name} size={20} /><span className="kcp-itemtext">{x.name}</span></button>))}</div>}
+          <button key={x.email} id={`kcp-who-${i}`} type="button" role="option" aria-selected={i === keys.at} tabIndex={-1} className="kmenu-item" data-at={i === keys.at} onMouseDown={(e) => e.preventDefault()} onClick={() => take(x)}><PersonFace id={x.id} name={x.name} size={20} /><span className="kcp-itemtext" dir="auto">{x.name}</span></button>))}</div>}
         {on && typed && !found.length && <p className="kcp-hint">Nobody here by that name. An email address works too.</p>}
       </div>
       <ul>{mates.all.map((m) => (
         <li key={m.email} className="kcp-mate">
-          <span className="kcp-matename" title={m.email}><span className="kcp-dot" style={{ "--c": m.color } as React.CSSProperties} aria-hidden="true" /><span className="kcp-itemtext">{m.name}</span></span>
+          <span className="kcp-matename" title={m.email}><span className="kcp-dot" style={{ "--c": m.color } as React.CSSProperties} aria-hidden="true" /><span className="kcp-itemtext" dir="auto">{m.name}</span></span>
           <IconButton icon="star" size="sm" pressed={m.pinned} label={m.pinned ? `Don't keep ${m.name} here` : `Keep ${m.name} here`} onClick={() => mates.pin(m.email, !m.pinned)} /><IconButton icon="x" size="sm" label={`Take away ${m.name}`} onClick={() => mates.drop(m.email)} />
           {m.shown !== true && <p className="kcp-hint" role="status">{m.shown === null ? "Asking their calendar…" : m.shown === "failed" ? "Couldn't ask just now. Kanbo will try again." : "Their calendar isn't shared with you, so their times can't be shown."}</p>}
         </li>))}</ul>

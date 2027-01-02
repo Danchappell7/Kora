@@ -9,7 +9,7 @@
 // domain that's there already, and that we didn't make for this workspace,
 // is refused: it may have been proved by somebody else.
 // ============================================================
-import { by } from "../crm/server.ts";
+import { by, openFrom } from "../crm/server.ts";
 import { loadMembers } from "../crm/serverDb.ts";
 import { isPublicDomain, registrable } from "../crm/sync.ts";
 import { ask, Fail, invalid, kanboEmail, mailer, nameOf, NO_AMAZON, noted, notFound, unavailable, type CampaignDeps, type DnsType } from "./deps.ts";
@@ -246,7 +246,8 @@ const HOUR = 3_600_000;
 export async function lookRound(d: CampaignDeps, ms = 20_000): Promise<number> {
   const m = mailer(d), until = by(d, ms), now = d.now().getTime(), ago = (hours: number) => new Date(now - hours * HOUR).toISOString();
   if (!m) return 0;
-  const due = async (states: string[], hours: number, days = 36_500) => await ask<Row[]>(d.admin.from("mkt_domains").select(COLUMNS).in("state", states).gt("created_at", ago(24 * days)).or(`checked_at.is.null,checked_at.lt.${ago(hours)}`).order("checked_at", { nullsFirst: true }).limit(100)) ?? [];
+  const open = await openFrom(d, "mkt_domains");                           // (a team whose CRM is closed: its domains wait)
+  const due = async (states: string[], hours: number, days = 36_500) => await ask<Row[]>(d.admin.from(open).select(COLUMNS).in("state", states).gt("created_at", ago(24 * days)).or(`checked_at.is.null,checked_at.lt.${ago(hours)}`).order("checked_at", { nullsFirst: true }).limit(100)) ?? [];
   const waiting = (await due(["waiting"], 1, 30)).filter((r) => now - Date.parse(r.created_at) < 72 * HOUR || now - Date.parse(r.checked_at ?? "") > 24 * HOUR);
   let n = 0, no = 0;
   for (const row of [...await due(["broken"], 1), ...await due(["ready"], 24), ...waiting]) {

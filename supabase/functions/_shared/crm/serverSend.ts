@@ -26,7 +26,7 @@ import { crmMime, gmailClient, ProviderError, wellFormed, type AccountPorts, typ
 import { cleanMailHtml, escapeHtml, MAIL_HTML_MAX, mailHtmlText, splitQuote, splitQuoteHtml, textToMailHtml } from "./mailHtml.ts";
 import { nextWindow, SEND_LIMITS } from "./sequence.ts";
 import { CrmFail, forbidden, fromRow, invalid, loadMembers, many, nameOf, notice, one, run, stableId, toRow, wordChunks, type Sb } from "./serverDb.ts";
-import { unsubscribeToken, type Deps } from "./server.ts";
+import { unsubscribeToken, within, type Deps } from "./server.ts";
 
 import type { CrmMailbox, CrmSettings, Id, MailFile, OutboxItem, SequenceSettings } from "./types.ts";
 
@@ -311,13 +311,15 @@ async function sentStats(admin: Sb, mailboxIds: Id[], now: Date, except: Id): Pr
 }
 
 // ---------- sending ----------
+/** how soon to look again whether a mailbox has been read since the team's CRM was opened again */
+const UNREAD_MS = 5 * MIN;
 export interface SendHooks {
   /** a sequence email went: move its person on */
   sequenceSent?(row: OutboxRow, sentAt: Date): Promise<void>;
   sequenceFailed?(row: OutboxRow, error: string): Promise<void>;
-  /** the window a sequence's emails must keep to. "wait": the whole sequence is paused. "paused": this person is.
+  /** the window a sequence's emails must keep to. "wait": the whole sequence is paused. "soon": its mailbox has to be read first. "paused": this person is.
    *  null: their enrolment has ended, so don't send it */
-  sequenceSettings?(row: OutboxRow): Promise<SequenceSettings | "wait" | "paused" | null>;
+  sequenceSettings?(row: OutboxRow): Promise<SequenceSettings | "wait" | "soon" | "paused" | null>;
   /** have they answered since they were added? Then their sequence ends here. "away": only their mailbox has, so this one is written
    *  again when they're back. `thread`: the conversation being followed up */
   sequenceAnswered?(row: OutboxRow, client: GmailClient, thread: MailMeta[]): Promise<boolean | "away">;
@@ -413,7 +415,7 @@ async function lastLook(d: Deps, row: OutboxRow, hooks: SendHooks): Promise<{ go
   if (row.kind === "sequence" && hooks.sequenceSettings) {
     const s = await hooks.sequenceSettings(row);
     if (s === null) return { not: await cancelOne(d, row, "sending") ?? row };
-    if (s === "wait") return { not: await mine(d.admin, row, { status: "queued", claimed_at: null, attempts: row.attempts - 1, send_at: new Date(d.now().getTime() + HOUR).toISOString() }) ?? row };
+    if (s === "wait" || s === "soon") return { not: await mine(d.admin, row, { status: "queued", claimed_at: null, attempts: row.attempts - 1, send_at: new Date(d.now().getTime() + (s === "soon" ? UNREAD_MS : HOUR)).toISOString() }) ?? row };
     if (s === "paused") { await takeOut(d, row); return { not: null }; }
   }
   const refused = await refuseReason(d.admin, row.workspaceId, [...row.to, ...row.cc, ...row.bcc], row.kind);
@@ -436,7 +438,7 @@ async function attempt(d: Deps, id: Id, hooks: SendHooks): Promise<Attempt> {
   if (row.kind === "sequence" && hooks.sequenceSettings) {
     const s = await hooks.sequenceSettings(row);
     if (s === null) return { row: await cancelOne(d, row, "queued") ?? row, turn: false };
-    if (s === "wait") return { row: await move(new Date(now.getTime() + HOUR)), turn: false };
+    if (s === "wait" || s === "soon") return { row: await move(new Date(now.getTime() + (s === "soon" ? UNREAD_MS : HOUR))), turn: false };
     if (s === "paused") {                                                       // taken out: carrying on writes it again
       await run(d.admin.from("crm_outbox").delete().eq("id", id).eq("status", "queued"));
       return { row: null, turn: false };
@@ -551,8 +553,7 @@ async function later(d: Deps, row: OutboxRow, hooks: SendHooks): Promise<OutboxR
 /** Emails left at "sending" (Kanbo was cut off, or Gmail never answered): find out from the Sent folder whether each went. */
 export async function recoverSending(d: Deps, ws: Id | null, hooks: SendHooks = {}, deadline: Date | null = null): Promise<void> {
   const before = new Date(d.now().getTime() - 3 * MIN).toISOString();
-  let q = d.admin.from("crm_outbox").select("id,mailbox_id").eq("status", "sending").lt("claimed_at", before).order("claimed_at").limit(500);
-  if (ws) q = q.eq("workspace_id", ws);
+  const q = within(d, ws, "crm_outbox", "id,mailbox_id").eq("status", "sending").lt("claimed_at", before).order("claimed_at").limit(500);
   // a mailbox that can't be read just now, or an email nobody can make sense of, never holds up anyone else's
   const down = new Set<Id>();
   for (const { id, mailbox_id } of await run<{ id: Id; mailbox_id: Id }[]>(q) ?? []) {
@@ -595,7 +596,7 @@ export async function pumpOutbox(d: Deps, ws: Id | null, deadline: Date, hooks: 
   // (never more than half the time: what's due matters as much)
   await recoverSending(d, ws, hooks, new Date(d.now().getTime() + Math.max(0, deadline.getTime() - d.now().getTime()) / 2));
   type Due = { id: Id; mailbox_id: Id };
-  const due = () => { const q = d.admin.from("crm_outbox").select("id,mailbox_id").eq("status", "queued").lte("send_at", d.now().toISOString()); return ws ? q.eq("workspace_id", ws) : q; };
+  const due = () => within(d, ws, "crm_outbox", "id,mailbox_id").eq("status", "queued").lte("send_at", d.now().toISOString());
   const over = () => d.now() >= deadline;
   const tried = new Set<Id>();
   let sent = 0;

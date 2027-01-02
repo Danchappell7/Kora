@@ -6,5 +6,5 @@ export function Title({ value, onChange, onEnter, label = "Title", placeholder =
   // (words that are there already: what's typed goes after them)
   useLayoutEffect(() => { const el = ref.current; if (el && autoFocus) el.setSelectionRange(el.value.length, el.value.length); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const key = (e: KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter(); } };
-  return <textarea ref={ref} rows={1} className="kcp-title" aria-label={label} placeholder={placeholder} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))} onKeyDown={key} />;
+  return <textarea ref={ref} rows={1} dir="auto" className="kcp-title" aria-label={label} placeholder={placeholder} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))} onKeyDown={key} />;
 }

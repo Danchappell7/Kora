@@ -28,6 +28,14 @@ describe.each([["from where it was started, as pictures-android.sh gives it", ()
     await ask("/rest/v1/rpc/agree_to", { p_what: "terms", p_version: "2026-12-31" }); expect(await mine()).toEqual(["terms 2026-12-31"]);
     expect(readFileSync(join(dir, "out/log.txt"), "utf8")).toContain("Ada agreed to the terms, 2026-12-31");
   });
+  it("gives every team the CRM, and lets nobody new in, as it did before it was asked; only the teams in \"paid\" have it while that's there", async () => {
+    const mine = async () => (await ask("/rest/v1/rpc/my_crm", {})).said as { paid: boolean; teams: { id: string; open: boolean; asked: string | null }[] }, [{ id }] = (await ask("/rest/v1/workspaces")).said as { id: string }[];
+    expect(await mine()).toEqual({ paid: false, teams: [{ id, open: true, until: null, asked: null }] });
+    for (const [fn, said] of [["door_open", false], ["door_knock", false], ["my_door", { new: false, asked: false }]] as const) expect((await ask(`/rest/v1/rpc/${fn}`, {})).said).toEqual(said);
+    put("paid"); expect(await mine()).toMatchObject({ paid: true, teams: [{ open: false }] });
+    const { asked } = (await ask("/rest/v1/rpc/crm_ask", { p_ws: id, p_words: "For our suppliers" })).said as { asked: string }; expect((await mine()).teams[0].asked).toBe(asked);
+    put("paid", "Northwind Studio"); expect(await mine()).toMatchObject({ paid: true, teams: [{ open: true }] });
+  });
   it("wants a newer app while \"lowest\" is there, and has many tasks after \"many\"", async () => {
     expect((await ask("/app-version.json")).status).toBe(404);
     put("lowest", "99"); expect((await ask("/app-version.json")).said).toEqual({ ios: "99", android: "99" });

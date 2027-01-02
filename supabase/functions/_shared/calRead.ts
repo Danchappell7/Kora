@@ -19,13 +19,15 @@ export interface Details {
   kind?: "focus" | "away" | "birthday" | "place";
   canEdit: boolean; canInvite: boolean;
   reminders: number[] | null; tz?: string; ownColor?: true; color?: string;
+  /** a day of a series that stands at another time than the series has for it */
+  moved?: true;
 }
 // deno-lint-ignore no-explicit-any
 export type Raw = Record<string, any>;
 /** What's asked of the providers, and no more: a month of this is a page's wait. */
 export const GOOGLE_EVENT = "id,etag,status,htmlLink,created,summary,description,location,colorId,organizer(email,displayName,self),start,end,recurringEventId,originalStartTime,transparency,visibility,iCalUID,attendees(email,displayName,organizer,resource,self,optional,responseStatus,comment),hangoutLink,conferenceData(entryPoints(entryPointType,uri),conferenceSolution(name)),guestsCanInviteOthers,guestsCanModify,locked,reminders,eventType";
 export const GOOGLE_FIELDS = `nextPageToken,accessRole,items(${GOOGLE_EVENT})`;
-export const GRAPH_SELECT = "id,iCalUId,subject,body,start,end,isAllDay,isCancelled,type,seriesMasterId,showAs,sensitivity,isOrganizer,organizer,responseStatus,attendees,location,webLink,isOnlineMeeting,onlineMeeting,onlineMeetingUrl,isReminderOn,reminderMinutesBeforeStart,originalStartTimeZone";
+export const GRAPH_SELECT = "id,iCalUId,subject,body,start,end,isAllDay,isCancelled,type,seriesMasterId,showAs,sensitivity,isOrganizer,organizer,responseStatus,attendees,location,webLink,isOnlineMeeting,onlineMeeting,onlineMeetingUrl,isReminderOn,reminderMinutesBeforeStart,originalStart,originalStartTimeZone";
 
 /** The colours one event can have in Google (colorId 1 to 11), as Google Calendar shows them. */
 export const GOOGLE_COLOURS = ["#7986cb", "#33b679", "#8e24aa", "#e67c73", "#f6bf26", "#f4511e", "#039be5", "#616161", "#3f51b5", "#0b8043", "#d50000"];
@@ -66,20 +68,23 @@ const addr = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "
 const withMore = (list: Attendee[], more: Map<string, Partial<Person>>): Person[] => list.map((a) => ({ ...a, ...more.get(a.email) }));
 const some = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== false)) as T;
 
-/** ctx.role: what this calendar lets the account do; ctx.writes: whether the account lets Kanbo; ctx.all: one event by itself, with the whole of its notes */
-export interface Seen { writes: boolean; role?: string; email?: string; all?: boolean }
+/** ctx.role: what this calendar lets the account do; ctx.writes: whether the account lets Kanbo; ctx.all: one event by itself, with the whole of its notes;
+ *  ctx.main: it's in the account's main calendar. In somebody else's calendar "self" is them, so there only your own address is you. */
+export interface Seen { writes: boolean; role?: string; email?: string; all?: boolean; main?: boolean }
 const may = (c: Seen) => c.writes && (c.role === undefined || c.role === "owner" || c.role === "writer");
 
 export function googleDetails(e: Raw, c: Seen): Details {
-  const guests = (Array.isArray(e.attendees) ? e.attendees : []).filter((a: Raw) => a && a.resource !== true) as Raw[], me = guests.find((a) => a.self === true);
-  const more = new Map(guests.map((a) => [addr(a.email), some({ rsvp: ANSWERS[a.responseStatus], optional: a.optional === true || undefined, self: a.self === true || undefined, note: s(a.comment) }) as Partial<Person>]));
+  const guests = (Array.isArray(e.attendees) ? e.attendees : []).filter((a: Raw) => a && a.resource !== true) as Raw[], mail = addr(c.email), you = (a: Raw | undefined) => (a?.self === true && !!c.main) || (!!mail && addr(a?.email) === mail), me = guests.find((a) => a.self === true && you(a));
+  const more = new Map(guests.map((a) => [addr(a.email), some({ rsvp: ANSWERS[a.responseStatus], optional: a.optional === true || undefined, self: you(a) || undefined, note: s(a.comment) }) as Partial<Person>]));
+  if (you(e.organizer)) more.set(addr(e.organizer.email), { ...more.get(addr(e.organizer.email)), self: true });
   const points = (Array.isArray(e.conferenceData?.entryPoints) ? e.conferenceData.entryPoints : []).filter((p: Raw) => p?.entryPointType === "video").map((p: Raw) => p.uri);
   // the calendar it's in made it (organizer.self), or whoever did lets its guests change it
   const own = !e.organizer || e.organizer.self === true, kept = e.locked === true || ["birthday", "workingLocation", "fromGmail"].includes(e.eventType);
   const canEdit = may(c) && !kept && (own || e.guestsCanModify === true), colour = GOOGLE_COLOURS[Number(e.colorId) - 1];
+  const place = e.originalStartTime, moved = !!place && !!e.start && (place.date || e.start.date ? place.date !== e.start.date : Date.parse(place.dateTime) !== Date.parse(e.start.dateTime));
   return {
     ...some({
-      series: s(e.recurringEventId, 1024), etag: s(e.etag, 200), location: s(e.location, 1000), description: notes(e.description, !!c.all), link: page(e.htmlLink),
+      series: s(e.recurringEventId, 1024), moved: moved || undefined, etag: s(e.etag, 200), location: s(e.location, 1000), description: notes(e.description, !!c.all), link: page(e.htmlLink),
       join: joinOf(e.hangoutLink, ...points, e.location, e.description),
       mine: own ? undefined : ANSWERS[me?.responseStatus], tentative: e.status === "tentative" ? true as const : undefined, free: e.transparency === "transparent" ? true as const : undefined,
       privacy: e.visibility === "public" ? "public" as const : e.visibility === "private" || e.visibility === "confidential" ? "private" as const : undefined,
@@ -118,11 +123,15 @@ export function microsoftDetails(e: Raw, c: Seen): Details {
     // (only whoever made it is told who hasn't answered)
     return [email, some({ rsvp: ANSWERS[a?.status?.response] ?? (own && a?.status?.response === "none" ? "asked" as const : undefined), optional: a?.type === "optional" || undefined, self: (!!mail && email === mail) || undefined }) as Partial<Person>];
   }));
+  const maker = addr(e.organizer?.emailAddress?.address);
+  if (maker && ((own && !!c.main) || maker === mail)) more.set(maker, { ...more.get(maker), self: true });
   const canEdit = may(c) && own;
-  const mine = own ? undefined : ANSWERS[e.responseStatus?.response] ?? "asked";
+  const mine = own || !(c.main || (mail && more.has(mail))) ? undefined : ANSWERS[e.responseStatus?.response] ?? "asked";
+  // (a whole day's own start is its midnight, and Graph doesn't say whose: within a day of it is the same day)
+  const place = e.type === "exception" ? Date.parse(e.originalStart) : NaN, moved = Number.isFinite(place) && (e.isAllDay ? Math.abs(place - Date.parse(graphTime(e.start))) >= 86_400_000 : place !== Date.parse(graphTime(e.start)));
   return {
     ...some({
-      series: s(e.seriesMasterId, 1024), etag: s(e["@odata.etag"], 200), location: s(e.location?.displayName, 1000),
+      series: s(e.seriesMasterId, 1024), moved: moved || undefined, etag: s(e["@odata.etag"], 200), location: s(e.location?.displayName, 1000),
       description: notes(notesOf("microsoft", e), !!c.all), link: page(e.webLink),
       join: joinOf(e.onlineMeeting?.joinUrl, e.onlineMeetingUrl, e.location?.displayName, e.body?.content), mine,
       tentative: e.showAs === "tentative" && mine !== "maybe" && mine !== "asked" ? true as const : undefined, free: e.showAs === "free" ? true as const : undefined,

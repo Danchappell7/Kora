@@ -33,13 +33,14 @@ export function Notes({ html, max = 320 }: { html: string; max?: number }) {
 export const NotesComing = ({ lost, again }: { lost: boolean; again(): void }) => <p className="kcp-still" role="status">{lost ? <>Couldn't fetch the notes. <button type="button" className="kcp-link" onClick={again}>Try again</button></> : "Fetching the notes…"}</p>;
 
 /** html: as they are; text: as they're being changed (null: not yet) */
-export function NotesField({ html, text, onText, label = "Notes" }: { html: string; text: string; onText(t: string): void; label?: string }) {
-  const [on, setOn] = useState(() => text !== notesText(html)), [asked, setAsked] = useState(false), rich = useMemo(() => hasFormat(html), [html]), empty = useMemo(() => !cleanNotes(html).length, [html]);
-  if (!on && !empty) return <div className="kcp-noted"><Notes html={html} /><button type="button" className="kcp-link" onClick={() => { setOn(true); setAsked(true); }}><Icon name="pen" size={12} sw={2} />Change the notes</button></div>;
+export function NotesField({ html, text, onText, label = "Notes", begun = false }: { html: string; text: string; onText(t: string): void; label?: string; /** somebody is in the middle of them */ begun?: boolean }) {
+  const [on, setOn] = useState(() => begun || text !== notesText(html)), [asked, setAsked] = useState(false), [at, setAt] = useState(false), rich = useMemo(() => hasFormat(html), [html]), empty = useMemo(() => !cleanNotes(html).length, [html]);
+  // (a box somebody has been in stays one, also when notes come into it from elsewhere, or these are saved)
+  if (!on && !at && !empty) return <div className="kcp-noted"><Notes html={html} /><button type="button" className="kcp-link" onClick={() => { setOn(true); setAsked(true); }}><Icon name="pen" size={12} sw={2} />Change the notes</button></div>;
   return (
     <>
-      <textarea className="kfield kcp-bare" aria-label={label} placeholder="Add notes" autoFocus={asked} value={text} rows={Math.min(12, Math.max(on ? 3 : 1, text.split("\n").length))} onChange={(e) => onText(e.target.value)} />
-      {on && rich && <p className="kcp-hint">If you change these, the words and links stay and {hasPictures(html) ? "the pictures and the formatting go" : "the formatting goes"}.</p>}
+      <textarea className="kfield kcp-bare" aria-label={label} placeholder="Add notes" autoFocus={asked} value={text} rows={Math.min(12, Math.max(on ? 3 : 1, text.split("\n").length))} onFocus={() => setAt(true)} onChange={(e) => onText(e.target.value)} />
+      {(on || at) && rich && <p className="kcp-hint">If you change these, the words and links stay and {hasPictures(html) ? "the pictures and the formatting go" : "the formatting goes"}.</p>}
     </>
   );
 }

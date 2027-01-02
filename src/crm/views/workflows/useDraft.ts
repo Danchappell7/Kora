@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Id, Workflow, WorkflowGraph, WorkflowVersion } from "../../../../supabase/functions/_shared/crm/types";
 import { useToast } from "../../../components/Toast";
 import { WorkflowChanged } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { hushed, sameExactly } from "./graph";
 import { useHistory } from "./history";
 
@@ -30,7 +30,7 @@ export function useDraft(wf: Workflow, readOnly: boolean) {
   const id = wf.id, mine = `${crm.me.id}.${id}`;
   const h = useHistory<WorkflowGraph>(wf.draft);
   const [state, setState] = useState<SaveState>("saved");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong(null, "It didn’t save.");
   /** someone else's draft, waiting for a choice */
   const [theirs, setTheirs] = useState<WorkflowGraph | null>(null);
   const [rescued, setRescued] = useState<WorkflowGraph | null>(() => { const g = readOnly ? null : stashed(mine); return g && !sameExactly(g, wf.draft) ? g : null; });

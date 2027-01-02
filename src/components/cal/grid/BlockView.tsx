@@ -48,17 +48,21 @@ export function Faces({ b, size, max = 2, className }: { b: Block; size: number;
   if (b.kind === "event") return <EventFaces attendees={b.event.attendees} size={size} max={max} className={className} />;
   return b.kind === "task" && b.who ? <span className={className} title={whoOf(b)} aria-hidden="true"><PersonFace id={b.who} name={whoOf(b) || undefined} size={size} /></span> : null;
 }
+/** about as wide as it's drawn */
+const wide = (time: string) => `${Math.ceil(time.length * 6.3) + 4}px`;
 function Inside({ b, zone, twelve, lines, time, place, again, ...given }: Shared & { b: Block; lines: number; time: string | null; place?: string; again?: boolean }) {
-  const s = mayTick(b) ? given : { ...given, onToggle: undefined };
+  const s = mayTick(b) ? given : { ...given, onToggle: undefined }, [a, z] = (time ?? "").split("–"), from = z ? (a.endsWith("M") ? a : `${a} ${z.slice(-2)}`) : "";
   return (
     <>
       <button type="button" className="kcb-open" tabIndex={s.tab && !again ? 0 : -1} aria-hidden={again || undefined} aria-pressed={s.sel} aria-label={wordsOf(b, zone, twelve)}
         aria-describedby={b.movable ? s.help : undefined} title={`${nameOf(b)}${b.allDay ? "" : `, ${timeSpan(b, zone, twelve)}`}`}>
         <span className="kcb-words">
-          {b.kind !== "offer" && <span className="kcb-name" style={lines > 1 ? { WebkitLineClamp: lines } : undefined} data-lines={lines > 1 || undefined}>{nameOf(b)}</span>}
+          {b.kind !== "offer" && <span className="kcb-name" dir="auto" style={lines > 1 ? { WebkitLineClamp: lines } : undefined} data-lines={lines > 1 || undefined}>{nameOf(b)}</span>}
           {/* (too narrow for both, a time loses its end, or goes, rather than half a number) */}
-          {time && <span className="kcb-time">{time.split(/(?=–)/).map((x) => <span key={x}>{x}</span>)}</span>}
-          {place && <span className="kcb-place">{place}</span>}
+          {/* ("1–3:30 PM" without its end would be "1": that one is "1 PM" then. grid.css) */}
+          {time && (time.endsWith("M") ? <span className="kcb-time" data-from={from} style={{ "--need": wide(time), "--least": wide(from) } as CSSProperties}><span>{time}</span></span>
+            : <span className="kcb-time">{time.split(/(?=–)/).map((x) => <span key={x}>{x}</span>)}</span>)}
+          {place && <span className="kcb-place" dir="auto">{place}</span>}
           {!again && <Faces b={b} size={14} className="kcb-faces" />}
         </span>
       </button>

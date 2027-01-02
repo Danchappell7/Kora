@@ -1,8 +1,8 @@
 /* KANBO CRM — email conversations as rows, and a hook that loads them a page at a time. */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { Id, Interaction } from "../../../../supabase/functions/_shared/crm/types";
 import { listTime } from "../../../lib/mail/mailFrame";
-import { useCrm, useRecordNames, useSide } from "../../data/store";
+import { useCrm, useRecordNames, useSide, useWrong } from "../../data/store";
 import { MemberChip, RecordChip } from "../../kit";
 import { conversations, emailsOf, errorText, shareFor, whoLine, type Conversation } from "./lib";
 import { onMailChange } from "./drafts";
@@ -15,7 +15,7 @@ export function useConversations(recordIds?: Id[], hold = false, found?: Interac
   const key = recordIds?.join(",") ?? "all";
   const watch = recordIds?.length === 1 ? { recordId: recordIds[0], what: "interactions" } : { what: "interactions" };
   const first = useSide<Interaction[]>(`emails:${key}`, (b) => (hold ? new Promise<Interaction[]>(() => { /* asked again under the record's own key */ }) : b.interactions({ kinds: ["email"], limit: PAGE, ...(recordIds ? { recordIds } : {}) })), watch);
-  const [older, setOlder] = useState<{ key: string; rows: Interaction[]; end: boolean; state: "idle" | "busy" | "error"; error?: string }>({ key, rows: [], end: false, state: "idle" });
+  const [older, setOlder] = useWrong<{ key: string; rows: Interaction[]; end: boolean; state: "idle" | "busy" | "error"; error?: string }>({ key, rows: [], end: false, state: "idle" }, "That didn’t load. Try again.");
   const more = older.key === key ? older : { key, rows: [], end: false, state: "idle" as const, error: undefined };
   useEffect(() => onMailChange(first.reload), [first.reload]);
   const items = useMemo(() => {

@@ -8,7 +8,7 @@ import type { Id, WorkflowGraph, WorkflowRun } from "../../../../supabase/functi
 import type { TokenOption } from "../../../../supabase/functions/_shared/crm/workflow";
 import { Button, IconButton } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { RelTime, useConfirm } from "../../kit";
 import { EditorContext } from "./context";
 import { SAMPLE_BODY } from "./sample";
@@ -50,7 +50,7 @@ export function WebhookField({ workflowId, graph, readOnly }: { workflowId: Id; 
   const crm = useCrm(), toast = useToast(), confirm = useConfirm(), seesRuns = useSeesRuns();
   const editor = useContext(EditorContext);
   const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong(null, "That didn’t load. Try again.");
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);

@@ -210,6 +210,7 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
     if (gone.length) return;
     const still = await read<object[]>(() => from(t).select("id").eq("id", id));
     if (still.length) throw new CrmError("CRM_FORBIDDEN", `You can't delete this ${what}. Ask whoever made it, or a workspace admin.`);
+    tell({ type: "doubt" });
   }
   const side = (recordIds: (Id | null | undefined)[], what: Side) => tell({ type: "record_side", recordIds: recordIds.filter((x): x is Id => !!x), what });
   const changed = () => { if (automated) pumpSoon(); };
@@ -451,7 +452,8 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
     const pump = async () => {
       if (over || running || (typeof document !== "undefined" && document.visibilityState === "hidden") || !(await fn.ready())) return;
       running = true; last = Date.now();
-      try { await fn.call(workspaceId, "pump"); tell({ type: "automation" }); } catch { /* the scheduler does it */ }
+      try { await fn.call(workspaceId, "pump"); tell({ type: "automation" }); }
+      catch (e) { if (e instanceof CrmError && e.code === "CRM_FORBIDDEN") tell({ type: "doubt", refused: e }); /* (the scheduler does the work) */ }
       running = false;
     };
     pumpSoon = () => { if (over || soon) return; soon = setTimeout(() => { soon = null; void pump(); }, Math.max(1500, last + 6000 - Date.now())); };
@@ -687,7 +689,7 @@ export function createSupabaseBackend(client: SupabaseClient | null = supabase):
     async deleteFile(id) {
       if (closing()) return drop("crm_files", id, "file");      // (what was stored is on the database's own list of things to clear away)
       const [f] = fromRows<CrmFile>(await read(() => from("crm_files").select(cols("crm_files")).eq("id", id)));
-      if (!f) return;
+      if (!f) return tell({ type: "doubt" });
       await drop("crm_files", id, "file");
       if (f.path) void db.storage.from("crm-files").remove([f.path]).catch(() => {});
       side([f.recordId], "files");

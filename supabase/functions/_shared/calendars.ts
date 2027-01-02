@@ -290,14 +290,35 @@ export function copyRank(e: { canEdit?: boolean; mine?: unknown }, its: { main: 
   if (its.main && e.canEdit) return e.mine ? 3 : 4;
   return its.main && its.writes && e.mine ? 2 : e.canEdit ? 1 : 0;
 }
+/** What the copies of one meeting have in common, and nothing else has: its iCal UID, and when it is. Null: it has no UID. Two in one calendar
+ *  (`where`) are no copies: they're two days of a series, one of which was put at the other's time. The second there goes with the second
+ *  in another calendar. */
+function sameMeeting<T extends { uid?: string | null; start: string }>(events: T[], where?: (e: T) => string): (e: T) => string | null {
+  const keys = new Map<T, string>(), seen = new Map<string, number>();
+  for (const e of events) if (e.uid) {
+    const k = `${e.uid}|${new Date(e.start).getTime() || e.start}`, here = where ? `${where(e)}|${k}` : "", n = seen.get(here) ?? 0;
+    if (where) seen.set(here, n + 1);
+    keys.set(e, `${k}|${n}`);
+  }
+  return (e) => keys.get(e) ?? null;
+}
 /** One meeting in two chosen calendars (a work invite copied to a personal
  *  calendar, a shared team calendar) shows once: the copy of the highest
  *  rank, and the first of those, so order the input primary-first. Events
- *  without an iCal UID are kept. */
-export function dedupeEvents<T extends { uid?: string | null; start: string }>(events: T[], rank: (e: T) => number = () => 0): T[] {
-  const best = new Map<string, T>(), key = (e: T) => `${e.uid}|${new Date(e.start).getTime() || e.start}`;
-  for (const e of events) if (e.uid) { const k = key(e), had = best.get(k); if (!had || rank(e) > rank(had)) best.set(k, e); }
-  return events.filter((e) => !e.uid || best.get(key(e)) === e);
+ *  without an iCal UID are kept, and so are two in the same calendar.
+ *  `where`: the calendar a copy is in; the one that's kept says which others
+ *  it's in too, so hiding its own doesn't hide it from those. */
+export function dedupeEvents<T extends { uid?: string | null; start: string }>(events: T[], rank: (e: T) => number = () => 0, where?: (e: T) => string): (T & { also?: string[] })[] {
+  const best = new Map<string, T>(), all = new Map<string, Set<string>>(), key = sameMeeting(events, where);
+  for (const e of events) {
+    const k = key(e); if (k === null) continue;
+    const had = best.get(k); if (!had || rank(e) > rank(had)) best.set(k, e);
+    if (where) { const its = all.get(k) ?? new Set(); its.add(where(e)); all.set(k, its); }
+  }
+  return events.filter((e) => { const k = key(e); return k === null || best.get(k) === e; }).map((e) => {
+    const also = where && e.uid ? [...all.get(key(e)!)!].filter((c) => c !== where(e)) : [];
+    return also.length ? { ...e, also } : e;
+  });
 }
 
 /** What a copy of a meeting says about it: what they answered (`own`: in one of the person's own calendars, not a colleague's that's shown
@@ -305,10 +326,9 @@ export function dedupeEvents<T extends { uid?: string | null; start: string }>(e
 export interface Said { uid?: string | null; start: string; answer?: "yes" | "no"; own?: boolean; meeting?: boolean; joinUrl?: string | null }
 /** Before dedupeEvents keeps the first copy: what the others know of the same meeting. `remind: false` is one to leave alone: it's in none of the
  *  person's own calendars, or every copy there is one they've declined or no meeting at all. Somebody invited at two addresses who said no at
- *  one is going by the other, whether they've answered there or not. */
-export function shareAnswers<T extends Said>(events: T[]): (T & { remind?: false })[] {
-  const copies = new Map<string, T[]>();
-  const keyOf = (e: T) => (e.uid ? `${e.uid}|${new Date(e.start).getTime() || e.start}` : null);
+ *  one is going by the other, whether they've answered there or not. `where`: as in dedupeEvents. */
+export function shareAnswers<T extends Said>(events: T[], where?: (e: T) => string): (T & { remind?: false })[] {
+  const copies = new Map<string, T[]>(), keyOf = sameMeeting(events, where);
   for (const e of events) { const k = keyOf(e); if (k) copies.set(k, [...(copies.get(k) ?? []), e]); }
   return events.map((e) => {
     const all = copies.get(keyOf(e) ?? "") ?? [e], no = all.filter((c) => c.own).every((c) => c.answer === "no" || c.meeting === false);

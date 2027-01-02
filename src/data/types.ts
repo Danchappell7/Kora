@@ -508,6 +508,8 @@ export interface ActivityMeta {
   from?: string;
   reason?: "not_your_address" | "unconfirmed" | "cant_see_task" | "cant_comment" | "old_address" | "too_many" | "empty" | "place_unavailable";
   failure?: "send_failed" | "stuck" | "bounced" | "complained";
+  /** a booking (0070): what happened, when it is (the moment, so that it's read in your own zone), who, and what they wrote */
+  booking?: { event: "booked" | "moved" | "cancelled" | "wants" | "trying" | "repeats" | "kept"; at: string; who: string; why?: string };
 }
 
 export interface Activity {
@@ -611,6 +613,8 @@ export interface ExternalEvent {
   calendarId?: string;
   calendarName?: string;
   color?: string;
+  /** the other calendars shown that it's in too ("<connection>|<calendar>"): it comes once */
+  also?: string[];
   /** who's in it (organiser first; rooms left out). Absent from a calendar function before faces. */
   attendees?: EventPerson[];
   /** to join it by video (https), and false: declined, or no meeting at all. For the phone app's reminder (lib/beforeMeeting.ts); absent from a calendar function before that */
@@ -620,6 +624,8 @@ export interface ExternalEvent {
   /* ---- from here on: only from a calendar function that can write (Calendar, src/lib/cal) ---- */
   /** the provider's own id of this one (what a change names), the series it belongs to, and its version */
   ref?: string; series?: string; etag?: string;
+  /** (only ever an answer) this is the series itself, and none of its days: never shown as one */
+  whole?: true;
   location?: string;
   /** as the provider keeps it: HTML from both. Cleaned before it's shown, always */
   description?: string;
@@ -644,6 +650,8 @@ export interface ExternalEvent {
   repeat?: string | null;
   /** its own colour, where it has one: `color` is this then, and this says so */
   ownColor?: true;
+  /** a day of a series that stands at another time than the series has for it */
+  moved?: true;
 }
 
 /** One account or calendar the last sync couldn't read (the rest still came through). */
@@ -681,7 +689,7 @@ export interface EnergyMeta {
 /* Forward declaration — concrete union lives in primitives/Icon.tsx */
 export type IconName =
   | "home" | "inbox" | "tasks" | "calendar" | "users" | "chart" | "plus"
-  | "search" | "bell" | "logout" | "chevronDown" | "chevronRight" | "chevronLeft"
+  | "search" | "bell" | "logout" | "chevronDown" | "chevronUp" | "chevronRight" | "chevronLeft"
   | "list" | "board" | "timeline" | "flag" | "lock" | "clock" | "sparkles"
   | "play" | "pause" | "x" | "more" | "arrowUpRight" | "target" | "briefcase"
   | "user" | "sun" | "moon" | "command" | "filter" | "sort" | "link" | "zap"

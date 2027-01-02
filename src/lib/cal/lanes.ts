@@ -44,15 +44,15 @@ const SLIVER = 24;
 
 const byTime = (a: Piece, b: Piece) => a.from - b.from || b.to - a.to || (a.b.kind === b.b.kind ? 0 : a.b.kind === "event" ? -1 : b.b.kind === "event" ? 1 : 0) || (a.b.id < b.b.id ? -1 : a.b.id > b.b.id ? 1 : 0);
 
-/** px: how wide the day is drawn, when that's known */
-export function placeDay(list: Piece[], px = 0): Placed[] {
+/** px: how wide the day is drawn, when that's known. flat: nothing lies on top of anything (on paper, where what's under it can't be brought up) */
+export function placeDay(list: Piece[], px = 0, flat = false): Placed[] {
   const all: Placed[] = [...list].sort(byTime).map((p, i) => ({ ...p, l: 0, w: 1, dl: 0, dw: 0, z: i + 1, room: 0, clear: 0 }));
   const end = (p: Piece) => Math.max(p.to, p.from + LEAST), meets = (a: Piece, b: Piece) => a.from < end(b) && b.from < end(a);
   // what begins at about the same time stands side by side: one group
   const groups: Placed[][] = [], groupOf = new Map<Placed, Placed[]>();
   for (const [i, p] of all.entries()) {
     let near: Placed | null = null;
-    for (let j = i - 1; j >= 0 && p.from - all[j].from < LATER; j--) if (meets(all[j], p)) { near = all[j]; break; }
+    for (let j = i - 1; j >= 0 && (flat || p.from - all[j].from < LATER); j--) if (meets(all[j], p)) { near = all[j]; break; }
     const g = near ? groupOf.get(near)! : [];
     if (!near) groups.push(g);
     g.push(p); groupOf.set(p, g);

@@ -14,7 +14,7 @@ import { blockPlainText } from "../../../lib/docBlocks";
 import { markdownToBlocks } from "../../../lib/docs";
 import type { Crm } from "../../contracts";
 import type { AskAction } from "../../data/backend";
-import { useCrm, useRecord } from "../../data/store";
+import { useCrm, useRecord, useWrong } from "../../data/store";
 import { mayAddBack, mayBringBack, newAddresses, MemberChip, RecordChip, ValueField } from "../../kit";
 import { CrmLink } from "../../router";
 import { useOverlays } from "../../shell/overlays";
@@ -48,7 +48,7 @@ export function ActionCard({ action, state, madeId, onChange }: ActionCardProps)
   const overlays = useOverlays();
   const toast = useToast();
   const uid = useId();
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useWrong();
   const [draft, setDraft] = useState<AskAction | null>(null);
   const [invalid, setInvalid] = useState<Record<Id, string | null>>({});
   const running = useRef(false);

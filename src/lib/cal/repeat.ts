@@ -129,6 +129,19 @@ export function commonRepeats(day: string): { label: string; rule: string | null
   return [{ label: "Doesn't repeat", rule: null }, ...some.map((r) => ({ label: sayRepeat(r, day), rule: buildRepeat(r, "UTC") }))];
 }
 
+/** the first day a rule has, from this one on: "every week on Tuesday", begun on a Monday, begins on the Tuesday (as the server would have it) */
+export function firstOn(rule: string | null | undefined, day: string, zone: string): string {
+  const r = parseRepeat(rule, day, zone); if (!r || r.fixed) return day;
+  const has = (d: string): boolean => {
+    if (r.every === "week") return !r.on?.length || r.on.includes(weekdayOf(d));
+    if (r.every !== "month" || !r.by) return true;
+    if ("day" in r.by) return r.by.day === -1 ? isLastDay(d) : +d.slice(8, 10) === r.by.day;
+    return weekdayOf(d) === r.by.weekday && (r.by.nth === -1 ? monthOf(addDays(d, 7)) !== monthOf(d) : Math.ceil(+d.slice(8, 10) / 7) === r.by.nth);
+  };
+  for (let i = 0, d = day; i < 366 && !(r.until && d > r.until); i++, d = addDays(d, 1)) if (has(d)) return d;
+  return day;
+}
+
 /** something that repeats goes to another day before it's made: "every week on Friday" goes with it */
 export function followDay(rule: string | null | undefined, from: string, to: string, zone: string, allDay = false): string | null {
   if (!rule) return null;

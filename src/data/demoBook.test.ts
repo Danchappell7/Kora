@@ -81,6 +81,53 @@ describe("what's done to it stays done", () => {
     expect(() => act("create", { ...on, calendar: DEMO_CAL.holidays.id, event: plan })).toThrow(/only be read/);
     accounts[0].canWrite = false; expect(() => act("create", { ...on, event: plan })).toThrow(/only be read/);
   });
+  const fourteenth = { start: iso("2027-01-14", 615), end: iso("2027-01-14", 675), tz: Z };
+  it("days of a series changed by themselves are asked about before it's made anew, and go back into it", () => {
+    const gym = () => named("Gym", week(undefined, 21)), days = (c?: string) => gym().filter((e) => !c || e.calendarId === c).map(at); act("change", { ...ref(gym()[2]), which: "this", event: { when: fourteenth } }); act("delete", { ...ref(gym()[3]), which: "this" });
+    expect(days()).toEqual(["2027-01-04 420", "2027-01-11 420", "2027-01-14 615", "2027-01-20 420"]);
+    const cut = { ...ref(gym()[1]), which: "following", event: { title: "Gym" } }; let no: unknown; try { act("change", cut); } catch (e) { no = e; }
+    expect(no).toMatchObject({ reason: "changed_days", message: "1 day of this series was changed by itself. If you go on, it goes back to the series' own time and words." }); expect(days()).toHaveLength(4);
+    act("change", { ...cut, anyway: true }); expect(days()).toEqual(["2027-01-04 420", "2027-01-11 420", "2027-01-13 420", "2027-01-20 420"]);
+  });
+  it("to another account the same is asked; in the same one they go along", () => {
+    const gym = () => named("Gym", week(undefined, 21)), all = (to: object, more = {}) => act("move", { ...ref(gym()[0]), which: "all", to, ...more }); act("change", { ...ref(gym()[2]), which: "this", event: { when: fourteenth } });
+    const away = accounts.find((a) => a.id !== gym()[0].connectionId)!, to = { connection: away.id, calendar: away.calendars.find((c) => c.canWrite !== false && (away.selected?.includes(c.id) ?? c.primary))!.id }; expect(() => all(to)).toThrow(/^1 day of this series was/);
+    all(to, { anyway: true }); expect(gym().map(at)).toEqual(["2027-01-04 420", "2027-01-11 420", "2027-01-13 420", "2027-01-18 420", "2027-01-20 420"]); expect(new Set(gym().map((e) => e.connectionId))).toEqual(new Set([away.id]));
+    act("change", { ...ref(gym()[2]), which: "this", event: { when: fourteenth } }); const near = away.calendars.find((c) => c.id !== to.calendar && c.canWrite !== false && (away.selected?.includes(c.id) ?? c.primary))!;
+    all({ connection: away.id, calendar: near.id }); expect(gym().map(at)[2]).toBe("2027-01-14 615"); expect(new Set(gym().map((e) => e.calendarId))).toEqual(new Set([near.id]));
+  });
+  it("all of a series at another time: what was deleted stays deleted, what was changed is asked about, and there's no way back from either", () => {
+    const gym = () => named("Gym", week(undefined, 21)), days = () => gym().map(at), eight = (day: string) => ({ start: iso(day, 480), end: iso(day, 540), tz: Z }); act("delete", { ...ref(gym()[3]), which: "this" });
+    const made = book.act("change", { ...ref(gym()[1]), which: "all", event: { when: eight("2027-01-11") } }) as { event: ExternalEvent; before: unknown }; expect(days()).toEqual(["2027-01-04 480", "2027-01-11 480", "2027-01-13 480", "2027-01-20 480"]); expect(made.before).toBeUndefined();
+    act("change", { ...ref(gym()[2]), which: "this", event: { when: fourteenth } }); const all = { ...ref(gym()[0]), which: "all", event: { when: { start: iso("2027-01-04", 540), end: iso("2027-01-04", 600), tz: Z } } }; expect(() => act("change", all)).toThrow(/^1 day of this series was changed by itself/);
+    act("change", { ...all, event: { title: "Swim" } }); expect(named("Swim", week(undefined, 21)).map(at)).toContain("2027-01-04 480");   // (other words move nothing, so nothing's asked)
+  });
+  it("a change is taken back where it's all as the change left it, and not where it isn't", () => {
+    act("delete", { ...ref(named("Gym")[0]), which: "all" }); act("create", { ...on, event: { title: "Gym", when: { start: iso("2027-01-04", 420), end: iso("2027-01-04", 480), tz: Z }, repeat: "FREQ=WEEKLY;BYDAY=MO,WE" } });
+    const gym = (name = "Gym") => named(name, week(undefined, 21)), all = (event: object, name?: string, more = {}) => act("change", { ...ref(gym(name)[1]), which: "all", event, ...more }) as { event: ExternalEvent; before?: object }, no = expect.objectContaining({ reason: "changed" });
+    const was = gym().map(at), eight = { when: { start: iso("2027-01-11", 480), end: iso("2027-01-11", 540), tz: Z } }, seven = { when: { start: iso("2027-01-11", 420), end: iso("2027-01-11", 480), tz: Z } };
+    const moved = all(eight); expect(gym().map(at)).not.toEqual(was); expect(moved.before).toBeTruthy(); all(seven, "Gym", { back: moved.before }); expect(gym().map(at)).toEqual(was);
+    const again = all(eight), named1 = all({ title: "Swim" }); expect(all(seven, "Swim", { back: again.before })).toMatchObject({ event: { title: "Swim" } }); expect(gym("Swim").map(at)).toEqual(was);   // (the words that came since stay)
+    all({ title: "Run" }, "Swim"); const told = (b: object) => { try { all({ title: "Gym" }, "Run", { back: b }); } catch (x) { return x; } }; expect(told(named1.before!)).toEqual(no); expect(gym("Run")).toHaveLength(was.length);
+    const third = all(eight, "Run"); act("delete", { ...ref(gym("Run")[2]), which: "this" }); expect(() => all(seven, "Run", { back: third.before })).toThrow("It has been changed since, so Kanbo left it as it is.");
+    const words = all({ location: "Studio 1" }, "Run"); expect(words.before).toBeTruthy(); all({ location: "" }, "Run", { back: words.before }); expect(gym("Run")[0].location).toBeUndefined();   // (words alone: days of its own don't stand in the way)
+    expect(act("change", { ...ref(gym("Run")[1]), which: "following", event: { title: "Cut" } })).not.toHaveProperty("before"); expect(act("change", { ...ref(gym("Cut")[0]), which: "all", event: { repeat: null } })).not.toHaveProperty("before");
+  });
+  it("a deleted day goes with the others, by month where it's by month, and the one that was carried is there", () => {
+    const make = (day: string, rule: string) => act("create", { ...on, event: { title: "S", when: { start: iso(day, 600), end: iso(day, 660), tz: Z }, repeat: rule } }), s = (n = 130) => named("S", week("2027-01-01", n)), w = (day: string) => ({ when: { start: iso(day, 600), end: iso(day, 660), tz: Z } });
+    make("2027-01-05", "FREQ=MONTHLY;BYDAY=1TU"); act("delete", { ...ref(s()[2]), which: "this" }); expect(s().map(at)).toEqual(["2027-01-05 600", "2027-02-02 600", "2027-04-06 600", "2027-05-04 600"]);
+    act("change", { ...ref(s()[1]), which: "all", event: w("2027-02-10") }); expect(s().map(at)).toEqual(["2027-01-13 600", "2027-02-10 600", "2027-04-14 600"]);   // (second Wednesdays, and still none in March)
+    act("delete", { ...ref(s()[0]), which: "all" }); make("2027-01-04", "FREQ=DAILY"); act("delete", { ...ref(s(10)[3]), which: "this" }); expect(s(10).map((e) => at(e).slice(8, 10))).toEqual(["04", "05", "06", "08", "09", "10"]);
+    act("change", { ...ref(s(10)[2]), which: "all", event: w("2027-01-07") }); expect(s(10).map((e) => at(e).slice(8, 10))).toEqual(["05", "06", "07", "09", "10"]);
+    act("delete", { ...ref(s()[0]), which: "all" }); make("2027-01-04", "FREQ=WEEKLY;BYDAY=MO,WE"); act("delete", { ...ref(s(21)[3]), which: "this" }); act("change", { ...ref(s(21)[2]), which: "all", event: w("2027-01-13") }); expect(s(21).map(at)).toEqual(["2027-01-06 600", "2027-01-13 600", "2027-01-20 600"]);   // (put where one had been deleted)
+  });
+  it("a day at a time of its own says so, and takes the others as far as it goes", () => {
+    const gym = () => named("Gym", week(undefined, 21)); act("change", { ...ref(gym()[2]), which: "this", event: { when: fourteenth } }); const own = gym()[2]; expect([own.moved, gym()[0].moved]).toEqual([true, undefined]);
+    act("change", { ...ref(own), which: "all", anyway: true, event: { when: { start: iso("2027-01-14", 645), end: iso("2027-01-14", 705), tz: Z } } }); expect(gym().map(at)).toEqual(["2027-01-04 450", "2027-01-11 450", "2027-01-13 450", "2027-01-18 450", "2027-01-20 450"]);
+  });
+  it("somebody else's series isn't changed or ended from a day on", () => {
+    const gym = named("Gym")[0]; book.act("answer", { ...ref(gym), which: "all", answer: "maybe" }); for (const what of ["delete", "change"]) expect(() => act(what, { ...ref(named("Gym")[0]), which: "following", event: { title: "x" } })).toThrow(/^Only whoever made this meeting/); act("delete", { ...ref(named("Gym")[0]), which: "all" }); expect(named("Gym")).toEqual([]);
+  });
   it("two teammates' busy times, and nobody else's", () => {
     const { people } = book.act("busy", { emails: ["maya@foundrise.example", "theo@foundrise.example", "ada@people.example"], from: iso("2027-01-07"), to: iso("2027-01-08") }) as { people: { shown: boolean; busy: { start: number; end: number }[] }[] };
     expect(people.map((p) => p.shown)).toEqual([true, true, false]); expect(people[0].busy.length).toBeGreaterThan(0); expect(people[2].busy).toEqual([]);

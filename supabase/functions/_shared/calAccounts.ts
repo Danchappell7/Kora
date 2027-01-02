@@ -7,7 +7,7 @@
 // (calendar_connections.scope), never from what was asked for: Google lets
 // people leave a box unticked.
 // ============================================================
-import { cleanIdentity, idTokenIdentity, isUuid, TimeoutError, withTimeout, type ProviderKey } from "./calendars.ts";
+import { cleanIdentity, idTokenIdentity, isUuid, parseSelected, TimeoutError, withTimeout, type ProviderKey } from "./calendars.ts";
 
 export interface Account {
   connectionId: string;
@@ -16,12 +16,19 @@ export interface Account {
   email: string;
   /** a token that is good for the next few minutes */
   token: string;
+  /** its main calendar's own id, as far as Kanbo has seen it */
+  main?: string;
   /** events may be added and changed with it */
   writes: boolean;
+  /** Outlook: ids that stay the same when somebody puts an event in another calendar (Prefer: IdType="ImmutableId"). Whoever keeps an
+   *  event's id asks for them, each time; the page, which reads its events anew, doesn't. */
+  lasting?: boolean;
   /** The provider refused the token before its time: a new one, once (it's `token` from then on). refused: it has to be connected again;
    *  silent: that couldn't be found out. */
   renew?(): Promise<"ok" | "refused" | "silent">;
 }
+/** What's asked with: a token, and the way to a new one. */
+export type Access = Pick<Account, "token" | "renew">;
 /** why an account can't be used: it was disconnected or its permission taken back ("reconnect"), or the provider didn't answer */
 export class AccountError extends Error {
   constructor(public reason: "gone" | "reconnect" | "unavailable", message: string) { super(message); this.name = "AccountError"; }
@@ -96,6 +103,20 @@ async function learnAddress(admin: any, conn: Conn, tok: TokenResponse) {
   if (!error) conn.account_email = email;
 }
 
+/** A connection's token with the way to a new one: everybody who asks with this shares the one renewal. */
+// deno-lint-ignore no-explicit-any
+export async function accessTo(admin: any, conn: Conn): Promise<Access> {
+  let again: ReturnType<NonNullable<Access["renew"]>> | undefined;
+  const a: Access = {
+    token: await freshToken(admin, conn),
+    renew: () => (again ??= (async () => {
+      if (!conn.refresh_token) return "refused";
+      try { a.token = await freshToken(admin, conn, true); return "ok"; } catch (e) { return e instanceof AccountError && e.reason === "reconnect" ? "refused" : "silent"; }
+    })()),
+  };
+  return a;
+}
+
 const NAMES: Record<ProviderKey, string> = { google: "Google", microsoft: "Outlook" };
 /** One person's account. `admin`: a client with the service key. Throws AccountError. */
 // deno-lint-ignore no-explicit-any
@@ -107,20 +128,13 @@ export async function accountFor(admin: any, userId: string, connectionId: strin
   const conn = data as Conn | null;
   if (!conn || !TOKENS[conn.provider]) throw gone();
   const who = cleanIdentity(conn.account_email) || NAMES[conn.provider];
-  let token: string;
-  try { token = await freshToken(admin, conn); }
+  let access: Access;
+  try { access = await accessTo(admin, conn); }
   catch (e) {
     if (e instanceof AccountError && e.reason === "reconnect") throw new AccountError("reconnect", `Kanbo can't reach ${who} any more. Connect it again in Settings › Calendar.`);
     throw new AccountError("unavailable", e instanceof TimeoutError ? `${NAMES[conn.provider]} didn't answer. Try again in a moment.` : `Couldn't reach ${who} just now. Try again in a moment.`);
   }
-  if (!token) throw new AccountError("reconnect", `Kanbo can't reach ${who} any more. Connect it again in Settings › Calendar.`);
-  let again: ReturnType<NonNullable<Account["renew"]>> | undefined;
-  const a: Account = {
-    connectionId: conn.id, userId, provider: conn.provider, email: cleanIdentity(conn.account_email), token, writes: mayWrite(conn.provider, conn.scope),
-    renew: () => (again ??= (async () => {
-      if (!conn.refresh_token) return "refused";
-      try { a.token = await freshToken(admin, conn, true); return "ok"; } catch (e) { return e instanceof AccountError && e.reason === "reconnect" ? "refused" : "silent"; }
-    })()),
-  };
-  return a;
+  if (!access.token) throw new AccountError("reconnect", `Kanbo can't reach ${who} any more. Connect it again in Settings › Calendar.`);
+  // (the same object: a renewal puts its token there)
+  return Object.assign(access, { connectionId: conn.id, userId, provider: conn.provider, email: cleanIdentity(conn.account_email), writes: mayWrite(conn.provider, conn.scope), main: parseSelected(conn.selected_calendars)?.find((c) => c.primary)?.id });
 }

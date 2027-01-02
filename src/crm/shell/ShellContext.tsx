@@ -2,6 +2,7 @@
    switch between, the theme, the sidebar, and leaving for Kanbo. */
 import { createContext, useContext } from "react";
 import type { CrmWorkspace } from "../access";
+import type { LostCell } from "../data/closing";
 import type { ThemeChoice } from "../../lib/crmTheme";
 import type { useSidebarPrefs } from "./prefs";
 
@@ -17,6 +18,10 @@ export interface ShellInfo {
   rail?: boolean;
   phone: boolean;
   leave(): void;
+  /** the team's CRM has closed (0069) while they were writing in it: this lets it go */
+  shut?(): void;
+  /** …and what was refused because of it, in the fields it was written in */
+  lost?: { cells: LostCell[]; done(): void };
 }
 export const ShellContext = createContext<ShellInfo | null>(null);
 export function useShell(): ShellInfo {

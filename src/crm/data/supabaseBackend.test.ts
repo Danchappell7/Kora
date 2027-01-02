@@ -474,6 +474,18 @@ describe("the function", () => {
     seen.mockRestore();
   });
 
+  it("its no is passed on, with nobody waiting for it: the team's CRM may have closed (0069). Nothing else that goes wrong there is", async () => {
+    vi.useFakeTimers(); let says = () => json({ error: "CRM_FORBIDDEN", message: "The CRM is for this workspace's own team." }, 403); up(() => says());
+    const t = fake(HOME), got: LiveEvent[] = []; await t.b.boot(WS); const off = t.b.subscribe(WS, (e) => got.push(e)); await vi.advanceTimersByTimeAsync(3000);
+    expect(got).toEqual([{ type: "doubt", refused: expect.objectContaining({ code: "CRM_FORBIDDEN" }) }]);
+    got.length = 0; says = () => json({ error: "UNKNOWN", message: "no" }, 500); await vi.advanceTimersByTimeAsync(120_000); expect(got.filter((e) => e.type === "doubt")).toEqual([]); off();
+  });
+  it("and so is a delete that found nothing to delete: it may be there, in a CRM that's closed", async () => {
+    const t = fake({ ...HOME, crm_notes: { data: [], error: null }, crm_files: { data: [], error: null } }), got: LiveEvent[] = []; await t.b.boot(WS); const off = t.b.subscribe(WS, (e) => got.push(e));
+    await t.b.deleteNote(REC); expect(got.filter((e) => e.type === "doubt")).toHaveLength(1); await t.b.deleteFile(REC); expect(got.filter((e) => e.type === "doubt")).toHaveLength(2); off();
+    const u = fake({ ...HOME, crm_notes: { data: [{ id: REC }], error: null } }), heard: LiveEvent[] = []; await u.b.boot(WS); const stop = u.b.subscribe(WS, (e) => heard.push(e)); await u.b.deleteNote(REC); expect(heard.some((e) => e.type === "doubt")).toBe(false); stop();
+  });
+
   it("a task a workflow puts in another of Kanbo's projects shows up by itself, as the CRM's own do; others' don't set anything off", async () => {
     vi.useFakeTimers();
     const own = "77777777-0000-4000-8000-000000000001", other = "77777777-0000-4000-8000-000000000002", none = "77777777-0000-4000-8000-000000000003";

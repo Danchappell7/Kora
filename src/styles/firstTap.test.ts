@@ -68,6 +68,9 @@ describe("the first tap", () => {
   it("what's said to be fine still exists", () => { for (const what of Object.keys(FINE)) expect(hidden, what).toContain(what); });
 
   const at = (file: string, selector: string) => all.filter((r) => r.file === file && r.selectors.some((s) => s === selector));
+  it("isn't told of keys either: what a message says about undoing with them is only where there are some", () => {
+    const key = at("styles/kanbo.css", ".ktoast .kkbd"), said = at("styles/kanbo.css", ".ktoast .ktoast-keys"); expect(said.map((r) => [r.media, r.body])).toEqual([["@media (hover: none), (pointer: coarse)", "display: none;"]]); expect(said[0].media).toBe(key[0].media);
+  });
   it("opens an undated line of the Inbox, a card on a board, a search's find, and a task on a CRM record", () => {
     const row = at("components/views/InboxView.tsx", '.kinbox-row:hover .kinbox-due[data-empty="true"]'); expect(row).toHaveLength(1); expect(row[0].media).toBe("@media (hover: hover)");
     expect(all.filter((r) => r.file === "components/views/InboxView.tsx" && !r.media && r.selectors.some((s) => /:hover/.test(s) && /kinbox-due/.test(s)))).toEqual([]);

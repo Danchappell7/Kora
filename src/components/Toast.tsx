@@ -58,7 +58,8 @@ export interface ToastActionOptions {
 
 interface ToastApi {
   toast: (message: string, type?: ToastType) => void;
-  error: (message: string) => void;
+  /** key: for one that may turn out not to be so (dismiss). A newer one with it takes its place */
+  error: (message: string, key?: string) => void;
   success: (message: string) => void;
   /** toast with an action button (e.g. Undo). See ToastActionOptions. */
   action: (message: string, label: string, run: () => void, opts?: number | ToastActionOptions) => void;
@@ -201,9 +202,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [push]);
 
   // run a toast's action once, then take the toast (and its ⌘Z entry) away
-  const runById = useCallback((id: number, run: () => void) => {
+  // (false is its own answer: it couldn't, and has said so, so ⌘Z doesn't say "Undone" over it)
+  const runById = useCallback((id: number, run: () => void | false): void | false => {
     if (!entries.current.has(id)) return;
-    try { run(); } finally { close(id, "action"); }
+    try { return run() === false ? false : undefined; } finally { close(id, "action"); }
   }, [close]);
   const runActionRef = useRef(runById);
   runActionRef.current = runById;
@@ -290,7 +292,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const error = useCallback((m: string) => toast(m, "error"), [toast]);
+  const error = useCallback((m: string, key?: string) => { if (!key) { toast(m, "error"); return; } dismiss(key); push({ id: ++_id, message: m, type: "error" }, { remaining: ERROR_TOAST_MS, pausable: true, key }); }, [dismiss, push, toast]);
   const success = useCallback((m: string) => toast(m, "success"), [toast]);
   const api = useMemo<ToastApi>(() => ({ toast, error, success, action, dismiss, flush }), [toast, error, success, action, dismiss, flush]);
 
@@ -310,7 +312,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {it.type === "success" && <span className="ktoast-icon"><Icon name="check" size={16} sw={2} /></span>}
               <p className="ktoast-msg">
                 {it.message}
-                {undo && <span className="sr-only">. Press {isMac ? "Command" : "Control"} Z to undo.</span>}
+                {undo && <span className="sr-only ktoast-keys">. Press {isMac ? "Command" : "Control"} Z to undo.</span>}
               </p>
               <span className="ktoast-acts">
                 {it.action && (

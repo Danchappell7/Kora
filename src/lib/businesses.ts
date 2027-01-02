@@ -63,6 +63,10 @@ export const isYours = (t: Pick<Task, "assigneeId" | "collaborators">, me: strin
 /** Your own actions (history, not notifications): never unread. */
 export const SELF_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["created", "status", "completed", "reopened", "deleted"]);
 
+/** About your own setup, not about a task or a workspace: an integration that stopped, an email to Kanbo that wasn't added (0060), a time
+ *  somebody booked with you (0070). Every Inbox of yours shows them. */
+export const ownNotice = (a: Pick<Activity, "kind" | "taskId">): boolean => a.taskId == null && (a.kind === "integration" || a.kind === "email_dropped" || a.kind === "booking");
+
 /** The workspace an Inbox item belongs to: its task's (a doc @mention or a project update: its project's). Undefined when
  *  it can't be told (a deleted task, a project you can't see) or it's about your own setup (integrations). */
 export function activityWorkspace(a: Activity, wsOfTask: ReadonlyMap<string, string | null>, projects: readonly Pick<Project, "id" | "workspaceId">[]): string | null | undefined {
@@ -79,10 +83,10 @@ export function activityWorkspace(a: Activity, wsOfTask: ReadonlyMap<string, str
 }
 
 /** All businesses' Inbox: what every workspace's Inbox shows, together. As each one does, an item whose
- *  task (or doc's project) can't be found is left out; your integration notices show once. */
+ *  task (or doc's project) can't be found is left out; your own notices show once. */
 export function inboxEverywhere(activity: readonly Activity[], tasks: readonly Task[], projects: readonly Pick<Project, "id" | "workspaceId">[]): Activity[] {
   const wsOfTask = new Map(tasks.map((t) => [t.id, t.workspaceId ?? null] as const));
-  return activity.filter((a) => ((a.kind === "integration" || a.kind === "email_dropped") && a.taskId == null) || activityWorkspace(a, wsOfTask, projects) !== undefined);
+  return activity.filter((a) => ownNotice(a) || activityWorkspace(a, wsOfTask, projects) !== undefined);
 }
 
 /** Requests waiting on you, in every workspace: each one still in its task's workspace (as each Inbox keeps them). */

@@ -6,7 +6,7 @@ import { localDay } from "../../../../supabase/functions/_shared/crm/time";
 import { Button, Meter, Segmented, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { Src } from "../../contracts";
-import { useCrm, useLookups, useRows } from "../../data/store";
+import { useCrm, useLookups, useRows, useWrong } from "../../data/store";
 import { download } from "../../lib/csv";
 import { Check, Choices, Note, count, lower, objectOfSrc } from "./bits";
 import { columnsIn, exportColumns, reach, tableFile } from "./exportData";
@@ -24,7 +24,7 @@ export function ExportDialog({ src, view, rows, loading, missing, onClose }: Exp
   const [format, setFormat] = useState<"csv" | "xlsx">("csv");
   const [ids, setIds] = useState(true);
   const [done, setDone] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const stop = useRef<AbortController | null>(null);
 
   const shown = useMemo(() => {

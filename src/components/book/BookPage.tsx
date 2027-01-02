@@ -8,8 +8,8 @@
    ============================================================ */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  book, calendarFile, cancelBooked, dayLong, googleCalendarUrl, hoursOf, cityOf, isDemoBooking, lengthWords, LIMITS, loadBooked, loadTimes, moveBooked, newKey, twelveHours,
-  type Booked, type BookFailure, type BookingPage, type Failed, type Guest, type GuestField,
+  book, calendarFile, cancelBooked, dayLong, googleCalendarUrl, hoursOf, cityOf, isDemoBooking, keepBooked, keepKey, keptKey, lengthWords, LIMITS, loadBooked, loadTimes, moveBooked, newKey, twelveHours,
+  type Answer, type Booked, type BookFailure, type BookingPage, type Failed, type Guest, type GuestField,
 } from "../../lib/booking";
 import { dayAt, localZone } from "../../lib/cal/days";
 import { siteOrigin } from "../../lib/native";
@@ -77,7 +77,7 @@ function Place({ kind, place, join }: { kind: BookingPage["placeKind"]; place: s
 const WRONG: Partial<Record<BookFailure, string>> = { not_found: "This link doesn’t lead anywhere", off: "Not taking bookings right now", ended: "These times are over", used: "This link has been used", cancelled: "This meeting has been cancelled" };
 /** One plain sentence, and a way on where there is one. */
 function Problem({ f, onRetry }: { f: Failed; onRetry(): void }) {
-  const title = WRONG[f.reason] ?? "We couldn’t open this just now", ref = useRef<HTMLHeadingElement>(null);
+  const title = WRONG[f.reason] ?? (f.reason === "unsure" || f.reason === "busy" ? "Your booking may have worked" : "We couldn’t open this just now"), ref = useRef<HTMLHeadingElement>(null);
   useTitle(title);
   return (
     <section className="kbook-card kbook-alone" data-reason={f.reason}>
@@ -95,10 +95,21 @@ function Loading() {
 
 const EMPTY: Guest = { name: "", email: "", note: "", answer: "", website: "" };
 function Choose({ code, zone, onZone, twelve, onMade }: Shown & { code: string; onMade(m: { token: string; booked: Booked; email: string }): void }) {
-  const [length, setLength] = useState<number | undefined>(), [start, setStart] = useState<number | null>(null), [guest, setGuest] = useState(EMPTY), [told, setTold] = useState<string | null>(null), [over, setOver] = useState<Failed | null>(null), [key] = useState(newKey);
+  const [length, setLength] = useState<number | undefined>(), [start, setStart] = useState<number | null>(null), [guest, setGuest] = useState(EMPTY), [told, setTold] = useState<string | null>(null), [over, setOver] = useState<Failed | null>(null), kept = useState(() => keptKey(code))[0], [key, setKey] = useState(() => kept ?? newKey());
   const ask = useCallback((s: Span) => loadTimes(code, s, length), [code, length]), t = useTimes(ask, zone), page = t.page;
   const len = length ?? page?.lengths[0] ?? 30, back = useSaid<HTMLHeadingElement>(start);
   useTitle(page ? page.title : "Choose a time");
+  // asked for before this page was loaded, and no answer came: did it work? Until that's known there's no choosing another
+  const [waits, setWaits] = useState<Failed | "asking" | null>(kept ? "asking" : null), alive = useRef(true);
+  const find = useCallback(async () => {
+    if (!kept) return;
+    setWaits("asking"); const r = await loadBooked(kept); if (!alive.current) return;
+    if (r.ok && r.booked.state === "booked") { keepKey(code, null); onMade({ token: kept, booked: r.booked, email: "" }); }
+    else if (r.ok || r.reason === "not_found") { keepKey(code, null); setKey(newKey()); setWaits(null); }
+    else setWaits(r);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { alive.current = true; void find(); return () => { alive.current = false; }; }, [find]);
+  if (waits) return waits === "asking" ? <Loading /> : <Problem f={waits} onRetry={() => void find()} />;
   const gone = over ?? (t.failure && (!page || WRONG[t.failure.reason]) ? t.failure : null);
   if (gone) return <Problem f={gone} onRetry={t.again} />;
   if (!page) return <Loading />;
@@ -123,7 +134,9 @@ function Choose({ code, zone, onZone, twelve, onMade }: Shown & { code: string; 
         </div>
       ) : (
         <Details page={page} guest={guest} onGuest={setGuest} onBack={() => setStart(null)} send={async () => {
+          keepKey(code, key);
           const r = await book(code, new Date(start).toISOString(), len, zone, guest, key);
+          if (r.ok || !(["unsure", "busy", "unavailable", "network"] as BookFailure[]).includes(r.reason)) keepKey(code, null);
           if (r.ok) { onMade({ token: r.token, booked: r.booked, email: r.email ?? guest.email.trim() }); return null; }
           if (r.reason === "taken") { setTold(r.message); setStart(null); t.again(); return null; }
           if (WRONG[r.reason]) { setOver(r); return null; }
@@ -183,27 +196,31 @@ function Details({ page, guest, onGuest, onBack, send }: { page: BookingPage; gu
 
 function Own({ token, fresh, zone, onZone, twelve }: Shown & { token: string; fresh: { booked: Booked; email: string } | null }) {
   const [b, setB] = useState<Booked | null>(fresh?.booked ?? null), [step, setStep] = useState<"see" | "move" | "cancel">("see"), [to, setTo] = useState<number | null>(null), [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false), [told, setTold] = useState<string | null>(null), [moved, setMoved] = useState(false), id = useId();
+  const [busy, setBusy] = useState(false), [told, setTold] = useState<string | null>(null), [moved, setMoved] = useState(false), [kept, setKept] = useState(false), [keeping, setKeeping] = useState(false), id = useId();
   const ask = useCallback(async (s: Span) => { const r = await loadBooked(token, s); if (r.ok) setB(r.booked); return r; }, [token]);
-  const t = useTimes(ask, zone), ref = useSaid<HTMLHeadingElement>(`${step}${to}${b?.state}${moved}`, !!fresh), own = `${siteOrigin()}/booking/${token}`;
-  const title = !b ? "Your booking" : b.state === "cancelled" ? "This meeting is cancelled" : step === "move" ? "Choose another time" : step === "cancel" ? "Cancel this meeting?" : moved ? "It’s moved" : fresh ? "You’re booked" : "Your booking";
+  const t = useTimes(ask, zone), ref = useSaid<HTMLHeadingElement>(`${step}${to}${b?.state}${moved}${b?.leaving}${b?.wants}${kept}`, !!fresh), own = `${siteOrigin()}/booking/${token}`;
+  const title = !b ? "Your booking" : b.state === "cancelled" ? "This meeting is cancelled" : step === "move" ? "Choose another time" : step === "cancel" ? (b.series ? "Can’t make it?" : "Cancel this meeting?") : b.leaving || b.wants ? "Not cancelled yet" : kept ? "It’s on as planned" : moved ? "It’s moved" : fresh ? "You’re booked" : "Your booking";
   useTitle(title);
   if (!b) return t.failure ? <Problem f={t.failure} onRetry={t.again} /> : <Loading />;
-  const start = Date.parse(b.start), end = Date.parse(b.end), over = start <= Date.now(), open = b.state === "booked" && !over, page = t.page;
-  const act = async (what: () => ReturnType<typeof moveBooked>, then: () => void) => {
-    setBusy(true); setTold(null);
+  const start = Date.parse(b.start), end = Date.parse(b.end), over = start <= Date.now(), open = b.state === "booked" && !over, page = b.leaving || b.series ? null : t.page;
+  // (their own wish, which they can take back, also when the other side wants it too; and whoever it's with, in words)
+  const mine = b.leaving === "guest" || b.leaving === "both" || !!b.wants, both = mine && b.leaving !== "guest" && !!b.leaving, who = b.owner.name || "whoever it’s with", theirs = b.owner.name ? `${b.owner.name}’s` : "their";
+  const act = async (what: () => Promise<Answer<{ booked: Booked }>>, then: () => void) => {
+    setBusy(true); setTold(null); setKept(false);
     const r = await what(); setBusy(false);
     if (r.ok) { setB(r.booked); setTo(null); setStep("see"); then(); return; }
     setTold(r.message);
     if (r.reason === "taken") setTo(null);
     if (r.reason === "taken" || r.reason === "cancelled") t.again();
-    if (r.reason === "cancelled") { setB({ ...b, state: "cancelled", cancelledBy: "owner" }); setStep("see"); }
+    if (r.booked || r.reason === "cancelled") { setB(r.booked ?? { ...b, state: "cancelled", cancelledBy: b.leaving ?? "owner" }); setTo(null); setStep("see"); }
+    // (what has become of it, and whether it was passed on, the server knows)
+    if (r.reason === "cant") { setTo(null); setStep("see"); t.again(); }
   };
   const when = (s: number, e: number) => <><strong>{dayLong(dayAt(s, zone))}</strong><br />{hoursOf(s, e, zone, twelve)}, {`${cityOf(zone)}\u00a0time`}</>;
   return (
     <article className="kbook-card" data-step={step === "move" && to === null ? "pick" : "form"} data-own="">
       <header className="kbook-about">
-        {step === "see" && b.state === "booked" && !over && <span className="kbook-done" aria-hidden="true"><Icon name="check" size={18} sw={2.25} /></span>}
+        {step === "see" && b.state === "booked" && !over && !b.leaving && !b.wants && <span className="kbook-done" aria-hidden="true"><Icon name="check" size={18} sw={2.25} /></span>}
         <h1 className="kbook-h1" tabIndex={-1} ref={ref}>{title}</h1>
         <Owner owner={b.owner} />
         <p className="kbook-what">{b.title}</p>
@@ -212,7 +229,13 @@ function Own({ token, fresh, zone, onZone, twelve }: Shown & { token: string; fr
           {b.state === "booked" && <Place kind={b.placeKind} place={b.place} join={b.join} />}
           {fresh?.email && b.state === "booked" && !moved && <Fact icon="mail">An invitation is on its way to {fresh.email}</Fact>}
         </ul>
-        {b.state === "cancelled" && <p className="kbook-note">{b.cancelledBy === "owner" ? `${b.owner.name || "Whoever it was with"} cancelled it${b.reason ? `: “${b.reason}”` : "."}` : "You cancelled it."} To meet after all, ask {b.owner.name || "them"} for a new time.</p>}
+        {b.state === "cancelled" && <p className="kbook-note">{b.cancelledBy === "owner" ? `${b.owner.name || "Whoever it was with"} cancelled it${b.reason ? `: “${b.reason}”` : "."}` : b.cancelledBy === "both" ? `You and ${who} both cancelled it.${b.reason ? ` They wrote: “${b.reason}”` : ""}` : "You cancelled it."} To meet after all, ask {b.owner.name || "them"} for a new time.</p>}
+        {b.leaving === "guest" && !over && !told && <p className="kbook-note">You asked to cancel this, and {theirs} calendar hasn’t said that it’s gone, so it’s still on. We’ll try again. Decline the invitation in your email or calendar as well.</p>}
+        {both && !over && !told && <p className="kbook-note">You and {who} both asked to cancel this, and {theirs} calendar hasn’t said that it’s gone, so it’s still on. We’ll try again. Decline the invitation in your email or calendar as well.</p>}
+        {b.leaving === "owner" && !both && !over && <p className="kbook-note">{b.owner.name || "Whoever it’s with"} asked to cancel this, and their calendar hasn’t said that it’s gone, so it’s still on. Check with {b.owner.name || "them"} before you go.</p>}
+        {b.series && open && !told && <p className="kbook-note">This has become a repeating meeting, so it can’t be moved or cancelled here. {b.wants ? `We’ve told ${who} that you want to cancel. ` : ""}You can answer for yourself in your own calendar: decline that day there.</p>}
+        {b.wants && !b.leaving && !b.series && open && !told && <p className="kbook-note">You asked to cancel this. It couldn’t be done from here, so we’ve told {who}, and it’s still on until they take it out. Decline the invitation in your email or calendar as well.</p>}
+        {b.unseen && !b.leaving && !b.wants && !over && <p className="kbook-note">We can’t find this meeting in {theirs} calendar any more. It may still be on: check with {b.owner.name || "them"}.</p>}
         {over && b.state === "booked" && <p className="kbook-note">This has begun already, so it can’t be changed here.</p>}
       </header>
       <div className="kbook-side">
@@ -231,8 +254,17 @@ function Own({ token, fresh, zone, onZone, twelve }: Shown & { token: string; fr
         ) : step === "cancel" ? (
           <div className="kbook-form">
             <div className="kbook-field"><label htmlFor={id}>Why<span> (if you like)</span></label><textarea id={id} className="kbook-input" rows={3} maxLength={LIMITS.reason} value={reason} onChange={(e) => setReason(e.target.value)} /><p className="kbook-hint">{b.owner.name || "Whoever it’s with"} gets to read this.</p></div>
-            <div className="kbook-acts"><Button variant="danger" size="lg" loading={busy} onClick={() => act(() => cancelBooked(token, reason.trim()), () => {})}>Cancel the meeting</Button><Button size="lg" disabled={busy} onClick={() => setStep("see")}>Keep it</Button></div>
+            <div className="kbook-acts"><Button variant={b.series ? "primary" : "danger"} size="lg" loading={busy} onClick={() => act(() => cancelBooked(token, reason.trim()), () => {})}>{b.series ? "Pass it on" : "Cancel the meeting"}</Button><Button size="lg" disabled={busy} onClick={() => setStep("see")}>{b.series ? "Back" : "Keep it"}</Button></div>
           </div>
+        ) : open && mine ? (
+          <div className="kbook-acts">
+            {!b.series && <Button size="lg" disabled={busy} loading={busy && !keeping} onClick={() => { setKeeping(false); void act(() => cancelBooked(token, ""), () => {}); }}>Try again now</Button>}
+            <Button size="lg" disabled={busy} loading={busy && keeping} onClick={() => { setKeeping(true); void act(() => keepBooked(token), () => { setKept(true); setMoved(false); t.again(); }); }}>Keep the meeting</Button>
+          </div>
+        ) : open && b.leaving ? (
+          <div className="kbook-acts"><Button size="lg" icon="refresh" onClick={t.again}>Look again</Button></div>
+        ) : open && b.series ? (
+          <div className="kbook-acts"><Button size="lg" onClick={() => { setTold(null); setStep("cancel"); }}>Tell {who} you can’t make it</Button></div>
         ) : open ? (
           <div className="kbook-form">
             <p className="kbook-say">Accept the invitation and it’s in your calendar. Or put it there yourself:</p>
@@ -240,7 +272,7 @@ function Own({ token, fresh, zone, onZone, twelve }: Shown & { token: string; fr
               <Button size="lg" icon="calendarPlus" onClick={() => window.open(googleCalendarUrl(b, own), "_blank", "noopener")}>Google Calendar</Button>
               <Button size="lg" icon="calendarPlus" onClick={() => download(calendarFile(b, own))}>Another calendar</Button>
             </div>
-            <p className="kbook-say kbook-apart">{page ? "Something come up?" : "Can’t make it? The time can’t be moved here any more, but it can be cancelled."}</p>
+            <p className="kbook-say kbook-apart">{page ? "Something come up?" : b.unseen ? "Can’t make it? Say so here, and we’ll pass it on." : "Can’t make it? The time can’t be moved here any more, but it can be cancelled."}</p>
             <div className="kbook-acts">
               {(page || t.times === null) && <Button size="lg" disabled={!page} onClick={() => { setTold(null); setMoved(false); setStep("move"); }}>Change the time</Button>}
               <Button size="lg" variant="ghost" onClick={() => { setTold(null); setStep("cancel"); }}>Cancel it</Button>

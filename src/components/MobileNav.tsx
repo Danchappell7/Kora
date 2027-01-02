@@ -63,8 +63,8 @@ export function MobileNav({ route, setRoute, inboxCount, onCapture, onQuickAdd, 
   onMore?: () => void;
   /** the drawer More opens is open (More's aria-expanded) */
   moreOpen?: boolean;
-  /** in the app: the CRM takes More's place */
-  crm?: { unread: number; open(): void };
+  /** in the app: the CRM takes More's place. Null: it isn't known yet whether it does, and the place is kept free */
+  crm?: { unread: number; open(): void } | null;
   /** a Personal workspace (no team). The bar's slots are the same either way;
    *  the drawer's Team group reads Insights. */
   personal?: boolean;
@@ -105,7 +105,7 @@ export function MobileNav({ route, setRoute, inboxCount, onCapture, onQuickAdd, 
         </button>
       )}
       {slot("inbox")}
-      {crm ? (
+      {crm === null ? <span className="kmnav-slot" aria-hidden="true" /> : crm ? (
         <button type="button" className="kmnav-slot" aria-label={crm.unread > 0 ? `${CRM_LINK.label}, ${crm.unread} unread` : CRM_LINK.label} onClick={crm.open}>
           <span className="kmnav-ico">
             <Icon name={CRM_LINK.icon} size={22} sw={1.75} />

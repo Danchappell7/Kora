@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testing-library/react";
 import { SettingsModal } from "./SettingsModal";
+import { atSignOut } from "../lib/cal/atSignOut";
 import { ContentKept, resetLeaving } from "../lib/leaving";
 
 const h = vi.hoisted(() => {
@@ -85,6 +86,11 @@ beforeEach(() => {
 });
 
 describe("Sign out of all devices", () => {
+  it("sends a deletion in Calendar that still had its few seconds first, while this session can", async () => {
+    atSignOut(async () => { await Promise.resolve(); h.calls.push("calendar"); });
+    renderSettings(); goTo("Account"); fireEvent.click(screen.getByRole("button", { name: /sign out everywhere/i })); fireEvent.click(screen.getByRole("button", { name: /sign out everywhere/i }));
+    await waitFor(() => expect(h.auth.signOut).toHaveBeenCalledTimes(1)); expect(h.calls).toEqual(["calendar", "push:everywhere", "signOut:global", "auth.signOut"]); atSignOut(async () => undefined);
+  });
   it("asks first, with focus on Cancel", async () => {
     renderSettings();
     goTo("Account");

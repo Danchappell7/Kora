@@ -41,7 +41,30 @@ export interface Deps {
   spent?(): boolean;
   /** count work that isn't in what it asks of others */
   spend?(units: number): void;
+  /** the CRM is the paid part: work on everybody's is only looked for among the teams whose CRM is open (0069, tick()) */
+  openOnly?: boolean;
 }
+
+// ---------- teams whose CRM is closed ----------
+/** 0069 may not be in yet: then every team has the CRM. Any other trouble is trouble: nothing is done for a team that may be closed. */
+async function askPlan<T>(d: Pick<Deps, "admin">, fn: string, args: Record<string, unknown>, before: T): Promise<T> {
+  const { data, error } = await d.admin.rpc(fn, args) as { data: T | null; error: { code?: string } | null };
+  if (error && ["PGRST202", "42883"].includes(error.code ?? "")) return before;
+  if (error || data === null) throw new CrmFail("UNAVAILABLE", "The CRM can't be reached just now. Try again in a moment.");
+  return data;
+}
+export const isOpen = (d: Pick<Deps, "admin">, ws: Id): Promise<boolean> => askPlan(d, "crm_is_open", { p_ws: ws }, true);
+/** Where everybody's due rows of this table are looked for: in the table, or where 0069 shows only the open teams'. */
+export const openFrom = (d: Pick<Deps, "admin">, table: string): Promise<string> => askPlan(d, "paid_crm_from", { p_table: table }, table);
+/** (the phone app says this too, so nothing in it about paying) */
+export const NOT_ON = "The CRM isn't switched on for this workspace.";
+/** Everybody's rows of a table, but never a closed team's: theirs wait where they are, as they are, and however many there are, nobody waits
+ *  behind them. (Only to find what's due: 0069 keeps a place for the tables asked about like this, with the columns that takes.) */
+export const everybodys = (d: Pick<Deps, "admin" | "openOnly">, table: "crm_outbox" | "crm_enrollments" | "crm_events" | "crm_workflow_runs" | "crm_workflows" | "crm_mailboxes" | "crm_mailbox_state" | "crm_records") =>
+  d.admin.from(d.openOnly ? `paid_${table}` : table);
+/** What's due in one workspace, or in all of them. */
+export const within = (d: Pick<Deps, "admin" | "openOnly">, ws: Id | null, table: Parameters<typeof everybodys>[1], columns: string): ReturnType<Sb["from"]> =>
+  ws ? d.admin.from(table).select(columns).eq("workspace_id", ws) : everybodys(d, table).select(columns);
 
 // ---------- how much one request takes on ----------
 /** Supabase stops a function after about 2 seconds of work (waiting doesn't count), and whatever it was in the middle of
@@ -89,6 +112,11 @@ export const model = (d: Deps, ws: Id): Promise<Model> => loadModel(d.admin, ws)
 export const asCaller = (c: Caller): Writer => writer(c.db, c.model.workspaceId, null);
 /** Write as Kanbo, for someone (or nobody): `depth` counts the workflows that led here, and `run` is the run of the last of them. */
 export const asKanbo = (d: Deps, ws: Id, actor: Id | null, depth = 0, run?: Id): Writer => writer(d.admin, ws, { actor, depth, run });
+/** The depth at which nothing that's written sets off a workflow (crm_emit, 0062: five deep, and no run that led there). For what happened while a
+ *  team's CRM was closed, and is only found once it's open again. */
+export const QUIET = 5;
+/** Was this before the team's CRM was last opened again? Never, for one that has always been open. (No date: it may have been) */
+export const beforeOpening = (model: Pick<Model, "settings">, at: string | null | undefined): boolean => !!model.settings.reopenedAt && !(Date.parse(at ?? "") >= Date.parse(model.settings.reopenedAt));
 
 export const levelOn = (c: Caller, objectId: Id): Level => levelOf(c.model, c.userId, c.model.objects.find((o) => o.id === objectId)?.access);
 export function mustRead(c: Caller, r: Pick<CrmRecord, "objectId"> | null | undefined): asserts r is CrmRecord {

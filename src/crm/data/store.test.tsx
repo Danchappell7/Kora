@@ -1,13 +1,14 @@
 /* The hooks: what re-renders, and what doesn't. */
 import { memo } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Id, Row } from "../../../supabase/functions/_shared/crm/types";
 import { ToastProvider } from "../../components/Toast";
 import type { Crm } from "../contracts";
 import { CrmError } from "./backend";
+import type { Closing } from "./closing";
 import { createDemoBackend } from "./demoBackend";
-import { CrmProvider, useCrm, useEntriesOf, useRecord, useRecordNames, useRow, useRows, useSide } from "./store";
+import { CrmProvider, useCrm, useEntriesOf, useRecord, useRecordNames, useRow, useRows, useSide, useWrong } from "./store";
 import { makeTestCrm } from "./testkit";
 
 const tick = (ms = 0) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
@@ -111,6 +112,28 @@ describe("useSide", () => {
     await tick(200);
     expect(load.mock.calls.length).toBeGreaterThan(1);
   });
+});
+
+describe("useWrong: what went wrong, for as long as it's so", () => {
+  const SAID = "Northwind Studio doesn’t have the CRM any more.";
+  /** a page with one of each shape the CRM's forms keep, and the moment the team is open again */
+  function page(start: unknown, instead?: string) {
+    let open = (_: string) => {}, now: unknown, set = (_: unknown) => {}; const backend = createDemoBackend({ quiet: true });
+    const closing = { shut: () => null, refused: async (e: CrmError) => e, empty: async () => null, stays: async () => false, closed: async () => false, lost: () => {}, reopened: (f: (said: string) => void) => { const was = open; open = (s) => { was(s); f(s); }; return () => {}; } } satisfies Closing;
+    const P = () => { const [w, s] = useWrong<unknown>(null, instead); now = w; set = s; return null; };
+    render(<ToastProvider><CrmProvider workspaceId="ws-foundrise" backend={backend} boot={backend.bootSync("ws-foundrise")} closing={closing}><P /></CrmProvider></ToastProvider>); act(() => set(start)); act(() => open(SAID)); return now;
+  }
+  it("goes once the team is open again, and whatever else was said stays", () => {
+    const pages = [{ n: 1 }, { n: 2 }];
+    for (const [was, then] of [[SAID, null], ["Give it a name.", "Give it a name."], [`Nell was added, but not to Buyers. ${SAID}`, "Nell was added, but not to Buyers."], [{ a: SAID, b: "Needs a number." }, { b: "Needs a number." }],
+      [{ text: SAID, recordId: "r" }, null], [{ text: `Nell was added, but not to Buyers. ${SAID}`, recordId: "r" }, { text: "Nell was added, but not to Buyers.", recordId: "r" }], [null, null]] as const) { expect(page(was)).toEqual(then); cleanup(); }
+    const kept = { key: "x", items: pages, error: null }; expect(page(kept)).toBe(kept);
+  });
+  it("…and where something didn't load it says that instead, or it would seem to be on its way", () => {
+    expect(page(SAID, "That didn’t load. Try again.")).toBe("That didn’t load. Try again."); cleanup();
+    expect(page({ state: "error", items: [{ error: SAID }], error: SAID }, "That didn’t load. Try again.")).toEqual({ state: "error", items: [{ error: "That didn’t load. Try again." }], error: "That didn’t load. Try again." });
+  });
+  it("outside the CRM it's an ordinary state", () => { const P = () => { const [w, s] = useWrong(); return <button onClick={() => s("No")}>{w ?? "Fine"}</button>; }; render(<P />); fireEvent.click(screen.getByText("Fine")); expect(screen.getByText("No")).toBeInTheDocument(); });
 });
 
 describe("CrmProvider", () => {

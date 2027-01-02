@@ -11,7 +11,7 @@ import { googleSignInEnabled } from "../auth/googleSignIn";
 import { useCalendarWrites } from "../lib/calendarWrites";
 import { ALSO_MINE, useNamesGo } from "../lib/leaving";
 
-const UPDATED = "1 January 2027";
+const UPDATED = "2 January 2027";
 const CONTACT = "hello@kanbo.co.uk";
 
 // its own scroll container: body is overflow:hidden for the app shell

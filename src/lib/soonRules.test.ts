@@ -16,6 +16,10 @@ describe("which meetings", () => {
     const two = [ev("a", 20, { title: "Design review" }), ev("b", 20, { title: "Design review", calendarId: "team" }), ev("c", 40, { calendarId: "team" })];
     expect(ahead(two, new Set(["c1|team"])).map((m) => m.event)).toEqual(["a"]); expect(ahead(two, new Set(["c1|w"])).map((m) => m.event)).toEqual(["b", "c"]);
   });
+  it("one that came once for two calendars is said as long as one of them is shown, and isn't called by the hidden one's name", () => {
+    const one = [ev("a", 20, { calendarName: "Work", also: ["c1|team"] })];
+    expect([ahead(one), ahead(one, new Set(["c1|w"])), ahead(one, new Set(["c1|team"])), ahead(one, new Set(["c1|w", "c1|team"]))].map((l) => l.map((m) => m.calendar))).toEqual([["Work"], [""], ["Work"], []]);
+  });
   it("a moved one is another one", () => { expect(ahead([ev("a", 20)])[0].id).not.toBe(ahead([ev("a", 25)])[0].id); });
   it("what couldn't be read keeps what was known of it, and only that", () => {
     const was = keepOf([ev("mine", 20), ev("team", 20, { calendarId: "team" }), ev("home", 30, { connectionId: "c2" })], [], [], T0), w = { provider: "google", accountEmail: "ada@people.example", reason: "timeout" as const };

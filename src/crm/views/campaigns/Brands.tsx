@@ -10,7 +10,7 @@ import { DEFAULT_THEME, type Brand, type CampaignSetup, type Content, type FontI
 import { Button, Icon, Pill, Segmented, Sheet, Toggle } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { BrandPatch } from "../../data/campaigns";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { useConfirm } from "../../kit";
 import { go } from "../../router";
 import { errorText, isEmail } from "../email/lib";
@@ -124,7 +124,7 @@ export function BrandSheet({ brand, setup, admin, typed, onClose, onSaved, onAdd
   onClose(): void; onSaved(): void; /** saved, and off to add a domain */ onAddDomain(): void;
 }) {
   const crm = useCrm(), toast = useToast(), confirm = useConfirm();
-  const [was] = useState(brand), [first] = useState(() => draftOf(brand, setup, typed)), [d, setD] = useState(first), [bad, setBad] = useState<Bad>({}), [failed, setFailed] = useState<string | null>(null), [busy, setBusy] = useState<"save" | "domain" | "archive" | null>(null);
+  const [was] = useState(brand), [first] = useState(() => draftOf(brand, setup, typed)), [d, setD] = useState(first), [bad, setBad] = useState<Bad>({}), [failed, setFailed] = useWrong(), [busy, setBusy] = useState<"save" | "domain" | "archive" | null>(null);
   const nameField = useRef<HTMLInputElement>(null), form = useRef<HTMLFormElement>(null);
   const put = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setFailed(null); setBad((b) => { const left = { ...b }; for (const k of Object.keys(p)) delete left[k as keyof Bad]; return left; }); };
   const look = (p: Partial<Theme>) => put({ theme: { ...d.theme, ...p } });

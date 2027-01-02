@@ -18,6 +18,11 @@ export function unread(): boolean {
   const el = document.querySelector<HTMLInputElement>('.kcp-time[aria-invalid="true"]'); el?.focus(); return !!el;
 }
 
+/** A name that's typed and hasn't been picked is no guest yet: whoever it can only mean is asked in (PeopleField says who that is). Otherwise
+ *  nothing is sent without them: goes to the box, which says so */
+export const asked: { now: (() => boolean) | null } = { now: null };
+export const unasked = (): boolean => { const ok = asked.now ? flushSync(asked.now) : true; return !ok; };
+
 /** A number. It can be emptied and typed again: what's in it counts once it is one */
 export function NumberField({ value, max, label, onChange }: { value: number; max: number; label: string; onChange(n: number): void }) {
   const [text, setText] = useState<string | null>(null), read = (v: string) => { const n = Math.round(+v); return v.trim() && n >= 1 ? Math.min(max, n) : null; };
@@ -90,7 +95,7 @@ export function TimeField({ value, onChange, label, twelve, narrow, from, disabl
       <Popover open={open} anchorRef={ref} onClose={() => setOpen(false)} role="listbox" label={label} autoFocus={false} minWidth={from === undefined ? 96 : 150} maxHeight={240}>
         <div ref={list}>{times.map((t, i) => (
           <button key={i} type="button" className="kmenu-item kcp-timeopt" role="option" tabIndex={-1} aria-selected={t === value} data-at={t === near} onClick={() => { back(); if (t !== value) onChange(t); }}>
-            {clock(t, twelve)}{from !== undefined && <span className="kcp-itemnote">{lengthWords((t - from + 1440) % 1440 || 1440)}</span>}
+            {clock(t, twelve)}{from !== undefined && <>{" "}<span className="kcp-itemnote">{lengthWords((t - from + 1440) % 1440 || 1440)}</span></>}
           </button>))}</div>
       </Popover>
       {bad && <span id={why} role="alert" className="kcp-timebad">Kanbo can’t read that as a time. Try 14:30 or 2.30pm.</span>}
@@ -113,9 +118,13 @@ export function useList<T>(found: T[], take: (x: T) => void) {
 }
 
 /** every zone there is, by its town, with the time there now */
-export function ZoneMenu({ open, anchorRef, onClose, now, twelve, onPick, chosen, align = "start" }: { open: boolean; anchorRef: RefObject<HTMLElement>; onClose(): void; now: number; twelve: boolean; onPick(zone: string): void; chosen: string[]; align?: PopoverAlign }) {
+export function ZoneMenu({ open, anchorRef, onClose, now, twelve, onPick, chosen, align = "start", first, names }: { open: boolean; anchorRef: RefObject<HTMLElement>; onClose(): void; now: number; twelve: boolean; onPick(zone: string): void; chosen: string[]; align?: PopoverAlign; /** these before all the others, until something is typed; and what somebody calls them */ first?: string[]; names?: Record<string, string> }) {
   const [q, setQ] = useState(""), box = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null);
-  const found = useMemo(() => (open ? zoneChoices(q, now).slice(0, q ? 60 : 600) : []), [open, q, now]);
+  const top = first?.join(" ") ?? "", found = useMemo(() => {
+    if (!open) return [];
+    const all = zoneChoices(q, now), own = q || !top ? [] : top.split(" ").map((zone) => ({ zone, name: zoneName(zone), offset: zoneOffset(zone, now) }));
+    return [...own, ...all.filter((z) => !own.some((o) => o.zone === z.zone))].slice(0, q ? 60 : 600);
+  }, [open, q, now, top]);
   const pick = (z: { zone: string }) => { onPick(z.zone); setQ(""); onClose(); }, keys = useList(found, pick);
   useEffect(() => { if (open) list.current?.querySelector('[data-at="true"]')?.scrollIntoView?.({ block: "nearest" }); }, [keys.at, open]);
   const time = (zone: string) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: twelve }).format(now);
@@ -125,7 +134,7 @@ export function ZoneMenu({ open, anchorRef, onClose, now, twelve, onPick, chosen
       <div ref={list} id="kcp-zones" role="listbox" aria-label="Time zones" className="kcp-zones">
         {found.map((z, i) => (
           <button key={z.zone} id={`kcp-zone-${i}`} type="button" className="kmenu-item" role="option" tabIndex={-1} aria-selected={chosen.includes(z.zone)} data-at={i === keys.at} onClick={() => pick(z)}>
-            <span className="kcp-itemtext">{z.name}</span><span className="kcp-itemnote">{z.offset}</span><span className="kcp-itemnote kcp-itemtime">{time(z.zone)}</span>
+            <span className="kcp-itemtext">{names?.[z.zone] ?? z.name}</span><span className="kcp-itemnote">{z.offset}</span><span className="kcp-itemnote kcp-itemtime">{time(z.zone)}</span>
           </button>))}
         {!found.length && <p className="kcp-none">Nothing called that. Try the biggest city nearby.</p>}
       </div>
