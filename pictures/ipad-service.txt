@@ -1,0 +1,2 @@
+   0.0 s  ready on 9977
+ 290.3 s  the sign-in window is open: google, secret s256, back to uk.co.kanbo.app://open

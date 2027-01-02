@@ -1,0 +1,62 @@
+/Users/runner/work/Kora/Kora/app/ci/touch-ios/Touch/Touch.swift:801: error: -[Touch.Touch testIPad] : XCTAssertTrue failed - no sidebar on an iPad that stands upright
+/Users/runner/work/Kora/Kora/app/ci/touch-ios/Touch/Touch.swift:806: error: -[Touch.Touch testIPad] : XCTAssertTrue failed - the task isn't there
+    t =   497.11s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   497.11s         Checking existence of `Any (First Match)`
+    t =   497.18s         Capturing element debug description
+    t =   498.11s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   498.11s         Checking existence of `Any (First Match)`
+    t =   498.24s         Capturing element debug description
+    t =   499.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   499.06s         Checking existence of `Any (First Match)`
+    t =   499.14s         Capturing element debug description
+    t =   500.06s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   500.06s         Checking existence of `Any (First Match)`
+    t =   500.16s         Capturing element debug description
+    t =   501.09s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   501.09s         Checking existence of `Any (First Match)`
+    t =   501.18s         Capturing element debug description
+    t =   502.12s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   502.12s         Checking existence of `Any (First Match)`
+    t =   502.23s         Capturing element debug description
+    t =   503.06s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   503.06s         Checking existence of `Any (First Match)`
+    t =   503.18s         Capturing element debug description
+    t =   504.12s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   504.12s         Checking existence of `Any (First Match)`
+    t =   504.24s         Capturing element debug description
+    t =   505.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   505.05s         Checking existence of `Any (First Match)`
+    t =   505.14s         Capturing element debug description
+    t =   505.15s     Checking existence of `Any (First Match)`
+    t =   505.25s Collecting debug information to assist test failure triage
+    t =   505.25s     Requesting snapshot of accessibility hierarchy for app with pid 11347
+    t =   505.37s Checking existence of `Any (First Match)`
+    t =   505.41s Get number of matches for: Elements matching predicate 'elementType == 48'
+    t =   505.44s Find the Any (Element at index 0)
+    t =   505.47s Find the Any (Element at index 1)
+    t =   505.51s Find the Any (Element at index 2)
+    t =   505.55s Find the Any (Element at index 3)
+    t =   505.58s Find the Any (Element at index 4)
+    t =   505.61s Get number of matches for: Descendants matching type Keyboard
+    t =   506.08s Tear Down
+Test Case '-[Touch.Touch testIPad]' failed (506.433 seconds).
+Test Suite 'Touch' failed at 2027-01-02 09:36:11.604.
+	 Executed 1 test, with 2 failures (0 unexpected) in 506.433 (506.600) seconds
+Test Suite 'Touch.xctest' failed at 2027-01-02 09:36:11.605.
+	 Executed 1 test, with 2 failures (0 unexpected) in 506.433 (506.601) seconds
+Test Suite 'Selected tests' failed at 2027-01-02 09:36:11.605.
+	 Executed 1 test, with 2 failures (0 unexpected) in 506.433 (506.607) seconds
+2027-01-02 09:37:02.673 xcodebuild[7057:27693] [MT] IDETestOperationsObserverDebug: 591.717 elapsed -- Testing started completed.
+2027-01-02 09:37:02.676 xcodebuild[7057:27693] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 09:37:02.676 xcodebuild[7057:27693] [MT] IDETestOperationsObserverDebug: 591.717 sec, +591.717 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Kora/Kora/build-touch/Logs/Test/Test-Touch-2027.01.02_08-25-53-+0000.xcresult
+
+Failing tests:
+	Touch.testIPad()
+	Touch.testIPad()
+
+** TEST FAILED **
+
+Testing started

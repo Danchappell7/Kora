@@ -1,0 +1,33 @@
+  29.0 s  opened  ->  or / Kanbo / New to Kanbo? / By continuing, you agree to our / and
+  33.7 s  press Continue with Google  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+  48.9 s  the iPad didn't ask
+ 362.3 s  signed in  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 362.5 s  upright: the window is 1032 x 1376 at 0,0, WITH NEITHER SIDEBAR NOR MENU, the page begins 0 below its top
+ 363.4 s  picture ipad-1-today, 2064 x 2752
+ 375.0 s  NOT THERE: My tasks  |  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 385.9 s  NOT THERE: New task  |  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 394.6 s  NO WINDOW FOR A NEW TASK  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 394.7 s  added: false
+ 395.1 s  picture ipad-3-added, 2064 x 2752
+ 406.1 s  NOT THERE: Order the new sign  |  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 406.5 s  picture ipad-4-task, 2064 x 2752
+ 418.9 s  lying down: the window is 1376 x 1032 at 0,0, WITH NEITHER SIDEBAR NOR MENU, the page begins 0 below its top
+ 419.2 s  picture ipad-5-turned, 2752 x 2064
+ 419.3 s  turned, the comment says "NO COMMENT FIELD"
+ 430.2 s  NOT THERE: Share link  |  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 440.7 s  NO WINDOW FOR SHARING  ->  Kanbo
+ 441.2 s  picture ipad-6-share, 2752 x 2064
+ 441.8 s  the window for sharing is closed  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 452.6 s  NOT THERE: Close task  |  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 452.9 s  the task closed: the window is 1376 x 1032 at 0,0, WITH NEITHER SIDEBAR NOR MENU, the page begins 0 below its top
+ 453.4 s  picture ipad-7-lying, 2752 x 2064
+ 460.2 s  it couldn't be made half as wide (windows are off on this iPad)
+ 460.8 s  picture ipad-8-not-half, 2752 x 2064
+ 468.0 s  upright again: the window is 1032 x 1376 at 0,0, WITH NEITHER SIDEBAR NOR MENU, the page begins 0 below its top
+ 468.4 s  picture ipad-9-upright, 2064 x 2752
+ 484.6 s  NOT THERE: Start focus timer  |  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 484.7 s  a focus block: NO LINE ABOUT SILENCE
+ 485.1 s  picture ipad-9-focus, 2064 x 2752
+ 495.6 s  NOT THERE: Exit  |  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 506.2 s  NOT THERE: Settings  |  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+ 506.6 s  picture ipad-10-settings, 2064 x 2752

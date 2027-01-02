@@ -1,0 +1,30 @@
+-- iOS 27.2 --
+    iPad Pro 13-inch (M5) (85A84C82-EE92-4D03-9047-DA9CD73E095D) (Shutdown) 
+here it's now Sat Jan  2 09:20:33 +01 2027
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=22):
+Simulator device failed to complete the requested operation.
+Invalid argument
+Underlying error (domain=NSPOSIXErrorDomain, code=22):
+	Invalid, non-ISO date/time string
+	Invalid argument
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app/PlugIns/Widgets.appex: replacing existing signature
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app/PlugIns/Share.appex: replacing existing signature
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app: replacing existing signature
+[1,2]
+/Users/runner/work/Kora/Kora/app/ci/touch-ios/Touch/Touch.swift:801: error: -[Touch.Touch testIPad] : XCTAssertTrue failed - no sidebar on an iPad that stands upright
+/Users/runner/work/Kora/Kora/app/ci/touch-ios/Touch/Touch.swift:806: error: -[Touch.Touch testIPad] : XCTAssertTrue failed - the task isn't there
+Test Case '-[Touch.Touch testIPad]' failed (506.433 seconds).
+Test Suite 'Touch' failed at 2027-01-02 09:36:11.604.
+Test Suite 'Touch.xctest' failed at 2027-01-02 09:36:11.605.
+Test Suite 'Selected tests' failed at 2027-01-02 09:36:11.605.
+Test Case '-[Touch.Touch testIPadStore]' passed (180.917 seconds).
+Test Suite 'Touch' passed at 2027-01-02 09:40:49.331.
+Test Suite 'Touch.xctest' passed at 2027-01-02 09:40:49.338.
+Test Suite 'Selected tests' passed at 2027-01-02 09:40:49.338.
+store-1-today 2064x2752
+store-2-add 2064x2752
+store-3-board 2064x2752
+store-4-calendar 2064x2752
+store-5-workload 2064x2752
+store-6-deals 2064x2752
+store-7-dark 2064x2752
