@@ -288,6 +288,9 @@ const server = createServer(async (q, r) => {
   // (Ada's calendar: the store pictures have one from the start, the phones' test only once it has written when her meeting begins. Beside it lies one she declined)
   const starts = away && existsSync(beside("meeting")) ? +readFileSync(beside("meeting"), "utf8") : 0;
   const due = starts ? ["Design review", "A meeting she declined"].map((title, i) => ({ id: `m${i}`, title, start: new Date(starts).toISOString(), end: new Date(starts + 1_800_000).toISOString(), allDay: false, provider: "google", connectionId: "c1", calendarId: "w", ...(i ? { remind: false } : { joinUrl: "https://meet.example/design-review" }) })) : null;
+  // (…and a week of it for the Calendar page, while the file "calendar" is there. Only to be read: that's all Kanbo does with it yet, supabase/functions/_shared/calWrites.ts)
+  const week = !due && away && existsSync(beside("calendar")) ? herWeek() : null;
+  if (week && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: week, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, selectedCalendars: [{ id: "ada", name: "Ada's calendar", color: "#3f7de0", primary: true }] }] });
   if ((due ?? meets) && at === "/functions/v1/calendar") return answer(200, url.searchParams.get("action") === "events" ? { events: due ?? meets, warnings: [] } : { multi: true, connections: [{ id: "c1", provider: "google", accountEmail: ada.email, canWrite: true, selectedCalendars: [{ id: "ada", name: "Ada's calendar", color: "#3f7de0", primary: true, canWrite: true }] }] });
   if (at === "/functions/v1/notify") return answer(200, body?.kind === "push_status" ? { ok: true, web: false, ios: true, iosSandbox: true, android: true } : { ok: true });
   if (at.startsWith("/functions/v1/device/")) return device(q, at.slice("/functions/v1/device".length), body, answer);
@@ -313,6 +316,11 @@ if (away) setInterval(() => {
   gone = !gone; say(gone ? `nobody answers from here on (sign-ins renewed so far: ${renewed})` : "it answers again");
   if (gone) { server.close(); server.closeAllConnections(); } else server.listen(+port);
 }, 200);
+/** Ada's meetings from today on, some of them with Leo. */
+const herWeek = () => [[0, 10, 30, "Team catch-up", leo], [0, 14, 45, "Launch plan"], [1, 9, 60, "Harbour & Vale, first ideas", leo], [2, 11, 45, "New website, how it looks"]].map(([n, hour, long, title, with_], i) => {
+  const time = (minute) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
+  return { id: `w${i}`, title, start: time(0), end: time(long), allDay: false, provider: "google", connectionId: "c1", calendarId: "ada", calendarName: "Ada's calendar", color: "#3f7de0", attendees: [{ email: ada.email, name: "Ada Park", organizer: true }, ...(with_ ? [{ email: with_.email, name: with_.name }] : [])] };
+});
 // a great many tasks, asked for with a file as well ("20000"): a team's, in the workspace that came last. The last of them is Ada's, and due today
 const many = away ? beside("many") : null;
 if (many) setInterval(() => {

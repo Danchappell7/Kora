@@ -439,6 +439,7 @@ final class Touch: XCTestCase {
         meeting()
         lock()
         presses()
+        calendar()
         many()
     }
     /// A notice about one comment among many: pressed, its task opens there (src/lib/atComment.ts).
@@ -644,6 +645,34 @@ final class Touch: XCTestCase {
             photo("in-42-press-crm-reply"); home.buttons["Send"].firstMatch.tap(); say("a reply in the CRM  ->  \(heard("I will ring them"))")
         }
         XCUIDevice.shared.press(.home); sleep(2)
+    }
+    /// The Calendar page under a real finger, with her week in it (pretend.mjs, "calendar"). A swipe moves the hours or brings the next days, and makes nothing; a finger
+    /// that's held makes something at that hour, and carries it to another one; it's in the month and the list as well, and there without a connection.
+    func calendar() {
+        tell("calendar", ""); app.terminate(); open(); _ = thing("My tasks").waitForExistence(timeout: 60); sleep(8)
+        tap("Open menu"); tap("=Calendar", wait: 5)
+        let web = app.webViews.firstMatch, day = DateFormatter(); day.locale = Locale(identifier: "en_GB"); day.dateFormat = "EEEE d MMMM"
+        func on(_ n: Int) -> String { day.string(from: Calendar.current.date(byAdding: .day, value: n, to: Date())!) }
+        func lies(_ what: String) -> String { let it = starter(what); return it.exists ? it.label : "NOT THERE" }
+        func days() -> String { let seen = (0...7).map { on($0) }.filter { web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", $0)).firstMatch.exists }; return seen.isEmpty ? "no days" : seen.joined(separator: ", ") }
+        say("the Calendar page  ->  \(days())  |  \(lies("Team catch-up"))  |  \(lies("Launch plan"))"); photo("in-43-calendar")
+        // (the hours themselves aren't read out, so an hour's place goes by her meeting tomorrow, 9 to 10)
+        let nine = starter("Harbour & Vale, first ideas"); guard nine.waitForExistence(timeout: 20) else { say("HER WEEK ISN'T THERE  ->  \(see())"); return tell("calendar", nil) }
+        for _ in 1...8 { let y = nine.frame.minY + 6 * nine.frame.height, h = app.frame.height; if y > h * 0.38, y < h * 0.62 { break }; let by = max(-260, min(260, h / 2 - y)), mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            mid.withOffset(CGVector(dx: 0, dy: -by / 2)).press(forDuration: 0.05, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: by / 2)), withVelocity: .slow, thenHoldForDuration: 0.2); sleep(1) }
+        say("the hours moved with a finger  ->  tomorrow at 9 is \(Int(nine.frame.minY)) down, an hour is \(Int(nine.frame.height))\(app.keyboards.count > 0 || says("New task") ? "  |  SOMETHING WAS MADE" : "")")
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.55)), left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.55))
+        right.press(forDuration: 0.02, thenDragTo: left, withVelocity: .fast, thenHoldForDuration: 0); sleep(2); say("a swipe to the side  ->  \(days())"); left.press(forDuration: 0.02, thenDragTo: right, withVelocity: .fast, thenHoldForDuration: 0); sleep(2); say("and back  ->  \(days())")
+        func hour(_ h: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: nine.frame.midX, dy: nine.frame.minY + (h - 9) * nine.frame.height)) }
+        hour(15.1).press(forDuration: 0.9); sleep(3); say("a finger held at 15:00 tomorrow  ->  \(says("Any time that day") ? "the window for something new" : "NOTHING NEW")  ->  \(see())"); photo("in-43-held")
+        tap("=Title"); type("Measure the shelf"); photo("in-43-typed"); tap("Add task", wait: 3); say("added there  ->  \(lies("Measure the shelf"))"); photo("in-43-added")
+        sleep(12); hour(15.1).press(forDuration: 0.9, thenDragTo: hour(17.1), withVelocity: .slow, thenHoldForDuration: 0.6); sleep(1); photo("in-43-moved"); say("held, and carried two hours down  ->  \(lies("Measure the shelf"))")
+        tap("=Undo"); say("Undo  ->  \(lies("Measure the shelf"))"); sleep(10)
+        hour(15.1).tap(); sleep(3); say("a tap on it  ->  \(see())"); photo("in-43-open"); swipeBack(); say("and back  ->  \(days())")
+        for name in ["Month", "List", "3 days"] { tap("Shown"); tap("=" + name, wait: 3); say("\(name)  ->  \(lies("Measure the shelf"))  |  \(lies("Harbour & Vale"))"); photo("in-43-" + name.replacingOccurrences(of: " ", with: "").lowercased()) }
+        away(true); app.terminate(); open(); sleep(6); if !starter("Shown").exists { tap("Open menu"); tap("=Calendar", wait: 5) }
+        say("without a connection  ->  \(says("reach Kanbo just now") ? "it says it can't reach Kanbo" : "no line about the connection")  |  \(lies("Measure the shelf"))  |  \(lies("Harbour & Vale"))"); photo("in-43-no-answer")
+        away(false); tell("calendar", nil); sleep(3)
     }
     /// How long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and with nobody answering.
     func many() {
