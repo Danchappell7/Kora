@@ -143,6 +143,10 @@ describe("the finished Android app", () => {
     mapping: `# compiler: R8\nandroidx.work.Something -> b2.c:\n${ours} -> ${ours}:\n    1:1:void load():40:40 -> load\n`, plugins: [theirs], libs: [{ at: "lib/arm64-v8a/a.so", page: 16384 }], pretend: [],
   });
   it("as it should be, nothing is wrong", () => expect(androidTrouble(good(), want)).toEqual([]));
+  it("may ask for alarms that come on the minute once somebody allows it, and never for the kind that comes with the app", () => {
+    const alarm = (name: string) => { const a = good(); a.badging += `\nuses-permission: name='android.permission.${name}'`; return androidTrouble(a, want); };
+    expect(alarm("SCHEDULE_EXACT_ALARM")).toEqual([]); expect(alarm("USE_EXACT_ALARM")).toEqual([expect.stringContaining("USE_EXACT_ALARM")]);
+  });
   it.each<[string, (a: any) => void, RegExp]>([
     ["another version", (a) => { a.badging = a.badging.replace("'31'", "'1'"); }, /\(1\), not 1\.0 \(31\)/], ["an app anybody can look into", (a) => { a.badging += "\napplication-debuggable"; }, /debuggable/],
     ["the test phones' door", (a) => { a.tree += '="uk.co.kanbo.app.TryNotice"'; }, /door/], ["talking without https", (a) => { a.tree += "\nA: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=true"; }, /https/],

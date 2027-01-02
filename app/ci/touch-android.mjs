@@ -439,6 +439,8 @@ if (signin) {
     let now = ""; while (Date.now() - from < most * 1000 && !(now = String(await ask(`document.body?.innerText.toLowerCase().includes(${JSON.stringify(words.toLowerCase())}) ? "there " + Math.round(performance.now()) + " ms after its page began" : ""`, 700))).startsWith("there")) await nap(100);
     say(`${what}  ->  ${now.startsWith("there") ? `after ${((Date.now() - from) / 1000).toFixed(1)} s (${now})` : `NOT THERE WITHIN ${most} s`}  |  ${await see()}`);
   };
+  // (Kanbo opens where somebody was last, and what's measured here is Today)
+  await open(); await heading(/Today|My tasks|Rillbrook/); if (!(await see()).startsWith("/today")) await tap("=Today", 2500);
   await started("one more start: Today", "Today"); writeFileSync(`${out}/many`, "20000"); await nap(5000);
   await started("20,000 tasks, read for the first time", LAST, 150); await nap(20_000); say(await shelf()); photo("in-32-many");
   await nap(50_000); await started("opened again, with a sign-in that has run out", LAST); photo("in-32-again"); await nap(10_000);
