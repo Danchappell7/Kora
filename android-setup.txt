@@ -1,0 +1,17 @@
+
+added 102 packages in 2s
+packed: 8 pieces of the typeface
+packed: 8 pieces of the typeface
+✔ Copying web assets from www to android/app/src/main/assets/public in 20.83ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 421.20μs
+✔ copy android in 26.48ms
+✔ Updating Android plugins in 684.90μs
+[info] Found 6 Capacitor plugins for android:
+       @capacitor/app@9.0.3
+       @capacitor/filesystem@9.0.0
+       @capacitor/haptics@9.0.0
+       @capacitor/keyboard@9.0.0
+       @capacitor/share@9.0.3
+       @capacitor/splash-screen@9.0.3
+✔ update android in 24.71ms
+[info] Sync finished in 0.065s
