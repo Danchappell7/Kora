@@ -557,7 +557,9 @@ final class Touch: XCTestCase {
         add("Ring Leo tomorrow at 10"); tap("=Today", wait: 3)
         let yes = thing("=Continue"); let there = yes.waitForExistence(timeout: 40); sleep(1); photo("in-26-offer")
         say("its card: \(says("Know when something needs you") ? "it's there" : "NOT THERE"), and \(thing("Not now").exists ? "A WAY ROUND IT" : "one button")")
-        guard there else { return }
+        // (the day's plan above it can leave its button under the bar at the bottom)
+        for _ in 1...5 where there && !yes.isHittable { app.swipeUp(velocity: .slow); sleep(2) }
+        guard there, yes.isHittable else { say("ITS BUTTON CAN'T BE PRESSED  ->  \(see())"); return }
         yes.tap(); sleep(5); say("…and pressed: \(says("Know when something needs you") ? "THE CARD IS STILL THERE" : "it has gone")  ->  \(see())"); photo("in-26-on")
     }
     /// How long until Today is there with what's due: with a sign-in that has run out, with a great many tasks (pretend.mjs), and with nobody answering.
