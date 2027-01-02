@@ -1,0 +1,42 @@
+-- iOS 27.2 --
+    iPhone 18 Pro (F852F897-E237-4900-A00E-504F5C61EED1) (Shutdown) 
+uk.co.kanbo.app: 7656
+Recording completed. Writing to disk.
+
+Wrote video to: /Users/runner/work/Kora/Kora/out/pictures/iphone-film.mp4
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app/PlugIns/Widgets.appex: replacing existing signature
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app/PlugIns/Share.appex: replacing existing signature
+build/Build/Products/Debug-iphonesimulator/signs-in/App.app: replacing existing signature
+<CGColor 0x7c9f0b80e0> [<CGColorSpace 0x104aca6a0> (kCGColorSpaceDeviceRGB)] headroom = 1.000000 ( 1 1 1 1 )
+   0.0 s  ready on 9977
+  91.0 s  the sign-in window is open: google, secret s256, back to uk.co.kanbo.app://open
+  95.1 s  pressed; on to uk.co.kanbo.app://open
+  96.6 s  the code came back once, with the right secret
+  97.5 s  this phone: ios, iPhone, no address
+  97.6 s  where a task can go, asked with no workspace first: Shop refit
+  97.7 s  Ada's profile asked for, signed in
+  98.2 s  Ada's profile asked for, signed in
+ 120.5 s  this phone: ios, iPhone, no address
+ 120.9 s  where a task can go, asked with no workspace first: Shop refit
+ 121.1 s  Ada's profile asked for, signed in
+ 122.9 s  Ada's profile asked for, signed in
+ 172.7 s  kept: "Order the new sign"
+ 185.9 s  Ada's profile asked for, signed in
+ 186.9 s  Ada's profile asked for, signed in
+ 250.8 s  Ada's profile asked for, signed in
+ 268.3 s  the CRM kept a change to Ivy Chen
+ 306.9 s  Ada's profile asked for, signed in
+ 323.5 s  where a task can go, asked with no workspace first: Shop refit
+ 367.9 s  Ada's profile asked for, signed in
+app/ci/pictures-ios.sh: line 60: 58014 Terminated: 15          IPHONE=$u LASTS=60 node "$(dirname "$0")/pretend.mjs" 9977 "$out/iphone-signin-service.txt" "$(cd "$out" && pwd)/away"
+/Users/runner/work/Kora/Kora/app/ci/touch-ios/Touch/Touch.swift:150: error: -[Touch.Touch testSignIn] : Failed to get matching snapshot: No matches found for first query match sequence: `Descendants matching type Any` -> `Elements matching predicate 'label == "Save" AND (elementType == 9 OR elementType == 14 OR elementType == 16 OR elementType == 42 OR elementType == 54 OR elementType == 49 OR elementType == 52 OR elementType == 45)'`, given input App element pid: 60867
+/Users/runner/work/Kora/Kora/app/ci/touch-ios/Touch/Touch.swift:150: error: -[Touch.Touch testSignIn] : Failed to get matching snapshot: No matches found for first query match sequence: `Descendants matching type Any` -> `Elements matching predicate 'label == "Save" AND (elementType == 9 OR elementType == 14 OR elementType == 16 OR elementType == 42 OR elementType == 54 OR elementType == 49 OR elementType == 52 OR elementType == 45)'`, given input App element pid: 60867
+Test Case '-[Touch.Touch testSignIn]' failed (294.667 seconds).
+Test Suite 'Touch' failed at 2027-01-02 08:16:14.233.
+Test Suite 'Touch.xctest' failed at 2027-01-02 08:16:14.252.
+Test Suite 'Selected tests' failed at 2027-01-02 08:16:14.253.
+Test Case '-[Touch.Touch testKanbo]' passed (928.924 seconds).
+Test Suite 'Touch' passed at 2027-01-02 08:10:17.823.
+Test Suite 'Touch.xctest' passed at 2027-01-02 08:10:17.849.
+Test Suite 'Selected tests' passed at 2027-01-02 08:10:17.850.
+** TEST SUCCEEDED **

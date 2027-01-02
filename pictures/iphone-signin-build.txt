@@ -1,0 +1,61 @@
+/Users/runner/work/Kora/Kora/app/ci/touch-ios/Touch/Touch.swift:150: error: -[Touch.Touch testSignIn] : Failed to get matching snapshot: No matches found for first query match sequence: `Descendants matching type Any` -> `Elements matching predicate 'label == "Save" AND (elementType == 9 OR elementType == 14 OR elementType == 16 OR elementType == 42 OR elementType == 54 OR elementType == 49 OR elementType == 52 OR elementType == 45)'`, given input App element pid: 60867
+    t =   282.68s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   282.68s         Checking existence of `StaticText (First Match)`
+    t =   282.75s         Capturing element debug description
+    t =   283.68s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   283.68s         Checking existence of `StaticText (First Match)`
+    t =   283.75s         Capturing element debug description
+    t =   284.68s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   284.68s         Checking existence of `StaticText (First Match)`
+    t =   284.75s         Capturing element debug description
+    t =   285.68s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   285.68s         Checking existence of `StaticText (First Match)`
+    t =   285.74s         Capturing element debug description
+    t =   286.68s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   286.68s         Checking existence of `StaticText (First Match)`
+    t =   286.75s         Capturing element debug description
+    t =   287.68s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   287.68s         Checking existence of `StaticText (First Match)`
+    t =   287.76s         Capturing element debug description
+    t =   288.68s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   288.68s         Checking existence of `StaticText (First Match)`
+    t =   288.74s         Capturing element debug description
+    t =   288.75s     Checking existence of `StaticText (First Match)`
+    t =   288.83s Collecting debug information to assist test failure triage
+    t =   288.83s     Requesting snapshot of accessibility hierarchy for app with pid 60867
+    t =   288.94s Get number of matches for: Elements matching predicate 'elementType == 48'
+    t =   288.99s Find the Any (Element at index 0)
+    t =   289.04s Find the Any (Element at index 1)
+    t =   289.09s Find the Any (Element at index 2)
+    t =   289.14s Find the Any (Element at index 3)
+    t =   289.20s Find the Any (Element at index 4)
+    t =   289.24s Get number of matches for: Descendants matching type Keyboard
+    t =   290.56s Find the Any (First Match)
+    t =   291.68s     Find the Any (First Match) (retry 1)
+    t =   292.79s     Find the Any (First Match) (retry 2)
+    t =   292.87s     Collecting debug information to assist test failure triage
+    t =   292.87s         Requesting snapshot of accessibility hierarchy for app with pid 60867
+    t =   292.99s     Requesting snapshot of accessibility hierarchy for app with pid 60867
+    t =   293.12s     Requesting snapshot of accessibility hierarchy for app with pid 60867
+/Users/runner/work/Kora/Kora/app/ci/touch-ios/Touch/Touch.swift:150: error: -[Touch.Touch testSignIn] : Failed to get matching snapshot: No matches found for first query match sequence: `Descendants matching type Any` -> `Elements matching predicate 'label == "Save" AND (elementType == 9 OR elementType == 14 OR elementType == 16 OR elementType == 42 OR elementType == 54 OR elementType == 49 OR elementType == 52 OR elementType == 45)'`, given input App element pid: 60867
+    t =   293.98s Tear Down
+Test Case '-[Touch.Touch testSignIn]' failed (294.667 seconds).
+Test Suite 'Touch' failed at 2027-01-02 08:16:14.233.
+	 Executed 1 test, with 1 failure (0 unexpected) in 294.667 (294.687) seconds
+Test Suite 'Touch.xctest' failed at 2027-01-02 08:16:14.252.
+	 Executed 1 test, with 1 failure (0 unexpected) in 294.667 (294.706) seconds
+Test Suite 'Selected tests' failed at 2027-01-02 08:16:14.253.
+	 Executed 1 test, with 1 failure (0 unexpected) in 294.667 (294.709) seconds
+2027-01-02 08:16:48.443 xcodebuild[58468:156530] [MT] IDETestOperationsObserverDebug: 347.904 elapsed -- Testing started completed.
+2027-01-02 08:16:48.444 xcodebuild[58468:156530] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 08:16:48.444 xcodebuild[58468:156530] [MT] IDETestOperationsObserverDebug: 347.904 sec, +347.904 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Kora/Kora/build-touch/Logs/Test/Test-Touch-2027.01.02_08-10-59-+0000.xcresult
+
+Failing tests:
+	Touch.testSignIn()
+
+** TEST EXECUTE FAILED **
+
+Testing started

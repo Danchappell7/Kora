@@ -1,0 +1,200 @@
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+)} (error: (null))
+            ↪︎ Element at index 2 with results: <XCTElementQueryResults: 0x1665cc0f0> (error: (null))
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+)} (error: (null))
+            ↪︎ Element at index 3 with results: <XCTElementQueryResults: 0x1665cdf80> (error: (null))
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for elementType using XC_kAXXCAttributeElementType, XC_kAXXCAttributeElementBaseType, XC_kAXXCAttributeTraits, XC_kAXXCAttributeAutomationType
+)} (error: (null))
+            ↪︎ Element at index 4 with results: <XCTElementQueryResults: 0x1665cd7a0> (error: (null))
+)} (error: (null))
+2027-01-02 08:16:08.795 Df App[60867:2d25f] [com.apple.dt.xctest:Default] Replying to query ↪︎ Descendants matching type Keyboard with results: <XCTElementQueryResults: 0x1665cef70> (error: (null))
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+)} (error: (null))
+    ↪︎ Elements matching predicate 'label == "Save" AND (elementType == 9 OR elementType == 14 OR elementType == 16 OR elementType == 42 OR elementType == 54 OR elementType == 49 OR elementType == 52 OR elementType == 45)' (First Match) with results: <XCTElementQueryResults: 0x1665cefd0> (error: (null))
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+)} (error: (null))
+    ↪︎ Elements matching predicate 'label == "Save" AND (elementType == 9 OR elementType == 14 OR elementType == 16 OR elementType == 42 OR elementType == 54 OR elementType == 49 OR elementType == 52 OR elementType == 45)' (First Match) with results: <XCTElementQueryResults: 0x1665ce790> (error: (null))
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for label using XC_kAXXCAttributeLabel
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+}: (no error) for children using XC_kAXXCAttributeChildren
+)} (error: (null))
+    ↪︎ Elements matching predicate 'label == "Save" AND (elementType == 9 OR elementType == 14 OR elementType == 16 OR elementType == 42 OR elementType == 54 OR elementType == 49 OR elementType == 52 OR elementType == 45)' (First Match) with results: <XCTElementQueryResults: 0x1665ce850> (error: (null))

@@ -1,0 +1,33 @@
+  22.2 s  opened  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+  26.5 s  tap Continue with Google  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+  34.8 s  the phone asked, and Continue was pressed
+  46.1 s  the page in the window is there: true
+  52.6 s  back in Kanbo: true
+  54.8 s  signed in  ->  Welcome to Kanbo, Ada / Let's set up your profile. Add your name so the people you work with see a person, not
+  73.9 s  closed and opened again, still signed in: true  ->  Welcome to Kanbo, Ada / Let's set up your profile. Add your name so the people you work with see a person, not
+  80.5 s  tap First name  ->  Welcome to Kanbo, Ada / Let's set up your profile. Add your name so the people you work with see a person, not  keyboard
+  80.7 s  typing a name: "Skip for now" ends at 526, the keyboard starts at 590
+  87.9 s  tap Skip for now  ->  Ada, add your photo / Your face goes on your tasks, your comments and, with your team, on the meetings you sha
+  97.5 s  tap Later  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+ 109.4 s  tap My tasks  ->  My tasks / Northwind Studio · 0 open / You're all clear / Nothing open on your plate right now. / My tasks
+ 122.5 s  tap =Add a task  ->  Type it or use your keyboard’s microphone: “Call Sana tomorrow at 3pm #launch”. Tap anything read wrongly to k  keyboard
+ 127.6 s  added "Order the new sign"  ->  New task / What needs doing? / Added “Order the new sign”. Say or type the next one. / Project  keyboard
+ 133.8 s  tap =Close  ->  My tasks / Northwind Studio · 1 open / My tasks / Shop refit
+ 134.0 s  online: the first task is there, no second, no line about the connection
+ 142.2 s  tap CRM  ->  Skip to main content / Home / Home / Good morning, Ada / Saturday 2 January
+ 156.7 s  tap Open menu  ->  Skip to main content / Settings / Back to Kanbo / Home / Notifications
+ 162.8 s  tap Companies  ->  Skip to main content / Companies / Find in this view / Arrow keys move between cells. Enter edits a cell or op
+ 170.0 s  tap Harbour & Vale  ->  Skip to main content / Harbour & Vale / 9 of 9 / Domains / Owner
+ 170.3 s  the CRM, online: no line, the company, a name from it, its next meeting
+ 182.7 s  tap =Create  ->  Skip to main content / Harbour & Vale / 9 of 9 / Domains / Owner
+ 187.6 s  tap =Scan a card  ->  Skip to main content / Harbour & Vale / Reading the card… / 9 of 9 / Domains
+ 206.4 s  photo 3 of 9: Photo, January 02, 7:41 AM
+ 217.4 s  the card: Ivy, Chen, Head of Buying, 12 Mill Lane, Falmouth, TR11 3XA, United Kingdom, 12 Mill Lane, Falmouth, TR11 3XA  |  the company: yes  |  the fax beside it: yes
+ 223.2 s  tap =Save  ->  Skip to main content / Harbour & Vale / Ivy Chen added / 9 of 9 / Domains
+ 229.8 s  tap Companies  ->  Skip to main content / Companies / Find in this view / Arrow keys move between cells. Enter edits a cell or op
+ 243.0 s  tap Open menu  ->  Skip to main content / Settings / Back to Kanbo / Home / Notifications
+ 248.9 s  tap =People  ->  Skip to main content / People / Find in this view / Arrow keys move between cells. Enter edits a cell or opens
+ 249.0 s  Ivy Chen is in the list
+ 256.5 s  tap Ivy Chen  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 261.6 s  tap Call +44  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company
+ 289.9 s  IT DOESN'T ASK HOW THE CALL WENT  ->  Skip to main content / Ivy Chen / 1 of 10 / Call +44 7700 900123 / Company

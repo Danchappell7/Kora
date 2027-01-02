@@ -1,0 +1,48 @@
+  17.6 s  the first page is there
+  39.6 s  tap My tasks  ->  My tasks / Foundrise · 8 open / My tasks / Q3 Product Launch / Brand Refresh
+  47.6 s  tap Finalise Q3 launch  ->  Finalise Q3 launch narrative deck / Blocks 3 tasks and is due today. If it slips, Prep launch-day comms plan (
+  52.6 s  swipe from the edge  ->  My tasks / Foundrise · 8 open / My tasks / Q3 Product Launch / Brand Refresh
+  56.7 s  swipe from the edge  ->  Today / Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it
+  56.8 s  no task was completed by that
+  63.3 s  tap My tasks  ->  My tasks / Foundrise · 8 open / My tasks / Q3 Product Launch / Brand Refresh
+  68.8 s  tap Open menu  ->  My tasks / Foundrise · 8 open / Projects / My tasks / Q3 Product Launch
+  75.3 s  tap Projects  ->  Projects / Foundrise / 5 projects / Projects / Filter projects
+  80.4 s  swipe from the edge  ->  My tasks / Foundrise · 8 open / My tasks / Q3 Product Launch / Brand Refresh
+  87.1 s  tap Add a task  ->  My tasks / Foundrise · 8 open / My tasks / Q3 Product Launch / Brand Refresh  keyboard
+  89.7 s  type "Call the printer tomorrow"  ->  My tasks / Foundrise · 8 open / My tasks / Q3 Product Launch / Brand Refresh  keyboard
+  93.9 s  swipe from the edge  ->  Today / Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it
+  94.1 s  no task was completed by that
+ 100.1 s  tap My tasks  ->  My tasks / Foundrise · 9 open / My tasks / Q3 Product Launch / Brand Refresh
+ 100.2 s  the task typed before going back is there
+ 108.3 s  tap CRM  ->  Skip to main content / Home / Home / Good morning, Daniel / Saturday 2 January
+ 123.8 s  tap Open menu  ->  Skip to main content / Settings / Back to Kanbo / Home / Notifications, 2 unread
+ 131.4 s  tap Companies  ->  Skip to main content / Companies / Find in this view / Arrow keys move between cells. Enter edits a cell or op
+ 142.1 s  tap Gantry Works  ->  Skip to main content / Gantry Works / 1 of 60 / Domains / Owner
+ 149.4 s  tap Add a note  ->  Skip to main content / Saves as you write / Untitled note / About / Meeting  keyboard
+ 151.8 s  type "They open in spring"  ->  Skip to main content / Saves as you write / They open in spring / About / Meeting  keyboard
+ 156.2 s  swipe from the edge  ->  Skip to main content / Gantry Works / Note saved / 1 of 60 / Domains
+ 161.1 s  swipe from the edge  ->  Skip to main content / Companies / Find in this view / Arrow keys move between cells. Enter edits a cell or op
+ 170.4 s  tap CRM  ->  Skip to main content / Home / Home / Good morning, Daniel / Saturday 2 January
+ 185.7 s  tap Search  ->  Skip to main content / Find anything: people, notes, emails, pages…  keyboard
+ 187.4 s  type "harbour"  ->  Skip to main content / harbour / 9 results.  keyboard
+ 192.1 s  swipe from the edge  ->  Skip to main content / Home / Home / Good morning, Daniel / Saturday 2 January
+ 198.9 s  tap My tasks  ->  Foundrise · 14 open / My tasks / CRM tasks / Q3 Product Launch / Brand Refresh
+ 204.9 s  tap Finalise Q3 launch  ->  Finalise Q3 launch narrative deck / Blocks 3 tasks and is due today. If it slips, Prep launch-day comms plan (
+ 212.4 s  tap Add a comment  ->  Finalise Q3 launch narrative deck / Blocks 3 tasks and is due today. If it slips, Prep launch-day comms plan (  keyboard
+ 214.9 s  type "Still writing"  ->  Finalise Q3 launch narrative deck / Blocks 3 tasks and is due today. If it slips, Prep launch-day comms plan (  keyboard
+ 246.7 s  closed by the phone and opened again, on the same task: true, with the words "Still writing"  ->  Finalise Q3 launch narrative deck / Blocks 3 tasks and is due today. If it slips, Prep launch-day comms plan (
+ 252.1 s  swipe from the edge  ->  Foundrise · 8 open / My tasks / Q3 Product Launch / Brand Refresh / Q3 Product Launch
+ 258.8 s  tap =Today  ->  Today / Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it
+ 265.7 s  tapped the clock
+ 402.8 s  a new task from the icon: its window is there, with the keyboard  ->  Type it or use your keyboard’s microphone: “Call Sana tomorrow at 3pm #launch”. Tap anything read wrongly to k  keyboard
+ 404.7 s  type "Order more chairs"  ->  Type it or use your keyboard’s microphone: “Call Sana tomorrow at 3pm #launch”. Tap anything read wrongly to k  keyboard
+ 413.3 s  tap Close  ->  Today / Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it
+ 420.9 s  tap My tasks  ->  My tasks / Foundrise · 9 open / My tasks / Q3 Product Launch / Brand Refresh
+ 421.0 s  it is among the tasks
+ 463.8 s  the same with Kanbo closed: its window is there, with the keyboard  ->  Type it or use your keyboard’s microphone: “Call Sana tomorrow at 3pm #launch”. Tap anything read wrongly to k  keyboard
+ 599.3 s  the Inbox from the icon  ->  Inbox / 1 snoozed · they'll come back here when their time is up / Foundrise · 11 new / Inbox / Approvals for 
+ 734.9 s  the search from the icon  ->  Search / Type words to search for. Names, projects, statuses and dates, such as “Maya's overdue tasks in Launc  keyboard
+ 896.8 s  photo 1 of 7: Photo, January 02, 7:41 AM
+ 921.8 s  that was no card  ->  Skip to main content / Reading the card… / This takes a few seconds, and longer the first time.
+ 921.9 s  NO CARD WAS READ
+ 922.2 s  a card, from the icon: NO

@@ -1,0 +1,60 @@
+    t =   909.80s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   909.81s         Checking existence of `StaticText (First Match)`
+    t =   909.87s         Capturing element debug description
+    t =   910.82s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   910.82s         Checking existence of `StaticText (First Match)`
+    t =   910.89s         Capturing element debug description
+    t =   911.84s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   911.91s         Checking existence of `StaticText (First Match)`
+    t =   912.76s         Capturing element debug description
+    t =   913.77s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   913.77s         Checking existence of `StaticText (First Match)`
+    t =   913.84s         Capturing element debug description
+    t =   914.77s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   914.77s         Checking existence of `StaticText (First Match)`
+    t =   914.82s         Capturing element debug description
+    t =   915.78s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   915.78s         Checking existence of `StaticText (First Match)`
+    t =   915.83s         Capturing element debug description
+    t =   916.80s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   916.81s         Checking existence of `StaticText (First Match)`
+    t =   916.87s         Capturing element debug description
+    t =   917.80s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   917.80s         Checking existence of `StaticText (First Match)`
+    t =   917.85s         Capturing element debug description
+    t =   918.82s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   918.82s         Checking existence of `StaticText (First Match)`
+    t =   918.92s         Capturing element debug description
+    t =   919.76s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   919.77s         Checking existence of `StaticText (First Match)`
+    t =   920.27s         Capturing element debug description
+    t =   920.75s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =   920.75s         Checking existence of `StaticText (First Match)`
+    t =   920.82s         Capturing element debug description
+    t =   920.82s     Checking existence of `StaticText (First Match)`
+    t =   920.87s Collecting debug information to assist test failure triage
+    t =   920.87s     Requesting snapshot of accessibility hierarchy for app with pid 34147
+    t =   921.33s Get number of matches for: Elements matching predicate 'elementType == 48'
+    t =   921.40s Find the Any (Element at index 0)
+    t =   921.43s Find the Any (Element at index 1)
+    t =   921.48s Find the Any (Element at index 2)
+    t =   921.54s Get number of matches for: Descendants matching type Keyboard
+    t =   921.58s Checking existence of `Any (First Match)`
+    t =   922.69s Tear Down
+Test Case '-[Touch.Touch testKanbo]' passed (928.924 seconds).
+Test Suite 'Touch' passed at 2027-01-02 08:10:17.823.
+	 Executed 1 test, with 0 failures (0 unexpected) in 928.924 (928.946) seconds
+Test Suite 'Touch.xctest' passed at 2027-01-02 08:10:17.849.
+	 Executed 1 test, with 0 failures (0 unexpected) in 928.924 (928.973) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 08:10:17.850.
+	 Executed 1 test, with 0 failures (0 unexpected) in 928.924 (928.977) seconds
+2027-01-02 08:10:21.808 xcodebuild[12985:43807] [MT] IDETestOperationsObserverDebug: 958.999 elapsed -- Testing started completed.
+2027-01-02 08:10:21.808 xcodebuild[12985:43807] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 08:10:21.808 xcodebuild[12985:43807] [MT] IDETestOperationsObserverDebug: 958.999 sec, +958.999 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Kora/Kora/build-touch/Logs/Test/Test-Touch-2027.01.02_07-53-30-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

@@ -1,0 +1,9 @@
+Timestamp               Ty Process[PID:TID]
+2027-01-02 07:49:04.354 Df App[7656:6ed6] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 07:54:54.548 Df App[16358:cbb1] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 07:58:43.736 Df App[24462:11cae] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 08:02:19.880 Df App[34147:18137] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 08:10:13.779 Df App[34147:18137] [uk.co.kanbo.app:marks] Kanbo: a card was read: 8 lines
+2027-01-02 08:11:26.624 Df App[59664:26fa5] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 08:12:21.414 Df App[60867:27d3b] [uk.co.kanbo.app:marks] Kanbo: started
+2027-01-02 08:14:53.870 Df App[60867:27d3b] [uk.co.kanbo.app:marks] Kanbo: a card was read: 8 lines
