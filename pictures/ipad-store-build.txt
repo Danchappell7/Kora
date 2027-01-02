@@ -1,0 +1,60 @@
+    t =   202.89s Waiting 10.0s for Any (First Match) to exist
+    t =   203.91s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   203.91s         Checking existence of `Any (First Match)`
+    t =   204.08s Checking existence of `Any (First Match)`
+    t =   204.21s Tap Any (First Match)[0.50, 0.50]
+    t =   204.21s     Wait for uk.co.kanbo.app to idle
+    t =   204.21s     Find the Any (First Match)
+    t =   204.32s     Check for interrupting elements affecting "Switch to dark theme" Button
+    t =   204.41s         Wait for com.apple.springboard to idle
+    t =   204.47s     Synthesize event
+    t =   204.49s         Find the "Switch to dark theme" Button
+    t =   204.58s         Find the "Switch to dark theme" Button
+    t =   204.72s         Find the "Switch to dark theme" Button
+    t =   205.57s     Wait for uk.co.kanbo.app to idle
+    t =   208.65s Get number of matches for: Elements matching predicate 'elementType == 48'
+    t =   208.74s Find the Any (Element at index 0)
+    t =   208.83s Find the Any (Element at index 1)
+    t =   208.90s Find the Any (Element at index 2)
+    t =   208.96s Find the Any (Element at index 3)
+    t =   209.03s Find the Any (Element at index 4)
+    t =   209.12s Get number of matches for: Descendants matching type Keyboard
+    t =   209.18s Waiting 10.0s for Any (First Match) to exist
+    t =   210.23s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   210.23s         Checking existence of `Any (First Match)`
+    t =   210.34s Checking existence of `Any (First Match)`
+    t =   210.45s Tap Any (First Match)[0.50, 0.50]
+    t =   210.45s     Wait for uk.co.kanbo.app to idle
+    t =   210.46s     Find the Any (First Match)
+    t =   210.58s     Check for interrupting elements affecting "Today" Button
+    t =   210.69s         Wait for com.apple.springboard to idle
+    t =   210.77s     Synthesize event
+    t =   210.79s         Find the "Today" Button
+    t =   210.92s         Find the "Today" Button
+    t =   211.04s         Find the "Today" Button
+    t =   211.49s     Wait for uk.co.kanbo.app to idle
+    t =   215.53s Get number of matches for: Elements matching predicate 'elementType == 48'
+    t =   215.66s Find the Any (Element at index 0)
+    t =   215.74s Find the Any (Element at index 1)
+    t =   215.82s Find the Any (Element at index 2)
+    t =   215.90s Find the Any (Element at index 3)
+    t =   215.97s Find the Any (Element at index 4)
+    t =   216.04s Get number of matches for: Descendants matching type Keyboard
+    t =   216.53s Tear Down
+Test Case '-[Touch.Touch testIPadStore]' passed (217.044 seconds).
+Test Suite 'Touch' passed at 2027-01-02 10:02:16.021.
+	 Executed 1 test, with 0 failures (0 unexpected) in 217.044 (217.092) seconds
+Test Suite 'Touch.xctest' passed at 2027-01-02 10:02:16.029.
+	 Executed 1 test, with 0 failures (0 unexpected) in 217.044 (217.100) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 10:02:16.036.
+	 Executed 1 test, with 0 failures (0 unexpected) in 217.044 (217.109) seconds
+2027-01-02 10:02:18.700 xcodebuild[26566:81310] [MT] IDETestOperationsObserverDebug: 246.589 elapsed -- Testing started completed.
+2027-01-02 10:02:18.709 xcodebuild[26566:81310] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 10:02:18.709 xcodebuild[26566:81310] [MT] IDETestOperationsObserverDebug: 246.589 sec, +246.589 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Kora/Kora/build-touch/Logs/Test/Test-Touch-2027.01.02_00-58-07-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

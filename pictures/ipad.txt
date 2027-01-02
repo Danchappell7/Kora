@@ -1,0 +1,33 @@
+  39.4 s  opened  ->  or / Kanbo / New to Kanbo? / By continuing, you agree to our / and
+  44.0 s  press Continue with Google  ->  or / Kanbo / New to Kanbo? / By continuing, you agree to our / and
+  59.2 s  the iPad didn't ask
+ 223.2 s  signed in  ->  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 223.5 s  upright: the window is 1032 x 1376 at 0,0, WITH NEITHER SIDEBAR NOR MENU, the page begins 0 below its top
+ 224.1 s  picture ipad-1-today, 2064 x 2752
+ 234.8 s  NOT THERE: My tasks  |  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 245.5 s  NOT THERE: New task  |  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 254.1 s  NO WINDOW FOR A NEW TASK  ->  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 254.2 s  added: false
+ 254.7 s  picture ipad-3-added, 2064 x 2752
+ 265.4 s  NOT THERE: Order the new sign  |  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 265.9 s  picture ipad-4-task, 2064 x 2752
+ 277.7 s  lying down: the window is 1376 x 1032 at 0,0, WITH NEITHER SIDEBAR NOR MENU, the page begins 0 below its top
+ 278.0 s  picture ipad-5-turned, 2752 x 2064
+ 278.1 s  turned, the comment says "NO COMMENT FIELD"
+ 288.8 s  NOT THERE: Share link  |  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 299.1 s  NO WINDOW FOR SHARING  ->  Kanbo / Kanbo — the to-do list that plans your day / Create your account, main / KANBO / Kanbo / Create your account / Continue with Google / Continue with Apple / Invited by email? Choose Share My Email, or open the link in your invitation. / or / form / Email / Password / Show password / Create ac
+ 299.6 s  picture ipad-6-share, 2752 x 2064
+ 302.7 s  the window for sharing is closed  ->  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 313.2 s  NOT THERE: Close task  |  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 313.5 s  the task closed: the window is 1376 x 1032 at 0,0, WITH NEITHER SIDEBAR NOR MENU, the page begins 0 below its top
+ 313.9 s  picture ipad-7-lying, 2752 x 2064
+ 320.6 s  it couldn't be made half as wide (windows are off on this iPad)
+ 321.2 s  picture ipad-8-not-half, 2752 x 2064
+ 328.7 s  upright again: the window is 1032 x 1376 at 0,0, WITH NEITHER SIDEBAR NOR MENU, the page begins 0 below its top
+ 329.0 s  picture ipad-9-upright, 2064 x 2752
+ 345.1 s  NOT THERE: Start focus timer  |  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 345.3 s  a focus block: NO LINE ABOUT SILENCE
+ 345.8 s  picture ipad-9-focus, 2064 x 2752
+ 356.4 s  NOT THERE: Exit  |  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 366.8 s  NOT THERE: Settings  |  or / Kanbo / Create your account / Invited by email? Choose Share My Email, or open the link in your invitatio
+ 367.2 s  picture ipad-10-settings, 2064 x 2752

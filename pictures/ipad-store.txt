@@ -1,0 +1,24 @@
+  30.0 s  opened  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+  34.1 s  press Continue with Google  ->  or / Kanbo / Invited by email? Choose Share My Email, or open the link in your invitation. / New to Kanbo? / B
+  88.6 s  press Later  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+ 100.8 s  signed in  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+ 107.8 s  press Dismiss “Get set up”  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+ 115.6 s  press Today  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+ 116.6 s  picture store-1-today, 2064 x 2752
+ 123.6 s  press New task  ->  Type a slash to start from a template. / New task / Task title — try “Email Sana fri 3pm #launch !high” / Tags  keyboard
+ 131.0 s  picture store-2-add, 2064 x 2752
+ 137.9 s  press Cancel  ->  Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it by an h
+ 150.7 s  tap Board  ->  Spring launch / Skip to main content / Projects / 14% / Press Enter to open, E to rename, M to move it, T to a
+ 151.0 s  picture store-3-board, 2064 x 2752
+ 158.5 s  press Calendar  ->  Calendar / Team catch-up / , Ada's calendar / Launch plan / , Ada's calendar
+ 158.8 s  picture store-4-calendar, 2064 x 2752
+ 166.6 s  tap Team  ->  Team / Skip to main content / Projects / Northwind Studio · 4 people / Since yesterday the team finished 2 tas
+ 174.2 s  tap Workload  ->  Team / Skip to main content / Projects / Northwind Studio · 4 people / This week
+ 174.5 s  picture store-5-workload, 2064 x 2752
+ 185.1 s  press CRM  ->  Skip to main content / Home / Settings / Back to Kanbo / Home
+ 194.5 s  press Deals  ->  Skip to main content / Deals / Settings / Back to Kanbo / Find in this view
+ 195.1 s  picture store-6-deals, 2064 x 2752
+ 203.7 s  press Back to Kanbo  ->  Skip to main content / Projects / Northwind Studio · 4 people / This week / 28 Dec – 3 Jan
+ 210.0 s  press Switch to dark theme  ->  Skip to main content / Projects / Northwind Studio · 4 people / This week / 28 Dec – 3 Jan
+ 216.9 s  press Today  ->  Today / Press Enter to open. Use the up and down arrow keys to move it by 15 minutes, or hold Shift to move it
+ 217.3 s  picture store-7-dark, 2064 x 2752

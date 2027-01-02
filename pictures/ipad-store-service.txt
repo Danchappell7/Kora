@@ -1,0 +1,12 @@
+   0.1 s  ready on 9977
+ 127.9 s  the sign-in window is open: google, secret s256, back to uk.co.kanbo.app://open
+ 135.4 s  pressed; on to uk.co.kanbo.app://open
+ 137.9 s  the code came back once, with the right secret
+ 143.8 s  Ada's profile asked for, signed in
+ 144.7 s  this phone: ios, iPad, no address
+ 147.5 s  where a task can go, asked with no workspace first: Shop refit, Spring launch, New website
+ 149.1 s  Ada's profile asked for, signed in
+ 251.4 s  Ada's profile asked for, signed in
+ 252.5 s  Ada's profile asked for, signed in
+ 274.2 s  Ada's profile asked for, signed in
+ 274.5 s  Ada's profile asked for, signed in
