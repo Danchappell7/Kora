@@ -254,3 +254,10 @@ describe("toasts", () => {
     expect(phone!.body).toMatch(/\.ktoasts\s*\{[^}]*bottom:\s*calc\(72px/);
   });
 });
+
+describe("with less motion", () => {
+  it("nothing has a transition, not even a very short one (in Safari a menu still counted as hidden as it took the focus, so its keys went to the page)", () => {
+    const every = mediaBlocks(css).filter((b) => /prefers-reduced-motion:\s*reduce/.test(b.query)).flatMap((b) => rules(b.body)).filter(([sels]) => sels.includes("*")).map(([, body]) => body).join(";");
+    expect(every).toMatch(/transition:\s*none\s*!important/); expect(every).not.toMatch(/transition-duration/);
+  });
+});

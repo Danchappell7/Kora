@@ -1435,6 +1435,7 @@ button.kpill:hover { background: color-mix(in oklch, var(--pill) 16%, transparen
   .kaimark[data-thinking="true"] + .kaimark-dots { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  /* (no transition, rather than a very short one: that would give every part of the page one, and in Safari a menu still counted as hidden as it took the focus) */
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition: none !important; scroll-behavior: auto !important; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
