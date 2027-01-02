@@ -82,8 +82,9 @@ final class Touch: XCTestCase {
     func type(_ words: String) { app.typeText(words); sleep(1); say("type \"\(words)\"  ->  \(see())") }
     /// A long press on Kanbo's icon: one of the things it offers, or nothing when that isn't among them.
     func onIcon(_ what: String, _ name: String) -> XCUIElement? {
-        let icon = home.icons["Kanbo"].firstMatch
         XCUIDevice.shared.press(.home); sleep(2)
+        // (its widget is called Kanbo too, and has a menu of its own: the icon is the small one)
+        let all = home.icons.matching(identifier: "Kanbo"), icon = (0..<all.count).map { all.element(boundBy: $0) }.first { $0.frame.width < 120 } ?? all.firstMatch
         for _ in 1...3 where !(icon.exists && icon.isHittable) { home.swipeLeft(); sleep(2) }
         guard icon.exists, icon.isHittable else { say("KANBO'S ICON ISN'T THERE"); photo(name); return nil }
         icon.press(forDuration: 1.4); let line = home.buttons[what].firstMatch, there = line.waitForExistence(timeout: 6); sleep(1); photo(name)
@@ -177,8 +178,9 @@ final class Touch: XCTestCase {
         for i in 1...3 {
             let notice = shown(words)
             if notice.exists, notice.isHittable { notice.press(forDuration: 1.3) }
-            if home.buttons[has].firstMatch.waitForExistence(timeout: 4) { sleep(1); photo(name); return true }
-            say("(no buttons yet: \(i))")
+            // (when a reply is all that a notice offers, its field can be there at once, and no button for it)
+            if home.buttons[has].firstMatch.waitForExistence(timeout: 4) || (has == "Reply" && home.keyboards.firstMatch.exists) { sleep(1); photo(name); return true }
+            photo("\(name)-pressed-\(i)"); say("(no buttons yet: \(i)\(shown(words).exists ? "" : ", and the notice has gone"))")
             home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))); sleep(2); photo("\(name)-list-\(i)")
         }
         say("THE NOTICE HAS NO BUTTONS"); return false
@@ -575,7 +577,8 @@ final class Touch: XCTestCase {
         func back() { app.activate(); _ = app.wait(for: .runningForeground, timeout: 15); sleep(2) }
         let over = "No focus block is running"
         // (Kanbo in front first, whatever the step before ended with: a question to one that isn't takes a minute and a half, and ends the test)
-        back(); if thing("=Exit").exists { tap("=Exit") }
+        // (and nothing over the page: Settings were left open by the step before)
+        back(); if thing("Close settings").exists { tap("Close settings") }; if thing("=Exit").exists { tap("=Exit") }
         // (the names were switched off for the last one)
         if !named() { tap("Open menu"); tap("=Settings", wait: 3); tap("Notifications", wait: 3); tap("=Show names and titles"); tap("Close settings") }
         tap("My tasks"); add("Mend the gate 5m 2026-01-02"); tap("Mend the gate"); tap("Start 5m focus", wait: 3)
@@ -647,7 +650,8 @@ final class Touch: XCTestCase {
         func way(_ kind: String, _ words: String, _ button: String, _ name: String) -> Bool {
             XCUIDevice.shared.press(.home); sleep(2)
             guard comes(kind, says: words, "in-42-press-\(name)-notice"), buttons(of: words, "in-42-press-\(name)", has: button) else { return false }
-            home.buttons[button].firstMatch.tap(); return true
+            let it = home.buttons[button].firstMatch; if it.exists { it.tap() } else { say("no button for it: the field for the reply was there at once") }
+            return true
         }
         if way("approve", "asked for your approval", "Approve", "approve") { say("Approve, on a notice  ->  \(heard("/approve"))") }
         if way("changed", "asked for your approval", "Approve", "changed") {
@@ -696,7 +700,8 @@ final class Touch: XCTestCase {
             var there = false; while !there, Date().timeIntervalSince(from) < most { there = says(words); if !there { usleep(200_000) } }
             say("\(what)  ->  " + (there ? String(format: "there after %.1f s", Date().timeIntervalSince(from)) : "NOT THERE WITHIN \(Int(most)) s") + "  |  \(see())")
         }
-        tap("=Today", wait: 3)   // (Kanbo opens where it was left: My tasks would only have one team's, and these are another's)
+        // (Kanbo opens where it was left: My tasks would only have one team's, and these are another's. From the Calendar "Today" is a button of its own, which stays there)
+        tap("My tasks"); tap("=Today", wait: 3)
         started("one more start: Today", "Today")
         try? "20000".write(toFile: out + "/many", atomically: true, encoding: .utf8); sleep(5)
         started("20,000 tasks, read for the first time", last, 150); sleep(20); photo("in-28-many")
