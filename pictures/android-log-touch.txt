@@ -1,0 +1,400 @@
+01-02 07:43:46.711   679  1337 I ActivityManager: Force stopping uk.co.kanbo.app appid=10216 user=0: from pid 2275
+01-02 07:43:46.818   679  1337 I AppsFilter: interaction: PackageSetting{e3ad15a com.android.microdroid.empty_payload/10202} -> PackageSetting{9c5fc3a uk.co.kanbo.app/10216} BLOCKED
+01-02 07:43:47.052   679   710 D LauncherAppsService: onPackageAdded: triggering onPackageAdded for user=UserHandle{0}, packageName=uk.co.kanbo.app
+01-02 07:43:47.054   679   710 D LauncherAppsService: onPackageAdded: triggering onPackageAdded for user=UserHandle{0}, packageName=uk.co.kanbo.app
+01-02 07:43:47.088   679  1337 I ActivityManager: Force stopping uk.co.kanbo.app appid=10216 user=0: clear data
+01-02 07:43:47.098   679   738 I ActivityManager: Force stopping uk.co.kanbo.app appid=10216 user=-1: clearApplicationUserData
+01-02 07:43:47.108   679   738 I AppsFilter: interaction: PackageSetting{e3ad15a com.android.microdroid.empty_payload/10202} -> PackageSetting{9c5fc3a uk.co.kanbo.app/10216} BLOCKED
+01-02 07:43:47.112   679   738 I AppsFilter: interaction: PackageSetting{e3ad15a com.android.microdroid.empty_payload/10202} -> PackageSetting{9c5fc3a uk.co.kanbo.app/10216} BLOCKED
+01-02 07:43:47.576   679  1075 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10216, mPackageName='uk.co.kanbo.app, mAppProcessToken='null'}
+01-02 07:43:47.774   542   542 D NativePermissionController: updatePackagesForUid, UidPackageState{uid: 10216, packageNames: [uk.co.kanbo.app]}
+01-02 07:43:48.263  1275  1532 I SatelliteAppTracker: onPackageAdded : uk.co.kanbo.app
+01-02 07:43:48.452  1275  1275 D CarrierSvcBindHelper: onPackageAdded: uk.co.kanbo.app
+01-02 07:43:48.484  1275  1529 D ImsResolver: maybeAddedImsService, packageName: uk.co.kanbo.app
+01-02 07:43:48.485  1275  1529 V ImsResolver: searchForImsServices: package=uk.co.kanbo.app, users=[UserHandle{0}]
+01-02 07:43:48.494  1275  1529 V ImsResolver: searchForImsServices: package=uk.co.kanbo.app, users=[UserHandle{0}]
+01-02 07:43:48.497  1275  1275 W VvmPkgInstalledRcvr: carrierVvmPkgAdded: carrier vvm packages doesn't contain uk.co.kanbo.app
+01-02 07:43:48.505  1275  1275 D CarrierSvcBindHelper: onHandleForceStop: [uk.co.kanbo.app]
+01-02 07:43:48.506  1275  1275 D CarrierSvcBindHelper: onHandleForceStop: [uk.co.kanbo.app]
+01-02 07:43:48.892  1583  1707 I IntentFilterIntentOp: Verifying IntentFilter. verificationId:4 scheme:"https" hosts:"www.kanbo.co.uk" package:"uk.co.kanbo.app". [CONTEXT service_id=244 ]
+01-02 07:43:49.320   679  1051 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10216 package uk.co.kanbo.app isStopped true
+01-02 07:43:49.320   679  1051 I AppWidgetServiceImpl: cancelBroadcastsLocked() for Provider{ProviderId{user:0, app:10216, cmp:ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.TodayWidget}}}
+01-02 07:43:49.320   679  1051 E AppWidgetServiceImpl: clearPreviewsForUidLocked Provider{ProviderId{user:0, app:10216, cmp:ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.TodayWidget}}} changed false
+01-02 07:43:49.320   679  1051 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10216 package uk.co.kanbo.app isStopped true
+01-02 07:43:49.454   679   679 I AppsFilter: interaction: PackageSetting{a79de83 com.android.microdroid.empty_payload/10202} -> PackageSetting{401d800 uk.co.kanbo.app/10216} BLOCKED
+01-02 07:43:50.420   679  1066 D ShortcutService: adding package: uk.co.kanbo.app userId=0
+01-02 07:43:50.420   679  1066 D ShortcutService: clearing data for package: uk.co.kanbo.app userId=0
+01-02 07:43:50.559   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{af7eea8 com.google.android.googlequicksearchbox/10147} BLOCKED
+01-02 07:43:50.560   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{437fdc1 com.google.android.as/10145} BLOCKED
+01-02 07:43:50.562   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{f6e0966 com.google.android.partnersetup/10139} BLOCKED
+01-02 07:43:50.565   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{39b44a7 com.google.android.inputmethod.latin/10153} BLOCKED
+01-02 07:43:50.831  1275  1532 I SatelliteAppTracker: onPackageModified : uk.co.kanbo.app
+01-02 07:43:51.735  1583  1707 I IntentFilterIntentOp: Verification 4 complete. Success:false. Failed hosts:www.kanbo.co.uk. [CONTEXT service_id=244 ]
+01-02 07:43:52.771   679  1650 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{4ec3f7a com.google.android.dialer/10135} BLOCKED
+01-02 07:43:53.127  1275  1275 D CarrierSvcBindHelper: onPackageModified: uk.co.kanbo.app
+01-02 07:43:53.196  1275  1529 D ImsResolver: maybeAddedImsService, packageName: uk.co.kanbo.app
+01-02 07:43:53.196  1275  1529 V ImsResolver: searchForImsServices: package=uk.co.kanbo.app, users=[UserHandle{0}]
+01-02 07:43:53.197  1275  1529 V ImsResolver: searchForImsServices: package=uk.co.kanbo.app, users=[UserHandle{0}]
+01-02 07:43:53.221  1275  1275 D SatelliteController: packageStateChanged: package:uk.co.kanbo.app DefaultSmsPackageName:com.google.android.apps.messaging
+01-02 07:43:53.704   679  1066 D ShortcutService: changing package: uk.co.kanbo.app userId=0
+01-02 07:43:55.062  1436  2706 W .gms.persistent: Long monitor contention with owner binder:1436_5 (1926) at org.chromium.base.ApkInfo org.chromium.base.ApkInfo.a()(:com.google.android.gms.dynamite_cronetdynamite@252635038@25.26.35 (260800-0):19) waiters=0 in org.chromium.base.ApkInfo org.chromium.base.ApkInfo.a() for 586ms
+01-02 07:43:56.931  1108  1108 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: uk.co.kanbo.app, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+01-02 07:43:57.706  1108  1108 D PersistedStoragePackageUninstalledReceiver: Received android.intent.action.PACKAGE_DATA_CLEARED for uk.co.kanbo.app for u0
+01-02 07:44:00.636   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{fef9dba com.google.android.googlequicksearchbox/10147} BLOCKED
+01-02 07:44:00.637   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{2f1046b com.google.android.as/10145} BLOCKED
+01-02 07:44:00.637   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{5b9abc8 com.google.android.dialer/10135} BLOCKED
+01-02 07:44:00.637   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{7154461 com.google.android.rkpdapp/10191} BLOCKED
+01-02 07:44:00.637   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{2e9db86 com.google.android.cellbroadcastreceiver/10207} BLOCKED
+01-02 07:44:00.637   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{e197c47 com.google.android.photopicker/10192} BLOCKED
+01-02 07:44:01.366   679   712 I ActivityManager: Start proc 2947:com.android.chrome/u0a160 for broadcast {com.android.chrome/org.chromium.chrome.browser.browserservices.InstalledWebappBroadcastReceiver}
+01-02 07:44:02.592  1400  1451 D SessionCommitReceiver: Removing unneeded PromiseIcon for package: uk.co.kanbo.app, install reason: 0, alreadyAddedPromiseIcon: false
+01-02 07:44:03.366  1583  2940 I Blockstore: [DataStoreImpl] Clearing Blockstore Data for package uk.co.kanbo.app [CONTEXT service_id=258 ]
+01-02 07:44:05.053  1400  1451 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.MainActivity}
+01-02 07:44:05.210   679  2202 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{d690476 com.google.android.documentsui/10103} BLOCKED
+01-02 07:44:09.063  1583  1693 I Icing   : doRemovePackageData uk.co.kanbo.app
+01-02 07:44:10.050   679  2204 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{359d12c com.google.android.healthconnect.controller/10208} BLOCKED
+01-02 07:44:10.478  1920  3514 W chromium: [0102/074410.478121:WARNING:url_request_context_config.cc(715)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+01-02 07:44:10.478  1920  3514 W chromium: 
+01-02 07:44:11.056   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{58fd9a1 com.google.android.googlequicksearchbox/10147} BLOCKED
+01-02 07:44:11.057   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{ea93387 com.google.android.dialer/10135} BLOCKED
+01-02 07:44:11.057   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{d2842b4 com.google.android.rkpdapp/10191} BLOCKED
+01-02 07:44:11.921   679  1213 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{4119a08 com.google.android.settings.intelligence/10137} BLOCKED
+01-02 07:44:11.924   679  1213 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{29d35a1 com.google.android.settings.intelligence/10137} BLOCKED
+01-02 07:44:15.384   679  1213 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{4c5d394 com.google.android.apps.messaging/10144} BLOCKED
+01-02 07:44:15.425   679  2181 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{b816e78 com.google.android.apps.safetyhub/10136} BLOCKED
+01-02 07:44:21.473   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{fe2f0d0 com.google.android.youtube/10152} BLOCKED
+01-02 07:44:21.473   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{9e018c9 com.google.android.apps.messaging/10144} BLOCKED
+01-02 07:44:21.473   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{6dfbce com.google.android.apps.safetyhub/10136} BLOCKED
+01-02 07:44:21.473   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{d3219f3 com.google.android.apps.maps/10159} BLOCKED
+01-02 07:44:21.473   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{e12aef com.google.android.settings.intelligence/10137} BLOCKED
+01-02 07:44:23.188  1920  4006 W chromium: [0102/074423.188176:WARNING:components/cronet/url_request_context_config.cc:769] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+01-02 07:44:23.188  1920  4006 W chromium: 
+01-02 07:44:30.221  1823  2281 D MediaProvider: Deleted 0 Android/media items belonging to uk.co.kanbo.app on /data/user/0/com.google.android.providers.media.module/databases/external.db
+01-02 07:44:30.222  1823  2281 I FuseDaemon: Successfully deleted rows in leveldb for owner_id:  and ownerPackageIdentifier: uk.co.kanbo.app::0
+01-02 07:44:30.233  1823  2281 D MediaGrants: Removed 0 media_grants for 0 user for [uk.co.kanbo.app, uk.co.kanbo.app]. Reason: Package orphaned
+01-02 07:44:31.719   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{bbe02f7 com.google.android.apps.messaging/10144} BLOCKED
+01-02 07:44:31.719   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{6d8b564 com.google.android.as/10145} BLOCKED
+01-02 07:44:34.479   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{6e1568f com.google.android.apps.messaging/10144} BLOCKED
+01-02 07:44:35.613  3754  4339 I cn_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@d751710
+01-02 07:44:39.136  3754  4339 I cn_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@beb7ffc
+01-02 07:44:40.487   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{fce8194 com.google.android.as/10145} BLOCKED
+01-02 07:44:40.488   679   738 I AppsFilter: interaction: PackageSetting{401d800 uk.co.kanbo.app/10216} -> PackageSetting{2e0743d com.google.android.photopicker/10192} BLOCKED
+01-02 07:44:49.350  1583  4105 I cn_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@f45753d
+01-02 07:44:54.767  4589  4620 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using class loader ns clns-12 (caller=/data/app/~~FqmovWkRrR4Tl5RCJok5Lg==/com.google.android.webview-IOSzQOJ7ZXb8D04AsZ7ebA==/WebViewGoogle.apk): ok
+01-02 07:44:54.792  4589  4626 I chromium: [0102/074454.783413:INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+01-02 07:44:54.794  4589  4626 I chromium: [0102/074454.794035:INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+01-02 07:44:54.812   679   712 I ActivityManager: Start proc 4630:com.google.android.webview:webview_service/u0a165 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+01-02 07:44:54.904   679  2177 I ActivityManager: Start proc 4647:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.google.android.googlequicksearchbox/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 07:44:54.932  4647  4647 I cr_WebViewApkApp: version=133.0.6943.137 (694313738) minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-02 07:44:55.211   679   712 I ActivityManager: Start proc 4689:com.google.android.webview:webview_apk/u0a165 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+01-02 07:44:55.355  4647  4658 W chromium: [WARNING:runtime_features.cc(560)] Fenced frames cannot be enabled in this configuration. Use --enable-features=FencedFrames instead.
+01-02 07:44:55.357  4647  4658 W chromium: [WARNING:runtime_features.cc(585)] Topics cannot be enabled in this configuration. Use --enable-features=BrowsingTopics in addition.
+01-02 07:44:55.357  4647  4658 W chromium: [WARNING:runtime_features.cc(606)] SharedStorage cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI in addition.
+01-02 07:44:55.459  4689  4708 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:58)
+01-02 07:44:55.493  4589  4687 W chromium: [WARNING:viz_main_impl.cc(85)] VizNullHypothesis is disabled (not a warning)
+01-02 07:44:55.594  4589  4737 W chromium: [0102/074455.593976:WARNING:components/cronet/url_request_context_config.cc:769] Unrecognized Cronet experimental option "enable_telemetry" with params "true
+01-02 07:44:55.594  4589  4737 W chromium: 
+01-02 07:44:55.594  4689  4689 E chromium: [0102/074455.594773:ERROR:aw_component_update_service.cc(285)] No directory found for component llkgjffcdpffmhiakmfcdcblohccpfmo
+01-02 07:45:07.049   679  2204 I ActivityTaskManager: START u0 {flg=0x10000000 xflg=0x5 cmp=uk.co.kanbo.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+01-02 07:45:07.050  1107  1206 V WindowManagerShell: Transition requested (#12): android.os.BinderProxy@612bb28 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 effectiveUid=10216 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=uk.co.kanbo.app/.MainActivity } baseActivity=ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.MainActivity} topActivity=ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.MainActivity} origActivity=null realActivity=ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.MainActivity} numActivities=1 lastActiveTime=133798 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@3f01041} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{570e9e6 uk.co.kanbo.app.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isTopActivityNoDisplay=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false isActivityStackTransparent=false lastNonFullscreenBounds=Rect(276, 696 - 805, 1776) capturedLink=null capturedLinkTimestamp=0 requestedVisibleTypes=-9 topActivityRequestOpenInBrowserEducationTimestamp=0 appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false eligibleForLetterboxEducation= false isLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false eligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 topActivityAppBounds=Rect(0, 0 - 1080, 2400) isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false hasMinAspectRatioOverride=false topActivityLetterboxBounds=null cameraCompatTaskInfo=CameraCompatTaskInfo { freeformCameraCompatMode=inactive}} topActivityMainWindowFrame=null}, pipChange = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 12 }
+01-02 07:45:07.067   679   712 I ActivityManager: Start proc 4818:uk.co.kanbo.app/u0a216 for next-top-activity {uk.co.kanbo.app/uk.co.kanbo.app.MainActivity}
+01-02 07:45:07.078   679  2194 I AppsFilter: interaction: PackageSetting{a79de83 com.android.microdroid.empty_payload/10202} -> PackageSetting{b9617db uk.co.kanbo.app/10216} BLOCKED
+01-02 07:45:07.089   679  1051 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10216 package uk.co.kanbo.app isStopped false
+01-02 07:45:07.095  4818  4818 I uk.co.kanbo.app: Late-enabling -Xcheck:jni
+01-02 07:45:07.116  4818  4818 I uk.co.kanbo.app: Using CollectorTypeCMC GC.
+01-02 07:45:07.117  4818  4818 W uk.co.kanbo.app: Unexpected CPU variant for x86: x86_64.
+01-02 07:45:07.117  4818  4818 W uk.co.kanbo.app: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, alderlake, default
+01-02 07:45:07.568   679   702 V WindowManager: Sent Transition (#12) createdAt=01-02 07:45:07.046 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 effectiveUid=10216 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=uk.co.kanbo.app/.MainActivity } baseActivity=ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.MainActivity} topActivity=ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.MainActivity} origActivity=null realActivity=ComponentInfo{uk.co.kanbo.app/uk.co.kanbo.app.MainActivity} numActivities=1 lastActiveTime=133798 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{95ada1c Task{c9ce992 #8 type=standard A=10216:uk.co.kanbo.app}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{7cb9625 uk.co.kanbo.app.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isTopActivityNoDisplay=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false isActivityStackTransparent=false lastNonFullscreenBounds=Rect(276, 696 - 805, 1776) capturedLink=null capturedLinkTimestamp=0 requestedVisibleTypes=-9 topActivityRequestOpenInBrowserEducationTimestamp=0 appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false eligibleForLetterboxEducation= false isLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false eligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 topActivityAppBounds=Rect(0, 0 - 1080, 2400) isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false hasMinAspectRatioOverride=false topActivityLetterboxBounds=null cameraCompatTaskInfo=CameraCompatTaskInfo { freeformCameraCompatMode=inactive}} topActivityMainWindowFrame=null}, pipChange = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 12 }
+01-02 07:45:07.569   679   702 V WindowManager:         {WCT{RemoteToken{95ada1c Task{c9ce992 #8 type=standard A=10216:uk.co.kanbo.app}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0xef6c6ee sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) epz=Point(1080, 2400) d=0 taskParent=-1},
+01-02 07:45:07.802  4818  4818 D nativeloader: Configuring clns-9 for other apk /data/app/~~sPuh6AFhnKSAjvce-wmFRg==/uk.co.kanbo.app-aiDF34Bg4xcI44ESD801YQ==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~sPuh6AFhnKSAjvce-wmFRg==/uk.co.kanbo.app-aiDF34Bg4xcI44ESD801YQ==/lib/x86_64:/data/app/~~sPuh6AFhnKSAjvce-wmFRg==/uk.co.kanbo.app-aiDF34Bg4xcI44ESD801YQ==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/uk.co.kanbo.app
+01-02 07:45:07.814  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee415318) locale list changing from [] to [en-US]
+01-02 07:45:07.831  4818  4818 V GraphicsEnvironment: uk.co.kanbo.app is not listed in per-application setting
+01-02 07:45:07.831  4818  4818 V GraphicsEnvironment: uk.co.kanbo.app is not listed in ANGLE allowlist or settings, returning default
+01-02 07:45:07.986  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee410b38) locale list changing from [] to [en-US]
+01-02 07:45:08.043  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee4104f8) locale list changing from [] to [en-US]
+01-02 07:45:08.203  4818  4818 I uk.co.kanbo.app: hiddenapi: Accessing hidden method Landroid/view/ViewGroup;->makeOptionalFitsSystemWindows()V (runtime_flags=0, domain=platform, api=unsupported) from Landroidx/appcompat/widget/ViewUtils; (domain=app) using reflection: allowed
+01-02 07:45:08.226  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee40ef18) locale list changing from [] to [en-US]
+01-02 07:45:08.241  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee40c038) locale list changing from [] to [en-US]
+01-02 07:45:08.242  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee40d618) locale list changing from [] to [en-US]
+01-02 07:45:08.246  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee418838) locale list changing from [] to [en-US]
+01-02 07:45:08.249  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee416f38) locale list changing from [] to [en-US]
+01-02 07:45:08.261  4818  4818 W uk.co.kanbo.app: Failed to find entry 'classes.dex': Entry not found
+01-02 07:45:08.292  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee418518) locale list changing from [] to [en-US]
+01-02 07:45:08.315  4818  4818 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using class loader ns clns-11 (caller=/data/app/~~FqmovWkRrR4Tl5RCJok5Lg==/com.google.android.webview-IOSzQOJ7ZXb8D04AsZ7ebA==/WebViewGoogle.apk): ok
+01-02 07:45:08.324  4818  4846 I chromium: [0102/074508.319021:INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+01-02 07:45:08.324  4818  4846 I cr_VariationsUtils: Failed reading seed file "/data/user/0/uk.co.kanbo.app/app_webview/variations_seed_new"
+01-02 07:45:08.324  4818  4846 I chromium: [INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+01-02 07:45:08.324  4818  4846 I cr_VariationsUtils: Failed reading seed file "/data/user/0/uk.co.kanbo.app/app_webview/variations_seed"
+01-02 07:45:08.357   679   712 I ActivityManager: Start proc 4853:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {uk.co.kanbo.app/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 07:45:08.396  4853  4853 I cr_WebViewApkApp: version=133.0.6943.137 (694313738) minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-02 07:45:08.411  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee40f238) locale list changing from [] to [en-US]
+01-02 07:45:08.413  4818  4818 I uk.co.kanbo.app: AssetManager2(0x7104ee41a458) locale list changing from [] to [en-US]
+01-02 07:45:08.482   679  2181 D ConnectivityService: requestNetwork for uid/pid:10216/4818 activeRequest: null callbackRequest: 172 [NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10216 RequestorUid: 10216 RequestorPkg: uk.co.kanbo.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647 isUidTracked: false declaredMethods: AVAIL|LOST|NC|LP
+01-02 07:45:08.489   679  1016 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10216 RequestorUid: 10216 RequestorPkg: uk.co.kanbo.app UnderlyingNetworks: Null] ]
+01-02 07:45:08.489   679  1016 V WifiNetworkFactory: Accepted network request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10216 RequestorUid: 10216 RequestorPkg: uk.co.kanbo.app UnderlyingNetworks: Null] ]
+01-02 07:45:08.490   679  1016 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10216 RequestorUid: 10216 RequestorPkg: uk.co.kanbo.app UnderlyingNetworks: Null] ]
+01-02 07:45:08.490   679  1016 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10216 RequestorUid: 10216 RequestorPkg: uk.co.kanbo.app UnderlyingNetworks: Null] ]
+01-02 07:45:08.490   679  1016 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10216 RequestorUid: 10216 RequestorPkg: uk.co.kanbo.app UnderlyingNetworks: Null] ]
+01-02 07:45:08.520  4818  4818 D Capacitor: Starting BridgeActivity
+01-02 07:45:08.535  4818  4818 D Capacitor: Registering plugin instance: CapacitorCookies
+01-02 07:45:08.539  4818  4818 D Capacitor: Registering plugin instance: WebView
+01-02 07:45:08.541  4818  4818 D Capacitor: Registering plugin instance: CapacitorHttp
+01-02 07:45:08.543  4818  4818 D Capacitor: Registering plugin instance: SystemBars
+01-02 07:45:08.547  4818  4818 D Capacitor: Registering plugin instance: Kanbo
+01-02 07:45:08.551  4818  4818 D Capacitor: Registering plugin instance: Brought
+01-02 07:45:08.554  4818  4818 D Capacitor: Registering plugin instance: KanboCards
+01-02 07:45:08.560  4818  4818 D Capacitor: Registering plugin instance: Places
+01-02 07:45:08.564  4818  4818 D Capacitor: Registering plugin instance: Ring
+01-02 07:45:08.565  4818  4818 D Capacitor: Registering plugin instance: Meeting
+01-02 07:45:08.567  4818  4818 D Capacitor: Registering plugin instance: App
+01-02 07:45:08.570  4818  4818 D Capacitor: Registering plugin instance: Filesystem
+01-02 07:45:08.573  4818  4818 D Capacitor: Registering plugin instance: Haptics
+01-02 07:45:08.575  4818  4818 D Capacitor: Registering plugin instance: Keyboard
+01-02 07:45:08.577  4818  4818 D Capacitor: Registering plugin instance: Share
+01-02 07:45:08.580  4818  4818 D Capacitor: Registering plugin instance: SplashScreen
+01-02 07:45:08.628  4818  4818 W Capacitor: Unable to read file at path public/plugins
+01-02 07:45:08.654  4818  4818 D Capacitor: Loading app at https://localhost
+01-02 07:45:08.697  4818  4885 D vulkan  : searching for layers in '/data/app/~~sPuh6AFhnKSAjvce-wmFRg==/uk.co.kanbo.app-aiDF34Bg4xcI44ESD801YQ==/lib/x86_64'
+01-02 07:45:08.697  4818  4885 D vulkan  : searching for layers in '/data/app/~~sPuh6AFhnKSAjvce-wmFRg==/uk.co.kanbo.app-aiDF34Bg4xcI44ESD801YQ==/base.apk!/lib/x86_64'
+01-02 07:45:08.705  4818  4818 D Capacitor: App started
+01-02 07:45:08.710  4818  4818 D Capacitor/AppPlugin: Firing change: true
+01-02 07:45:08.710  4818  4818 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+01-02 07:45:08.710  4818  4818 D Capacitor/AppPlugin: No listeners found for event appStateChange
+01-02 07:45:08.710  4818  4818 D Capacitor: App resumed
+01-02 07:45:08.716  4853  4871 W chromium: [WARNING:runtime_features.cc(560)] Fenced frames cannot be enabled in this configuration. Use --enable-features=FencedFrames instead.
+01-02 07:45:08.716  4853  4871 W chromium: [WARNING:runtime_features.cc(585)] Topics cannot be enabled in this configuration. Use --enable-features=BrowsingTopics in addition.
+01-02 07:45:08.716  4853  4871 W chromium: [WARNING:runtime_features.cc(606)] SharedStorage cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI in addition.
+01-02 07:45:08.772  4818  4865 D Capacitor: Handling local request: https://localhost/
+01-02 07:45:08.808  4818  4885 W chromium: [WARNING:viz_main_impl.cc(85)] VizNullHypothesis is disabled (not a warning)
+01-02 07:45:08.921   679  2177 D CoreBackPreview: Window{afce17f u0 uk.co.kanbo.app/uk.co.kanbo.app.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e782a26, mPriority=-1, mIsAnimationCallback=false, mOverrideBehavior=0}
+01-02 07:45:08.921   679  2177 D CoreBackPreview: Window{afce17f u0 uk.co.kanbo.app/uk.co.kanbo.app.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@565b667, mPriority=0, mIsAnimationCallback=true, mOverrideBehavior=0}
+01-02 07:45:09.071  4818  4818 D WindowLayoutComponentImpl: Register WindowLayoutInfoListener on Context=uk.co.kanbo.app.MainActivity@8e686a5, of which baseContext=androidx.appcompat.view.ContextThemeWrapper@895a2bb, of which baseContext=android.app.ContextImpl@6ed73d8
+01-02 07:45:09.220  4818  4862 D Capacitor: Handling local request: https://localhost/theme-init.js?3
+01-02 07:45:09.381  4818  4863 D Capacitor: Handling local request: https://localhost/assets/index-DKL0AD6x.js
+01-02 07:45:09.391  4818  4863 D Capacitor: Handling local request: https://localhost/assets/react-DdgGs7Sa.js
+01-02 07:45:09.392  4818  4862 D Capacitor: Handling local request: https://localhost/fonts/inter.css
+01-02 07:45:09.397  4818  4865 D Capacitor: Handling local request: https://localhost/assets/supabase-CVkrZrL3.js
+01-02 07:45:09.401  4818  4867 D Capacitor: Handling local request: https://localhost/assets/index-Cl7OnJr9.css
+01-02 07:45:09.535  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.538  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.542  4818  4862 D Capacitor: Handling local request: https://localhost/assets/Root-BvYntAVe.js
+01-02 07:45:09.548  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.549  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.549  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.551  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.552  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.553  4818  4863 D Capacitor: Handling local request: https://localhost/assets/beforeLeaving-Dtv5tNiF.js
+01-02 07:45:09.554  4818  4874 D Capacitor: Handling local request: https://localhost/assets/taskOps-CPixMGSK.js
+01-02 07:45:09.556  4818  4863 D Capacitor: Handling local request: https://localhost/assets/offlineQueue-BQ-Drt9j.js
+01-02 07:45:09.562  4818  4875 D Capacitor: Handling local request: https://localhost/assets/slackLinkToken-DlPj5Nwf.js
+01-02 07:45:09.562  4818  4862 D Capacitor: Handling local request: https://localhost/assets/oauthRequest-Cc6IP3JZ.js
+01-02 07:45:09.567  4818  4862 D Capacitor: Handling local request: https://localhost/assets/beforeMeeting-quTtzDVL.js
+01-02 07:45:09.571  4818  4862 D Capacitor: Handling local request: https://localhost/assets/App-AQVgVhpN.js
+01-02 07:45:09.577  4818  4862 D Capacitor: Handling local request: https://localhost/assets/pullToRefresh-CnPK4x7d.js
+01-02 07:45:09.578  4818  4862 D Capacitor: Handling local request: https://localhost/assets/shared-BcKG6utG.js
+01-02 07:45:09.579  4818  4867 D Capacitor: Handling local request: https://localhost/assets/newPeople-DVURMWV2.js
+01-02 07:45:09.579  4818  4862 D Capacitor: Handling local request: https://localhost/assets/useMediaQuery-B5Pjh4t9.js
+01-02 07:45:09.579  4818  4867 D Capacitor: Handling local request: https://localhost/assets/docMentions-DVJkaGUv.js
+01-02 07:45:09.580  4818  4862 D Capacitor: Handling local request: https://localhost/assets/rollout-B9QQNB-F.js
+01-02 07:45:09.585  4818  4862 D Capacitor: Handling local request: https://localhost/assets/liveClock-HBV6Ezsl.js
+01-02 07:45:09.586  4818  4862 D Capacitor: Handling local request: https://localhost/assets/wordFilter-DdSduj_q.js
+01-02 07:45:09.590  4818  4874 D Capacitor: Handling local request: https://localhost/assets/places-pzD3ZhoP.js
+01-02 07:45:09.591  4818  4863 D Capacitor: Handling local request: https://localhost/assets/googleSignIn-DUm_CNHG.js
+01-02 07:45:09.592  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.598  4818  4865 D Capacitor: Handling local request: https://localhost/assets/LegalLinks-B5HzZNpq.js
+01-02 07:45:09.599  4818  4875 D Capacitor: Handling local request: https://localhost/assets/deviceZone-B9KVITSc.js
+01-02 07:45:09.599  4818  4862 D Capacitor: Handling local request: https://localhost/assets/searchQuery-xcVMapL_.js
+01-02 07:45:09.602  4818  4867 D Capacitor: Handling local request: https://localhost/assets/calendars-CHJRosGp.js
+01-02 07:45:09.602  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218070, pluginId: Kanbo, methodName: kept
+01-02 07:45:09.604  4818  4863 D Capacitor: Handling local request: https://localhost/assets/connectFrom-W8zWhXFB.js
+01-02 07:45:09.613  4818  4874 D Capacitor: Handling local request: https://localhost/assets/App-KNcsGqx_.css
+01-02 07:45:09.614  4818  4862 D Capacitor: Handling local request: https://localhost/fonts/inter-latin-opsz-normal.woff2
+01-02 07:45:09.614  4818  4818 V Capacitor: callback: 18218070, pluginId: Kanbo, methodName: kept, methodData: {"key":"kanbo-unsent"}
+01-02 07:45:09.615  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218071, pluginId: SystemBars, methodName: setStyle
+01-02 07:45:09.616  4818  4818 V Capacitor: callback: 18218071, pluginId: SystemBars, methodName: setStyle, methodData: {"style":"LIGHT"}
+01-02 07:45:09.616  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218072, pluginId: Kanbo, methodName: look
+01-02 07:45:09.616  4818  4818 V Capacitor: callback: 18218072, pluginId: Kanbo, methodName: look, methodData: {"theme":"light","paper":"#ffffff"}
+01-02 07:45:09.616  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218073, pluginId: Keyboard, methodName: addListener
+01-02 07:45:09.617  4818  4818 V Capacitor: callback: 18218073, pluginId: Keyboard, methodName: addListener, methodData: {"eventName":"keyboardWillShow"}
+01-02 07:45:09.617  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218074, pluginId: Keyboard, methodName: addListener
+01-02 07:45:09.617  4818  4818 V Capacitor: callback: 18218074, pluginId: Keyboard, methodName: addListener, methodData: {"eventName":"keyboardWillHide"}
+01-02 07:45:09.617  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218075, pluginId: SystemBars, methodName: addListener
+01-02 07:45:09.617  4818  4818 V Capacitor: callback: 18218075, pluginId: SystemBars, methodName: addListener, methodData: {"eventName":"statusTap"}
+01-02 07:45:09.619  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218076, pluginId: App, methodName: addListener
+01-02 07:45:09.619  4818  4818 V Capacitor: callback: 18218076, pluginId: App, methodName: addListener, methodData: {"eventName":"appUrlOpen"}
+01-02 07:45:09.620  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218077, pluginId: App, methodName: addListener
+01-02 07:45:09.620  4818  4818 V Capacitor: callback: 18218077, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+01-02 07:45:09.666  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {}
+01-02 07:45:09.667  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 07:45:09.669  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 07:45:09.691  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.694  4818  4867 D Capacitor: Handling local request: https://localhost/assets/taskCopy-CnOOpkhq.js
+01-02 07:45:09.697  4818  4862 D Capacitor: Handling local request: https://localhost/assets/copyShelf-Cqi50Yg_.js
+01-02 07:45:09.702  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218078, pluginId: Kanbo, methodName: kept
+01-02 07:45:09.702  4818  4818 V Capacitor: callback: 18218078, pluginId: Kanbo, methodName: kept, methodData: {"key":"kanbo-unsent"}
+01-02 07:45:09.704  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {}
+01-02 07:45:09.723  4818  4862 D Capacitor: Handling local request: https://localhost/favicon-32.png?2
+01-02 07:45:09.724  4818  4863 D Capacitor: Handling local request: https://localhost/favicon.svg?2
+01-02 07:45:09.769  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.772  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.772  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.773  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.774  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.779  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.779  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.783  4818  4862 D Capacitor: Handling local request: https://localhost/assets/demoBook-Cu2wBbb0.js
+01-02 07:45:09.784  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.786  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218079, pluginId: Kanbo, methodName: offers
+01-02 07:45:09.786  4818  4818 V Capacitor: callback: 18218079, pluginId: Kanbo, methodName: offers, methodData: {}
+01-02 07:45:09.787  4818  4863 D Capacitor: Handling local request: https://localhost/assets/days-Drsc7-DA.js
+01-02 07:45:09.787  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218080, pluginId: Brought, methodName: list
+01-02 07:45:09.787  4818  4818 V Capacitor: callback: 18218080, pluginId: Brought, methodName: list, methodData: {"user":"m-self"}
+01-02 07:45:09.788  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218081, pluginId: Brought, methodName: addListener
+01-02 07:45:09.788  4818  4818 V Capacitor: callback: 18218081, pluginId: Brought, methodName: addListener, methodData: {"eventName":"ready"}
+01-02 07:45:09.789  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218082, pluginId: Places, methodName: said
+01-02 07:45:09.789  4818  4818 V Capacitor: callback: 18218082, pluginId: Places, methodName: said, methodData: {"user":"m-self"}
+01-02 07:45:09.789  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218083, pluginId: Places, methodName: addListener
+01-02 07:45:09.789  4818  4818 V Capacitor: callback: 18218083, pluginId: Places, methodName: addListener, methodData: {"eventName":"said"}
+01-02 07:45:09.790  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218084, pluginId: SystemBars, methodName: setStyle
+01-02 07:45:09.790  4818  4818 V Capacitor: callback: 18218084, pluginId: SystemBars, methodName: setStyle, methodData: {"style":"LIGHT"}
+01-02 07:45:09.790  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218085, pluginId: Kanbo, methodName: look
+01-02 07:45:09.790  4818  4818 V Capacitor: callback: 18218085, pluginId: Kanbo, methodName: look, methodData: {"theme":"light","paper":"#ffffff"}
+01-02 07:45:09.791  4818  4863 D Capacitor: Handling local request: https://localhost/assets/changes-Dg9_V7Xs.js
+01-02 07:45:09.791  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218086, pluginId: Kanbo, methodName: kept
+01-02 07:45:09.791  4818  4818 V Capacitor: callback: 18218086, pluginId: Kanbo, methodName: kept, methodData: {"key":"kanbo-phone"}
+01-02 07:45:09.825  4818  4862 D Capacitor: Handling local request: https://localhost/assets/HelpMenu-BRWmiQqW.js
+01-02 07:45:09.825  4818  4863 D Capacitor: Handling local request: https://localhost/assets/glyphs-KgPr4IHe.js
+01-02 07:45:09.829  4818  4862 D Capacitor: Handling local request: https://localhost/assets/TodayMomentum-DQh8Xc0z.js
+01-02 07:45:09.829  4818  4863 D Capacitor: Handling local request: https://localhost/assets/momentum-D7MLeOEf.js
+01-02 07:45:09.830  4818  4865 D Capacitor: Handling local request: https://localhost/assets/momentum-DN8X-Pmr.css
+01-02 07:45:09.831  4818  4867 D Capacitor: Handling local request: https://localhost/assets/DaysOffEditor-NRsf8AFO.js
+01-02 07:45:09.832  4818  4862 D Capacitor: Handling local request: https://localhost/assets/shared-DNPtCsbv.js
+01-02 07:45:09.849  4818  4862 D Capacitor: Handling local request: https://localhost/assets/SetupChecklist-D6C-IkHI.js
+01-02 07:45:09.852  4818  4862 D Capacitor: Handling local request: https://localhost/assets/onboardingCopy-DdK-zBxd.js
+01-02 07:45:09.868  4818  4824 I uk.co.kanbo.app: Compiler allocated 5042KB to compile void android.view.ViewRootImpl.performTraversals()
+01-02 07:45:09.896  4818  4862 D Capacitor: Handling local request: https://localhost/fonts/inter-extra-opsz-normal.woff2
+01-02 07:45:09.940  4818  4863 D Capacitor: Handling local request: https://localhost/assets/counts-D5goV-q4.js
+01-02 07:45:09.940  4818  4867 D Capacitor: Handling local request: https://localhost/assets/SidebarViews-Ckn97XWx.js
+01-02 07:45:09.942  4818  4867 D Capacitor: Handling local request: https://localhost/assets/savedViews-OhaLemKW.css
+01-02 07:45:09.942  4818  4863 D Capacitor: Handling local request: https://localhost/assets/savedViews-AI6KKKBU.js
+01-02 07:45:09.959  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:09.959  4818  4862 D Capacitor: Handling local request: https://localhost/assets/viewRows-BY4xC6eP.js
+01-02 07:45:09.959  4818  4865 D Capacitor: Handling local request: https://localhost/assets/searchFilters-BFb-T_-Y.js
+01-02 07:45:09.960  4818  4863 D Capacitor: Handling local request: https://localhost/assets/crmReady-BNBLi1OZ.js
+01-02 07:45:09.960  4818  4874 D Capacitor: Handling local request: https://localhost/assets/crmInKanbo-B7rB47oJ.js
+01-02 07:45:09.962  4818  4862 D Capacitor: Handling local request: https://localhost/assets/remote-0IGbDK3r.js
+01-02 07:45:09.964  4818  4863 D Capacitor: Handling local request: https://localhost/assets/slack-hFGnHl2W.js
+01-02 07:45:09.968  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218087, pluginId: Kanbo, methodName: scan
+01-02 07:45:09.968  4818  4818 V Capacitor: callback: 18218087, pluginId: Kanbo, methodName: scan, methodData: {"open":true}
+01-02 07:45:10.072  4853  4899 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 07:45:10.073  4853  4899 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 07:45:10.075  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {"widget":true,"tile":true,"there":false}
+01-02 07:45:10.075  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {"items":[],"tasks":0}
+01-02 07:45:10.076  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {"all":[]}
+01-02 07:45:10.076  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {}
+01-02 07:45:10.076  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:10.077  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 07:45:10.077  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 07:45:10.083  4818  4862 D Capacitor: Handling local request: https://localhost/favicon.svg?2
+01-02 07:45:10.084  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 07:45:10.086  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218088, pluginId: Kanbo, methodName: notices
+01-02 07:45:10.087  4818  4818 V Capacitor: callback: 18218088, pluginId: Kanbo, methodName: notices, methodData: {}
+01-02 07:45:10.109  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:10.115  4818  4862 D Capacitor: Handling local request: https://localhost/favicon-32.png?2
+01-02 07:45:10.118  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218089, pluginId: SplashScreen, methodName: hide
+01-02 07:45:10.119  4818  4818 V Capacitor: callback: 18218089, pluginId: SplashScreen, methodName: hide, methodData: {"fadeOutDuration":200}
+01-02 07:45:10.133  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {"state":"ask"}
+01-02 07:45:10.134  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:10.452  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:10.456  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 07:45:10.465   679   702 I ActivityTaskManager: Displayed uk.co.kanbo.app/.MainActivity for user 0: +3s412ms
+01-02 07:45:10.468  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218090, pluginId: Ring, methodName: clear
+01-02 07:45:10.470  4818  4818 V Capacitor: callback: 18218090, pluginId: Ring, methodName: clear, methodData: {}
+01-02 07:45:10.470  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218091, pluginId: Kanbo, methodName: kept
+01-02 07:45:10.470  4818  4818 V Capacitor: callback: 18218091, pluginId: Kanbo, methodName: kept, methodData: {"key":"kanbo-phone"}
+01-02 07:45:10.547  4818  4865 D Capacitor: Handling local request: https://localhost/assets/TodayWinsCard-CywxvmoC.js
+01-02 07:45:10.549  4818  4865 D Capacitor: Handling local request: https://localhost/assets/useKudos-CAjtEy0v.js
+01-02 07:45:10.854  4818  4863 D Capacitor: Handling local request: https://localhost/assets/useSlackStatus-4V8xJEp2.js
+01-02 07:45:10.854  4818  4862 D Capacitor: Handling local request: https://localhost/assets/SlackPostButton-BVdwDOo3.js
+01-02 07:45:10.886  4818  4862 D Capacitor: Handling local request: https://localhost/assets/SafetyWindow-CJARjyf0.js
+01-02 07:45:10.887  4818  4862 D Capacitor: Handling local request: https://localhost/assets/safety-B7XL4sEr.css
+01-02 07:45:10.897  4818  4863 D Capacitor: Handling local request: https://localhost/assets/PlanMenus-FsIWjhE7.js
+01-02 07:45:10.899  4818  4862 D Capacitor: Handling local request: https://localhost/assets/weekSlots-BsKe3ZBk.js
+01-02 07:45:10.899  4818  4862 D Capacitor: Handling local request: https://localhost/assets/dropMoves-BBdtmN21.js
+01-02 07:45:10.900  4818  4865 D Capacitor: Handling local request: https://localhost/assets/TaskDetail-DapREalA.js
+01-02 07:45:10.922  4818  4867 D Capacitor: Handling local request: https://localhost/assets/useGrow-ChPRqc-x.js
+01-02 07:45:10.925  4818  4862 D Capacitor: Handling local request: https://localhost/assets/richtext-C56ST5zk.js
+01-02 07:45:10.933  4818  4874 D Capacitor: Handling local request: https://localhost/assets/TagPicker-CAFueeEr.js
+01-02 07:45:10.939  4818  4862 D Capacitor: Handling local request: https://localhost/assets/templates-Dun3WdRy.js
+01-02 07:45:10.939  4818  4865 D Capacitor: Handling local request: https://localhost/assets/templatePlan-Dkw4C17w.js
+01-02 07:45:10.939  4818  4862 D Capacitor: Handling local request: https://localhost/assets/boardDemo-De0rvebP.js
+01-02 07:45:10.939  4818  4865 D Capacitor: Handling local request: https://localhost/assets/Folded-BKrgsDWW.js
+01-02 07:45:10.940  4818  4874 D Capacitor: Handling local request: https://localhost/assets/core-vG03EY2a.js
+01-02 07:45:10.942  4818  4867 D Capacitor: Handling local request: https://localhost/assets/PresenceAvatars-B_rfTiOR.css
+01-02 07:45:10.942  4818  4875 D Capacitor: Handling local request: https://localhost/assets/OffChip-aGFlssOR.js
+01-02 07:45:10.943  4818  4867 D Capacitor: Handling local request: https://localhost/assets/availability-u4W9IJLX.css
+01-02 07:45:10.943  4818  4875 D Capacitor: Handling local request: https://localhost/assets/TakePhoto-Cn_3arwM.js
+01-02 07:45:10.943  4818  4867 D Capacitor: Handling local request: https://localhost/assets/EmojiPicker-ExMH2CJA.js
+01-02 07:45:10.943  4818  4875 D Capacitor: Handling local request: https://localhost/assets/TaskDetail-CaYPOdz2.css
+01-02 07:45:10.945  4818  4865 D Capacitor: Handling local request: https://localhost/assets/slackApp-DuTsc3DM.css
+01-02 07:45:10.945  4818  4862 D Capacitor: Handling local request: https://localhost/assets/PresenceAvatars-Bxc6PUb2.js
+01-02 07:45:11.009  4818  4862 D Capacitor: Handling local request: https://localhost/assets/searchSpec-CxQF3-zd.js
+01-02 07:45:12.484   679   705 W ActivityTaskManager: Activity transferring splash screen timeout for ActivityRecord{122344221 u0 uk.co.kanbo.app/.MainActivity t8} state 2
+01-02 07:45:14.730  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {"on":false,"said":0}
+01-02 07:45:14.730  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {}
+01-02 07:45:14.730  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:14.731  4818  4818 I Capacitor/Console: File:  - Line 339 - Msg: [object Object]
+01-02 07:45:14.857   679   812 I ImeTracker: uk.co.kanbo.app:1d9d7f74: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+01-02 07:45:14.883  1680  1680 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1293 onStartInput(EditorInfo{EditorInfo{packageName=uk.co.kanbo.app, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+01-02 07:45:14.890   679  2193 W PackageConfigPersister: App-specific configuration not found for packageName: uk.co.kanbo.app and userId: 0
+01-02 07:45:15.121  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218092, pluginId: Kanbo, methodName: notices
+01-02 07:45:15.127  4818  4818 V Capacitor: callback: 18218092, pluginId: Kanbo, methodName: notices, methodData: {}
+01-02 07:45:15.127  4818  5021 D ProfileInstaller: Installing profile for uk.co.kanbo.app
+01-02 07:45:15.127  4818  4818 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 18218093, pluginId: Kanbo, methodName: unread
+01-02 07:45:15.128  4818  4818 V Capacitor: callback: 18218093, pluginId: Kanbo, methodName: unread, methodData: {"count":15}
+01-02 07:45:15.128  4818  4818 I ImeTracker: uk.co.kanbo.app:1d9d7f74: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+01-02 07:45:15.227  4818  4874 D Capacitor: Handling local request: https://localhost/assets/importTasks-DtoJgxrl.js
+01-02 07:45:15.227  4818  4875 D Capacitor: Handling local request: https://localhost/assets/templates-D8pdt62S.css
+01-02 07:45:15.230  4818  4863 D Capacitor: Handling local request: https://localhost/assets/templates-gPxnu99o.js
+01-02 07:45:15.230  4818  4862 D Capacitor: Handling local request: https://localhost/assets/TemplatePicker-CDE9e9CE.js
+01-02 07:45:15.231  4818  4874 D Capacitor: Handling local request: https://localhost/assets/useLibraryTemplates-COF-lKcP.js
+01-02 07:45:15.233  4818  4867 D Capacitor: Handling local request: https://localhost/assets/QuickCapture-BUFYk7d3.js
+01-02 07:45:16.374  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: {"state":"ask"}
+01-02 07:45:16.374  4818  4818 I Capacitor/Console: File:  - Line 323 - Msg: undefined
+01-02 07:45:16.443  4818  4862 D Capacitor: Handling local request: https://localhost/assets/InboxView-CMEe4J2T.js
+01-02 07:45:16.446  4818  4862 D Capacitor: Handling local request: https://localhost/assets/parts-Djl4OR9z.js
+01-02 07:45:16.446  4818  4863 D Capacitor: Handling local request: https://localhost/assets/docs-BeBLodF-.js
+01-02 07:45:16.446  4818  4875 D Capacitor: Handling local request: https://localhost/assets/notifyPrefs-DJ-mCG7_.js
+01-02 07:45:16.446  4818  4867 D Capacitor: Handling local request: https://localhost/assets/docBlocks-C94Tlfx2.js
+01-02 07:45:16.447  4818  4875 D Capacitor: Handling local request: https://localhost/assets/useThreadSnoozes-Dr4DQFo3.js
+01-02 07:45:16.448  4818  4875 D Capacitor: Handling local request: https://localhost/assets/InboxView-Bk1aLorv.css
+01-02 07:45:16.448  4818  4867 D Capacitor: Handling local request: https://localhost/assets/useEntrance-3ewizfuc.js
+01-02 07:45:16.474  4818  4862 D Capacitor: Handling local request: https://localhost/assets/TasksPage-BMezi5hq.js
+01-02 07:45:16.475  4818  4865 D Capacitor: Handling local request: https://localhost/assets/useListKeyboard-CFYtYOWo.js
+01-02 07:45:16.476  4818  4862 D Capacitor: Handling local request: https://localhost/assets/SavedViewEditor-BT6nwq2v.js
+01-02 07:45:16.476  4818  4863 D Capacitor: Handling local request: https://localhost/assets/TasksPage-eHPdKAGx.css
+01-02 07:45:16.520  4818  4862 D Capacitor: Handling local request: https://localhost/assets/MyWeekView-Bezcpbe4.js
+01-02 07:45:16.535  4818  4862 D Capacitor: Handling local request: https://localhost/assets/CommandPalette-CHtPTh0O.js
+01-02 07:45:16.536  4818  4863 D Capacitor: Handling local request: https://localhost/assets/chips-C4xGIPKJ.js
+01-02 07:45:16.536  4818  4865 D Capacitor: Handling local request: https://localhost/assets/demoCorpus-kdWnd54r.js
+01-02 07:45:16.552  4818  4862 D Capacitor: Handling local request: https://localhost/assets/NewTaskModal-gCAudlrX.js
+01-02 07:45:16.569  4818  4862 D Capacitor: Handling local request: https://localhost/assets/ProjectsView-Dfis9MOq.js
+01-02 07:45:16.570  4818  4863 D Capacitor: Handling local request: https://localhost/assets/ProjectHeader-Ds6I11c2.js
+01-02 07:45:16.572  4818  4863 D Capacitor: Handling local request: https://localhost/assets/GoalsPortfolios-DUh5hmSm.js
+01-02 07:45:16.572  4818  4862 D Capacitor: Handling local request: https://localhost/assets/GoalPanel-CS97b5-r.js
+01-02 07:45:16.573  4818  4862 D Capacitor: Handling local request: https://localhost/assets/DraftInput-CtmSfEMj.js
+01-02 07:45:16.573  4818  4863 D Capacitor: Handling local request: https://localhost/assets/IdentityPicker-BrugMubI.js
+01-02 07:45:16.574  4818  4863 D Capacitor: Handling local request: https://localhost/assets/honestStatus-CCQ56oTz.js
+01-02 07:45:16.574  4818  4862 D Capacitor: Handling local request: https://localhost/assets/AskForUpdate-BcEF7_yT.js
+01-02 07:45:16.579  4818  4862 D Capacitor: Handling local request: https://localhost/assets/StatusComposer-BflqQ-3U.js
+01-02 07:45:16.579  4818  4867 D Capacitor: Handling local request: https://localhost/assets/packPoster-D_tETFDG.js
+01-02 07:45:16.580  4818  4875 D Capacitor: Handling local request: https://localhost/assets/publicForm-Bp1MgTLd.js
+01-02 07:45:16.580  4818  4865 D Capacitor: Handling local request: https://localhost/assets/publicForms-DBO0nok7.js
+01-02 07:45:16.580  4818  4874 D Capacitor: Handling local request: https://localhost/assets/StatusComposer-DH-kulnv.css
+01-02 07:45:16.580  4818  4867 D Capacitor: Handling local request: https://localhost/assets/ProjectHeader-Kfk-zesi.css
+01-02 07:45:16.581  4818  4863 D Capacitor: Handling local request: https://localhost/assets/RulesForms-H2CQxYBT.js
+01-02 07:45:20.212  4818  4862 D Capacitor: Handling local request: https://localhost/favicon.svg?2
+01-02 07:45:20.220  4818  4862 D Capacitor: Handling local request: https://localhost/favicon-32.png?2
+01-02 07:45:20.222  4818  4863 D Capacitor: Handling local request: https://localhost/favicon.svg?2
+01-02 07:45:20.222  4818  4863 D Capacitor: Handling local request: https://localhost/favicon-32.png?2
+01-02 07:45:20.396  4818  4825 I uk.co.kanbo.app: NativeAlloc concurrent mark compact GC freed 7444KB AllocSpace bytes, 40(1744KB) LOS objects, 49% free, 4589KB/9179KB, paused 151us,3.687ms total 175.905ms

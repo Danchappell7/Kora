@@ -1,0 +1,291 @@
+   4.3 s  the phone is 100% idle
+   6.3 s  opened  ->   | Kanbo Continue with Google or Forgot password? Sign in New to Kanbo? Create an account By 
+  11.1 s  the page starts at 0,136
+  18.4 s  tap Continue with Google  ->  /  (no heading)
+  23.3 s  the window has gone: true  ->  Today | N Today Northwind Studio · Sat 2 Jan AP Day Week All businesses Press Enter to open. Use t
+  25.5 s  closed and opened again  ->  Today | N Today Northwind Studio · Sat 2 Jan AP Day Week All businesses Press Enter to open. Use t
+  32.3 s  tap First name  ->  /today  Today  over it: Welcome to Kanbo  keyboard
+  32.3 s  typing a name: Skip for now ends at 507 of the 527 above the keyboard
+  34.3 s  Back  ->  /today  Today  over it: Welcome to Kanbo
+  36.5 s  tap Skip for now  ->  /today  Today  over it: Add your photo
+  38.7 s  tap Later  ->  /today  Today
+  43.6 s  tap My tasks  ->  /tasks  My tasks
+  45.5 s  tap =Add a task  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+  47.2 s  type "Order the new sign"  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+  49.2 s  online  ->  online  |  no line  |  Order the new sign
+  53.6 s  tap CRM  ->  /crm  Home
+  55.8 s  tap Open menu  ->  /crm  Home  over it: Menu
+  60.0 s  tap Companies  ->  /crm/o/companies  Companies
+  63.1 s  tap Harbour & Vale  ->  /crm/o/companies/58a50ce8-3661-400f-a5b4-a2d4131d1c42  Harbour & Vale
+  63.1 s  the CRM, online  ->  no line  |  Harbour & Vale  |  Tom Okoro  |  Discovery call
+  72.3 s  tap =Create  ->  /crm/o/companies/58a50ce8-3661-400f-a5b4-a2d4131d1c42  Harbour & Vale  over it: Create, Create
+  75.2 s  tap =Scan a card  ->  /crm/o/companies/58a50ce8-3661-400f-a5b4-a2d4131d1c42  Harbour & Vale  over it: Reading the card…
+ 103.3 s  this phone has no reader yet (it comes through Google Play), and Kanbo says so: on with the words  |  /crm/o/companies/58a50ce8-3661-400f-a5b4-a2d4131d1c42  Harbour & Vale  over it: Your phone can't read cards yet
+ 106.3 s  tap Try again  ->  /crm/o/companies/58a50ce8-3661-400f-a5b4-a2d4131d1c42  Harbour & Vale  over it: Check the details
+ 108.1 s  a card  ->  /crm/o/companies/58a50ce8-3661-400f-a5b4-a2d4131d1c42  Harbour & Vale  over it: Check the details  |  Ivy, Chen, Head of Buying, 12 Mill Lane, Falmouth, TR11 3XA, United Kingdom, 12 Mill Lane, Falmouth, TR11 3XA  /  Check the details Read from the card. Nothing is saved until you tap Save. Name Email addresses ivy.chen@harbourandvale.example Company H Harbour & Vale Job title Phone numbers +44 7700 900123 Primary location Address City County or state Postcode Country 🇬🇧 United Kingdom Also on the card Fax 020 7946 0299 Show 7 more details Cancel Save
+ 111.7 s  tap =Save  ->  /crm/o/companies/58a50ce8-3661-400f-a5b4-a2d4131d1c42  Harbour & Vale
+ 114.5 s  tap =Companies  ->  /crm/o/companies  Companies
+ 116.4 s  tap Open menu  ->  /crm/o/companies  Companies  over it: Menu
+ 120.7 s  tap =People  ->  /crm/o/people  People
+ 120.7 s  in the list: yes
+ 124.0 s  tap Ivy Chen  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen
+ 127.4 s  tap Call +44  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen
+ 129.7 s  Call  ->  More options / +44 7700 900123 / backspace / 1, / 1 / 2,ABC / 2 / ABC / 3,DEF / 3 / DEF / 4,GHI / 4 / GHI / 5,JKL / 5 / JKL / 6,MNO / 6 / MNO / 7,PQRS / 7 / PQRS / 8,TUV / 8 / TUV / 9,WXYZ / 9 / WXYZ / * / * / 0 / 0 / + / # / # / Call / dial
+ 142.5 s  back after that  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen  over it: How did the call with Ivy go?
+ 146.0 s  tap =Left a voicemail  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen  over it: How did the call with Ivy go?
+ 146.0 s  Save waited for how it went, and no longer: yes
+ 147.9 s  tap Pricing for the  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen  over it: How did the call with Ivy go?  keyboard
+ 149.5 s  type "Spring prices"  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen  over it: How did the call with Ivy go?  keyboard
+ 152.3 s  tap =Save  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen
+ 152.3 s  and after it  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen
+ 154.5 s  tap =More  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen  over it: Ivy Chen: more, Ivy Chen: more
+ 159.6 s  tap =Add to phone contacts  ->  /crm/o/people/41196b0a-9fee-42a9-9ad0-064f096881f4  Ivy Chen
+ 161.6 s  into the phone's contacts  ->  Add to contacts / Save / Ivy / Chen / Harbour &amp; Vale / Company / Delete / Head of Buying / Title / Delete / +447700900123 / &#127468;&#127463; / Phone (Mobile) / Delete / ivy.chen@harbourandvale.example / Email (Home) / Delete / More details / Add to existing
+ 169.9 s  tap =People  ->  /crm/o/people  People
+ 171.8 s  tap Open menu  ->  /crm/o/people  People  over it: Menu
+ 175.6 s  tap Companies  ->  /crm/o/companies  Companies
+ 178.2 s  tap Harbour & Vale  ->  /crm/o/companies/58a50ce8-3661-400f-a5b4-a2d4131d1c42  Harbour & Vale
+ 181.2 s  flight mode  ->  offline  |  no line  |  no tasks
+ 186.6 s  closed and opened, on the same company  ->  Harbour & Vale | Skip to main content Harbour & Vale You're offline. This is how it was at 07:51. Changes n  after 3.4 s
+ 193.1 s  the CRM  ->  You're offline. This is how it was at 07:51. Changes need a connection.  |  Harbour & Vale  |  Tom Okoro  |  Discovery call
+ 196.5 s  tap Companies  ->  /crm/o/companies  Companies
+ 196.5 s  its companies  ->  You're offline. This is how it was at 07:51. Changes need a connection.  |  Harbour & Vale  |  Tom Okoro  |  no Discovery call
+ 199.9 s  tap Today  ->  /today  Today
+ 204.8 s  closed and opened  ->  Today | You're offline. Changes to tasks and your comments are saved here and sent when you're bac
+ 210.7 s  tap My tasks  ->  /tasks  My tasks
+ 213.0 s  tap =Add a task  ->  /tasks  My tasks  over it: Quick add a task
+ 214.9 s  type "Call the printer"  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+ 217.0 s  added there  ->  offline  |  You're offline. 1 change is saved here and sent when you're back.  |  Order the new sign and Call the printer
+ 219.1 s  tap Order the new sign  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign
+ 221.0 s  tap Add a comment  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign  keyboard
+ 222.9 s  type "The first one is in"  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign  keyboard
+ 224.8 s  tap Send comment  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign
+ 224.8 s  a comment there  ->  The first one is in (not sent yet)
+ 230.2 s  Back  ->  /tasks  My tasks
+ 237.0 s  tap My tasks  ->  /tasks  My tasks
+ 240.5 s  closed and opened again  ->  offline  |  You're offline. 2 changes are saved here and sent when you're back.  |  Order the new sign and Call the printer
+ 242.7 s  tap Order the new sign  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign
+ 242.7 s  its comment  ->  The first one is in (not sent yet)
+ 248.0 s  Back  ->  /tasks  My tasks
+ 260.0 s  back online  ->  online  |  Sending 2 changes…  |  Order the new sign and Call the printer
+ 262.4 s  tap Order the new sign  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign
+ 262.4 s  its comment  ->  Which size do we need?, The first one is in
+ 268.1 s  tap Report Leo Grant’s comment  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign, Report this comment
+ 270.0 s  tap Rude, hateful or bullying  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign, Report this comment
+ 275.7 s  tap Send report  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign, Report sent
+ 275.7 s  a report  ->  Thank you Northwind Studio's owner and admins have your report now, and so does Kanbo's team. Leo isn't told. Don't want to hear from Leo? Blocking stops their 
+ 281.4 s  tap =Done  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Task: Order the new sign
+ 282.9 s  Back  ->  /tasks  My tasks
+ 286.2 s  tap Open menu  ->  /tasks  My tasks  over it: Menu
+ 290.0 s  tap =Settings  ->  /tasks  My tasks  over it: Menu, Settings
+ 292.0 s  tap Notifications  ->  /tasks  My tasks  over it: Menu, Settings
+ 294.6 s  tap Push notifications on this device  ->  /tasks  My tasks  over it: Menu, Settings
+ 304.0 s  notifications  ->  on
+ 331.7 s  Done, on a notice  ->  asked: POST /task/…/done
+ 363.0 s  a reply  ->  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}
+ 390.9 s  Move to Tomorrow, in flight mode  ->  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}
+ 411.0 s  a connection again  ->  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}  |  POST /task/…/move {"date":"2027-01-03"}
+ 435.9 s  a press on one  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451  My tasks  over it: Menu, Task: Order the new sign
+ 437.7 s  Back  ->  /tasks  My tasks  over it: Menu
+ 450.3 s  the tile  ->  Add a task / What needs doing? / Notes / When&#10;No date / When: No date / Where&#10;Personal / Where: Personal / Cancel / Add
+ 465.0 s  added there  ->  At a glance / Sat, Jan 2 / Sat, Jan 2 / Gmail / Gmail / Photos / Photos / YouTube / YouTube / Home / Phone / Phone / Messages / Messages / Chrome / Chrome / Kanbo / Predicted app: Kanbo / Google search / Google app / Voice search / Google Lens  |  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}  |  POST /task/…/move {"date":"2027-01-03"}  |  POST /task {"text":"Call the printer tomorrow at 10","note":"","timezone":"Etc/UTC","at":"2027-01-02T07:58:02.045870Z"}
+ 470.6 s  shared from another app  ->  Add to Kanbo / Shop signs, prices / https://signs.example/prices / When&#10;No date / When: No date / Where&#10;Personal / Where: Personal / Cancel / Add
+ 477.7 s  added  ->  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}  |  POST /task/…/move {"date":"2027-01-03"}  |  POST /task {"text":"Call the printer tomorrow at 10","note":"","timezone":"Etc/UTC","at":"2027-01-02T07:58:02.045870Z"}  |  POST /task {"title":"Shop signs, prices","note":"https://signs.example/prices","timezone":"Etc/UTC","at":"2027-01-02T07:58:17.651729Z"}
+ 493.2 s  shared in flight mode  ->  At a glance / Sat, Jan 2 / Sat, Jan 2 / Gmail / Gmail / Photos / Photos / YouTube / YouTube / Home / Phone / Phone / Messages / Messages / Chrome / Chrome / Kanbo / Predicted app: Kanbo / Google search / Google app / Voice search / Google Lens  |  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}  |  POST /task/…/move {"date":"2027-01-03"}  |  POST /task {"text":"Call the printer tomorrow at 10","note":"","timezone":"Etc/UTC","at":"2027-01-02T07:58:02.045870Z"}  |  POST /task {"title":"Shop signs, prices","note":"https://signs.example/prices","timezone":"Etc/UTC","at":"2027-01-02T07:58:17.651729Z"}
+ 514.8 s  a connection again  ->  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}  |  POST /task/…/move {"date":"2027-01-03"}  |  POST /task {"text":"Call the printer tomorrow at 10","note":"","timezone":"Etc/UTC","at":"2027-01-02T07:58:02.045870Z"}  |  POST /task {"title":"Shop signs, prices","note":"https://signs.example/prices","timezone":"Etc/UTC","at":"2027-01-02T07:58:17.651729Z"}  |  POST /task {"title":"Ask about the lights","note":"","timezone":"Etc/UTC","at":"2027-01-02T07:58:30.264244Z"}
+ 519.4 s  tap Open menu  ->  /tasks  My tasks
+ 520.6 s  (that tap came too early: once more)
+ 523.8 s  tap Open menu  ->  /tasks  My tasks  over it: Menu
+ 526.5 s  tap =Settings  ->  /tasks  My tasks  over it: Menu, Settings
+ 529.1 s  tap Shortcuts  ->  /tasks  My tasks  over it: Menu, Settings
+ 533.0 s  tap Add Today to your Home Screen  ->  /tasks  My tasks  over it: Menu, Settings
+ 535.0 s  a place on the Home Screen  ->  Kanbo / Touch &amp; hold the widget to move it around the home screen / Today widget, 4 wide by 3 high See what’s due today and tick it off. / Today / Today / 3 left / Add a task / Send the invoice / 15:00 / Call the printer / Check the brief / Today / 4 × 3 / See what’s due today and tick it off. / Cancel / Add to home screen
+ 553.1 s  on the Home Screen  ->  Today / Today / 3 left / Add a task / Mark Call the printer as done / Call the printer / Mark Shop signs, prices as done / Shop signs, prices / Mark Ask about the lights as done / Ask about the lights / Home / Phone / Phone / Messages / Messages / Chrome / Chrome / Kanbo / Predicted app: Kanbo / Google search / Google app / Voice search / Google Lens
+ 565.0 s  ticked there  ->  Today / Today / 2 left / Add a task / Reopen Call the printer / Call the printer / Mark Shop signs, prices as done / Shop signs, prices / Mark Ask about the lights as done / Ask about the lights / Home / Phone / Phone / Messages / Messages / Chrome / Chrome / Kanbo / Predicted app: Kanbo / Google search / Google app / Voice search / Google Lens  |  asked: POST /task/…/done  |  POST /task/…/reply {"body":"The large one"}  |  POST /task/…/move {"date":"2027-01-03"}  |  POST /task {"text":"Call the printer tomorrow at 10","note":"","timezone":"Etc/UTC","at":"2027-01-02T07:58:02.045870Z"}  |  POST /task {"title":"Shop signs, prices","note":"https://signs.example/prices","timezone":"Etc/UTC","at":"2027-01-02T07:58:17.651729Z"}  |  POST /task {"title":"Ask about the lights","note":"","timezone":"Etc/UTC","at":"2027-01-02T07:58:30.264244Z"}  |  GET /today  |  GET /today  |  POST /task/…/done
+ 575.6 s  and taken back  ->  Today / Today / 3 left / Add a task / Mark Call the printer as done / Call the printer / Mark Shop signs, prices as done / Shop signs, prices / Mark Ask about the lights as done / Ask about the lights / Home / Phone / Phone / Messages / Messages / Chrome / Chrome / Kanbo / Predicted app: Kanbo / Google search / Google app / Voice search / Google Lens
+ 584.0 s  a picture is among the phone's own
+ 592.8 s  a picture shared  ->  Add to Kanbo / What needs doing? / Notes / When&#10;No date / When: No date / Where&#10;Personal / Where: Personal / Picture: whiteboard.jpg / The picture is added when you next open Kanbo. / Cancel / Add
+ 603.8 s  added  ->  asked: POST /task {"text":"Hang the picture","note":"","timezone":"Etc/UTC","at":"2027-01-02T08:00:22.743420Z"}  |  files: nothing
+ 609.6 s  Kanbo opened  ->  files: a file came: whiteboard.jpg, image/jpeg, 23 KB, 1536 x 2048, no place or camera in it  |  on "Hang the picture": whiteboard.jpg
+ 615.2 s  tap =Open  ->  /tasks?task=c0585e39-c1b5-4c1d-a5df-44ea4dcacada  My tasks  over it: Task: Hang the picture
+ 615.2 s  on its task  ->  1536 x 2048 whiteboard.jpg
+ 620.5 s  Back  ->  /tasks  My tasks
+ 634.5 s  a long one shared, as a file without a name for what it is  ->  Add to Kanbo / What needs doing? / Notes / When&#10;No date / When: No date / Where&#10;Personal / Where: Personal / Picture: conversation.jpg / The picture is added when you next open Kanbo. / Cancel / Add
+ 651.5 s  Kanbo opened  ->  as wide as it was: a file came: conversation.jpg, image/jpeg, 77 KB, 1080 x 12000, no place or camera in it  |  on "Read this one": conversation.jpg
+ 655.2 s  tap Open menu  ->  /tasks  My tasks  over it: Menu
+ 658.3 s  tap Ada Park  ->  /tasks  My tasks  over it: Menu, Account
+ 662.4 s  tap Sign out  ->  /tasks  (no heading)
+ 662.6 s  signed out  ->  the way in, on a fresh page
+ 673.7 s  “Scan a card” on the icon, signed out  ->  not there
+ 683.9 s  the tile, signed out  ->  Add a task / Open Kanbo and sign in first. / Cancel / Open Kanbo
+ 687.4 s  the Home Screen, signed out  ->  Today / Today / Add a task / Open Kanbo and sign in to see your day. / Home / Phone / Phone / Messages / Messages / Chrome / Chrome / Kanbo / Predicted app: Kanbo / Google search / Google app / Voice search / Google Lens
+ 689.6 s  signed out, one for the person before  ->  not shown
+ 691.6 s  opened after signing out  ->   | Kanbo Welcome back Continue with Google Continue with Apple Invited by email? Choose Share
+ 701.6 s  tap Continue with Apple  ->  /tasks  (no heading)
+ 707.9 s  back from Apple's page, its window has gone: true  ->  My tasks | N My tasks Northwind Studio · 6 open AP All businesses Open 6 Waiting on Done This week 1 
+ 719.4 s  “Scan a card” on the icon, signed in again  ->  there
+ 722.4 s  an invitation opened  ->  /  (no heading)  over it: Join Rillbrook?
+ 728.6 s  tap =Join Rillbrook  ->  /today  Today
+ 728.6 s  joined  ->  Today | R Today Rillbrook · Sat 2 Jan AP Day Week All businesses Press Enter to open. Use the up a
+ 730.8 s  tap =Add a task  ->  /today  Today  over it: Quick add a task  keyboard
+ 733.4 s  type "Ring Leo tomorrow at 10"  ->  /today  Today  over it: Quick add a task  keyboard
+ 738.0 s  tap =Today  ->  /today  Today
+ 738.0 s  its card  ->  Know when something needs you
+ 745.9 s  tap Turn on notifications  ->  /today  Today
+ 745.9 s  …and pressed  ->  it has gone
+ 748.1 s  tap My tasks  ->  /tasks  My tasks
+ 817.0 s  back a day later  ->  Since yesterday: 2 comments, 1 new task  |  /today  Today
+ 824.0 s  tap Since yesterday  ->  /inbox  Inbox
+ 824.0 s  its line  ->  Inbox | Inbox R Inbox Rillbrook · 3 new AP All businesses Inbox 4 Snoozed Archived Archive all New
+ 847.3 s  a notice about a comment  ->  in view, marked, of 19  ->  /inbox?task=df43558f-391a-4b74-9c7d-e729c728d451&comment=278b823b-e53b-488d-a9ae-bfb2b3a9427d  Inbox  over it: Task: Order the new sign
+ 852.7 s  a moment later  ->  in view, not marked, of 19
+ 854.2 s  Back  ->  /inbox  Inbox
+ 856.8 s  tap My tasks  ->  /tasks  My tasks
+ 859.4 s  tap Call the printer  ->  /tasks?task=330e8a0d-b1a0-4202-bfbc-19f0350b7542  My tasks  over it: Task: Call the printer
+ 859.4 s  another task  ->  /tasks?task=330e8a0d-b1a0-4202-bfbc-19f0350b7542  My tasks  over it: Task: Call the printer
+ 868.4 s  the phone closed it
+ 893.7 s  its notice, with Kanbo shut  ->  in view, marked, of 19  ->  /tasks?task=df43558f-391a-4b74-9c7d-e729c728d451&comment=278b823b-e53b-488d-a9ae-bfb2b3a9427d  My tasks  over it: Task: Order the new sign
+ 895.8 s  Back  ->  /tasks  My tasks
+ 898.4 s  tap My tasks  ->  /tasks  My tasks
+ 900.9 s  a task from a colleague, before the page is pulled down  ->  not there
+ 903.7 s  on the way down  ->  not there, the arrow is out
+ 907.7 s  let go  ->  there  ->  /tasks  My tasks
+ 909.8 s  tap My tasks  ->  /tasks  My tasks
+ 911.7 s  tap =Add a task  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+ 913.4 s  type "Measure the window"  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+ 917.3 s  tap Measure the window  ->  /tasks?task=aa34c030-ff8b-48c3-b85c-3f1ce1aba3e4  My tasks  over it: Task: Measure the window
+ 919.2 s  tap More actions  ->  /tasks?task=aa34c030-ff8b-48c3-b85c-3f1ce1aba3e4  My tasks  over it: Task: Measure the window, Task actions
+ 925.9 s  tap Take a photo  ->  /tasks?task=aa34c030-ff8b-48c3-b85c-3f1ce1aba3e4  My tasks  over it: Task: Measure the window
+ 926.0 s  the camera: com.android.camera2/com.android.camera.CaptureActivity
+ 929.4 s  closed  ->  /tasks?task=aa34c030-ff8b-48c3-b85c-3f1ce1aba3e4  My tasks  over it: Task: Measure the window
+ 929.7 s  the camera's photos  ->  JPEG_20270102_080544_4274008282188267205.jpg, just-now.jpg, long-ago.jpg
+ 929.8 s  links that open Kanbo  ->  yes /?task=0a0a0a0a-0000-4000-8000-000  |  yes /?claim=IIIIIIIIIIIIIIIIIIIIIIIIII  |  yes /p/0a0a0a0a-0000-4000-8000-0000000  |  yes /inbox  |  yes /crm  |  yes /crm/o/people/0a0a0a0a-0000-4000-8
+ 930.0 s  links that stay in the browser  ->  yes /  |  yes /?code=x  |  yes /?token_hash=x&type=invite&claim=I  |  yes /?calendar=finish&calendar_code=x  |  yes /crm/campaigns?canva=finish  |  yes /privacy  |  yes /delete-account  |  yes /admin  |  yes /f/x
+ 943.3 s  shared, to choose a day and a project  ->  Add to Kanbo / Shop lamps / https://lamps.example/brass / When&#10;No date / When: No date / Where&#10;Personal / Where: Personal / Cancel / Add
+ 952.3 s  the keyboard stays: true
+ 962.3 s  chosen  ->  Add to Kanbo / Shop lamps / https://lamps.example/brass / When&#10;Tomorrow / When: Tomorrow / Where&#10;Shop refit / Where: Shop refit / Cancel / Add
+ 969.7 s  added  ->  asked: POST /task {"title":"Shop lamps","note":"https://lamps.example/brass","timezone":"Etc/UTC","at":"2027-01-02T08:06:29.197254Z","date":"2027-01-03","projectId":"0a0a0a0a-0000-4000-8000-0000000000b1"}
+1020.1 s  a connection again  ->  asked: POST /task {"title":"Ask about the lamps","note":"","timezone":"Etc/UTC","at":"2027-01-02T08:06:58.377020Z","date":"2027-01-09","projectId":"0a0a0a0a-0000-4000-8000-0000000000b1"}
+1023.6 s  Kanbo says  ->  Back online “Ask about the lamps” was added. “Shop refit” is archived, so the task is in Personal. Open
+1029.2 s  opened once more  ->  NOTHING SAID
+1031.3 s  …once Kanbo has started  ->  only what's new: JPEG_20270102_080544_4274008282188267205.jpg, just-now.jpg
+1036.2 s  tap Open menu  ->  /today  Today
+1037.4 s  (that tap came too early: once more)
+1040.0 s  tap Open menu  ->  /today  Today  over it: Menu
+1042.0 s  tap Ada Park  ->  /today  Today  over it: Menu, Account
+1046.0 s  tap Sign out  ->  /today  (no heading)
+1046.1 s  signed out again  ->  the way in, on a fresh page
+1046.1 s  …and signed out  ->  none
+1053.2 s  tap Continue with Google  ->  /today  (no heading)
+1057.2 s  signed in again  ->  /today  (no heading)  over it: Before you go on
+1064.1 s  tap =Agree  ->  /today  Today
+1064.1 s  agreed: Ada agreed to the terms, 2026-12-31  ->  Today | N Today Northwind Studio · Sat 2 Jan AP Day Week All businesses Press Enter to open. Use t
+1071.8 s  opened again  ->  /today  Today  over it: Use Kanbo’s AI?
+1078.7 s  tap =Use the AI  ->  /today  Today
+1078.7 s  agreed: Ada agreed to the terms, 2026-12-31  |  Ada agreed to the ai, 2026-12-31  ->  /today  Today
+1080.8 s  a version that's too old  ->  Time to update Kanbo | Time to update Kanbo Time to update Kanbo This version is too old to work with your team’s
+1090.6 s  the number put right  ->  Today | N Today Northwind Studio · Sat 2 Jan AP Day Week All businesses Press Enter to open. Use t
+1113.7 s  the answer to a fresh page's first question goes astray  ->  3 of 60 asked at once, 0 of 60 after the message that asks nothing
+1129.8 s  tap My tasks  ->  /tasks  My tasks
+1131.8 s  tap =Add a task  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+1133.7 s  type "Paint the door 30m 2026-01-02"  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+1137.6 s  tap Paint the door  ->  /tasks?task=df9ea4a0-5423-4f4f-a9db-f719171890c2  My tasks  over it: Task: Paint the door
+1141.2 s  tap Start 30m focus  ->  /tasks  My tasks  over it: Focus mode
+1141.2 s  a focus block  ->  00:03 In flow · 30m goal | Your phone stays silent when the time is up. Switch it on  |  the countdown: none
+1147.6 s  tap Switch it on  ->  /tasks  My tasks  over it: Focus mode
+1147.7 s  switched on  ->  00:09 In flow · 30m goal | no line  |  the countdown: there
+1149.6 s  tap Pause focus timer  ->  /tasks  My tasks  over it: Focus mode
+1150.6 s  paused  ->  the countdown: gone
+1152.5 s  tap Resume focus timer  ->  /tasks  My tasks  over it: Focus mode
+1154.3 s  tap Exit  ->  /tasks  My tasks
+1157.5 s  tap Open menu  ->  /tasks  My tasks  over it: Menu
+1161.3 s  tap =Settings  ->  /tasks  My tasks  over it: Menu, Settings
+1164.4 s  tap Notifications  ->  /tasks  My tasks  over it: Menu, Settings
+1181.6 s  Show names and titles: off, and Kanbo left from there  ->  no name, the countdown is there  |  Silent / Android System / • / 25 minutes ago / Collapse / Serial console enabled / Performance is impacted. To disable, check bootloader. / Manage / Manage / Add a task / Add a task / Add a task / Int
+1185.3 s  When your focus time is up: off  ->  the countdown: gone
+1188.3 s  When your focus time is up: on, Show names and titles: on  ->  the countdown: there
+1190.2 s  tap Close settings  ->  /tasks  My tasks  over it: Menu
+1207.1 s  the phone's list, while it runs: Silent / Android System / • / 25 minutes ago / Collapse / Serial console enabled / Performance is impacted. To disable, check bootloader. / Manage / Manage / Add a task / Add a task / Add a task / Internet, AndroidWifi / Internet,AndroidWifi / Internet / Bluet
+1251.9 s  its end  ->  said about 1 s after  |  woken by gone, 5 ms after  |  the countdown: gone
+1269.4 s  a press on it  ->  /tasks  My tasks  over it: Menu, Focus mode  |  00:00 Done · 30m banked | no line  |  the notice: gone
+1290.8 s  notes written, and a tap beside the window  ->  it's still there
+1318.3 s  words that Kanbo won't have  ->  “Ask about everything” isn’t in Kanbo
+1322.6 s  what was written  ->  Ask about everything Door code 4411
+1324.7 s  tap =Copy  ->  /tasks  My tasks  over it: “Ask about everything” isn’t in Kanbo
+1324.7 s  copied  ->  Copied. Once it’s where you want it, you can delete it here.
+1328.4 s  tap =Delete it  ->  /tasks  My tasks
+1334.4 s  deleted, and opened again  ->  it has gone
+1346.2 s  tap Open menu  ->  /today  Today  over it: Menu
+1350.0 s  tap =Settings  ->  /today  Today  over it: Menu, Settings
+1353.1 s  tap Notifications  ->  /today  Today  over it: Menu, Settings
+1355.6 s  "Before a meeting", minutes  ->  0 -> 5
+1355.9 s  it may come late, and the row says so  |  No operations. Default mode: default
+1359.0 s  tap Alarms & reminders  ->  /today  Today  over it: Menu, Settings
+1359.0 s  its button  ->  Add to Kanbo / Ask about everything / Door code 4411 / When&#10;No date / When: No date / Where&#10;Personal / Where: Personal / Cancel / Add
+1363.9 s  allowed, and back in Kanbo  ->  the sentence has gone  |  SCHEDULE_EXACT_ALARM: allow
+1365.8 s  tap Close settings  ->  /today  Today  over it: Menu
+1365.8 s  the phone is to wake Kanbo for it: yes, to the minute
+1477.4 s  before a meeting  ->  said 1 s after it was due  |  woken by exact, 1 ms after
+1487.9 s  what it says  ->  Design review / In 5 minutes, at 8:20 AM / Join / Join / Silent / Serial console enabled / • 
+1496.5 s  Join  ->  opened outside Kanbo: com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity
+1515.6 s  a press on the notice itself  ->  /today  Today  |  the notice: gone
+1517.9 s  tap My tasks  ->  /tasks  My tasks
+1519.8 s  tap =Add a task  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+1521.5 s  type "Mend the gate 30m 2026-01-02"  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+1525.5 s  tap Mend the gate  ->  /tasks?task=02c72405-9dc9-46a4-9a68-353c1cf6bca1  My tasks  over it: Task: Mend the gate
+1529.0 s  tap Start 30m focus  ->  /tasks  My tasks  over it: Focus mode
+1529.1 s  a focus block on Android's level 36  ->  00:03 In flow · 30m goal | no line  |  flags=ONGOING_EVENT|ONLY_ALERT_ONCE  ->  NOT A LIVE UPDATE
+1538.8 s  the lock screen: Today / Today / 10 left / Add a task / Mark Call the printer as done / Call the printer / Mark Shop signs, prices as done / Shop signs, prices / Mark Ask about the lights as done / Ask about the lights / Mark Hang the picture as done / Hang the picture / Mark 
+1545.9 s  tap Pause focus timer  ->  /tasks  My tasks  over it: Focus mode
+1547.0 s  paused  ->  NO COUNTDOWN
+1548.9 s  tap Resume focus timer  ->  /tasks  My tasks  over it: Focus mode
+1549.9 s  going on  ->  flags=ONGOING_EVENT|ONLY_ALERT_ONCE  ->  NOT A LIVE UPDATE
+1551.8 s  tap Reset timer  ->  /tasks  My tasks  over it: Focus mode
+1552.8 s  stopped  ->  the countdown has gone
+1554.7 s  tap Exit  ->  /tasks  My tasks
+1581.0 s  Approve  ->  asked: POST /approval/…/approve {"asked":"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"}  |  GET /today  |  GET /today
+1605.8 s  one that has changed  ->  asked: POST /approval/…/approve {"asked":"00000000000000000000000000000000"}  |  GET /today
+1625.7 s  and told: yes
+1650.7 s  Add to Today  ->  asked: POST /task/…/today {"date":"2027-01-02","timezone":"Etc/UTC"}  |  GET /today  |  GET /today
+1681.8 s  a reply in the CRM  ->  asked: POST /crm/…/reply {"body":"I will ring them"}  |  GET /today  |  GET /today
+1721.5 s  Approve on a locked phone  ->  before the PIN: nothing  |  after it: POST /approval/…/approve {"asked":"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"}  |  GET /today  |  GET /today
+1722.2 s  the PIN is off again: Lock credential cleared
+1741.4 s  tap Open menu  ->  /tasks  My tasks  over it: Menu
+1747.7 s  tap =Calendar  ->  /calendar  Calendar
+1747.7 s  the Calendar page  ->  days: Saturday 2 January, Sunday 3 January, Monday 4 January, from 7.3 h  |  Team catch-up, event, 10:00 to 10:30, Saturday 2 January, Ada's calendar
+1753.4 s  the hours moved with a finger  ->  days: Saturday 2 January, Sunday 3 January, Monday 4 January, from 10.3 h
+1755.8 s  a swipe to the side  ->  days: Sunday 3 January, Monday 4 January, Tuesday 5 January, from 10.3 h
+1758.0 s  and back  ->  days: Friday 1 January, Saturday 2 January, Sunday 3 January, from 10.3 h
+1761.5 s  a finger held at 15:00 tomorrow  ->  /calendar  Calendar  over it: New task  keyboard
+1763.1 s  tap Title  ->  /calendar  Calendar  over it: New task  keyboard
+1764.6 s  type "Measure the shelf"  ->  /calendar  Calendar  over it: New task  keyboard
+1768.7 s  tap Add task  ->  /calendar  Calendar
+1768.8 s  added there  ->  Measure the shelf, task, 15:00 to 15:30, Saturday 2 January  |  Added “Measure the shelf” . Press Control Z to undo. Undo
+1780.8 s  held, and carried two hours down  ->  Measure the shelf, task, 17:00 to 17:30, Saturday 2 January  |  Moved “Measure the shelf” . Press Control Z to undo. Undo
+1783.1 s  tap =Undo  ->  /calendar  Calendar
+1783.1 s  Undo  ->  Measure the shelf, task, 15:00 to 15:30, Saturday 2 January
+1785.7 s  a tap on it  ->  /calendar  Calendar  over it: Measure the shelf
+1787.5 s  Back  ->  /calendar  Calendar
+1787.5 s  and Back  ->  days: Friday 1 January, Saturday 2 January, Sunday 3 January, from 10.3 h
+1789.1 s  tap Shown  ->  /calendar  Calendar  over it: Shown
+1791.7 s  tap =Month  ->  /calendar  Calendar
+1795.2 s  Month  ->  month  |  Measure the shelf, task, 15:00 to 15:30, Saturday 2 January  |  NOT THERE
+1797.1 s  tap Shown  ->  /calendar  Calendar  over it: Shown
+1799.6 s  tap =List  ->  /calendar  Calendar
+1803.2 s  List  ->  list  |  Measure the shelf, task, 15:00 to 15:30, Saturday 2 January  |  Harbour & Vale, first ideas, event, 09:00 to 10:00, Sunday 3 January, Ada's calendar
+1805.0 s  tap Shown  ->  /calendar  Calendar  over it: Shown
+1807.6 s  tap =3 days  ->  /calendar  Calendar
+1811.2 s  3 days  ->  days: Friday 1 January, Saturday 2 January, Sunday 3 January, from 7.3 h  |  Measure the shelf, task, 15:00 to 15:30, Saturday 2 January  |  Harbour & Vale, first ideas, event, 09:00 to 10:00, Sunday 3 January, Ada's calendar
+1824.8 s  tap Open menu  ->  /today  Today  over it: Menu
+1830.0 s  tap =Calendar  ->  /calendar  Calendar
+1833.6 s  without a connection  ->  offline  |  You're offline. Changes to tasks and your comments are saved here and sent when you're back.  |  Order the new sign and Call the printer  |  days: Saturday 2 January, Sunday 3 January, Monday 4 January, from 7.3 h  |  Measure the shelf, task, 15:00 to 15:30, Saturday 2 January  |  NOT THERE
+1842.0 s  tap =Today  ->  /calendar  Calendar
+1848.7 s  one more start: Today  ->  after 2.2 s (there 880 ms after its page began)  |  /today  Today
+1864.0 s  20,000 tasks, read for the first time  ->  after 8.2 s (there 7092 ms after its page began)  |  /today  Today
+1884.2 s  20016 tasks on the phone's shelf, and 92 letters about them in the page's own storage
+1938.9 s  opened again, with a sign-in that has run out  ->  after 2.3 s (there 1222 ms after its page began)  |  /today  Today
+1956.8 s  in flight mode  ->  after 2.2 s (there 1201 ms after its page began)  |  /today  Today
+1960.3 s  20016 tasks on the phone's shelf, and 92 letters about them in the page's own storage
+1964.4 s  tap Search  ->  /today  Today  over it: Command palette
+1966.7 s  type "shelf 12346"  ->  /today  Today  over it: Command palette  keyboard
+1969.2 s  one of them looked for there: found

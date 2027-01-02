@@ -1,0 +1,108 @@
+  system-images;android-36-ext18;google_apis;arm64-v8a                            | 1                 | Google APIs ARM 64 v8a System Image                                             
+  system-images;android-36-ext18;google_apis;x86_64                               | 1                 | Google APIs Intel x86_64 Atom System Image                                      
+  system-images;android-36-ext18;google_apis_playstore;arm64-v8a                  | 1                 | Google Play ARM 64 v8a System Image                                             
+  system-images;android-36-ext18;google_apis_playstore;x86_64                     | 1                 | Google Play Intel x86_64 Atom System Image                                      
+  system-images;android-36-ext19;google_apis;arm64-v8a                            | 1                 | Google APIs ARM 64 v8a System Image                                             
+  system-images;android-36-ext19;google_apis;x86_64                               | 1                 | Google APIs Intel x86_64 Atom System Image                                      
+  system-images;android-36-ext19;google_apis_playstore;arm64-v8a                  | 1                 | Google Play ARM 64 v8a System Image                                             
+  system-images;android-36-ext19;google_apis_playstore;x86_64                     | 1                 | Google Play Intel x86_64 Atom System Image                                      
+  system-images;android-36.1;android-automotive-playstore;arm64-v8a               | 2                 | Android Automotive with Google Play arm64-v8a System Image                      
+  system-images;android-36.1;android-automotive-playstore;x86_64                  | 2                 | Android Automotive with Google Play x86_64 System Image                         
+  system-images;android-36.1;android-automotive;arm64-v8a                         | 2                 | Android Automotive with Google APIs arm64-v8a System Image                      
+  system-images;android-36.1;android-automotive;x86_64                            | 2                 | Android Automotive with Google APIs x86_64 System Image                         
+  system-images;android-36.1;android-wear-signed;arm64-v8a                        | 1                 | Wear OS 6.1 ARM 64 v8a System Image (signed)                                    
+  system-images;android-36.1;android-wear-signed;x86_64                           | 1                 | Wear OS 6.1 Intel x86_64 Atom System Image (signed)                             
+  system-images;android-36.1;google_apis;arm64-v8a                                | 4                 | Google APIs ARM 64 v8a System Image                                             
+  system-images;android-36.1;google_apis;x86_64                                   | 4                 | Google APIs Intel x86_64 Atom System Image                                      
+  system-images;android-36.1;google_apis_playstore;arm64-v8a                      | 4                 | Google Play ARM 64 v8a System Image                                             
+  system-images;android-36.1;google_apis_playstore;x86_64                         | 4                 | Google Play Intel x86_64 Atom System Image                                      
+  system-images;android-36.1;google_apis_playstore_ps16k;arm64-v8a                | 4                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-36.1;google_apis_playstore_ps16k;x86_64                   | 4                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-36.1;google_apis_ps16k;arm64-v8a                          | 4                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-36.1;google_apis_ps16k;x86_64                             | 4                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-36;ai-glasses;arm64-v8a                                   | 6                 | Intelligent Eyewear ARM 64 v8a System Image (Developer Preview)                 
+  system-images;android-36;ai-glasses;x86_64                                      | 6                 | Intelligent Eyewear Intel x86_64 Atom System Image (Developer Preview)          
+  system-images;android-36;android-tv;arm64-v8a                                   | 4                 | Android TV ARM 64 v8a System Image                                              
+  system-images;android-36;android-tv;x86                                         | 4                 | Android TV Intel x86 Atom System Image                                          
+  system-images;android-36;android-tv;x86_64                                      | 4                 | Android TV Intel x86_64 Atom System Image                                       
+  system-images;android-36;android-wear-signed;arm64-v8a                          | 1                 | Wear OS 6.0 ARM 64 v8a System Image (signed)                                    
+  system-images;android-36;android-wear-signed;x86_64                             | 1                 | Wear OS 6.0 Intel x86_64 Atom System Image (signed)                             
+  system-images;android-36;aosp_atd;arm64-v8a                                     | 1                 | AOSP ATD ARM 64 System Image                                                    
+  system-images;android-36;aosp_atd;x86_64                                        | 1                 | AOSP ATD Intel x86_64 Atom System Image                                         
+  system-images;android-36;default;arm64-v8a                                      | 2                 | ARM 64 v8a System Image                                                         
+  system-images;android-36;default;x86_64                                         | 2                 | Intel x86_64 Atom System Image                                                  
+  system-images;android-36;google-tv-ps16k;arm64-v8a                              | 4                 | 16 KB Page Size Google TV ARM 64 v8a System Image                               
+  system-images;android-36;google-tv-ps16k;x86_64                                 | 4                 | 16 KB Page Size Google TV Intel x86_64 Atom System Image                        
+  system-images;android-36;google-tv;arm64-v8a                                    | 4                 | Google TV ARM 64 v8a System Image                                               
+  system-images;android-36;google-tv;x86                                          | 4                 | Google TV Intel x86 Atom System Image                                           
+  system-images;android-36;google-tv;x86_64                                       | 4                 | Google TV Intel x86_64 Atom System Image                                        
+  system-images;android-36;google_apis;arm64-v8a                                  | 7                 | Google APIs ARM 64 v8a System Image                                             
+  system-images;android-36;google_apis;x86_64                                     | 7                 | Google APIs Intel x86_64 Atom System Image                                      
+  system-images;android-36;google_apis_playstore;arm64-v8a                        | 7                 | Google Play ARM 64 v8a System Image                                             
+  system-images;android-36;google_apis_playstore;x86_64                           | 7                 | Google Play Intel x86_64 Atom System Image                                      
+  system-images;android-36;google_apis_playstore_ps16k;arm64-v8a                  | 7                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-36;google_apis_playstore_ps16k;x86_64                     | 7                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-36;google_apis_playstore_tablet;arm64-v8a                 | 2                 | Google Play Tablet ARM 64 v8a System Image                                      
+  system-images;android-36;google_apis_playstore_tablet;x86_64                    | 2                 | Google Play Tablet Intel x86_64 Atom System Image                               
+  system-images;android-36;google_apis_ps16k;arm64-v8a                            | 7                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-36;google_apis_ps16k;x86_64                               | 7                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-36;google_apis_tablet;arm64-v8a                           | 2                 | Google APIs Tablet ARM 64 v8a System Image                                      
+  system-images;android-36;google_apis_tablet;x86_64                              | 2                 | Google APIs Tablet Intel x86_64 Atom System Image                               
+  system-images;android-36;google_atd;arm64-v8a                                   | 1                 | Google APIs ATD ARM 64 System Image                                             
+  system-images;android-36;google_atd;x86_64                                      | 1                 | Google APIs ATD Intel x86_64 Atom System Image                                  
+  system-images;android-37.0;android-wear-signed;arm64-v8a                        | 1                 | Wear OS 7.0 ARM 64 v8a System Image (signed)                                    
+  system-images;android-37.0;android-wear-signed;x86_64                           | 1                 | Wear OS 7.0 Intel x86_64 Atom System Image (signed)                             
+  system-images;android-37.0;aosp_atd;arm64-v8a                                   | 1                 | AOSP ATD ARM 64 System Image                                                    
+  system-images;android-37.0;aosp_atd;x86_64                                      | 1                 | AOSP ATD Intel x86_64 Atom System Image                                         
+  system-images;android-37.0;default;arm64-v8a                                    | 6                 | ARM 64 v8a System Image                                                         
+  system-images;android-37.0;default;x86_64                                       | 6                 | Intel x86_64 Atom System Image                                                  
+  system-images;android-37.0;google_apis;arm64-v8a                                | 8                 | Google APIs ARM 64 v8a System Image                                             
+  system-images;android-37.0;google_apis;x86_64                                   | 8                 | Google APIs Intel x86_64 Atom System Image                                      
+  system-images;android-37.0;google_apis_playstore;arm64-v8a                      | 8                 | Google Play ARM 64 v8a System Image                                             
+  system-images;android-37.0;google_apis_playstore;x86_64                         | 8                 | Google Play Intel x86_64 Atom System Image                                      
+  system-images;android-37.0;google_apis_playstore_ps16k;arm64-v8a                | 8                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-37.0;google_apis_playstore_ps16k;x86_64                   | 8                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-37.0;google_apis_ps16k;arm64-v8a                          | 8                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-37.0;google_apis_ps16k;x86_64                             | 8                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-37.0;google_atd;arm64-v8a                                 | 7                 | Google APIs ATD ARM 64 System Image                                             
+  system-images;android-37.0;google_atd;x86_64                                    | 7                 | Google APIs ATD Intel x86_64 Atom System Image                                  
+  system-images;android-37.1;google_apis_playstore_ps16k;arm64-v8a                | 9                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-37.1;google_apis_playstore_ps16k;x86_64                   | 9                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-37.1;google_apis_ps16k;arm64-v8a                          | 9                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-37.1;google_apis_ps16k;x86_64                             | 9                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-37.2-beta1;google_apis_playstore_ps16k;arm64-v8a          | 1                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-37.2-beta1;google_apis_playstore_ps16k;x86_64             | 1                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-37.2-beta1;google_apis_ps16k;arm64-v8a                    | 1                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-37.2-beta1;google_apis_ps16k;x86_64                       | 1                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-37.2-beta2;google_apis_playstore_ps16k;arm64-v8a          | 2                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-37.2-beta2;google_apis_playstore_ps16k;x86_64             | 2                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-37.2-beta2;google_apis_ps16k;arm64-v8a                    | 2                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-37.2-beta2;google_apis_ps16k;x86_64                       | 2                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-37.2-beta3;google_apis_playstore_ps16k;arm64-v8a          | 3                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-37.2-beta3;google_apis_playstore_ps16k;x86_64             | 3                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-37.2-beta3;google_apis_ps16k;arm64-v8a                    | 3                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-37.2-beta3;google_apis_ps16k;x86_64                       | 3                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-37.2;android-wear-signed;arm64-v8a                        | 1                 | Wear OS 7.1 ARM 64 v8a System Image (signed)                                    
+  system-images;android-37.2;android-wear-signed;x86_64                           | 1                 | Wear OS 7.1 Intel x86_64 Atom System Image (signed)                             
+  system-images;android-37.2;aosp_atd;arm64-v8a                                   | 8                 | AOSP ATD ARM 64 System Image                                                    
+  system-images;android-37.2;aosp_atd;x86_64                                      | 8                 | AOSP ATD Intel x86_64 Atom System Image                                         
+  system-images;android-37.2;default;arm64-v8a                                    | 8                 | ARM 64 v8a System Image                                                         
+  system-images;android-37.2;default;x86_64                                       | 8                 | Intel x86_64 Atom System Image                                                  
+  system-images;android-37.2;google_apis;arm64-v8a                                | 8                 | Google APIs ARM 64 v8a System Image                                             
+  system-images;android-37.2;google_apis;x86_64                                   | 8                 | Google APIs Intel x86_64 Atom System Image                                      
+  system-images;android-37.2;google_apis_playstore;arm64-v8a                      | 8                 | Google Play ARM 64 v8a System Image                                             
+  system-images;android-37.2;google_apis_playstore;x86_64                         | 8                 | Google Play Intel x86_64 Atom System Image                                      
+  system-images;android-37.2;google_apis_playstore_ps16k;arm64-v8a                | 8                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-37.2;google_apis_playstore_ps16k;x86_64                   | 8                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-37.2;google_apis_ps16k;arm64-v8a                          | 8                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-37.2;google_apis_ps16k;x86_64                             | 8                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-37.2;google_atd;arm64-v8a                                 | 8                 | Google APIs ATD ARM 64 System Image                                             
+  system-images;android-37.2;google_atd;x86_64                                    | 8                 | Google APIs ATD Intel x86_64 Atom System Image                                  
+  system-images;android-38.0-beta1;google_apis_playstore_ps16k;arm64-v8a          | 1                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-38.0-beta1;google_apis_playstore_ps16k;x86_64             | 1                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-38.0-beta1;google_apis_ps16k;arm64-v8a                    | 1                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-38.0-beta1;google_apis_ps16k;x86_64                       | 1                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      
+  system-images;android-38.0-beta2;google_apis_playstore_ps16k;arm64-v8a          | 2                 | 16 KB Page Size Google Play ARM 64 v8a System Image                             
+  system-images;android-38.0-beta2;google_apis_playstore_ps16k;x86_64             | 2                 | 16 KB Page Size Google Play Intel x86_64 Atom System Image                      
+  system-images;android-38.0-beta2;google_apis_ps16k;arm64-v8a                    | 2                 | 16 KB Page Size Google APIs ARM 64 v8a System Image                             
+  system-images;android-38.0-beta2;google_apis_ps16k;x86_64                       | 2                 | 16 KB Page Size Google APIs Intel x86_64 Atom System Image                      

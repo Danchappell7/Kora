@@ -1,0 +1,63 @@
+  80.8 s  the phone is 87% idle
+  80.9 s  started, as on the very first day
+  82.8 s  reached the page
+  83.0 s  TypeError: Cannot read properties of null (reading 'innerText')
+    at <anonymous>:1:120
+  83.2 s  interactive | visible | no heading |  | 2 files
+  83.5 s  interactive | visible | no heading | Loading your workspace… | 29 files
+  83.9 s  complete | visible | Today | Today Foundrise · Sat 2 Jan DO Day Week All busine | 49 files
+  84.8 s  the page's thread worked for 0.0 s and waited for a turn for 0.1 s
+  88.7 s  busy for: 493+61 819+78 1125+246 1498+120 1644+100 1926+220 2217+125
+  93.9 s  the page starts at 0,136 of Physical size: 1080x2400; hover false, finger true, clock 0px, 412x839, its bar takes 0px, Chrome/133.0.6943.137
+  95.7 s  tap My tasks  ->  /tasks  My tasks
+  97.9 s  tap Finalise Q3 launch  ->  /tasks?task=t-1  My tasks  over it: Task: Finalise Q3 launch narrative deck
+ 101.3 s  Back  ->  /tasks  My tasks
+ 103.2 s  tap Finalise Q3 launch  ->  /tasks?task=t-1  My tasks  over it: Task: Finalise Q3 launch narrative deck
+ 105.2 s  swipe from the edge  ->  /tasks  My tasks
+ 107.7 s  swipe from the edge  ->  /today  Today
+ 107.7 s  no task was completed by that
+ 109.7 s  tap My tasks  ->  /tasks  My tasks
+ 111.6 s  tap Open menu  ->  /tasks  My tasks  over it: Menu
+ 115.2 s  tap Projects  ->  /projects  Projects
+ 117.4 s  Back  ->  /tasks  My tasks
+ 119.3 s  tap Add a task  ->  /tasks  My tasks  keyboard
+ 123.5 s  type "Call the printer tomorrow"  ->  /tasks  My tasks  keyboard
+ 125.4 s  Back  ->  /tasks  My tasks
+ 126.9 s  Back  ->  /today  Today
+ 129.1 s  tap My tasks  ->  /tasks  My tasks
+ 129.1 s  the task typed before going back is there
+ 132.6 s  tap CRM  ->  /crm  Home
+ 134.8 s  tap Open menu  ->  /crm  Home  over it: Menu
+ 138.6 s  tap Companies  ->  /crm/o/companies  Companies
+ 141.4 s  tap Gantry Works  ->  /crm/o/companies/e4e610e8-3f4d-48c3-a89e-dc6a7d9ea8a4  Gantry Works
+ 144.3 s  tap Add a note  ->  /crm/o/companies/e4e610e8-3f4d-48c3-a89e-dc6a7d9ea8a4  Gantry Works  over it: New note  keyboard
+ 145.9 s  type "They open in spring"  ->  /crm/o/companies/e4e610e8-3f4d-48c3-a89e-dc6a7d9ea8a4  Gantry Works  over it: New note  keyboard
+ 147.7 s  Back  ->  /crm/o/companies/e4e610e8-3f4d-48c3-a89e-dc6a7d9ea8a4  Gantry Works  over it: New note
+ 149.2 s  Back  ->  /crm/o/companies/e4e610e8-3f4d-48c3-a89e-dc6a7d9ea8a4  Gantry Works
+ 149.2 s  /crm/o/companies/e4e610e8-3f4d-48c3-a89e-dc6a7d9ea8a4  Gantry Works
+ 151.1 s  tap CRM  ->  /crm  Home
+ 152.9 s  tap Search  ->  /crm  Home  over it: Search the CRM  keyboard
+ 154.2 s  type "harbour"  ->  /crm  Home  over it: Search the CRM  keyboard
+ 156.0 s  Back  ->  /crm  Home  over it: Search the CRM
+ 157.5 s  Back  ->  /crm  Home
+ 159.4 s  tap My tasks  ->  /tasks  My tasks
+ 161.3 s  tap Finalise Q3 launch  ->  /tasks?task=t-1  My tasks  over it: Task: Finalise Q3 launch narrative deck
+ 163.2 s  tap Add a comment  ->  /tasks?task=t-1  My tasks  over it: Task: Finalise Q3 launch narrative deck  keyboard
+ 164.6 s  type "Still writing"  ->  /tasks?task=t-1  My tasks  over it: Task: Finalise Q3 launch narrative deck  keyboard
+ 173.7 s  the phone closed it: true
+ 178.1 s  opened again  ->  My tasks | My tasks Foundrise · 8 open DO All businesses Open 8 Waiting on 12 Done Today 4 , 4 tasks 
+ 180.0 s  the comment says "Still writing"  ->  /tasks?task=t-1  My tasks  over it: Task: Finalise Q3 launch narrative deck
+ 183.4 s  Back  ->  /tasks  My tasks
+ 186.0 s  tap Today  ->  /tasks  My tasks
+ 189.1 s  left with Back
+ 210.3 s  a new task from the icon  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+ 212.2 s  type "Order more chairs"  ->  /tasks  My tasks  over it: Quick add a task  keyboard
+ 215.9 s  tap My tasks  ->  /tasks  My tasks
+ 215.9 s  it is among the tasks
+ 236.5 s  the same with Kanbo closed  ->  /today  Today  over it: Quick add a task  keyboard
+ 252.1 s  the Inbox from the icon  ->  /inbox  Inbox
+ 267.2 s  the search from the icon  ->  /search  Search  keyboard
+ 310.5 s  this phone has no reader yet (it comes through Google Play), and Kanbo says so: on with the words  |  /crm  Home  over it: Your phone can't read cards yet
+ 313.4 s  tap Try again  ->  /crm  Home  over it: Check the details
+ 315.2 s  a card, from the icon  ->  /crm  Home  over it: Check the details  |  Ivy, Chen, Head of Buying, 12 Mill Lane, Falmouth, TR11 3XA, United Kingdom, 12 Mill Lane, Falmouth, TR11 3XA  /  Check the details Read from the card. Nothing is saved until you tap Save. Name Email addresses ivy.chen@harbourandvale.example Company H Harbour & Vale Job title Phone numbers +44 7700 900123 Primary location Address City County or state Postcode Country 🇬🇧 United Kingdom You already have this person Sean Osei Same phone number opens in a new tab Also on the card Fax 020 7946 0299 Show 7 more d
+ 321.5 s  a second start: Today after 2.2 s
