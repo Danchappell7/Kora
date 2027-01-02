@@ -113,7 +113,9 @@ final class Touch: XCTestCase {
         let form = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'Check the details'")).firstMatch
         let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
         for i in 1...4 {
-            guard photos.firstMatch.waitForExistence(timeout: 20) else { say("NO PHOTOS TO CHOOSE FROM  ->  \(labels(app, 260))"); photo("\(name)-none"); return false }
+            // (the photos are another program's page in Kanbo's: XCTest can see them later than a person does)
+            if !photos.firstMatch.waitForExistence(timeout: 20) { let first = app.buttons["Photos"].firstMatch; if first.exists { first.tap() } }
+            guard photos.firstMatch.waitForExistence(timeout: 30) else { say("NO PHOTOS TO CHOOSE FROM  ->  \(labels(app, 260))"); photo("\(name)-none"); return false }
             sleep(2); photo("\(name)-photos-\(i)")
             // (which end the newest is at has changed between systems: where it should be from the first, then from the last, and then their neighbours)
             let all = photos.allElementsBoundByIndex, at = [nth, all.count - 1 - nth, nth == 0 ? 1 : 0, all.count - 2][i - 1]
@@ -467,6 +469,11 @@ final class Touch: XCTestCase {
     func tell(_ name: String, _ words: String?) {
         if let words { try? words.write(toFile: out + "/" + name, atomically: true, encoding: .utf8) } else { try? FileManager.default.removeItem(atPath: out + "/" + name) }
     }
+    /// Does this phone show names and titles? As it last told the pretend service: the switch itself is two things to XCTest, and only one has a value.
+    func named() -> Bool {
+        let all = (try? String(contentsOfFile: out + "/iphone-signin-service.txt", encoding: .utf8)) ?? ""
+        return !(all.components(separatedBy: "\n").last { $0.contains("this phone: ") }?.hasSuffix("no names") ?? false)
+    }
     /// What the pretend service has noted of what Ada agreed to.
     func agreed() -> String {
         let all = (try? String(contentsOfFile: out + "/iphone-signin-service.txt", encoding: .utf8)) ?? ""
@@ -567,9 +574,10 @@ final class Touch: XCTestCase {
         }
         func back() { app.activate(); _ = app.wait(for: .runningForeground, timeout: 15); sleep(2) }
         let over = "No focus block is running"
+        // (Kanbo in front first, whatever the step before ended with: a question to one that isn't takes a minute and a half, and ends the test)
+        back(); if thing("=Exit").exists { tap("=Exit") }
         // (the names were switched off for the last one)
-        if thing("=Exit").exists { tap("=Exit") }
-        tap("Open menu"); tap("=Settings", wait: 3); tap("Notifications", wait: 3); tap("=Show names and titles"); tap("Close settings")
+        if !named() { tap("Open menu"); tap("=Settings", wait: 3); tap("Notifications", wait: 3); tap("=Show names and titles"); tap("Close settings") }
         tap("My tasks"); add("Mend the gate 5m 2026-01-02"); tap("Mend the gate"); tap("Start 5m focus", wait: 3)
         list("in-41-lock"); say("on the Lock Screen: \(shown("Mend the gate").exists ? "the task is there" : "NO TASK")  ->  \(labels(home, 260))")
         back(); tap("Pause focus timer"); list("in-41-lock-paused"); say("paused: \(shown("Paused").exists ? "it says so" : "IT DOESN'T SAY SO")  ->  \(labels(home, 260))")
@@ -616,10 +624,16 @@ final class Touch: XCTestCase {
         // (the phone's own list of choices opens over the page)
         tap("Before a meeting"); let five = app.buttons["5 minutes"].firstMatch.waitForExistence(timeout: 5) ? app.buttons["5 minutes"].firstMatch : app.descendants(matching: .any).matching(NSPredicate(format: "label == '5 minutes'")).firstMatch
         if five.exists { five.tap(); sleep(3) } else { say("NO LIST OF MINUTES  ->  \(see())") }
-        let names = opener("Show names and titles"); if names.exists, "\(names.value ?? "")" == "0" { tap("=Show names and titles") }   // (switched off before, for the focus block)
+        for _ in 1...2 where !named() { tap("=Show names and titles"); sleep(4) }; say("names and titles: \(named() ? "on" : "STILL OFF")")   // (switched off before, for the focus block)
         photo("in-40-meeting-settings"); say("its row in Settings: \(says("moved or cancelled since then isn't known yet") ? "there" : "NOT THERE")")
         XCUIDevice.shared.press(.home)
-        guard shown(words).waitForExistence(timeout: max(10, due.timeIntervalSinceNow + 45)) else { say("THE PHONE DIDN'T SAY THAT THERE'S A MEETING"); photo("in-40-meeting"); return tell("meeting", nil) }
+        // (looked for once a second: one without the name in it says that there is one, and that it's the name that's missing)
+        let bare = shown("A meeting"); var late = false
+        for _ in 1...Int(max(10, due.timeIntervalSinceNow + 45)) { if shown(words).exists { break }; if bare.exists { late = true }; sleep(1) }
+        guard shown(words).exists else {
+            say(late ? "THE PHONE SAID IT WITHOUT THE MEETING'S NAME" : "THE PHONE DIDN'T SAY THAT THERE'S A MEETING"); photo("in-40-meeting"); tell("meeting", nil)
+            app.activate(); _ = app.wait(for: .runningForeground, timeout: 15); return
+        }
         say("before a meeting  ->  said \(Int(Date().timeIntervalSince(due))) s after it was due: \(shown(words).label.prefix(120))\(shown("she declined").exists ? "  |  THE ONE SHE DECLINED IS THERE TOO" : "")"); photo("in-40-meeting")
         if !shown(words).isHittable { home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))); sleep(2) }
         if shown(words).exists { shown(words).press(forDuration: 1.3) }
