@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   clampWindow, cleanIdentity, dedupeEvents, distinctColours, eventId, fetchTargets, idTokenIdentity, isUuid, mapLimit, missingSelectionColumn,
   normaliseGoogleCalendars, normaliseMicrosoftCalendars, paintCalendars, PALETTE, parseSelected, primarySelection, safeColour,
-  sameEmail, selectionFrom, TimeoutError, unsavedPrimaryColours, validateSelection, withTimeout, MAX_SELECTED,
+  sameEmail, selectionFrom, shareAnswers, TimeoutError, unsavedPrimaryColours, validateSelection, withTimeout, MAX_SELECTED,
 } from "./calendars";
 
 afterEach(() => { vi.useRealTimers(); });
@@ -151,6 +151,22 @@ describe("event ids and de-duplication", () => {
       { id: "5", start: "2026-10-05T08:00:00Z" },
     ];
     expect(dedupeEvents(evs).map((e) => e.id)).toEqual(["1", "3", "4", "5"]);
+    // (and the one that's kept says where else it is, where it's in more than one)
+    const in_ = dedupeEvents(evs.map((e) => ({ ...e, cal: `c|${e.id}` })), undefined, (e) => e.cal); expect(in_.map((e) => e.also)).toEqual(in_.map((e) => (e.id === "1" ? ["c|2"] : undefined)));
+  });
+  it("two in one calendar are two days of a series at the same hour, and both stay; the same calendar read through two accounts is still once", () => {
+    const at = "2026-10-06T08:00:00Z", e = (id: string, cal: string, start = at) => ({ id, uid: "standup@x", start, cal }), ids = (l: { id: string }[]) => l.map((x) => x.id), where = (x: { cal: string }) => x.cal;
+    expect(ids(dedupeEvents([e("mon", "a|work"), e("tue", "a|work"), e("wed", "a|work", "2026-10-07T08:00:00Z")], undefined, where))).toEqual(["mon", "tue", "wed"]);
+    // (each of them once over the calendars, by the best copy, and one that only the other calendar has)
+    const two = dedupeEvents([e("mon", "a|team"), e("tue", "a|team"), e("mon2", "b|team"), e("tue2", "b|team")], undefined, where);
+    expect(two.map((x) => [x.id, x.also])).toEqual([["mon", ["b|team"]], ["tue", ["b|team"]]]);
+    expect(ids(dedupeEvents([e("one", "a|team"), e("one2", "b|team"), e("more", "b|team")], (x) => (x.cal === "b|team" ? 1 : 0), where))).toEqual(["one2", "more"]);
+    expect(ids(dedupeEvents([e("one", "a|team"), e("one2", "b|team"), e("more", "b|team")], undefined, where))).toEqual(["one", "more"]);
+  });
+  it("…and no is said to each of them by itself", () => {
+    const day = (answer?: "yes" | "no") => ({ uid: "u", start: "2026-10-06T08:00:00Z", own: true, cal: "a", ...(answer ? { answer } : {}) });
+    expect(shareAnswers([day("no"), day("yes")], (e) => e.cal).map((e) => e.remind)).toEqual([false, undefined]);
+    expect(shareAnswers([day("no"), { ...day("yes"), cal: "b" }], (e) => e.cal).map((e) => e.remind)).toEqual([undefined, undefined]);
   });
 });
 

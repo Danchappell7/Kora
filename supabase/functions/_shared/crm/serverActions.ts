@@ -17,7 +17,7 @@ import { cacheFor, MAIL_ACTIONS, pumpMailboxes, pumpSending, step, type Handler,
 import { activeEnrollments, endAndTell, type SequenceCache } from "./serverSequences.ts";
 import { isTimeZone } from "./sequence.ts";
 import { answerRun, cancelRun, cancelRuns, pumpEvents, pumpRuns, pumpSchedules, receiveHook, retryRun, runByHand, tidyWorkflows, webhookUrl } from "./serverWorkflow.ts";
-import { asKanbo, by, rationed, readUnsubscribeToken, WORK, type Caller, type Deps } from "./server.ts";
+import { asKanbo, beforeOpening, by, isOpen, NOT_ON, openFrom, QUIET, rationed, readUnsubscribeToken, WORK, type Caller, type Deps } from "./server.ts";
 import { NO_YES, withoutYes } from "../aiYes.ts";
 import { hit } from "../limits.ts";
 import type { CrmRecord, Id } from "./types.ts";
@@ -33,6 +33,7 @@ export async function enter(d: Deps, who: { userId: Id; db: Sb }, workspaceId: u
   const model = await loadModel(d.admin, workspaceId);
   const member = model.members.find((m) => m.id === who.userId);
   if (!member || member.role === "guest") throw forbidden("The CRM is for the team in this workspace, not for guests.");
+  if (!(await isOpen(d, workspaceId))) throw forbidden(NOT_ON);
   return { userId: who.userId, member, db: who.db, model };
 }
 
@@ -119,7 +120,9 @@ async function dressCompanies(d: Deps, ws: Id | null, cache: SequenceCache, dead
       if (!(await hit(d.admin as never, `crm-look-ups:${x.workspace_id}`, { windowSec: 86_400, max: LOOK_UPS_A_DAY, now: d.now().getTime() })).allowed) { full.add(x.workspace_id); taken--; continue; }
       const [r] = await many<CrmRecord>("crm_records", d.admin.from("crm_records").select("*").eq("id", x.id).limit(1));
       if (!r) continue;
-      const got = await enrichOne(d, await cache.model(x.workspace_id), r, asKanbo(d, x.workspace_id, null), null).catch((e) => { d.warn("company website", nameOf(e)); return null; });
+      // (one that a mailbox met while the team's CRM was closed sets off no workflows, and nor does what its website says)
+      const m = await cache.model(x.workspace_id), old = /^(email|calendar)$/.test(r.createdSource ?? "") && !beforeOpening(m, r.createdAt) && beforeOpening(m, r.comms?.first?.at);
+      const got = await enrichOne(d, m, r, asKanbo(d, x.workspace_id, null, old ? QUIET : 0), null).catch((e) => { d.warn("company website", nameOf(e)); return null; });
       await run(d.admin.rpc("crm_svc_looked_up", { p_record: x.id, p_found: !!got }));
       if (got) done++;
     }
@@ -132,7 +135,7 @@ async function dressCompanies(d: Deps, ws: Id | null, cache: SequenceCache, dead
 export const TICK_PARTS = ["email", "sync", "workflows", "runs", "upkeep"] as const;
 export type TickPart = typeof TICK_PARTS[number];
 export async function tick(all: Deps, part: TickPart | null = null): Promise<void> {
-  const whole = rationed(all);
+  const whole = { ...rationed(all), openOnly: await openFrom(all, "crm_outbox") !== "crm_outbox" };
   await Promise.all(TICK_PARTS.filter((p) => !part || p === part).map(async (p) => {
     const d = part ? whole : rationed(whole, WORK / TICK_PARTS.length), cache = cacheFor(d), deadline = by(d, 50 * SEC);
     if (p === "email") await pumpSending(d, null, cache, deadline);

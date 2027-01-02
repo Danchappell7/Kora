@@ -93,6 +93,11 @@ describe("the daily digest", () => {
   const item = (id: string, kind: string, task: string | null, detail: string, at: string, title = task === "deck" ? "Launch deck" : "Q3 budget"): DigestItem =>
     ({ id, kind, task_id: task, task_title: title, detail, created_at: `2026-10-09T0${at}:00:00Z` });
 
+  it("a booking is said whole, each on its own, and not as “1 update”", () => {
+    const say = (id: string, words: string, at: string) => item(id, "booking", null, words, at, "Say hello"), t = digestThreads([say("1", "Gus Lee booked Tue 5 Jan, 18:00 (Tokyo time)", "1"), say("2", "Mia Hart cancelled Wed 6 Jan, 10:00: I’m ill", "2"), item("3", "booking", null, "x".repeat(400), "3", "")]);
+    expect(t.slice(1).map((x) => [x.title, x.lines])).toEqual([["Say hello", ["Mia Hart cancelled Wed 6 Jan, 10:00: I’m ill"]], ["Say hello", ["Gus Lee booked Tue 5 Jan, 18:00 (Tokyo time)"]]]);
+    expect(t[0].title).toBe("A meeting"); expect(t[0].lines[0].length).toBeLessThanOrEqual(220); expect(digestEmail(t, [], "2027-01-04", "https://www.kanbo.co.uk")!.html).toContain("Gus Lee booked Tue 5 Jan, 18:00 (Tokyo time)");
+  });
   it("threads: one per task, mentions first, your own history left out", () => {
     const threads = digestThreads([
       item("1", "comment", "budget", "Maya Lin", "1"),

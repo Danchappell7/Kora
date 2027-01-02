@@ -5,7 +5,7 @@ import type { DocBlock } from "../../../data/types";
 import { Button, EmptyState, IconButton, Sheet, Tabs } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { parseDocBody } from "../../../lib/docs";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { aiShown } from "../../data/backend";
 import { MemberChip, Skeleton, useConfirm } from "../../kit";
 import { go } from "../../router";
@@ -144,7 +144,7 @@ function EditCallTemplate({ template: t, taken, onClose, onSaved }: { template: 
   const crm = useCrm();
   const field = useRef<HTMLInputElement>(null), lines = useRef<HTMLTextAreaElement>(null);
   const [name, setName] = useState(t.name ?? ""), [prompt, setPrompt] = useState(t.prompt ?? "");
-  const [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [error, setError] = useWrong();
   const twin = taken.some((x) => x.id !== t.id && x.name.trim().toLowerCase() === name.trim().toLowerCase());
   const nameBad = !name.trim() ? "Give the template a name." : twin ? "There's already one with this name." : null, promptBad = prompt.trim() ? null : "Say what the summary should cover.";
   const save = async () => {

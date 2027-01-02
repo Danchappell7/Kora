@@ -8,7 +8,7 @@ import type { Basis, Brand, CampaignSetup, ContactField, ContactSource } from ".
 import { num, people } from "../../../../supabase/functions/_shared/campaigns/words";
 import { Button, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { RelTime, useConfirm } from "../../kit";
 import { CrmLink } from "../../router";
 import { errorText } from "../email/lib";
@@ -140,7 +140,7 @@ const TOLD: Record<Basis, { label: string; hint: string; like(brand: string): st
 export function NewDoor({ setup, onClose, onMade }: { setup: CampaignSetup; onClose(): void; /** it's there now, whatever happens to this dialog */ onMade(): void }) {
   const crm = useCrm(), confirm = useConfirm(), copy = useCopy(), brands = liveBrands(setup), [now] = useState(() => new Date());
   const [name, setName] = useState(""), [brandId, setBrandId] = useState<number | null>(brands.length === 1 ? brands[0]!.id : null), [basis, setBasis] = useState<Basis | "">(""), [told, setTold] = useState("");
-  const [bad, setBad] = useState<Partial<Record<"name" | "brand" | "basis" | "told", string>>>({}), [failed, setFailed] = useState<string | null>(null), [busy, setBusy] = useState(false), [secret, setSecret] = useState<string | null>(null), [kept, setKept] = useState(false);
+  const [bad, setBad] = useState<Partial<Record<"name" | "brand" | "basis" | "told", string>>>({}), [failed, setFailed] = useWrong(), [busy, setBusy] = useState(false), [secret, setSecret] = useState<string | null>(null), [kept, setKept] = useState(false);
   const field = useRef<HTMLInputElement>(null), form = useRef<HTMLFormElement>(null), proof = TOLD[basis || "consent"];
   const make = async () => {
     if (busy || !brands.length) return;

@@ -20,6 +20,7 @@ const provider = (async (url: string | URL, init: RequestInit = {}) => {
   const no = refuse?.(c); if (no === "lost") throw new TypeError("network"); if (no) return no;
   const google = u.hostname === "www.googleapis.com", m = /\/events(?:\/([^/]+))?(?:\/(\w+))?$/.exec(c.path), id = m?.[1], what = m?.[2];
   const tag = () => (google ? { etag: `"${++n}"` } : { "@odata.etag": `W/"${++n}"` });
+  if (c.q.$expand) return Response.json({ ...events.get(id!), cancelledOccurrences: [], exceptionOccurrences: [] });
   const give = (e: Raw) => { const out = { ...e }; if (!google) { for (const k of ["start", "end"]) out[k] = e[k]; } return Response.json(out); };
   if (c.path.endsWith("/freeBusy")) return Response.json({ calendars: Object.fromEntries(c.body.items.map(({ id }: Raw) => [id, id.startsWith("hidden") ? { errors: [{ reason: "notFound" }], busy: [] } : { busy: [{ start: c.body.timeMin, end: new Date(Date.parse(c.body.timeMin) + 3_600_000).toISOString() }] }])) });
   if (c.path.endsWith("/me/calendar") || /\/calendars\/[^/]+$/.test(c.path)) return Response.json({ allowedOnlineMeetingProviders: ["teamsForBusiness"], defaultOnlineMeetingProvider: "unknown" });
@@ -86,7 +87,8 @@ describe("a new event in Google", () => {
     await createEvent(G, "primary", { title: "Plan", when }, how);
     expect(sent("POST").map((c) => c.body.id)).toEqual([last("POST").body.id, last("POST").body.id]);
     refuse = (c) => (c.method === "POST" ? "lost" : null);
-    expect(await why(createEvent(G, "primary", { title: "Plan", when }, how))).toMatch(/^unavailable: .*can't tell whether/);
+    expect(await why(createEvent(G, "primary", { title: "Plan", when }, how))).toMatch(/^unavailable: .*it wasn't done/);   // (looked up, and not there)
+    refuse = () => "lost"; expect(await why(createEvent(G, "primary", { title: "Plan", when }, how))).toMatch(/^unavailable: .*may be in your calendar already/);
   });
   it("an account that only reads isn't even tried, nor an event that can't be", async () => {
     expect(await why(createEvent({ ...G, writes: false }, "primary", full, how))).toMatch(/^reconnect: Kanbo may only read/);
@@ -235,12 +237,23 @@ describe("an answer", () => {
     expect(await why(answerRaw(G, "primary", "ev", "yes", how))).toMatch(/^no/);
   });
   it("in Outlook it's a word of its own, and the organiser hears unless you say so", async () => {
-    events.set("ev", { id: "ev", isOrganizer: false, seriesMasterId: "S" }); events.set("S", { id: "S", isOrganizer: false });
+    events.set("ev", { id: "ev", isOrganizer: false, seriesMasterId: "S" }); events.set("S", { id: "S", isOrganizer: false, attendees: [{ type: "required", emailAddress: { address: M.email } }] });
     await answerRaw(M, "primary", "ev", "no", { ...how, note: "Away", tell: true });
     expect(last("POST")).toMatchObject({ path: "/v1.0/me/events/ev/decline", body: { comment: "Away", sendResponse: true } });
     await answerRaw(M, "cal2", "ev", "maybe", { ...how, which: "all", tell: false });
     expect(last("POST")).toMatchObject({ path: "/v1.0/me/calendars/cal2/events/S/tentativelyAccept", body: { comment: "", sendResponse: false } });
     await answerRaw(M, "primary", "ev", "yes", how); expect(last("POST").path).toBe("/v1.0/me/events/ev/accept");
+  });
+  it("to all of a series from a day that had one of its own: that day says the same then, and it's told once more only where it has to be", async () => {
+    const line = (responseStatus: string) => ({ organizer: { email: "kit@gantry.example" }, attendees: [{ email: "ada@people.example", self: true, responseStatus }, guest({})] }), ids = (m: string) => sent(m).map((c) => c.path.replace(/^.*\/events\//, "")), all = { ...how, which: "all" as const, tell: true };
+    const go = async (own: string) => { calls = []; events.set("S", gEvent({ id: "S", recurrence: ["RRULE:FREQ=DAILY"], ...line("needsAction") })); events.set("S_1", gEvent({ id: "S_1", recurringEventId: "S", ...line(own) })); expect((await answerRaw(G, "primary", "S_1", "yes", all)).id).toBe("S"); return ids("PATCH"); };
+    expect(await go("declined")).toEqual(["S", "S_1"]); expect(last("PATCH").body.attendees).toEqual([{ email: "ada@people.example", responseStatus: "accepted" }]); expect(await go("needsAction")).toEqual(["S"]);
+    // (it went along by itself)
+    refuse = (c) => { if (c.method === "PATCH" && c.path.endsWith("/S")) events.set("S_1", gEvent({ id: "S_1", recurringEventId: "S", ...line("accepted") })); return null; }; expect(await go("declined")).toEqual(["S"]);
+    // (and where that can't be seen, or said, the answer to the others stands)
+    let asked = 0; refuse = (c) => (c.path.endsWith("/S_1") && ++asked > 1 ? bad(503, "busy") : null); expect(await go("declined")).toEqual(["S"]); refuse = null;
+    const o = async (own: string) => { calls = []; events.set("S", { id: "S", isOrganizer: false, responseStatus: { response: "notResponded" } }); events.set("ev", { id: "ev", isOrganizer: false, seriesMasterId: "S", responseStatus: { response: own } }); await answerRaw(M, "primary", "ev", "yes", all); return ids("POST"); };
+    expect(await o("declined")).toEqual(["S/accept", "ev/accept"]); expect(await o("notResponded")).toEqual(["S/accept"]);
   });
 });
 

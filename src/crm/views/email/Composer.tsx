@@ -18,7 +18,7 @@ import type { CrmMailbox, CrmRecord, Id, MailFile } from "../../../../supabase/f
 import { SEND_LIMITS } from "../../../../supabase/functions/_shared/crm/sequence";
 import type { MenuItem } from "../../contracts";
 import { aiShown } from "../../data/backend";
-import { useCrm, useRecordNames, useSide } from "../../data/store";
+import { useCrm, useRecordNames, useSide, useWrong } from "../../data/store";
 import { Menu, RecordAvatar, TokenField } from "../../kit";
 import { CrmLink } from "../../router";
 import { useOverlays } from "../../shell/overlays";
@@ -86,7 +86,7 @@ function ComposeWindow({ win }: { win: DockWindow }) {
   const overlays = useOverlays();
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(win.draft);
-  const [error, setError] = useState<string | null>(() => win.error ?? dock.takeError(win.id) ?? null);
+  const [error, setError] = useWrong<string | null>(() => win.error ?? dock.takeError(win.id) ?? null);
   const [step, setStep] = useState<"write" | "review">("write");
   const [copies, setCopies] = useState({ cc: draft.cc.length > 0, bcc: draft.bcc.length > 0 });
   const [ask, setAsk] = useState<{ text: string; action: string; run(): void } | null>(null);
@@ -609,7 +609,7 @@ function AiPanel({ hasText, recordId, draft, onDraft, onClose }: { hasText: bool
   const crm = useCrm();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const [was, setWas] = useState<{ subject: string; body: string; html?: string | null } | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);

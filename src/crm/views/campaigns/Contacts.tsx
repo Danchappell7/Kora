@@ -13,7 +13,7 @@ import { Button, EmptyState, IconButton, Pill, Sheet } from "../../../components
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { PHONE } from "../../../lib/breakpoints";
 import { chunk, lazyComponent } from "../../../lib/lazyLoad";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { Choice, Menu, RelTime, Skeleton, useConfirm } from "../../kit";
 import { cx, useDebounced } from "../../kit/base";
 import { download, fileName, toCsv } from "../../lib/csv";
@@ -32,7 +32,7 @@ export interface PeopleRead { rows: ContactRow[] | null; total: number | null; /
 /** Reads the people somebody asked for. An answer that comes after the next question is dropped; the old rows stay, greyed, until then. */
 export function usePeople(ask: Omit<ContactsAsk, "after" | "limit"> | null): PeopleRead {
   const crm = useCrm(), toast = useToast(), key = ask ? JSON.stringify(ask) : null;
-  const [s, setS] = useState<{ key: string | null; rows: ContactRow[] | null; total: number | null; more: boolean; error: string | null }>({ key: null, rows: null, total: null, more: false, error: null });
+  const [s, setS] = useWrong<{ key: string | null; rows: ContactRow[] | null; total: number | null; more: boolean; error: string | null }>({ key: null, rows: null, total: null, more: false, error: null }, "That didn’t load. Try again.");
   const [round, setRound] = useState(0), [moreBusy, setMoreBusy] = useState(false), run = useRef(0);
   useEffect(() => {
     const mine = ++run.current;

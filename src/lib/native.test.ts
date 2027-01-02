@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { comesBack } from "./pageGoing";
 import { __resetNativeForTests, APP_FRONT, appleSheet, arrive, forgetOnPhone, canPrint, elsewhere, fromPhone, isNative, isOurs, keysForField, leaveFor, onArrive, openOutside, phone, platform, safe, saveFile, shareLink, signInWindow, SITE, siteOrigin, startNative, setVibrates } from "./native";
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>];
@@ -82,6 +83,7 @@ describe("on the website", () => {
   });
   it("connecting an account leaves this page", async () => {
     expect(await leaveFor("https://accounts.google.com/x")).toBe(true);
+    expect(comesBack()).toBe(true);   // (to whoever keeps in this tab what isn't saved yet)
     expect(loads).toEqual(["https://accounts.google.com/x"]);
     expect(fromPhone()).toEqual({});
   });

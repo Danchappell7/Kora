@@ -69,6 +69,10 @@ describe("a day's width", () => {
     let seed = 7; const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     for (let round = 0; round < 200; round++) for (const w of [85, 110, 170]) for (const p of placeDay(Array.from({ length: 3 + rnd(6) }, (_, i) => { const from = 540 + rnd(24) * 15; return piece("p" + i, from, from + 15 + rnd(12) * 15); }), w)) expect(p.w * w - p.dw * 10, `${round} ${w}`).toBeGreaterThan(w / 9);
   });
+  it("…or lays nothing over anything, when it's asked to", () => {
+    const list = [piece("a", 540, 720), piece("b", 600, 630), piece("c", 700, 760), piece("d", 800, 830)]; expect(placeDay(list).some((x) => x.dl > 0)).toBe(true);
+    expect(Object.fromEntries(placeDay(list, 0, true).map((x) => [x.b.id, [x.l, x.w, x.dl]]))).toEqual({ a: [0, 0.5, 0], b: [0.5, 0.5, 0], c: [0.5, 0.5, 0], d: [0, 1, 0] });
+  });
   it("takes a day of 300 in its stride", () => { const t = Date.now(); placeDay(Array.from({ length: 300 }, (_, i) => piece("p" + i, (i * 5) % 1400, (i * 5) % 1400 + 30))); expect(Date.now() - t).toBeLessThan(600); });
 });
 

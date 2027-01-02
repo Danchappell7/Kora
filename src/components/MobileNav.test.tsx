@@ -24,6 +24,13 @@ describe("MobileNav", () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
+  it("…and while it isn't known whether it is, the place is kept free: nothing to press, and nothing is read out", () => {
+    renderNav({ crm: null });
+    const nav = screen.getByRole("navigation", { name: "Primary" }), places = nav.querySelectorAll(".kmnav-slot");
+    expect(within(nav).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Today", "My tasks", "Quick capture", "Inbox"]);
+    expect(places).toHaveLength(5); expect(places[4]).toHaveAttribute("aria-hidden", "true"); expect(places[4]).toBeEmptyDOMElement();
+  });
+
   it("goes to each place, and marks the current one", () => {
     const p = renderNav({ route: { view: "myweek" } });
     expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-current", "page");

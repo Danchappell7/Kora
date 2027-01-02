@@ -16,9 +16,15 @@
 .kcs-offline { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 6px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-deep); color: var(--warn); font-size: 12px; line-height: 16px; text-align: center; }
 .kcs-setup { color: var(--ink-2); }
 .kcs-setup > svg { flex-shrink: 0; color: var(--warn); }
-.kcs-setup a, .kcs-setup button { color: var(--accent-text, var(--accent)); font: 500 12px/16px var(--font-ui, var(--font-display)); text-decoration: underline; text-underline-offset: 2px; }
-.kcs-setup button { flex-shrink: 0; padding: 4px 6px; border: 0; border-radius: var(--r-xs, 4px); background: transparent; cursor: pointer; }
-@media (pointer: coarse) { .kcs-setup button { min-height: 44px; } }
+.kcs-setup a, .kcs-setup button, .kcs-lost button { color: var(--accent-text, var(--accent)); font: 500 12px/16px var(--font-ui, var(--font-display)); text-decoration: underline; text-underline-offset: 2px; }
+.kcs-setup button, .kcs-lost button { flex-shrink: 0; padding: 4px 6px; border: 0; border-radius: var(--r-xs, 4px); background: transparent; cursor: pointer; }
+@media (pointer: coarse) { .kcs-setup button, .kcs-lost button { min-height: 44px; } .kcs-lost button { margin-block: -14px; } }
+.kcs-lost { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 6px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-deep); color: var(--ink-2); font: 400 13px/20px var(--font-ui, var(--font-display)); }
+.kcs-lost > span { flex-shrink: 0; }
+.kcs-lost ul { display: grid; gap: 2px; min-width: 0; max-height: 128px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.kcs-lost li { display: flex; align-items: baseline; gap: 4px; }
+.kcs-lost li > span { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.kcs-lost b { color: var(--ink); font-weight: 500; white-space: pre-wrap; }
 
 /* ---- its edge ---- */
 .kcs-edge { position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none; }

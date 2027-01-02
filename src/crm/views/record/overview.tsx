@@ -8,7 +8,7 @@ import type { ColumnRef, CrmRecord, Id, RecordPageConfig, Row } from "../../../.
 import { columnInfo, forView } from "../../../../supabase/functions/_shared/crm/filter";
 import { AiFlag, AiMark, Button, Icon, IconButton, Vellum } from "../../../components/primitives";
 import { aiOff, aiShown } from "../../data/backend";
-import { useCrm, useNow, useSide } from "../../data/store";
+import { useCrm, useNow, useSide, useWrong } from "../../data/store";
 import { AttrIcon, RelTime, Skeleton, ValueField } from "../../kit";
 import { useOverlays } from "../../shell/overlays";
 import { upcoming } from "../home/meetings";
@@ -44,7 +44,7 @@ export function AiSummary({ record }: { record: CrmRecord }) {
   const worth = !!record.comms?.last;
   const [ask, setAsk] = useState(false);
   const [again, setAgain] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   // only for someone who stays: flicking through records shouldn't write a summary of each
   useEffect(() => {
     setAsk(false); setError(null);

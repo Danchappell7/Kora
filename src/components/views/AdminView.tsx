@@ -11,7 +11,7 @@ import type { AccessRequest } from "../../data/types";
 import { reportError } from "../../lib/monitoring";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { downloadAccountsCsv } from "../../admin/accountsCsv";
-import { AdoptionPanel, CampaignsPanel, NewPeoplePanel, ProvisionBusiness, ReportsPanel, SystemStatus } from "../admin";
+import { AdoptionPanel, CampaignsPanel, CrmPanel, NewPeoplePanel, ProvisionBusiness, ReportsPanel, SystemStatus } from "../admin";
 import { MEMBERS } from "../../data/data";
 
 /* Early-access requests — review, approve (with email), decline. */
@@ -958,6 +958,7 @@ export function AdminView({ currentEmail, currentUser }: { currentEmail?: string
 
       {/* 0068: whether new people wait or start at once, and who came by themselves (nothing until 0068 has run) */}
       <NewPeoplePanel onChanged={() => { void reloadAccounts(); }} />
+      <CrmPanel />
 
       <AccessRequestsPanel />
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CrmImport, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { Button, EmptyState, Icon, Meter, Segmented } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { CrmPage, RelTime } from "../../kit";
 import { CrmLink, go } from "../../router";
 import { Check, Choices, Note, count, lower, nf } from "../settings/bits";
@@ -177,7 +177,7 @@ function Who({ table, col, column, env, role, kind, onPeople }: { table: FileTab
 type Show = "all" | "problems";
 function Preview({ kind, env, table, columns, options, firstRow, starting, refused, onBack, onRun }: { kind: ActivityKindOf; env: ActivityEnv; table: FileTable; columns: ActivityColumn[]; options: ActivityOptions; firstRow: number; starting: boolean; refused: string | null; onBack(): void; onRun(c: ActivityChecked): void }) {
   const crm = useCrm(), { backend } = crm;
-  const [checked, setChecked] = useState<ActivityChecked | null>(null), [state, setState] = useState({ step: "Looking for the records", share: 0 }), [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState<ActivityChecked | null>(null), [state, setState] = useState({ step: "Looking for the records", share: 0 }), [error, setError] = useWrong(null, "That didn’t load. Try again.");
   const [tries, setTries] = useState(0), [show, setShow] = useState<Show>("all"), [many, setMany] = useState(PAGE);
   useEffect(() => {
     const control = new AbortController();

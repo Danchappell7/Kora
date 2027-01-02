@@ -12,7 +12,7 @@ import { formatDateTime, localTime } from "../../../../supabase/functions/_share
 import { Button, EmptyState, Icon } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { isSupabaseConfigured } from "../../../lib/backend";
-import { useCrm, useNow, useSide } from "../../data/store";
+import { useCrm, useNow, useSide, useWrong } from "../../data/store";
 import { Skeleton } from "../../kit";
 import { dayText, fullTime } from "../../kit/atoms";
 import { CrmLink, go } from "../../router";
@@ -46,7 +46,7 @@ export function CampaignReport({ id, setup }: { id: number; setup: CampaignSetup
   const crm = useCrm(), { tz } = crm.evalCtx(), now = useNow(30_000);
   const last = useRef({ busy: false, at: 0, took: 0 });
   /** why the last answer didn't come ("": no more to say than that). The store holds on to an error for as long as the figures stay the same, so it's kept here. */
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useWrong();
   const side = useSide<Report>(`mkt-report:${id}`, async (b) => {
     const l = last.current, from = Date.now();
     l.busy = true;
@@ -230,7 +230,7 @@ function Who({ r, setup, tz, opens }: { r: Report; setup: CampaignSetup; tz: str
   const list = groups(r.totals, opens, r.links.length > 0), [what, setWhat] = useState<ReportWhat>(() => (r.totals.clicked ? "clicked" : "sent"));
   const g = list.find((x) => x.what === what) ?? list[0]!;
   const [got, setGot] = useState<{ what: ReportWhat; rows: ReportPerson[]; more: boolean; of: number | null } | null>(null);
-  const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false), [saving, setSaving] = useState<number | null>(null);
+  const [error, setError] = useWrong(null, "That didn’t load. Try again."), [busy, setBusy] = useState(false), [saving, setSaving] = useState<number | null>(null);
   const run = useRef(0), here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; run.current++; }; }, []);
   const backend = useRef(crm.backend), count = useRef(g.n);

@@ -538,8 +538,8 @@ export function WorkspaceSettingsPanel({ workspace, workspaces, myRole, currentU
   myRole?: Role;
   /** until your role row loads, the workspace's owner still counts as its owner */
   currentUserId?: string;
-  /** 0062: it has a CRM in use, which goes when the workspace does */
-  crm?: boolean;
+  /** 0062: it has a CRM in use, which goes when the workspace does ("closed": it hasn't the CRM now, and may have had, 0069) */
+  crm?: boolean | "closed";
   onUpdateWorkspace?: (workspaceId: string, name: string, logoUrl: string | null) => void;
   onUploadLogo?: (workspaceId: string, file: File) => void;
   onDeleteWorkspace?: (workspaceId: string) => void;
@@ -603,11 +603,11 @@ export function WorkspaceSettingsPanel({ workspace, workspaces, myRole, currentU
         <div className="kwsset-danger">
           <div>
             <p className="kwsset-danger-title">Close this workspace</p>
-            <p className="kwsset-hint">Permanently deletes the workspace and all its projects, tasks and members{crm && ", and its whole CRM: every company, person and deal, with their notes and files"}. This cannot be undone.</p>
+            <p className="kwsset-hint">Permanently deletes the workspace and all its projects, tasks and members{crm === "closed" ? ", and anything that was kept in its CRM" : crm && ", and its whole CRM: every company, person and deal, with their notes and files"}. This cannot be undone.</p>
           </div>
           <Button variant="secondary" icon="trash" className="kwsset-close" onClick={() => {
             if (!workspace) return;
-            const typed = window.prompt(`This permanently deletes "${ws.name}" and everything in it${crm ? ", including its whole CRM" : ""}.\n\nType the workspace name to confirm:`);
+            const typed = window.prompt(`This permanently deletes "${ws.name}" and everything in it${crm === "closed" ? ", including anything that was kept in its CRM" : crm ? ", including its whole CRM" : ""}.\n\nType the workspace name to confirm:`);
             if (typed != null && typed.trim() === ws.name) onDeleteWorkspace?.(workspace);
             else if (typed != null) window.alert("Name didn't match — workspace was not closed.");
           }}>Close workspace</Button>

@@ -15,10 +15,12 @@
 //   GET  /calendar/callback?code=..&state=..                   (open) -> 302 to app
 //   GET  /calendar?action=about                                (open) -> { ok, writes }, for the privacy policy
 //   GET  /calendar?action=finish&state=..&code=..              (JWT)  -> { ok, provider, accountEmail, connectionId, replaced, canWrite }
-//   GET  /calendar?action=list                                 (JWT)  -> { connections: [{ id, provider, accountEmail, selectedCalendars, canWrite }], multi, writes: true }
+//   GET  /calendar?action=list&page=2                          (JWT)  -> { connections: [{ id, provider, accountEmail, selectedCalendars, canWrite }], multi, writes: true }
+//                                                                        (without `page`, or an older one: nothing of writing)
 //   GET  /calendar?action=calendars&connection=<id>            (JWT)  -> { calendars: [{ id, name, color, primary, accessRole, selected, canWrite }], selectedCalendars }
 //   POST /calendar  { action:"select", connection, calendarIds } (JWT) -> { ok, selectedCalendars }
 //   GET  /calendar?action=events&start=ISO&end=ISO             (JWT)  -> { events, warnings }
+//   POST /calendar  { action:"find", q, today?, from?, to? }  (JWT)  -> { events, warnings, more }: the words never stand in an address (_shared/calSearch.ts)
 //   POST /calendar  { action:"create" | "change" | "move" | "delete" | "answer" | "event" | "busy", … }  (JWT): _shared/calActions.ts
 //   POST /calendar  { action:"disconnect", connection }        (JWT)  -> { ok }
 //        (or ?action=disconnect&connection=<id>; `provider` alone, the old
@@ -80,7 +82,10 @@ import {
 import { closedFor } from "../_shared/door.ts";
 import { ACTIONS, calendarAction } from "../_shared/calActions.ts";
 import { CAL_WRITES } from "../_shared/calWrites.ts";
-import { AccountError, exchangeToken, freshToken as renewed, mayRead, mayWrite as gave, READS, SCOPES, type Conn, type TokenResponse } from "../_shared/calAccounts.ts";
+import { AccountError, accessTo, exchangeToken, mayRead, mayWrite as gave, READS, SCOPES, type Access, type Conn, type TokenResponse } from "../_shared/calAccounts.ts";
+import { A_MINUTE, ALL, askOf, findIn, GRAPH_FIND, GRAPH_PAGE, saysIt, type Ask } from "../_shared/calSearch.ts";
+import { nearest } from "../_shared/calFew.ts";
+import { hit, KEY_PREFIX } from "../_shared/limits.ts";
 import { details, GOOGLE_FIELDS, GRAPH_SELECT, type Details } from "../_shared/calRead.ts";
 import { homeOf, phoneMark } from "../_shared/phoneApp.ts";
 import { googleEvent, microsoftEvent } from "../_shared/crm/sync.ts";
@@ -112,6 +117,8 @@ const MAX_TARGETS = 60;
 const PAGE = 250, PAGES = 4;
 /** …but in one request no more than this many pages after the first ones, and none that would begin this late: somebody's waiting for the page */
 const MORE_PAGES = 12, MORE_MS = 6_000;
+/** …and while events are looked for by their words, which is a year each way */
+const FIND_PAGES = 24;
 /** reading one account's calendars while listing accounts (adoptPrimaries, learnOwners) */
 const ADOPT_MS = 5_000;
 
@@ -121,6 +128,9 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 const mayWrite = (p: ProviderKey, scope: unknown): boolean => CAL_WRITES && gave(p, scope);
 /** what the page is told of it: nothing until then, so it offers nothing */
 const told = (may: boolean) => (CAL_WRITES ? { canWrite: may } : {});
+/** The page whose way of changing events is good enough; it says its number when it asks for the accounts (data/store.ts, CAL_PAGE). One that was
+ *  opened before, and is still open somewhere, isn't told that it may, so it goes on reading until it's loaded again. */
+const PAGE_FROM = 2;
 
 // ---- provider config ---------------------------------------------------
 const PROVIDERS = {
@@ -159,17 +169,25 @@ async function getUser(req: Request) {
   return data?.user ?? null;
 }
 
-/** an access token that's good now (_shared/calAccounts.ts) */
-const freshToken = (conn: Conn): Promise<string> => renewed(admin, conn);
+const asked = new WeakMap<Conn, Promise<Access>>();
+/** an access token that's good now (_shared/calAccounts.ts): one for everything a request asks of an account, and renewed once for all of it */
+const accessOf = (conn: Conn): Promise<Access> => { let a = asked.get(conn); if (!a) { a = accessTo(admin, conn); asked.set(conn, a); } return a; };
 
-/** GET a provider API with the account's token, under a timeout. */
-async function providerGet(url: URL | string, token: string, headers: Record<string, string> = {}): Promise<Record<string, unknown>> {
-  let r: Response;
-  try {
-    r = await withTimeout((signal) => fetch(url, { headers: { Authorization: `Bearer ${token}`, ...headers }, signal }), CALL_MS);
-  } catch (e) {
-    if (e instanceof TimeoutError) throw new ProviderError("timeout", "provider timed out");
-    throw new ProviderError("unavailable", "provider unreachable");
+/** GET a provider API with the account's token, under a timeout. A token can be refused before its time: then it's asked once more with a new one. */
+async function providerGet(url: URL | string, access: Access, headers: Record<string, string> = {}): Promise<Record<string, unknown>> {
+  const ask = async () => {
+    try {
+      return await withTimeout((signal) => fetch(url, { headers: { Authorization: `Bearer ${access.token}`, ...headers }, signal }), CALL_MS);
+    } catch (e) {
+      if (e instanceof TimeoutError) throw new ProviderError("timeout", "provider timed out");
+      throw new ProviderError("unavailable", "provider unreachable");
+    }
+  };
+  let r = await ask();
+  if (r.status === 401 && access.renew) {
+    const came = await access.renew();
+    if (came === "silent") throw new ProviderError("unavailable", "token not renewed");
+    if (came === "ok") { await r.body?.cancel().catch(() => {}); r = await ask(); }
   }
   if (!r.ok) {
     await r.body?.cancel().catch(() => {});
@@ -180,13 +198,13 @@ async function providerGet(url: URL | string, token: string, headers: Record<str
 
 /** Every calendar in a connected account. `all`: also those the person has hidden in Google, and however many there are (they aren't offered, but
  *  one may have been chosen here before). */
-async function listProviderCalendars(conn: Conn, token: string, all = false): Promise<ProviderCalendar[]> {
+async function listProviderCalendars(conn: Conn, access: Access, all = false): Promise<ProviderCalendar[]> {
   if (conn.provider === "google") {
     const u = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList"), items: unknown[] = [];
     u.searchParams.set("maxResults", "250");
     if (all) u.searchParams.set("showHidden", "true");
     for (let n = 0; n < (all ? 4 : 1); n++) {
-      const data = await providerGet(u, token);
+      const data = await providerGet(u, access);
       if (Array.isArray(data.items)) items.push(...data.items);
       if (typeof data.nextPageToken !== "string") break;
       u.searchParams.set("pageToken", data.nextPageToken);
@@ -196,7 +214,7 @@ async function listProviderCalendars(conn: Conn, token: string, all = false): Pr
   const u = new URL("https://graph.microsoft.com/v1.0/me/calendars");
   u.searchParams.set("$top", "100");
   u.searchParams.set("$select", "id,name,color,hexColor,isDefaultCalendar,canEdit,owner");
-  const data = await providerGet(u, token);
+  const data = await providerGet(u, access);
   return normaliseMicrosoftCalendars(data.value, String(conn.account_email ?? ""));
 }
 
@@ -223,14 +241,14 @@ function forReminder(e: Record<string, any>, read: typeof googleEvent, answer: u
 interface Reading { from: number; left: number }
 /** A calendar's events, in their order: its first page, and the next ones while the reading has room. Without the first there's nothing to show;
  *  a later one that can't be had leaves what was read, and `cut` says so. `next`: the address of the page after this one. */
-async function readPages(first: URL, token: string, reading: Reading, next: (data: Record<string, unknown>) => URL | null, headers?: Record<string, string>): Promise<{ pages: Record<string, unknown>[]; cut: boolean }> {
-  const pages = [await providerGet(first, token, headers)];
+async function readPages(first: URL, access: Access, reading: Reading, next: (data: Record<string, unknown>) => URL | null, headers?: Record<string, string>): Promise<{ pages: Record<string, unknown>[]; cut: boolean }> {
+  const pages = [await providerGet(first, access, headers)];
   for (;;) {
     const more = next(pages[pages.length - 1]);
     if (!more) return { pages, cut: false };
     if (pages.length >= PAGES || reading.left < 1 || Date.now() - reading.from > MORE_MS) return { pages, cut: true };
     reading.left--;
-    try { pages.push(await providerGet(more, token, headers)); }
+    try { pages.push(await providerGet(more, access, headers)); }
     catch (e) { console.warn("calendar: a calendar's next page couldn't be read", whyFailed(e)); return { pages, cut: true }; }
   }
 }
@@ -240,16 +258,17 @@ function graphNext(data: Record<string, unknown>): URL | null {
   try { const u = typeof link === "string" ? new URL(link) : null; return u?.origin === "https://graph.microsoft.com" ? u : null; } catch { return null; }
 }
 
-/** One calendar's events in [startISO, endISO), tagged with where they came from. */
-async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, startISO: string, endISO: string, reading: Reading): Promise<{ events: ExtEvent[]; cut: boolean }> {
-  const tag = { connectionId: conn.id, calendarId: cal.id, calendarName: cal.name, color: cal.color }, seen = { writes: mayWrite(conn.provider, conn.scope), email: conn.account_email ?? "" };
+/** One calendar's events in [startISO, endISO), tagged with where they came from. `q`: only those that say these words. */
+async function fetchCalendarEvents(conn: Conn, access: Access, cal: FetchTarget, startISO: string, endISO: string, reading: Reading, q?: string): Promise<{ events: ExtEvent[]; cut: boolean }> {
+  const tag = { connectionId: conn.id, calendarId: cal.id, calendarName: cal.name, color: cal.color }, seen = { writes: mayWrite(conn.provider, conn.scope), email: conn.account_email ?? "", main: cal.primary };
   const own = cal.primary || cal.own === true || sameEmail(cal.id, conn.account_email);
   if (conn.provider === "google") {
     const u = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events`);
     u.searchParams.set("timeMin", startISO); u.searchParams.set("timeMax", endISO);
     u.searchParams.set("singleEvents", "true"); u.searchParams.set("orderBy", "startTime");
     u.searchParams.set("maxResults", String(PAGE)); u.searchParams.set("fields", GOOGLE_FIELDS);
-    const { pages, cut } = await readPages(u, token, reading, ({ nextPageToken: page }) => { if (typeof page !== "string" || !page) return null; const n = new URL(u); n.searchParams.set("pageToken", page); return n; });
+    if (q) u.searchParams.set("q", q);
+    const { pages, cut } = await readPages(u, access, reading, ({ nextPageToken: page }) => { if (typeof page !== "string" || !page) return null; const n = new URL(u); n.searchParams.set("pageToken", page); return n; });
     const role = typeof pages[0].accessRole === "string" ? pages[0].accessRole : undefined;
     return { cut, events: pages.flatMap((data) => (data.items ?? []) as Record<string, any>[]).filter((e) => e.status !== "cancelled").map((e) => ({
       id: eventId("google", conn.id, cal.id, String(e.id)), title: e.summary || "(no title)",
@@ -263,9 +282,9 @@ async function fetchCalendarEvents(conn: Conn, token: string, cal: FetchTarget, 
     ? "https://graph.microsoft.com/v1.0/me/calendarview"
     : `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(cal.id)}/calendarView`);
   u.searchParams.set("startDateTime", startISO); u.searchParams.set("endDateTime", endISO);
-  u.searchParams.set("$top", String(PAGE)); u.searchParams.set("$orderby", "start/dateTime"); u.searchParams.set("$select", GRAPH_SELECT);
-  const { pages, cut } = await readPages(u, token, reading, graphNext, { Prefer: 'outlook.timezone="UTC"' });
-  return { cut, events: pages.flatMap((data) => (data.value ?? []) as Record<string, any>[]).filter((e) => !e.isCancelled).map((e) => ({
+  u.searchParams.set("$top", String(q ? GRAPH_PAGE : PAGE)); u.searchParams.set("$orderby", "start/dateTime"); u.searchParams.set("$select", q ? GRAPH_FIND : GRAPH_SELECT);
+  const { pages, cut } = await readPages(u, access, reading, graphNext, { Prefer: 'outlook.timezone="UTC"' });
+  return { cut, events: pages.flatMap((data) => (data.value ?? []) as Record<string, any>[]).filter((e) => !e.isCancelled && (!q || saysIt(e, q))).map((e) => ({
     id: eventId("microsoft", conn.id, cal.id, String(e.id)), title: e.subject || "(no title)",
     start: e.start?.dateTime ? `${e.start.dateTime}Z`.replace("ZZ", "Z") : "",
     end: e.end?.dateTime ? `${e.end.dateTime}Z`.replace("ZZ", "Z") : "",
@@ -339,11 +358,11 @@ async function whoConnected(p: ProviderKey, tok: TokenResponse): Promise<string>
   if (fromToken.email) return fromToken.email;
   try {
     if (p === "google") {
-      const ui = await providerGet("https://www.googleapis.com/oauth2/v2/userinfo", tok.access_token);
+      const ui = await providerGet("https://www.googleapis.com/oauth2/v2/userinfo", { token: tok.access_token });
       const email = cleanIdentity(ui.email);
       if (email) return email;
     } else {
-      const me = await providerGet("https://graph.microsoft.com/v1.0/me", tok.access_token);
+      const me = await providerGet("https://graph.microsoft.com/v1.0/me", { token: tok.access_token });
       const email = cleanIdentity(me.mail) || cleanIdentity(me.userPrincipalName);
       if (email) return email;
     }
@@ -449,7 +468,7 @@ async function adoptPrimaries(userId: string, rows: Conn[], opts: { only?: strin
   if (!pending.length) return rows;
   const lists = await mapLimit(pending, PARALLEL, (conn) => {
     const known = opts.lists?.get(conn.id);
-    return known ? Promise.resolve(known) : withTimeout(async () => listProviderCalendars(conn, await freshToken(conn)), ADOPT_MS);
+    return known ? Promise.resolve(known) : withTimeout(async () => listProviderCalendars(conn, await accessOf(conn)), ADOPT_MS);
   });
   // colours the other accounts already show, plus each primary saved here, so none clash
   const unsaved = unsavedPrimaryColours(rows);
@@ -486,7 +505,7 @@ async function learnOwners(userId: string, rows: Conn[]): Promise<void> {
   const unknown = rows.filter((r) => PROVIDERS[r.provider] && ownersMissing(parseSelected(r.selected_calendars)));
   await mapLimit(unknown, PARALLEL, async (conn) => {
     try {
-      const list = await withTimeout(async () => listProviderCalendars(conn, await freshToken(conn), true), ADOPT_MS);
+      const list = await withTimeout(async () => listProviderCalendars(conn, await accessOf(conn), true), ADOPT_MS);
       // (read again just before: a choice that was made meanwhile, in another tab, stands)
       const mine = () => admin.from("calendar_connections").select("selected_calendars, updated_at").eq("id", conn.id).eq("user_id", userId).maybeSingle();
       const now = (await mine()).data as { selected_calendars?: unknown; updated_at?: string } | null, saved = parseSelected(now?.selected_calendars);
@@ -506,15 +525,74 @@ function afterwards(work: Promise<unknown>): Promise<unknown> | undefined {
   rt.waitUntil(work);
 }
 
+/** Every calendar the person has chosen, in all their accounts, read by `read`: the events once each, in order of time, and what couldn't be read. */
+async function readChosen(userId: string, read: (conn: Conn, access: Access, cal: FetchTarget) => Promise<{ events: ExtEvent[]; cut: boolean; more?: boolean }>) {
+  const { rows: conns } = await loadConnections(userId, "*");
+  type Job = { conn: Conn; cal: FetchTarget };
+  const jobs: Job[] = [];
+  // an account still on "primary only" (NULL, not saved yet: action=list
+  // normally saves it first) shows in the same colour as in its calendar list
+  const unsaved = unsavedPrimaryColours(conns);
+  conns.forEach((conn, i) => {
+    if (!PROVIDERS[conn.provider]) return;
+    const selected = parseSelected(conn.selected_calendars);
+    const fallback = { name: conn.account_email || PROVIDERS[conn.provider].label, color: unsaved.get(conn.id) ?? PALETTE[i % PALETTE.length] };
+    for (const cal of fetchTargets(selected, fallback)) jobs.push({ conn, cal });
+  });
+  const warnings: { connectionId: string; provider: string; accountEmail: string; calendarId?: string; calendarName?: string; reason: WarningReason; cut?: true }[] = [];
+  if (jobs.length > MAX_TARGETS) {
+    for (const j of jobs.splice(MAX_TARGETS)) warnings.push({ connectionId: j.conn.id, provider: j.conn.provider, accountEmail: j.conn.account_email ?? "", calendarId: j.cal.id, calendarName: j.cal.name, reason: "unavailable" });
+  }
+  const results = await mapLimit(jobs, PARALLEL, async ({ conn, cal }) => read(conn, await accessOf(conn), cal));
+  const all: ExtEvent[] = [], rank = new Map<ExtEvent, number>();
+  const failedAccounts = new Set<string>();
+  results.forEach((r, i) => {
+    const { conn, cal } = jobs[i];
+    if (r.status === "fulfilled") {
+      // (somebody added one while its pages were read, and another comes on two of them)
+      all.push(...new Map(r.value.events.map((e) => [e.id, e])).values());
+      const its = { main: cal.primary, writes: mayWrite(conn.provider, conn.scope) };
+      for (const e of r.value.events) rank.set(e, copyRank(e, its));
+      // (more than fits, or a page that didn't come: what's there is shown, and that there's more is said)
+      if (r.value.cut) warnings.push({ connectionId: conn.id, provider: conn.provider, accountEmail: conn.account_email ?? "", calendarId: cal.id, calendarName: cal.name, reason: "unavailable", cut: true });
+      return;
+    }
+    const reason = whyFailed(r.reason);
+    console.error("calendar: events failed", conn.provider, conn.id, cal.id === "primary" ? "primary" : "calendar", reason);
+    // a token that can't be refreshed fails the whole account: say so once
+    if (reason === "reconnect") {
+      if (failedAccounts.has(conn.id)) return;
+      failedAccounts.add(conn.id);
+      warnings.push({ connectionId: conn.id, provider: conn.provider, accountEmail: conn.account_email ?? "", reason });
+      return;
+    }
+    warnings.push({ connectionId: conn.id, provider: conn.provider, accountEmail: conn.account_email ?? "", calendarId: cal.id, calendarName: cal.name, reason });
+  });
+  // (shareAnswers hands back copies, in the same order: each keeps its place among the copies of one meeting)
+  const where = (e: ExtEvent) => `${e.connectionId}|${e.calendarId}`, shared = shareAnswers(all, where), place = new Map(shared.map((e, i) => [e, rank.get(all[i]) ?? 0]));
+  const events = dedupeEvents(shared, (e) => place.get(e) ?? 0, where).map(({ uid: _uid, answer: _answer, own: _own, meeting: _meeting, joinUrl, ...e }) => (joinUrl ? { ...e, joinUrl } : e))
+    .sort((a, b) => (Date.parse(a.start) || 0) - (Date.parse(b.start) || 0));
+  return { events, warnings, more: results.some((r) => r.status === "fulfilled" && r.value.more === true) };
+}
+
+/** The events that say these words, in every calendar the person has chosen (_shared/calSearch.ts) */
+async function findEvents(userId: string, ask: Ask) {
+  const reading: Reading = { from: Date.now(), left: FIND_PAGES };
+  const got = await readChosen(userId, (conn, access, cal) => findIn(ask, async (start, end, later) =>
+    later && Date.now() - reading.from > MORE_MS ? { events: [], cut: true } : await fetchCalendarEvents(conn, access, cal, start, end, reading, ask.q)));
+  const few = nearest(got.events, ALL, ask.now);
+  return { events: few.list, warnings: got.warnings, more: got.more || few.more };
+}
+
 const WRITER = new Set(["owner", "writer"]);
 /** Which calendars of each account that lets Kanbo write are its owner's to write in: asked each time, since whoever shares one can change
- *  that. Bounded: when it can't be asked, the main one is. */
+ *  that. Bounded: when it can't be asked just now, they all count as open. Google or Outlook refuses by itself where it must. */
 async function openCalendars(rows: Conn[]): Promise<Map<string, (c: SelectedCalendar) => boolean>> {
   const open = rows.filter((r) => PROVIDERS[r.provider] && mayWrite(r.provider, r.scope));
-  const lists = await mapLimit(open, PARALLEL, (conn) => withTimeout(async () => listProviderCalendars(conn, await freshToken(conn)), ADOPT_MS));
+  const lists = await mapLimit(open, PARALLEL, (conn) => withTimeout(async () => listProviderCalendars(conn, await accessOf(conn)), ADOPT_MS));
   return new Map(open.map((r, i) => {
     const got = lists[i], can = got.status === "fulfilled" ? new Set(got.value.filter((c) => WRITER.has(c.accessRole)).map((c) => c.id)) : null;
-    return [r.id, (c: SelectedCalendar) => (can ? can.has(c.id) : c.primary)];
+    return [r.id, (c: SelectedCalendar) => !can || can.has(c.id)];
   }));
 }
 
@@ -570,6 +648,14 @@ Deno.serve(async (req) => {
 
   try {
     if (CAL_WRITES && req.method === "POST" && ACTIONS.includes(action)) { const r = await calendarAction(admin, user.id, action, body); return json(r.body, r.status); }
+
+    if (req.method === "POST" && action === "find") {
+      const ask = askOf(body);
+      if (!ask) return json({ error: "Type two letters or more, and no more than eighty.", reason: "words" }, 400);
+      const brake = await hit(admin, `${KEY_PREFIX}cal-find:${user.id}`, { windowSec: 60, max: A_MINUTE });
+      if (!brake.allowed) return json({ error: "That was a lot of searches. Wait a minute, then try again.", reason: "busy" }, 429);
+      return json(await findEvents(user.id, ask));
+    }
 
     if (action === "connect") {
       const provider = (url.searchParams.get("provider") || "") as ProviderKey;
@@ -631,13 +717,14 @@ Deno.serve(async (req) => {
       // (tokens are read only to save a not-yet-saved account's primary; they're never sent)
       const { rows, multi } = await loadConnections(user.id, "id, provider, account_email, created_at, access_token, refresh_token, expires_at, scope");
       if (multi) await Promise.all([adoptPrimaries(user.id, rows), afterwards(learnOwners(user.id, rows))]);   // (an account is in one of the two at most)
-      const open = await openCalendars(rows);
+      const knows = Number(url.searchParams.get("page")) >= PAGE_FROM, say = (may: boolean) => (knows ? told(may) : {});
+      const open = knows ? await openCalendars(rows) : new Map<string, (c: SelectedCalendar) => boolean>();
       return json({
-        multi, ...(CAL_WRITES ? { writes: true } : {}),
+        multi, ...(CAL_WRITES && knows ? { writes: true } : {}),
         connections: rows.map((r) => ({
           id: r.id, provider: r.provider, accountEmail: r.account_email ?? "",
-          selectedCalendars: multi ? toldSelected(parseSelected(r.selected_calendars))?.map((c) => ({ ...c, ...told(open.get(r.id)?.(c) ?? false) })) ?? null : null,
-          ...told(mayWrite(r.provider, r.scope)), createdAt: r.created_at,
+          selectedCalendars: multi ? toldSelected(parseSelected(r.selected_calendars))?.map((c) => ({ ...c, ...say(open.get(r.id)?.(c) ?? false) })) ?? null : null,
+          ...say(mayWrite(r.provider, r.scope)), createdAt: r.created_at,
           // (the names apps from before 0045 read)
           account_email: r.account_email ?? "", created_at: r.created_at,
         })),
@@ -650,7 +737,7 @@ Deno.serve(async (req) => {
       if (!conn) return json({ error: "That calendar account isn't connected any more." }, 404);
       const who = conn.account_email || PROVIDERS[conn.provider].label;
       let list: ProviderCalendar[];
-      try { list = await listProviderCalendars(conn, await freshToken(conn)); }
+      try { list = await listProviderCalendars(conn, await accessOf(conn)); }
       catch (e) { console.warn("calendar: list failed", conn.id, e instanceof Error ? e.message : "error"); return providerFail(e, who); }
       const { rows, multi } = await loadConnections(user.id, "id, provider");
       // still on "primary only": save that now, in the colour shown here
@@ -670,7 +757,7 @@ Deno.serve(async (req) => {
       if (!conn) return json({ error: "That calendar account isn't connected any more." }, 404);
       const who = conn.account_email || PROVIDERS[conn.provider].label;
       let list: ProviderCalendar[];
-      try { list = await listProviderCalendars(conn, await freshToken(conn)); }
+      try { list = await listProviderCalendars(conn, await accessOf(conn)); }
       catch (e) { console.warn("calendar: list failed", conn.id, e instanceof Error ? e.message : "error"); return providerFail(e, who); }
       const checked = validateSelection(body.calendarIds, list);
       if (!checked.ok) return json({ error: checked.error }, 400);
@@ -704,55 +791,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === "events") {
-      const { start: startISO, end: endISO } = clampWindow(url.searchParams.get("start"), url.searchParams.get("end"));
-      const { rows: conns } = await loadConnections(user.id, "*");
-      type Job = { conn: Conn; cal: FetchTarget };
-      const jobs: Job[] = [];
-      // an account still on "primary only" (NULL, not saved yet: action=list
-      // normally saves it first) shows in the same colour as in its calendar list
-      const unsaved = unsavedPrimaryColours(conns);
-      conns.forEach((conn, i) => {
-        if (!PROVIDERS[conn.provider]) return;
-        const selected = parseSelected(conn.selected_calendars);
-        const fallback = { name: conn.account_email || PROVIDERS[conn.provider].label, color: unsaved.get(conn.id) ?? PALETTE[i % PALETTE.length] };
-        for (const cal of fetchTargets(selected, fallback)) jobs.push({ conn, cal });
-      });
-      const warnings: { connectionId: string; provider: string; accountEmail: string; calendarId?: string; calendarName?: string; reason: WarningReason; cut?: true }[] = [];
-      if (jobs.length > MAX_TARGETS) {
-        for (const j of jobs.splice(MAX_TARGETS)) warnings.push({ connectionId: j.conn.id, provider: j.conn.provider, accountEmail: j.conn.account_email ?? "", calendarId: j.cal.id, calendarName: j.cal.name, reason: "unavailable" });
-      }
-      // one token refresh per account, shared by its calendars
-      const tokens = new Map<string, Promise<string>>();
-      const tokenFor = (c: Conn) => { let t = tokens.get(c.id); if (!t) { t = freshToken(c); tokens.set(c.id, t); } return t; };
+      const { start, end } = clampWindow(url.searchParams.get("start"), url.searchParams.get("end"));
       const reading: Reading = { from: Date.now(), left: MORE_PAGES };
-      const results = await mapLimit(jobs, PARALLEL, async ({ conn, cal }) => fetchCalendarEvents(conn, await tokenFor(conn), cal, startISO, endISO, reading));
-      const all: ExtEvent[] = [], rank = new Map<ExtEvent, number>();
-      const failedAccounts = new Set<string>();
-      results.forEach((r, i) => {
-        const { conn, cal } = jobs[i];
-        if (r.status === "fulfilled") {
-          all.push(...r.value.events);
-          const its = { main: cal.primary, writes: mayWrite(conn.provider, conn.scope) };
-          for (const e of r.value.events) rank.set(e, copyRank(e, its));
-          // (more than fits, or a page that didn't come: what's there is shown, and that there's more is said)
-          if (r.value.cut) warnings.push({ connectionId: conn.id, provider: conn.provider, accountEmail: conn.account_email ?? "", calendarId: cal.id, calendarName: cal.name, reason: "unavailable", cut: true });
-          return;
-        }
-        const reason = whyFailed(r.reason);
-        console.error("calendar: events failed", conn.provider, conn.id, cal.id === "primary" ? "primary" : "calendar", reason);
-        // a token that can't be refreshed fails the whole account: say so once
-        if (reason === "reconnect") {
-          if (failedAccounts.has(conn.id)) return;
-          failedAccounts.add(conn.id);
-          warnings.push({ connectionId: conn.id, provider: conn.provider, accountEmail: conn.account_email ?? "", reason });
-          return;
-        }
-        warnings.push({ connectionId: conn.id, provider: conn.provider, accountEmail: conn.account_email ?? "", calendarId: cal.id, calendarName: cal.name, reason });
-      });
-      // (shareAnswers hands back copies, in the same order: each keeps its place among the copies of one meeting)
-      const shared = shareAnswers(all), place = new Map(shared.map((e, i) => [e, rank.get(all[i]) ?? 0]));
-      const events = dedupeEvents(shared, (e) => place.get(e) ?? 0).map(({ uid: _uid, answer: _answer, own: _own, meeting: _meeting, joinUrl, ...e }) => (joinUrl ? { ...e, joinUrl } : e))
-        .sort((a, b) => (Date.parse(a.start) || 0) - (Date.parse(b.start) || 0));
+      const { events, warnings } = await readChosen(user.id, (conn, access, cal) => fetchCalendarEvents(conn, access, cal, start, end, reading));
       // (`reminds`: it knows which of them to remind of. A page that reminds by itself says nothing without that: an older version of this couldn't tell
       //  a declined meeting from the others)
       return json({ events, warnings, reminds: true });

@@ -258,6 +258,13 @@ describe("CalendarView", () => {
       expect(localStorage.getItem("kanbo-cal-hidden")).toBeNull();
     });
 
+    it("one that's in two of them is there once, under the first that isn't hidden, until both are", () => {
+      render(<CalendarView tasks={[]} onOpen={noop} connections={conns} externalEvents={[{ ...events[0], also: ["c1|t"] }]} />);
+      const chip = (name: string) => within(chips()).getByRole("button", { name }), box = () => screen.getByText("Standup").closest(".ktv-cal-event") as HTMLElement, blue = box().style.getPropertyValue("--kcal");
+      fireEvent.click(chip("Work")); expect(screen.getAllByText("Standup")).toHaveLength(1); expect(box().getAttribute("title")).toBe("09:00 · Standup · Launch team"); expect(box().style.getPropertyValue("--kcal")).not.toBe(blue);
+      fireEvent.click(chip("Launch team")); expect(screen.queryByText("Standup")).toBeNull();
+    });
+
     it("says when a calendar couldn't load, with a way to Settings", () => {
       const onOpenSettings = vi.fn();
       render(<CalendarView tasks={[]} onOpen={noop} connections={conns} externalEvents={events} onOpenSettings={onOpenSettings}

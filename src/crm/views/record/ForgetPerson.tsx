@@ -8,7 +8,7 @@ import type { CrmRecord, Id } from "../../../../supabase/functions/_shared/crm/t
 import { fold } from "../../../../supabase/functions/_shared/crm/values";
 import { Button, Icon, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { sayError } from "./around";
 import { clip, plural } from "./dates";
 
@@ -20,7 +20,7 @@ export function ForgetPerson({ record, onClose, onDone }: { record: CrmRecord; o
   const toast = useToast();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
   const [name] = useState(record.name);

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { allFields } from "../../../../supabase/functions/_shared/campaigns/fields";
 import type { AudiencePick, Brand, CampaignSetup, CountAnswer, Problem } from "../../../../supabase/functions/_shared/campaigns/types";
 import { people } from "../../../../supabase/functions/_shared/campaigns/words";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { TokenField } from "../../kit";
 import { go } from "../../router";
 import { errorText } from "../email/lib";
@@ -26,7 +26,7 @@ export type RowId = "from" | "to" | "subject" | "design" | "when";
 export function useCount(brandId: number | null, audience: AudiencePick, setup: CampaignSetup, /** the open field counts by itself, and says so here */ off: boolean) {
   const { backend } = useCrm();
   const ask = brandId !== null && countable(audience, setup) ? JSON.stringify([brandId, audience, setup.contacts]) : null;
-  const [got, setGot] = useState<{ ask: string | null; count: CountAnswer | null; error: string | null }>({ ask: null, count: null, error: null }), [n, setN] = useState(0);
+  const [got, setGot] = useWrong<{ ask: string | null; count: CountAnswer | null; error: string | null }>({ ask: null, count: null, error: null }, "We couldn’t count them."), [n, setN] = useState(0);
   const known = got.ask === ask && (got.count || got.error), now = useRef(ask); now.current = ask;
   useEffect(() => {
     if (!ask || off || known) return;

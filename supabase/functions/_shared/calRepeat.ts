@@ -119,29 +119,44 @@ export function* days(r: Rule, start: string, last = "2200-01-01"): Generator<st
     }
   }
 }
+/** A rule by its days, to tell whether two of them are the same one: as many as tell any two apart, and where it ends if that's later. */
+export function daysInWords(r: Rule, start: string): string {
+  const list: string[] = [];
+  for (const d of days(r, start)) { if (list.length === 400) return `${list.join()} ${r.until ?? r.count ?? ""}`; list.push(d); }
+  return list.join();
+}
+/** The day a monthly or yearly rule has in one month. */
+export const dayIn = (r: Rule, month: string, start: string): string | undefined => inMonth(r, yearOf(month), monthOf(month), start)[0];
 /** How many of them come before a day. */
 export function countBefore(r: Rule, start: string, day: string): number { let n = 0; for (const d of days(r, start, addDays(day, -1))) if (d) n++; return n; }
 
 /** All of a series goes with one of its days: somebody moved Wednesday's to Thursday and said "all of them". The rule and the first day it
- *  then has, or null when there's no such rule (every weekday, one of them moved by a week). */
-export function moveRule(r: Rule, start: string, from: string, to: string): { rule: Rule; start: string } | null {
-  const by = dayNumber(to) - dayNumber(from);
-  if (!by) return { rule: r, start };
-  const until = r.until ? { until: addDays(r.until, by) } : {};
-  const begin = (rule: Rule, at: string): { rule: Rule; start: string } | null => { for (const d of days({ ...rule, count: undefined, until: undefined }, at, addDays(at, 366 * 9))) return { rule, start: d }; return null; };
-  if (r.freq === "DAILY") return r.byDay || r.byMonth || r.byMonthDay ? null : { rule: { ...r, ...until }, start: addDays(start, by) };
+ *  then has, and where each of its days goes, or null when there's no such rule (every weekday, one of them moved by a week). */
+export interface Moved { rule: Rule; start: string; goes: (day: string) => string | undefined }
+export function moveRule(r: Rule, start: string, from: string, to: string): Moved | null {
+  const by = dayNumber(to) - dayNumber(from), along = (d: string) => addDays(d, by);
+  if (!by) return { rule: r, start, goes: along };
+  const until = r.until ? { until: along(r.until) } : {};
+  if (r.freq === "DAILY") return r.byDay || r.byMonth || r.byMonthDay ? null : { rule: { ...r, ...until }, start: along(start), goes: along };
   if (r.freq === "WEEKLY") {
     const was = [...new Set((r.byDay ?? [{ day: weekdayOf(start) }]).map((d) => d.day))], gone = weekdayOf(from), now = weekdayOf(to);
     if (!was.includes(gone)) return null;
-    if (was.length === 1) return { rule: { ...r, ...until, byDay: [{ day: now }] }, start: addDays(start, by) };
+    if (was.length === 1) return { rule: { ...r, ...until, byDay: [{ day: now }] }, start: along(start), goes: along };
     const wkst = r.wkst ?? 1, place = (d: number) => (d - wkst + 7) % 7;
     if (place(gone) + by < 0 || place(gone) + by > 6) return null;   // (out of its week: the others would have to go too)
     const next = [...new Set(was.map((d) => (d === gone ? now : d)))].sort((a, b) => place(a) - place(b));
-    const since = weekdayOf(start) === gone && by < 0 ? addDays(start, by) : start;
-    for (let d = since, i = 0; i < 7; i++, d = addDays(d, 1)) if (next.includes(weekdayOf(d))) return { rule: { ...r, byDay: next.map((day) => ({ day })), ...(r.until && by > 0 ? until : {}) }, start: d };
-    return null;
+    const goes = (d: string) => (weekdayOf(d) === gone ? along(d) : d), ends = r.until || r.count ? undefined : addDays(start, 6 - place(weekdayOf(start)) + 7 * r.interval);
+    const all = [...new Set([...days(r, start, ends)].map(goes))].sort(), last = all[all.length - 1], rule = { ...r, byDay: next.map((day) => ({ day })), ...(r.until ? { until: last } : r.count ? { count: all.length } : {}) };
+    // (in its first week or its last it may have days now that there were none for: no rule says that)
+    return last && [...days(rule, all[0], last)].join() === all.join() ? { rule, start: all[0], goes } : null;
   }
-  const months = (yearOf(to) - yearOf(from)) * 12 + monthOf(to) - monthOf(from), at = addMonths(start.slice(0, 8) + "01", months);
+  const months = (yearOf(to) - yearOf(from)) * 12 + monthOf(to) - monthOf(from), later = (d: string) => addMonths(d.slice(0, 8) + "01", months);
+  // (each in its own month. An end goes with the last one: the second Tuesday and the third Thursday aren't always as far apart)
+  const begin = (rule: Rule): Moved | null => {
+    const goes = (d: string) => dayIn(rule, later(d), to); let last = ""; if (r.until) for (const d of days(r, start)) last = d;
+    for (const d of days({ ...rule, count: undefined, until: undefined }, later(start), addDays(later(start), 366 * 9))) return { rule: last ? { ...rule, until: goes(last) ?? along(r.until!) } : rule, start: d, goes };
+    return null;
+  };
   if (r.freq === "MONTHLY" && r.byMonth) return null;
   if (r.freq === "YEARLY" && ((r.byMonth?.length ?? 1) > 1 || r.interval > 1 && yearOf(to) !== yearOf(from))) return null;
   const month = r.byMonth ? { byMonth: [monthOf(to)] } : {};
@@ -149,11 +164,11 @@ export function moveRule(r: Rule, start: string, from: string, to: string): { ru
     if (r.byDay.length > 1 || r.byMonthDay || !(r.byDay[0].nth ?? r.bySetPos)) return null;
     const week = Math.ceil(domOf(to) / 7), last = domOf(to) + 7 > lengthOf(yearOf(to), monthOf(to));
     const nth = ((r.byDay[0].nth ?? r.bySetPos)! < 0 && last) || week === 5 ? -1 : week;
-    return begin({ ...r, ...until, ...month, bySetPos: undefined, byDay: [{ nth, day: weekdayOf(to) }] }, at);
+    return begin({ ...r, ...month, bySetPos: undefined, byDay: [{ nth, day: weekdayOf(to) }] });
   }
   if ((r.byMonthDay?.length ?? 1) > 1 || r.bySetPos) return null;
   const end = (r.byMonthDay?.[0] ?? 1) < 0 && domOf(to) === lengthOf(yearOf(to), monthOf(to));
-  return begin({ ...r, ...until, ...(r.freq === "YEARLY" ? { byMonth: [monthOf(to)] } : {}), byMonthDay: [end ? -1 : domOf(to)] }, at);
+  return begin({ ...r, ...(r.freq === "YEARLY" ? { byMonth: [monthOf(to)] } : {}), byMonthDay: [end ? -1 : domOf(to)] });
 }
 
 // ---------- Outlook ----------

@@ -2,14 +2,17 @@
 # Puts Kanbo's server functions in, one after the other, with one Supabase token.
 #
 #   bash scripts/renew-functions.sh                  the ones that wait: DEPLOYMENT.md, Step 30
+#   bash scripts/renew-functions.sh all              those, and the booking links: Step 33
 #   bash scripts/renew-functions.sh crm mail         only these
 #
 # Whether a function checks the sign-in by itself is read from supabase/config.toml. The token is typed here, unseen,
 # and is gone when this ends. Running it twice does no harm: what's in already is put in again.
 cd "$(dirname "$0")/.." || exit 1
 REF=htnchiljplrnjkwimgla
-WAITING="notify daily-reminders delete-account device calendar mail profile-photo invite-member api mcp slack-app notion crm ai-assist"
-names=${*:-$WAITING}; total=$(echo $names | wc -w | tr -d ' ')
+# (invite-member goes last: /admin asks it whether the new ones are in)
+WAITING="notify daily-reminders delete-account device calendar mail profile-photo api mcp slack-app notion crm ai-assist invite-member"
+names=${*:-$WAITING}; [ "$names" = all ] && names="book $WAITING"
+total=$(echo $names | wc -w | tr -d ' ')
 
 command -v supabase > /dev/null || { echo "The Supabase program isn't on this computer. Nothing has changed."; exit 1; }
 for f in $names; do [ -f "supabase/functions/$f/index.ts" ] || { echo "$f isn't in this folder. Nothing has changed."; exit 1; }; done

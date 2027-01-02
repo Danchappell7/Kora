@@ -9,7 +9,7 @@ import { Button, IconButton, Segmented, Toggle } from "../../../components/primi
 import { Icon } from "../../../components/primitives/Icon";
 import { useBackCloses } from "../../../lib/backCloses";
 import type { ColumnInfo, Src } from "../../contracts";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { ColumnPicker, FilterEditor, useConfirm } from "../../kit";
 import { guardNavigation, go } from "../../router";
 import type { PickedValue } from "./charts";
@@ -71,7 +71,7 @@ export function ReportBuilder({ draft, dashboard, onSave, onClose }: { draft: Dr
   const [config, setConfig] = useState<CardConfig>(() => tidy(crm, draft.type, draft.config));
   const [name, setName] = useState(draft.name);
   const [named, setNamed] = useState(!!draft.name && draft.name !== suggestName(crm, draft.type, draft.config));
-  const [saving, setSaving] = useState(false), [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false), [error, setError] = useWrong();
   const [asTable, setAsTable] = useState(false);
   const [picked, setPicked] = useState<(PickedValue & { report: string; column?: ColumnRef | null }) | null>(null);
   const start = useRef(JSON.stringify([draft.type, tidy(crm, draft.type, draft.config), draft.name]));

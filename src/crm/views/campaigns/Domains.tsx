@@ -10,7 +10,7 @@ import { num } from "../../../../supabase/functions/_shared/campaigns/words";
 import { isPublicDomain } from "../../../../supabase/functions/_shared/crm/sync";
 import { Button, IconButton, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { RelTime, useConfirm } from "../../kit";
 import { errorText } from "../email/lib";
 import { Block, Field, Note, escapeTo } from "../settings/bits";
@@ -187,7 +187,7 @@ function Records({ d }: { d: SendingDomain }) {
 
 /** Asked for as an address, because that's what people know, and kept exactly as it is: a changed domain starts again with nobody trusting it. */
 export function AddDomain({ onClose, onAdded, onRefused }: { onClose(): void; onAdded(d: SendingDomain, box: string): void; /** it may be on the list all the same, without its records */ onRefused(): void }) {
-  const crm = useCrm(), [text, setText] = useState(""), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false), field = useRef<HTMLInputElement>(null);
+  const crm = useCrm(), [text, setText] = useState(""), [error, setError] = useWrong(), [busy, setBusy] = useState(false), field = useRef<HTMLInputElement>(null);
   const read = readAddress(text);
   const add = async () => {
     if (busy) return;

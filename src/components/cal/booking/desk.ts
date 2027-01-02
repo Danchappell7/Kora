@@ -9,21 +9,46 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { bookEndpoint } from "../../../lib/booking";
 import { addDays, dayAt, instantOf, localZone } from "../../../lib/cal/days";
 import { notYet } from "../../../lib/newPeople";
+import { pageGoing } from "../../../lib/pageGoing";
 import { supabase } from "../../../lib/supabase";
 import { BOOKING_COLS, LINK_COLS, type Booking, type Link, type LinkDraft } from "./links";
 
+/** The form that's open, kept here and not in the page: going to another page of Kanbo and back loses nothing that was filled in. */
+export interface Form {
+  /** each opening is a new one */
+  n: number;
+  first: LinkDraft; d: LinkDraft;
+  /** the times that were drawn, as moments; and as they were at first (only where they're drawn) */
+  offers?: LinkDraft["offers"]; began?: LinkDraft["offers"];
+  made: Link | null; told: string | null; busy: boolean;
+  /** what's wanted instead, while it asks whether to leave this one */
+  next: LinkDraft | "close" | null;
+}
 export interface Desk {
   /** null: not known yet */
   ready: boolean | null;
   links: Link[]; bookings: Booking[];
   /** the link that's being made or changed */
-  open: LinkDraft | null;
+  open: Form | null;
 }
-let state: Desk = { ready: null, links: [], bookings: [], open: null }, whose = "", asked = 0, checked = 0, answers = false;
+const NOTHING: Desk = { ready: null, links: [], bookings: [], open: null };
+let state = NOTHING, opened = 0, whose = "", asked = 0, checked = 0, answers = false;
 const heard = new Set<() => void>();
 const set = (p: Partial<Desk>) => { state = { ...state, ...p }; heard.forEach((f) => f()); };
 const db = (): SupabaseClient | null => supabase;
-export const openDesk = (d: LinkDraft | null): void => set({ open: d });
+/** has something been filled in that isn't saved? */
+export const changed = (f: Form): boolean => !f.made && (JSON.stringify(f.d) !== JSON.stringify(f.first) || (!!f.offers && JSON.stringify(f.offers) !== JSON.stringify(f.began)));
+const start = (d: LinkDraft): Form => ({ n: ++opened, first: d, d, made: null, told: null, busy: false, next: null });
+/** Opens the form for this link, or closes it. With something in it that isn't saved it asks first. */
+export function openDesk(d: LinkDraft | null): void {
+  const f = state.open;
+  if (f?.busy || (f && d?.id && d.id === f.first.id)) return;
+  if (f && changed(f)) set({ open: { ...f, next: d ?? "close" } }); else set({ open: d && start(d) });
+}
+/** the answer to that: leave it, for what was wanted */
+export function leaveDesk(n?: number): void { if (n !== undefined && state.open?.n !== n) return; const next = state.open?.next; set({ open: next && next !== "close" ? start(next) : null }); }
+/** something in the form, if it's still the one that's open */
+export const putDesk = (n: number, p: Partial<Form>): void => { if (state.open?.n === n) set({ open: { ...state.open, ...p } }); };
 
 /** What the database says when it says no, in words. */
 export function saidBy(e: unknown): Error {
@@ -35,7 +60,7 @@ export function saidBy(e: unknown): Error {
 
 /** Everything, when it's more than a minute ago (or `now`). */
 export async function load(me: string, now = false): Promise<void> {
-  if (whose !== me) { whose = me; asked = 0; checked = 0; set({ ready: null, links: [], bookings: [], open: null }); }
+  if (whose !== me) { whose = me; asked = 0; checked = 0; set(NOTHING); }
   if (!now && Date.now() - asked < 60_000) return;
   asked = Date.now();
   const s = db();
@@ -64,15 +89,16 @@ async function bookingsOf(s: SupabaseClient, links: Promise<{ data: unknown }>):
   const rows = (next.data ?? []) as unknown as Booking[], had = new Set(rows.map((b) => b.id));
   return { data: [...rows, ...((ones.data ?? []) as unknown as Booking[]).filter((b) => !had.has(b.id))], error: next.error ?? ones.error };
 }
-/** Asks the server to look in the calendar for what was moved or deleted there, now and then, and reads the list again when something was. */
+/** Asks the server to look in the calendar for what was moved or deleted there, now and then, and reads the list again when something was.
+ *  Also when nothing is booked: one may have been made without an answer about it, and then only the server knows. */
 async function follow(me: string, s: SupabaseClient): Promise<void> {
-  if (Date.now() - checked < 300_000 || !state.bookings.some((b) => Date.parse(b.ends_at) > Date.now())) return;
+  if (Date.now() - checked < 300_000 || !(state.links.length || state.bookings.some((b) => Date.parse(b.ends_at) > Date.now()))) return;
   checked = Date.now();
   const r = await ask(s, { action: "check" });
   if (whose === me && Number(r?.said?.changed) > 0) await load(me, true);
 }
 /** the function, as whoever is signed in. Null: nothing came back */
-async function ask(s: SupabaseClient, body: object): Promise<{ ok: boolean; said: { error?: string; reason?: string; changed?: number } | null } | null> {
+async function ask(s: SupabaseClient, body: object): Promise<{ ok: boolean; said: { error?: string; reason?: string; changed?: number; leaving?: Booking["leaving"] } | null } | null> {
   const token = (await s.auth.getSession()).data.session?.access_token;
   const res = await fetch(bookEndpoint(), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token ?? ""}` }, body: JSON.stringify(body) }).catch(() => null);
   return res && { ok: res.ok, said: await res.json().catch(() => null) };
@@ -80,10 +106,11 @@ async function ask(s: SupabaseClient, body: object): Promise<{ ok: boolean; said
 
 export async function saveLink(d: LinkDraft): Promise<Link> {
   const s = db(), { id, ...row } = d;
-  // (only what the form has: whose it is and when are the database's)
-  const fields = Object.fromEntries(LINK_COLS.split(", ").filter((k) => !["id", "trouble", "created_at", ...(id ? ["kind"] : [])].includes(k)).map((k) => [k, row[k as keyof typeof row]]));
+  // (only what the form has: whose it is and when are the database's. Whether one that's there is on, only its menu changes: it may have been
+  // turned off while this was open)
+  const fields = Object.fromEntries(LINK_COLS.split(", ").filter((k) => !["id", "trouble", "trouble_at", "created_at", ...(id ? ["kind", "is_on"] : [])].includes(k)).map((k) => [k, row[k as keyof typeof row]]));
   let made: Link;
-  if (!s) made = { ...d, id: id ?? `demo-${Date.now()}`, code: d.code || "demo", trouble: null, created_at: new Date().toISOString() };
+  if (!s) made = { ...d, is_on: state.links.find((l) => l.id === id)?.is_on ?? d.is_on, id: id ?? `demo-${Date.now()}`, code: d.code || "demo", trouble: null, created_at: new Date().toISOString() };
   else {
     const q = id ? s.from("booking_links").update(fields).eq("id", id) : s.from("booking_links").insert(fields);
     const { data, error } = await q.select(LINK_COLS).single();
@@ -98,23 +125,47 @@ export async function turn(l: Link, on: boolean): Promise<void> {
   const put = (x: Partial<Link>) => set({ links: state.links.map((y) => (y.id === l.id ? { ...y, ...x } : y)) });
   put({ is_on: on, trouble: null });
   const s = db(); if (!s) return;
-  const { error } = await s.from("booking_links").update({ is_on: on }).eq("id", l.id);
+  // (it says itself whether something still stands in its way)
+  const { data, error } = await s.from("booking_links").update({ is_on: on }).eq("id", l.id).select(LINK_COLS).single();
+  if (data && !error) put(data as unknown as Link);
   if (error) { put({ is_on: l.is_on, trouble: l.trouble }); throw saidBy(error); }
 }
-export async function deleteLink(l: Link): Promise<void> {
-  const was = state.links; set({ links: was.filter((x) => x.id !== l.id) });
-  const s = db(); if (!s) return;
-  const { error } = await s.from("booking_links").delete().eq("id", l.id);
-  if (error) { set({ links: was }); throw saidBy(error); }
+/** Ready to delete it: what it gives back does that at once, also while the page is being closed, when there's no time left to look up who's
+ *  signed in. */
+export function deletion(l: Link): () => Promise<void> {
+  const s = db(); let token = "";
+  void s?.auth.getSession().then(({ data }) => { token = data.session?.access_token ?? ""; }, () => undefined);
+  return async () => {
+    const at = state.links.findIndex((x) => x.id === l.id); set({ links: state.links.filter((x) => x.id !== l.id) });
+    if (!s) return;
+    const { error } = pageGoing() && token
+      ? await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/booking_links?id=eq.${encodeURIComponent(l.id)}`, { method: "DELETE", keepalive: true, headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? "", Authorization: `Bearer ${token}` } }).then((r) => ({ error: r.ok ? null : {} }), () => ({ error: {} }))
+      : await s.from("booking_links").delete().eq("id", l.id);
+    if (!error) return;
+    if (at >= 0 && !state.links.some((x) => x.id === l.id)) set({ links: [...state.links.slice(0, at), l, ...state.links.slice(at)] });
+    throw saidBy(error);
+  };
 }
 /** Takes a booking out of the calendar, which writes to the guest. */
 export async function dropBooking(b: Booking, reason: string): Promise<void> {
-  const s = db();
+  const s = db(), put = (x: Partial<Booking>) => set({ bookings: state.bookings.map((y) => (y.id === b.id ? { ...y, ...x } : y)) });
   if (s) {
     const r = await ask(s, { action: "drop", id: b.id, reason });
+    if (r?.said?.leaving !== undefined) put({ leaving: r.said.leaving });
+    // (why it can't be: it may have become a repeating meeting, and then the list says so)
+    if (r?.said?.reason === "cant") void load(whose, true);
     if (!r?.ok && r?.said?.reason !== "cancelled") throw new Error(r?.said?.error ?? "That didn’t work. Check your connection, then try again.");
   }
-  set({ bookings: state.bookings.map((x) => (x.id === b.id ? { ...x, state: "cancelled" } : x)) });
+  put({ state: "cancelled" });
+}
+
+/** Keeps one after all that they cancelled, while it isn't out of the calendar. Its guest's own wish stands. */
+export async function keepBooking(b: Booking): Promise<void> {
+  const s = db(), put = (x: Partial<Booking>) => set({ bookings: state.bookings.map((y) => (y.id === b.id ? { ...y, ...x } : y)) });
+  const r = s ? await ask(s, { action: "keep", id: b.id }) : { ok: true, said: null };
+  if (r?.said?.reason === "cancelled") put({ state: "cancelled" });
+  if (!r?.ok) throw new Error(r?.said?.reason === "cancelled" ? "It’s too late: the meeting is cancelled." : r?.said?.error ?? "That didn’t work. Check your connection, then try again.");
+  put({ leaving: r.said?.leaving ?? null });
 }
 
 const sub = (f: () => void) => { heard.add(f); return () => { heard.delete(f); }; };
@@ -126,10 +177,11 @@ export function useDesk(me: string): Desk {
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, [me]);
-  return useSyncExternalStore(sub, () => state);
+  // (what somebody else left unsaved in this tab isn't theirs to see, not for a moment)
+  return useSyncExternalStore(sub, () => (whose === me ? state : NOTHING));
 }
 /** for tests: as after a reload */
-export const forget = (): void => { whose = ""; asked = 0; checked = 0; answers = false; state = { ready: null, links: [], bookings: [], open: null }; };
+export const forget = (): void => { whose = ""; asked = 0; checked = 0; answers = false; state = NOTHING; };
 
 /* ---------------- the demo ---------------- */
 

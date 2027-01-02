@@ -1,7 +1,6 @@
 /* ============================================================
    KANBO — Calendar: times in words, and words read as times (pure).
    ============================================================ */
-import { parseTask, tidyTitle } from "../nlp";
 import { clock, dayAt, daysFrom, dayShort, minuteAt, offsetAt } from "./days";
 
 /** "Today", "Tue 5 Jan", "Wed 5 Jan 2028" */
@@ -87,49 +86,13 @@ export function zoneChoices(q: string, at: number): { zone: string; name: string
     .filter((x) => x.rank).sort((a, b) => b.rank - a.rank).map((x) => x.z);
 }
 
-const CLOCK = String.raw`(noon|midday|midnight|\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?)`;
-const RANGE = new RegExp(String.raw`(^|[\s(,])((?:at|from)\s+)?${CLOCK}\s*(?:-|–|—|to(?=\s)|till?(?=\s)|until(?=\s))\s*${CLOCK}(?![\p{L}\p{N}_'’:.-]*[\p{L}\p{N}])`, "giu");
-/** one end of it. sure: it says which half of the day it's in */
-function endOf(words: string): { at: number; twelve: boolean; sure: boolean } | null {
-  const w = words.toLowerCase().trim(); if (w === "noon" || w === "midday") return { at: 720, twelve: true, sure: true }; if (w === "midnight") return { at: 0, twelve: true, sure: true };
-  const [, h, m, half] = /^(\d{1,2})(?:[:.](\d{2}))?\s*([ap])?/.exec(w)!, hour = +h, min = +(m ?? 0); if (min > 59 || hour > 23 || (half && (hour < 1 || hour > 12))) return null;
-  return half ? { at: (hour % 12) * 60 + min + (half === "p" ? 720 : 0), twelve: true, sure: true } : { at: hour * 60 + min, twelve: hour >= 1 && hour <= 12, sure: false };
-}
-/** "2-4pm", "7pm to 11pm", "10am to noon", "at 2-4", "14:00-15:30". Two numbers that say nothing of a time ("rooms 2-4") are left alone */
-function rangeIn(title: string): { said: string; from: number; to: number; minute: number; length: number } | null {
-  for (const m of title.matchAll(RANGE)) {
-    const a = endOf(m[3]), b = endOf(m[4]), at = /^at/i.test(m[2] ?? ""); if (!a || !b || !(a.sure || b.sure || at || /\d:\d/.test(m[0]))) continue;
-    let start = a.at, end = b.at;
-    // (the one that doesn't say takes the other's half of the day, if that leaves them in order)
-    if (!a.sure && b.sure && a.twelve) { const last = end || 1440, near = (start % 720) + (last > 720 || end === 720 ? 720 : 0); start = near < last ? near : near % 720; }
-    else if (!a.sure && !b.sure && at && !/[:.]/.test(m[3]) && start >= 60 && start <= 360) start += 720;   // ("at 2" is the afternoon: lib/nlp)
-    if (!b.sure && b.twelve) { const near = (end % 720) + (start >= 720 ? 720 : 0); end = !a.sure && end > start ? end : near > start ? near : (near + 720) % 1440; }
-    const length = end > start ? end - start : end - start + 1440, from = m.index! + m[1].length; if (length > 16 * 60) continue;
-    return { said: m[0].slice(m[1].length).trim(), from, to: m.index! + m[0].length, minute: start, length };
-  }
-  return null;
-}
-
-/** "lunch with Ada 1pm": what Kanbo's own reader of quick words (lib/nlp) finds of a day, a time and a length. null: nothing, or
- *  nothing but that. */
-export function quickWhen(title: string, today: string): { title: string; day?: string; minute?: number; length?: number; said: string[] } | null {
-  if (!title.trim()) return null;
-  // (that reader counts from a Date at this device's midnight: only its day is read)
-  const day = new Date(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)), range = rangeIn(title);
-  if (range) {
-    const rest = tidyTitle(`${title.slice(0, range.from)} ${title.slice(range.to)}`.replace(/\(\s*\)/g, " ")), d = parseTask(rest, { kinds: ["date"], today: day }), on = d.spans.filter((s) => s.kind === "date");
-    if (!d.title.trim()) return null;
-    return { title: on.length ? d.title : rest, ...(on.length && d.dueDate ? { day: d.dueDate.slice(0, 10) } : {}), minute: range.minute, length: range.length, said: [range.said, ...on.map((s) => rest.slice(s.start, s.end).trim())] };
-  }
-  const p = parseTask(title, { kinds: ["date", "time", "duration"], today: day });
-  const said = p.spans.filter((s) => s.kind === "date" || s.kind === "time" || s.kind === "duration"), minute = p.dueTime ? readClock(p.dueTime) : null;
-  if (!said.length || !p.title.trim()) return null;
-  const date = said.some((s) => s.kind === "date");
-  return { title: p.title, ...(date && p.dueDate ? { day: p.dueDate.slice(0, 10) } : {}), ...(minute != null ? { minute } : {}), ...(p.focusMin ? { length: p.focusMin } : {}), said: said.map((s) => title.slice(s.start, s.end).trim()) };
-}
+/** what a title says of when: a reader of its own */
+export { titleWhen as quickWhen } from "./titleWhen";
 
 /** what else is on between two moments */
 export function clashWords(start: number, end: number, busy: (Span & { title: string })[]): string {
   const hit = busy.filter((b) => b.start < end && b.end > start).map((b) => b.title);
   return !hit.length ? "" : `At the same time as ${hit[0]}${hit.length === 2 ? ` and ${hit[1]}` : hit.length > 2 ? ` and ${hit.length - 1} others` : ""}`;
 }
+/** a name inside a sentence: a long one ends after a word, so the sentence can still be read to its end */
+export const inShort = (title: string, most = 48): string => { const t = title.trim() || "No title"; if (t.length <= most) return t; const cut = t.slice(0, most + 1), at = cut.lastIndexOf(" "); return `${(at > most / 2 ? cut.slice(0, at) : t.slice(0, most)).replace(/[\s,;:.–-]+$/, "")}…`; };

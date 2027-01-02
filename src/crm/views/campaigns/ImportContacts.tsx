@@ -12,7 +12,7 @@ import { num, people } from "../../../../supabase/functions/_shared/campaigns/wo
 import { formatDay } from "../../../../supabase/functions/_shared/crm/time";
 import { useToast } from "../../../components/Toast";
 import { Button, EmptyState, Icon, Meter } from "../../../components/primitives";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { RelTime, useConfirm } from "../../kit";
 import { download, fileName, toCsv } from "../../lib/csv";
 import { CrmLink, go } from "../../router";
@@ -187,7 +187,7 @@ function Needs({ setup, brands }: { setup: CampaignSetup; brands: Brand[] }) {
 const goTo = (el: HTMLElement | null | undefined): void => { el?.scrollIntoView?.({ block: "center" }); el?.focus({ preventScroll: true }); };
 function Steps({ d, put, done, desk, setup, brands, top, reload, onNext }: { d: Draft; put(p: Partial<Draft>): void; done(keep?: Pick<Desk, "said" | "last">): void; desk: Desk; setup: CampaignSetup; brands: Brand[]; top: React.RefObject<HTMLHeadingElement>; reload(): void; /** a file to go through after this one */ onNext(f: File): void }) {
   const crm = useCrm(), confirm = useConfirm(), steps = stepsOf(d), at = steps.indexOf(d.step), brand = brands.find((b) => b.id === d.brandId), many = desk.n + desk.queue.length;
-  const [bad, setBad] = useState<string | null>(null), [asks, setAsks] = useState<Ask[] | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [wide, setWide] = useState(false);
+  const [bad, setBad] = useState<string | null>(null), [asks, setAsks] = useState<Ask[] | null>(null), [busy, setBusy] = useState(false), [error, setError] = useWrong(), [wide, setWide] = useState(false);
   const lines = d.sheet.rows.length - d.sheet.head - 1, empty = !d.columns.some((c) => c.means === "email");
   const forWhom: For | undefined = d.means === "people" && brand ? { brand: brand.name, others: setup.brands.filter((b) => b.id !== brand.id).map((b) => b.name) } : undefined, still = d.step === "columns" && asks ? toAsk(d.columns, forWhom) : [];
   const to = (step: Step) => { setBad(null); setAsks(null); setError(null); put({ step }); };

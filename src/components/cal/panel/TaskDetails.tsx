@@ -18,7 +18,7 @@ export function LengthPick({ value, onChange }: { value: number; onChange(m: num
   return <Pick label="Takes" quiet text={lengthWords(value)} width={144}>{(close) => [...new Set([...LENGTHS, value])].sort((a, b) => a - b).map((m) => <Item key={m} on={m === value} onClick={() => { onChange(m); close(); }}>{lengthWords(m)}</Item>)}</Pick>;
 }
 export function TaskDetails({ b, ...p }: DetailProps & { b: TaskBlock }) {
-  const { task: t } = b, can = !p.readOnly && !b.fixed, at = taskSpot(t, p.today) ?? { day: dayAt(b.start, p.zone), minute: b.allDay ? null : minuteAt(b.start, p.zone) }, proj = getProject(t.projectId), who = p.people.find((x) => x.id === t.assigneeId);
+  const { task: t } = b, can = !p.readOnly && !b.fixed, /* (its own time, where the days go by its clock) */ at = (p.zones && p.zones.home !== p.zone ? null : taskSpot(t, p.today)) ?? { day: dayAt(b.start, p.zone), minute: b.allDay ? null : minuteAt(b.start, p.zone) }, proj = getProject(t.projectId), who = p.people.find((x) => x.id === t.assigneeId);
   // (kept when somebody goes on to something else, as any field of a task is)
   const [title, setTitle] = useState(t.title), typed = useRef(title); typed.current = title;
   useEffect(() => setTitle(t.title), [t.title]);
@@ -29,7 +29,7 @@ export function TaskDetails({ b, ...p }: DetailProps & { b: TaskBlock }) {
     <Frame place={p.fit?.detail ?? "beside"} about={b.id} label={t.title} onClose={p.onClose} left={fromLeft(at.day, p.days, p.prefs.view)}>
       <div className="kcp-head"><span>Task</span><Button size="sm" variant="ghost" iconRight="arrowRight" onClick={() => p.onOpenTask(t.id)}>Open task</Button><IconButton icon="x" size="sm" label="Close" onClick={p.onClose} /></div>
       <div className="kcp-tasktitle"><Check done={b.done} size={18} name={t.title} celebrateKey={t.id} onToggle={can ? () => p.onToggleTask(t.id) : undefined} />
-        <div onBlur={keep}>{can ? <Title value={title} onChange={setTitle} onEnter={keep} /> : <h3 className="kcp-title">{t.title}</h3>}</div></div>
+        <div onBlur={keep}>{can ? <Title value={title} onChange={setTitle} onEnter={keep} /> : <h3 className="kcp-title" dir="auto">{t.title}</h3>}</div></div>
       <div className="kcp-fields">
         <Row icon="clock" label="When" top>{can && !b.done ? <>
           <div className="kcp-when"><DateChip label="Day" value={at.day} tone="plain" onChange={(d) => put(d || null, d ? at.minute : null)} />

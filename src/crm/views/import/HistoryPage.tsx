@@ -5,7 +5,7 @@ import { Button, EmptyState, Icon } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { Crm, CrmRoute } from "../../contracts";
 import { CrmError } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { CrmPage, MemberChip, RelTime, Skeleton, useConfirm } from "../../kit";
 import { CrmLink, go } from "../../router";
 import { Note, count, lower, nf } from "../settings/bits";
@@ -33,7 +33,7 @@ export function whereOf(crm: Crm, i: CrmImport): { label: string; to: CrmRoute |
 export function HistoryPage() {
   const crm = useCrm(), toast = useToast(), confirm = useConfirm(), active = useActiveImport(crm.workspaceId);
   const { backend } = crm;
-  const [all, setAll] = useState<CrmImport[] | null>(null), [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState<CrmImport[] | null>(null), [error, setError] = useWrong(null, "That didn’t load. Try again.");
   const [busy, setBusy] = useState<Id | null>(null), [many, setMany] = useState(PAGE);
   const load = useCallback(async () => {
     setError(null);

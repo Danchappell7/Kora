@@ -13,14 +13,16 @@
    useLookups()        evalCtx() for a filter, a sort, groups or a sum over all the rows, and whether everything they look up is here
    useWaiting(ids)     how many of those are still on their way
    useSide(key, load)  anything around a record (notes, tasks, files…), cached
+   useWrong()          why something was refused, for as long as that's so
    ============================================================ */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { CrmEntry, CrmRecord, Id, Row } from "../../../supabase/functions/_shared/crm/types";
 import type { Crm, LoadState, Src } from "../contracts";
 import { Button, EmptyState } from "../../components/primitives";
 import { useToast } from "../../components/Toast";
 import type { Read } from "../../lib/pullToRefresh";
 import { CrmError, type Boot, type CrmBackend } from "./backend";
+import type { Closing } from "./closing";
 import { CrmEngine, type Lookups, type RowsSnapshot, type SideSnapshot, type SideWatch } from "./engine";
 
 const EngineContext = createContext<CrmEngine | null>(null);
@@ -31,13 +33,15 @@ export interface CrmProviderProps {
   loading?: ReactNode;
   /** shown when it can't: error.code is NOT_READY before 0062 is in, CRM_FORBIDDEN for guests (default: the message and a Retry) */
   failed?: (error: CrmError, retry: () => void) => ReactNode;
+  /** whether the team's CRM has closed while it's open here (closing.ts) */
+  closing?: Closing;
   /** a boot already in hand (tests): children show on the first render */
   boot?: Boot;
   /** the engine itself, for tests that need to reach in */
   engineRef?: (engine: CrmEngine) => void;
 }
 
-export function CrmProvider({ workspaceId, backend, children, loading, failed, boot, engineRef }: CrmProviderProps) {
+export function CrmProvider({ workspaceId, backend, children, loading, failed, closing, boot, engineRef }: CrmProviderProps) {
   const toast = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
@@ -52,7 +56,10 @@ export function CrmProvider({ workspaceId, backend, children, loading, failed, b
     return e;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, backend]);
+  engine.closing = closing;
   useEffect(() => { engine.start(); return () => engine.stop(); }, [engine]);
+  // (open again: what couldn't be read meanwhile, or was only what was there before, is read now)
+  useEffect(() => closing?.reopened(() => engine.resync()), [engine, closing]);
   const status = useSyncExternalStore(engine.onStatus, engine.status, engine.status);
   if (status.state === "ready") return <EngineContext.Provider value={engine}>{children}</EngineContext.Provider>;
   if (status.state === "loading") return <>{loading ?? <p className="sr-only" role="status">Loading your CRM</p>}</>;
@@ -178,6 +185,26 @@ export function useSide<T>(key: string, load: (b: CrmBackend) => Promise<T>, wat
   const reload = useCallback(() => { e.reloadSide(key); }, [e, key]);
   const set = useCallback((fn: (d: T | undefined) => T | undefined) => { e.setSide(key, fn as (d: unknown) => unknown); }, [e, key]);
   return useMemo(() => ({ data: snap.data, state: snap.state, error: snap.error, reload, set }), [snap, reload, set]);
+}
+
+type Kept<T> = [T, Dispatch<SetStateAction<T>>];
+/** What went wrong, kept beside a form until it's tried again. It's useState, but for one thing: that the team doesn't have the CRM any more isn't
+ *  said for longer than it's so. Then that goes, and whatever else was said stays; or, where something didn't load, `instead` says it. */
+export function useWrong(start?: null, instead?: string): Kept<string | null>;
+export function useWrong<T>(start: T | (() => T), instead?: string): Kept<T>;
+export function useWrong<T>(start: T | (() => T) = null as T, instead = ""): Kept<T> {
+  const closing = useContext(EngineContext)?.closing, kept = useState(start), [, set] = kept;
+  useEffect(() => closing?.reopened((said) => set((v) => without(v, said, instead) as T)), [closing, set, instead]);
+  return kept;
+}
+/** In several (one for each field, say) each goes on its own; a thing that was nothing but its `text` goes with it. What doesn't say it stays the very same. */
+function without(v: unknown, said: string, instead: string): unknown {
+  if (typeof v === "string") return v.includes(said) ? v.replace(said, instead).trim() || null : v;
+  if (Array.isArray(v)) { const all = v.map((x: unknown) => without(x, said, instead)); return all.some((x, i) => x !== v[i]) ? all : v; }
+  if (!v || Object.getPrototypeOf(v) !== Object.prototype) return v;
+  const was = Object.entries(v), now = was.map(([k, x]) => [k, without(x, said, instead)] as const), gone = now.filter(([, x], i) => x === null && was[i]![1] !== null);
+  if (gone.some(([k]) => k === "text")) return null;
+  return now.some(([, x], i) => x !== was[i]![1]) ? Object.fromEntries(now.filter((x) => !gone.includes(x))) : v;
 }
 
 /** A record's rows re-render on their own; this counts renders in tests and gives `now` a gentle tick for relative times. */

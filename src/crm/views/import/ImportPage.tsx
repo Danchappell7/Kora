@@ -11,7 +11,7 @@ import { Button, EmptyState } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { CrmError } from "../../data/backend";
 import type { CrmRoute } from "../../contracts";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { CrmPage, Skeleton, useConfirm } from "../../kit";
 import { CrmLink, go, guardNavigation } from "../../router";
 import { leaveForKanbo } from "../../shell/leave";
@@ -42,7 +42,7 @@ export function ImportPage({ route }: { route: ImportRoute }) {
 type Asked = { state: "none" } | { state: "loading" } | { state: "failed"; why: string } | { state: "ready"; carry: Carry };
 function useCarry(id: string | undefined): [Asked, () => void] {
   const { backend } = useCrm();
-  const [got, setGot] = useState<{ id: string; asked: Asked } | null>(null), [tries, setTries] = useState(0);
+  const [got, setGot] = useWrong<{ id: string; asked: Asked } | null>(null, "That didn’t load. Try again."), [tries, setTries] = useState(0);
   useEffect(() => {
     if (!id) return;
     let gone = false;

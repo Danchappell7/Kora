@@ -1,5 +1,6 @@
 /* KANBO — Calendar: the menu on a block: a right click, a long press, or the key for it. */
 import { useRef, useState } from "react";
+import { eventCalendarKeys } from "../../lib/calendars";
 import { safeHref } from "../../lib/cal/html";
 import { isYours } from "../../lib/cal/people";
 import type { TaskBlock } from "../../lib/cal/types";
@@ -18,7 +19,7 @@ export function BlockMenu(p: MenuProps) {
   const move = (days: number) => p.onMove?.(ids, { days, minutes: 0 });
   const one = some.length === 1, [to, setTo] = useState(false), cals = data.writes ? data.accounts.flatMap((a) => a.calendars).filter((c) => c.canWrite) : [];
   const answers = one && e?.mine && !e.attendees?.some((a) => a.self && a.organizer) && data.writes && account?.canWrite && p.onAnswer, moves = ids.length > 0 && p.onMove && b.kind !== "offer";
-  const into = one && e?.canEdit && p.onMoveTo ? cals.filter((c) => b.kind === "event" && c.key !== b.cal && (c.connectionId === e.connectionId || isYours(e))) : [];
+  const into = one && e?.canEdit && p.onMoveTo ? cals.filter((c) => b.kind === "event" && c.key !== b.cal && !eventCalendarKeys(e).includes(c.key) && (c.connectionId === e.connectionId || isYours(e))) : [];
   // (an event that can only be read, and has no address: there's nothing to do to it but look, and it's open already)
   if (b.kind === "busy" || b.kind === "draft" || (b.kind === "event" && !(one && (call || link || answers || cals.length)) && !moves && !tasks.length)) return null;
   if (to) return (

@@ -60,20 +60,22 @@ export function tidyCrmAddress(): void {
 /** Root's gate listens for this (and for Back): the address now belongs to the other area. */
 export const AREA_EVENT = "kanbo:area";
 /** Between Kanbo and the CRM. In the page when nothing would be lost, so it's instant and saves on their way carry on;
- *  when something is unsaved, as an ordinary page load, so the browser asks first as it always does (the phone app asks itself). */
-export function switchArea(href: string): void {
+ *  when something is unsaved, as an ordinary page load, so the browser asks first as it always does (the phone app asks itself).
+ *  `instead`: in the place of this address, which only leads on (Back would come straight here again). */
+export function switchArea(href: string, instead = false): void {
   const { pathname, search } = window.location;
   if (isCrmPath(href.split(/[?#]/)[0]) && !isCrmPath(pathname)) {
     try { sessionStorage.setItem("kanbo-crm-from", pathname + search); } catch { /* storage blocked: Back to Kanbo opens Today */ }
   }
-  const leaving = new Event("beforeunload", { cancelable: true });
+  // (within: this page stays, and so does what's kept beside it, as the Calendar's half-written words are)
+  const leaving = Object.assign(new Event("beforeunload", { cancelable: true }), { within: true });
   window.dispatchEvent(leaving);
   if (leaving.defaultPrevented) {
     if (!isNative()) { window.location.assign(href); return; }
     // (an iPhone's app would leave without a word: no browser is there to ask. A pressed notice comes this way too)
     if (!window.confirm("Leave this page? What you haven’t saved here would be lost.")) return;
   }
-  window.history.pushState({}, "", href);
+  window.history[instead ? "replaceState" : "pushState"]({}, "", href);
   window.dispatchEvent(new Event(AREA_EVENT));
 }
 

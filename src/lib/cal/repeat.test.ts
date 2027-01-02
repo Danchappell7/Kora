@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRepeat, commonRepeats, followDay, ordinal, parseRepeat, repeatWords } from "./repeat";
+import { buildRepeat, commonRepeats, firstOn, followDay, ordinal, parseRepeat, repeatWords } from "./repeat";
 
 const LON = "Europe/London", NY = "America/New_York";
 const say = (rule: string, day = "2027-01-01") => repeatWords(rule, day, LON);
@@ -89,6 +89,24 @@ describe("the day it's on is moved", () => {
     ["FREQ=HOURLY", "FREQ=HOURLY"],
   ])("%s goes along", (was, now) => expect(followDay(was, "2027-01-01", "2027-01-04", LON)).toBe(now));
   it("once stays once", () => expect(followDay(null, "2027-01-01", "2027-01-04", LON)).toBeNull());
+});
+
+describe("the first day a rule has", () => {
+  // (the 1st of January 2027 is a Friday)
+  it.each([
+    ["FREQ=WEEKLY;BYDAY=TU", "2027-01-05"],
+    ["FREQ=WEEKLY;BYDAY=MO,WE,FR", "2027-01-01"],
+    ["FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", "2027-01-04"],
+    ["FREQ=WEEKLY", "2027-01-01"],
+    ["FREQ=DAILY", "2027-01-01"],
+    ["FREQ=MONTHLY;BYMONTHDAY=-1", "2027-01-31"],
+    ["FREQ=MONTHLY;BYMONTHDAY=15", "2027-01-15"],
+    ["FREQ=MONTHLY;BYDAY=2TU", "2027-01-12"],
+    ["FREQ=MONTHLY;BYDAY=-1FR", "2027-01-29"],
+    ["FREQ=WEEKLY;BYDAY=TU;UNTIL=20270103T235959Z", "2027-01-01"],
+    ["FREQ=HOURLY", "2027-01-01"],
+    [null, "2027-01-01"],
+  ])("%s", (rule, day) => expect(firstOn(rule, "2027-01-01", LON)).toBe(day));
 });
 
 it("says 11th, 12th and 13th, and 21st, 22nd and 23rd", () => {

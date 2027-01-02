@@ -8,7 +8,7 @@ import type { Id, WorkflowGraph } from "../../../../supabase/functions/_shared/c
 import { AiFlag, Button, Icon, IconButton } from "../../../components/primitives";
 import { Popover } from "../../../components/primitives/Popover";
 import { aiOff } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { byTouch } from "./Picker";
 
 export type Drafted = { name: string; graph: WorkflowGraph; notes: string[]; said: string };
@@ -22,7 +22,7 @@ function DescribeBox({ label, placeholder, action, current, onDraft, autoFocus, 
   const crm = useCrm(), id = useId();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong();
   const turn = useRef(0);                                       // stopped, or the box went away: what comes back is let go
   useEffect(() => () => { turn.current++; }, []);
   const go = async () => {

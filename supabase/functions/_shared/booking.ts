@@ -9,7 +9,8 @@ import { addDays, dayAt, daysFrom, instantOf, isZone, weekdayOf } from "./bookin
 const MIN = 60_000, DAY = 24 * 60 * MIN;
 export interface Span { start: number; end: number }
 export type PlaceKind = "video" | "place" | "none";
-export interface BusyCal { connection: string; calendar: string }
+/** A calendar that counts as busy, with whose it is: the account may be disconnected and come back (0070, book_busy). missing: it can't be seen in its account. */
+export interface BusyCal { connection: string; calendar: string; provider?: string; email?: string; name?: string; missing?: boolean }
 /** what of a link decides when it's free */
 export interface When {
   kind: "weekly" | "once";
@@ -39,18 +40,28 @@ export interface BookingPage {
   /** the days there can be anything free on, in the link's zone */
   first: string; last: string;
 }
+/** whose cancellation it is */
+export type Wish = "guest" | "owner" | "both";
 /** what somebody who booked sees of it */
 export interface Booked {
-  title: string; start: string; end: string; state: "booked" | "cancelled"; cancelledBy: "guest" | "owner" | null;
+  title: string; start: string; end: string; state: "booked" | "cancelled"; cancelledBy: Wish | null;
   /** what its owner wrote when they cancelled it */
   reason?: string;
+  /** it can't be found in the calendar any more, and nobody knows that it was deleted */
+  unseen?: true;
+  /** who cancelled it, while it isn't out of the calendar yet: each of them can still keep it, for themselves */
+  leaving?: Wish;
+  /** the guest wants to cancel, and that's its owner's to do, who has been told: it can't be done from here */
+  wants?: true;
+  /** its owner has made it repeat, and this is one day of it: nothing is changed from here */
+  series?: true;
   name: string; placeKind: PlaceKind; place: string; join: string; owner: { name: string; photo: string | null };
 }
 
 export const LIMITS = { name: 80, email: 254, note: 1000, answer: 1000, reason: 500, body: 12_000, range: 45 } as const;
 
 /** Why not, in words for whoever is on the page. */
-export type BookFailure = "not_found" | "off" | "ended" | "used" | "taken" | "invalid" | "many" | "rate_limited" | "busy" | "unavailable" | "over" | "cancelled" | "network";
+export type BookFailure = "not_found" | "off" | "ended" | "used" | "taken" | "invalid" | "many" | "rate_limited" | "busy" | "unavailable" | "over" | "cancelled" | "unsure" | "cant" | "later" | "network";
 export const SAYS: Record<BookFailure, string> = {
   not_found: "This link isn’t right, or it’s gone. Check it with whoever sent it to you.",
   off: "No times can be booked here right now. Ask whoever sent you the link for another one.",
@@ -64,6 +75,9 @@ export const SAYS: Record<BookFailure, string> = {
   unavailable: "We couldn’t reach the calendar just now. Try again in a minute.",
   over: "This meeting has begun already, so it can’t be changed here.",
   cancelled: "This meeting has been cancelled.",
+  unsure: "The calendar didn’t answer, so this may have worked. Don’t book again yet: wait a minute, then press the button again and we’ll look.",
+  cant: "This meeting can’t be changed from here right now. Write to whoever it’s with.",
+  later: "We couldn’t cancel this meeting just now, so it’s still on. We’ll try again.",
   network: "You seem to be offline. Check your connection, then try again.",
 };
 
@@ -137,6 +151,11 @@ export function freeTimes(w: When, length: number, from: number, to: number, now
   }
   return out;
 }
+/** How many meetings of `length` minutes fit in what's offered between two instants, one after the other, if nothing else were in the way. */
+export function roomIn(w: When, length: number, from: number, to: number): number {
+  const on = offered(w, from, to).filter((s) => s.start >= from && s.start < to), fit = on.reduce((n, s) => n + Math.floor((s.end - s.start) / (length * MIN)), 0);
+  return w.day_max == null ? fit : Math.min(fit, w.day_max * new Set(on.map((s) => dayAt(s.start, w.zone))).size);
+}
 /** the day a time is on for its owner, from midnight to midnight (23 or 25 hours when the clocks change) */
 export const dayOf = (t: number, zone: string): Span => { const d = dayAt(t, zone); return { start: instantOf(d, 0, zone), end: instantOf(addDays(d, 1), 0, zone) }; };
 
@@ -159,9 +178,26 @@ export function pageOf(l: LinkRow, now: number): BookingPage {
 // what nobody sees: marks that turn the text round, blanks that count as letters, half a character. (Joiners stay where some scripts and emoji need them)
 const TURNS = /[\u00ad\u200b\u2060-\u2064\u202a-\u202e\u2066-\u206f\ufeff]|\p{Cs}/gu, UNSEEN = /[\p{Cf}\p{Cs}\u2800\u3164\u115f\u1160\uffa0\u034f]/gu;
 const seen = (s: string): string => { const all = [...s]; return all.map((c, i) => (/[\u200c\u200d]/.test(c) && /[^\x00-\x7f]/.test(all[i - 1] ?? "") && /[^\x00-\x7f]/.test(all[i + 1] ?? "") && !(all[i - 1] + all[i + 1]).match(UNSEEN) ? c : c.replace(UNSEEN, ""))).join(""); };
+/** as much of it as there's room for, and never half a character: an emoji may be several signs long */
+function cut(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(s: string): Iterable<{ segment: string }> } }).Segmenter;
+  let out = "";
+  for (const c of Seg ? [...new Seg(undefined, { granularity: "grapheme" }).segment(s.slice(0, max + 64))].map((x) => x.segment) : [...s]) { if (out.length + c.length > max) break; out += c; }
+  return out;
+}
 const oneLine = (v: unknown, max: number): string => (typeof v === "string" ? seen(v.slice(0, 2000).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")).replace(/ {2,}/g, " ").trim().slice(0, max) : "");
 const lines = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(TURNS, "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ").trim().slice(0, max).replace(/\p{Cs}/gu, "") : "");
 
+/** Google reads an event's notes as HTML, where "evil&#46;com" is an address. What those signs stand for is put in their place, and what's left
+ *  of them (&period;) is pulled apart. */
+function unsaid(s: string): string {
+  for (let i = 0, was = ""; i < 5 && s !== was; i++) {
+    was = s;
+    s = s.replace(/&#(?:x([0-9a-f]{1,8})|(\d{1,9}));?/gi, (_, x, d) => { const n = x ? parseInt(x, 16) : Number(d); return n === 10 || (n > 31 && n < 0x110000 && !(n > 126 && n < 160) && !(n >= 0xd800 && n < 0xe000)) ? String.fromCodePoint(n) : ""; }).replace(/&amp;?/gi, "&");
+  }
+  return s.replace(/&(?=#|[a-z][a-z0-9]*;)/gi, "& ");
+}
 const CHAIN = /[\p{L}\p{M}\p{N}_-]+(?:\.[\p{L}\p{M}\p{N}_-]+)+/gu;
 /** Would a mail program make a link of this word, or a person go there? "sure": it has the marks of one (://, www., name@, a slash after the
  *  dots). "maybe": words with a dot between them, which is an address these days whatever it ends in. */
@@ -183,7 +219,7 @@ function addressIn(word: string): "sure" | "maybe" | null {
 const apart = (s: string): string => s.replace(/\.(?=\p{L}{2})/gu, ". ");
 /** The invitation goes to an address nobody has checked, with what was typed in it. So no links in there: whoever's calendar it is
  *  has the words as they were typed in Kanbo, under Booking links. */
-export const noLinks = (s: string): string => s.replace(/\S+/g, (w) => (addressIn(w) ? "(link)" : apart(w))).replace(/[<>]/g, "");
+export const noLinks = (s: string): string => unsaid(s).replace(TURNS, "").replace(/\S+/g, (w) => (addressIn(w) ? "(link)" : apart(w))).replace(/[<>]/g, "");
 
 export const isEmail = (s: string): boolean => s.length <= LIMITS.email && /^[^\s@<>()[\],;:"\\]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(s) && s.split("@")[0].length <= 64;
 
@@ -196,7 +232,7 @@ export function checkGuest(raw: Record<string, unknown>, l: Pick<LinkRow, "quest
   }, errors: Partial<Record<GuestField, string>> = {};
   if (!guest.name) errors.name = "Write your name.";
   else if (guest.name.length > LIMITS.name) errors.name = `Keep your name to ${LIMITS.name} characters.`;
-  else if (/[<>]/.test(guest.name) || guest.name.split(" ").some((w) => addressIn(w) === "sure")) errors.name = "Write your name, without a web address.";
+  else if (/[<>]/.test(unsaid(guest.name)) || unsaid(guest.name).split(" ").some((w) => addressIn(w) === "sure")) errors.name = "Write your name, without a web address.";
   if (!guest.email) errors.email = "Write your email address: the invitation goes there.";
   else if (!isEmail(guest.email)) errors.email = "That doesn’t look like an email address.";
   if (guest.note.length > LIMITS.note) errors.note = `Keep this to ${LIMITS.note} characters.`;
@@ -204,7 +240,7 @@ export function checkGuest(raw: Record<string, unknown>, l: Pick<LinkRow, "quest
   else if (l.question_must && !guest.answer) errors.answer = "This needs an answer.";
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, guest };
 }
-export const cleanReason = (v: unknown): string => lines(v, LIMITS.reason);
+export const cleanReason = (v: unknown): string => cut(lines(v, 4 * LIMITS.reason), LIMITS.reason);
 
 /** 32 characters nobody guesses: the end of a guest's own link */
 export const isToken = (s: unknown): s is string => typeof s === "string" && /^[a-z0-9]{32}$/.test(s);
@@ -212,8 +248,8 @@ export const isCode = (s: unknown): s is string => typeof s === "string" && /^[a
 
 /* ---------------- what goes in the calendar ---------------- */
 
-/** a guest's name where a mail program reads it: never a link */
-export const plainName = (name: string): string => apart(name);
+/** a guest's name as it's kept, and as a mail program, a calendar and the Inbox read it: never a link */
+export const plainName = (name: string): string => cut(apart(unsaid(name)), LIMITS.name).trim();
 /** The event's words: both of them read these, in their calendar and in the invitation. */
 export function eventText(l: Pick<LinkRow, "title" | "note" | "question">, g: GuestInput, ownLink: string): { title: string; description: string } {
   const parts = [l.note, g.note && `From ${plainName(g.name)}:\n${noLinks(g.note)}`, l.question && g.answer && `${l.question}\n${noLinks(g.answer)}`, `Need another time, or can’t make it?\n${ownLink}`];

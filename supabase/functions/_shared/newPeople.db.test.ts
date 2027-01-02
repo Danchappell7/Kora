@@ -17,7 +17,7 @@ const WAITING = ["access_requests", "crm_comments", "profiles"];
 
 it.skipIf(!existsSync(pglitePath()))("where Step 30 isn't done, whole or in part, it stops with one sentence and changes nothing", async () => {
   for (const has of [[], ["0064", "0065", "0066"], ["0064", "0065", "0067"], ["0065", "0066", "0067"]]) {
-    const pg = await freshDatabase(migrationFiles().filter((f) => f !== FILE && (live(f) || has.includes(f.slice(0, 4)))));
+    const pg = await freshDatabase(migrationFiles().filter((f) => f < FILE && (live(f) || has.includes(f.slice(0, 4)))));
     const all = async () => JSON.stringify((await pg.query(`select 'f ' || p.oid::regprocedure || md5(p.prosrc) as r from pg_proc p where p.pronamespace = 'public'::regnamespace
       union all select 'c ' || c.relname from pg_class c where c.relnamespace = 'public'::regnamespace union all select 't ' || t.tgname || t.tgrelid::regclass from pg_trigger t
       union all select 'p ' || policyname || tablename from pg_policies union all select 'v ' || version from public.schema_migrations order by 1`)).rows);
@@ -67,7 +67,7 @@ describe.skipIf(!existsSync(pglitePath())).each([["on what the live database has
   const mail = (id: string, member: string) => one("select public.door_invite_mail($1, $2) as r", id, member);
 
   beforeAll(async () => {
-    pg = await freshDatabase(migrationFiles().filter((f) => f !== FILE && take(f)));
+    pg = await freshDatabase(migrationFiles().filter((f) => f < FILE && take(f)));
     was = await sql("select md5(string_agg(p.prosrc, '' order by p.oid::regprocedure::text)) as r from pg_proc p where p.pronamespace = 'public'::regnamespace");
     await applyFile(pg, FILE);
     await sql("alter table storage.objects add column if not exists owner_id text");             // (as it is at Supabase)

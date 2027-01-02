@@ -9,12 +9,14 @@
    ============================================================ */
 import { checkGuest, freeTimes, LIMITS, pageOf, SAYS, type Booked, type BookFailure, type BookingPage, type GuestField, type LinkRow, type Span } from "../../supabase/functions/_shared/booking.ts";
 import { addDays, clock, dayAt, dayFull, instantOf, isZone, minuteAt, weekdayOf } from "./cal/days";
+import { twelveHours } from "./bookingNotice";
 import { siteOrigin } from "./native";
 
-export { LIMITS, SAYS };
+export { LIMITS, SAYS, twelveHours };
 export type { Booked, BookFailure, BookingPage, GuestField };
 
-export type Failed = { ok: false; reason: BookFailure; message: string; fields?: Partial<Record<GuestField, string>>; unsure?: "slow" | "quick" };
+/** booked: what has become of the booking, where the server says that with its no */
+export type Failed = { ok: false; reason: BookFailure; message: string; fields?: Partial<Record<GuestField, string>>; unsure?: "slow" | "quick"; booked?: Booked };
 export type Answer<T> = ({ ok: true } & T) | Failed;
 export interface Guest { name: string; email: string; note: string; answer: string; website: string }
 
@@ -40,9 +42,14 @@ async function call<T>(query: Record<string, string> | null, body?: Record<strin
     if (res.ok && b) return { ok: true, ...(b as T) };
     const reason = typeof b?.reason === "string" && Object.keys(SAYS).includes(b.reason) ? (b.reason as BookFailure) : res.status === 429 ? "rate_limited" : "unavailable";
     // (no reason in it: that wasn't the function but something on the way, which gave up waiting for it)
-    return { ...failed(reason, typeof b?.error === "string" ? b.error : undefined, b?.fields as Failed["fields"]), ...(!b?.reason && res.status >= 500 ? { unsure: "quick" } : reason === "busy" ? { unsure: "slow" } : {}) };
+    return { ...failed(reason, typeof b?.error === "string" ? b.error : undefined, b?.fields as Failed["fields"]), ...(b?.booked ? { booked: b.booked as Booked } : {}), ...(!b?.reason && res.status >= 500 ? { unsure: "quick" } : reason === "busy" ? { unsure: "slow" } : {}) };
   } catch { return typeof navigator !== "undefined" && navigator.onLine === false ? failed("network") : { ...failed("unavailable"), unsure: stop.signal.aborted ? "slow" : "quick" }; } finally { clearTimeout(timer); }
 }
+/** The key of a booking that was asked for, until its answer is there, also when the page is loaded again meanwhile: it may have worked, and
+ *  asking with the same one finds out. In this tab only. */
+const keptAs = (code: string) => `kanbo:booking:${code}`;
+export function keptKey(code: string): string | null { try { const k = sessionStorage.getItem(keptAs(code)); return k && /^[a-z0-9]{32}$/.test(k) ? k : null; } catch { return null; } }
+export function keepKey(code: string, key: string | null): void { try { if (key && !isDemoBooking(code)) sessionStorage.setItem(keptAs(code), key); else sessionStorage.removeItem(keptAs(code)); } catch { /* not kept: the page still has it */ } }
 /** how long is waited between two goes, and how long altogether: after one that was being dealt with, or after one that went nowhere */
 export const patience = { pause: 3000, slow: 60_000, quick: 12_000 };
 const UNSURE = "No answer came back, so we can’t say whether that went through. Try again in a minute: nothing is done twice.";
@@ -84,11 +91,13 @@ export function cancelBooked(token: string, reason: string): Promise<Answer<{ bo
   demoBooked = { ...demoBooked, state: "cancelled", cancelledBy: "guest" };
   return demo(() => ({ booked: demoBooked }));
 }
+/** They want to keep it after all, while it isn't out of the calendar. page: null when it can't move */
+export function keepBooked(token: string): Promise<Answer<{ booked: Booked; page: BookingPage | null }>> {
+  return isDemoBooking(token) ? demo(() => ({ booked: demoBooked, page: null })) : surely({ action: "keep", token });
+}
 
 /* ---------------- a time, in words ---------------- */
 
-/** does whoever is reading say half past two, or 14:30? */
-export const twelveHours = (): boolean => { try { return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12 === true; } catch { return false; } };
 /** "10:00 to 10:30" */
 export const hoursOf = (start: number, end: number, zone: string, twelve = false): string => `${clock(minuteAt(start, zone), twelve)} to ${clock(minuteAt(end, zone), twelve)}`;
 /** "Tuesday 5 January 2027" */
@@ -99,8 +108,8 @@ export function lengthWords(m: number): string {
   return [hours, mins].filter(Boolean).join(" ");
 }
 
-/** "Europe/London" → "London" */
-export const cityOf = (zone: string): string => (/^(UTC|GMT|Etc\/.*)$/.test(zone) ? "UTC" : (zone.split("/").pop() ?? zone).replace(/_/g, " "));
+/** "Europe/London" → "London"; "Etc/GMT+5" → "UTC−5" (those names count the other way round) */
+export const cityOf = (zone: string): string => (/^(Etc\/)?(UTC|GMT)$/.test(zone) ? "UTC" : /^Etc\/GMT[+-]\d+$/.test(zone) ? `UTC${zone[7] === "+" ? "−" : "+"}${zone.slice(8)}` : (zone.split("/").pop() ?? zone).replace(/_/g, " "));
 /** every zone there is to choose, by its city, with the time it is there now */
 export function zoneChoices(twelve: boolean, ...also: string[]): { id: string; label: string }[] {
   let all: string[] = [];

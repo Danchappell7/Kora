@@ -3,10 +3,11 @@
    (pure): shown before Google or Outlook has answered, and dropped
    again when they refuse. A change to a whole series moves each of its
    days by as much as the one that was changed: days by days, and the
-   clock to the same minute, so that a change of the clocks moves none.
+   clock to the same minute, so that a change of the clocks moves none
+   (or as far as that one went, where it stood at a time of its own).
    ============================================================ */
 import type { EventAnswer, EventPerson, ExternalEvent } from "../../data/types";
-import { addDays, dayAt, daysFrom, instantOf, isZone, minuteAt, weekdayOf } from "./days";
+import { addDays, addMonths, dayAt, daysFrom, instantOf, isZone, minuteAt, weekdayOf } from "./days";
 import type { Cal, EventInput, Which } from "./types";
 
 export type Change = (events: ExternalEvent[]) => ExternalEvent[];
@@ -51,13 +52,25 @@ export const newEvent = (id: string, cal: Cal, e: EventInput): ExternalEvent => 
 
 const dayOf = (e: ExternalEvent, z: string) => (e.allDay ? e.start.slice(0, 10) : dayAt(Date.parse(e.start), z));
 /** Another day of the same series as this change leaves it, when the one that was changed goes from `from` to `to`. `few`: it's on several
- *  days of the week, and only the ones on the day that was moved go to another (Tuesdays to Wednesday, and the Thursdays stay). */
-function along(o: ExternalEvent, from: ExternalEvent, to: When, zone: string, few: boolean): When {
-  const move = (z: string, day: string) => (few && weekdayOf(dayOf(o, z)) !== weekdayOf(dayOf(from, z)) ? 0 : daysFrom(dayOf(from, z), day));
-  if ("day" in to) { const first = addDays(dayOf(o, zone), move(zone, to.day)); return { day: first, endDay: addDays(first, daysFrom(to.day, to.endDay)) }; }
-  const z = isZone(to.tz) ? to.tz : zone, s = Date.parse(to.start), day = addDays(dayOf(o, z), move(z, dayAt(s, z))), start = instantOf(day, minuteAt(s, z), z);
+ *  days of the week, and only the ones on the day that was moved go to another (Tuesdays to Wednesday, and the Thursdays stay). `monthly`:
+ *  always on the same day of the month, and the 10th of March goes to the 10th of April with the others. */
+function along(o: ExternalEvent, from: ExternalEvent, to: When, zone: string, few: boolean, monthly = false): When {
+  const moved = (z: string, day: string) => {
+    const on = dayOf(o, z), was = dayOf(from, z); if (few && weekdayOf(on) !== weekdayOf(was)) return on;
+    return monthly && was.slice(8) === day.slice(8) ? addMonths(on, (+day.slice(0, 4) - +was.slice(0, 4)) * 12 + +day.slice(5, 7) - +was.slice(5, 7)) : addDays(on, daysFrom(was, day));
+  };
+  if ("day" in to) { const first = moved(zone, to.day); return { day: first, endDay: addDays(first, daysFrom(to.day, to.endDay)) }; }
+  const z = isZone(to.tz) ? to.tz : zone, s = Date.parse(to.start);
+  if (from.moved && !from.allDay && !o.allDay) {
+    const at = (ms: number) => daysFrom("1970-01-01", dayAt(ms, z)) * 1440 + minuteAt(ms, z), f = Date.parse(from.start), was = Date.parse(o.start), m = at(was) + at(s) - at(f), start = instantOf(addDays("1970-01-01", Math.floor(m / 1440)), m - Math.floor(m / 1440) * 1440, z);
+    const own = Date.parse(o.end) - was, long = own + Date.parse(to.end) - s - (Date.parse(from.end) - f); return { start: new Date(start).toISOString(), end: new Date(start + (long > 0 ? long : own)).toISOString(), tz: to.tz };
+  }
+  const day = moved(z, dayAt(s, z)), start = instantOf(day, minuteAt(s, z), z);
   return { start: new Date(start).toISOString(), end: new Date(start + Date.parse(to.end) - s).toISOString(), tz: to.tz };
 }
+/** The same asked for once more, a while after: the day it was asked with has gone to another time by itself since (`now`). The series still goes to
+ *  the time it was asked to go to, so that day goes as far from where it stands as it was to go then. */
+export const asAsked = (e: ExternalEvent, now: ExternalEvent, to: When, zone: string): When => (e.start !== now.start && (e.moved || now.moved) ? along(now, { ...e, moved: true }, to, zone, false) : to);
 const startOf = (e: ExternalEvent) => Date.parse(e.start);
 const seriesOf = (e: ExternalEvent) => e.series ?? e.id;
 /** the ones a change is for, out of those on the page */
@@ -66,11 +79,14 @@ function meant(e: ExternalEvent, which: Which = "this"): (x: ExternalEvent) => b
   return (x) => x.id === e.id || (seriesOf(x) === e.series && x.connectionId === e.connectionId && x.calendarId === e.calendarId && (which === "all" || startOf(x) >= startOf(e)));
 }
 
-export function changing(e: ExternalEvent, p: Partial<EventInput>, which: Which | undefined, zone: string): Change {
+/** `seen`: everything there was on the page, where it's done to some of it. Which days a series is on can't be seen in one month */
+export function changing(e: ExternalEvent, p: Partial<EventInput>, which: Which | undefined, zone: string, seen?: ExternalEvent[]): Change {
   const is = meant(e, which);
   return (all) => {
-    const days = p.when && which !== "this" ? [...new Set(all.filter(is).map((x) => dayOf(x, zone)))].sort() : [], few = days.some((d, i) => i > 0 && daysFrom(days[i - 1], d) < 7);
-    return all.map((x) => (is(x) ? shownAs(x, x.id === e.id || !p.when ? p : { ...p, when: along(x, e, p.when, zone, few) }) : x));
+    const days = p.when && which !== "this" ? [...new Set((seen ?? all).filter(is).map((x) => dayOf(x, zone)))].sort() : [], few = days.some((d, i) => i > 0 && daysFrom(days[i - 1], d) < 7) && new Set(days.map(weekdayOf)).size < 7, monthly = days.length > 1 && days.every((d) => d.slice(8) === days[0].slice(8));
+    // (one of a series that went by itself stands at a time of its own, as Google and Outlook say of it afterwards)
+    if (p.when && (which ?? "this") === "this") return all.map((x) => (is(x) ? { ...shownAs(x, p), ...(x.series ? { moved: true as const } : {}) } : x));
+    return all.map((x) => (is(x) ? shownAs(x, x.id === e.id || !p.when ? p : { ...p, when: along(x, e, p.when, zone, few, monthly) }) : x));
   };
 }
 export function removing(e: ExternalEvent, which?: Which): Change {

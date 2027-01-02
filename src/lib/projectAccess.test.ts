@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import MATRIX from "./projectAccessMatrix.json";
 import {
   accessErrorText, notionContainmentText, NOTION_CLOSED, accessOn, accessSchema, audienceOpen, canManagePeople, canSetVisibility, cantBeGiven, copyPeople, copyRoles, detachSoloMove, editableProjects, keepsEdit, mayMakePrivate, narrowingLoss,
-  keptOut, narrowed, noteAccessSchema, noteCrmProjects, offered, peopleFor, projectRank, rankCore, rankFor, readFor, resetAccessSchema, roleChangeLoss, roleChangeQuestion, seesCount, taskRank, turnOnPreview, type AccessCtx,
+  keptOut, narrowed, noteAccessSchema, noteCrmProjects, noteShutCrms, offered, peopleFor, projectRank, rankCore, rankFor, readFor, resetAccessSchema, roleChangeLoss, roleChangeQuestion, seesCount, taskRank, turnOnPreview, type AccessCtx,
 } from "./projectAccess";
 import type { Project, ProjectMember, ProjectVisibility, Workspace, WorkspaceMember } from "../data/types";
 import { DEMO_PROJECT_MEMBERS, PROJECTS } from "../data/data";
@@ -342,5 +342,14 @@ describe("the CRM's own project", () => {
     expect(read("pw")).toEqual({ assigneeId: undefined, projectId: "pw", title: 1 });
     expect(read("pm")).toEqual({ assigneeId: "gc", projectId: "pm", title: 3 });
     expect(readFor(() => null, people, () => undefined)).toBeNull();
+  });
+  it("still isn't a guest's once the team's CRM has closed, though nothing says any more which project it is (0069)", () => {
+    const project = (id: string, workspaceId: string, description?: string) => ({ id, workspaceId, description, name: id }) as unknown as Project, CRMS = "Tasks from the CRM. Each one is linked to the people, companies or deals it’s about.";
+    const member = (workspaceId: string, userId: string, role: string) => ({ workspaceId, userId, role }) as unknown as WorkspaceMember;
+    const all = [project("closed", "north", CRMS), project("other", "north", "Tasks we send out"), project("open", "gantry", CRMS)], who = [member("north", "me", "owner"), member("north", "gc", "guest"), member("gantry", "gc", "guest")];
+    noteShutCrms(all, who, (w) => w === "north");
+    expect([keptOut("gc", "closed"), keptOut("me", "closed"), keptOut("gc", "other"), keptOut("gc", "open")]).toEqual([true, false, false, false]);
+    expect(offered(people, "closed").map((m) => m.id)).toEqual(["me", "g2"]); expect(offered(people, "other")).toHaveLength(3); expect(narrowed(ws(false), "closed")).toBe(true);
+    noteShutCrms(all, who, () => false); expect(offered(people, "closed")).toBe(people);
   });
 });

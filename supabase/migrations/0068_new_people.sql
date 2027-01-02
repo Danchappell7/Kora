@@ -518,12 +518,14 @@ end; $$;
 -- one person. The number to one person doesn't hold when that person was in the team before they came and the team's owner
 -- is somebody the admin knows. Above it there's the Inbox, and nobody is told. Every one is written in notify_queue before
 -- it goes, and one that can't be written there isn't sent (supabase/functions/_shared/notifyQueue.ts; 0064's blocks work by
--- that too), so this holds whichever function sends it. Whatever goes wrong in here lets it through.
+-- that too), so this holds whichever function sends it. Whatever goes wrong in here lets it through. Asking Kanbo's admins
+-- for the CRM (0069) doesn't count, nor do they ever miss one: that has its own limit.
 create or replace function public.door_on_notice() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare doer uuid := new.actor_id; ws uuid; report uuid; mine record; known boolean; n integer; n_to integer;
 begin
   begin
+    if new.event_key like 'crm-ask:%' and exists (select 1 from public.profiles p where p.id = new.user_id and p.is_admin) then return new; end if;
     if new.event_key like 'report:%' then                                                        -- (0064: the key says which)
       report := public.kanbo_uuid(substr(new.event_key, 8));
       if report is null then return new; end if;                                                 -- ("More reports are waiting", once an hour)

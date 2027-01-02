@@ -62,8 +62,9 @@ describe("All businesses: the lists", () => {
       // 0054: a project update, by its project's workspace
       act("8", { kind: "update", meta: { statusUpdateId: "su", projectId: "p-b", updateEvent: "posted" } }),
       act("9", { kind: "update", meta: { statusUpdateId: "su", projectId: "p-hidden", updateEvent: "posted" } }),
+      act("10", { kind: "booking" }), act("11", { kind: "email_dropped" }),   // (0070, 0060: about you, and no workspace)
     ];
-    expect(inboxEverywhere(feed, tasks, PROJECTS).map((a) => a.id)).toEqual(["1", "2", "3", "5", "6", "8"]);
+    expect(inboxEverywhere(feed, tasks, PROJECTS).map((a) => a.id)).toEqual(["1", "2", "3", "5", "6", "8", "10", "11"]);
     const wsOf = new Map(tasks.map((t) => [t.id, t.workspaceId ?? null] as const));
     expect(activityWorkspace(feed[1], wsOf, PROJECTS)).toBe("w-b");
     expect(activityWorkspace(feed[2], wsOf, PROJECTS)).toBeNull();

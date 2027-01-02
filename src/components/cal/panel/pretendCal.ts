@@ -1,6 +1,7 @@
 /* Calendars that aren't there, for tests (and for looking at the page): they can be read and written, and remember what they were asked.
    Everybody and everything in them is made up. */
 import { useMemo, useRef, useState } from "react";
+import { CalendarError } from "../../../data/store";
 import type { ExternalEvent } from "../../../data/types";
 import { addDays, dayAt, instantOf, weekStartOf } from "../../../lib/cal/days";
 import type { Cal, CalAccount, CalendarData, EventInput, SendHow } from "../../../lib/cal/types";
@@ -30,24 +31,27 @@ export function week(today: string, zone: string): ExternalEvent[] {
   return out;
 }
 
-export interface Asked { what: string; of?: ExternalEvent; patch?: Partial<EventInput>; how?: SendHow & { note?: string }; to?: string }
-/** refuse: words, and the next change is refused with them */
-export function usePretend(first: ExternalEvent[], o: { accounts?: CalAccount[]; writes?: boolean; asked?: Asked[]; refuse?: { now?: string } } = {}): CalendarData {
+export interface Asked { what: string; of?: ExternalEvent; patch?: Partial<EventInput>; how?: SendHow & { note?: string }; to?: string; key?: string }
+/** refuse: words, and the next change is refused with them (and for that reason) */
+export function usePretend(first: ExternalEvent[], o: { accounts?: CalAccount[]; writes?: boolean; asked?: Asked[]; refuse?: { now?: string; reason?: string } } = {}): CalendarData {
   const [events, setEvents] = useState(first), log = useRef(o); log.current = o; const n = useRef(0);
   return useMemo((): CalendarData => {
-    const note = (a: Asked) => { log.current.asked?.push(a); const no = log.current.refuse?.now; if (no) { log.current.refuse!.now = undefined; throw new Error(no); } };
+    const note = (a: Asked) => { log.current.asked?.push(a); const no = log.current.refuse?.now; if (no) { log.current.refuse!.now = undefined; throw log.current.refuse!.reason ? new CalendarError(no, 409, log.current.refuse!.reason) : new Error(no); } };
     const wearing = (e: ExternalEvent, p: Partial<EventInput>): ExternalEvent => ({
       ...e, ...(p.title !== undefined ? { title: p.title } : {}), ...(p.location !== undefined ? { location: p.location } : {}), ...(p.description !== undefined ? { description: p.description } : {}), ...(p.free !== undefined ? { free: p.free } : {}), ...(p.privacy ? { privacy: p.privacy } : {}), ...(p.reminders !== undefined ? { reminders: p.reminders ?? undefined } : {}),
       ...(p.repeat !== undefined ? { repeat: p.repeat ?? undefined, series: p.repeat ? e.series ?? "new" : undefined } : {}), ...(p.color !== undefined ? { color: p.color ?? undefined, ownColor: !!p.color } : {}), ...(p.meet ? { join: { url: "https://meet.example/new", name: "Google Meet" } } : p.meet === false ? { join: undefined } : {}),
       ...(p.people ? { attendees: p.people.map((x) => e.attendees?.find((a) => a.email === x.email) ?? { email: x.email, name: x.name ?? "", rsvp: "asked" as const }) } : {}),
       ...(p.when ? ("day" in p.when ? { allDay: true, start: p.when.day, end: addDays(p.when.endDay, 1) } : { allDay: false, start: p.when.start, end: p.when.end, tz: p.when.tz }) : {}), etag: String(++n.current + 100),
     }) as ExternalEvent;
-    const change = async (e: ExternalEvent, patch: Partial<EventInput>, how?: SendHow) => { note({ what: "change", of: e, patch, how }); const next = wearing(e, patch); setEvents((all) => all.map((x) => (x.id === e.id ? next : x))); return next; };
+    const change = async (e: ExternalEvent, patch: Partial<EventInput>, how?: SendHow) => { note({ what: "change", of: e, patch, how }); const next = wearing(e, patch); setEvents((all) => all.map((x) => (x.id === e.id ? next : x)));
+      // (cut from a day on, or not repeating any more: there's no way back)
+      return how?.which === "following" || (e.series && patch.repeat === null) ? next : { ...next, before: { id: e.id, put: {}, left: {} } }; };
     return {
       accounts: o.accounts ?? accounts(), events, loading: false, syncing: false, warnings: [], writes: o.writes !== false, refresh: async () => undefined, change,
-      create: async (key, e, how) => { note({ what: "create", patch: e, how, to: key }); const [connectionId, calendarId] = key.split("|"); const made = wearing(event({ id: `g1:new${++n.current}`, title: "", connectionId, calendarId, provider: connectionId === "m1" ? "microsoft" : "google" }), e); setEvents((all) => [...all, made]); return made; },
-      moveTo: async (e, key) => { note({ what: "moveTo", of: e, to: key }); const [connectionId, calendarId] = key.split("|"); const next = { ...e, id: `${e.id}-moved`, connectionId, calendarId } as ExternalEvent; setEvents((all) => all.map((x) => (x.id === e.id ? next : x))); return next; },
-      remove: (e, how) => { let sent: Promise<void>; try { note({ what: "remove", of: e, how }); sent = Promise.resolve(); } catch (x) { return { undo: () => undefined, sent: Promise.reject(x) }; } setEvents((all) => all.filter((x) => x.id !== e.id)); return { undo: () => { log.current.asked?.push({ what: "undo", of: e }); setEvents((all) => [...all, e]); }, sent }; },
+      create: async (key, e, how, form) => { note({ what: "create", patch: e, how, to: key, key: form }); const [connectionId, calendarId] = key.split("|"); const made = wearing(event({ id: `g1:new${++n.current}`, title: "", connectionId, calendarId, provider: connectionId === "m1" ? "microsoft" : "google" }), e); setEvents((all) => [...all, made]); return made; },
+      moveTo: async (e, key, how) => { note({ what: "moveTo", of: e, to: key, how }); const [connectionId, calendarId] = key.split("|"); const next = { ...e, id: `${e.id}-moved`, connectionId, calendarId } as ExternalEvent; setEvents((all) => all.map((x) => (x.id === e.id ? next : x))); return next; },
+      remove: (e, how) => { let sent: Promise<void>; try { note({ what: "remove", of: e, how }); sent = Promise.resolve(); } catch (x) { return { undo: () => undefined, now: () => undefined, sent: Promise.reject(x) }; } setEvents((all) => all.filter((x) => x.id !== e.id)); return { undo: () => { log.current.asked?.push({ what: "undo", of: e }); setEvents((all) => [...all, e]); }, now: () => { log.current.asked?.push({ what: "gone", of: e }); }, sent }; },
+      made: () => null,
       answer: async (e, a, how) => { note({ what: "answer", of: e, how, to: a }); setEvents((all) => all.map((x) => (x.id === e.id ? { ...x, mine: a, attendees: x.attendees?.map((p) => (p.self ? { ...p, rsvp: a } : p)) } : x))); },
       details: async (e) => ({ ...e, ...(e.series ? { repeat: e.repeat ?? "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" } : {}) }),
       busy: async (emails, from, to) => emails.map((email) => { const out = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push({ start: instantOf(d, 620 + (email.length % 5) * 30, "UTC"), end: instantOf(d, 700 + (email.length % 5) * 30, "UTC") }); return { email, shown: !email.startsWith("ben"), busy: email.startsWith("ben") ? [] : out }; }),

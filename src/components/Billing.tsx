@@ -5,6 +5,7 @@
 import { Icon, KanboLogo, Button, Pill, Sheet } from "./primitives";
 import type { Plan, Subscription } from "../data/types";
 import { BILLING_ENABLED, trialDaysLeft, hasAccess } from "../lib/billing";
+import { dayWords } from "../lib/crmPlan";
 
 export { BILLING_ENABLED, trialDaysLeft, hasAccess };
 
@@ -119,12 +120,17 @@ export function Paywall({ sub, seats, busyPlan, onChoose, onSignOut, onManageBil
   );
 }
 
+/** 0069: how the CRM, the paid part of Kanbo, stands for the team you're in. `team` null: your personal space. */
+export interface CrmBilling { team: string | null; /** null: the last answer doesn’t say */ open: boolean | null; until: string | null; asked: string | null; mayAsk: boolean; onAsk(): void }
+
 /** Settings › Billing: your plan and what you can do about it. */
-export function BillingPanel({ enabled, subscription: sub, guest, onUpgrade, onManageBilling }: {
+export function BillingPanel({ enabled, subscription: sub, guest, crm, onUpgrade, onManageBilling }: {
   enabled: boolean;
   subscription: Subscription | null;
   /** guests don't manage billing: their workspace admin does */
   guest?: boolean;
+  /** 0069: absent while every team has the CRM */
+  crm?: CrmBilling;
   onUpgrade?: () => void;
   onManageBilling?: () => void;
 }) {
@@ -148,6 +154,10 @@ export function BillingPanel({ enabled, subscription: sub, guest, onUpgrade, onM
   const prices = `Personal is ${PLANS[0].price} ${PLANS[0].unit}; Team is ${PLANS[1].price} ${PLANS[1].unit}. Every feature is in both, and you can cancel any time.`;
 
   if (guest) return card("Your workspace admin manages billing.", <p>Ask them if you need a change to the plan or the number of seats.</p>);
+  if (!enabled && crm) return <>
+    {card("Kanbo is free", <p>Tasks, projects, your calendar and everything else in Kanbo, for you and for your team. The CRM is the one part that’s paid for.</p>)}
+    <TheCrm {...crm} card={card} />
+  </>;
   if (!enabled) return card("Kanbo is free during early access.", <p>Every feature is included, for you and for your team.</p>, <Pill tone="ok">Early access</Pill>);
 
   const manage = onManageBilling && <Button size="sm" iconRight="arrowUpRight" onClick={onManageBilling}>Manage billing</Button>;
@@ -184,7 +194,18 @@ export function BillingPanel({ enabled, subscription: sub, guest, onUpgrade, onM
   }
 }
 
+function TheCrm({ team, open, until, asked, mayAsk, onAsk, card }: CrmBilling & { card(title: string, body: React.ReactNode, pill?: React.ReactNode, action?: React.ReactNode): React.ReactNode }) {
+  if (!team) return card("The CRM", <p>It’s for teams. Switch to one of your workspaces to see how it stands there.</p>);
+  if (open && until) return card("The CRM", <p>{team} has it on trial until {dayWords(until)}. After that it closes, and everything in it is kept. Nothing is charged.</p>, <Pill tone="accent">Trial</Pill>);
+  if (open) return card("The CRM", <p>{team} has the CRM.</p>, <Pill tone="ok">On</Pill>);
+  if (open === null) return card("The CRM", <p>We couldn’t check just now whether {team} has it. Open the CRM to see.</p>, undefined, <Button size="sm" onClick={onAsk}>Open the CRM</Button>);
+  return card("The CRM",
+    <p>{until ? `${team}’s trial ended on ${dayWords(until)}.` : `${team} doesn’t have it.`} {asked ? `Your team asked for it on ${dayWords(asked)}.` : mayAsk ? "You can ask for it, and we agree the price with you before anything is switched on." : "An owner or admin of your team can ask for it."}</p>,
+    <Pill tone="neutral">Not on</Pill>, mayAsk && <Button size="sm" onClick={onAsk}>{asked ? "See your request" : "Ask for the CRM"}</Button>);
+}
+
 const BILLING_CSS = `
+.kbill-panel + .kbill-panel { margin-top: 12px; }
 .kbill-lede { margin: 0 0 20px; font: 400 13px/20px var(--font-ui, var(--font-display)); color: var(--ink-3); }
 
 /* plan cards */

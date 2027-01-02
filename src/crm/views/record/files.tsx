@@ -9,7 +9,7 @@ import type { CrmFile, CrmRecord, Id } from "../../../../supabase/functions/_sha
 import { Button, EmptyState, Icon, IconButton, Sheet } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { elsewhere } from "../../../lib/native";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { MemberChip, Menu, Pop, RelTime, Skeleton } from "../../kit";
 import type { MenuItem } from "../../contracts";
 import { poke, sayError, useAround, useDeleteWithUndo, useQuickSave, useWithoutGone } from "./around";
@@ -41,7 +41,7 @@ interface Going { key: string; file: File; state: "waiting" | "sending" | "faile
 function useUploads(recordId: string, onSaved: (f: CrmFile) => void) {
   const crm = useCrm();
   const toast = useToast();
-  const [going, setGoing] = useState<Going[]>([]);
+  const [going, setGoing] = useWrong<Going[]>([], "It didn’t upload.");
   const [batch, setBatch] = useState({ done: 0, of: 0 });
   const saved = useRef(onSaved); saved.current = onSaved;
   const active = useRef(0);
@@ -90,7 +90,7 @@ function Thumb({ file }: { file: CrmFile }) {
 /** A picture or a PDF, over the page. Left and right go through the record's files. */
 function Preview({ file, files, onFile, onClose }: { file: CrmFile; files: CrmFile[]; onFile(f: CrmFile): void; onClose(): void }) {
   const crm = useCrm();
-  const [url, setUrl] = useState<{ id: string; src?: string; error?: string }>({ id: "" });
+  const [url, setUrl] = useWrong<{ id: string; src?: string; error?: string }>({ id: "" }, "Close it and try again.");
   // a browser (or this site's own rules) may refuse to show a PDF inside the page: then it opens in a tab instead
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
@@ -124,7 +124,7 @@ function Preview({ file, files, onFile, onClose }: { file: CrmFile; files: CrmFi
 /** A web address and what to call it. */
 function AddLink({ onAdd, onClose }: { onAdd(name: string, url: string): Promise<string | null>; onClose(): void }) {
   const [url, setUrl] = useState(""), [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [error, setError] = useWrong(), [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const at = readLink(url);

@@ -6,4 +6,4 @@
 // lib/calendarWrites.ts). true: everything in _shared/calActions.ts, and each
 // account is asked once for more by its owner ("Let Kanbo change this calendar").
 // ============================================================
-export const CAL_WRITES: boolean = false;
+export const CAL_WRITES: boolean = true;

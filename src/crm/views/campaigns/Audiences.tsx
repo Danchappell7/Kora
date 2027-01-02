@@ -9,7 +9,7 @@ import type { Audience, CampaignSetup, Rules } from "../../../../supabase/functi
 import { num, people } from "../../../../supabase/functions/_shared/campaigns/words";
 import { useToast } from "../../../components/Toast";
 import { Button, EmptyState, Icon, IconButton, Sheet } from "../../../components/primitives";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { Menu, RelTime, useConfirm } from "../../kit";
 import { addressesIn } from "../../lib/addresses";
 import { CrmLink, go } from "../../router";
@@ -40,7 +40,7 @@ function Filled({ a, setup }: { a: Audience; setup: CampaignSetup }) {
 
 /* ------------------------------ a name, for a new one or another one ------------------------------ */
 function NameSheet({ title, start = "", go: words, body, onSave, onClose }: { title: string; start?: string; go: string; body?: ReactNode; onSave(name: string): Promise<void>; onClose(): void }) {
-  const [t, setT] = useState(start), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), box = useRef<HTMLInputElement>(null);
+  const [t, setT] = useState(start), [busy, setBusy] = useState(false), [error, setError] = useWrong(), box = useRef<HTMLInputElement>(null);
   const save = async () => { if (busy) return; if (!t.trim()) { setError("Give it a name."); box.current?.focus(); return; } setBusy(true); setError(null); try { await onSave(t.trim()); } catch (e) { setError(wordsOf(e)); setBusy(false); } };
   return (
     <Sheet open onClose={() => { if (!busy) onClose(); }} label={title} title={title} width={440}
@@ -57,7 +57,7 @@ function NameSheet({ title, start = "", go: words, body, onSave, onClose }: { ti
 const BATCH = 1000;
 function AddPeople({ a, onClose, onDone }: { a: Audience; onClose(): void; onDone(): void }) {
   const crm = useCrm(), toast = useToast(), box = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [unknown, setUnknown] = useState<{ added: number; who: string[] } | null>(null);
+  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useWrong(), [unknown, setUnknown] = useState<{ added: number; who: string[] } | null>(null);
   const read = useMemo(() => addressesIn(text, true), [text]), n = read.good.length;
   const save = async () => {
     if (busy) return;

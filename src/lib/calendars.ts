@@ -20,6 +20,13 @@ export const calendarKey = (connectionId: string, calendarId: string) => `${conn
 export const eventCalendarKey = (e: Pick<ExternalEvent, "connectionId" | "calendarId" | "provider">) =>
   calendarKey(e.connectionId ?? e.provider, e.calendarId ?? "primary");
 
+/** All the calendars an event is in, the one it came with first. */
+export const eventCalendarKeys = (e: Pick<ExternalEvent, "connectionId" | "calendarId" | "provider" | "also">): string[] => [eventCalendarKey(e), ...(e.also ?? [])];
+/** The first of them that isn't hidden here; null: they all are, and so is the event. */
+export const shownCalendar = (e: Pick<ExternalEvent, "connectionId" | "calendarId" | "provider" | "also">, hidden: ReadonlySet<string>): string | null => eventCalendarKeys(e).find((k) => !hidden.has(k)) ?? null;
+/** An event as the calendar it's shown in has it: under that one's name, and in its colour. */
+export const underCalendar = (e: ExternalEvent, c: { name: string; color: string } | undefined): ExternalEvent => (c ? { ...e, calendarName: c.name, ...(e.ownColor ? {} : { color: c.color }) } : e);
+
 /** An event's colour: its calendar's, else its provider's. Always a plain hex. */
 export function eventColour(e: Pick<ExternalEvent, "color" | "provider">): string {
   return e.color && /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : PROVIDER_COLOUR[e.provider] ?? FALLBACK;

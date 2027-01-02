@@ -9,3 +9,9 @@ if (typeof window !== "undefined") {
   window.addEventListener("pageshow", () => { going = false; }, true);
 }
 export const pageGoing = (): boolean => going;
+
+/** Kanbo itself goes to another site in this tab, and comes back from there (to allow a calendar or a mailbox). What the tab keeps is there then: whoever
+ *  keeps what isn't saved in it (sessionStorage) needn't have the browser ask first. */
+let back = false;
+export function goingAndBack(): void { back = true; setTimeout(() => { back = false; }, 3000); }
+export const comesBack = (): boolean => back;

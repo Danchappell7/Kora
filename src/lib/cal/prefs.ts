@@ -4,7 +4,7 @@
    store is left out.
    ============================================================ */
 import { useCallback, useEffect, useState } from "react";
-import { isDay, isZone } from "./days";
+import { isDay, isZone, localZone } from "./days";
 import type { CalView } from "./types";
 
 export interface CalPrefs {
@@ -22,8 +22,13 @@ export interface CalPrefs {
   /** the day grid's density: pixels for an hour */
   hourPx: number;
   twelve: boolean;
-  /** zones beside your own, at most two */
+  /** zones beside your own, at most three, and what somebody calls them ("New York office") */
   zones: string[];
+  zoneNames: Record<string, string>;
+  /** the zone their days stay in, whatever the computer's is (null: the computer's) */
+  home: string | null;
+  /** the zone the computer was in last time */
+  seenZone: string | null;
   /** the calendar new events go in */
   defaultCal: string | null;
   /** what the last thing made was */
@@ -43,9 +48,9 @@ export interface CalPrefs {
   /** parts of the left panel that are folded away */
   folded: string[];
 }
-export const HOUR_MIN = 28, HOUR_MAX = 120;
+export const HOUR_MIN = 28, HOUR_MAX = 120, ZONES_MAX = 3;
 export const DEFAULTS: CalPrefs = {
-  view: "days", days: 7, startsOn: 1, weekends: true, weekNumbers: false, declined: false, tasks: true, hourPx: 48, twelve: false, zones: [],
+  view: "days", days: 7, startsOn: 1, weekends: true, weekNumbers: false, declined: false, tasks: true, hourPx: 48, twelve: false, zones: [], zoneNames: {}, home: null, seenZone: null,
   defaultCal: null, makes: "event", length: 30, side: true, allDayOpen: false, beside: [], detail: true, colors: {}, folded: [],
 };
 export const prefsKey = (uid: string | undefined) => `kanbo-cal-prefs:${uid || "local"}`;
@@ -58,13 +63,18 @@ export function cleanPrefs(raw: unknown): CalPrefs {
   return {
     view: r.view === "month" || r.view === "list" ? r.view : "days", days: num("days", 1, 14), startsOn: r.startsOn === 0 || r.startsOn === 6 ? r.startsOn : 1,
     weekends: bool("weekends"), weekNumbers: bool("weekNumbers"), declined: bool("declined"), tasks: bool("tasks"), hourPx: num("hourPx", HOUR_MIN, HOUR_MAX), twelve: bool("twelve"),
-    zones: list("zones", isZone, 2), defaultCal: typeof r.defaultCal === "string" ? r.defaultCal.slice(0, 600) : null, makes: r.makes === "task" ? "task" : "event",
+    zones: list("zones", isZone, ZONES_MAX), home: isZone(r.home) ? r.home : null, seenZone: isZone(r.seenZone) ? r.seenZone : null,
+    zoneNames: Object.fromEntries(Object.entries(r.zoneNames && typeof r.zoneNames === "object" ? r.zoneNames : {}).filter(([z, n]) => typeof n === "string" && n.trim() && isZone(z)).slice(0, 40).map(([z, n]) => [z, (n as string).trim().slice(0, 40)])),
+    defaultCal: typeof r.defaultCal === "string" ? r.defaultCal.slice(0, 600) : null, makes: r.makes === "task" ? "task" : "event",
     length: num("length", 5, 24 * 60), side: bool("side"), allDayOpen: bool("allDayOpen"), beside: list("beside", (x) => /^[^\s@]+@[^\s@]+$/.test(x), 20),
     detail: bool("detail"), folded: list("folded", (x) => x.length < 600, 60),
     colors: Object.fromEntries(Object.entries(r.colors && typeof r.colors === "object" ? r.colors : {}).filter(([k, v]) => k.length < 600 && typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)).slice(0, 200)) as Record<string, string>,
   };
 }
 export function readPrefs(uid: string | undefined): CalPrefs { try { return cleanPrefs(JSON.parse(localStorage.getItem(prefsKey(uid)) ?? "null")); } catch { return DEFAULTS; } }
+
+/** the zone somebody's days are in */
+export const homeZone = (uid: string | undefined): string => readPrefs(uid).home ?? localZone();
 
 export function useCalPrefs(uid: string | undefined): [CalPrefs, (p: Partial<CalPrefs>) => void] {
   const [prefs, setPrefs] = useState(() => readPrefs(uid));

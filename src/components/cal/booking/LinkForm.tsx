@@ -5,7 +5,8 @@ import { dayAt, dayShort, instantOf } from "../../../lib/cal/days";
 import type { Cal, CalAccount, Spot } from "../../../lib/cal/types";
 import { Button, IconButton, Toggle } from "../../primitives/kit";
 import { Segmented } from "../../primitives";
-import { calOf, codeFrom, inZone, isBusy, withBusy, withHome, type DraftField, type LinkDraft } from "./links";
+import type { BusyCal } from "../../../../supabase/functions/_shared/booking.ts";
+import { calOf, codeFrom, inZone, isBusy, listed, nameOfBusy, withBusy, withHome, type DraftField, type LinkDraft } from "./links";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -29,23 +30,30 @@ export interface FormProps {
   d: LinkDraft; onChange(d: LinkDraft): void;
   /** the calendars there are, and the ones Kanbo may add to */
   accounts: CalAccount[]; writable: Cal[];
+  /** what counted as busy and isn't there any more: saving goes on without it */
+  lost?: BusyCal[];
   spots: Spot[]; onSpots(s: Spot[]): void;
   zone: string; now: number;
   wrong: { at: DraftField; say: string } | null;
   /** where the calendar is behind this: put it aside to draw on it */
   onDraw?(): void;
+  /** what somebody has at that time already, in words; and the next time they haven't (both as the calendar has them) */
+  clash?(s: Spot): string; next?(): Spot | null;
 }
-export function LinkForm({ d, onChange, accounts, writable, spots, onSpots, zone, now, wrong, onDraw }: FormProps) {
-  const id = useId(), put = (p: Partial<LinkDraft>) => onChange({ ...d, ...p }), [more, setMore] = useState(false), open = more || (!!wrong && MORE.includes(wrong.at));
+export function LinkForm({ d, onChange, accounts, writable, lost = [], spots, onSpots, zone, now, wrong, onDraw, clash, next }: FormProps) {
+  const id = useId(), put = (p: Partial<LinkDraft>) => onChange({ ...d, ...p }), cals = accounts.flatMap((a) => a.calendars), unread = (c: Cal) => d.busy.some((b) => !!b.missing && b.connection === c.connectionId && b.calendar === c.calendarId);
+  const [more, setMore] = useState(() => cals.some(unread)), open = more || (!!wrong && MORE.includes(wrong.at));
   const err = (at: DraftField) => wrong?.at === at && <p className="kdesk-err" id={id + at} role="alert">{wrong.say}</p>;
   const bad = (at: DraftField) => ({ "data-at": at, "aria-invalid": wrong?.at === at || undefined, "aria-describedby": wrong?.at === at ? id + at : undefined });
   const part = (title: string, children: ReactNode, hint?: string) => <section className="kdesk-part" aria-label={title}><h3>{title}</h3>{hint && <p className="kdesk-hint">{hint}</p>}{children}</section>;
-  const home = calOf(d, writable);
+  const home = calOf(d, writable), still = cals.filter((c) => c.key === home?.key || isBusy(d, c)).map((c) => c.name), many = lost.length > 1, it = many ? "them" : "it";
   return (
     <div className="kdesk-form">
+      {lost.length > 0 && <p className="kdesk-lost" role="note">{listed(lost.map(nameOfBusy))} counted as busy, and {lost.every((b) => !accounts.some((a) => a.id === b.connection)) ? (many ? "aren’t connected to Kanbo" : "isn’t connected to Kanbo") : "can’t be seen in the calendar account"} any more. Nobody can book with this link until you connect {it} again in Settings, or save it here to go on without {it}.{still.length ? ` Then ${listed(still)} ${still.length > 1 ? "count" : "counts"} as busy.` : ""}</p>}
+      {cals.some(unread) && <p className="kdesk-lost" role="note">Kanbo can’t see {listed(cals.filter(unread).map((c) => c.name))} any more, and nobody can book with this link until it can. If it’s been deleted, untick it under Calendars.</p>}
       <label className="kdesk-field"><span>Name</span><input className="kfield" data-size="lg" value={d.title} maxLength={120} onChange={(e) => put({ title: e.target.value })} {...bad("title")} />{err("title")}</label>
       {part("How long", <><Lengths value={d.lengths} onChange={(lengths) => put({ lengths })} at={bad("lengths")} />{err("lengths")}</>, d.lengths.length > 1 ? "Whoever books chooses one of these." : undefined)}
-      {d.kind === "once" ? part("Times", <><Times spots={spots.map((s) => inZone(s, zone, d.zone))} onSpots={(all) => onSpots(all.map((s) => inZone(s, d.zone, zone)))} zone={d.zone} now={now} onDraw={onDraw} at={bad("times")} />{err("times")}
+      {d.kind === "once" ? part("Times", <><Times spots={spots.map((s) => inZone(s, zone, d.zone))} onSpots={(all) => onSpots(all.map((s) => inZone(s, d.zone, zone)))} zone={d.zone} now={now} onDraw={onDraw} clash={clash && ((s) => clash(inZone(s, d.zone, zone)))} next={next && (() => { const s = next(); return s && inZone(s, zone, d.zone); })} at={bad("times")} />{err("times")}
         <Zones label="Times are in" value={d.zone} onChange={(z) => put({ zone: z })} />{d.zone !== zone && <p className="kdesk-hint">The calendar {onDraw ? "itself" : "beside this"} is in {cityOf(zone)} time.</p>}</>, onDraw ? undefined : "Draw them on the calendar, or add them here.")
         : part("Every week", <><Hours value={d.hours} onChange={(hours) => put({ hours })} at={bad("hours")} />{err("hours")}</>)}
       {part("Where", <>
@@ -60,7 +68,7 @@ export function LinkForm({ d, onChange, accounts, writable, spots, onSpots, zone
         {d.question.trim() && <Toggle label="It has to be answered" checked={d.question_must} onChange={(question_must) => put({ question_must })} />}
         {part("Calendars", <>
           <label className="kdesk-row"><span>Bookings go in</span><select className="kfield" value={home?.key ?? ""} onChange={(e) => { const c = writable.find((x) => x.key === e.target.value); if (c) onChange(withHome(d, c)); }} {...bad("home")}>{!home && <option value="">Choose one</option>}{writable.map((c) => <option key={c.key} value={c.key}>{c.name}{accounts.length > 1 && c.name !== c.accountEmail ? ` (${c.accountEmail})` : ""}</option>)}</select></label>{err("home")}
-          <fieldset className="kdesk-cals"><legend>These count as busy</legend>{accounts.flatMap((a) => a.calendars).map((c) => <label key={c.key}><input type="checkbox" checked={c.key === home?.key || isBusy(d, c)} disabled={c.key === home?.key} onChange={(e) => onChange(withBusy(d, c, e.target.checked))} /><span className="kdesk-dot" style={{ background: c.color }} aria-hidden="true" /><span>{c.name}</span></label>)}</fieldset>
+          <fieldset className="kdesk-cals"><legend>These count as busy</legend>{cals.map((c) => <label key={c.key}><input type="checkbox" checked={c.key === home?.key || isBusy(d, c)} disabled={c.key === home?.key} onChange={(e) => onChange(withBusy(d, c, e.target.checked))} /><span className="kdesk-dot" style={{ background: c.color }} aria-hidden="true" /><span>{c.name}{unread(c) && <span className="kdesk-hint"> Can’t be seen</span>}</span></label>)}</fieldset>
         </>)}
         {part("When it can be booked", <>
           <Choice label="Booked at the latest" value={d.notice} onChange={(notice) => put({ notice })} options={[[0, "Right up to it"], [60, "1 hour before"], [240, "4 hours before"], [1440, "A day before"], [2880, "2 days before"], [10080, "A week before"]]} />
@@ -97,17 +105,18 @@ function Lengths({ value, onChange, at }: { value: number[]; onChange(l: number[
 }
 
 /** The times somebody drew: each can be put right here too, and there's a way without drawing. */
-function Times({ spots, onSpots, zone, now, onDraw, at }: { spots: Spot[]; onSpots(s: Spot[]): void; zone: string; now: number; onDraw?(): void; at: object }) {
+function Times({ spots, onSpots, zone, now, onDraw, clash, next, at }: { spots: Spot[]; onSpots(s: Spot[]): void; zone: string; now: number; at: object } & Pick<FormProps, "onDraw" | "clash" | "next">) {
   const today = dayAt(now, zone), list = spots.map((s, i) => ({ s, i })).sort((a, b) => a.s.day.localeCompare(b.s.day) || (a.s.minute ?? 0) - (b.s.minute ?? 0));
   const put = (i: number, s: Spot | null) => onSpots(s ? spots.map((x, j) => (j === i ? s : x)) : spots.filter((_, j) => j !== i));
-  const last = list[list.length - 1]?.s, add = () => onSpots([...spots, last ? { day: last.day, minute: Math.max(0, Math.min(1380, (last.minute ?? 0) + last.length)), length: Math.min(last.length, 60) } : { day: dayAt(now + 86_400_000, zone), minute: 600, length: 60 }]);
+  const last = list[list.length - 1]?.s, add = () => { const s = next ? next() : last ? { day: last.day, minute: Math.max(0, Math.min(1380, (last.minute ?? 0) + last.length)), length: Math.min(last.length, 60) } : { day: dayAt(now + 86_400_000, zone), minute: 600, length: 60 }; if (s) onSpots([...spots, s]); };
   return (
     <div className="kdesk-times" {...at}>
-      {list.length > 0 && <ul>{list.map(({ s, i }) => { const m = s.minute ?? 0, name = dayShort(s.day); return (
+      {list.length > 0 && <ul>{list.map(({ s, i }) => { const m = s.minute ?? 0, name = dayShort(s.day), then = clash?.(s); return (
         <li key={i} data-past={instantOf(s.day, m, zone) + s.length * 60_000 <= now || undefined}>
           <input type="date" className="kfield" min={today} value={s.day} aria-label={`The day of ${name}`} onChange={(e) => { if (e.target.value) put(i, { ...s, day: e.target.value }); }} />
           <FromTo from={m} to={m + s.length} label={name} onChange={(a, b) => put(i, { ...s, minute: a, length: Math.max(5, b - a) })} />
           <IconButton icon="x" size="sm" label={`Take away ${name}`} onClick={() => put(i, null)} />
+          {then && <p className="kdesk-hint kdesk-then">{then}</p>}
         </li>); })}</ul>}
       <div className="kdesk-adds">{onDraw && <Button icon="calendar" onClick={onDraw}>Choose on the calendar</Button>}<Button variant={onDraw ? "ghost" : "secondary"} icon="plus" onClick={add}>Add a time</Button></div>
     </div>

@@ -1,7 +1,7 @@
 // When somebody is free: zones, the clocks going forward and back, whole days, time kept free around, notice, how far
 // ahead, full days. And what a guest may send.
 import { describe, expect, it } from "vitest";
-import { checkGuest, cleanReason, daysOn, eventText, freeTimes, inReach, isCode, isEmail, isToken, joined, noLinks, pageOf, rangeOf, without, type LinkRow, type Span, type When } from "./booking.ts";
+import { checkGuest, cleanReason, daysOn, eventText, freeTimes, inReach, isCode, isEmail, isToken, joined, noLinks, pageOf, plainName, rangeOf, roomIn, without, type LinkRow, type Span, type When } from "./booking.ts";
 
 const iso = (s: string) => Date.parse(s);
 const W: When = { kind: "weekly", zone: "Europe/London", hours: { 1: [[540, 720], [780, 840]], 2: [[540, 600]] }, offers: [], notice: 0, ahead: 365, gap_before: 0, gap_after: 0, day_max: null, until: null };
@@ -118,6 +118,13 @@ describe("what a guest sends", () => {
   it("is tidied", () => {
     expect(checkGuest({ ...ok, name: "Gus\nBcc: x", answer: "not asked", zone: "Mars/Base" }, L)).toEqual({ ok: true, guest: { name: "Gus Bcc: x", email: "gus@people.example", note: "Hi\nthere", answer: "", zone: "Europe/London" } });
   });
+  it("what's too long is cut between characters, and never through an emoji", () => {
+    const whole = (s: string) => !/\p{Cs}/u.test(s);
+    // (80 signs as typed; the space that keeps "J.Smith" from being an address makes it one more)
+    const name = `J.Smith ${"x".repeat(70)}😀`, g = checkGuest({ name, email: "gus@people.example" }, { question: "", question_must: false, zone: "UTC" }); expect(name).toHaveLength(80); expect(g.ok).toBe(true);
+    expect(plainName(name)).toBe(`J. Smith ${"x".repeat(70)}`); expect(whole(eventText({ title: "Hello", note: "", question: "" }, { name, email: "", note: "", answer: "", zone: "" }, "x").title)).toBe(true);
+    const family = "👨‍👩‍👧"; expect(cleanReason("x".repeat(498) + family)).toBe("x".repeat(498)); expect(cleanReason("x".repeat(492) + family)).toBe("x".repeat(492) + family); expect(cleanReason("x".repeat(499) + "😀")).toBe("x".repeat(499));
+  });
   it("is refused field by field", () => {
     const no = (x: object, l: object = {}) => { const r = checkGuest({ ...ok, ...x }, { ...L, ...l }); return r.ok ? [] : Object.keys(r.errors); };
     expect(no({ name: " ", email: "" })).toEqual(["name", "email"]);
@@ -142,6 +149,12 @@ describe("what a guest sends", () => {
     expect(noLinks("Thanks.See you")).toBe("Thanks. See you"); expect(noLinks("evil.Page")).toBe("evil. Page");
     const t0 = performance.now(); for (const c of ["a.", "a", ".", "@", "a/", "1."]) noLinks(c.repeat(1000 / c.length)); expect(performance.now() - t0).toBeLessThan(500);
   });
+  it("nor by the signs Google reads in an event's notes, however often they're wrapped", () => {
+    for (const x of ["evil&#46;tech/win", "evil&#x2E;tech/win", "evil&#0046tech/win", "evil&amp;#46;tech/win", "evil&amp;amp;#46;tech/win", "ev&#8203;il.tech/win"]) expect(noLinks(`go to ${x} now`), x).toBe("go to (link) now");
+    for (const x of ["evil&period;tech", "&lt;a href&equals;x&gt;", "evil&amp;period;tech"]) { expect(noLinks(x), x).not.toMatch(/&(?:#|[a-z0-9]+;)/i); expect(plainName(x), x).not.toMatch(/&(?:#|[a-z0-9]+;)/i); }
+    for (const x of ["Lee & Sons", "Q&A", "R&D; then lunch", "AT&T"]) expect(noLinks(x).replace("& ", "&"), x).toBe(x.replace("& ", "&"));
+    expect(plainName("evil&#46;com")).toBe("evil. com"); expect(plainName("Gus Lee")).toBe("Gus Lee");
+  });
   it("a name may have dots, and she/her; in the title it can't be a link", () => {
     const name = (n: string) => { const r = checkGuest({ ...ok, name: n }, L); return r.ok ? r.guest.name : Object.keys(r.errors).join(); };
     for (const n of ["Anna M.de Vries", "J.Co", "Node.io", "Ada (she/her)", "St.John", "Ph.D. Lee"]) expect(name(n)).toBe(n);
@@ -163,4 +176,8 @@ describe("what a guest sends", () => {
     expect([isCode("ada-hello"), isCode("ab"), isCode("a/b"), isCode("x".repeat(41))]).toEqual([true, false, false, false]);
     expect(cleanReason("x".repeat(600))).toHaveLength(500);
   });
+});
+it("how many fit in a week of a link, which is what one network's share is taken of", () => {
+  const week = [Date.parse("2027-01-04T00:00:00Z"), Date.parse("2027-01-11T00:00:00Z")] as const, l = { kind: "weekly", zone: "Europe/London", hours: { 1: [[540, 720]], 3: [[540, 600]] }, offers: [], day_max: null } as unknown as When;
+  expect([roomIn(l, 30, ...week), roomIn(l, 60, ...week), roomIn({ ...l, day_max: 1 }, 30, ...week)]).toEqual([8, 4, 2]);
 });

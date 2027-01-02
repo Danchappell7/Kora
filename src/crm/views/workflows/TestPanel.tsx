@@ -7,7 +7,7 @@ import type { CrmEntry, CrmRecord, FilterGroup, Id, RunField, WorkflowGraph } fr
 import { matches } from "../../../../supabase/functions/_shared/crm/filter";
 import { blockTitle, outcomesOf, TRIGGERS } from "../../../../supabase/functions/_shared/crm/workflow";
 import { Button, Icon, IconButton } from "../../../components/primitives";
-import { useCrm, useRecord } from "../../data/store";
+import { useCrm, useRecord, useWrong } from "../../data/store";
 import { RecordPicker } from "../../kit";
 import { dryRun, testTrigger, type DryRun } from "./dryRun";
 import { subtree } from "./graph";
@@ -53,7 +53,7 @@ export function TestPanel({ graph, workflowId, problemCount, result, onResult, a
   const approvals = useMemo(() => (graph.first ? subtree(graph, graph.first) : []).map((id) => graph.blocks[id]).filter((b) => b.type === "approval"), [graph]), [replies, setReplies] = useState<Record<string, string>>({});
   const slack = useSlack(graph);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong(null, "That didn’t work. Try again.");
   const signal = useRef({ cancelled: false });
   useEffect(() => () => { signal.current.cancelled = true; }, []);
 

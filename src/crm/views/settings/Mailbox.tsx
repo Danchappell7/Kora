@@ -4,7 +4,7 @@ import type { CrmMailbox, Id, MailSignature, ShareLevel } from "../../../../supa
 import { Button, Icon, IconButton, Meter, Pill, Sheet, Toggle } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import type { CrmBackend } from "../../data/backend";
-import { useCrm, useSide } from "../../data/store";
+import { useCrm, useSide, useWrong } from "../../data/store";
 import { MemberChip, MemberPicker, RelTime, Skeleton, TokenField, useConfirm } from "../../kit";
 import { ConnectCalendar, wantsCalendar } from "../email/calendar";
 import { FirstRead, needsReconnect, Reconnect, SharePicker, useLooks, useMailboxSync } from "../email/parts";
@@ -199,7 +199,7 @@ function KeepOut({ mailbox: m }: { mailbox: CrmMailbox }) {
 
 function OtherAddresses({ mailbox: m }: { mailbox: CrmMailbox }) {
   const crm = useCrm();
-  const [busy, setBusy] = useState(false), [got, setGot] = useState<{ address: string; name: string }[] | null>(null), [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [got, setGot] = useState<{ address: string; name: string }[] | null>(null), [error, setError] = useWrong();
   const others = (got ?? m.sendAs ?? []).filter((x) => x.address.toLowerCase() !== m.address.toLowerCase());
   const look = async () => {
     setBusy(true); setError(null);

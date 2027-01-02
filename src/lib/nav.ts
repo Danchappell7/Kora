@@ -440,6 +440,8 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "D", label: "Day", group: "Calendar" },
   { keys: "W", label: "Week", group: "Calendar" },
   { keys: "M", label: "Month", group: "Calendar" },
+  { keys: ".", label: "Go to a date", group: "Calendar" },
+  { keys: "/", label: "Find an event", group: "Calendar" },
   { keys: "C", label: "New event or task", group: "Calendar" },
   { keys: "?", label: "All of the calendar's keys", group: "Calendar" },
 ];

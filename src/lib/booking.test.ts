@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { book, bookUrl, newKey, patience, calendarFile, googleCalendarUrl, hoursOf, lengthWords, loadBooked, loadTimes, type Booked } from "./booking";
+import { book, bookUrl, cityOf, keepKey, keptKey, zoneChoices, newKey, patience, calendarFile, googleCalendarUrl, hoursOf, lengthWords, loadBooked, loadTimes, type Booked } from "./booking";
 import { applyPublicTheme, bookingFromPath } from "./publicPage";
 
 const B: Booked = { title: "Hello; again, all", start: "2027-01-04T10:00:00.000Z", end: "2027-01-04T10:30:00.000Z", state: "booked", cancelledBy: null, name: "Gus", placeKind: "place", place: "1 High Street, Leeds", join: "", owner: { name: "Ada", photo: null } };
@@ -22,6 +22,10 @@ describe("in words", () => {
     expect(hoursOf(Date.parse(B.start), Date.parse(B.end), "America/New_York", true)).toBe("5 AM to 5:30 AM");
     expect([15, 60, 90, 120, 61].map(lengthWords)).toEqual(["15 minutes", "1 hour", "1 hour 30 minutes", "2 hours", "1 hour 1 minute"]);
   });
+  it("a zone by its city; only UTC and its other names are UTC", () => {
+    expect(["Europe/London", "America/New_York", "UTC", "GMT", "Etc/UTC", "Etc/GMT", "Etc/GMT+5", "Etc/GMT-10"].map(cityOf)).toEqual(["London", "New York", "UTC", "UTC", "UTC", "UTC", "UTC−5", "UTC+10"]);
+    expect(zoneChoices(false, "Etc/GMT+5").find((z) => z.id === "Etc/GMT+5")?.label).toMatch(/^UTC−5 \(/);
+  });
   it("a file any calendar reads: its own marks kept apart, no line too long", () => {
     const f = calendarFile({ ...B, place: "é".repeat(60) + ", x" }, "https://www.kanbo.co.uk/booking/" + "t".repeat(32));
     expect(f).toContain("DTSTART:20270104T100000Z\r\n"); expect(f).toContain("SUMMARY:Hello\\; again\\, all with Ada\r\n");
@@ -42,6 +46,9 @@ describe("asking the server", () => {
     expect(f.mock.calls[1][0]).toBe("https://x.supabase.co/functions/v1/book");
     expect(JSON.parse(String(f.mock.calls[1][1]?.body))).toMatchObject({ action: "see", token: "secret" });
     expect(f.mock.calls[1][1]).toMatchObject({ credentials: "omit" });
+  });
+  it("the key of a booking without an answer is kept in this tab, by link, and never for the preview", () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://x.supabase.co"); const k = newKey(); keepKey("ada", k); keepKey("demo", k); expect([keptKey("ada"), keptKey("ben"), keptKey("demo")]).toEqual([k, null, null]); keepKey("ada", null); expect(keptKey("ada")).toBeNull();
   });
   it("says what the server said, and something of its own when it said nothing", async () => {
     Object.assign(patience, { pause: 1, slow: 20, quick: 10 });

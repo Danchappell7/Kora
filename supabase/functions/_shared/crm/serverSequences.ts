@@ -11,7 +11,7 @@
 import { whoIsWho } from "./serverDirectory.ts";
 import { attrOf, chunks, CrmFail, forbidden, invalid, isAdminOf, isId, levelOf, LiveCtx, loadModel, many, notFound, notice, objectBySlug, one, recordLink, run, stableId, toRow, unique, wordChunks, type Model } from "./serverDb.ts";
 import { blockedAddresses, CLEARED, mailboxById, queueEmails, withOptOut, type OutboxRow, type SendHooks } from "./serverSend.ts";
-import type { Caller, Deps } from "./server.ts";
+import { within, type Caller, type Deps } from "./server.ts";
 import type { MailMeta } from "./gmail.ts";
 import { afterSend, AWAY_DEFAULT_DAYS, awayUntil, backFrom, enrollSkip, nextSendTime, nextWindow } from "./sequence.ts";
 import { classify, isRealReply } from "./sync.ts";
@@ -305,6 +305,9 @@ export function sequenceHooks(d: Deps, cache: SequenceCache): SendHooks {
       if (e.status === "paused") return "paused";
       const box = await mailboxById(d.admin, row.mailboxId);
       if (box && !mayUse(box, e.userId)) { await stopSending(d, await cache.model(e.workspaceId), box, e); return "paused"; }
+      // the team's CRM was opened again, and this mailbox or its calendar hasn't been read since: whoever has answered or booked meanwhile isn't out yet.
+      // (readSince() in serverSync.ts says when it has, and tells its owner when it can't be. One that's switched off says so itself)
+      if (box?.enabled && box.unreadSince) return "soon";
       const s = await sequenceById(d, e.sequenceId);             // as it is this moment: someone may just have paused it
       if (!s?.published) return null;
       return s.enabled ? s.published.settings : "wait";
@@ -350,8 +353,8 @@ export function sequenceHooks(d: Deps, cache: SequenceCache): SendHooks {
 
 /** Queue every step that's due, and put right any that were cut off halfway. */
 export async function pumpSequences(d: Deps, ws: Id | null, cache: SequenceCache, deadline: Date): Promise<number> {
-  const scoped = (q: ReturnType<Deps["admin"]["from"]>) => (ws ? q.eq("workspace_id", ws) : q);
-  const due = await many<Enrollment>("crm_enrollments", scoped(d.admin.from("crm_enrollments").select("*").eq("status", "active").lte("next_at", d.now().toISOString())).order("next_at").limit(100));
+  const active = () => within(d, ws, "crm_enrollments", "*").eq("status", "active");
+  const due = await many<Enrollment>("crm_enrollments", active().lte("next_at", d.now().toISOString()).order("next_at").limit(100));
   let n = 0;
   for (const e of due) {
     if (d.now() >= deadline) return n;
@@ -368,7 +371,7 @@ export async function pumpSequences(d: Deps, ws: Id | null, cache: SequenceCache
   }
   // "on its way" with nothing on its way: the email went (or was never queued) and Kanbo was cut off before saying so
   // (most of these are only waiting their turn: starting anywhere, everyone is looked at sooner or later)
-  const some = (from: "gte" | "lt", id: Id, most: number) => many<Enrollment>("crm_enrollments", scoped(d.admin.from("crm_enrollments").select("*").eq("status", "active").is("next_at", null))[from]("id", id).order("id").limit(most));
+  const some = (from: "gte" | "lt", id: Id, most: number) => many<Enrollment>("crm_enrollments", active().is("next_at", null)[from]("id", id).order("id").limit(most));
   const start = crypto.randomUUID(), waiting = await some("gte", start, 100);
   if (waiting.length < 100) waiting.push(...await some("lt", start, 100 - waiting.length));
   for (const e of waiting) {

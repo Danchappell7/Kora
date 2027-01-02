@@ -11,7 +11,7 @@ import { useToast } from "../../../components/Toast";
 import type { CrmMailbox, Id } from "../../../../supabase/functions/_shared/crm/types";
 import { noteConnectFrom } from "../../../lib/mail/connectFrom";
 import { leaveFor } from "../../../lib/native";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { calendarTrip, setCalendarTrip } from "./calendarTrip";
 import { errorText } from "./lib";
 import { calendarCame, calendarIn, calendarWaits, howItWent, Notice, useLooks, wayBack } from "./parts";
@@ -21,7 +21,7 @@ export const wantsCalendar = (m: CrmMailbox): boolean => m.enabled && !m.calenda
 
 /** Straight to Google, in its own tab, so this page and anything half written stay where they are. True once it's open there. */
 export function useConnectCalendar(m: CrmMailbox | undefined): { connect(): Promise<boolean>; busy: boolean; error: string | null } {
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useWrong();
   const connect = async () => {
     if (!m || busy) return false;
     const tab = window.open("", "_blank"); // opened on the click itself: a browser blocks one that comes later

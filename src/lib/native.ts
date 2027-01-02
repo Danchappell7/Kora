@@ -14,6 +14,7 @@ import { toTop } from "./appBar";
 import { closeMenus } from "./backCloses";
 import { crmThemeChoice, kanboThemeChoice } from "./crmTheme";
 import { hearEdgeSwipes } from "./edgeSwipe";
+import { goingAndBack } from "./pageGoing";
 import { publicPageOf } from "./publicPages";
 import { hearCalls } from "./rang";
 import { keepUnsent } from "./unsentKept";
@@ -160,7 +161,7 @@ export async function appleSheet(nonce: string): Promise<{ token: string; user: 
 /** Off to another site to allow something (a calendar, a mailbox, a photo). On the website this page goes there and comes back
  *  to an address that's read as it loads; the app opens a window over this page. False: they closed it, and nothing has changed. */
 export async function leaveFor(url: string): Promise<boolean> {
-  if (!isNative()) { load(url); return true; }
+  if (!isNative()) { goingAndBack(); load(url); return true; }
   const back = await signInWindow(url);
   if (back) load(back.pathname + back.search);
   return !!back;

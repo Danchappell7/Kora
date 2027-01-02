@@ -7,6 +7,7 @@
      update        { status_update_id, project_id, update_event, update_status, ask, comment_id? }
                    or { portfolio_id, portfolio_update_id, update_event: "portfolio", … }   (0054)
      meeting       { meeting_id, workspace_id, preset, decisions, actions, doc_id, project_id }   (0056)
+     booking       { booking_id, event, at, who, why? }   (0070; { link_id, event: "closed" } says it all in its words)
      email*        { email_message_id?, conversation_id?, from?, reason?, failure? }               (0060)
    Older rows (and rows a client logs for itself) have none.  [architect]
    ============================================================ */
@@ -18,6 +19,7 @@ const STATUSES = new Set<ApprovalStatus>(["pending", "approved", "changes_reques
 const RULES = new Set<ApprovalRule>(["any", "all"]);
 const UPDATE_EVENTS = new Set<NonNullable<ActivityMeta["updateEvent"]>>(["posted", "asked", "comment", "portfolio"]);
 const UPDATE_STATUSES = new Set<StatusKind>(["on_track", "at_risk", "off_track", "on_hold"]);
+const BOOKING_EVENTS = ["booked", "moved", "cancelled", "wants", "trying", "repeats", "kept"] as const;
 const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
 
 /** activity.meta (snake_case; camelCase also read) → ActivityMeta, or undefined when there's nothing. */
@@ -26,6 +28,11 @@ export function parseActivityMeta(raw: unknown): ActivityMeta | undefined {
   const r = raw as Record<string, unknown>;
   const g = (snake: string, camel: string) => (r[snake] !== undefined ? r[snake] : r[camel]);
   const out: ActivityMeta = {};
+  // 0070: its `event` is another one than an approval's
+  if (str(r.booking_id)) {
+    const event = BOOKING_EVENTS.find((e) => e === r.event), at = str(r.at), who = str(r.who), why = str(r.why);
+    return event && at && who && Number.isFinite(Date.parse(at)) ? { booking: { event, at, who, ...(why ? { why } : {}) } } : undefined;
+  }
   const approvalId = str(g("approval_id", "approvalId"));
   if (approvalId) out.approvalId = approvalId;
   if (typeof r.event === "string" && EVENTS.has(r.event as ApprovalEvent)) out.event = r.event as ApprovalEvent;

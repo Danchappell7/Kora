@@ -130,7 +130,8 @@ function FloatWeek({ live, week, zone, twelve }: { live: Live; week: string[]; z
 function PhoneMonth(p: GridProps) {
   const { days, today, zone, prefs, blocks, onTravel, readOnly } = p, root = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
   const weeks = useMemo(() => weeksOf(days, prefs.weekends), [days, prefs.weekends]), month = monthShown(days), cols = weeks[0]?.length ?? 7;
-  const [picked, setPicked] = useState(today), day = monthOf(picked) === month || (days.includes(picked) && picked !== today) ? picked : monthOf(today) === month ? today : `${month}-01`;
+  const [picked, setPicked] = useState(p.at ?? today), [at, setAt] = useState(p.at); if (p.at && p.at !== at) { setAt(p.at); setPicked(p.at); }   // (they went somewhere else)
+  const day = monthOf(picked) === month || (days.includes(picked) && picked !== today) ? picked : monthOf(today) === month ? today : `${month}-01`;
   const dots = useMemo(() => {
     const at = new Map<string, Block[]>();
     for (const b of blocks) { if (b.kind === "busy" || b.kind === "offer") continue; const on = blockDays(b, zone); for (const d of days) if (d >= on.first && d <= on.last) { const l = at.get(d); if (l) l.push(b); else at.set(d, [b]); } }
@@ -144,7 +145,7 @@ function PhoneMonth(p: GridProps) {
         {weeks.map((w) => <div key={w[0]} className="kmg-dotweek">{w.map((d) => {
           const on = dots.get(d) ?? [];
           return (
-            <button key={d} type="button" className="kmg-dotday" aria-pressed={d === day} data-today={d === today || undefined} data-out={monthOf(d) !== month || undefined} aria-label={`${dayFull(d)}${d === today ? ", today" : ""}: ${on.length ? `${on.length} ${on.length === 1 ? "thing" : "things"}` : "nothing on"}`} onClick={() => setPicked(d)}>
+            <button key={d} type="button" className="kmg-dotday" aria-pressed={d === day} data-today={d === today || undefined} data-out={monthOf(d) !== month || undefined} aria-label={`${dayFull(d)}${d === today ? ", today" : ""}: ${on.length ? `${on.length} ${on.length === 1 ? "thing" : "things"}` : "nothing on"}`} onClick={() => { setPicked(d); if (monthOf(d) === month) p.onAt?.(d); }}>
               <b>{+d.slice(8)}</b>
               <span aria-hidden="true">{on.slice(0, 3).map((b) => <i key={b.id} style={paint(b.color) as CSSProperties} data-task={b.kind === "task" || undefined} data-done={(b.kind === "task" && b.done) || undefined} />)}</span>
             </button>

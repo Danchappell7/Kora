@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Attribute, CrmRecord, Id, Value, Values } from "../../../../supabase/functions/_shared/crm/types";
 import { findOption, formatValue } from "../../../../supabase/functions/_shared/crm/values";
 import { Button, Icon, Meter, Segmented } from "../../../components/primitives";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { AttrIcon, OptionPill } from "../../kit";
 import { Note, count, lower, nf } from "../settings/bits";
 import { alike, check, inPlaces, laneOf, laneTitle, lookupOf, lookupsNeeded, nameAttr, readValue, type Checked, type CheckedRow, type Clash, type ColumnPlan, type FileTable, type ImportEnv, type ImportOptions, type Known, type Lane, type Lookup, type Plan, type Replacement } from "./engine";
@@ -22,7 +22,7 @@ export function PreviewStep({ env, table, plan, options, firstRow, starting, onC
   const [checked, setChecked] = useState<Checked | null>(null);
   const [was, setWas] = useState<ReadonlyMap<Id, CrmRecord>>(new Map());
   const [names, setNames] = useState<ReadonlyMap<Id, string>>(new Map());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useWrong(null, "That didn’t load. Try again.");
   const [tries, setTries] = useState(0);
   const [show, setShow] = useState<Show>("all");
   const [many, setMany] = useState(PAGE);

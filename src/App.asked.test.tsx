@@ -1,11 +1,13 @@
 /* What somebody asked for comes before where they were, and what they changed stays until its save is answered. With a list that takes its time. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { useSyncExternalStore } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import { ToastProvider } from "./components/Toast";
 import { store, type Bootstrap } from "./data/store";
 import type { Task } from "./data/types";
+import { AREA_EVENT, isCrmPath, switchArea } from "./entryChunks";
 import { loadAllChunks } from "./lib/lazyLoad";
 import { arrive, __resetNativeForTests } from "./lib/native";
 import { goSoon } from "./lib/soonClock";
@@ -144,3 +146,12 @@ it("the word before a meeting, pressed: the Calendar, with its event open, and i
   window.history.replaceState(null, "", "/today"); const { unmount } = open(); await nav(); await beat(200); act(() => goSoon(path)); await waitFor(() => expect(chosen()).toEqual([e.id]), { timeout: 5000 }); expect(address()).toBe("/calendar"); unmount();
   window.history.replaceState(null, "", path); open(); await nav(); await waitFor(() => expect(chosen()).toEqual([e.id]), { timeout: 5000 }); expect(address()).toBe("/calendar");
 }, 20_000);
+
+it("something new in the calendar that was left half written: its message brings it back from another page, and from the CRM, where Kanbo's own pages aren't there", async () => {
+  const Area = () => (useSyncExternalStore((f) => { window.addEventListener(AREA_EVENT, f); return () => window.removeEventListener(AREA_EVENT, f); }, () => isCrmPath(window.location.pathname)) ? <p>The CRM</p> : <App />);
+  window.history.replaceState(null, "", "/calendar"); render(<ToastProvider><AuthProvider><Area /></AuthProvider></ToastProvider>); await nav(); await waitFor(() => expect(document.querySelector(".kcal .kcb-open")).toBeTruthy(), { timeout: 5000 });
+  const title = () => document.querySelector<HTMLInputElement>(".kcp-title"), goOn = () => fireEvent.click(screen.getByRole("button", { name: "Go on" })), back = () => waitFor(() => expect([address(), title()?.value]).toEqual(["/calendar", "Walk thu 2pm"]), { timeout: 5000 });
+  fireEvent.keyDown(document.body, { key: "c" }); await beat(); fireEvent.change(title()!, { target: { value: "Walk thu 2pm" } }); await beat();
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("button", { name: "Today" })); await waitFor(() => expect(address()).toBe("/today")); await beat(); goOn(); await back(); await beat();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" })); await beat(); act(() => switchArea("/crm")); expect(screen.getByText("The CRM")).toBeInTheDocument(); await beat(); goOn(); await back();
+}, 30_000);

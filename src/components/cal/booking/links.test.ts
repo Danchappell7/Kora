@@ -42,6 +42,9 @@ describe("in words", () => {
     const b = { link_id: "l", state: "booked" } as Booking, s = (m: Partial<Link>, bs: Booking[] = []) => standing(link(m), bs, NOW);
     expect([s({}), s({ is_on: false }), s({ trouble: "calendar" }), s({ connection_id: null }), s({ one_use: true }, [b]), s({ one_use: true }, [{ ...b, state: "cancelled" }]), s({ until: "2027-01-03" }), s({ kind: "once", offers: OFFERS }), s({ kind: "once", offers: [] })])
       .toEqual(["on", "off", "trouble", "trouble", "used", "on", "over", "on", "over"]);
+    // (a refused event: for an hour)
+    for (const trouble of ["writing", "call"] as const) expect([s({ trouble, trouble_at: new Date(NOW - 3_500_000).toISOString() }), s({ trouble, trouble_at: new Date(NOW - 3_700_000).toISOString() }), s({ trouble })]).toEqual(["trouble", "on", "on"]);
+    expect(s({ trouble: "gone", trouble_at: new Date(NOW - 3_700_000).toISOString() })).toBe("trouble");
     expect([lineOf(link(), "on"), lineOf(link({ kind: "once", offers: OFFERS, lengths: [30, 60] }), "off")]).toEqual(["Mon to Fri · 30 min", "Off · 3 times · 2 lengths"]);
   });
   it("as text for a message: the days and times, without what's gone or taken, and the link", () => {

@@ -18,8 +18,9 @@ import { isNative } from "../../lib/native";
 import type { Read } from "../../lib/pullToRefresh";
 import { pushUndo, undoPlace } from "../../lib/undoStack";
 import type { Crm, CrmActions, EvalCtx, LoadState, OneChange, Src } from "../contracts";
-import { CrmError, newUuid, notInCopy, type Boot, type CrmBackend, type EntryPatch, type LiveEvent, type RecordPatch } from "./backend";
-import { copyShown, copyUp } from "./copy";
+import { CrmError, CrmShut, newUuid, notInCopy, type Boot, type CrmBackend, type EntryPatch, type LiveEvent, type RecordPatch } from "./backend";
+import type { Closing, LostCell } from "./closing";
+import { copyShown, copyUp, isChange } from "./copy";
 import { Layer } from "./layer";
 import { fromBoth, holdsSeveral, onto } from "./several";
 
@@ -83,6 +84,8 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a ?? null) ==
 const partsOf = (v: Value | null | undefined): unknown => (v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v).filter(([, x]) => x != null && x !== "").sort(([a], [b]) => (a < b ? -1 : 1)) : v);
 const idsOf = (v: unknown): Id[] => (Array.isArray(v) ? (v as Id[]) : typeof v === "string" && v ? [v] : []);
 const isTemp = (id: Id) => id.startsWith("tmp-");
+/** What a look that found nothing gives back: no rows, no words, no counts, or no. */
+const isNothing = (v: unknown): boolean => v === "" || v === false || (Array.isArray(v) ? !v.length : !!v && Object.getPrototypeOf(v) === Object.prototype && !Object.keys(v).length);
 /** A relationship to things that are all switched off. "Nobody sees it in the CRM" goes for the links to it too, so everything does without it as it
  *  does without an archived attribute, and has it back when they're switched on again. */
 const switchedOff = (a: Attribute, object: (id: Id) => CrmObject | undefined): boolean => a.type === "record" && !!a.config.objects?.length && a.config.objects.every((id) => object(id)?.enabled === false);
@@ -197,7 +200,12 @@ export class CrmEngine {
   private idQueue: (() => void)[] = [];
   readonly backend: CrmBackend;
 
-  constructor(readonly workspaceId: Id, private raw: CrmBackend, private notify: Notify, boot?: Boot) {
+  /** Whether the team's CRM has closed while it's open here (0069: closing.ts). */
+  closing?: Closing;
+  private raw: CrmBackend;
+
+  constructor(readonly workspaceId: Id, backend: CrmBackend, private notify: Notify, boot?: Boot) {
+    const raw = this.raw = this.heard(backend);
     this.records = this.recordLayer();
     this.entries = this.entryLayer();
     this.backend = this.watched(raw);
@@ -371,6 +379,8 @@ export class CrmEngine {
   }
   private async readAll(): Promise<Read> {
     if (this._status.state !== "ready") return this.reloadModel();
+    // (they're writing, and the team's CRM may have closed while they were away: then everything would be read as empty, and their words go with it)
+    if (this.closing && await this.closing.closed()) return "partly";
     const going: Promise<Read>[] = [this.reloadModel()];
     this.absent.clear(); this.asked.clear(); this.traced.clear();
     if (this.noAnswer.size) this.lookUpAgain();
@@ -412,6 +422,7 @@ export class CrmEngine {
     } catch (e) {
       const error = toCrmError(e);
       if (seq !== this.modelSeq || this.stopped || (this.boot && error.code !== "CRM_FORBIDDEN")) return unread(error); // what's on screen still stands
+      if (this.boot && this.closing && (await this.closing.stays() || seq !== this.modelSeq || this.stopped)) return unread(error);
       const lost = !!this.boot;
       this._status = { state: "error", error };
       this.emit("status");
@@ -519,6 +530,43 @@ export class CrmEngine {
     };
   }
 
+  /** Everything that's asked, by this or by a screen: what's refused may be refused because the team's CRM has closed since. */
+  private heard(raw: CrmBackend): CrmBackend {
+    const fns = new Map<string, unknown>();
+    return new Proxy(raw, {
+      get: (target, key) => {
+        const v = Reflect.get(target, key) as unknown;
+        // (an opening that's refused has a page of its own, and what's sent as the page goes isn't answered)
+        if (typeof v !== "function" || typeof key !== "string" || ["boot", "subscribe", "deleteOnLeave", "saveOnLeave"].includes(key)) return v;
+        const had = fns.get(key);
+        if (had) return had;
+        const change = isChange(key), f = (...args: unknown[]) => {
+          // (nothing would come back of it but emptiness, and what's on the screen has to stay)
+          const shut = change ? null : this.closing?.shut();
+          if (shut) return Promise.reject(shut);
+          const since = Date.now(), call = (Reflect.get(target, key) as (...a: unknown[]) => unknown).apply(target, args);
+          return call instanceof Promise && this.closing ? call.then((v: unknown) => (!change && isNothing(v) ? this.believed(v, since) : v), (e: unknown) => this.why(e, change)) : call;
+        };
+        fns.set(key, f);
+        return f;
+      },
+    });
+  }
+  private async believed(nothing: unknown, since: number): Promise<unknown> { const shut = await this.closing?.empty(since); if (shut) throw shut; return nothing; }
+  private async why(e: unknown, change: boolean): Promise<never> { throw e instanceof CrmError && this.closing ? await this.closing.refused(e, change) : e; }
+  /** Values that were refused because of it have gone from where they were typed: the page shows them. */
+  private lostTo(e: CrmError, kind: "record" | "entry", of: Id, rows: (RecordPatch & EntryPatch)[]): void {
+    if (!(e instanceof CrmShut) || !this.closing) return;
+    const now = new Date().toISOString(), none = { workspaceId: this.workspaceId, values: {}, createdAt: now, createdBy: this.boot?.me.id ?? null, updatedAt: now };
+    const record = (id: Id | undefined, objectId: Id, values: Values): CrmRecord => (id && this.peek(id)) || { ...none, id: id ?? "", objectId, name: this.displayName(this.attrsFor(objectId), values, ""), comms: null, logoUrl: null, createdSource: "person" };
+    this.closing.lost(rows.flatMap((r) => {
+      const values = r.values ?? {}, entry = kind === "entry" && r.id ? this.entries.get(this.real(r.id)) : undefined;
+      const rec = kind === "record" ? record(r.id, of, values) : record(r.recordId ?? entry?.recordId, this._crm?.list(of)?.objectId ?? "", {});
+      const row: Row = kind === "record" ? { record: { ...rec, values: { ...rec.values, ...this.over(rec.values, r) } }, entry: null }
+        : { record: rec, entry: { ...none, id: r.id ?? "", listId: of, recordId: rec.id, position: 0, ...entry, values: { ...entry?.values, ...this.over(entry?.values ?? {}, r) } } };
+      return Object.keys(values).map((attributeId): LostCell => ({ attributeId, row }));
+    }));
+  }
   /** crm.backend: the backend, plus the little that has to follow from a direct call. */
   private watched(raw: CrmBackend): CrmBackend {
     const fns = new Map<string, unknown>();
@@ -1126,6 +1174,7 @@ export class CrmEngine {
           this.touchSides(null, "notices");
           break;
         case "automation": this.touchSides(null, "automation"); break;
+        case "doubt": void (e.refused ? this.closing?.refused(e.refused, false) : this.closing?.empty(Date.now())); break;
       }
     });
   };
@@ -1505,6 +1554,7 @@ export class CrmEngine {
     } catch (e) {
       const err = toCrmError(e);
       this.refused(err);
+      if (!opts.quiet) this.lostTo(err, "record", objectId, rows);
       if (!opts.quiet) this.complain(err, opts.again ?? ((left) => { void quietly(this.saveRecords(objectId, left, opts)); }), done ? `${done.toLocaleString("en-GB")} of ${rows.length.toLocaleString("en-GB")} saved. ` : "", tried);
       throw err;
     }
@@ -1515,7 +1565,7 @@ export class CrmEngine {
   private moveSubscribers(temp: Id): void { this.recSnaps.delete(temp); this.emit(`r:${temp}`); }
 
   /** Not theirs to change: perhaps no longer theirs to see. Ask what they may do now. */
-  private refused(e: CrmError): void { if (e.code === "CRM_FORBIDDEN") this.scheduleModel(0); }
+  private refused(e: CrmError): void { if (e.code === "CRM_FORBIDDEN" && !(e instanceof CrmShut)) this.scheduleModel(0); }
   private complain(e: CrmError, again: Unsaved["again"], lead = "", tried: Attempt | null = null): void {
     if (e.code !== "OFFLINE") { this.notify.error(lead + e.message); return; }
     const one: Unsaved = { again, tried, cells: new Set(tried?.rows.flatMap((r) => (isNew(r) || r.position !== undefined || r.logoUrl !== undefined ? [""] : this.cells(r)))) };
@@ -1792,6 +1842,7 @@ export class CrmEngine {
     }
     if (failure) {
       this.refused(failure);
+      this.lostTo(failure, "entry", listId, rows as (RecordPatch & EntryPatch)[]);
       this.complain(failure, opts.again ?? ((left) => { void quietly(this.saveEntries(listId, left)); }), out.length ? `${out.length.toLocaleString("en-GB")} of ${rows.length.toLocaleString("en-GB")} saved. ` : "", tried);
       throw failure;
     }

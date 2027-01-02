@@ -12,7 +12,7 @@ import { isEmpty, personName } from "../../../../supabase/functions/_shared/crm/
 import { Button, EmptyState, Icon, Sheet, Toggle } from "../../../components/primitives";
 import { useToast } from "../../../components/Toast";
 import { CrmError, newUuid } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { mayAddBack, Menu, ObjectIcon, RecordChip, useConfirm, useEscape } from "../../kit";
 import { crmPath, go } from "../../router";
 import { isSend, MOD_ENTER } from "./bits";
@@ -89,8 +89,8 @@ export function CreateRecord({ objectId, values: preset = {}, listId, entryValue
   const [values, setValues] = useState<Values>(() => ({ ...startValues(attrs, preset, crm.me.id), ...startEntry(listAttrs, entryValues ?? {}, crm.me.id) }));
   // the record was made but didn't get into the list: only that is left to do
   const [stuck, setStuck] = useState<CrmRecord | null>(null);
-  const [errors, setErrors] = useState<Record<Id, string>>({});
-  const [failure, setFailure] = useState<{ text: string; recordId?: Id } | null>(null);
+  const [errors, setErrors] = useWrong<Record<Id, string>>({});
+  const [failure, setFailure] = useWrong<{ text: string; recordId?: Id } | null>(null);
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
   const [another, setAnother] = useState(false);

@@ -12,7 +12,7 @@ import { parseNumber } from "../../../../supabase/functions/_shared/crm/values";
 import { useToast } from "../../../components/Toast";
 import { Button, Icon, IconButton, Pill, Sheet, Toggle } from "../../../components/primitives";
 import type { CrmBackend } from "../../data/backend";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { DatePicker, Menu, RelTime, Skeleton, useConfirm } from "../../kit";
 import { addressesIn } from "../../lib/addresses";
 import { CrmLink } from "../../router";
@@ -72,7 +72,7 @@ export function SayNo({ setup, who, brandId, onClose, onDone }: { setup: Campaig
   const crm = useCrm(), toast = useToast(), all = brandsOf(setup), one = setup.oneCompany && all.length > 1;
   const brands = one ? all.slice(0, 1) : all;
   const [text, setText] = useState(""), [scope, setScope] = useState<string>(String((brandId && brands.find((b) => b.id === brandId)?.id) || (brands.length === 1 ? brands[0].id : brands.length ? "" : "all")));
-  const [busy, setBusy] = useState(false), [done, setDone] = useState(0), [error, setError] = useState<string | null>(null), [odd, setOdd] = useState<string | null>(null), box = useRef<HTMLTextAreaElement>(null);
+  const [busy, setBusy] = useState(false), [done, setDone] = useState(0), [error, setError] = useWrong(), [odd, setOdd] = useState<string | null>(null), box = useRef<HTMLTextAreaElement>(null);
   const read = useMemo(() => (who ? { good: who.emails, bad: [] } : addressesIn(text, scope !== "all")), [who, text, scope]), n = read.good.length, clean = !text.trim() || !!who;
   const save = async () => {
     if (busy) return;
@@ -201,7 +201,7 @@ type Values = Record<string, string | boolean>;
 const valuesOf = (c: ContactRow, fields: ContactField[]): Values => ({ $first: c.firstName, $last: c.lastName, ...Object.fromEntries(fields.map((f) => { const v = c.attrs[f.key]; return [f.key, f.type === "checkbox" ? v === true : v === null || v === undefined ? "" : String(v)]; })) });
 function Details({ c, fields, onDirty, onSaved }: { c: ContactRow; fields: ContactField[]; onDirty(on: boolean): void; onSaved(): void }) {
   const crm = useCrm(), toast = useToast(), was = useMemo(() => valuesOf(c, fields), [c, fields]);
-  const [v, setV] = useState(was), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [bad, setBad] = useState<string | null>(null), had = useRef(was);
+  const [v, setV] = useState(was), [busy, setBusy] = useState(false), [error, setError] = useWrong(), [bad, setBad] = useState<string | null>(null), had = useRef(was);
   if (had.current !== was) { const old = had.current; had.current = was; setV((x) => Object.fromEntries(Object.keys(was).map((k) => [k, x[k] === old[k] || x[k] === undefined ? was[k] : x[k]]))); }   // read again: what's typed here stays
   const changed = Object.keys(was).filter((k) => v[k] !== was[k]), dirty = changed.length > 0, tell = useRef(onDirty);
   tell.current = onDirty;
@@ -255,7 +255,7 @@ export function DayField({ id, label, value, onChange, none = "No day" }: { id: 
 /* ------------------------------ onto a list ------------------------------ */
 export function AddToList({ setup, ids, had = [], label, onDone }: { setup: CampaignSetup; ids: number[]; /** the lists they're on already */ had?: number[]; label: string; onDone(): void }) {
   const crm = useCrm(), toast = useToast(), btn = useRef<HTMLButtonElement>(null), nameBox = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false), [name, setName] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), begun = useRef<number | null>(null);
+  const [open, setOpen] = useState(false), [name, setName] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useWrong(), begun = useRef<number | null>(null);
   const lists = setup.audiences.filter((a) => a.kind === "list");
   const add = async (id: number, to: string) => { const r = await crm.backend.mktChangeList(id, { add: ids }); toast.success(r.added ? `${people(r.added)} added to ${to}` : `${ids.length === 1 ? "They’re" : "They’re all"} on ${to} already`); onDone(); };
   const make = async () => {

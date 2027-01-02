@@ -43,7 +43,7 @@ describe("the heading", () => {
   it("says the day, and on a phone in few enough letters to be read", async () => {
     expect([await at("2031-01-01", "days", 1), await at("2031-01-01", "days", 1, 390)]).toEqual(["Wednesday 1 January", "Wed 1 Jan"]);
     expect([await at("2031-02-08", "month", 7, 390), await at("2031-01-20", "list", 7, 390)]).toEqual(["Feb 2031", "Jan 2031"]);
-    const least = async (...a: Parameters<typeof at>) => { await at(...a); return document.querySelector(".kcal h2")?.getAttribute("data-least"); };   // (what the narrowest show instead)
+    const least = async (...a: Parameters<typeof at>) => { await at(...a); return document.querySelector(".kcal h2 button")?.getAttribute("data-least"); };   // (what the narrowest show instead)
     expect([await least("2031-01-01", "days", 1, 390), await least("2031-02-08", "month", 7, 390), await least("2031-02-08", "month")]).toEqual(["1 Jan", "Feb", null]);
   });
 });

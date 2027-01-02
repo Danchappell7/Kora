@@ -8,7 +8,7 @@ import { formatValue, isEmpty, normalizeValue } from "../../../supabase/function
 import type { Attribute, CrmRecord, Id, Value, Values } from "../../../supabase/functions/_shared/crm/types";
 import type { Crm, RecordPickerProps } from "../contracts";
 import { CrmError } from "../data/backend";
-import { useCrm, useRecordNames } from "../data/store";
+import { useCrm, useRecordNames, useWrong } from "../data/store";
 import { noteRecent, useRecents } from "../shell/prefs";
 import { Icon } from "../../components/primitives/Icon";
 import { mayAddBack } from "./addBack";
@@ -77,7 +77,7 @@ export function RecordPickBody({ objectIds, multi, value, onChange, allowCreate,
   const wait = useDebounced(q.trim(), 140);
   const key = objectIds.join(",");
   const [found, setFound] = useState<{ q: string; rows: CrmRecord[] } | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useWrong(null, "That didn’t work. Try again.");
   const [again, setAgain] = useState(0);
   const [creating, setCreating] = useState<string | null>(null);
   const recentIds = useRecents(crm.workspaceId, crm.me.id);

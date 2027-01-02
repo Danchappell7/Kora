@@ -9,7 +9,8 @@ import { useEffect, useRef } from "react";
 import { hasUndo } from "../../lib/undoStack";
 
 export interface CalKeys {
-  step(by: 1 | -1): void; today(): void; fresh(): void;
+  /** a whole screen; and a day, where there are several */
+  step(by: 1 | -1): void; slide(by: 1 | -1): void; today(): void; fresh(): void;
   /** Esc: one thing at a time. false: there was nothing to close */
   close(): boolean | void;
   show?(v: "month" | "list" | number): void;
@@ -17,15 +18,27 @@ export interface CalKeys {
   remove?(block?: string): boolean;
   /** ⌘Z, once the app has nothing newer. false: nothing left */
   undo?(): boolean;
+  /** the list of time zones */
+  zones?(): void;
+  /** "Go to a date" */
+  date?(): void;
   help?(): void; panel?(which: "left" | "right"): void; taller?(by: 1 | -1): void;
 }
 /** what the page's own list says (KeysList), and Settings › Shortcuts (lib/nav) */
 export const CAL_KEYS: { keys: string; label: string; /** only where something new can be made; only where events can be changed */ needs?: "make" | "events" }[] = [
-  { keys: "T", label: "Today" }, { keys: "← / → / K / J", label: "Earlier, later days" }, { keys: "D", label: "Day" }, { keys: "W", label: "Week" }, { keys: "M", label: "Month" }, { keys: "L", label: "List" }, { keys: "1 … 9", label: "That many days" },
+  { keys: "T", label: "Today" }, { keys: "← / →", label: "A day earlier, later" }, { keys: "K / J", label: "All the days earlier, later" }, { keys: "D", label: "Day" }, { keys: "W", label: "Week" }, { keys: "M", label: "Month" }, { keys: "L", label: "List" }, { keys: "1 … 9", label: "That many days" }, { keys: ".", label: "Go to a date" }, { keys: "/", label: "Find an event" },
   { keys: "C", label: "New event or task", needs: "make" }, { keys: "⌫", label: "Delete what's chosen", needs: "events" }, { keys: "⌘Z", label: "Take the last change back" }, { keys: "Esc", label: "Close what's open" }, { keys: "⌘⏎", label: "Save changes", needs: "make" },
-  { keys: "[", label: "Calendars and tasks" }, { keys: "]", label: "What's next" }, { keys: "+ / −", label: "Taller, shorter hours" }, { keys: "?", label: "These keys" },
+  { keys: "[", label: "Calendars and tasks" }, { keys: "]", label: "What's next" }, { keys: "+ / −", label: "Taller, shorter hours" }, { keys: "Z", label: "Look at the days in another time zone" }, { keys: "?", label: "These keys" },
 ];
-const TYPING = "input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='textbox']", OVER = "[aria-modal='true'], [data-kpop], [data-tour='task-panel']";
+/** and with one of the blocks under the focus (grid/useBlockKeys, which says the same to a screen reader). not: the views where it does nothing */
+export const BLOCK_KEYS: { keys: string; label: string; needs?: "make"; not?: string }[] = [
+  { keys: "← / → / ↑ / ↓", label: "The next one" }, { keys: "⏎", label: "Open it" }, { keys: "⇧← / ⇧→ / ⇧↑ / ⇧↓", label: "Move it", needs: "make", not: "list" }, { keys: "⌥↑ / ⌥↓", label: "Shorter, longer", needs: "make", not: "list month" }, { keys: "⇧F10", label: "Its menu" },
+];
+export const TYPING = "input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='textbox']";
+/** something lies over the page, and has the keys */
+export const OVER = "[aria-modal='true'], [data-kpop], [data-tour='task-panel']";
+/** the block something is in, by its event's or task's id (a list has one for every day it's on) */
+export const blockAt = (at: Element | null | undefined): string | undefined => { const d = at?.closest<HTMLElement>(".kcal-body [data-block]")?.dataset; return d?.id ?? d?.block; };
 
 export function useCalKeys(keys: CalKeys) {
   const now = useRef(keys); now.current = keys;
@@ -45,10 +58,10 @@ export function useCalKeys(keys: CalKeys) {
       const one = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (e.key === "Escape") { if (k.close() !== false) take(); return; }
       if (e.repeat && !/^(Arrow|[jk+\-=]$)/.test(one)) return;
-      const does = one === "t" ? k.today : one === "c" ? k.fresh : one === "ArrowLeft" || one === "k" ? () => k.step(-1) : one === "ArrowRight" || one === "j" ? () => k.step(1)
+      const does = one === "t" ? k.today : one === "c" ? k.fresh : one === "k" ? () => k.step(-1) : one === "j" ? () => k.step(1) : one === "ArrowLeft" ? () => k.slide(-1) : one === "ArrowRight" ? () => k.slide(1)
         : one === "d" ? () => k.show?.(1) : one === "w" ? () => k.show?.(7) : one === "m" ? () => k.show?.("month") : one === "l" ? () => k.show?.("list") : /^[1-9]$/.test(one) ? () => k.show?.(+one)
-        : one === "?" ? k.help : one === "[" ? () => k.panel?.("left") : one === "]" ? () => k.panel?.("right") : one === "+" || one === "=" ? () => k.taller?.(1) : one === "-" ? () => k.taller?.(-1) : null;
-      if (one === "Backspace" || one === "Delete") { if (!side && k.remove?.(at?.closest<HTMLElement>(".kcal-body [data-block]")?.dataset.block)) take(); return; }
+        : one === "z" ? k.zones : one === "?" ? k.help : one === "." ? k.date : one === "[" ? () => k.panel?.("left") : one === "]" ? () => k.panel?.("right") : one === "+" || one === "=" ? () => k.taller?.(1) : one === "-" ? () => k.taller?.(-1) : null;
+      if (one === "Backspace" || one === "Delete") { if (!side && k.remove?.(blockAt(at))) take(); return; }
       if (does) { take(); does(); }
     };
     window.addEventListener("keydown", on, true);

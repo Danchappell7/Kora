@@ -11,7 +11,7 @@ import type { Brand, ContactField, ContactRow, Content, Person } from "../../../
 import { Button, Icon, IconButton, Segmented, Sheet } from "../../../components/primitives";
 import { stripActive } from "../../../lib/mail/mailFrame";
 import { shown } from "../../data/campaignPicture";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { PickList, Pop } from "../../kit";
 import { cx, useDebounced } from "../../kit/base";
 import { errorText } from "../email/lib";
@@ -122,7 +122,7 @@ interface People { list: ContactRow[]; state: "loading" | "ready" | "error"; err
 /** People who can get this brand's email, newest first, or the ones a search finds. */
 function usePeople(brandId: number | undefined, find = "", wanted = true): People {
   const { backend } = useCrm();
-  const [got, setGot] = useState<Omit<People, "again">>({ list: [], state: "loading", error: null }), [n, setN] = useState(0);
+  const [got, setGot] = useWrong<Omit<People, "again">>({ list: [], state: "loading", error: null }, "That didn’t load. Try again."), [n, setN] = useState(0);
   useEffect(() => {
     if (!wanted) return;
     let on = true;

@@ -86,6 +86,8 @@ function Zone() {
   useEffect(() => keepPhone(uid), [uid]);
   useEffect(() => keepMeetings(uid), [uid]);
   useEffect(() => keepAgreements(uid), [uid]);
+  // (in the app: asked with the sign-in, so that its bar knows by the time it's drawn. The website's link to the CRM is always there)
+  useEffect(() => { if (uid && isNative()) void import("./lib/crmPlan").then((m) => m.askNow(uid), () => { /* the bar asks */ }); }, [uid]);
   return isNative() ? <><Brought key={uid ?? "nobody"} uid={uid} /><Placed uid={uid} /></> : null;
 }
 

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import type { Attribute, Id, Row, Value } from "../../../../supabase/functions/_shared/crm/types";
 import { formatValue, isEmpty } from "../../../../supabase/functions/_shared/crm/values";
 import { Button } from "../../../components/primitives";
-import { useCrm } from "../../data/store";
+import { useCrm, useWrong } from "../../data/store";
 import { OptionPill, RecordAvatar } from "../../kit";
 import { count, lower } from "./bits";
 import { valueIn } from "./attributeModel";
@@ -33,7 +33,7 @@ export function AiTry({ attr, rows, ready, dirty, save, noun }: {
   const sample = (order ? order.map((id) => rows.find((r) => keyOf(r) === id)).filter((r): r is Row => !!r) : pool.slice(from, from + FEW));
   const [busy, setBusy] = useState<"few" | "all" | null>(null);
   const [got, setGot] = useState<Map<Id, Value | null> | null>(null);
-  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [said, setSaid] = useWrong<{ ok: boolean; text: string } | null>(null);
   const ctx = crm.evalCtx();
   const most = attr.config.ai?.kind === "research" ? MOST.research : MOST.other;
   const empty = pool.filter((r) => isEmpty(valueIn(r, attr) ?? null) && !(got?.has(keyOf(r)) && !isEmpty(got.get(keyOf(r)) ?? null)));

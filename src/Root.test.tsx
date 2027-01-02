@@ -136,6 +136,11 @@ describe("Kanbo and its CRM", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("words that are kept beside the page needn't hold it up: whoever keeps them can tell that it stays", () => {
+    window.history.replaceState(null, "", "/calendar"); const keeps = (e: Event) => { if (!(e as { within?: true }).within) e.preventDefault(); }, moved = vi.fn(); window.addEventListener("beforeunload", keeps); window.addEventListener("kanbo:area", moved);
+    switchArea("/crm"); expect(moved).toHaveBeenCalledTimes(1); expect(window.location.pathname).toBe("/crm");
+    window.removeEventListener("beforeunload", keeps); window.removeEventListener("kanbo:area", moved); window.history.replaceState(null, "", "/"); sessionStorage.clear();
+  });
   it("something unsaved: an ordinary page load instead, so the browser asks first", () => {
     window.history.replaceState(null, "", "/tasks");
     const hold = (e: Event) => e.preventDefault();
