@@ -1023,6 +1023,11 @@ export interface TodayCaptureOptions extends CaptureOptions {
   projects?: { id: string; name: string }[];
   members?: { id: string; name: string }[];
 }
+/** What's added on Today goes on today's plan, unless it's given a later day to be due or to start on. */
+export function isForToday(t: { dueDate?: string; startDate?: string }): boolean {
+  const today = toLocalISO(KANBO_TODAY), later = (d?: string) => !!d && d > today;
+  return !later(t.dueDate) && !later(t.startDate);
+}
 export function parseTodayCapture(text: string, opts: TodayCaptureOptions = {}): { task: Task; parsed: ParsedTask } | null {
   if (!text.trim()) return null;
   const p = parseTask(text, { today: KANBO_TODAY, projects: opts.projects, members: opts.members, priorityWords: true });
@@ -1031,8 +1036,6 @@ export function parseTodayCapture(text: string, opts: TodayCaptureOptions = {}):
     projectId: p.projectId || opts.projectId,
     assigneeId: p.assigneeId || opts.assigneeId,
   });
-  const today = toLocalISO(KANBO_TODAY);
-  const later = (d?: string) => !!d && d > today;
   return {
     task: {
       ...task,
@@ -1040,7 +1043,7 @@ export function parseTodayCapture(text: string, opts: TodayCaptureOptions = {}):
       ...(p.startDate ? { startDate: p.startDate } : {}),
       ...(p.recurrence ? { recurrence: p.recurrence } : {}),
       ...(p.effortHours != null ? { effortHours: p.effortHours } : {}),
-      planToday: !later(task.dueDate) && !later(p.startDate),
+      planToday: isForToday({ dueDate: task.dueDate, startDate: p.startDate }),
     },
     parsed: p,
   };

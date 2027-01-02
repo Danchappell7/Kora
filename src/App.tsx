@@ -136,7 +136,7 @@ import type { WorkspaceStart } from "./components/NewWorkspaceModal";
 import { groupGoalPace } from "./lib/goalPace";
 import type { GoalExtras, GoalPatch } from "./data/types";
 import {
-  STATUS_META, getProject, getMember, setReferenceData, toLocalISO, todayISO, MEMBERS, KANBO_TODAY, energyOf, SELF_COLOR,
+  STATUS_META, getProject, getMember, setReferenceData, toLocalISO, todayISO, isForToday, MEMBERS, KANBO_TODAY, energyOf, SELF_COLOR,
 } from "./data/data";
 import type { Task, Subtask, Project, Workspace, WorkspaceMember, Role, TagDef, Comment, Activity, ActivityKind, Subscription, Plan, Status, Profile, CalProvider, CalendarConnection, CalendarWarning, ExternalEvent, Section, CustomFieldDef, SavedSearch, Goal, Portfolio, StatusUpdate, StatusKind, UpdateSections, AutomationRule, AutomationAction, FormDef, FormFieldKey, IconName, WorkspaceTemplate, Member, ApprovalSummary, MyApprovals, AppliedProjectPlan, NotifyPrefs,
   BoardSettings, LibraryTemplate, MomentumPrefs, OnboardingState, SetupItemId, ProjectMember, ProjectRole, ProjectVisibility, ProjectAccessSettings } from "./data/types";
@@ -2973,8 +2973,9 @@ export default function App() {
       projectId, assigneeId, tags: partial.tags ?? [], dependencies: [], subtasks: [],
       comments: 0, aiScore: 50, aiReason: undefined, focusMin, dur: focusMin, scheduled: null,
       // only your own tasks go straight onto today's plan (a teammate's day is theirs to
-      // plan): one added from Today, or captured with a time today ("call Sana 3pm")
-      planToday: assigneeId === me && (partial.planToday ?? r.view === "plan"),
+      // plan): one added from Today, unless it's for a later day ("ring Leo tomorrow"),
+      // or captured with a time today ("call Sana 3pm")
+      planToday: assigneeId === me && (partial.planToday ?? (r.view === "plan" && isForToday(partial))),
       // what capture and import read: "every mon", "~30m"
       recurrence: partial.recurrence ?? "none", ...(partial.effortHours ? { effortHours: partial.effortHours } : {}),
       dueDate: partial.dueDate, dueTime: partial.dueTime, startDate: partial.startDate,
@@ -3001,11 +3002,11 @@ export default function App() {
 
   // genuine "new task" entry points (modal, forms) run automation rules;
   // duplicate / recurrence / sub-tasks call persistTask directly (no rules)
-  // (on Today a new task of yours lands on today's plan; one for a teammate, or one a
-  // rule hands to someone else, never plans their day for them)
+  // (on Today a new task of yours lands on today's plan, unless it's for a later day; one
+  // for a teammate, or one a rule hands to someone else, never plans their day for them)
   const createTask = useCallback((t: Task): boolean => {
     if (denyEdit([t.projectId])) return false;
-    persistTask(unplanIfTheirs(applyAutomation({ ...t, planToday: routeRef.current.view === "plan" ? (t.planToday ?? true) : false })));
+    persistTask(unplanIfTheirs(applyAutomation({ ...t, planToday: routeRef.current.view === "plan" && (t.planToday ?? true) && isForToday(t) })));
     return true;
   }, [denyEdit, persistTask, applyAutomation, unplanIfTheirs]);
 

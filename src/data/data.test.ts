@@ -3,7 +3,7 @@ import {
   parseCapture, parseTodayCapture, planDay, planDayDetailed, dueState, fmtDue, dueOffset, energyOf,
   projectProgress, blockingTasks, memberInitials, dayOffset, EVENTS,
   DAY_START, DAY_END, nextDueDate, nextOccurrence, nextOccurrenceChildren,
-  refreshClock, KANBO_TODAY, NOW_MIN, presetDate, todayISO, parseTaskTokens,
+  refreshClock, KANBO_TODAY, NOW_MIN, presetDate, todayISO, toLocalISO, isForToday, parseTaskTokens,
   seriesAnchorDay, TASKS, PROJECTS, DEMO_ACTIVITY, DEMO_TASK_EVENTS, DEMO_GOALS, DEMO_GOAL_CHECKINS, DEMO_GOAL_LINKS, DEMO_PORTFOLIOS, DEMO_STATUS_UPDATES,
   DEMO_RULES, DEMO_FORMS,
 } from "./data";
@@ -13,6 +13,14 @@ const task = (o: Partial<Task>): Task => ({
   id: "t", title: "x", description: "", status: "todo", priority: "medium",
   projectId: "p-personal", assigneeId: "m-self", tags: [], dependencies: [],
   subtasks: [], focusMin: 30, comments: 0, aiScore: 0, ...o,
+});
+
+describe("isForToday (what's added on Today, by any way in)", () => {
+  const day = (n: number) => toLocalISO(new Date(KANBO_TODAY.getFullYear(), KANBO_TODAY.getMonth(), KANBO_TODAY.getDate() + n));
+  it("is for today, unless it's due or starts on a later day", () => {
+    expect([{}, { dueDate: day(0) }, { dueDate: day(-3) }, { startDate: day(0) }, { startDate: day(-1), dueDate: day(0) }].map(isForToday)).toEqual([true, true, true, true, true]);
+    expect([{ dueDate: day(1) }, { startDate: day(2) }].map(isForToday)).toEqual([false, false]);
+  });
 });
 
 describe("parseTodayCapture (Today's capture: the whole grammar)", () => {
