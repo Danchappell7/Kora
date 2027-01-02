@@ -634,14 +634,19 @@ final class Touch: XCTestCase {
     /// Signed in through the same window as on the iPhone, and past what a new person is asked.
     func comeIn() {
         open(); _ = thing("Continue with Google").waitForExistence(timeout: 60); sleep(1); say("opened  ->  \(see())")
-        press("Continue with Google", wait: 1)
-        let go = home.buttons["Continue"]; if go.waitForExistence(timeout: 15) { go.tap() } else { say("the iPad didn't ask") }
         let pages = [app, XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")].map { $0.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Ada Park'")).firstMatch }
-        for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
-        sleep(1)
         // (somebody who has answered the first questions long ago, as in the store's week, isn't asked them: then the way in has gone, and that's all)
         let welcome = thing("Skip for now"), door = thing("Continue with Google")
-        for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) || !door.exists { break } }
+        // an iPad that has only just started can let the first press go by, and then no window comes (round 38): it's pressed again
+        for turn in 1...3 {
+            press("Continue with Google", wait: 1)
+            let go = home.buttons["Continue"]; if go.waitForExistence(timeout: 15) { go.tap() } else { say("the iPad didn't ask") }
+            for _ in 1...20 { if pages.contains(where: { $0.exists }) { break }; sleep(2) }
+            sleep(1)
+            for _ in 1...5 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if welcome.waitForExistence(timeout: 12) || !door.exists { break } }
+            if welcome.exists || !door.exists { break }
+            say("no way in after press \(turn)  ->  \(see())"); shot("ipad-0-no-way-in-\(turn)")
+        }
         XCTAssertTrue(welcome.exists || !door.exists, "nobody is signed in")
         for _ in 1...6 { guard let no = ["Skip for now", "Not now", "Later"].first(where: { thing("=" + $0).waitForExistence(timeout: 3) }) else { break }; press(no) }
         say("signed in  ->  \(see())")
